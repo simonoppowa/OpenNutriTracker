@@ -1588,5 +1588,7 @@
   "aiAssistEndpointInvalidLabel": "Saisissez une adresse commençant par http:// ou https://",
   "aiAssistModelRequiredLabel": "Indiquez le nom du modèle que ce serveur doit utiliser.",
   "aiAssistEndpointPublicPlaintextLabel": "Cette adresse est publique et non chiffrée ; par conséquent, les requêtes qui lui sont adressées sont refusées. Utilisez le protocole https ou une adresse privée.",
-  "aiAssistProbeSectionLabel": "Vérification de la configuration"
+  "aiAssistProbeSectionLabel": "Vérification de la configuration",
+  "settingsAiAssistOnLabel": "Activée",
+  "aiAssistExperimentalNote": "Cette fonctionnalité pourrait changer ou être retirée, les fournisseurs et modèles offerts pourraient le pourraient également."
 }
