@@ -76,19 +76,21 @@ class _FakeWorkoutReader extends Fake implements HealthConnectWorkoutReader {
   }
 }
 
-/// A raw TOTAL_CALORIES_BURNED record as Health Connect reports it. The
-/// plugin's data classes are plain Dart, so building them here exercises the
-/// real attribution code without touching a platform channel.
+/// A raw calorie record as Health Connect reports it, TOTAL_CALORIES_BURNED
+/// unless [type] says otherwise. The plugin's data classes are plain Dart, so
+/// building them here exercises the real attribution code without touching a
+/// platform channel.
 HealthDataPoint _calories({
   required String source,
   required DateTime start,
   Duration duration = const Duration(minutes: 15),
   required num kcal,
   HealthDataUnit unit = HealthDataUnit.KILOCALORIE,
+  HealthDataType type = HealthDataType.TOTAL_CALORIES_BURNED,
 }) => HealthDataPoint(
-  uuid: '$source-${start.toIso8601String()}',
+  uuid: '$source-${type.name}-${start.toIso8601String()}',
   value: NumericHealthValue(numericValue: kcal),
-  type: HealthDataType.TOTAL_CALORIES_BURNED,
+  type: type,
   unit: unit,
   dateFrom: start,
   dateTo: start.add(duration),
@@ -146,22 +148,145 @@ void main() {
       expect(energy(calorieRecords: records), closeTo(300.5, 0.001));
     });
 
-    test('a record is in the window only when it starts there', () {
+    test('a record counts by its overlap with the session, prorated', () {
       final records = [
-        // Starts a second early: overlaps the session but Health Connect's
-        // startTime-based between() would not have counted it either.
+        // Half of it falls before the session: half of its energy counts.
         _calories(
           source: 'com.hevy.app',
-          start: start.subtract(const Duration(seconds: 1)),
-          kcal: 98,
+          start: start.subtract(const Duration(minutes: 5)),
+          duration: const Duration(minutes: 10),
+          kcal: 100,
         ),
-        // Starts exactly at the session start: counted.
+        // Inside the session: counted in full.
         _calories(source: 'com.hevy.app', start: start, kcal: 197.6),
         // Starts exactly at the session end: the window is half-open.
         _calories(source: 'com.hevy.app', start: end, kcal: 48),
+        // Ends exactly at the session start: no overlap.
+        _calories(
+          source: 'com.hevy.app',
+          start: start.subtract(const Duration(minutes: 15)),
+          kcal: 60,
+        ),
       ];
 
-      expect(energy(calorieRecords: records), closeTo(197.6, 0.001));
+      expect(energy(calorieRecords: records), closeTo(247.6, 0.001));
+    });
+
+    test('a zero-length record counts in full when its instant is in the '
+        'session', () {
+      final records = [
+        _calories(
+          source: 'com.hevy.app',
+          start: start,
+          duration: Duration.zero,
+          kcal: 30,
+        ),
+        _calories(
+          source: 'com.hevy.app',
+          start: end,
+          duration: Duration.zero,
+          kcal: 70,
+        ),
+      ];
+
+      expect(energy(calorieRecords: records), closeTo(30, 0.001));
+    });
+
+    // Zepp, from a user's Health Connect: ACTIVE_CALORIES_BURNED records with
+    // exactly the sessions' times, and TOTAL_CALORIES_BURNED in chunks that
+    // do not line up with them. Reading TOTAL by start time gave the second
+    // session nothing and the first a fraction of its energy.
+    group('Zepp sessions', () {
+      const zepp = 'com.huami.midong';
+      DateTime at(int hour, int minute) => DateTime(2026, 11, 27, hour, minute);
+      HealthDataPoint record(
+        HealthDataType type,
+        DateTime from,
+        DateTime to,
+        num kcal,
+      ) => _calories(
+        source: zepp,
+        start: from,
+        duration: to.difference(from),
+        kcal: kcal,
+        type: type,
+      );
+      HealthDataPoint total(DateTime from, DateTime to, num kcal) =>
+          record(HealthDataType.TOTAL_CALORIES_BURNED, from, to, kcal);
+      HealthDataPoint active(DateTime from, DateTime to, num kcal) =>
+          record(HealthDataType.ACTIVE_ENERGY_BURNED, from, to, kcal);
+
+      final totals = [
+        total(at(14, 40), at(15, 16), 30),
+        total(at(15, 28), at(15, 46), 7),
+        total(at(16, 15), at(16, 20), 41),
+        total(at(17, 2), at(17, 32), 107),
+        total(at(17, 43), at(18, 1), 28),
+        total(at(18, 13), at(18, 31), 3),
+      ];
+
+      double? zeppEnergy(
+        DateTime from,
+        DateTime to,
+        List<HealthDataPoint> records,
+      ) => HealthPackageService.androidWorkoutEnergyKcal(
+        start: from,
+        end: to,
+        sourceName: zepp,
+        calorieRecords: records,
+      );
+
+      test('each session gets its active calories', () {
+        final records = [
+          ...totals,
+          active(at(15, 48), at(16, 47), 332),
+          active(at(17, 3), at(17, 29), 93),
+        ];
+
+        expect(
+          zeppEnergy(at(15, 48), at(16, 47), records),
+          closeTo(332, 0.001),
+        );
+        expect(zeppEnergy(at(17, 3), at(17, 29), records), closeTo(93, 0.001));
+      });
+
+      test('without active records the overlapping total is prorated', () {
+        expect(
+          zeppEnergy(at(17, 3), at(17, 29), totals),
+          closeTo(107 * 26 / 30, 0.001),
+        );
+      });
+    });
+
+    test('active calories from another source still beat the session '
+        'writer\'s total', () {
+      // The per-source rule applies within a type: the session writer logged
+      // no active records, so the largest active source answers.
+      final records = [
+        _calories(source: 'com.hevy.app', start: start, kcal: 400),
+        _calories(
+          source: 'com.fitbit.FitbitMobile',
+          start: start,
+          kcal: 250,
+          type: HealthDataType.ACTIVE_ENERGY_BURNED,
+        ),
+      ];
+
+      expect(energy(calorieRecords: records), closeTo(250, 0.001));
+    });
+
+    test('zero active energy falls back to the total', () {
+      final records = [
+        _calories(source: 'com.hevy.app', start: start, kcal: 400),
+        _calories(
+          source: 'com.hevy.app',
+          start: start,
+          kcal: 0,
+          type: HealthDataType.ACTIVE_ENERGY_BURNED,
+        ),
+      ];
+
+      expect(energy(calorieRecords: records), closeTo(400, 0.001));
     });
 
     test('falls back to the largest single-source sum when the session '
@@ -281,7 +406,8 @@ void main() {
   // Play's Health Connect permissions policy refused this app READ_BODY_FAT,
   // READ_DISTANCE and READ_STEPS as excessive for the features it offers
   // (enforced 8 Sept 2026). The app may ask for nothing beyond exercise and
-  // total calories on Android, and these are the tests that say so.
+  // total and active calories on Android, and these are the tests that say
+  // so.
   group('Android asks for no more than the policy allows', () {
     late _FakeHealth health;
     late HealthPackageService service;
@@ -302,6 +428,7 @@ void main() {
       expect(health.requestedTypes, [
         HealthDataType.WORKOUT,
         HealthDataType.TOTAL_CALORIES_BURNED,
+        HealthDataType.ACTIVE_ENERGY_BURNED,
       ]);
     });
 
@@ -366,7 +493,10 @@ void main() {
       expect(reader.calls, 1);
       // The only plugin read left is the calorie one.
       expect(health.queriedTypes, [
-        [HealthDataType.TOTAL_CALORIES_BURNED],
+        [
+          HealthDataType.ACTIVE_ENERGY_BURNED,
+          HealthDataType.TOTAL_CALORIES_BURNED,
+        ],
       ]);
     });
 
