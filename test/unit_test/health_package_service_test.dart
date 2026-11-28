@@ -258,12 +258,27 @@ void main() {
       });
     });
 
-    test('active calories from another source still beat the session '
-        'writer\'s total', () {
-      // The per-source rule applies within a type: the session writer logged
-      // no active records, so the largest active source answers.
+    test('the session writer\'s total beats another source\'s active '
+        'calories', () {
+      // A wrist tracker logging active energy all day would otherwise credit
+      // a strength session with its own window instead of the writer's total.
       final records = [
         _calories(source: 'com.hevy.app', start: start, kcal: 400),
+        _calories(
+          source: 'com.fitbit.FitbitMobile',
+          start: start,
+          kcal: 250,
+          type: HealthDataType.ACTIVE_ENERGY_BURNED,
+        ),
+      ];
+
+      expect(energy(calorieRecords: records), closeTo(400, 0.001));
+    });
+
+    test('another source\'s active calories beat another source\'s total',
+        () {
+      final records = [
+        _calories(source: 'com.google.android.apps.fitness', start: start, kcal: 400),
         _calories(
           source: 'com.fitbit.FitbitMobile',
           start: start,

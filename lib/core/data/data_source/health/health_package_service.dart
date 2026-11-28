@@ -253,9 +253,9 @@ class HealthPackageService implements HealthService {
   ///
   /// A Health Connect session record carries no calories of its own; apps
   /// write separate calorie records. [calorieRecords] holds both
-  /// ACTIVE_CALORIES_BURNED and TOTAL_CALORIES_BURNED: active energy is used
-  /// when it comes to more than zero, otherwise the total. Within each type
-  /// the rule below applies.
+  /// ACTIVE_CALORIES_BURNED and TOTAL_CALORIES_BURNED. The session writer's
+  /// own active energy is used when it comes to more than zero, then its own
+  /// total, then the largest other source's active, then its total.
   ///
   /// The plugin fills a
   /// workout's total by summing every such record overlapping the session
@@ -281,30 +281,38 @@ class HealthPackageService implements HealthService {
     required String sourceName,
     required List<HealthDataPoint> calorieRecords,
   }) {
-    final activeKcal = _ownOrLargestSourceKcal(
+    final active = _kcalBySource(
       start: start,
       end: end,
-      sourceName: sourceName,
       records: calorieRecords.where(
         (record) => record.type == _androidActiveEnergyType,
       ),
     );
-    if (activeKcal != null) return activeKcal;
-    return _ownOrLargestSourceKcal(
+    final total = _kcalBySource(
       start: start,
       end: end,
-      sourceName: sourceName,
       records: calorieRecords.where(
         (record) => record.type == _androidEnergyType,
       ),
     );
+    // The writer's own records first, active before total; then the largest
+    // other source, active before total.
+    for (final kcal in [
+      active[sourceName] ?? 0,
+      total[sourceName] ?? 0,
+      active.values.fold(0.0, max),
+      total.values.fold(0.0, max),
+    ]) {
+      if (kcal > 0) return kcal;
+    }
+    return null;
   }
 
-  /// The per-source rule of [androidWorkoutEnergyKcal] over one calorie type.
-  static double? _ownOrLargestSourceKcal({
+  /// Each source's kcal over one calorie type, records prorated by their
+  /// overlap with the session.
+  static Map<String, double> _kcalBySource({
     required DateTime start,
     required DateTime end,
-    required String sourceName,
     required Iterable<HealthDataPoint> records,
   }) {
     final kcalBySource = <String, double>{};
@@ -322,10 +330,7 @@ class HealthPackageService implements HealthService {
         ifAbsent: () => kcal,
       );
     }
-    final ownKcal = kcalBySource[sourceName] ?? 0;
-    if (ownKcal > 0) return ownKcal;
-    final largestKcal = kcalBySource.values.fold(0.0, max);
-    return largestKcal > 0 ? largestKcal : null;
+    return kcalBySource;
   }
 
   /// The share, 0 to 1, of the record [from]–[to] that falls inside the
