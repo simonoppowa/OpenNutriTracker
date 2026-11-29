@@ -351,14 +351,48 @@ Prüf-Screen) → Modell liest das Foto als Gericht → Zutaten werden Lebensmit
 - Foto eines Apfels trägt direkt einen BLS-Apfel ein. **(Detailansicht mit geschätzter Menge;
   Bestätigung durch „Hinzufügen“ bleibt bewusst nötig)**
 
-## Phase 5 – Abschluss
+## Phase 5 – Abschluss (erledigt 2026-11-29)
 
-- [ ] `just ci` grün.
-- [ ] Manuell auf iOS-Simulator und Android-Gerät: alle „Fertig, wenn“-Punkte durchklicken,
-      Hell/Dunkel, Querformat, große Schrift.
-- [ ] Screenshots in `docs/screenshots` aktualisieren, falls sie den alten Screen zeigen.
-- [ ] AGENTS.md prüfen (Beschreibung `add_meal/`, ggf. neue Assets).
-- [ ] Release-Notiz.
+Branch `chore/add-screen-wrap-up` (auf Phase 4).
+
+- [x] CI-Schritte einzeln ausgeführt (`just` ist lokal nicht installiert): AGENTS.md-Größe
+      (30.235 / 31.000 Byte), `check_l10n`, `build_runner` (keine Änderungen), `flutter analyze`
+      (sauber), volle Suite (3.691 grün, 1 rot: bekannter macOS-Test
+      `plaintext_destination_guard_test`), `test_dst` unter `TZ=Europe/Berlin` (grün).
+      Format: 337 Dateien weichen mit der lokalen Dart-Version ab, mit und ohne diese Änderungen
+      gleich viele. Das ist Format-Drift gegenüber der in der CI fixierten Version, nicht neu.
+- [x] Simulator (iPhone 17): hell und dunkel, Bedienungshilfen-Schriftgröße
+      (`accessibility-extra-large`), Querformat. Der neue Screen zeigt keinen Überlauf: zwei Spalten
+      bei großer Schrift, die ganze Seite scrollt im Querformat.
+      **Gefunden, nicht Teil dieser Arbeit:** Auf dem Startbildschirm laufen bei dieser Schriftgröße
+      der Fasten-Chip (rechts, 49 px) und die Beschriftung der unteren Navigation (6 px) über.
+- [ ] Android: nicht geprüft (kein Gerät/Emulator eingerichtet).
+- [x] Screenshot `docs/screenshots/2_en-US.png` ersetzt (neuer Screen statt Chips), Alt-Text im
+      README angepasst. Die übrigen fünf zeigen andere Screens.
+- [x] README: Basisliste (offline, BLS 4.0, Namensnennung mit DOI und CC BY 4.0, eigene
+      Bearbeitung benannt), Kacheln, Kochen, Schnell-Eintrag im ⋯-Menü, Foto-Knopf im Suchfeld,
+      und **richtiggestellt:** das Versprechen „ein Foto wird nur gezählt, nie gewogen“ gilt nur
+      noch für den Prüf-Screen; der Foto-Knopf im Suchfeld schätzt Gramm (markiert, bestätigt).
+- [x] AGENTS.md: Beschreibung von `add_meal/` (Basisliste, Asset, Generator) und `recipes/`.
+- [x] Aufgeräumt: `AddFoodMethodTiles` und `DescribeMealPanel` samt ihrem Test entfernt. Das
+      Diktieren bleibt im Prüf-Screen (dort getestet), den „Beschreiben“ jetzt öffnet.
+- [x] Emojis für deutsche BLS-Namen (`resolveFoodEmoji(languageCode: 'de')`), über alle 193
+      Einträge der Basisliste geprüft.
+- [x] iOS/Xcode 27: Podfile hebt alle Pods auf iOS 15.5 (eigener Commit). Team, Bundle-IDs und
+      Scheme für das eigene iPhone sind lokale Änderungen und werden nicht committet.
+- [ ] Messung aus Phase 0: weiter offen, weil das Backend lokal nicht erreichbar ist
+      (`.env` mit Platzhaltern).
+
+### Release-Notiz (Entwurf, Englisch wie `fastlane/metadata/android/en-US/changelogs/`)
+```
+- New add screen: Recent and Favourites as tiles, one search across all sources
+- Basic foods (flour, eggs, milk …) from the German BLS show first, even offline
+- Cook: build a recipe and log it in one go, with a whole-dish amount
+- Meal photo: read as a dish, saved as a recipe with estimated amounts you confirm
+- Recipe ingredients picked from the same search, basic foods first
+- Fixed: Open Food Facts search showed no products
+```
+Bewusst nicht als `70.txt` angelegt: Versionsnummer und Build gehören zum Release-Vorgang.
 
 ---
 
@@ -378,7 +412,7 @@ Prüf-Screen) → Modell liest das Foto als Gericht → Zutaten werden Lebensmit
       (Phase 2). Beschreiben öffnet direkt den Prüf-Screen mit Texteingabe.
 - [ ] Sollen Suchergebnisse wirklich Kacheln sein, oder bei vielen Treffern eine kompakte Liste?
       Umgesetzt als Kacheln; am eigenen Gerät beurteilen.
-- [ ] Emojis für deutsche BLS-Namen (`food_emoji_resolver.dart` um deutsche Kopfwörter ergänzen).
+- [x] Emojis für deutsche BLS-Namen (Phase 5).
 
 ## Fortschritt
 
@@ -388,5 +422,5 @@ Prüf-Screen) → Modell liest das Foto als Gericht → Zutaten werden Lebensmit
 | 1 Basislebensmittel | `feat/basic-food-search` | umgesetzt, im Simulator getestet, committet | |
 | 2 Kachel-Screen | `feat/add-screen-tiles` (auf Phase 1) | umgesetzt, im Simulator getestet, committet | |
 | 3 Kochen-Modus | `feat/cook-mode` (auf Phase 2) | umgesetzt, im Simulator getestet, committet | |
-| 4 KI-Foto → Rezept | `feat/ai-photo-recipe` (auf Phase 3) | umgesetzt, Tests grün, am Gerät offen | |
-| 5 Abschluss | – | offen | |
+| 4 KI-Foto → Rezept | `feat/ai-photo-recipe` (auf Phase 3) | umgesetzt, Tests grün, auf dem iPhone installiert | |
+| 5 Abschluss | `chore/add-screen-wrap-up` (auf Phase 4) | erledigt, Android und Phase-0-Messung offen | |
