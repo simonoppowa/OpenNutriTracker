@@ -14,12 +14,17 @@ class MealSearchBar extends StatefulWidget {
   // ingredient picker) can omit the suffix icon entirely.
   final Function()? onBarcodePressed;
 
+  /// Opens the camera to photograph the meal for a model to read. Null
+  /// leaves the icon out (no AI, or a caller without that flow).
+  final VoidCallback? onPhotoPressed;
+
   const MealSearchBar({
     super.key,
     required this.searchStringListener,
     required this.onSearchSubmit,
     required this.onBarcodePressed,
     this.onSearchChanged,
+    this.onPhotoPressed,
   });
 
   @override
@@ -37,6 +42,38 @@ class _MealSearchBarState extends State<MealSearchBar> {
   void dispose() {
     _searchTextController.dispose();
     super.dispose();
+  }
+
+  /// Barcode and camera inside the field, the two ways to add a food that
+  /// skip typing. Null when the caller offers neither.
+  Widget? _suffixIcons(BuildContext context, AppPalette palette, Color accent) {
+    final barcode = widget.onBarcodePressed;
+    final photo = widget.onPhotoPressed;
+    if (barcode == null && photo == null) return null;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (barcode != null)
+          Semantics(
+            identifier: 'meal-search-barcode',
+            child: IconButton(
+              icon: Icon(CustomIcons.barcode_scan, size: 22, color: palette.textMuted),
+              tooltip: S.of(context).scanProductLabel,
+              onPressed: barcode,
+            ),
+          ),
+        if (photo != null)
+          Semantics(
+            identifier: 'meal-search-photo',
+            child: IconButton(
+              icon: Icon(Icons.photo_camera_rounded, size: 22, color: accent),
+              tooltip: S.of(context).addMealSnapMealLabel,
+              onPressed: photo,
+            ),
+          ),
+        const SizedBox(width: Dimens.spacing4),
+      ],
+    );
   }
 
   @override
@@ -67,16 +104,7 @@ class _MealSearchBarState extends State<MealSearchBar> {
                 hintText: S.of(context).searchLabel,
                 hintStyle: Theme.of(context).textTheme.bodyLarge?.copyWith(color: palette.textMuted),
                 prefixIcon: Icon(Icons.search_rounded, size: 24, color: palette.textMuted),
-                suffixIcon: widget.onBarcodePressed != null
-                    ? Semantics(
-                        identifier: 'meal-search-barcode',
-                        child: IconButton(
-                          icon: Icon(CustomIcons.barcode_scan, size: 22, color: palette.textMuted),
-                          tooltip: S.of(context).scanProductLabel,
-                          onPressed: widget.onBarcodePressed,
-                        ),
-                      )
-                    : null,
+                suffixIcon: _suffixIcons(context, palette, accent),
                 filled: true,
                 fillColor: palette.surfaceMuted,
                 contentPadding:

@@ -22,6 +22,7 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dar
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/search_products_usecase.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/food_tile_grid.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/meal_search_bar.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/add_meal_bloc.dart';
@@ -305,9 +306,10 @@ Widget _app(List<RouteSettings> pushed) => ChangeNotifierProvider(
 
 Future<void> _openAddMeal(
   WidgetTester tester,
-  List<RouteSettings> pushed,
-) async {
-  tester.view.physicalSize = const Size(412, 915);
+  List<RouteSettings> pushed, {
+  Size size = const Size(412, 915),
+}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(_app(pushed));
@@ -318,20 +320,20 @@ Future<void> _openAddMeal(
   await tester.pumpAndSettle();
 }
 
-Finder _plusOn(String name) => find.descendant(
-  of: find.ancestor(of: _card(name), matching: find.byType(Row)).first,
-  matching: find.bySemanticsIdentifier('meal-item-add'),
-);
+/// The tile showing [name]; the list's own row carries the name too.
+Finder _card(String name) => find
+    .ancestor(
+      of: find.textContaining(name, findRichText: true),
+      matching: find.byType(FoodTile),
+    )
+    .first;
 
-Finder _card(String name) =>
-    find.textContaining(name, findRichText: true).first;
-
-/// Scrolls the result into view first: once the list has items, the log
-/// button takes the bottom of the screen and the results scroll above it.
+/// Scrolls the tile into view first: once the list has items, it and the
+/// log button take room and the tiles scroll between them.
 Future<void> _tapPlus(WidgetTester tester, String name) async {
-  await tester.ensureVisible(_plusOn(name));
+  await tester.ensureVisible(_card(name));
   await tester.pumpAndSettle();
-  await tester.tap(_plusOn(name));
+  await tester.tap(_card(name));
 }
 
 Finder _logButton() => find.bySemanticsIdentifier('add-meal-tray-log');
@@ -514,31 +516,119 @@ void main() {
   });
 
   group('the add-food screen', () {
-    testWidgets('+ adds at the default amount, and the list can be edited', (
-      tester,
-    ) async {
-      await _register([_meal('Oats', kcal100: 380), _meal('Milk')]);
+    testWidgets(
+      'a tile tap adds the default amount, and the list can be edited',
+      (tester) async {
+        await _register([_meal('Oats', kcal100: 380), _meal('Milk')]);
+        await _openAddMeal(tester, []);
+
+        expect(_logButton(), findsNothing);
+        await _tapPlus(tester, 'Oats');
+        await tester.pumpAndSettle();
+        await _tapPlus(tester, 'Milk');
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(
+            of: find.bySemanticsIdentifier('add-meal-tray-list'),
+            matching: find.bySemanticsIdentifier('add-meal-tray-remove'),
+          ),
+          findsNWidgets(2),
+        );
+        expect(find.text(l10nEn.bulkAddSubmitLabel(2)), findsOneWidget);
+        expect(find.text('580 kcal'), findsOneWidget);
+
+        await tester.tap(find.byTooltip(l10nEn.logTrayRemoveLabel).first);
+        await tester.pumpAndSettle();
+        expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
+
+        await tester.tap(find.bySemanticsIdentifier('add-meal-tray-clear'));
+        await tester.pumpAndSettle();
+        expect(_logButton(), findsNothing);
+        expect(_mealDetailBloc.writes, isEmpty);
+      },
+    );
+
+    testWidgets('a tile shows its default amount and how often it is on '
+        'the list', (tester) async {
+      await _register([_meal('Oats', kcal100: 380)]);
       await _openAddMeal(tester, []);
 
-      expect(_logButton(), findsNothing);
+      expect(
+        find.descendant(
+          of: _card('Oats'),
+          matching: find.textContaining('380 kcal · 100 g', findRichText: true),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.widget<FoodTile>(_card('Oats')).countOnList, 0);
+
       await _tapPlus(tester, 'Oats');
       await tester.pumpAndSettle();
-      await _tapPlus(tester, 'Milk');
+      await _tapPlus(tester, 'Oats');
       await tester.pumpAndSettle();
 
-      expect(find.text(l10nEn.logTrayTitle(2).toUpperCase()), findsOneWidget);
+      expect(tester.widget<FoodTile>(_card('Oats')).countOnList, 2);
+      expect(
+        find.descendant(of: _card('Oats'), matching: find.text('2')),
+        findsOneWidget,
+      );
       expect(find.text(l10nEn.bulkAddSubmitLabel(2)), findsOneWidget);
-      expect(find.text('580 kcal'), findsOneWidget);
-
-      await tester.tap(find.byTooltip(l10nEn.logTrayRemoveLabel).first);
-      await tester.pumpAndSettle();
-      expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
-
-      await tester.tap(find.bySemanticsIdentifier('add-meal-tray-clear'));
-      await tester.pumpAndSettle();
-      expect(_logButton(), findsNothing);
-      expect(_mealDetailBloc.writes, isEmpty);
     });
+
+    // Seen on the simulator: the list used to grow above the tiles, so the
+    // second tap at the same spot landed on the tile below.
+    testWidgets('adding to the list does not move the tiles', (tester) async {
+      await _register([_meal('Oats'), _meal('Milk'), _meal('Rice')]);
+      await _openAddMeal(tester, []);
+      final before = tester.getTopLeft(_card('Milk'));
+
+      await tester.tap(_card('Milk'));
+      await tester.pumpAndSettle();
+
+      expect(tester.getTopLeft(_card('Milk')), before);
+      await tester.tapAt(before + const Offset(40, 80));
+      await tester.pumpAndSettle();
+      expect(tester.widget<FoodTile>(_card('Milk')).countOnList, 2);
+    });
+
+    // AGENTS.md, "Row titles must not overflow": long names, a large system
+    // font and a landscape phone, with the list and both buttons showing.
+    for (final (size, scale) in const [
+      (Size(640, 360), 2.0),
+      (Size(360, 780), 2.0),
+      (Size(780, 360), 1.0),
+    ]) {
+      testWidgets('tiles, list and bottom bar fit at $size, text x$scale', (
+        tester,
+      ) async {
+        await _register([
+          _meal(
+            'Weizenvollkornmehl Type 1700 aus kontrolliert biologischem '
+            'Anbau',
+            kcal100: 340,
+          ),
+          _meal('Oats', kcal100: 380),
+          _meal('Milk'),
+          _meal('Hühnerei, gesamt, roh'),
+          _meal('Tomate, rot, roh'),
+          _meal('Butter'),
+        ]);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await _openAddMeal(tester, [], size: size);
+
+        await _tapPlus(tester, 'Oats');
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(_logButton(), findsOneWidget);
+        expect(
+          find.bySemanticsIdentifier('add-meal-cook-mode'),
+          findsOneWidget,
+        );
+      });
+    }
 
     testWidgets('one button logs the whole list and returns to the day', (
       tester,
@@ -611,19 +701,19 @@ void main() {
       final pushed = <RouteSettings>[];
       await _openAddMeal(tester, pushed);
 
-      await tester.tap(_card('Oats'));
+      await tester.longPress(_card('Oats'));
       await tester.pumpAndSettle();
       final detail = pushed.last.arguments as MealDetailScreenArguments;
       tester.state<NavigatorState>(find.byType(Navigator)).pop();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.bySemanticsIdentifier('add-meal-method-barcode'));
+      await tester.tap(find.bySemanticsIdentifier('meal-search-barcode'));
       await tester.pumpAndSettle();
       final scanner = pushed.last.arguments as ScannerScreenArguments;
       tester.state<NavigatorState>(find.byType(Navigator)).pop();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.bySemanticsIdentifier('add-meal-method-photo'));
+      await tester.tap(find.bySemanticsIdentifier('meal-search-photo'));
       await tester.pumpAndSettle();
       final review = pushed.last.arguments as BulkAddScreenArguments;
 
@@ -632,16 +722,24 @@ void main() {
       expect(review.logTray, same(detail.logTray));
     });
 
-    Future<void> fillQuickAdd(WidgetTester tester) async {
+    /// [settle] stands in for pumpAndSettle while a tile is fetching: its
+    /// spinner never settles.
+    Future<void> fillQuickAdd(
+      WidgetTester tester, {
+      Future<void> Function()? settle,
+    }) async {
+      settle ??= () => tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsIdentifier('add-meal-more'));
+      await settle();
       await tester.tap(find.bySemanticsIdentifier('add-meal-quick-add'));
-      await tester.pumpAndSettle();
+      await settle();
       Finder field(String id) => find.descendant(
         of: find.bySemanticsIdentifier(id),
         matching: find.byType(TextField),
       );
       await tester.enterText(field('quick-add-title'), 'Cake');
       await tester.enterText(field('quick-add-energy'), '350');
-      await tester.pumpAndSettle();
+      await settle();
     }
 
     testWidgets('Quick add\'s Add to list puts its entry on the list', (
@@ -707,7 +805,7 @@ void main() {
     });
 
     testWidgets(
-      'with a + still fetching, Quick add\'s Add joins the list instead of '
+      'with a tile still fetching, Quick add\'s Add joins the list instead of '
       'leaving without that food',
       (tester) async {
         await _register([_meal('Granola', source: MealSourceEntity.off)]);
@@ -729,14 +827,19 @@ void main() {
         await _tapPlus(tester, 'Granola');
         await tester.pump();
 
-        await fillQuickAdd(tester);
+        Future<void> settle() async {
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+        }
+
+        await fillQuickAdd(tester, settle: settle);
         // The list is still empty, but Granola is on its way onto it.
         expect(
           find.bySemanticsIdentifier('quick-add-add-to-list'),
           findsNothing,
         );
         await tester.tap(find.bySemanticsIdentifier('quick-add-submit'));
-        await tester.pumpAndSettle();
+        await settle();
         expect(addIntake.stored, isEmpty);
         expect(find.byType(AddMealScreen), findsOneWidget);
 
@@ -748,7 +851,7 @@ void main() {
       },
     );
 
-    testWidgets('leaving while a + is still fetching does not throw', (
+    testWidgets('leaving while a tile is still fetching does not throw', (
       tester,
     ) async {
       await _register([_meal('Granola', source: MealSourceEntity.off)]);
@@ -809,7 +912,7 @@ void main() {
       expect(_mealDetailBloc.writes.single.name, 'Oats');
     });
 
-    testWidgets('+ on a thin search hit uses the full record\'s serving', (
+    testWidgets('a tile tap on a thin hit uses the full record\'s serving', (
       tester,
     ) async {
       await _register([_meal('Granola', source: MealSourceEntity.off)]);
@@ -833,7 +936,7 @@ void main() {
       expect(write.amount, '45.0');
     });
 
-    testWidgets('+ keeps the thin record when the lookup fails', (
+    testWidgets('a tile tap keeps the thin record when the lookup fails', (
       tester,
     ) async {
       await _register([_meal('Granola', source: MealSourceEntity.off)]);
@@ -848,7 +951,7 @@ void main() {
       expect(_mealDetailBloc.writes.single.amount, '100.0');
     });
 
-    testWidgets('logging waits for a + that is still fetching its food', (
+    testWidgets('logging waits for a tile that is still fetching its food', (
       tester,
     ) async {
       await _register([

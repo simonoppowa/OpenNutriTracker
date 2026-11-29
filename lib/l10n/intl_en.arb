@@ -217,6 +217,8 @@
   "activityLabel": "Activity",
   "addItemLabel": "Add new Item:",
   "addLabel": "Add",
+  "addMealCookLabel": "Cook",
+  "addMealTileDetailsHint": "Show details",
   "addToSectionLabel": "Add to {section}",
   "@addToSectionLabel": {
     "description": "Screen reader label of the plus at the foot of a meal or activity list, e.g. 'Add to Breakfast'.",

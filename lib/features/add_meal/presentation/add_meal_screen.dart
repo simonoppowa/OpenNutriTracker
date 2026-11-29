@@ -20,13 +20,12 @@ import 'package:opennutritracker/features/add_meal/presentation/bloc/food_bloc.d
 import 'package:opennutritracker/features/add_meal/presentation/bloc/recent_meal_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/search_debounce.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/food_tile_grid.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/log_tray_widgets.dart';
-import 'package:opennutritracker/features/add_meal/presentation/widgets/add_food_methods.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/default_results_widget.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/meal_search_bar.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/no_results_widget.dart';
-import 'package:opennutritracker/features/add_meal/presentation/widgets/meal_item_card.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/partial_results_notice.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/quick_add_bottom_sheet.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/products_bloc.dart';
@@ -42,6 +41,13 @@ import 'package:opennutritracker/features/scanner/scanner_screen.dart';
 import 'package:opennutritracker/features/scanner/util/barcode_check_digit.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
+/// The add-food screen: one search field, the foods as tiles, and Cook at
+/// the bottom.
+///
+/// With the field empty it shows Recent or Favourites; typing searches
+/// every source at once. A tile's tap puts the food on the "To log" list
+/// at its default amount, a long press opens it. Barcode and photo sit in
+/// the field; Quick add and Describe are in the app bar's menu.
 class AddMealScreen extends StatefulWidget {
   const AddMealScreen({super.key});
 
@@ -66,13 +72,10 @@ class _AddMealScreenState extends State<AddMealScreen> {
   /// tests that register none, where the search runs without it.
   BasicFoodCatalogue? _basicFoodCatalogue;
 
-  /// Whether the Describe tile's panel is open under the tiles.
-  bool _describeOpen = false;
-
-  /// Whether the user hid the AI features (#1518): no Snap meal tile, and
-  /// Describe without its AI badge, since the offline parser reads it then.
-  /// Starts from the value read at app start, so the tile does not show for
-  /// a frame and vanish.
+  /// Whether the user hid the AI features (#1518): no photo icon, and
+  /// Describe without its AI icon, since the offline parser reads it then.
+  /// Starts from the value read at app start, so the icon does not show
+  /// for a frame and vanish.
   bool _aiHidden = false;
 
   /// What every entry method on this screen adds to, and the one button at
@@ -80,19 +83,13 @@ class _AddMealScreenState extends State<AddMealScreen> {
   final _logTray = LogTray();
   bool _logging = false;
 
-  /// Codes whose + is still fetching the full record.
+  /// Codes whose tile is still fetching the full record.
   final _quickAdding = <String>{};
 
-  // Single smart search: one field, one results list, and source-filter chips.
-  // Opens on Recent (fast re-logging); typing searches Products by default,
-  // with Food / Recent a chip away.
-  _SearchSource _source = _SearchSource.recent;
+  final _searchBarKey = GlobalKey();
 
-  // #576: once the user explicitly taps the Recent chip, typing should keep
-  // filtering Recent instead of silently jumping to All (the default-Recent
-  // case still upgrades to All on first keystroke, matching existing
-  // behavior for someone who never touched the chips).
-  bool _stickOnRecent = false;
+  /// What the empty field shows. Opens on Recent (fast re-logging).
+  _HomeTab _tab = _HomeTab.recent;
 
   @override
   void initState() {
@@ -178,144 +175,225 @@ class _AddMealScreenState extends State<AddMealScreen> {
 
   Widget _buildScaffold(BuildContext context, AppPalette palette) {
     return Scaffold(
-      // Let the keyboard overlay the results rather than compress the body.
-      // In landscape the space above the keyboard is shorter than the pinned
-      // search bar + tab bar, which otherwise overflows (issue #165 testing).
+      // Let the keyboard overlay the page rather than compress the body.
+      // In landscape the space above the keyboard is shorter than the
+      // search field alone (#165); the page scrolls under it instead.
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: Text(_mealType.getTypeName(context)),
-        actions: [
-          Semantics(
-            identifier: 'add-meal-quick-add',
-            child: TextButton(
-              onPressed: _onQuickAddPressed,
-              child: Text(S.of(context).quickAddCardLabel),
-            ),
-          ),
-          BlocBuilder<AddMealBloc, AddMealState>(
-            bloc: _addMealBloc,
-            builder: (BuildContext context, AddMealState state) {
-              if (state is AddMealLoadedState) {
-                return Semantics(
-                  identifier: 'add-meal-custom-add',
-                  child: IconButton(
-                    onPressed: () =>
-                        _onCustomAddButtonPressed(state.usesImperialUnits),
-                    icon: const Icon(Icons.add_circle_outline),
-                  ),
-                );
-              }
-              return const SizedBox();
-            },
-          ),
-        ],
+        actions: [_buildMoreMenu(context)],
       ),
-      // Below the results rather than over them, so the last result stays
-      // reachable while the list is waiting. While the keyboard is up it
-      // would sit under it (the body does not resize, see above), so then
-      // the button floats just above the keyboard instead (#1520).
-      bottomNavigationBar:
-          _logTray.isEmpty || MediaQuery.viewInsetsOf(context).bottom > 0
+      // Below the tiles rather than over them, so the last row stays
+      // reachable. While the keyboard is up it would sit under it (the body
+      // does not resize, see above), so then only the log button shows,
+      // floating just above the keyboard (#1520).
+      bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
           ? null
-          : SafeArea(top: false, child: _buildLogButton()),
+          : SafeArea(top: false, child: _buildBottomBar(context)),
       body: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Dimens.spacing16),
-          child: LayoutBuilder(
-            builder: (context, constraints) => Column(
-              children: [
-                const SizedBox(height: Dimens.spacing8),
-                // The entry block is bounded and scrolls past its ceiling: the
-                // tiles and the open describe panel are taller than what a
-                // landscape phone leaves above the keyboard, and the results
-                // below must keep a share of the screen (#165).
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: constraints.maxHeight * 0.5,
-                  ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // The barcode lives on its own tile now, so the field
-                        // carries no suffix icon of its own.
-                        MealSearchBar(
-                          searchStringListener: _searchStringListener,
-                          onSearchSubmit: _onSearchSubmit,
-                          onSearchChanged: _onSearchChanged,
-                          onBarcodePressed: null,
-                        ),
-                        const SizedBox(height: Dimens.spacing12),
-                        AddFoodMethodTiles(
-                          onBarcodePressed: _onBarcodeIconPressed,
-                          onSnapMealPressed: () =>
-                              _openBulkAdd(startWithPhoto: true),
-                          onDescribePressed: () =>
-                              setState(() => _describeOpen = !_describeOpen),
-                          describeOpen: _describeOpen,
-                          showAi: !_aiHidden,
-                        ),
-                        if (_describeOpen) ...[
-                          const SizedBox(height: Dimens.spacing12),
-                          DescribeMealPanel(
-                            onFindFoods: (text) =>
-                                _openBulkAdd(initialText: text),
-                          ),
-                        ],
-                        if (!_logTray.isEmpty) ...[
-                          const SizedBox(height: Dimens.spacing16),
-                          LogTrayList(tray: _logTray),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: Dimens.spacing12),
-                _buildSourceChips(context, palette),
-                const SizedBox(height: Dimens.spacing12),
-                // Rebuild on every keystroke so the empty-state logic can tell
-                // "no results for this query" apart from "a newer query is
-                // still debouncing/searching" — the latter shows a spinner.
-                Expanded(
-                  child: ValueListenableBuilder<String>(
-                    valueListenable: _searchStringListener,
-                    builder: (context, query, _) =>
-                        _buildResults(context, palette, query),
-                  ),
-                ),
-              ],
-            ),
+        child: LayoutBuilder(
+          builder: (context, constraints) => _buildPage(
+            context,
+            palette,
+            // Pinned only where it leaves the tiles room: on a landscape
+            // phone, or with a large font, it scrolls away with them (#165).
+            pinSearch: constraints.maxHeight >= _pinSearchMinHeight,
           ),
         ),
       ),
     );
   }
 
-  /// The button that writes the list, padded the way it sits under the
-  /// results.
-  Widget _buildLogButton() => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      Dimens.spacing16,
-      Dimens.spacing8,
-      Dimens.spacing16,
-      Dimens.spacing16,
-    ),
-    child: LogTrayLogButton(
-      tray: _logTray,
-      // Also waits for a + still fetching its food: that item would land
-      // on the list mid-write, miss the write, and be cleared with the
-      // rest.
-      onPressed: _logging || _quickAdding.isNotEmpty ? null : _logAll,
-    ),
+  /// Below this body height the search field scrolls with the tiles.
+  static const double _pinSearchMinHeight = 480;
+
+  /// One scroll view for the whole page: the search field, the "To log"
+  /// list, the tabs or the results header, and the tiles. Nothing above
+  /// the tiles is fixed, so a short screen cannot squeeze them to nothing.
+  ///
+  /// Rebuilt on every keystroke so the empty-state logic can tell "no
+  /// results for this query" apart from "a newer query is still
+  /// debouncing/searching" — the latter shows a spinner. Under the
+  /// AddMealBloc too: the default amount on each tile follows the raw-units
+  /// preference it loads.
+  Widget _buildPage(
+    BuildContext context,
+    AppPalette palette, {
+    required bool pinSearch,
+  }) {
+    final searchBar = ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          Dimens.spacing16,
+          Dimens.spacing8,
+          Dimens.spacing16,
+          Dimens.spacing8,
+        ),
+        child: MealSearchBar(
+          // Keeps the field and its text when a rotation moves it between
+          // the pinned and the scrolling header.
+          key: _searchBarKey,
+          searchStringListener: _searchStringListener,
+          onSearchSubmit: _onSearchSubmit,
+          onSearchChanged: _onSearchChanged,
+          onBarcodePressed: _onBarcodeIconPressed,
+          // Only a model can read a photo, so it goes with the AI features
+          // (#1518).
+          onPhotoPressed: _aiHidden
+              ? null
+              : () => _openBulkAdd(startWithPhoto: true),
+        ),
+      ),
+    );
+    // The keyboard overlays the page (see resizeToAvoidBottomInset), and
+    // the log button floats over it while it is up: room for both, so the
+    // last row can still be scrolled into view.
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final bottomInset =
+        Dimens.spacing16 +
+        (keyboard > 0 ? keyboard + (_logTray.isEmpty ? 0 : 86) : 0);
+    return BlocBuilder<AddMealBloc, AddMealState>(
+      bloc: _addMealBloc,
+      builder: (context, _) => ValueListenableBuilder<String>(
+        valueListenable: _searchStringListener,
+        builder: (context, query, _) => CustomScrollView(
+          slivers: [
+            pinSearch
+                ? PinnedHeaderSliver(child: searchBar)
+                : SliverToBoxAdapter(child: searchBar),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                Dimens.spacing16,
+                Dimens.spacing12,
+                Dimens.spacing16,
+                bottomInset,
+              ),
+              sliver: _buildBody(context, palette, query),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Quick add and Describe: still here for those who use them, out of the
+  /// way of everyone else.
+  Widget _buildMoreMenu(BuildContext context) {
+    final s = S.of(context);
+    Widget item(IconData icon, String label) => Row(
+      children: [
+        Icon(icon),
+        const SizedBox(width: Dimens.spacing12),
+        Flexible(
+          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      ],
+    );
+    return Semantics(
+      identifier: 'add-meal-more',
+      child: PopupMenuButton<_MoreAction>(
+        tooltip: s.customMealsRowMoreTooltip,
+        onSelected: (action) => switch (action) {
+          _MoreAction.quickAdd => _onQuickAddPressed(),
+          _MoreAction.describe => _openBulkAdd(),
+        },
+        itemBuilder: (context) => [
+          PopupMenuItem(
+            value: _MoreAction.quickAdd,
+            child: Semantics(
+              identifier: 'add-meal-quick-add',
+              child: item(Icons.bolt_rounded, s.quickAddCardLabel),
+            ),
+          ),
+          PopupMenuItem(
+            value: _MoreAction.describe,
+            child: Semantics(
+              identifier: 'add-meal-describe',
+              child: item(
+                // The sparkle reads as AI, so it goes when AI is hidden.
+                _aiHidden ? Icons.notes_rounded : Icons.auto_awesome_rounded,
+                s.addMealDescribeLabel,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Cook always; once the list has items, the list as a row of chips
+  /// above, and the log button beside Cook, which then shrinks to its icon
+  /// so the log button's label and total keep one line.
+  Widget _buildBottomBar(BuildContext context) {
+    final label = S.of(context).addMealCookLabel;
+    final hasList = !_logTray.isEmpty;
+    final cook = Semantics(
+      identifier: 'add-meal-cook-mode',
+      child: hasList
+          ? IconButton.filledTonal(
+              onPressed: _onCookPressed,
+              tooltip: label,
+              icon: const Icon(Icons.soup_kitchen_rounded),
+              style: IconButton.styleFrom(minimumSize: const Size(54, 54)),
+            )
+          : FilledButton.tonalIcon(
+              onPressed: _onCookPressed,
+              icon: const Icon(Icons.soup_kitchen_rounded),
+              label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(54),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Dimens.spacing16,
+                ),
+                shape: const StadiumBorder(),
+              ),
+            ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Dimens.spacing16,
+        Dimens.spacing8,
+        Dimens.spacing16,
+        Dimens.spacing16,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (hasList) ...[
+            LogTrayChips(tray: _logTray),
+            const SizedBox(height: Dimens.spacing8),
+          ],
+          Row(
+            children: [
+              if (hasList) ...[
+                cook,
+                const SizedBox(width: Dimens.spacing12),
+                Expanded(child: _logButton()),
+              ] else
+                Expanded(child: cook),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _logButton() => LogTrayLogButton(
+    tray: _logTray,
+    // Also waits for a tile still fetching its food: that item would land
+    // on the list mid-write, miss the write, and be cleared with the rest.
+    onPressed: _logging || _quickAdding.isNotEmpty ? null : _logAll,
   );
 
   /// [screen] with the log button laid over it just above the keyboard,
   /// while the keyboard is up and the list has items (#1520).
   ///
-  /// Over the results rather than below them: making room for it would
+  /// Over the tiles rather than below them: making room for it would
   /// shrink the body with the keyboard, which is what overflows a landscape
-  /// phone (#165). It goes back below the results when the keyboard closes.
+  /// phone (#165). It goes back to the bottom bar when the keyboard closes.
   ///
   /// The Stack is there whether or not the button is: wrapping the screen
   /// only while the keyboard is up would rebuild the search field under a
@@ -330,7 +408,15 @@ class _AddMealScreenState extends State<AddMealScreen> {
             left: 0,
             right: 0,
             bottom: keyboardInset,
-            child: _buildLogButton(),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Dimens.spacing16,
+                Dimens.spacing8,
+                Dimens.spacing16,
+                Dimens.spacing16,
+              ),
+              child: _logButton(),
+            ),
           ),
       ],
     );
@@ -354,40 +440,17 @@ class _AddMealScreenState extends State<AddMealScreen> {
   }
 
   void _onFavouritesRefreshButtonPressed() {
-    _favouriteMealBloc.add(
-      LoadFavouriteMealEvent(searchString: _searchStringListener.value),
-    );
+    _favouriteMealBloc.add(const LoadFavouriteMealEvent(searchString: ''));
   }
-
-  /// Resolves the source to search for a query: an empty query always returns
-  /// to Recent; a non-empty query searches Products by default, unless the user
-  /// has explicitly chosen Food. Keeps the chip selection and the results in sync.
-  /// Favourites is the exception — a chosen list the query filters, so typing
-  /// or clearing the field keeps the user on it.
-  _SearchSource _resolveSource(String trimmed) {
-    if (_source == _SearchSource.favourites) return _SearchSource.favourites;
-    if (trimmed.isEmpty) return _SearchSource.recent;
-    if (_source == _SearchSource.recent) {
-      // Typing searches every source at once (All) by default — unless the
-      // user explicitly chose the Recent chip, in which case it stays put
-      // and filters recent history instead (#576).
-      return _stickOnRecent ? _SearchSource.recent : _SearchSource.all;
-    }
-    // An explicit Products / Food choice narrows that merged list.
-    return _source;
-  }
-
-  bool _searchesProducts(_SearchSource s) =>
-      s == _SearchSource.all || s == _SearchSource.products;
-  bool _searchesFood(_SearchSource s) =>
-      s == _SearchSource.all || s == _SearchSource.food;
 
   void _onSearchSubmit(String inputText) {
     final trimmed = inputText.trim();
-    final source = _resolveSource(trimmed);
-    if (source != _source) setState(() => _source = source);
-    // A scannable barcode jumps straight to the scanner (product sources only).
-    if (_searchesProducts(source) && isValidBarcodeCheckDigit(trimmed)) {
+    if (trimmed.isEmpty) {
+      _reloadTab();
+      return;
+    }
+    // A scannable barcode jumps straight to the scanner.
+    if (isValidBarcodeCheckDigit(trimmed)) {
       Navigator.of(context).pushNamed(
         NavigationOptions.scannerRoute,
         arguments: ScannerScreenArguments(
@@ -399,104 +462,94 @@ class _AddMealScreenState extends State<AddMealScreen> {
       );
       return;
     }
-    if (_searchesProducts(source)) {
-      _productsBloc.add(LoadProductsEvent(searchString: inputText));
-    }
-    if (_searchesFood(source)) {
-      _foodBloc.add(LoadFoodEvent(searchString: inputText));
-    }
-    if (source == _SearchSource.recent) {
-      _recentMealBloc.add(LoadRecentMealEvent(searchString: inputText));
-    }
-    if (source == _SearchSource.favourites) {
-      _favouriteMealBloc.add(LoadFavouriteMealEvent(searchString: inputText));
-    }
+    _productsBloc.add(LoadProductsEvent(searchString: inputText));
+    _foodBloc.add(LoadFoodEvent(searchString: inputText));
   }
 
-  /// Debounced search-as-you-type. Recent filters local intake history; the
-  /// remote sources debounce via their own *InputChanged events. "All" searches
-  /// products and food together into one merged list.
+  /// Debounced search-as-you-type across products and food at once; the
+  /// sources debounce via their own *InputChanged events. Clearing the
+  /// field goes back to the tab, refreshed: a star set on a search result
+  /// should be there on Favourites.
   void _onSearchChanged(String inputText) {
-    final trimmed = inputText.trim();
-    final source = _resolveSource(trimmed);
-    if (source != _source) setState(() => _source = source);
-    if (_searchesProducts(source)) {
-      _productsBloc.add(SearchInputChangedEvent(searchString: inputText));
+    if (inputText.trim().isEmpty) {
+      _reloadTab();
+      return;
     }
-    if (_searchesFood(source)) {
-      _foodBloc.add(SearchFoodInputChangedEvent(searchString: inputText));
-    }
-    if (source == _SearchSource.recent) {
-      // Filters the history already in memory rather than re-reading the
-      // whole intake box on every keystroke.
-      _recentMealBloc.add(
-        RecentMealSearchChangedEvent(searchString: inputText),
-      );
-    }
-    if (source == _SearchSource.favourites) {
-      _favouriteMealBloc.add(LoadFavouriteMealEvent(searchString: inputText));
+    _productsBloc.add(SearchInputChangedEvent(searchString: inputText));
+    _foodBloc.add(SearchFoodInputChangedEvent(searchString: inputText));
+  }
+
+  void _reloadTab() {
+    switch (_tab) {
+      case _HomeTab.recent:
+        // Filters the history already in memory rather than re-reading the
+        // whole intake box.
+        _recentMealBloc.add(
+          const RecentMealSearchChangedEvent(searchString: ''),
+        );
+      case _HomeTab.favourites:
+        _favouriteMealBloc.add(const LoadFavouriteMealEvent(searchString: ''));
     }
   }
 
-  void _selectSource(_SearchSource source) {
-    setState(() {
-      _source = source;
-      _stickOnRecent = source == _SearchSource.recent;
-    });
-    final query = _searchStringListener.value;
-    if (_searchesProducts(source)) {
-      _productsBloc.add(LoadProductsEvent(searchString: query));
-    }
-    if (_searchesFood(source)) {
-      _foodBloc.add(LoadFoodEvent(searchString: query));
-    }
-    if (source == _SearchSource.recent) {
-      _recentMealBloc.add(LoadRecentMealEvent(searchString: query));
-    }
-    if (source == _SearchSource.favourites) {
-      _favouriteMealBloc.add(LoadFavouriteMealEvent(searchString: query));
+  void _selectTab(_HomeTab tab) {
+    if (tab == _tab) return;
+    setState(() => _tab = tab);
+    switch (tab) {
+      case _HomeTab.recent:
+        _recentMealBloc.add(const LoadRecentMealEvent(searchString: ''));
+      case _HomeTab.favourites:
+        _favouriteMealBloc.add(const LoadFavouriteMealEvent(searchString: ''));
     }
   }
 
-  // #576: "Search all" CTA on an empty filtered-Recent result — switches to
-  // the All chip without the user having to find and tap it themselves.
-  void _onSearchAllPressed() => _selectSource(_SearchSource.all);
-
-  Widget _buildSourceChips(BuildContext context, AppPalette palette) {
-    Widget chip(_SearchSource source, String label) => Padding(
-      padding: const EdgeInsets.only(right: Dimens.spacing8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: _source == source,
-        showCheckmark: false,
-        onSelected: (_) => _selectSource(source),
-      ),
+  /// The page below the search field and the list, as a sliver.
+  Widget _buildBody(BuildContext context, AppPalette palette, String query) {
+    if (query.trim().isNotEmpty) {
+      return _buildSearchResults(context, palette, query);
+    }
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(child: _buildTabs(context)),
+        const SliverToBoxAdapter(child: SizedBox(height: Dimens.spacing12)),
+        switch (_tab) {
+          _HomeTab.recent => _buildRecentTiles(context),
+          _HomeTab.favourites => _buildFavouriteTiles(context),
+        },
+      ],
     );
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            chip(_SearchSource.recent, S.of(context).recentlyAddedLabel),
-            Semantics(
-              identifier: 'add-meal-source-favourites',
-              child: chip(
-                _SearchSource.favourites,
-                S.of(context).favouritesLabel,
-              ),
-            ),
-            chip(_SearchSource.all, S.of(context).allItemsLabel),
-            chip(_SearchSource.products, S.of(context).searchProductsPage),
-            chip(_SearchSource.food, S.of(context).searchFoodPage),
-          ],
+  }
+
+  Widget _buildTabs(BuildContext context) {
+    final s = S.of(context);
+    // maxLines + ellipsis: the segments split the width evenly, and a long
+    // translation or a large font must not overflow its half.
+    Widget label(String identifier, String text) => Semantics(
+      identifier: identifier,
+      child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
+    );
+    return SegmentedButton<_HomeTab>(
+      expandedInsets: EdgeInsets.zero,
+      showSelectedIcon: false,
+      segments: [
+        ButtonSegment(
+          value: _HomeTab.recent,
+          icon: const Icon(Icons.history_rounded),
+          label: label('add-meal-tab-recent', s.recentlyAddedLabel),
         ),
-      ),
+        ButtonSegment(
+          value: _HomeTab.favourites,
+          icon: const Icon(Icons.star_rounded),
+          label: label('add-meal-tab-favourites', s.favouritesLabel),
+        ),
+      ],
+      selected: {_tab},
+      onSelectionChanged: (selection) => _selectTab(selection.first),
     );
   }
 
   Widget _resultsHeader(BuildContext context, AppPalette palette) => Container(
-    padding: const EdgeInsets.symmetric(vertical: Dimens.spacing4),
+    padding: const EdgeInsets.only(bottom: Dimens.spacing8),
     alignment: Alignment.centerLeft,
     child: Text(
       S.of(context).searchResultsLabel,
@@ -528,409 +581,269 @@ class _AddMealScreenState extends State<AddMealScreen> {
     return false;
   }
 
-  // Fixed-size and top-aligned: the "All" view returns this inside an
-  // Expanded, whose tight constraints would otherwise stretch the
-  // indicator across the whole results area.
-  static const _pendingSpinner = Align(
-    alignment: Alignment.topCenter,
-    child: Padding(
-      padding: EdgeInsets.only(top: 32),
-      child: SizedBox(
-        width: 36,
-        height: 36,
-        child: CircularProgressIndicator(),
+  static const _pendingSpinner = SliverToBoxAdapter(
+    child: Align(
+      alignment: Alignment.topCenter,
+      child: Padding(
+        padding: EdgeInsets.only(top: 32),
+        child: SizedBox(
+          width: 36,
+          height: 36,
+          child: CircularProgressIndicator(),
+        ),
       ),
     ),
   );
 
-  Widget _buildResults(BuildContext context, AppPalette palette, String query) {
-    switch (_source) {
-      case _SearchSource.all:
-        // One merged list across product sources; each card already shows its
-        // own brand/source, so provenance stays clear.
-        return Column(
-          children: [
-            _resultsHeader(context, palette),
-            Expanded(
-              child: BlocBuilder<ProductsBloc, ProductsState>(
-                bloc: _productsBloc,
-                builder: (context, ps) {
-                  return BlocBuilder<FoodBloc, FoodState>(
-                    bloc: _foodBloc,
-                    builder: (context, fs) {
-                      // When reference foods answer the query (a bundled
-                      // basic food matches, or the backend's BLS/FDC records
-                      // carry every query word), they lead the list and are
-                      // shown as soon as they are there: bundled ones at
-                      // once, backend ones without waiting for Open Food
-                      // Facts, which is usually the slower source. OFF
-                      // products rank below every reference food
-                      // (mergeAndRankMeals referenceFirst), so they land
-                      // under what is already on screen. Otherwise — a
-                      // brand, or nothing basic — wait for BOTH sources as
-                      // before, since then the two interleave by relevance
-                      // and showing one early would make results jump.
-                      // A failed source counts as answered so one outage
-                      // doesn't block the other's results, but it is
-                      // tracked separately from a genuine zero-result
-                      // answer so the two never look the same.
-                      final basics = _basicFoodsFor(query);
-                      final productsPending = _productsPending(ps, query);
-                      final foodPending = _foodPending(fs, query);
-                      final foods = fs is FoodLoadedState
-                          ? fs.food
-                          : const <MealEntity>[];
-                      final referenceFirst =
-                          basics.isNotEmpty || referenceFoodsLead(foods, query);
-                      final waiting = referenceFirst
-                          ? foodPending && basics.isEmpty
-                          : foodPending || productsPending;
-                      if (waiting) return _pendingSpinner;
-                      final stillLoading = foodPending || productsPending;
-                      // A provider timeout or rate limit doesn't fail the
-                      // bloc: the use case falls back to local matches and
-                      // flags the gap on the loaded state instead.
-                      final productsFailed =
-                          ps is ProductsFailedState ||
-                          (ps is ProductsLoadedState && ps.remoteSourceFailed);
-                      final foodFailed =
-                          fs is FoodFailedState ||
-                          (fs is FoodLoadedState && fs.remoteSourceFailed);
-                      final VoidCallback retryFailed =
-                          productsFailed && foodFailed
-                          ? _onAllSourcesRefreshButtonPressed
-                          : (productsFailed
-                                ? _onProductsRefreshButtonPressed
-                                : _onFoodRefreshButtonPressed);
-                      final products = ps is ProductsLoadedState
-                          ? ps.products
-                          : const <MealEntity>[];
-                      final merged = mergeAndRankMeals(
-                        products,
-                        [...basics, ...foods],
-                        query,
-                        referenceFirst: referenceFirst,
-                      );
-                      final imperial = ps is ProductsLoadedState
-                          ? ps.usesImperialUnits
-                          : (fs is FoodLoadedState
-                                ? fs.usesImperialUnits
-                                : false);
-                      if (merged.isEmpty) {
-                        // A source still answering may have something, so
-                        // "no results" would be premature.
-                        if (stillLoading) return _pendingSpinner;
-                        if (ps is ProductsInitial && fs is FoodInitial) {
-                          return const DefaultsResultsWidget();
-                        }
-                        if (productsFailed && foodFailed) {
-                          // Scrollable for the same reason as the partial
-                          // branch below: on a landscape phone the space
-                          // left in this Expanded is shorter than the error,
-                          // which would overflow and push Retry off screen.
-                          return SingleChildScrollView(
-                            child: ErrorDialog(
-                              errorText:
-                                  S.of(context).errorFetchingProductData,
-                              onRefreshPressed:
-                                  _onAllSourcesRefreshButtonPressed,
-                              retryIdentifier: 'search-all-retry',
-                            ),
-                          );
-                        }
-                        // Exactly one source failed: the other genuinely has
-                        // zero matches, so this is not a hard error, but it
-                        // is not a confirmed "no results" from both sources
-                        // either — say so instead of only offering the
-                        // scan/create actions a real zero-result state gets.
-                        if (productsFailed || foodFailed) {
-                          // SingleChildScrollView, not a plain Column: this
-                          // sits directly inside the Expanded above, and
-                          // NoResultsWidget alone already relies on its own
-                          // internal scroll view to stay overflow-safe on a
-                          // short viewport (see the landscape overflow this
-                          // screen hit in #165). Stacking a second widget on
-                          // top of it without that same protection would
-                          // reintroduce that overflow.
-                          return SingleChildScrollView(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                PartialResultsNotice(onRetry: retryFailed),
-                                NoResultsWidget(
-                                  onScanBarcode: _onBarcodeIconPressed,
-                                  onCreateCustomFood: () =>
-                                      _onCustomAddButtonPressed(imperial),
-                                ),
-                              ],
-                            ),
-                          );
-                        }
-                        return NoResultsWidget(
-                          onScanBarcode: _onBarcodeIconPressed,
-                          onCreateCustomFood: () =>
-                              _onCustomAddButtonPressed(imperial),
-                        );
-                      }
-                      return Column(
-                        children: [
-                          // Both down with local matches left: say nothing
-                          // online answered, not that one source is missing.
-                          if (productsFailed || foodFailed)
-                            PartialResultsNotice(
-                              onRetry: retryFailed,
-                              allSourcesDown: productsFailed && foodFailed,
-                            ),
-                          Expanded(
-                            child: Semantics(
-                              identifier: 'add-meal-all-list',
-                              container: true,
-                              child: ListView.builder(
-                                itemCount:
-                                    merged.length + (stillLoading ? 1 : 0),
-                                itemBuilder: (context, index) =>
-                                    index == merged.length
-                                    ? const _MoreProductsLoadingRow()
-                                    : _mealCard(merged[index], imperial),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  );
-                },
-              ),
-            ),
-          ],
-        );
-      case _SearchSource.products:
-        return Column(
-          children: [
-            _resultsHeader(context, palette),
-            BlocBuilder<ProductsBloc, ProductsState>(
-              bloc: _productsBloc,
-              builder: (context, state) {
-                if (state is ProductsInitial) {
-                  return _productsPending(state, query)
-                      ? _pendingSpinner
-                      : const DefaultsResultsWidget();
-                } else if (state is ProductsLoadingState) {
-                  return _pendingSpinner;
-                } else if (state is ProductsLoadedState) {
-                  if (state.products.isEmpty) {
-                    return Flexible(
-                      child: _productsPending(state, query)
-                          ? _pendingSpinner
-                          : NoResultsWidget(
-                              onScanBarcode: _onBarcodeIconPressed,
-                              onCreateCustomFood: () =>
-                                  _onCustomAddButtonPressed(
-                                    state.usesImperialUnits,
-                                  ),
-                            ),
-                    );
-                  }
-                  return Flexible(
-                    child: Semantics(
-                      identifier: 'add-meal-products-list',
-                      container: true,
-                      child: ListView.builder(
-                        itemCount:
-                            state.products.length +
-                            (state.remoteSourceEmpty ? 1 : 0),
-                        itemBuilder: (context, index) {
-                          if (index == state.products.length) {
-                            return const NoResultsWidget();
-                          }
-                          return _mealCard(
-                            state.products[index],
-                            state.usesImperialUnits,
-                          );
-                        },
-                      ),
-                    ),
-                  );
-                } else if (state is ProductsFailedState) {
-                  return ErrorDialog(
-                    errorText: S.of(context).errorFetchingProductData,
-                    onRefreshPressed: _onProductsRefreshButtonPressed,
-                  );
-                }
-                return const SizedBox();
-              },
-            ),
-          ],
-        );
-      case _SearchSource.food:
-        return Column(
-          children: [
-            _resultsHeader(context, palette),
-            BlocBuilder<FoodBloc, FoodState>(
+  /// One merged set of tiles across every source; each tile names its
+  /// brand or database, so provenance stays clear.
+  Widget _buildSearchResults(
+    BuildContext context,
+    AppPalette palette,
+    String query,
+  ) {
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(child: _resultsHeader(context, palette)),
+        BlocBuilder<ProductsBloc, ProductsState>(
+          bloc: _productsBloc,
+          builder: (context, ps) {
+            return BlocBuilder<FoodBloc, FoodState>(
               bloc: _foodBloc,
-              builder: (context, state) {
-                if (state is FoodInitial) {
-                  return _foodPending(state, query)
-                      ? _pendingSpinner
-                      : const DefaultsResultsWidget();
-                } else if (state is FoodLoadingState) {
-                  return _pendingSpinner;
-                } else if (state is FoodLoadedState) {
-                  if (state.food.isEmpty) {
-                    return Flexible(
-                      child: _foodPending(state, query)
-                          ? _pendingSpinner
-                          : NoResultsWidget(
-                              onScanBarcode: _onBarcodeIconPressed,
-                              onCreateCustomFood: () =>
-                                  _onCustomAddButtonPressed(
-                                    state.usesImperialUnits,
-                                  ),
-                            ),
-                    );
-                  }
-                  return Flexible(
-                    child: Semantics(
-                      identifier: 'add-meal-food-list',
-                      container: true,
-                      child: ListView.builder(
-                        itemCount:
-                          state.food.length + (state.remoteSourceEmpty ? 1 : 0),
-                        itemBuilder: (context, index) {
-                          if (index == state.food.length) {
-                            return const NoResultsWidget();
-                          }
-                          return _mealCard(
-                            state.food[index],
-                            state.usesImperialUnits,
-                          );
-                        },
-                      ),
-                    ),
-                  );
-                } else if (state is FoodFailedState) {
-                  return ErrorDialog(
-                    errorText: S.of(context).errorFetchingProductData,
-                    onRefreshPressed: _onFoodRefreshButtonPressed,
-                  );
-                }
-                return const SizedBox();
-              },
-            ),
-          ],
-        );
-      case _SearchSource.favourites:
-        return _buildFavouriteResults(context, query);
-      case _SearchSource.recent:
-        return BlocBuilder<RecentMealBloc, RecentMealState>(
-          bloc: _recentMealBloc,
-          builder: (context, state) {
-            if (state is RecentMealInitial) {
-              _recentMealBloc.add(const LoadRecentMealEvent(searchString: ""));
-              return const SizedBox();
-            } else if (state is RecentMealLoadingState) {
-              return const Padding(
-                padding: EdgeInsets.only(top: 32),
-                child: CircularProgressIndicator(),
-              );
-            } else if (state is RecentMealLoadedState) {
-              if (state.recentMeals.isNotEmpty) {
-                return Semantics(
-                  identifier: 'add-meal-recent-list',
-                  container: true,
-                  child: ListView.builder(
-                    itemCount: state.recentMeals.length,
-                    itemBuilder: (context, index) {
-                      return _mealCard(
-                        state.recentMeals[index],
-                        state.usesImperialUnits,
-                      );
-                    },
-                  ),
-                );
-              }
-              if (query.trim().isEmpty) {
-                // Scrollable: the entry tiles above leave a landscape phone
-                // less height here than the hint needs (#165).
-                return SingleChildScrollView(
-                  child: EmptyHint(
-                    icon: Icons.history_rounded,
-                    title: S.of(context).noMealsRecentlyAddedLabel,
-                  ),
-                );
-              }
-              return NoResultsWidget(
-                onScanBarcode: _onBarcodeIconPressed,
-                onCreateCustomFood: () =>
-                    _onCustomAddButtonPressed(state.usesImperialUnits),
-                // All skips queries below minQueryLength, so only offer it
-                // once the query is long enough to actually search.
-                onSearchAll:
-                    _stickOnRecent && query.trim().length >= minQueryLength
-                    ? _onSearchAllPressed
-                    : null,
-              );
-            } else if (state is RecentMealFailedState) {
-              return ErrorDialog(
-                errorText: S.of(context).noMealsRecentlyAddedLabel,
-                onRefreshPressed: _onRecentMealsRefreshButtonPressed,
-              );
-            }
-            return const SizedBox();
+              builder: (context, fs) =>
+                  _searchResultsSliver(context, query, ps, fs),
+            );
           },
-        );
-    }
+        ),
+      ],
+    );
   }
 
-  Widget _buildFavouriteResults(BuildContext context, String query) {
+  Widget _searchResultsSliver(
+    BuildContext context,
+    String query,
+    ProductsState ps,
+    FoodState fs,
+  ) {
+    // When reference foods answer the query (a bundled basic food matches,
+    // or the backend's BLS/FDC records carry every query word), they lead
+    // and are shown as soon as they are there: bundled ones at once,
+    // backend ones without waiting for Open Food Facts, which is usually
+    // the slower source. OFF products rank below every reference food
+    // (mergeAndRankMeals referenceFirst), so they land under what is
+    // already on screen. Otherwise — a brand, or nothing basic — wait for
+    // BOTH sources as before, since then the two interleave by relevance
+    // and showing one early would make results jump.
+    // A failed source counts as answered so one outage doesn't block the
+    // other's results, but it is tracked separately from a genuine
+    // zero-result answer so the two never look the same.
+    final basics = _basicFoodsFor(query);
+    final productsPending = _productsPending(ps, query);
+    final foodPending = _foodPending(fs, query);
+    final foods = fs is FoodLoadedState ? fs.food : const <MealEntity>[];
+    final referenceFirst =
+        basics.isNotEmpty || referenceFoodsLead(foods, query);
+    final waiting = referenceFirst
+        ? foodPending && basics.isEmpty
+        : foodPending || productsPending;
+    if (waiting) return _pendingSpinner;
+    final stillLoading = foodPending || productsPending;
+    // A provider timeout or rate limit doesn't fail the bloc: the use case
+    // falls back to local matches and flags the gap on the loaded state
+    // instead.
+    final productsFailed =
+        ps is ProductsFailedState ||
+        (ps is ProductsLoadedState && ps.remoteSourceFailed);
+    final foodFailed =
+        fs is FoodFailedState ||
+        (fs is FoodLoadedState && fs.remoteSourceFailed);
+    final VoidCallback retryFailed = productsFailed && foodFailed
+        ? _onAllSourcesRefreshButtonPressed
+        : (productsFailed
+              ? _onProductsRefreshButtonPressed
+              : _onFoodRefreshButtonPressed);
+    final products = ps is ProductsLoadedState
+        ? ps.products
+        : const <MealEntity>[];
+    final merged = mergeAndRankMeals(
+      products,
+      [...basics, ...foods],
+      query,
+      referenceFirst: referenceFirst,
+    );
+    final imperial = ps is ProductsLoadedState
+        ? ps.usesImperialUnits
+        : (fs is FoodLoadedState ? fs.usesImperialUnits : false);
+    if (merged.isEmpty) {
+      // A source still answering may have something, so "no results" would
+      // be premature.
+      if (stillLoading) return _pendingSpinner;
+      if (ps is ProductsInitial && fs is FoodInitial) {
+        return const SliverToBoxAdapter(child: DefaultsResultsWidget());
+      }
+      if (productsFailed && foodFailed) {
+        return SliverToBoxAdapter(
+          child: ErrorDialog(
+            errorText: S.of(context).errorFetchingProductData,
+            onRefreshPressed: _onAllSourcesRefreshButtonPressed,
+            retryIdentifier: 'search-all-retry',
+          ),
+        );
+      }
+      final noResults = NoResultsWidget(
+        onScanBarcode: _onBarcodeIconPressed,
+        onCreateCustomFood: () => _onCustomAddButtonPressed(imperial),
+      );
+      // Exactly one source failed: the other genuinely has zero matches,
+      // so this is not a hard error, but it is not a confirmed "no
+      // results" from both sources either — say so instead of only
+      // offering the scan/create actions a real zero-result state gets.
+      if (productsFailed || foodFailed) {
+        return SliverToBoxAdapter(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              PartialResultsNotice(onRetry: retryFailed),
+              noResults,
+            ],
+          ),
+        );
+      }
+      return SliverToBoxAdapter(child: noResults);
+    }
+    return SliverMainAxisGroup(
+      slivers: [
+        // Both down with local matches left: say nothing online answered,
+        // not that one source is missing.
+        if (productsFailed || foodFailed)
+          SliverToBoxAdapter(
+            child: PartialResultsNotice(
+              onRetry: retryFailed,
+              allSourcesDown: productsFailed && foodFailed,
+            ),
+          ),
+        FoodTileGrid(
+          semanticsIdentifier: 'add-meal-all-list',
+          itemCount: merged.length,
+          itemBuilder: (context, index) => _tile(merged[index], imperial),
+        ),
+        if (stillLoading)
+          const SliverToBoxAdapter(child: _MoreProductsLoadingRow()),
+      ],
+    );
+  }
+
+  Widget _buildRecentTiles(BuildContext context) {
+    return BlocBuilder<RecentMealBloc, RecentMealState>(
+      bloc: _recentMealBloc,
+      builder: (context, state) {
+        if (state is RecentMealInitial) {
+          _recentMealBloc.add(const LoadRecentMealEvent(searchString: ""));
+          return const SliverToBoxAdapter(child: SizedBox());
+        } else if (state is RecentMealLoadingState) {
+          return _pendingSpinner;
+        } else if (state is RecentMealLoadedState) {
+          if (state.recentMeals.isNotEmpty) {
+            return FoodTileGrid(
+              semanticsIdentifier: 'add-meal-recent-list',
+              itemCount: state.recentMeals.length,
+              itemBuilder: (context, index) =>
+                  _tile(state.recentMeals[index], state.usesImperialUnits),
+            );
+          }
+          return SliverToBoxAdapter(
+            child: EmptyHint(
+              icon: Icons.history_rounded,
+              title: S.of(context).noMealsRecentlyAddedLabel,
+            ),
+          );
+        } else if (state is RecentMealFailedState) {
+          return SliverToBoxAdapter(
+            child: ErrorDialog(
+              errorText: S.of(context).noMealsRecentlyAddedLabel,
+              onRefreshPressed: _onRecentMealsRefreshButtonPressed,
+            ),
+          );
+        }
+        return const SliverToBoxAdapter(child: SizedBox());
+      },
+    );
+  }
+
+  Widget _buildFavouriteTiles(BuildContext context) {
     return BlocBuilder<FavouriteMealBloc, FavouriteMealState>(
       bloc: _favouriteMealBloc,
       builder: (context, state) {
         if (state is FavouriteMealInitial) {
-          _favouriteMealBloc.add(LoadFavouriteMealEvent(searchString: query));
-          return const SizedBox();
-        } else if (state is FavouriteMealLoadingState) {
-          return const Padding(
-            padding: EdgeInsets.only(top: 32),
-            child: CircularProgressIndicator(),
+          _favouriteMealBloc.add(
+            const LoadFavouriteMealEvent(searchString: ''),
           );
+          return const SliverToBoxAdapter(child: SizedBox());
+        } else if (state is FavouriteMealLoadingState) {
+          return _pendingSpinner;
         } else if (state is FavouriteMealLoadedState) {
           if (state.favourites.isNotEmpty) {
-            return Semantics(
-              identifier: 'add-meal-favourites-list',
-              container: true,
-              child: ListView.builder(
-                itemCount: state.favourites.length,
-                itemBuilder: (context, index) =>
-                    _mealCard(state.favourites[index], state.usesImperialUnits),
-              ),
+            return FoodTileGrid(
+              semanticsIdentifier: 'add-meal-favourites-list',
+              itemCount: state.favourites.length,
+              itemBuilder: (context, index) =>
+                  _tile(state.favourites[index], state.usesImperialUnits),
             );
           }
-          if (query.trim().isEmpty) {
-            // Scrollable for the same reason as the empty Recent hint.
-            return SingleChildScrollView(
-              child: EmptyHint(
-                icon: Icons.star_outline_rounded,
-                title: S.of(context).favouritesEmptyTitle,
-                subtitle: S.of(context).favouritesEmptySubtitle,
-              ),
-            );
-          }
-          return NoResultsWidget(
-            onScanBarcode: _onBarcodeIconPressed,
-            onCreateCustomFood: () =>
-                _onCustomAddButtonPressed(state.usesImperialUnits),
+          return SliverToBoxAdapter(
+            child: EmptyHint(
+              icon: Icons.star_outline_rounded,
+              title: S.of(context).favouritesEmptyTitle,
+              subtitle: S.of(context).favouritesEmptySubtitle,
+            ),
           );
         } else if (state is FavouriteMealFailedState) {
-          return ErrorDialog(
-            errorText: S.of(context).errorLoadingFavourites,
-            onRefreshPressed: _onFavouritesRefreshButtonPressed,
-            retryIdentifier: 'add-meal-favourites-retry',
+          return SliverToBoxAdapter(
+            child: ErrorDialog(
+              errorText: S.of(context).errorLoadingFavourites,
+              onRefreshPressed: _onFavouritesRefreshButtonPressed,
+              retryIdentifier: 'add-meal-favourites-retry',
+            ),
           );
         }
-        return const SizedBox();
+        return const SliverToBoxAdapter(child: SizedBox());
       },
     );
+  }
+
+  /// A food as a tile, wired to this screen's list: a tap adds the default
+  /// amount, a long press opens the food to pick another.
+  Widget _tile(MealEntity meal, bool usesImperialUnits) {
+    final item = defaultLogTrayItem(
+      context,
+      meal,
+      usesImperialUnits: usesImperialUnits,
+      defaultToRawFoodUnits: _defaultToRawFoodUnits,
+    );
+    return FoodTile(
+      meal: meal,
+      energyLabel: item == null ? null : logTrayKcalLabel(context, item.kcal),
+      amountLabel: item?.amountLabel,
+      countOnList: _countOnList(meal),
+      busy: _quickAdding.contains(meal.code ?? ''),
+      onTap: () => _onQuickAddToTray(meal, usesImperialUnits),
+      onLongPress: () => _openMealDetail(meal, usesImperialUnits),
+    );
+  }
+
+  bool get _defaultToRawFoodUnits {
+    final state = _addMealBloc.state;
+    return state is AddMealLoadedState && state.defaultToRawFoodUnits;
+  }
+
+  /// Entries of [meal] already on the list. Matched by code and source:
+  /// the same digits from Open Food Facts and the backend are two foods.
+  int _countOnList(MealEntity meal) {
+    final code = meal.code;
+    if (code == null) return 0;
+    return _logTray.items
+        .where((i) => i.meal.code == code && i.meal.source == meal.source)
+        .length;
   }
 
   void _onBarcodeIconPressed() {
@@ -944,16 +857,18 @@ class _AddMealScreenState extends State<AddMealScreen> {
     );
   }
 
-  /// A search result, wired to this screen's list: opening it adds there,
-  /// and its + adds the default amount without opening it.
-  Widget _mealCard(MealEntity meal, bool usesImperialUnits) => MealItemCard(
-    day: _day,
-    mealEntity: meal,
-    addMealType: _mealType,
-    usesImperialUnits: usesImperialUnits,
-    logTray: _logTray,
-    onQuickAdd: () => _onQuickAddToTray(meal, usesImperialUnits),
-  );
+  void _openMealDetail(MealEntity meal, bool usesImperialUnits) {
+    Navigator.of(context).pushNamed(
+      NavigationOptions.mealDetailRoute,
+      arguments: MealDetailScreenArguments(
+        meal,
+        _mealType.getIntakeType(),
+        _day,
+        usesImperialUnits,
+        logTray: _logTray,
+      ),
+    );
+  }
 
   Future<void> _onQuickAddToTray(
     MealEntity meal,
@@ -978,34 +893,24 @@ class _AddMealScreenState extends State<AddMealScreen> {
       }
     }
     if (!mounted) return;
-    final state = _addMealBloc.state;
     final item = defaultLogTrayItem(
       context,
       meal,
       usesImperialUnits: usesImperialUnits,
-      defaultToRawFoodUnits:
-          state is AddMealLoadedState && state.defaultToRawFoodUnits,
+      defaultToRawFoodUnits: _defaultToRawFoodUnits,
     );
     if (item == null) {
       // Missing the values an amount needs; the detail screen says so.
-      Navigator.of(context).pushNamed(
-        NavigationOptions.mealDetailRoute,
-        arguments: MealDetailScreenArguments(
-          meal,
-          _mealType.getIntakeType(),
-          _day,
-          usesImperialUnits,
-          logTray: _logTray,
-        ),
-      );
+      _openMealDetail(meal, usesImperialUnits);
       return;
     }
-    // No snackbar: the count on the log button is the confirmation, and a
-    // snackbar would sit over the next result someone is about to tap.
+    // No snackbar: the count on the tile and the log button is the
+    // confirmation, and a snackbar would sit over the next tile someone is
+    // about to tap.
     _logTray.add(item);
   }
 
-  /// The full record behind a thin Open Food Facts search hit, so the +
+  /// The full record behind a thin Open Food Facts search hit, so the tap
   /// picks the serving the detail screen would pick. Falls back to the thin
   /// record when the fetch fails, as the detail screen does.
   Future<MealEntity> _detailedForQuickAdd(MealEntity meal) async {
@@ -1099,21 +1004,16 @@ class _AddMealScreenState extends State<AddMealScreen> {
     Navigator.of(context).pop();
   }
 
-  /// Snap meal and Describe both end on the review screen: a photo or a
-  /// description becomes rows the user checks before anything is logged.
-  Future<void> _openBulkAdd({
-    String? initialText,
-    bool startWithPhoto = false,
-  }) async {
+  /// The photo icon and Describe both end on the review screen: a photo or
+  /// a description becomes rows the user checks before anything is logged.
+  Future<void> _openBulkAdd({bool startWithPhoto = false}) async {
     final state = _addMealBloc.state;
-    final before = _logTray.length;
     await Navigator.of(context).pushNamed(
       NavigationOptions.bulkAddRoute,
       arguments: BulkAddScreenArguments(
         _mealType.getIntakeType(),
         _day,
         state is AddMealLoadedState && state.usesImperialUnits,
-        initialText: initialText,
         startWithPhoto: startWithPhoto,
         logTray: _logTray,
       ),
@@ -1121,11 +1021,12 @@ class _AddMealScreenState extends State<AddMealScreen> {
     // The review screen can open the AI settings, where the features can be
     // hidden or shown again.
     await _refreshAiHidden();
-    // The description has become rows on the list; the panel that held it
-    // has done its job.
-    if (mounted && _logTray.length > before && _describeOpen) {
-      setState(() => _describeOpen = false);
-    }
+  }
+
+  /// Starts a new recipe. Logging it from here follows with the cook mode
+  /// (docs/plans/hinzufuegen-kochen-ki-foto.md, phase 3).
+  Future<void> _onCookPressed() async {
+    await Navigator.of(context).pushNamed(NavigationOptions.recipeBuilderRoute);
   }
 
   void _onQuickAddPressed() {
@@ -1187,10 +1088,13 @@ class AddMealScreenArguments {
   AddMealScreenArguments(this.mealType, this.day);
 }
 
-enum _SearchSource { recent, favourites, all, products, food }
+enum _HomeTab { recent, favourites }
 
-/// The last row of the "All" list while Open Food Facts is still answering:
-/// the reference foods above it are final, more products land below.
+enum _MoreAction { quickAdd, describe }
+
+/// The last row of the search results while Open Food Facts is still
+/// answering: the reference foods above it are final, more products land
+/// below.
 class _MoreProductsLoadingRow extends StatelessWidget {
   const _MoreProductsLoadingRow();
 

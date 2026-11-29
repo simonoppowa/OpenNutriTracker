@@ -16,10 +16,15 @@ class FavouriteToggleButton extends StatefulWidget {
   /// driver finds the row by its text (AGENTS.md, "Dynamic lists").
   final String? semanticsIdentifier;
 
+  /// A smaller star for the corner of a food tile, where the full-size
+  /// button would crowd the thumbnail.
+  final bool compact;
+
   const FavouriteToggleButton({
     super.key,
     required this.meal,
     this.semanticsIdentifier,
+    this.compact = false,
   });
 
   @override
@@ -65,6 +70,8 @@ class _FavouriteToggleButtonState extends State<FavouriteToggleButton> {
       builder: (context, state) {
         final button = IconButton(
           isSelected: state.isFavourite,
+          iconSize: widget.compact ? 20 : null,
+          visualDensity: widget.compact ? VisualDensity.compact : null,
           icon: const Icon(Icons.star_outline_rounded),
           selectedIcon: Icon(
             Icons.star_rounded,

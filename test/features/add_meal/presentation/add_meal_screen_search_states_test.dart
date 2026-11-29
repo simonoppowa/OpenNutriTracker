@@ -17,6 +17,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
@@ -179,25 +181,35 @@ Future<void> _register() async {
   );
 }
 
-Widget _app() => MaterialApp(
-  localizationsDelegates: const [
-    S.delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-  ],
-  supportedLocales: S.supportedLocales,
-  onGenerateRoute: (settings) => MaterialPageRoute<void>(
-    settings: RouteSettings(
-      name: settings.name,
-      arguments: AddMealScreenArguments(
-        AddMealType.lunchType,
-        DateTime(2026, 10, 1),
+Widget _app() => ChangeNotifierProvider(
+  create: (_) => EnergyUnitProvider(usesKilojoules: false),
+  child: MaterialApp(
+    localizationsDelegates: const [
+      S.delegate,
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    supportedLocales: S.supportedLocales,
+    onGenerateRoute: (settings) => MaterialPageRoute<void>(
+      settings: RouteSettings(
+        name: settings.name,
+        arguments: AddMealScreenArguments(
+          AddMealType.lunchType,
+          DateTime(2026, 10, 1),
+        ),
       ),
+      builder: (_) => const AddMealScreen(),
     ),
-    builder: (_) => const AddMealScreen(),
   ),
 );
+
+/// Whether tile [a] comes before tile [b] in the grid's reading order.
+bool _before(WidgetTester tester, Finder a, Finder b) {
+  final pa = tester.getTopLeft(a);
+  final pb = tester.getTopLeft(b);
+  return pa.dy < pb.dy || (pa.dy == pb.dy && pa.dx < pb.dx);
+}
 
 void main() {
   group('AddMealScreen search states (#578)', () {
@@ -264,9 +276,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(l10nEn.searchMoreProductsLoadingLabel), findsNothing);
-      final reference = tester.getTopLeft(_card('Flour, wheat, type 405'));
-      final product = tester.getTopLeft(_card('Flour organic'));
-      expect(reference.dy, lessThan(product.dy));
+      expect(
+        _before(
+          tester,
+          _card('Flour, wheat, type 405'),
+          _card('Flour organic'),
+        ),
+        isTrue,
+      );
     });
 
     testWidgets('a brand query waits for both sources as before', (
