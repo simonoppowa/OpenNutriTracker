@@ -275,59 +275,81 @@ sonst landet es in der Liste „To log“ und wird mit ihr gespeichert).
   erscheint danach unter Zuletzt. **(Ablauf bis zur Detailansicht im Simulator geprüft; das
   Eintragen selbst ist der bestehende, getestete Weg der Detailansicht.)**
 
-## Phase 4 – KI-Foto erstellt Rezept oder Mahlzeit
+## Phase 4 – KI-Foto erstellt Rezept oder Mahlzeit (umgesetzt, ohne Gerätetest)
 
-Hängt von Phase 3 ab (Speichern + Eintragen).
+Ablauf: Hinzufügen → Kamera-Symbol im Suchfeld → (Hinweis, Kamera, Kodierung wie bisher im
+Prüf-Screen) → Modell liest das Foto als Gericht → Zutaten werden Lebensmitteln zugeordnet →
+- **Gericht:** Rezept-Builder öffnet sich vorbelegt (Name, Zutaten mit Gramm, jede Menge
+  „Geschätzt“, Hinweis auf nicht gefundene Zutaten) → „Speichern & eintragen“ → Detailansicht mit
+  „Ganzes Gericht“ → Hinzufügen (wie Phase 3).
+- **Einzelnes Lebensmittel:** Detailansicht startet bei der geschätzten Menge (g, bei Getränken
+  ml), darüber der Hinweis „Menge aus dem Foto geschätzt. Bitte prüfen.“
+- **Nichts zugeordnet:** Snackbar „Zu dem Foto wurde kein Lebensmittel gefunden …“.
 
 ### Modell-Seite
-- [ ] Neues Schema `photoDishToolSchema` neben `mealItemsToolSchema`:
-      `{ dishName, kind: "single" | "dish", items: [{ query, grams, portion? }] }`.
-      **Keine Nährwertfelder.** `grams` ist ausdrücklich eine Schätzung.
-- [ ] `MealItemsApi.requestItems` um Tool-Name/Schema-Parameter erweitern und in allen vier
-      Anbietern durchreichen (Anthropic, OpenAI, OpenAI-kompatibel, Gemini). Standard bleibt das
-      alte Schema, damit Text-Eingabe und Probe unverändert laufen.
-- [ ] Neuer Interpreter `ModelMealDishPhotoInterpreter` mit eigenem Prompt (Entwurf):
-      > Identify the dish in the photo. If it is a single food (an apple, a glass of milk),
-      > set kind "single". Otherwise set kind "dish" and list each visible or typical ingredient
-      > as a basic food in the user's language, with your best estimate of its weight in grams as
-      > served. Prefer generic names ("Weizenmehl", "Ei", "Tomate") over brands. Never return
-      > nutrition values.
-- [ ] Validierung in Dart (nicht dem Anbieter vertrauen): unbekannte Felder verwerfen, `grams`
-      1–2000 je Zutat, Summe ≤ 3000 g, max. 25 Zutaten, leere `query` raus.
-- [ ] Datenschutz-Pfad unverändert: Encoding, Cache-Löschung, keine Speicherung des Fotos.
-- [ ] Eigene Server: Foto-Probe um einen Lauf mit dem neuen Schema ergänzen; schlägt er fehl,
-      bleibt das Kamera-Icon für diesen Server aus.
+- [x] `MealItemsApi.requestToolInput({content, system, tool})` neben `requestItems`; alle drei
+      Clients (Anthropic, OpenAI, OpenAI-kompatibel für OpenRouter und eigene Server) rendern
+      `MealTool` (Name, Beschreibung, Schema) in ihrem Format und geben die Tool-Eingabe roh
+      zurück. `requestItems` baut darauf auf, Verhalten unverändert. `MealPhotoContent.prompt`
+      ersetzt den fest verdrahteten Foto-Text.
+- [x] `photoDishTool` / `photoDishToolSchema` in `lib/features/add_meal/domain/photo_dish.dart`:
+      `{dishName, kind: single|dish, items: [{query, grams}]}`. **Keine Nährwertfelder.**
+- [x] `ModelMealDishPhotoInterpreter` mit eigenem Prompt (generische Basis-Lebensmittel in der
+      App-Sprache, Gramm wie serviert, Gewürze weglassen, nie Nährwerte).
+- [x] Validierung in Dart (`photoDishFromJson`): unbekannte Felder ignoriert, `grams` 1–2000 je
+      Zutat (sonst Zahl weg, Zutat bleibt), Summe > 3000 g → alle Schätzungen weg, max. 25
+      Zutaten, leere `query` raus, `kind` fehlt → aus der Anzahl abgeleitet, alles verworfen →
+      Exception statt „kein Essen“.
+- [x] Datenschutz-Pfad unverändert: Aufnahme, Kodierung, Cache-Löschung und Fehlertexte bleiben
+      im Prüf-Screen (`BulkAddScreenArguments(photoDish: true)`).
+- [ ] Eigene Server: Die Foto-Probe prüft weiter nur das bisherige Schema. Ein Server, der das
+      Dish-Tool nicht schafft, meldet beim ersten Foto „nicht unterstützt“ (wie bisher), und die
+      Kamera wird für ihn zurückgezogen. Eigene Probe für das Dish-Tool: offen.
 
 ### App-Seite
-- [ ] Zutaten über `ResolveParsedMealsUseCase` (forResolution) auflösen, Basisliste aus Phase 1 als
-      erste Wahl.
-- [ ] Prüf-Screen auf Basis von `BulkAddScreen`: Name (vorbelegt mit `dishName`), Zutatenzeilen mit
-      Kandidatenwechsel, Gramm, Überspringen. Jede KI-Menge trägt einen Chip „geschätzt“, bis sie
-      angefasst oder bestätigt wurde.
-- [ ] `kind: dish` → **Rezept** speichern (Zutaten, Gesamtgewicht = Summe, `servingsCount: 1`) und
-      über den Kochen-Pfad aus Phase 3 eintragen.
-- [ ] `kind: single` → bestes Datenbank-Lebensmittel mit geschätzter Menge direkt eintragen (keine
-      eigene Mahlzeit anlegen, sonst entstehen Dubletten von BLS-Einträgen). Option „als Favorit
-      merken“.
-- [ ] Umschalter im Prüf-Screen, falls die KI falsch klassifiziert hat.
-- [ ] Semantics: `ai-photo-review-save`, `ai-photo-review-kind`.
+- [x] `ReadMealPhotoUseCase.readDish` (gleiche Fehlerbehandlung, Ergebnis `MealDishPhotoRead`).
+- [x] `ResolvePhotoDishUseCase`: Basisliste zuerst, sonst `ResolveParsedMealsUseCase`; nur
+      Lebensmittel mit Energiewert werden genommen (dünne OFF-Treffer fallen raus).
+- [x] **Abweichung vom Entwurf:** kein eigener Prüf-Screen mit Kandidatenwechsel. Der Rezept-Builder
+      ist der Prüf-Screen (Name, Zutaten bearbeiten/entfernen/ergänzen, Gesamtgewicht), die
+      Markierung „Geschätzt“ verschwindet pro Zutat beim Bearbeiten. Eine falsch zugeordnete Zutat
+      wird entfernt und über die Suche neu hinzugefügt.
+- [x] `kind: single` mit genau einer zugeordneten Zutat → Detailansicht mit geschätzter Menge
+      (`MealDetailScreenArguments.estimatedGrams`), keine eigene Mahlzeit angelegt.
+- [ ] Umschalter Gericht/Einzeln: nicht gebaut. Mehrere Zutaten werden immer zum Rezept, auch wenn
+      das Modell „single“ sagt.
+- [x] Semantics: `recipe-ingredient-estimated`, `recipe-builder-photo-hint`,
+      `meal-detail-estimated-hint`.
 
 ### Dokumentation
-- [ ] `docs/ai-architecture.md`: Abschnitt „A photo, end to end“ und die Zählregel für den neuen
-      Pfad anpassen (geschätzte Gramm erlaubt, sichtbar markiert, Bestätigung nötig). Die Grundregel
-      „kein Nährwert vom Modell“ bleibt.
-- [ ] Code-Map in derselben Datei ergänzen.
+- [x] `docs/ai-architecture.md`: Abschnitt „A photo read as a dish“, zwei neue Zeilen in den
+      Guardrails, Code-Map ergänzt. Die Grundregel „kein Nährwert vom Modell“ bleibt.
 
 ### Tests
-- [ ] Interpreter-Unit-Tests mit Fixture-Antworten: korrekte Antwort, Antwort mit `calories`-Feld
-      (wird verworfen), absurde Gramm, leere Zutaten, `kind` fehlt.
-- [ ] Je Anbieter ein Request-Test, dass das neue Schema im Body landet.
-- [ ] Bloc-Test: Foto → Rezept gespeichert → Eintrag vorhanden.
+- [x] `photo_dish_test.dart`: korrekte Antwort, `calories`-Feld ohne Wirkung, absurde Gramm,
+      Summenregel, leere/kaputte Zutaten, `kind` fehlt, leere Liste, Interpreter (Tool, Prompt,
+      Sprache), Schema ohne Nährwertfelder, Zuordnung (Basisliste zuerst, ohne Energie nicht).
+- [x] `meal_items_api_contract_test.dart`: je Anbieter landet das Dish-Tool mit Schema und
+      Foto-Text im Body; ein Aufruf des falschen Tools wird abgelehnt.
+- [x] `read_meal_photo_usecase_test.dart`, `bulk_add_bloc_test.dart`: `readDish` und der
+      Gerichtsmodus im Bloc (fertig, leer, Fehler, ohne Resolver).
+- [x] Widget-Tests: Hinzufügen-Screen (Gericht → Builder mit Vorbelegung, Einzeln → Detail mit
+      Schätzung, nichts zugeordnet), Builder (Vorbelegung, Markierung verschwindet beim Bearbeiten),
+      Detailansicht (Schätzung vor Portion, ml bei Getränken, bleibt nach dem Nachladen, imperial
+      nicht).
+- Volle Suite: 3.687 grün, 1 rot (bekannter macOS-Test).
+
+### Nicht geprüft
+- **Kein echter Modellaufruf und kein Gerätetest:** Der Simulator hat keine Kamera, und in der
+  Demo ist kein KI-Schlüssel hinterlegt. Ob das Modell die Zutaten und Gramm sinnvoll schätzt
+  („Spaghetti Bolognese“ → ~6 Zutaten, Apfel → BLS-Apfel), ist noch am Gerät mit eigenem
+  Schlüssel zu prüfen.
 
 ### Fertig, wenn
 - Foto von Spaghetti Bolognese ergibt einen Prüf-Screen mit ~6 Zutaten aus BLS, „Speichern &
-  eintragen“ legt Rezept + Tagebucheintrag an.
-- Foto eines Apfels trägt direkt einen BLS-Apfel ein.
+  eintragen“ legt Rezept + Tagebucheintrag an. **(Ablauf in Widget-Tests abgedeckt, am Gerät offen)**
+- Foto eines Apfels trägt direkt einen BLS-Apfel ein. **(Detailansicht mit geschätzter Menge;
+  Bestätigung durch „Hinzufügen“ bleibt bewusst nötig)**
 
 ## Phase 5 – Abschluss
 
@@ -365,6 +387,6 @@ Hängt von Phase 3 ab (Speichern + Eintragen).
 | 0 Vorbereitung | – | erledigt (Messung offen) | – |
 | 1 Basislebensmittel | `feat/basic-food-search` | umgesetzt, im Simulator getestet, committet | |
 | 2 Kachel-Screen | `feat/add-screen-tiles` (auf Phase 1) | umgesetzt, im Simulator getestet, committet | |
-| 3 Kochen-Modus | `feat/cook-mode` (auf Phase 2) | umgesetzt, im Simulator getestet | |
-| 4 KI-Foto → Rezept | `feat/ai-photo-recipe` | offen | |
+| 3 Kochen-Modus | `feat/cook-mode` (auf Phase 2) | umgesetzt, im Simulator getestet, committet | |
+| 4 KI-Foto → Rezept | `feat/ai-photo-recipe` (auf Phase 3) | umgesetzt, Tests grün, am Gerät offen | |
 | 5 Abschluss | – | offen | |
