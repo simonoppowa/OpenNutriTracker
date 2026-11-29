@@ -221,23 +221,59 @@ Unabhängig von den anderen Phasen, größter Nutzen pro Aufwand, daher zuerst.
 - Leere Suche zeigt Zuletzt-Kacheln, Umschalten auf Favoriten funktioniert. **(erledigt)**
 - Kein Chip und kein Beschreiben-Panel mehr auf dem Screen. **(erledigt)**
 
-## Phase 3 – Kochen-Modus
+## Phase 3 – Kochen-Modus (umgesetzt)
 
-- [ ] `RecipeBuilderArguments` erweitern: `prefillIngredients`, `prefillName`,
-      `logAfterSave: ({IntakeTypeEntity type, DateTime day})?`.
-- [ ] „Kochen“ öffnet den Builder mit `logAfterSave` für die aktuelle Mahlzeit. Nach dem Speichern:
-      Portionsdialog (ganzes Rezept / Portionen / Gramm) → Eintrag ins Tagebuch → zurück zum
-      Tagebuch.
-- [ ] Zutatensuche im Builder (`food_search_tab_view.dart`) nutzt dieselbe Suche und Basisliste
-      aus Phase 1 und dieselben Kacheln aus Phase 2 (Zuletzt/Favoriten als Schnellauswahl).
-- [ ] Gesamtgewicht nach dem Kochen bleibt überschreibbar (gibt es schon), Hinweistext „nach dem
-      Kochen wiegen“ ergänzen.
-- [ ] Semantics: `recipe-builder-save-and-log`.
-- [ ] Tests: Bloc-Test für Speichern + Eintragen, Widget-Test Kochen-Button → Builder.
+Ablauf: Hinzufügen → **Kochen** → Rezept-Builder („Speichern & eintragen“) → Detailansicht des
+neuen Rezepts mit Mengenwahl → **Hinzufügen** trägt ins Tagebuch ein (bei leerer Liste direkt,
+sonst landet es in der Liste „To log“ und wird mit ihr gespeichert).
+
+- [x] `RecipeBuilderArguments(saveAndLog: true)`: Speichern-Button heißt „Speichern & eintragen“
+      (`recipe-builder-save-and-log`), über dem Gewichtsfeld steht der Hinweis, das fertige Gericht
+      zu wiegen. Der Builder gibt nach jedem Speichern das gespeicherte Rezept per `pop` zurück
+      (`RecipeBuilderState.savedRecipe`, das vom Use Case tatsächlich gespeicherte Objekt).
+- [x] **Abweichung vom Entwurf:** kein eigenes `logAfterSave` und kein neuer Portionsdialog. Der
+      Add-Screen öffnet nach dem Speichern die vorhandene Detailansicht für `recipe.toMealEntity()`
+      mit seiner Liste. Die hat Menge/Einheit, Portionen (wenn angegeben), 100 g und neu
+      **„Ganzes Gericht“** (`quickServingOptionsFor(wholeRecipeLabel:)`, Chip
+      `meal-detail-chip-whole-recipe`). Sie trägt bei leerer Liste direkt ein und kehrt zum
+      Tagebuch zurück, sonst hängt sie an die Liste an. So gibt es nur einen Weg zum Eintragen.
+- [x] `prefillIngredients` / `prefillName` noch nicht gebaut: Erst Phase 4 braucht sie, dort mit
+      Tests.
+- [x] Zutatensuche im Builder (`food_search_tab_view.dart`) neu: dieselbe Suche wie der
+      Add-Screen (Kacheln, Kürzlich/Favoriten, Basisliste zuerst, alle Quellen zusammen). Die
+      gemeinsamen Teile liegen in `lib/features/add_meal/presentation/widgets/food_search_slivers.dart`
+      (`FoodHomeTabs`, `RecentFoodsSliver`, `FavouriteFoodsSliver`, `FoodSearchResultsSliver`),
+      der Add-Screen nutzt sie ebenfalls. Semantics-Präfix `recipe-ingredient-…`.
+- [x] **Gefundener Fehler, behoben:** Seit dem OFF-Fix (Phase 1) kamen dünne OFF-Treffer ohne
+      Nährwerte in die Zutatensuche und wären mit 0 kcal ins Rezept gegangen. Die Suche lädt jetzt
+      vor der Auswahl den vollständigen Datensatz nach. Fehlt danach die Energie, erscheint
+      „Fehlt: Energie“ und nichts wird übernommen. Fehlende Makros blockieren nicht
+      (Schnell-Einträge haben nur kcal).
+- [x] Gesamtgewicht bleibt überschreibbar (gab es schon), Hinweis zum Wiegen ergänzt.
+- [x] Deutsche Texte für „Zur Liste hinzufügen“ und die übrigen Listen-Meldungen ergänzt (waren
+      englisch).
+
+### Tests
+- [x] Bloc: erfolgreiches Speichern liefert `savedRecipe` (das gespeicherte Objekt).
+- [x] Builder-Screen: im Kochen-Modus „Speichern & eintragen“ + Wiege-Hinweis, Speichern gibt das
+      Rezept zurück; sonst unverändert.
+- [x] Add-Screen: Kochen öffnet den Builder mit `saveAndLog`; ein zurückgegebenes Rezept öffnet die
+      Detailansicht mit Mahlzeit und Liste; Zurück ohne Speichern öffnet nichts.
+- [x] `quick_serving_option_test.dart`: „Ganzes Gericht“ nur für Rezepte mit Gewicht und Label.
+- [x] Neu `test/features/recipes/presentation/widgets/food_search_tab_view_test.dart`: Kürzlich als
+      Kacheln, Basisliste vor Produkten, dünner OFF-Treffer wird vollständig übernommen, ohne
+      Energie wird nichts übernommen.
+- Volle Suite: 3.650 grün, 1 rot (bekannter macOS-Test).
+
+### Simulatortest 2026-11-29
+- [x] Hinzufügen → Kochen → Name „Ei“ → Zutat suchen „ei“ (BLS-Eier vorne, als Kacheln) →
+      Hühnerei roh 120 g → „Speichern & eintragen“ → Detailansicht „Ei“ mit „Ganzes Gericht“
+      (120 g, 162 kcal). Eingetragen habe ich nicht; das Testrezept „Ei“ liegt in den Demodaten.
 
 ### Fertig, wenn
-- Hinzufügen → Kochen → 3 Zutaten → Speichern trägt das Rezept in die gewählte Mahlzeit ein und es
-  erscheint danach unter Zuletzt.
+- Hinzufügen → Kochen → Zutaten → Speichern trägt das Rezept in die gewählte Mahlzeit ein und es
+  erscheint danach unter Zuletzt. **(Ablauf bis zur Detailansicht im Simulator geprüft; das
+  Eintragen selbst ist der bestehende, getestete Weg der Detailansicht.)**
 
 ## Phase 4 – KI-Foto erstellt Rezept oder Mahlzeit
 
@@ -328,7 +364,7 @@ Hängt von Phase 3 ab (Speichern + Eintragen).
 |---|---|---|---|
 | 0 Vorbereitung | – | erledigt (Messung offen) | – |
 | 1 Basislebensmittel | `feat/basic-food-search` | umgesetzt, im Simulator getestet, committet | |
-| 2 Kachel-Screen | `feat/add-screen-tiles` (auf Phase 1) | umgesetzt, im Simulator getestet | |
-| 3 Kochen-Modus | `feat/cook-mode` | offen | |
+| 2 Kachel-Screen | `feat/add-screen-tiles` (auf Phase 1) | umgesetzt, im Simulator getestet, committet | |
+| 3 Kochen-Modus | `feat/cook-mode` (auf Phase 2) | umgesetzt, im Simulator getestet | |
 | 4 KI-Foto → Rezept | `feat/ai-photo-recipe` | offen | |
 | 5 Abschluss | – | offen | |
