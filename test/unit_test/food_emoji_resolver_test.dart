@@ -113,4 +113,47 @@ void main() {
       expect(resolveFoodEmoji('greens'), '🥬');
     });
   });
+
+  group('resolveFoodEmoji — German names', () {
+    String? de(String name) => resolveFoodEmoji(name, languageCode: 'de');
+
+    test('a compound is named by its last part', () {
+      expect(de('Hühnerei roh'), '🥚');
+      expect(de('Vollmilch frisch, 3,5 % Fett'), '🥛');
+      expect(de('Kidneybohne reif, gekocht'), '🫘');
+      expect(de('Thunfisch im eigenen Saft, Konserve'), '🐟');
+    });
+
+    test('a longer ending wins over the shorter one inside it', () {
+      expect(de('Knoblauch roh'), '🧄');
+      expect(de('Kartoffelbrei'), '🥣');
+      expect(de('Kürbiskern'), '🌰');
+      expect(de('Milchschokolade'), '🍫');
+      expect(de('Süßkartoffel roh'), '🍠');
+    });
+
+    test('the first word that matches decides', () {
+      expect(de('Weizen Mehl, Type 405'), '🌾');
+      expect(de('Rind Hackfleisch, roh'), '🥩');
+      expect(de('Natürliches Mineralwasser still'), '💧');
+      expect(de('Garnele/Granat/Krabbe, roh'), '🦐');
+    });
+
+    test('a food with no fitting emoji gets none, not a later word\'s', () {
+      expect(de('Hefe Flocken/Nährhefe'), isNull);
+      expect(de('Apfelessig'), isNull);
+      expect(de('Radieschen roh'), isNull);
+    });
+
+    test('the English map still answers first', () {
+      expect(de('Milk, fluid, nonfat'), '🥛');
+    });
+
+    test('other languages never match by ending', () {
+      // "tamarind" ends in "rind", which is beef only in German.
+      expect(resolveFoodEmoji('Tamarind, raw'), isNull);
+      expect(resolveFoodEmoji('Hühnerei roh'), isNull);
+      expect(resolveFoodEmoji('Hühnerei roh', languageCode: 'en'), isNull);
+    });
+  });
 }

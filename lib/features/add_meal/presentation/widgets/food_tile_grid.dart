@@ -268,7 +268,12 @@ class _FoodThumbnail extends StatelessWidget {
         : AppPalette.light;
     final scheme = Theme.of(context).colorScheme;
     final isRecipe = meal.source == MealSourceEntity.recipe;
-    final fallback = _fallback(palette, scheme.primary, isRecipe);
+    final fallback = _fallback(
+      palette,
+      scheme.primary,
+      isRecipe,
+      Localizations.localeOf(context).languageCode,
+    );
     Widget content;
     if (busy) {
       content = Container(
@@ -343,9 +348,14 @@ class _FoodThumbnail extends StatelessWidget {
   /// An emoji for a reference food, whose head noun names the food; an
   /// icon for products (a brand name would often mislead the emoji) and
   /// recipes.
-  Widget _fallback(AppPalette palette, Color accent, bool isRecipe) {
+  Widget _fallback(
+    AppPalette palette,
+    Color accent,
+    bool isRecipe,
+    String languageCode,
+  ) {
     final emoji = meal.source == MealSourceEntity.fdc
-        ? resolveFoodEmoji(meal.name)
+        ? resolveFoodEmoji(meal.name, languageCode: languageCode)
         : null;
     return Container(
       alignment: Alignment.center,
