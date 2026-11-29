@@ -20,6 +20,8 @@ Stand: 2026-11-29.
 | 2026-11-29 | Basislebensmittel: **eingebaute Offline-Liste (~200 Einträge aus BLS) + neues Ranking**, Referenzdaten vor OFF, ohne auf OFF zu warten. |
 | 2026-11-29 | Daten der Basisliste aus der offiziellen BLS-4.0-Datei (blsdb.de), nicht aus dem Backend. Folge: keine Backend-IDs, Abgleich mit Backend-Treffern über den Namen. |
 | 2026-11-29 | Neues Ranking nur auf dem Such-Screen (`referenceFirst`), die KI-Auflösung behält ihr bisheriges Ranking. Bei Markennamen (ein Suchwort, das in keinem Referenz-Lebensmittel vorkommt) gilt das alte Verhalten. |
+| 2026-11-29 | Phase 2 baut auf Phase 1 auf (`feat/add-screen-tiles` von `feat/basic-food-search`), weil beide den Add-Screen ändern. |
+| 2026-11-29 | Schnelles Tracking und Beschreiben bleiben erreichbar, im ⋯-Menü der AppBar. Die Liste „To log“ steht als Chip-Zeile unten statt oben (Simulatortest). |
 | 2026-11-29 | Vorerst keine Standardportionen (1 Ei = x g) in der Basisliste: Der BLS liefert keine, und erfundene Gewichte wollten wir nicht einbauen. Das Format unterstützt sie schon. |
 
 ## Ist-Zustand (Ausgangspunkt)
@@ -142,50 +144,82 @@ Unabhängig von den anderen Phasen, größter Nutzen pro Aufwand, daher zuerst.
 
 ## Phase 2 – Neuer Hinzufügen-Screen mit Kacheln
 
-### Layout
+### Layout (umgesetzt)
 ```
 ┌──────────────────────────────┐
-│ ← Frühstück                  │
-│ [🔍 Lebensmittel suchen  ▦ 📷]│  ▦ = Barcode, 📷 = KI-Foto (nur wenn KI aktiv)
-│ ( Zuletzt | Favoriten )      │  SegmentedButton, nur bei leerer Suche
+│ ← Frühstück               ⋯  │  ⋯ = Schnelles Tracking, Beschreiben
+│ [🔍 Suchen        ▦ 📷] [🔍] │  ▦ = Barcode, 📷 = KI-Foto (nur wenn KI aktiv)
+│ ( Kürzlich | Favoriten )     │  SegmentedButton, nur bei leerer Suche
 │ ┌────┐ ┌────┐ ┌────┐         │
-│ │ 🥚 │ │ 🍞 │ │ 🥛 │         │  Kachel: Foto/Emoji, Name (2 Zeilen),
-│ │Ei  │ │Brot│ │Milch│        │  kcal der Standardportion, Tap = in die Liste
+│ │ 🥚 ☆│ │ 🍞 ☆│ │ 🥛 ☆│      │  Kachel: Bild/Emoji, Name (2 Zeilen), Marke/Quelle,
+│ │Ei  │ │Brot│ │Milch│        │  kcal · Standardmenge. Tap = in die Liste, lang = Detail
 │ └────┘ └────┘ └────┘         │
 │ …                            │
 ├──────────────────────────────┤
-│ [🍳 Kochen]   [3 eintragen]  │  „eintragen“ nur, wenn die LogTray Einträge hat
+│ [Apple 100 g ✕] [Reis ✕]  🗑 │  Liste als Chip-Zeile, nur wenn sie Einträge hat
+│ [🍳] [✓ 2 Einträge  175 kcal]│  ohne Liste: [🍳 Kochen] über die ganze Breite
 └──────────────────────────────┘
 ```
 
-- [ ] Neues Widget `FoodTileGrid` (`lib/features/add_meal/presentation/widgets/food_tile_grid.dart`):
-      `GridView.builder` mit `SliverGridDelegateWithMaxCrossAxisExtent` (≈120 px), damit Telefon,
-      Querformat und Tablet ohne Sonderfälle passen.
-- [ ] Neues Widget `FoodTile`: Bild (`localImagePath` / `thumbnailImageUrl`), sonst Emoji aus
-      `food_emoji_resolver.dart`. Name `maxLines: 2`, Ellipsis. Tap = wie heutiges „+“ (LogTray),
-      Long-Press = Meal-Detail. Favoriten-Stern klein in der Ecke.
-- [ ] Suchergebnisse ebenfalls als Kacheln, damit der Screen eine einzige Darstellung hat.
-- [ ] Entfernen: `_buildSourceChips`, `AddFoodMethodTiles`, `DescribeMealPanel`, AppBar-Aktionen
-      Schnell-Eintrag und „+“. Code von `QuickAddBottomSheet` und Beschreiben bleibt erhalten
-      (wird ggf. später in ein ⋮-Menü gelegt, siehe offene Punkte).
-- [ ] Barcode- und Kamera-Icon als `suffixIcon` im `MealSearchBar`.
-- [ ] Untere Leiste: `Kochen` (`FilledButton.tonalIcon`) immer, `LogTrayLogButton` daneben, wenn die
-      Liste Einträge hat. Verhalten über der Tastatur wie heute (#1520) beibehalten.
-- [ ] Semantics-IDs: `add-meal-tab-recent`, `add-meal-tab-favourites`, `add-meal-tiles` (Parent
-      des Grids), `add-meal-cook-mode`, `add-meal-barcode`, `add-meal-ai-photo`.
-- [ ] Neue Strings nur in `lib/l10n/intl_en.arb` (+ `just gen_l10n`). Da der Fork keine
-      Weblate-PRs bekommt: deutsche Texte für den Eigengebrauch separat in `intl_de.arb` committen.
-- [ ] Overflow-Regeln aus AGENTS.md beachten: lange deutsche Namen, große Systemschrift, Querformat.
+- [x] `FoodTileGrid` und `FoodTile` in `lib/features/add_meal/presentation/widgets/food_tile_grid.dart`.
+      Das Raster ist ein Sliver (`SliverGrid` mit `SliverGridDelegateWithMaxCrossAxisExtent`,
+      124 px, mit großer Schrift breiter). Die Kachelhöhe wird aus der Textgröße berechnet, nicht aus
+      einem festen Seitenverhältnis.
+- [x] `FoodTile`: Bild (`localImagePath` / `thumbnailImageUrl`), sonst Emoji (`food_emoji_resolver.dart`)
+      oder Symbol. Name `AutoSizeText`, 2 Zeilen. Darunter Marke oder Quelle (BLS, Open Food Facts,
+      Rezept) und „kcal · Standardmenge“ wie beim bisherigen „+“. Tap = wie „+“, langes Drücken =
+      Detailansicht. Kleiner Stern oben rechts (`FavouriteToggleButton(compact: true)`). Zähler-Badge
+      und grüner Rand, wenn das Lebensmittel schon in der Liste ist. Spinner, während ein dünner
+      OFF-Treffer nachgeladen wird.
+- [x] Suchergebnisse ebenfalls als Kacheln.
+- [x] Entfernt: Quellen-Chips (Alle/Produkte/Lebensmittel), `AddFoodMethodTiles`, `DescribeMealPanel`,
+      AppBar-„+“ (eigene Mahlzeit). Schnelles Tracking und Beschreiben liegen jetzt im ⋯-Menü
+      (offener Punkt entschieden, siehe unten). „Eigene Mahlzeit erstellen“ bleibt nur im
+      Keine-Treffer-Zustand. Die Klassen `AddFoodMethodTiles` und `DescribeMealPanel` sind noch im
+      Code, aber ungenutzt (Aufräumen in Phase 5, um Merge-Konflikte mit upstream klein zu halten).
+- [x] Barcode- und Kamera-Icon im `MealSearchBar` (neuer Parameter `onPhotoPressed`).
+- [x] Untere Leiste: `Kochen` immer; mit Einträgen schrumpft es aufs Symbol, daneben
+      `LogTrayLogButton`, darüber die Liste als Chip-Zeile (`LogTrayChips`). Bei offener Tastatur
+      schwebt nur der Speichern-Button darüber (#1520 wie bisher).
+- [x] **Abweichung vom Entwurf:** Die Liste „To log“ stand oben über den Kacheln. Im Simulator hat
+      der erste Tipp die Liste eingeblendet und alle Kacheln nach unten geschoben, der zweite Tipp an
+      derselben Stelle traf dann die Kachel darunter. Deshalb jetzt die Chip-Zeile unten.
+- [x] **Abweichung vom Entwurf:** Der ganze Inhalt (Suchfeld, Tabs/Überschrift, Kacheln) ist ein
+      `CustomScrollView`. Mit Tabs fest über dem Raster blieb im Querformat nur ~48 px für die
+      Kacheln (Überlauf). Das Suchfeld ist ab 480 px Höhe oben fixiert (`PinnedHeaderSliver`),
+      darunter scrollt es mit.
+- [x] Semantics-IDs: `add-meal-tab-recent`, `add-meal-tab-favourites`, `add-meal-cook-mode`,
+      `add-meal-more`, `add-meal-quick-add`, `add-meal-describe`, `meal-search-photo`. Barcode behält
+      `meal-search-barcode`, die Raster behalten `add-meal-recent-list`, `add-meal-favourites-list`,
+      `add-meal-all-list` (statt eines neuen `add-meal-tiles`), damit bestehende Treiber passen.
+- [x] Neue Strings in `intl_en.arb` (`addMealCookLabel`, `addMealTileDetailsHint`), Deutsch in
+      `intl_de.arb`, dazu die bisher fehlenden deutschen Texte für Favoriten, Beschreiben und
+      Mahlzeit fotografieren.
+- [x] Overflow: Widget-Tests mit Textgröße 2,0 bei 640×360 und 360×780 sowie Querformat 780×360,
+      jeweils mit Einträgen in der Liste.
 
 ### Tests
-- [ ] Bestehende Widget-Tests anpassen: `add_meal_screen_methods_test.dart`,
-      `add_meal_screen_recent_search_test.dart`, `favourites_tab_test.dart`, `log_tray_test.dart`.
-- [ ] Neuer Widget-Test: Kachel-Tap legt Eintrag in die LogTray, „eintragen“ erscheint.
-- [ ] Neuer Widget-Test: Text-Skalierung 2.0 und 640×360 ohne Overflow.
+- [x] Angepasst: `add_meal_screen_methods_test.dart` (neu geschrieben: Suchfeld-Icons, Menü, Kochen,
+      Tabs, Overflow), `add_meal_screen_recent_search_test.dart` (Sticky-Recent #576 entfällt: Tippen
+      sucht immer überall), `favourites_tab_test.dart` (Tippen sucht überall, Leeren führt zurück zu
+      Favoriten), `log_tray_test.dart`, `add_meal_screen_search_states_test.dart`,
+      `add_meal_screen_provider_failure_test.dart`.
+- [x] Neu: Kachel zeigt Standardmenge und Zähler; zweimal Tippen trifft dieselbe Kachel (Regression
+      aus dem Simulator); Overflow bei großer Schrift und Querformat.
+- Volle Suite: 3.638 grün, 1 rot (bekannter macOS-Test `plaintext_destination_guard_test`).
+
+### Simulatortest 2026-11-29 (iPhone 17, Demodaten)
+- [x] Leere Suche zeigt Kürzlich als Kacheln mit Fotos und kcal; Favoriten-Tab schaltet um.
+- [x] Zweimal Tippen auf „Apple“: Zähler 2, Chips unten, „2 Einträge speichern · 104 kcal“ in einer Zeile.
+- [x] „eier“: Hühnerei roh/gekocht/gebraten (BLS) zuerst, dann OFF-Produkte mit Marke.
+- [x] ⋯-Menü mit Schnelles Tracking und Beschreiben.
+- Beobachtung: Deutsche BLS-Namen bekommen kein Emoji (`resolveFoodEmoji` kennt nur englische
+  Kopfwörter), die Kachel zeigt dann das Besteck-Symbol.
+- Nicht geprüft: Querformat und große Schrift am Gerät (nur Widget-Tests), Android.
 
 ### Fertig, wenn
-- Leere Suche zeigt Zuletzt-Kacheln, Umschalten auf Favoriten funktioniert.
-- Kein Chip und kein Beschreiben-Panel mehr auf dem Screen.
+- Leere Suche zeigt Zuletzt-Kacheln, Umschalten auf Favoriten funktioniert. **(erledigt)**
+- Kein Chip und kein Beschreiben-Panel mehr auf dem Screen. **(erledigt)**
 
 ## Phase 3 – Kochen-Modus
 
@@ -282,18 +316,19 @@ Hängt von Phase 3 ab (Speichern + Eintragen).
 
 ## Offene Punkte
 
-- [ ] Schnell-Eintrag (nur kcal) und Beschreiben (Text/Sprache) sind danach auf dem Screen nicht
-      mehr erreichbar. Ganz weglassen oder in ein ⋮-Menü in der AppBar?
+- [x] Schnell-Eintrag (nur kcal) und Beschreiben (Text/Sprache): liegen im ⋯-Menü der AppBar
+      (Phase 2). Beschreiben öffnet direkt den Prüf-Screen mit Texteingabe.
 - [ ] Sollen Suchergebnisse wirklich Kacheln sein, oder bei vielen Treffern eine kompakte Liste?
-      Nach Phase 2 am Gerät entscheiden.
+      Umgesetzt als Kacheln; am eigenen Gerät beurteilen.
+- [ ] Emojis für deutsche BLS-Namen (`food_emoji_resolver.dart` um deutsche Kopfwörter ergänzen).
 
 ## Fortschritt
 
 | Phase | Branch | Status | PR |
 |---|---|---|---|
 | 0 Vorbereitung | – | erledigt (Messung offen) | – |
-| 1 Basislebensmittel | `feat/basic-food-search` | umgesetzt, im Simulator getestet | |
-| 2 Kachel-Screen | `feat/add-screen-tiles` | offen | |
+| 1 Basislebensmittel | `feat/basic-food-search` | umgesetzt, im Simulator getestet, committet | |
+| 2 Kachel-Screen | `feat/add-screen-tiles` (auf Phase 1) | umgesetzt, im Simulator getestet | |
 | 3 Kochen-Modus | `feat/cook-mode` | offen | |
 | 4 KI-Foto → Rezept | `feat/ai-photo-recipe` | offen | |
 | 5 Abschluss | – | offen | |
