@@ -27,7 +27,15 @@ final class MealPhotoContent extends MealContent {
   final String mediaType;
   final String base64Data;
 
-  const MealPhotoContent({required this.mediaType, required this.base64Data});
+  /// The text that goes with the picture. The foods list asks what is in
+  /// it; the dish path asks what was cooked.
+  final String prompt;
+
+  const MealPhotoContent({
+    required this.mediaType,
+    required this.base64Data,
+    this.prompt = mealPhotoContentPrompt,
+  });
 }
 
 /// The text part that accompanies a photo. Short on purpose: the system
@@ -38,6 +46,28 @@ const mealPhotoContentPrompt = 'List the foods in this photo.';
 const mealItemsToolName = 'log_meal_items';
 
 const mealItemsToolDescription = 'Record the food items found.';
+
+/// One tool a provider is forced to call: its name, what it is for, and the
+/// JSON Schema of its input. Every provider renders it in its own wire
+/// format; none adds to it.
+class MealTool {
+  final String name;
+  final String description;
+  final Map<String, Object?> schema;
+
+  const MealTool({
+    required this.name,
+    required this.description,
+    required this.schema,
+  });
+}
+
+/// The food items tool every text and counted-photo read uses.
+const mealItemsTool = MealTool(
+  name: mealItemsToolName,
+  description: mealItemsToolDescription,
+  schema: mealItemsToolSchema,
+);
 
 /// The schema every provider is held to. **No nutrition fields, by
 /// construction.**
@@ -226,5 +256,17 @@ abstract interface class MealItemsApi {
   Future<MealTextParseResult> requestItems({
     required MealContent content,
     required String system,
+  });
+
+  /// One forced call of [tool], returning its input object exactly as the
+  /// model sent it. **Unvalidated**: the caller owns the check, the way
+  /// [requestItems] owns [mealItemsFromJson] — see `photoDishFromJson`.
+  ///
+  /// Raises [MealInterpreterException] for the same failures as
+  /// [requestItems], and when the reply carries no call of [tool].
+  Future<Map<dynamic, dynamic>> requestToolInput({
+    required MealContent content,
+    required String system,
+    required MealTool tool,
   });
 }

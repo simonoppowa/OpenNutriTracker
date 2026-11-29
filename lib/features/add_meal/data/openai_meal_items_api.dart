@@ -53,6 +53,25 @@ class OpenAiMealItemsApi implements MealItemsApi {
     required MealContent content,
     required String system,
   }) async {
+    final input = await requestToolInput(
+      content: content,
+      system: system,
+      tool: mealItemsTool,
+    );
+    return validateParsedMealItems(
+      mealItemsFromJson(input['items']),
+      // Only the typed path corroborates: a photograph states no units at
+      // all, and its own counts-only filter already drops them.
+      statedIn: content is MealTextContent ? content.text : null,
+    );
+  }
+
+  @override
+  Future<Map<dynamic, dynamic>> requestToolInput({
+    required MealContent content,
+    required String system,
+    required MealTool tool,
+  }) async {
     final body = jsonEncode({
       'model': model,
       // Responses carries the system prompt here. There is no system role in
@@ -67,9 +86,9 @@ class OpenAiMealItemsApi implements MealItemsApi {
           // Completions nests both inside a `function` object, and sending
           // that shape here is rejected.
           'type': 'function',
-          'name': mealItemsToolName,
-          'description': mealItemsToolDescription,
-          'parameters': mealItemsToolSchema,
+          'name': tool.name,
+          'description': tool.description,
+          'parameters': tool.schema,
           // **Explicit, and the whole reason this line exists.** Omitting
           // `strict` on Responses does not leave the schema alone — it
           // normalises it into strict mode, which requires every key in
@@ -88,7 +107,7 @@ class OpenAiMealItemsApi implements MealItemsApi {
           'strict': false,
         },
       ],
-      'tool_choice': {'type': 'function', 'name': mealItemsToolName},
+      'tool_choice': {'type': 'function', 'name': tool.name},
       // The app never leaves content on a provider's side that it can avoid
       // leaving. Responses stores by default, so this is not a no-op.
       'store': false,
@@ -130,12 +149,7 @@ class OpenAiMealItemsApi implements MealItemsApi {
       throw const MealInterpreterException('malformed response');
     }
 
-    return validateParsedMealItems(
-      _itemsFrom(decoded),
-      // Only the typed path corroborates: a photograph states no units at
-      // all, and its own counts-only filter already drops them.
-      statedIn: content is MealTextContent ? content.text : null,
-    );
+    return _toolInputFrom(decoded, tool.name);
   }
 
   /// Responses content. **Image before text**, matching the Anthropic client
@@ -151,7 +165,7 @@ class OpenAiMealItemsApi implements MealItemsApi {
             'type': 'input_image',
             'image_url': 'data:$mediaType;base64,$base64Data',
           },
-          {'type': 'input_text', 'text': mealPhotoContentPrompt},
+          {'type': 'input_text', 'text': content.prompt},
         ],
       };
 
@@ -161,7 +175,10 @@ class OpenAiMealItemsApi implements MealItemsApi {
   /// summaries and any prose the model produced, so it has to be searched for
   /// rather than indexed. Its `arguments` is a JSON *string*, as on the
   /// OpenRouter path and unlike Anthropic's, which returns an object.
-  List<ParsedMealItem> _itemsFrom(Map<String, dynamic> decoded) {
+  Map<dynamic, dynamic> _toolInputFrom(
+    Map<String, dynamic> decoded,
+    String toolName,
+  ) {
     final output = decoded['output'];
     if (output is! List) {
       throw const MealInterpreterException('response has no output');
@@ -174,7 +191,7 @@ class OpenAiMealItemsApi implements MealItemsApi {
       // should be impossible — but "impossible" here means parsing whatever
       // arrived as though it were a meal, and the cost of the check is a
       // line.
-      if (entry['name'] != mealItemsToolName) continue;
+      if (entry['name'] != toolName) continue;
       final arguments = entry['arguments'];
       if (arguments is! String) {
         throw const MealInterpreterException('tool call has no arguments');
@@ -190,7 +207,7 @@ class OpenAiMealItemsApi implements MealItemsApi {
       if (parsed is! Map) {
         throw const MealInterpreterException('tool call is not an object');
       }
-      return mealItemsFromJson(parsed['items']);
+      return parsed;
     }
 
     // A forced tool call that came back as prose. Raising beats returning

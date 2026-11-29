@@ -57,6 +57,29 @@ class ReadMealPhotoEvent extends BulkAddEvent {
   ];
 }
 
+/// A photo to read as a dish (the add screen's camera): its name, one food
+/// or several, and each ingredient with an estimated weight.
+class ReadMealDishPhotoEvent extends BulkAddEvent {
+  final MealPhoto photo;
+  final bool usesImperialUnits;
+  final String? localeCode;
+
+  const ReadMealDishPhotoEvent({
+    required this.photo,
+    required this.usesImperialUnits,
+    this.localeCode,
+  });
+
+  // The bytes are not compared, as on [ReadMealPhotoEvent].
+  @override
+  List<Object?> get props => [
+    photo.mediaType,
+    photo.bytes.length,
+    usesImperialUnits,
+    localeCode,
+  ];
+}
+
 /// The photo never made it as far as the model — the picker threw, or the
 /// encoder could not produce something sendable.
 ///

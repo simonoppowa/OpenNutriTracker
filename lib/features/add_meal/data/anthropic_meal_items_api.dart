@@ -61,15 +61,34 @@ class AnthropicMealItemsApi implements MealItemsApi {
     required MealContent content,
     required String system,
   }) async {
+    final input = await requestToolInput(
+      content: content,
+      system: system,
+      tool: mealItemsTool,
+    );
+    return validateParsedMealItems(
+      mealItemsFromJson(input['items']),
+      // Only the typed path corroborates: a photograph states no units at
+      // all, and its own counts-only filter already drops them.
+      statedIn: content is MealTextContent ? content.text : null,
+    );
+  }
+
+  @override
+  Future<Map<dynamic, dynamic>> requestToolInput({
+    required MealContent content,
+    required String system,
+    required MealTool tool,
+  }) async {
     final body = jsonEncode({
       'model': model,
       'max_tokens': _maxTokens,
       'system': system,
       'tools': [
         {
-          'name': mealItemsToolName,
-          'description': mealItemsToolDescription,
-          'input_schema': mealItemsToolSchema,
+          'name': tool.name,
+          'description': tool.description,
+          'input_schema': tool.schema,
         },
       ],
       // Forcing the tool is what makes the reply parseable. Without it the
@@ -79,10 +98,10 @@ class AnthropicMealItemsApi implements MealItemsApi {
       // Sonnet 5.5 accepts with `auto`.
       ...switch (toolCall) {
         AiToolCall.forced => {
-          'tool_choice': {'type': 'tool', 'name': mealItemsToolName},
+          'tool_choice': {'type': 'tool', 'name': tool.name},
         },
         AiToolCall.forcedThinkingOff => {
-          'tool_choice': {'type': 'tool', 'name': mealItemsToolName},
+          'tool_choice': {'type': 'tool', 'name': tool.name},
           'thinking': {'type': 'disabled'},
         },
         AiToolCall.auto => {
@@ -124,12 +143,7 @@ class AnthropicMealItemsApi implements MealItemsApi {
       );
     }
 
-    return validateParsedMealItems(
-      _itemsFrom(response.body),
-      // Only the typed path corroborates: a photograph states no units at
-      // all, and its own counts-only filter already drops them.
-      statedIn: content is MealTextContent ? content.text : null,
-    );
+    return _toolInputFrom(response.body, tool.name);
   }
 
   /// What Anthropic's status codes mean here.
@@ -177,14 +191,14 @@ class AnthropicMealItemsApi implements MealItemsApi {
           'data': base64Data,
         },
       },
-      {'type': 'text', 'text': mealPhotoContentPrompt},
+      {'type': 'text', 'text': content.prompt},
     ],
   };
 
   /// Pulls the tool input out of the reply. Every shape that is not the one
   /// expected raises rather than guessing, so a changed API surfaces as a
   /// handled failure instead of silent nonsense.
-  List<ParsedMealItem> _itemsFrom(String responseBody) {
+  Map<dynamic, dynamic> _toolInputFrom(String responseBody, String toolName) {
     final Map<String, dynamic> decoded;
     try {
       decoded = jsonDecode(responseBody) as Map<String, dynamic>;
@@ -200,13 +214,14 @@ class AnthropicMealItemsApi implements MealItemsApi {
     for (final block in content) {
       if (block is! Map) continue;
       if (block['type'] != 'tool_use') continue;
-      if (block['name'] != mealItemsToolName) continue;
+      if (block['name'] != toolName) continue;
 
       // Checked rather than cast: a provider returning something other than
       // an object here would otherwise throw a TypeError straight past the
-      // exception surface the callers rely on.
+      // exception surface the callers rely on. A non-object reads as empty,
+      // which every caller's own check then refuses.
       final input = block['input'];
-      return mealItemsFromJson(input is Map ? input['items'] : null);
+      return input is Map ? input : const {};
     }
 
     throw MealInterpreterException(

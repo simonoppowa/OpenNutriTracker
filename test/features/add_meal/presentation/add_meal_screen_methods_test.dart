@@ -14,6 +14,8 @@ import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/photo_dish.dart';
+import 'package:opennutritracker/features/add_meal/domain/usecase/resolve_photo_dish_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/search_products_usecase.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
@@ -236,6 +238,7 @@ void main() {
     final args = pushed.single.arguments as BulkAddScreenArguments;
     expect(args.initialText, isNull);
     expect(args.startWithPhoto, isFalse);
+    expect(args.photoDish, isFalse);
     expect(args.intakeTypeEntity, IntakeTypeEntity.breakfast);
     expect(args.usesImperialUnits, isTrue);
   });
@@ -254,7 +257,120 @@ void main() {
     expect(pushed.single.name, NavigationOptions.bulkAddRoute);
     final args = pushed.single.arguments as BulkAddScreenArguments;
     expect(args.startWithPhoto, isTrue);
+    expect(args.photoDish, isTrue);
     expect(args.initialText, isNull);
+  });
+
+  group('a photo read as a dish', () {
+    MealEntity food(String name) => MealEntity(
+      code: name,
+      name: name,
+      url: null,
+      mealQuantity: null,
+      mealUnit: 'g',
+      servingQuantity: null,
+      servingUnit: null,
+      servingSize: null,
+      nutriments: MealNutrimentsEntity.empty(),
+      source: MealSourceEntity.fdc,
+    );
+
+    /// Takes the photo and has the review screen hand [draft] back.
+    Future<List<RouteSettings>> returnDraft(
+      WidgetTester tester,
+      PhotoDishDraft draft,
+    ) async {
+      await _register();
+      final pushed = <RouteSettings>[];
+      await tester.pumpWidget(_app(pushed));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsIdentifier('meal-search-photo'));
+      await tester.pumpAndSettle();
+      tester.state<NavigatorState>(find.byType(Navigator)).pop(draft);
+      await tester.pumpAndSettle();
+      return pushed;
+    }
+
+    testWidgets('opens as a new recipe with every estimate marked', (
+      tester,
+    ) async {
+      final egg = food('Ei');
+      final butter = food('Butter');
+      final pushed = await returnDraft(
+        tester,
+        PhotoDishDraft(
+          name: 'Rührei',
+          kind: PhotoDishKind.dish,
+          matches: [
+            PhotoDishMatch(
+              ingredient: const PhotoDishIngredient(query: 'Ei', grams: 120),
+              meal: egg,
+            ),
+            PhotoDishMatch(
+              ingredient: const PhotoDishIngredient(query: 'Butter'),
+              meal: butter,
+            ),
+            const PhotoDishMatch(
+              ingredient: PhotoDishIngredient(query: 'Schnittlauch', grams: 2),
+              meal: null,
+            ),
+          ],
+        ),
+      );
+
+      expect(pushed.last.name, NavigationOptions.recipeBuilderRoute);
+      final args = pushed.last.arguments as RecipeBuilderArguments;
+      expect(args.saveAndLog, isTrue);
+      expect(args.prefillName, 'Rührei');
+      expect(args.prefillIngredients.map((i) => i.meal), [egg, butter]);
+      // No believable estimate for the butter: a round start, marked too.
+      expect(args.prefillIngredients.map((i) => i.grams), [120, 100]);
+      expect(args.prefillUnmatched, ['Schnittlauch']);
+    });
+
+    testWidgets('one food on its own opens at the estimated amount', (
+      tester,
+    ) async {
+      final apple = food('Apfel');
+      final pushed = await returnDraft(
+        tester,
+        PhotoDishDraft(
+          name: 'Apfel',
+          kind: PhotoDishKind.single,
+          matches: [
+            PhotoDishMatch(
+              ingredient: const PhotoDishIngredient(query: 'Apfel', grams: 180),
+              meal: apple,
+            ),
+          ],
+        ),
+      );
+
+      expect(pushed.last.name, NavigationOptions.mealDetailRoute);
+      final args = pushed.last.arguments as MealDetailScreenArguments;
+      expect(args.mealEntity, same(apple));
+      expect(args.estimatedGrams, 180);
+      expect(args.logTray, isNotNull);
+    });
+
+    testWidgets('nothing matched says so and opens nothing', (tester) async {
+      final pushed = await returnDraft(
+        tester,
+        const PhotoDishDraft(
+          name: 'Etwas',
+          kind: PhotoDishKind.dish,
+          matches: [
+            PhotoDishMatch(
+              ingredient: PhotoDishIngredient(query: 'Unbekannt'),
+              meal: null,
+            ),
+          ],
+        ),
+      );
+
+      expect(pushed.single.name, NavigationOptions.bulkAddRoute);
+      expect(find.text(l10nEn.photoNothingMatchedLabel), findsOneWidget);
+    });
   });
 
   testWidgets('Cook starts a new recipe', (tester) async {

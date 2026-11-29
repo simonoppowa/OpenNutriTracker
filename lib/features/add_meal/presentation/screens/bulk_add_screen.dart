@@ -52,6 +52,12 @@ class BulkAddScreenArguments {
   /// checked rows on it and returns there instead of logging them.
   final LogTray? logTray;
 
+  /// Read photos as a dish rather than as a list of foods: the screen pops
+  /// a `PhotoDishDraft` once the photo is read and matched, and the add
+  /// screen turns it into a recipe to review or a food to log. Taking the
+  /// photo, the disclosure before it and every failure stay this screen's.
+  final bool photoDish;
+
   const BulkAddScreenArguments(
     this.intakeTypeEntity,
     this.day,
@@ -59,6 +65,7 @@ class BulkAddScreenArguments {
     this.initialText,
     this.startWithPhoto = false,
     this.logTray,
+    this.photoDish = false,
   });
 }
 
@@ -364,6 +371,21 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // A photo read as a dish is not reviewed here: it goes back to the add
+    // screen, which opens it as a recipe (or a single food) to review.
+    return BlocListener<BulkAddBloc, BulkAddState>(
+      bloc: _bloc,
+      listenWhen: (_, state) => state is BulkAddDishReadyState,
+      listener: (context, state) {
+        if (state is BulkAddDishReadyState) {
+          Navigator.of(context).pop(state.draft);
+        }
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         // Once there are rows the screen is a review, whichever way in the
@@ -1689,12 +1711,19 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
     // A photo replaces the previous batch, so the old controllers go with it.
     _resetAmountControllers();
 
+    final localeCode = Localizations.localeOf(context).languageCode;
     _bloc.add(
-      ReadMealPhotoEvent(
-        photo: photo,
-        usesImperialUnits: _args.usesImperialUnits,
-        localeCode: Localizations.localeOf(context).languageCode,
-      ),
+      _args.photoDish
+          ? ReadMealDishPhotoEvent(
+              photo: photo,
+              usesImperialUnits: _args.usesImperialUnits,
+              localeCode: localeCode,
+            )
+          : ReadMealPhotoEvent(
+              photo: photo,
+              usesImperialUnits: _args.usesImperialUnits,
+              localeCode: localeCode,
+            ),
     );
   }
 

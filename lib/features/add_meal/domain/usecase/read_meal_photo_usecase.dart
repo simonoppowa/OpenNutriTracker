@@ -1,6 +1,7 @@
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_photo_interpreter.dart';
+import 'package:opennutritracker/features/add_meal/domain/photo_dish.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 
 /// What reading a photo produced.
@@ -19,6 +20,14 @@ final class MealPhotoRead extends MealPhotoReadResult {
   final MealTextParseResult result;
 
   const MealPhotoRead(this.result);
+}
+
+/// The model read the photo as a dish (see [ReadMealPhotoUseCase.readDish]).
+/// An empty [dish] is an answer — no food in the photo — not a failure.
+final class MealDishPhotoRead extends MealPhotoReadResult {
+  final PhotoDish dish;
+
+  const MealDishPhotoRead(this.dish);
 }
 
 /// No key stored, or the user has switched the feature off. The screen only
@@ -88,22 +97,53 @@ class ReadMealPhotoUseCase {
   final MealPhotoInterpreter Function(AiSelection selection)
   _interpreterFactory;
 
-  ReadMealPhotoUseCase(this._credentials, this._interpreterFactory);
+  /// The same, for reading a photo as a dish. Optional so a caller that
+  /// only lists foods need not build one; [readDish] reports the feature
+  /// unavailable without it.
+  final MealDishPhotoInterpreter Function(AiSelection selection)?
+  _dishInterpreterFactory;
 
-  Future<MealPhotoReadResult> read(
-    MealPhoto photo, {
-    String? localeCode,
-  }) async {
+  ReadMealPhotoUseCase(
+    this._credentials,
+    this._interpreterFactory, {
+    MealDishPhotoInterpreter Function(AiSelection selection)?
+    dishInterpreterFactory,
+  }) : _dishInterpreterFactory = dishInterpreterFactory;
+
+  Future<MealPhotoReadResult> read(MealPhoto photo, {String? localeCode}) =>
+      _guarded(
+        (selection) async => MealPhotoRead(
+          await _interpreterFactory(
+            selection,
+          ).interpret(photo, localeCode: localeCode),
+        ),
+      );
+
+  /// Reads [photo] as a dish to log or save as a recipe: its name, one food
+  /// or several, and each ingredient with an estimated weight. Fails the
+  /// same ways [read] does, and is told apart from it only by its result.
+  Future<MealPhotoReadResult> readDish(MealPhoto photo, {String? localeCode}) {
+    final factory = _dishInterpreterFactory;
+    if (factory == null) return Future.value(const MealPhotoUnavailable());
+    return _guarded(
+      (selection) async => MealDishPhotoRead(
+        await factory(selection).interpret(photo, localeCode: localeCode),
+      ),
+    );
+  }
+
+  /// Runs one read for the stored selection and turns every failure into a
+  /// [MealPhotoFailed] the user can act on.
+  Future<MealPhotoReadResult> _guarded(
+    Future<MealPhotoReadResult> Function(AiSelection selection) run,
+  ) async {
     final selection = await _credentials.readSelection();
     if (selection == null) {
       return const MealPhotoUnavailable();
     }
 
     try {
-      final result = await _interpreterFactory(
-        selection,
-      ).interpret(photo, localeCode: localeCode);
-      return MealPhotoRead(result);
+      return await run(selection);
     } on MealInterpreterException catch (e) {
       _log.info('Photo interpreter failed: ${e.reason}');
       if (e.failure == MealInterpreterFailure.unsupported) {

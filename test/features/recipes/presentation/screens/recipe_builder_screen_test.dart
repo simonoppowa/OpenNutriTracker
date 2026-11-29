@@ -331,4 +331,97 @@ void main() {
     );
     expect(find.text(l10nEn.recipeTotalWeightCookedHint), findsNothing);
   });
+
+  group('prefilled from a photo', () {
+    MealEntity food(String name, double kcal) => MealEntity(
+      code: name,
+      name: name,
+      url: null,
+      mealQuantity: null,
+      mealUnit: 'g',
+      servingQuantity: null,
+      servingUnit: null,
+      servingSize: null,
+      nutriments: MealNutrimentsEntity(
+        energyKcal100: kcal,
+        carbohydrates100: 1,
+        fat100: 10,
+        proteins100: 12,
+        sugars100: null,
+        saturatedFat100: null,
+        fiber100: null,
+      ),
+      source: MealSourceEntity.fdc,
+    );
+
+    Future<void> pumpPrefilled(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ChangeNotifierProvider<EnergyUnitProvider>(
+          create: (_) => EnergyUnitProvider(),
+          child: MaterialApp(
+            localizationsDelegates: const [S.delegate],
+            supportedLocales: S.supportedLocales,
+            onGenerateRoute: (_) => MaterialPageRoute(
+              settings: RouteSettings(
+                arguments: RecipeBuilderArguments(
+                  saveAndLog: true,
+                  prefillName: 'Rührei',
+                  prefillIngredients: [
+                    RecipePrefillIngredient(meal: food('Ei', 140), grams: 120),
+                    RecipePrefillIngredient(
+                      meal: food('Butter', 740),
+                      grams: 10,
+                    ),
+                  ],
+                  prefillUnmatched: const ['Schnittlauch'],
+                ),
+              ),
+              builder: (_) => const RecipeBuilderScreen(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Finder estimatedChips() =>
+        find.bySemanticsIdentifier('recipe-ingredient-estimated');
+
+    testWidgets('starts with the name, the ingredients marked as estimated, '
+        'and what was not found', (tester) async {
+      await pumpPrefilled(tester);
+
+      expect(find.widgetWithText(TextField, 'Rührei'), findsOneWidget);
+      expect(find.text('Ei'), findsOneWidget);
+      expect(find.text('Butter'), findsOneWidget);
+      expect(estimatedChips(), findsNWidgets(2));
+      expect(
+        find.textContaining(l10nEn.recipePhotoUnmatchedHint('Schnittlauch')),
+        findsOneWidget,
+      );
+      // 120 g of egg and 10 g of butter: the weight is the ingredient sum.
+      expect(find.widgetWithText(TextField, '130'), findsOneWidget);
+    });
+
+    testWidgets('editing an ingredient takes its estimated mark away', (
+      tester,
+    ) async {
+      await pumpPrefilled(tester);
+
+      await tester.tap(find.text('Ei'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, l10nEn.recipeIngredientAmountLabel),
+        '110',
+      );
+      await tester.tap(find.text(l10nEn.addLabel));
+      await tester.pumpAndSettle();
+
+      expect(estimatedChips(), findsOneWidget);
+      expect(find.text('110 g · 154 kcal'), findsOneWidget);
+    });
+  });
 }

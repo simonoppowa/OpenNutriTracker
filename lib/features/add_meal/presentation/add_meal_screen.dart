@@ -11,6 +11,8 @@ import 'package:opennutritracker/core/utils/navigation_predicates.dart';
 import 'package:opennutritracker/features/add_meal/data/basic_foods/basic_food_catalogue.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/photo_dish.dart';
+import 'package:opennutritracker/features/add_meal/domain/usecase/resolve_photo_dish_usecase.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/add_meal_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/screens/bulk_add_screen.dart';
@@ -565,7 +567,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
     );
   }
 
-  void _openMealDetail(MealEntity meal, bool usesImperialUnits) {
+  void _openMealDetail(
+    MealEntity meal,
+    bool usesImperialUnits, {
+    double? estimatedGrams,
+  }) {
     Navigator.of(context).pushNamed(
       NavigationOptions.mealDetailRoute,
       arguments: MealDetailScreenArguments(
@@ -574,6 +580,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
         _day,
         usesImperialUnits,
         logTray: _logTray,
+        estimatedGrams: estimatedGrams,
       ),
     );
   }
@@ -712,23 +719,79 @@ class _AddMealScreenState extends State<AddMealScreen> {
     Navigator.of(context).pop();
   }
 
-  /// The photo icon and Describe both end on the review screen: a photo or
-  /// a description becomes rows the user checks before anything is logged.
+  /// The photo icon and Describe both open the review screen. Describe
+  /// turns text into rows the user checks there; the photo is read as a
+  /// dish and comes back here as a [PhotoDishDraft] (see [_onPhotoDish]).
   Future<void> _openBulkAdd({bool startWithPhoto = false}) async {
-    final state = _addMealBloc.state;
-    await Navigator.of(context).pushNamed(
+    final usesImperialUnits = _usesImperialUnits;
+    final result = await Navigator.of(context).pushNamed(
       NavigationOptions.bulkAddRoute,
       arguments: BulkAddScreenArguments(
         _mealType.getIntakeType(),
         _day,
-        state is AddMealLoadedState && state.usesImperialUnits,
+        usesImperialUnits,
         startWithPhoto: startWithPhoto,
+        photoDish: startWithPhoto,
         logTray: _logTray,
       ),
     );
     // The review screen can open the AI settings, where the features can be
     // hidden or shown again.
     await _refreshAiHidden();
+    if (result is PhotoDishDraft && mounted) {
+      await _onPhotoDish(result, usesImperialUnits);
+    }
+  }
+
+  /// A photo read as a dish. One food on its own opens in meal detail at the
+  /// estimated amount; anything else opens as a new recipe, every amount
+  /// marked as estimated, and goes on the way Cook does. Either way the user
+  /// sees and confirms the amounts before anything is logged.
+  Future<void> _onPhotoDish(
+    PhotoDishDraft draft,
+    bool usesImperialUnits,
+  ) async {
+    final matched = draft.matched;
+    if (matched.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(S.of(context).photoNothingMatchedLabel)),
+      );
+      return;
+    }
+    if (draft.kind == PhotoDishKind.single &&
+        matched.length == 1 &&
+        draft.unmatched.isEmpty) {
+      final match = matched.single;
+      _openMealDetail(
+        match.meal!,
+        usesImperialUnits,
+        estimatedGrams: match.ingredient.grams,
+      );
+      return;
+    }
+    final recipe = await Navigator.of(context).pushNamed(
+      NavigationOptions.recipeBuilderRoute,
+      arguments: RecipeBuilderArguments(
+        saveAndLog: true,
+        prefillName: draft.name,
+        prefillIngredients: [
+          for (final match in matched)
+            RecipePrefillIngredient(
+              meal: match.meal!,
+              // No believable estimate: a round starting value, marked as
+              // estimated like the rest.
+              grams: match.ingredient.grams ?? 100,
+            ),
+        ],
+        prefillUnmatched: draft.unmatched,
+      ),
+    );
+    _logSavedRecipe(recipe);
+  }
+
+  bool get _usesImperialUnits {
+    final state = _addMealBloc.state;
+    return state is AddMealLoadedState && state.usesImperialUnits;
   }
 
   /// Cook: a new recipe, then straight on to logging it. The builder pops
@@ -740,12 +803,14 @@ class _AddMealScreenState extends State<AddMealScreen> {
       NavigationOptions.recipeBuilderRoute,
       arguments: const RecipeBuilderArguments(saveAndLog: true),
     );
+    _logSavedRecipe(recipe);
+  }
+
+  /// Opens a recipe the builder just saved for logging to this meal; does
+  /// nothing when the builder was left without saving.
+  void _logSavedRecipe(Object? recipe) {
     if (recipe is! RecipeEntity || !mounted) return;
-    final state = _addMealBloc.state;
-    _openMealDetail(
-      recipe.toMealEntity(),
-      state is AddMealLoadedState && state.usesImperialUnits,
-    );
+    _openMealDetail(recipe.toMealEntity(), _usesImperialUnits);
   }
 
   void _onQuickAddPressed() {

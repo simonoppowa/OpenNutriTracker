@@ -6,6 +6,7 @@ import 'package:opennutritracker/features/add_meal/domain/meal_photo_interpreter
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_photo_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_text_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/resolve_parsed_meals_usecase.dart';
+import 'package:opennutritracker/features/add_meal/domain/usecase/resolve_photo_dish_usecase.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_match.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
@@ -406,6 +407,11 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
   final ReadMealTextUseCase _readMealTextUseCase;
   final ReadMealPhotoUseCase _readMealPhotoUseCase;
 
+  /// Matches a photo read as a dish to foods. Optional so the screens that
+  /// only list foods need not provide it; without it a dish read reports
+  /// the feature unavailable.
+  final ResolvePhotoDishUseCase? _resolvePhotoDishUseCase;
+
   /// Which read is current. Bumped by every parse, photo read and cancel, and
   /// compared after every await, so a result that lands for an earlier
   /// attempt is dropped. `emit.isDone` cannot do this: it only answers for a
@@ -418,10 +424,13 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
   BulkAddBloc(
     this._resolveParsedMealsUseCase,
     this._readMealTextUseCase,
-    this._readMealPhotoUseCase,
-  ) : super(const BulkAddInitial()) {
+    this._readMealPhotoUseCase, {
+    ResolvePhotoDishUseCase? resolvePhotoDishUseCase,
+  }) : _resolvePhotoDishUseCase = resolvePhotoDishUseCase,
+       super(const BulkAddInitial()) {
     on<ParseBulkTextEvent>(_onParse);
     on<ReadMealPhotoEvent>(_onReadPhoto);
+    on<ReadMealDishPhotoEvent>(_onReadDishPhoto);
     on<ReadMealPhotoFailedEvent>(
       (event, emit) => emit(BulkAddPhotoErrorState(event.error)),
     );
@@ -481,19 +490,11 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
       case MealPhotoUnavailable():
         emit(const BulkAddPhotoErrorState(BulkAddPhotoError.unavailable));
       case MealPhotoFailed(:final failure):
-        emit(
-          BulkAddPhotoErrorState(switch (failure) {
-            MealPhotoFailure.auth => BulkAddPhotoError.auth,
-            // The provider will refuse this picture every time, so it lands
-            // on "try another photo" rather than on "try again".
-            MealPhotoFailure.rejectedImage => BulkAddPhotoError.unreadable,
-            MealPhotoFailure.unsupported => BulkAddPhotoError.unsupported,
-            MealPhotoFailure.insecureDestination =>
-              BulkAddPhotoError.insecureDestination,
-            MealPhotoFailure.billing => BulkAddPhotoError.billing,
-            MealPhotoFailure.transient => BulkAddPhotoError.transient,
-          }),
-        );
+        emit(BulkAddPhotoErrorState(_photoErrorFor(failure)));
+      // Only [ReadMealPhotoUseCase.readDish] returns a dish, and this
+      // handler calls [ReadMealPhotoUseCase.read].
+      case MealDishPhotoRead():
+        emit(const BulkAddPhotoErrorState(BulkAddPhotoError.transient));
       case MealPhotoRead(:final result):
         // An empty list is an answer, not a failure: the model looked and
         // found no food. It lands on the same "nothing to log" message the
@@ -506,6 +507,70 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
           usesImperialUnits: event.usesImperialUnits,
           source: BulkAddReadSource.photo,
         );
+    }
+  }
+
+  /// What the user is told for each way a photo read can fail.
+  static BulkAddPhotoError _photoErrorFor(MealPhotoFailure failure) =>
+      switch (failure) {
+        MealPhotoFailure.auth => BulkAddPhotoError.auth,
+        // The provider will refuse this picture every time, so it lands on
+        // "try another photo" rather than on "try again".
+        MealPhotoFailure.rejectedImage => BulkAddPhotoError.unreadable,
+        MealPhotoFailure.unsupported => BulkAddPhotoError.unsupported,
+        MealPhotoFailure.insecureDestination =>
+          BulkAddPhotoError.insecureDestination,
+        MealPhotoFailure.billing => BulkAddPhotoError.billing,
+        MealPhotoFailure.transient => BulkAddPhotoError.transient,
+      };
+
+  /// The add screen's camera: the photo read as a dish and matched to
+  /// foods, then handed back as [BulkAddDishReadyState]. Fails exactly like
+  /// [_onReadPhoto], and a photo without food lands on the same "nothing to
+  /// log" answer.
+  Future<void> _onReadDishPhoto(
+    ReadMealDishPhotoEvent event,
+    Emitter<BulkAddState> emit,
+  ) async {
+    final attempt = ++_attempt;
+    emit(BulkAddLoadingState(attempt: attempt));
+
+    final resolver = _resolvePhotoDishUseCase;
+    if (resolver == null) {
+      emit(const BulkAddPhotoErrorState(BulkAddPhotoError.unavailable));
+      return;
+    }
+    final reading = await _readMealPhotoUseCase.readDish(
+      event.photo,
+      localeCode: event.localeCode,
+    );
+    if (emit.isDone || _superseded(attempt)) return;
+
+    switch (reading) {
+      case MealPhotoUnavailable():
+        emit(const BulkAddPhotoErrorState(BulkAddPhotoError.unavailable));
+      case MealPhotoFailed(:final failure):
+        emit(BulkAddPhotoErrorState(_photoErrorFor(failure)));
+      // [ReadMealPhotoUseCase.readDish] never returns a food list.
+      case MealPhotoRead():
+        emit(const BulkAddPhotoErrorState(BulkAddPhotoError.transient));
+      case MealDishPhotoRead(:final dish):
+        if (dish.isEmpty) {
+          await _resolveAndEmit(
+            const MealTextParseResult(items: [], errors: []),
+            emit,
+            attempt: attempt,
+            usesImperialUnits: event.usesImperialUnits,
+            source: BulkAddReadSource.photo,
+          );
+          return;
+        }
+        final draft = await resolver.resolve(
+          dish,
+          localeCode: event.localeCode,
+        );
+        if (emit.isDone || _superseded(attempt)) return;
+        emit(BulkAddDishReadyState(draft));
     }
   }
 

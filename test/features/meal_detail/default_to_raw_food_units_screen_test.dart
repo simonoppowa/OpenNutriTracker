@@ -149,7 +149,12 @@ void main() {
     await getIt.reset();
   });
 
-  Future<void> pumpMealDetail(WidgetTester tester, MealEntity meal) async {
+  Future<void> pumpMealDetail(
+    WidgetTester tester,
+    MealEntity meal, {
+    double? estimatedGrams,
+    bool imperial = false,
+  }) async {
     // 600x800 leaves the CustomScrollView with a real maxScrollExtent, so
     // the scroll-offset assertion below can actually fail if the race guard
     // regresses. A taller viewport clamps `animateTo` to 0 and the test
@@ -182,7 +187,8 @@ void main() {
                   meal,
                   IntakeTypeEntity.breakfast,
                   DateTime(2026, 9, 14),
-                  false,
+                  imperial,
+                  estimatedGrams: estimatedGrams,
                 ),
               ),
             ),
@@ -259,6 +265,62 @@ void main() {
       expect(_maxScrollOffset(tester), 0.0);
     },
   );
+  group('an amount estimated from a photo', () {
+    testWidgets('wins over the serving, and says it is an estimate', (
+      tester,
+    ) async {
+      await pumpMealDetail(tester, _solidWithServing(), estimatedGrams: 180);
+
+      expect(bloc!.state.selectedUnit, 'g');
+      expect(bloc!.state.totalQuantityConverted, '180.0');
+      expect(
+        find.bySemanticsIdentifier('meal-detail-estimated-hint'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a drink starts in ml', (tester) async {
+      await pumpMealDetail(tester, _liquidWithServing(), estimatedGrams: 250);
+
+      expect(bloc!.state.selectedUnit, 'ml');
+      expect(bloc!.state.totalQuantityConverted, '250.0');
+    });
+
+    testWidgets('survives the full record arriving', (tester) async {
+      hydratedFor = _liquidHydratedOff();
+      await pumpMealDetail(tester, _liquidThinOff(), estimatedGrams: 330);
+
+      expect(bloc!.state.selectedUnit, 'ml');
+      expect(bloc!.state.totalQuantityConverted, '330.0');
+    });
+
+    testWidgets('an imperial user starts at the usual default, unmarked', (
+      tester,
+    ) async {
+      await pumpMealDetail(
+        tester,
+        _solidWithServing(),
+        estimatedGrams: 180,
+        imperial: true,
+      );
+
+      expect(bloc!.state.selectedUnit, 'serving');
+      expect(
+        find.bySemanticsIdentifier('meal-detail-estimated-hint'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('without one, nothing is marked', (tester) async {
+      await pumpMealDetail(tester, _solidWithServing());
+
+      expect(
+        find.bySemanticsIdentifier('meal-detail-estimated-hint'),
+        findsNothing,
+      );
+    });
+  });
+
 }
 
 class _FakeGetConfigUsecase implements GetConfigUsecase {
