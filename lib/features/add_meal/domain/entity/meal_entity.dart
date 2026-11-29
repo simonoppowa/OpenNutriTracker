@@ -157,6 +157,19 @@ class MealEntity extends Equatable {
 
   bool get isSolid => solidUnits.contains(mealUnit);
 
+  /// Code prefix of a food from the bundled basic food list
+  /// (`BasicFoodCatalogue`): `bls:` and the BLS key, e.g. `bls:C112000`.
+  /// Never numeric, so the backend lookups keyed on a numeric id
+  /// (portions, serving labels) pass it by.
+  static const basicFoodCodePrefix = 'bls:';
+
+  /// True for a food from the bundled basic food list rather than from a
+  /// search. It is a BLS record like any other — same source, same
+  /// `backendSource` — and only ranks a little ahead of its backend copy.
+  bool get isBasicFood =>
+      source == MealSourceEntity.fdc &&
+      (code?.startsWith(basicFoodCodePrefix) ?? false);
+
   /// The text the search scorers match this meal on: for a backend record
   /// the [name] up to its first comma — "Egg" for "Egg, whole, raw" — and
   /// for everything else the name itself. What follows the comma is

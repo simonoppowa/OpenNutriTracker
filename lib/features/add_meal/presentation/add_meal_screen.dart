@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
+import 'package:opennutritracker/features/add_meal/data/basic_foods/basic_food_catalogue.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
@@ -61,6 +62,10 @@ class _AddMealScreenState extends State<AddMealScreen> {
   late FavouriteMealBloc _favouriteMealBloc;
   late AddMealBloc _addMealBloc;
 
+  /// Bundled basic foods searched offline on every keystroke. Absent in
+  /// tests that register none, where the search runs without it.
+  BasicFoodCatalogue? _basicFoodCatalogue;
+
   /// Whether the Describe tile's panel is open under the tiles.
   bool _describeOpen = false;
 
@@ -100,7 +105,22 @@ class _AddMealScreenState extends State<AddMealScreen> {
     _addMealBloc = locator<AddMealBloc>()..add(InitializeAddMealEvent());
     super.initState();
     _refreshAiHidden();
+    _loadBasicFoods();
   }
+
+  Future<void> _loadBasicFoods() async {
+    if (!locator.isRegistered<BasicFoodCatalogue>()) return;
+    final catalogue = locator<BasicFoodCatalogue>();
+    await catalogue.load();
+    if (mounted) setState(() => _basicFoodCatalogue = catalogue);
+  }
+
+  List<MealEntity> _basicFoodsFor(String query) =>
+      _basicFoodCatalogue?.search(
+        query,
+        languageCode: Localizations.localeOf(context).languageCode,
+      ) ??
+      const [];
 
   /// Absent in tests that register no AI store, where nothing is hidden.
   Future<void> _refreshAiHidden() async {
@@ -538,23 +558,43 @@ class _AddMealScreenState extends State<AddMealScreen> {
                   return BlocBuilder<FoodBloc, FoodState>(
                     bloc: _foodBloc,
                     builder: (context, fs) {
-                      // Wait for BOTH sources (OFF and the Supabase backend)
-                      // before rendering the merged list — showing whichever
-                      // lands first would make results pop in and shift when
-                      // the second source arrives. A failed source counts as
-                      // answered so one outage doesn't block the other's
-                      // results, but it is tracked separately from a genuine
-                      // zero-result answer so the two never look the same.
-                      if (_productsPending(ps, query) ||
-                          _foodPending(fs, query)) {
-                        return _pendingSpinner;
-                      }
+                      // When reference foods answer the query (a bundled
+                      // basic food matches, or the backend's BLS/FDC records
+                      // carry every query word), they lead the list and are
+                      // shown as soon as they are there: bundled ones at
+                      // once, backend ones without waiting for Open Food
+                      // Facts, which is usually the slower source. OFF
+                      // products rank below every reference food
+                      // (mergeAndRankMeals referenceFirst), so they land
+                      // under what is already on screen. Otherwise — a
+                      // brand, or nothing basic — wait for BOTH sources as
+                      // before, since then the two interleave by relevance
+                      // and showing one early would make results jump.
+                      // A failed source counts as answered so one outage
+                      // doesn't block the other's results, but it is
+                      // tracked separately from a genuine zero-result
+                      // answer so the two never look the same.
+                      final basics = _basicFoodsFor(query);
+                      final productsPending = _productsPending(ps, query);
+                      final foodPending = _foodPending(fs, query);
+                      final foods = fs is FoodLoadedState
+                          ? fs.food
+                          : const <MealEntity>[];
+                      final referenceFirst =
+                          basics.isNotEmpty || referenceFoodsLead(foods, query);
+                      final waiting = referenceFirst
+                          ? foodPending && basics.isEmpty
+                          : foodPending || productsPending;
+                      if (waiting) return _pendingSpinner;
+                      final stillLoading = foodPending || productsPending;
                       // A provider timeout or rate limit doesn't fail the
                       // bloc: the use case falls back to local matches and
                       // flags the gap on the loaded state instead.
-                      final productsFailed = ps is ProductsFailedState ||
+                      final productsFailed =
+                          ps is ProductsFailedState ||
                           (ps is ProductsLoadedState && ps.remoteSourceFailed);
-                      final foodFailed = fs is FoodFailedState ||
+                      final foodFailed =
+                          fs is FoodFailedState ||
                           (fs is FoodLoadedState && fs.remoteSourceFailed);
                       final VoidCallback retryFailed =
                           productsFailed && foodFailed
@@ -565,16 +605,21 @@ class _AddMealScreenState extends State<AddMealScreen> {
                       final products = ps is ProductsLoadedState
                           ? ps.products
                           : const <MealEntity>[];
-                      final foods = fs is FoodLoadedState
-                          ? fs.food
-                          : const <MealEntity>[];
-                      final merged = mergeAndRankMeals(products, foods, query);
+                      final merged = mergeAndRankMeals(
+                        products,
+                        [...basics, ...foods],
+                        query,
+                        referenceFirst: referenceFirst,
+                      );
                       final imperial = ps is ProductsLoadedState
                           ? ps.usesImperialUnits
                           : (fs is FoodLoadedState
                                 ? fs.usesImperialUnits
                                 : false);
                       if (merged.isEmpty) {
+                        // A source still answering may have something, so
+                        // "no results" would be premature.
+                        if (stillLoading) return _pendingSpinner;
                         if (ps is ProductsInitial && fs is FoodInitial) {
                           return const DefaultsResultsWidget();
                         }
@@ -641,9 +686,12 @@ class _AddMealScreenState extends State<AddMealScreen> {
                               identifier: 'add-meal-all-list',
                               container: true,
                               child: ListView.builder(
-                                itemCount: merged.length,
+                                itemCount:
+                                    merged.length + (stillLoading ? 1 : 0),
                                 itemBuilder: (context, index) =>
-                                    _mealCard(merged[index], imperial),
+                                    index == merged.length
+                                    ? const _MoreProductsLoadingRow()
+                                    : _mealCard(merged[index], imperial),
                               ),
                             ),
                           ),
@@ -1140,3 +1188,35 @@ class AddMealScreenArguments {
 }
 
 enum _SearchSource { recent, favourites, all, products, food }
+
+/// The last row of the "All" list while Open Food Facts is still answering:
+/// the reference foods above it are final, more products land below.
+class _MoreProductsLoadingRow extends StatelessWidget {
+  const _MoreProductsLoadingRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Dimens.spacing12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: Dimens.spacing8),
+          // Flexible so a long translation or a large system font wraps
+          // instead of overflowing the row.
+          Flexible(
+            child: Text(
+              S.of(context).searchMoreProductsLoadingLabel,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

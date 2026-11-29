@@ -913,6 +913,7 @@
   "searchDefaultLabel": "Bitte geben Sie ein Suchwort ein",
   "searchFoodPage": "Lebensmittel",
   "searchLabel": "Suchen",
+  "searchMoreProductsLoadingLabel": "Weitere Produkte werden geladen …",
   "searchProductsPage": "Produkte",
   "searchResultsLabel": "Suchergebnisse",
   "selectGenderDialogLabel": "Geschlecht auswählen",

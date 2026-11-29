@@ -1,0 +1,2511 @@
+{
+ "_comment": [
+  "Hand-picked everyday foods for the offline basic food list.",
+  "Each entry names a BLS 4.0 code and the words people type for it.",
+  "Names and every nutrient value come from the BLS file itself;",
+  "tool/generate_basic_foods.py reads them and writes assets/data/basic_foods.json.",
+  "Order matters: within equally good matches the search keeps this order,",
+  "so the most common variant of a food comes first."
+ ],
+ "foods": [
+  {
+   "bls": "C214100",
+   "terms": {
+    "de": [
+     "mehl",
+     "weizenmehl",
+     "weissmehl",
+     "405"
+    ],
+    "en": [
+     "flour",
+     "wheat flour",
+     "plain flour"
+    ]
+   }
+  },
+  {
+   "bls": "C214200",
+   "terms": {
+    "de": [
+     "mehl",
+     "weizenmehl",
+     "550"
+    ],
+    "en": [
+     "flour",
+     "wheat flour"
+    ]
+   }
+  },
+  {
+   "bls": "C213200",
+   "terms": {
+    "de": [
+     "mehl",
+     "weizenmehl",
+     "1050"
+    ],
+    "en": [
+     "flour",
+     "wheat flour"
+    ]
+   }
+  },
+  {
+   "bls": "C211000",
+   "terms": {
+    "de": [
+     "mehl",
+     "vollkornmehl",
+     "weizenvollkornmehl"
+    ],
+    "en": [
+     "flour",
+     "wholemeal flour",
+     "whole wheat flour"
+    ]
+   }
+  },
+  {
+   "bls": "C235000",
+   "terms": {
+    "de": [
+     "mehl",
+     "dinkelmehl",
+     "dinkelvollkornmehl"
+    ],
+    "en": [
+     "flour",
+     "spelt flour"
+    ]
+   }
+  },
+  {
+   "bls": "C223100",
+   "terms": {
+    "de": [
+     "mehl",
+     "roggenmehl"
+    ],
+    "en": [
+     "flour",
+     "rye flour"
+    ]
+   }
+  },
+  {
+   "bls": "K230000",
+   "terms": {
+    "de": [
+     "stärke",
+     "speisestärke",
+     "kartoffelmehl"
+    ],
+    "en": [
+     "starch",
+     "potato starch"
+    ]
+   }
+  },
+  {
+   "bls": "C446000",
+   "terms": {
+    "de": [
+     "stärke",
+     "speisestärke",
+     "maisstärke"
+    ],
+    "en": [
+     "starch",
+     "cornstarch",
+     "corn starch"
+    ]
+   }
+  },
+  {
+   "bls": "C133000",
+   "terms": {
+    "de": [
+     "haferflocken",
+     "flocken",
+     "hafer"
+    ],
+    "en": [
+     "oats",
+     "oatmeal",
+     "rolled oats",
+     "porridge oats"
+    ]
+   }
+  },
+  {
+   "bls": "C352000",
+   "terms": {
+    "de": [
+     "reis",
+     "weisser reis"
+    ],
+    "en": [
+     "rice",
+     "white rice"
+    ]
+   }
+  },
+  {
+   "bls": "C352032",
+   "terms": {
+    "de": [
+     "reis",
+     "reis gekocht"
+    ],
+    "en": [
+     "rice",
+     "cooked rice",
+     "boiled rice"
+    ]
+   }
+  },
+  {
+   "bls": "C351000",
+   "terms": {
+    "de": [
+     "reis",
+     "naturreis",
+     "vollkornreis"
+    ],
+    "en": [
+     "rice",
+     "brown rice"
+    ]
+   }
+  },
+  {
+   "bls": "C351032",
+   "terms": {
+    "de": [
+     "naturreis",
+     "vollkornreis",
+     "reis gekocht"
+    ],
+    "en": [
+     "brown rice",
+     "cooked rice"
+    ]
+   }
+  },
+  {
+   "bls": "E401000",
+   "terms": {
+    "de": [
+     "nudeln",
+     "pasta",
+     "spaghetti",
+     "teigwaren",
+     "makkaroni",
+     "penne"
+    ],
+    "en": [
+     "pasta",
+     "noodles",
+     "spaghetti"
+    ]
+   }
+  },
+  {
+   "bls": "E401032",
+   "terms": {
+    "de": [
+     "nudeln",
+     "pasta",
+     "spaghetti",
+     "nudeln gekocht"
+    ],
+    "en": [
+     "pasta",
+     "noodles",
+     "spaghetti",
+     "cooked pasta"
+    ]
+   }
+  },
+  {
+   "bls": "E510000",
+   "terms": {
+    "de": [
+     "vollkornnudeln",
+     "nudeln",
+     "pasta"
+    ],
+    "en": [
+     "wholemeal pasta",
+     "whole wheat pasta",
+     "pasta"
+    ]
+   }
+  },
+  {
+   "bls": "E432000",
+   "terms": {
+    "de": [
+     "eiernudeln",
+     "nudeln",
+     "spätzle"
+    ],
+    "en": [
+     "egg noodles",
+     "egg pasta",
+     "noodles"
+    ]
+   }
+  },
+  {
+   "bls": "C119200",
+   "terms": {
+    "de": [
+     "couscous"
+    ],
+    "en": [
+     "couscous"
+    ]
+   }
+  },
+  {
+   "bls": "C119100",
+   "terms": {
+    "de": [
+     "bulgur"
+    ],
+    "en": [
+     "bulgur"
+    ]
+   }
+  },
+  {
+   "bls": "C118000",
+   "terms": {
+    "de": [
+     "quinoa"
+    ],
+    "en": [
+     "quinoa"
+    ]
+   }
+  },
+  {
+   "bls": "C219300",
+   "terms": {
+    "de": [
+     "griess",
+     "hartweizengriess"
+    ],
+    "en": [
+     "semolina"
+    ]
+   }
+  },
+  {
+   "bls": "B311000",
+   "terms": {
+    "de": [
+     "brot",
+     "weissbrot"
+    ],
+    "en": [
+     "bread",
+     "white bread"
+    ]
+   }
+  },
+  {
+   "bls": "B271000",
+   "terms": {
+    "de": [
+     "brot",
+     "mischbrot",
+     "roggenmischbrot"
+    ],
+    "en": [
+     "bread",
+     "rye bread"
+    ]
+   }
+  },
+  {
+   "bls": "B121000",
+   "terms": {
+    "de": [
+     "brot",
+     "vollkornbrot"
+    ],
+    "en": [
+     "bread",
+     "wholemeal bread",
+     "whole grain bread"
+    ]
+   }
+  },
+  {
+   "bls": "B314000",
+   "terms": {
+    "de": [
+     "toast",
+     "toastbrot",
+     "brot"
+    ],
+    "en": [
+     "toast",
+     "bread"
+    ]
+   }
+  },
+  {
+   "bls": "B511000",
+   "terms": {
+    "de": [
+     "brötchen",
+     "semmel",
+     "schrippe",
+     "weck"
+    ],
+    "en": [
+     "roll",
+     "bread roll",
+     "bun"
+    ]
+   }
+  },
+  {
+   "bls": "R458000",
+   "terms": {
+    "de": [
+     "hefe",
+     "trockenhefe"
+    ],
+    "en": [
+     "yeast",
+     "dry yeast"
+    ]
+   }
+  },
+  {
+   "bls": "R459000",
+   "terms": {
+    "de": [
+     "hefe",
+     "frischhefe"
+    ],
+    "en": [
+     "yeast",
+     "fresh yeast"
+    ]
+   }
+  },
+  {
+   "bls": "R421100",
+   "terms": {
+    "de": [
+     "backpulver"
+    ],
+    "en": [
+     "baking powder"
+    ]
+   }
+  },
+  {
+   "bls": "S111000",
+   "terms": {
+    "de": [
+     "zucker",
+     "weisser zucker"
+    ],
+    "en": [
+     "sugar",
+     "white sugar"
+    ]
+   }
+  },
+  {
+   "bls": "S112000",
+   "terms": {
+    "de": [
+     "zucker",
+     "brauner zucker",
+     "rohrzucker"
+    ],
+    "en": [
+     "sugar",
+     "brown sugar"
+    ]
+   }
+  },
+  {
+   "bls": "S120000",
+   "terms": {
+    "de": [
+     "honig"
+    ],
+    "en": [
+     "honey"
+    ]
+   }
+  },
+  {
+   "bls": "S132000",
+   "terms": {
+    "de": [
+     "marmelade",
+     "konfitüre"
+    ],
+    "en": [
+     "jam"
+    ]
+   }
+  },
+  {
+   "bls": "S145000",
+   "terms": {
+    "de": [
+     "nougatcreme",
+     "schokocreme",
+     "nusscreme"
+    ],
+    "en": [
+     "chocolate spread",
+     "hazelnut spread"
+    ]
+   }
+  },
+  {
+   "bls": "S711000",
+   "terms": {
+    "de": [
+     "kakao",
+     "kakaopulver"
+    ],
+    "en": [
+     "cocoa",
+     "cocoa powder"
+    ]
+   }
+  },
+  {
+   "bls": "S570000",
+   "terms": {
+    "de": [
+     "schokolade",
+     "zartbitterschokolade",
+     "bitterschokolade"
+    ],
+    "en": [
+     "chocolate",
+     "dark chocolate"
+    ]
+   }
+  },
+  {
+   "bls": "S530000",
+   "terms": {
+    "de": [
+     "schokolade",
+     "milchschokolade"
+    ],
+    "en": [
+     "chocolate",
+     "milk chocolate"
+    ]
+   }
+  },
+  {
+   "bls": "R111000",
+   "terms": {
+    "de": [
+     "salz",
+     "speisesalz"
+    ],
+    "en": [
+     "salt",
+     "table salt"
+    ]
+   }
+  },
+  {
+   "bls": "R114000",
+   "terms": {
+    "de": [
+     "salz",
+     "jodsalz"
+    ],
+    "en": [
+     "salt",
+     "iodised salt"
+    ]
+   }
+  },
+  {
+   "bls": "E111100",
+   "terms": {
+    "de": [
+     "ei",
+     "eier",
+     "hühnerei"
+    ],
+    "en": [
+     "egg",
+     "eggs"
+    ]
+   }
+  },
+  {
+   "bls": "E111132",
+   "terms": {
+    "de": [
+     "ei",
+     "eier",
+     "gekochtes ei",
+     "frühstücksei"
+    ],
+    "en": [
+     "egg",
+     "eggs",
+     "boiled egg"
+    ]
+   }
+  },
+  {
+   "bls": "E111182",
+   "terms": {
+    "de": [
+     "spiegelei",
+     "ei",
+     "eier"
+    ],
+    "en": [
+     "fried egg",
+     "egg"
+    ]
+   }
+  },
+  {
+   "bls": "E112100",
+   "terms": {
+    "de": [
+     "eigelb",
+     "dotter"
+    ],
+    "en": [
+     "egg yolk"
+    ]
+   }
+  },
+  {
+   "bls": "E113100",
+   "terms": {
+    "de": [
+     "eiweiss",
+     "eiklar"
+    ],
+    "en": [
+     "egg white"
+    ]
+   }
+  },
+  {
+   "bls": "M111300",
+   "terms": {
+    "de": [
+     "milch",
+     "vollmilch"
+    ],
+    "en": [
+     "milk",
+     "whole milk"
+    ]
+   }
+  },
+  {
+   "bls": "M111200",
+   "terms": {
+    "de": [
+     "milch",
+     "fettarme milch"
+    ],
+    "en": [
+     "milk",
+     "low-fat milk",
+     "semi-skimmed milk"
+    ]
+   }
+  },
+  {
+   "bls": "M113300",
+   "terms": {
+    "de": [
+     "milch",
+     "h-milch"
+    ],
+    "en": [
+     "milk",
+     "uht milk"
+    ]
+   }
+  },
+  {
+   "bls": "M150000",
+   "terms": {
+    "de": [
+     "buttermilch"
+    ],
+    "en": [
+     "buttermilk"
+    ]
+   }
+  },
+  {
+   "bls": "Q611000",
+   "terms": {
+    "de": [
+     "butter"
+    ],
+    "en": [
+     "butter"
+    ]
+   }
+  },
+  {
+   "bls": "M173900",
+   "terms": {
+    "de": [
+     "sahne",
+     "schlagsahne"
+    ],
+    "en": [
+     "cream",
+     "whipping cream"
+    ]
+   }
+  },
+  {
+   "bls": "M172500",
+   "terms": {
+    "de": [
+     "saure sahne",
+     "sauerrahm",
+     "schmand"
+    ],
+    "en": [
+     "sour cream"
+    ]
+   }
+  },
+  {
+   "bls": "M141300",
+   "terms": {
+    "de": [
+     "joghurt",
+     "naturjoghurt"
+    ],
+    "en": [
+     "yogurt",
+     "yoghurt",
+     "plain yogurt"
+    ]
+   }
+  },
+  {
+   "bls": "M141200",
+   "terms": {
+    "de": [
+     "joghurt",
+     "fettarmer joghurt"
+    ],
+    "en": [
+     "yogurt",
+     "yoghurt",
+     "low-fat yogurt"
+    ]
+   }
+  },
+  {
+   "bls": "M713100",
+   "terms": {
+    "de": [
+     "quark",
+     "magerquark"
+    ],
+    "en": [
+     "quark"
+    ]
+   }
+  },
+  {
+   "bls": "M713500",
+   "terms": {
+    "de": [
+     "quark",
+     "speisequark"
+    ],
+    "en": [
+     "quark"
+    ]
+   }
+  },
+  {
+   "bls": "M710100",
+   "terms": {
+    "de": [
+     "skyr"
+    ],
+    "en": [
+     "skyr"
+    ]
+   }
+  },
+  {
+   "bls": "M711100",
+   "terms": {
+    "de": [
+     "hüttenkäse",
+     "körniger frischkäse"
+    ],
+    "en": [
+     "cottage cheese"
+    ]
+   }
+  },
+  {
+   "bls": "M710800",
+   "terms": {
+    "de": [
+     "frischkäse",
+     "doppelrahmfrischkäse"
+    ],
+    "en": [
+     "cream cheese"
+    ]
+   }
+  },
+  {
+   "bls": "M402600",
+   "terms": {
+    "de": [
+     "käse",
+     "gouda"
+    ],
+    "en": [
+     "cheese",
+     "gouda"
+    ]
+   }
+  },
+  {
+   "bls": "M304600",
+   "terms": {
+    "de": [
+     "käse",
+     "emmentaler"
+    ],
+    "en": [
+     "cheese",
+     "emmental",
+     "swiss cheese"
+    ]
+   }
+  },
+  {
+   "bls": "M032100",
+   "terms": {
+    "de": [
+     "käse",
+     "mozzarella"
+    ],
+    "en": [
+     "cheese",
+     "mozzarella"
+    ]
+   }
+  },
+  {
+   "bls": "M306400",
+   "terms": {
+    "de": [
+     "käse",
+     "parmesan"
+    ],
+    "en": [
+     "cheese",
+     "parmesan"
+    ]
+   }
+  },
+  {
+   "bls": "M012200",
+   "terms": {
+    "de": [
+     "käse",
+     "feta",
+     "schafskäse"
+    ],
+    "en": [
+     "cheese",
+     "feta"
+    ]
+   }
+  },
+  {
+   "bls": "M602600",
+   "terms": {
+    "de": [
+     "käse",
+     "camembert"
+    ],
+    "en": [
+     "cheese",
+     "camembert"
+    ]
+   }
+  },
+  {
+   "bls": "M524500",
+   "terms": {
+    "de": [
+     "käse",
+     "halloumi",
+     "grillkäse"
+    ],
+    "en": [
+     "cheese",
+     "halloumi"
+    ]
+   }
+  },
+  {
+   "bls": "Q120000",
+   "terms": {
+    "de": [
+     "öl",
+     "olivenöl"
+    ],
+    "en": [
+     "oil",
+     "olive oil"
+    ]
+   }
+  },
+  {
+   "bls": "Q180000",
+   "terms": {
+    "de": [
+     "öl",
+     "rapsöl"
+    ],
+    "en": [
+     "oil",
+     "rapeseed oil",
+     "canola oil"
+    ]
+   }
+  },
+  {
+   "bls": "Q320000",
+   "terms": {
+    "de": [
+     "öl",
+     "sonnenblumenöl"
+    ],
+    "en": [
+     "oil",
+     "sunflower oil"
+    ]
+   }
+  },
+  {
+   "bls": "Q550000",
+   "terms": {
+    "de": [
+     "kokosöl",
+     "kokosfett"
+    ],
+    "en": [
+     "coconut oil"
+    ]
+   }
+  },
+  {
+   "bls": "Q400000",
+   "terms": {
+    "de": [
+     "margarine"
+    ],
+    "en": [
+     "margarine"
+    ]
+   }
+  },
+  {
+   "bls": "Q991000",
+   "terms": {
+    "de": [
+     "mayo",
+     "mayonnaise"
+    ],
+    "en": [
+     "mayo",
+     "mayonnaise"
+    ]
+   }
+  },
+  {
+   "bls": "G561100",
+   "terms": {
+    "de": [
+     "tomate",
+     "tomaten"
+    ],
+    "en": [
+     "tomato",
+     "tomatoes"
+    ]
+   }
+  },
+  {
+   "bls": "G568900",
+   "terms": {
+    "de": [
+     "tomaten",
+     "dosentomaten",
+     "geschälte tomaten"
+    ],
+    "en": [
+     "tomatoes",
+     "canned tomatoes"
+    ]
+   }
+  },
+  {
+   "bls": "R160000",
+   "terms": {
+    "de": [
+     "tomatenmark"
+    ],
+    "en": [
+     "tomato paste",
+     "tomato puree"
+    ]
+   }
+  },
+  {
+   "bls": "G520100",
+   "terms": {
+    "de": [
+     "gurke",
+     "gurken",
+     "salatgurke"
+    ],
+    "en": [
+     "cucumber"
+    ]
+   }
+  },
+  {
+   "bls": "G543100",
+   "terms": {
+    "de": [
+     "paprika",
+     "paprikaschote",
+     "rote paprika"
+    ],
+    "en": [
+     "pepper",
+     "bell pepper",
+     "red pepper"
+    ]
+   }
+  },
+  {
+   "bls": "G541100",
+   "terms": {
+    "de": [
+     "paprika",
+     "grüne paprika"
+    ],
+    "en": [
+     "pepper",
+     "bell pepper",
+     "green pepper"
+    ]
+   }
+  },
+  {
+   "bls": "G542100",
+   "terms": {
+    "de": [
+     "paprika",
+     "gelbe paprika"
+    ],
+    "en": [
+     "pepper",
+     "bell pepper",
+     "yellow pepper"
+    ]
+   }
+  },
+  {
+   "bls": "G480100",
+   "terms": {
+    "de": [
+     "zwiebel",
+     "zwiebeln"
+    ],
+    "en": [
+     "onion",
+     "onions"
+    ]
+   }
+  },
+  {
+   "bls": "G482100",
+   "terms": {
+    "de": [
+     "frühlingszwiebel",
+     "lauchzwiebel"
+    ],
+    "en": [
+     "spring onion",
+     "scallion",
+     "green onion"
+    ]
+   }
+  },
+  {
+   "bls": "G490100",
+   "terms": {
+    "de": [
+     "knoblauch"
+    ],
+    "en": [
+     "garlic"
+    ]
+   }
+  },
+  {
+   "bls": "G620100",
+   "terms": {
+    "de": [
+     "karotte",
+     "karotten",
+     "möhre",
+     "möhren",
+     "mohrrübe"
+    ],
+    "en": [
+     "carrot",
+     "carrots"
+    ]
+   }
+  },
+  {
+   "bls": "G312100",
+   "terms": {
+    "de": [
+     "brokkoli",
+     "broccoli"
+    ],
+    "en": [
+     "broccoli"
+    ]
+   }
+  },
+  {
+   "bls": "G311100",
+   "terms": {
+    "de": [
+     "blumenkohl"
+    ],
+    "en": [
+     "cauliflower"
+    ]
+   }
+  },
+  {
+   "bls": "G582100",
+   "terms": {
+    "de": [
+     "zucchini"
+    ],
+    "en": [
+     "courgette",
+     "zucchini"
+    ]
+   }
+  },
+  {
+   "bls": "G510100",
+   "terms": {
+    "de": [
+     "aubergine"
+    ],
+    "en": [
+     "aubergine",
+     "eggplant"
+    ]
+   }
+  },
+  {
+   "bls": "G211100",
+   "terms": {
+    "de": [
+     "spinat"
+    ],
+    "en": [
+     "spinach"
+    ]
+   }
+  },
+  {
+   "bls": "G105100",
+   "terms": {
+    "de": [
+     "salat",
+     "kopfsalat"
+    ],
+    "en": [
+     "lettuce",
+     "butterhead lettuce"
+    ]
+   }
+  },
+  {
+   "bls": "G103100",
+   "terms": {
+    "de": [
+     "salat",
+     "eisbergsalat"
+    ],
+    "en": [
+     "lettuce",
+     "iceberg lettuce"
+    ]
+   }
+  },
+  {
+   "bls": "G130100",
+   "terms": {
+    "de": [
+     "rucola",
+     "rauke"
+    ],
+    "en": [
+     "rocket",
+     "arugula"
+    ]
+   }
+  },
+  {
+   "bls": "G104100",
+   "terms": {
+    "de": [
+     "feldsalat"
+    ],
+    "en": [
+     "lamb's lettuce"
+    ]
+   }
+  },
+  {
+   "bls": "G342100",
+   "terms": {
+    "de": [
+     "kohl",
+     "weisskohl",
+     "weisskraut"
+    ],
+    "en": [
+     "cabbage",
+     "white cabbage"
+    ]
+   }
+  },
+  {
+   "bls": "G341100",
+   "terms": {
+    "de": [
+     "rotkohl",
+     "blaukraut",
+     "rotkraut"
+    ],
+    "en": [
+     "red cabbage"
+    ]
+   }
+  },
+  {
+   "bls": "G332100",
+   "terms": {
+    "de": [
+     "rosenkohl"
+    ],
+    "en": [
+     "brussels sprouts"
+    ]
+   }
+  },
+  {
+   "bls": "G331100",
+   "terms": {
+    "de": [
+     "kohlrabi"
+    ],
+    "en": [
+     "kohlrabi"
+    ]
+   }
+  },
+  {
+   "bls": "G470100",
+   "terms": {
+    "de": [
+     "lauch",
+     "porree"
+    ],
+    "en": [
+     "leek"
+    ]
+   }
+  },
+  {
+   "bls": "G660100",
+   "terms": {
+    "de": [
+     "sellerie",
+     "knollensellerie"
+    ],
+    "en": [
+     "celeriac"
+    ]
+   }
+  },
+  {
+   "bls": "G220100",
+   "terms": {
+    "de": [
+     "sellerie",
+     "staudensellerie"
+    ],
+    "en": [
+     "celery"
+    ]
+   }
+  },
+  {
+   "bls": "G581000",
+   "terms": {
+    "de": [
+     "kürbis",
+     "hokkaido"
+    ],
+    "en": [
+     "pumpkin",
+     "squash"
+    ]
+   }
+  },
+  {
+   "bls": "G450100",
+   "terms": {
+    "de": [
+     "spargel"
+    ],
+    "en": [
+     "asparagus"
+    ]
+   }
+  },
+  {
+   "bls": "G691100",
+   "terms": {
+    "de": [
+     "radieschen"
+    ],
+    "en": [
+     "radish"
+    ]
+   }
+  },
+  {
+   "bls": "G710100",
+   "terms": {
+    "de": [
+     "bohnen",
+     "grüne bohnen"
+    ],
+    "en": [
+     "beans",
+     "green beans"
+    ]
+   }
+  },
+  {
+   "bls": "G760100",
+   "terms": {
+    "de": [
+     "erbsen"
+    ],
+    "en": [
+     "peas"
+    ]
+   }
+  },
+  {
+   "bls": "G570100",
+   "terms": {
+    "de": [
+     "mais",
+     "zuckermais"
+    ],
+    "en": [
+     "corn",
+     "sweetcorn"
+    ]
+   }
+  },
+  {
+   "bls": "G570902",
+   "terms": {
+    "de": [
+     "mais",
+     "dosenmais"
+    ],
+    "en": [
+     "corn",
+     "sweetcorn",
+     "canned corn"
+    ]
+   }
+  },
+  {
+   "bls": "K701100",
+   "terms": {
+    "de": [
+     "champignon",
+     "champignons",
+     "pilze"
+    ],
+    "en": [
+     "mushroom",
+     "mushrooms"
+    ]
+   }
+  },
+  {
+   "bls": "F502100",
+   "terms": {
+    "de": [
+     "avocado"
+    ],
+    "en": [
+     "avocado"
+    ]
+   }
+  },
+  {
+   "bls": "K110100",
+   "terms": {
+    "de": [
+     "kartoffel",
+     "kartoffeln"
+    ],
+    "en": [
+     "potato",
+     "potatoes"
+    ]
+   }
+  },
+  {
+   "bls": "K110132",
+   "terms": {
+    "de": [
+     "kartoffel",
+     "kartoffeln",
+     "salzkartoffeln"
+    ],
+    "en": [
+     "potato",
+     "potatoes",
+     "boiled potatoes"
+    ]
+   }
+  },
+  {
+   "bls": "K120134",
+   "terms": {
+    "de": [
+     "kartoffel",
+     "kartoffeln",
+     "pellkartoffeln"
+    ],
+    "en": [
+     "potato",
+     "potatoes",
+     "jacket potatoes"
+    ]
+   }
+  },
+  {
+   "bls": "K420100",
+   "terms": {
+    "de": [
+     "süsskartoffel",
+     "süsskartoffeln"
+    ],
+    "en": [
+     "sweet potato"
+    ]
+   }
+  },
+  {
+   "bls": "R211200",
+   "terms": {
+    "de": [
+     "ingwer"
+    ],
+    "en": [
+     "ginger"
+    ]
+   }
+  },
+  {
+   "bls": "G250100",
+   "terms": {
+    "de": [
+     "petersilie"
+    ],
+    "en": [
+     "parsley"
+    ]
+   }
+  },
+  {
+   "bls": "G061000",
+   "terms": {
+    "de": [
+     "basilikum"
+    ],
+    "en": [
+     "basil"
+    ]
+   }
+  },
+  {
+   "bls": "H725100",
+   "terms": {
+    "de": [
+     "linsen"
+    ],
+    "en": [
+     "lentils"
+    ]
+   }
+  },
+  {
+   "bls": "H730000",
+   "terms": {
+    "de": [
+     "linsen",
+     "rote linsen"
+    ],
+    "en": [
+     "lentils",
+     "red lentils"
+    ]
+   }
+  },
+  {
+   "bls": "H730132",
+   "terms": {
+    "de": [
+     "linsen",
+     "linsen gekocht"
+    ],
+    "en": [
+     "lentils",
+     "cooked lentils"
+    ]
+   }
+  },
+  {
+   "bls": "G770400",
+   "terms": {
+    "de": [
+     "kichererbsen"
+    ],
+    "en": [
+     "chickpeas"
+    ]
+   }
+  },
+  {
+   "bls": "H742100",
+   "terms": {
+    "de": [
+     "bohnen",
+     "kidneybohnen"
+    ],
+    "en": [
+     "beans",
+     "kidney beans"
+    ]
+   }
+  },
+  {
+   "bls": "H742132",
+   "terms": {
+    "de": [
+     "bohnen",
+     "kidneybohnen"
+    ],
+    "en": [
+     "beans",
+     "kidney beans",
+     "cooked beans"
+    ]
+   }
+  },
+  {
+   "bls": "H861000",
+   "terms": {
+    "de": [
+     "tofu"
+    ],
+    "en": [
+     "tofu"
+    ]
+   }
+  },
+  {
+   "bls": "F110100",
+   "terms": {
+    "de": [
+     "apfel",
+     "äpfel"
+    ],
+    "en": [
+     "apple",
+     "apples"
+    ]
+   }
+  },
+  {
+   "bls": "F503100",
+   "terms": {
+    "de": [
+     "banane",
+     "bananen"
+    ],
+    "en": [
+     "banana",
+     "bananas"
+    ]
+   }
+  },
+  {
+   "bls": "F603100",
+   "terms": {
+    "de": [
+     "orange",
+     "orangen",
+     "apfelsine"
+    ],
+    "en": [
+     "orange",
+     "oranges"
+    ]
+   }
+  },
+  {
+   "bls": "F130100",
+   "terms": {
+    "de": [
+     "birne",
+     "birnen"
+    ],
+    "en": [
+     "pear",
+     "pears"
+    ]
+   }
+  },
+  {
+   "bls": "F301100",
+   "terms": {
+    "de": [
+     "erdbeere",
+     "erdbeeren"
+    ],
+    "en": [
+     "strawberry",
+     "strawberries"
+    ]
+   }
+  },
+  {
+   "bls": "F302100",
+   "terms": {
+    "de": [
+     "himbeere",
+     "himbeeren"
+    ],
+    "en": [
+     "raspberry",
+     "raspberries"
+    ]
+   }
+  },
+  {
+   "bls": "F304100",
+   "terms": {
+    "de": [
+     "heidelbeere",
+     "heidelbeeren",
+     "blaubeere",
+     "blaubeeren"
+    ],
+    "en": [
+     "blueberry",
+     "blueberries"
+    ]
+   }
+  },
+  {
+   "bls": "F303100",
+   "terms": {
+    "de": [
+     "brombeere",
+     "brombeeren"
+    ],
+    "en": [
+     "blackberry",
+     "blackberries"
+    ]
+   }
+  },
+  {
+   "bls": "F310100",
+   "terms": {
+    "de": [
+     "weintraube",
+     "weintrauben",
+     "trauben"
+    ],
+    "en": [
+     "grapes",
+     "grape"
+    ]
+   }
+  },
+  {
+   "bls": "F514100",
+   "terms": {
+    "de": [
+     "kiwi"
+    ],
+    "en": [
+     "kiwi"
+    ]
+   }
+  },
+  {
+   "bls": "F601100",
+   "terms": {
+    "de": [
+     "zitrone",
+     "zitronen"
+    ],
+    "en": [
+     "lemon"
+    ]
+   }
+  },
+  {
+   "bls": "F602100",
+   "terms": {
+    "de": [
+     "limette",
+     "limetten"
+    ],
+    "en": [
+     "lime"
+    ]
+   }
+  },
+  {
+   "bls": "F516100",
+   "terms": {
+    "de": [
+     "mango"
+    ],
+    "en": [
+     "mango"
+    ]
+   }
+  },
+  {
+   "bls": "F501100",
+   "terms": {
+    "de": [
+     "ananas"
+    ],
+    "en": [
+     "pineapple"
+    ]
+   }
+  },
+  {
+   "bls": "F203100",
+   "terms": {
+    "de": [
+     "pfirsich",
+     "pfirsiche"
+    ],
+    "en": [
+     "peach"
+    ]
+   }
+  },
+  {
+   "bls": "F202100",
+   "terms": {
+    "de": [
+     "nektarine",
+     "nektarinen"
+    ],
+    "en": [
+     "nectarine"
+    ]
+   }
+  },
+  {
+   "bls": "F211100",
+   "terms": {
+    "de": [
+     "kirsche",
+     "kirschen"
+    ],
+    "en": [
+     "cherry",
+     "cherries"
+    ]
+   }
+  },
+  {
+   "bls": "F220100",
+   "terms": {
+    "de": [
+     "pflaume",
+     "pflaumen",
+     "zwetschge",
+     "zwetschgen"
+    ],
+    "en": [
+     "plum",
+     "plums"
+    ]
+   }
+  },
+  {
+   "bls": "F535100",
+   "terms": {
+    "de": [
+     "melone",
+     "wassermelone"
+    ],
+    "en": [
+     "melon",
+     "watermelon"
+    ]
+   }
+  },
+  {
+   "bls": "F533100",
+   "terms": {
+    "de": [
+     "melone",
+     "honigmelone"
+    ],
+    "en": [
+     "melon",
+     "honeydew melon"
+    ]
+   }
+  },
+  {
+   "bls": "F606100",
+   "terms": {
+    "de": [
+     "mandarine",
+     "mandarinen",
+     "clementine"
+    ],
+    "en": [
+     "mandarin",
+     "tangerine",
+     "clementine"
+    ]
+   }
+  },
+  {
+   "bls": "F604100",
+   "terms": {
+    "de": [
+     "grapefruit"
+    ],
+    "en": [
+     "grapefruit"
+    ]
+   }
+  },
+  {
+   "bls": "F840100",
+   "terms": {
+    "de": [
+     "rosinen",
+     "sultaninen"
+    ],
+    "en": [
+     "raisins",
+     "sultanas"
+    ]
+   }
+  },
+  {
+   "bls": "F504400",
+   "terms": {
+    "de": [
+     "datteln"
+    ],
+    "en": [
+     "dates"
+    ]
+   }
+  },
+  {
+   "bls": "H210100",
+   "terms": {
+    "de": [
+     "mandel",
+     "mandeln"
+    ],
+    "en": [
+     "almond",
+     "almonds"
+    ]
+   }
+  },
+  {
+   "bls": "H120100",
+   "terms": {
+    "de": [
+     "walnuss",
+     "walnüsse"
+    ],
+    "en": [
+     "walnut",
+     "walnuts"
+    ]
+   }
+  },
+  {
+   "bls": "H130100",
+   "terms": {
+    "de": [
+     "haselnuss",
+     "haselnüsse"
+    ],
+    "en": [
+     "hazelnut",
+     "hazelnuts"
+    ]
+   }
+  },
+  {
+   "bls": "H110600",
+   "terms": {
+    "de": [
+     "erdnuss",
+     "erdnüsse"
+    ],
+    "en": [
+     "peanut",
+     "peanuts"
+    ]
+   }
+  },
+  {
+   "bls": "H170100",
+   "terms": {
+    "de": [
+     "cashew",
+     "cashews",
+     "cashewkerne"
+    ],
+    "en": [
+     "cashew",
+     "cashews"
+    ]
+   }
+  },
+  {
+   "bls": "H430100",
+   "terms": {
+    "de": [
+     "sonnenblumenkerne"
+    ],
+    "en": [
+     "sunflower seeds"
+    ]
+   }
+  },
+  {
+   "bls": "H310100",
+   "terms": {
+    "de": [
+     "kürbiskerne"
+    ],
+    "en": [
+     "pumpkin seeds"
+    ]
+   }
+  },
+  {
+   "bls": "H480100",
+   "terms": {
+    "de": [
+     "chia",
+     "chiasamen"
+    ],
+    "en": [
+     "chia",
+     "chia seeds"
+    ]
+   }
+  },
+  {
+   "bls": "H410100",
+   "terms": {
+    "de": [
+     "leinsamen"
+    ],
+    "en": [
+     "flaxseed",
+     "linseed"
+    ]
+   }
+  },
+  {
+   "bls": "H420100",
+   "terms": {
+    "de": [
+     "sesam"
+    ],
+    "en": [
+     "sesame",
+     "sesame seeds"
+    ]
+   }
+  },
+  {
+   "bls": "H110800",
+   "terms": {
+    "de": [
+     "erdnussbutter",
+     "erdnussmus"
+    ],
+    "en": [
+     "peanut butter"
+    ]
+   }
+  },
+  {
+   "bls": "V4A6100",
+   "terms": {
+    "de": [
+     "hähnchen",
+     "hähnchenbrust",
+     "hühnchen",
+     "huhn",
+     "hühnerbrust"
+    ],
+    "en": [
+     "chicken",
+     "chicken breast"
+    ]
+   }
+  },
+  {
+   "bls": "V486100",
+   "terms": {
+    "de": [
+     "pute",
+     "putenbrust",
+     "truthahn"
+    ],
+    "en": [
+     "turkey",
+     "turkey breast"
+    ]
+   }
+  },
+  {
+   "bls": "U010100",
+   "terms": {
+    "de": [
+     "hackfleisch",
+     "rinderhack",
+     "hack"
+    ],
+    "en": [
+     "mince",
+     "beef mince",
+     "ground beef"
+    ]
+   }
+  },
+  {
+   "bls": "U020100",
+   "terms": {
+    "de": [
+     "hackfleisch",
+     "schweinehack",
+     "hack"
+    ],
+    "en": [
+     "mince",
+     "pork mince",
+     "ground pork"
+    ]
+   }
+  },
+  {
+   "bls": "U284100",
+   "terms": {
+    "de": [
+     "rind",
+     "rindfleisch",
+     "steak",
+     "rumpsteak"
+    ],
+    "en": [
+     "beef",
+     "steak",
+     "rump steak"
+    ]
+   }
+  },
+  {
+   "bls": "U211100",
+   "terms": {
+    "de": [
+     "rind",
+     "rinderfilet",
+     "filet"
+    ],
+    "en": [
+     "beef",
+     "beef fillet",
+     "tenderloin"
+    ]
+   }
+  },
+  {
+   "bls": "U611100",
+   "terms": {
+    "de": [
+     "schwein",
+     "schweinefilet",
+     "filet"
+    ],
+    "en": [
+     "pork",
+     "pork tenderloin"
+    ]
+   }
+  },
+  {
+   "bls": "U622100",
+   "terms": {
+    "de": [
+     "schwein",
+     "kotelett",
+     "schweinekotelett"
+    ],
+    "en": [
+     "pork",
+     "pork chop"
+    ]
+   }
+  },
+  {
+   "bls": "W424000",
+   "terms": {
+    "de": [
+     "schinken",
+     "kochschinken"
+    ],
+    "en": [
+     "ham"
+    ]
+   }
+  },
+  {
+   "bls": "W140000",
+   "terms": {
+    "de": [
+     "salami"
+    ],
+    "en": [
+     "salami"
+    ]
+   }
+  },
+  {
+   "bls": "W211200",
+   "terms": {
+    "de": [
+     "würstchen",
+     "wiener"
+    ],
+    "en": [
+     "sausage",
+     "frankfurter",
+     "hot dog"
+    ]
+   }
+  },
+  {
+   "bls": "W412000",
+   "terms": {
+    "de": [
+     "speck"
+    ],
+    "en": [
+     "bacon"
+    ]
+   }
+  },
+  {
+   "bls": "W561000",
+   "terms": {
+    "de": [
+     "putenbrust",
+     "aufschnitt"
+    ],
+    "en": [
+     "turkey",
+     "turkey breast",
+     "cold cuts"
+    ]
+   }
+  },
+  {
+   "bls": "T410100",
+   "terms": {
+    "de": [
+     "lachs",
+     "lachsfilet"
+    ],
+    "en": [
+     "salmon"
+    ]
+   }
+  },
+  {
+   "bls": "T410600",
+   "terms": {
+    "de": [
+     "lachs",
+     "räucherlachs"
+    ],
+    "en": [
+     "salmon",
+     "smoked salmon"
+    ]
+   }
+  },
+  {
+   "bls": "T121100",
+   "terms": {
+    "de": [
+     "thunfisch"
+    ],
+    "en": [
+     "tuna"
+    ]
+   }
+  },
+  {
+   "bls": "T121902",
+   "terms": {
+    "de": [
+     "thunfisch",
+     "thunfischdose"
+    ],
+    "en": [
+     "tuna",
+     "canned tuna"
+    ]
+   }
+  },
+  {
+   "bls": "T204100",
+   "terms": {
+    "de": [
+     "kabeljau",
+     "dorsch"
+    ],
+    "en": [
+     "cod"
+    ]
+   }
+  },
+  {
+   "bls": "T213100",
+   "terms": {
+    "de": [
+     "seelachs",
+     "alaska seelachs"
+    ],
+    "en": [
+     "pollock"
+    ]
+   }
+  },
+  {
+   "bls": "T753100",
+   "terms": {
+    "de": [
+     "garnelen",
+     "shrimps",
+     "krabben"
+    ],
+    "en": [
+     "shrimp",
+     "prawns"
+    ]
+   }
+  },
+  {
+   "bls": "T102100",
+   "terms": {
+    "de": [
+     "hering"
+    ],
+    "en": [
+     "herring"
+    ]
+   }
+  },
+  {
+   "bls": "N110000",
+   "terms": {
+    "de": [
+     "wasser",
+     "leitungswasser"
+    ],
+    "en": [
+     "water",
+     "tap water"
+    ]
+   }
+  },
+  {
+   "bls": "N128000",
+   "terms": {
+    "de": [
+     "wasser",
+     "mineralwasser"
+    ],
+    "en": [
+     "water",
+     "mineral water"
+    ]
+   }
+  },
+  {
+   "bls": "N127000",
+   "terms": {
+    "de": [
+     "wasser",
+     "sprudel",
+     "mineralwasser"
+    ],
+    "en": [
+     "water",
+     "sparkling water"
+    ]
+   }
+  },
+  {
+   "bls": "N410100",
+   "terms": {
+    "de": [
+     "kaffee"
+    ],
+    "en": [
+     "coffee"
+    ]
+   }
+  },
+  {
+   "bls": "N630000",
+   "terms": {
+    "de": [
+     "tee",
+     "schwarztee"
+    ],
+    "en": [
+     "tea",
+     "black tea"
+    ]
+   }
+  },
+  {
+   "bls": "N610100",
+   "terms": {
+    "de": [
+     "tee",
+     "grüntee",
+     "grüner tee"
+    ],
+    "en": [
+     "tea",
+     "green tea"
+    ]
+   }
+  },
+  {
+   "bls": "N721000",
+   "terms": {
+    "de": [
+     "tee",
+     "pfefferminztee"
+    ],
+    "en": [
+     "tea",
+     "peppermint tea"
+    ]
+   }
+  },
+  {
+   "bls": "F110600",
+   "terms": {
+    "de": [
+     "saft",
+     "apfelsaft"
+    ],
+    "en": [
+     "juice",
+     "apple juice"
+    ]
+   }
+  },
+  {
+   "bls": "F603600",
+   "terms": {
+    "de": [
+     "saft",
+     "orangensaft",
+     "o-saft"
+    ],
+    "en": [
+     "juice",
+     "orange juice"
+    ]
+   }
+  },
+  {
+   "bls": "C660000",
+   "terms": {
+    "de": [
+     "haferdrink",
+     "hafermilch"
+    ],
+    "en": [
+     "oat milk",
+     "oat drink"
+    ]
+   }
+  },
+  {
+   "bls": "H841100",
+   "terms": {
+    "de": [
+     "sojadrink",
+     "sojamilch"
+    ],
+    "en": [
+     "soy milk",
+     "soya drink"
+    ]
+   }
+  },
+  {
+   "bls": "H800000",
+   "terms": {
+    "de": [
+     "mandeldrink",
+     "mandelmilch"
+    ],
+    "en": [
+     "almond milk",
+     "almond drink"
+    ]
+   }
+  },
+  {
+   "bls": "R132000",
+   "terms": {
+    "de": [
+     "senf"
+    ],
+    "en": [
+     "mustard"
+    ]
+   }
+  },
+  {
+   "bls": "R141100",
+   "terms": {
+    "de": [
+     "ketchup"
+    ],
+    "en": [
+     "ketchup"
+    ]
+   }
+  },
+  {
+   "bls": "R123100",
+   "terms": {
+    "de": [
+     "essig",
+     "apfelessig"
+    ],
+    "en": [
+     "vinegar",
+     "cider vinegar"
+    ]
+   }
+  },
+  {
+   "bls": "K762400",
+   "terms": {
+    "de": [
+     "hefeflocken"
+    ],
+    "en": [
+     "nutritional yeast"
+    ]
+   }
+  }
+ ]
+}

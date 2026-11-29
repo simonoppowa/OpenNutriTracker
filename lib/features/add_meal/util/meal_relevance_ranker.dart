@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_const.dart';
 
 /// Scores [meal] against [query] on a 0.0-1.0 scale that is comparable
 /// across sources (OFF, Supabase backend, FDC, custom meals, ...). Existing
@@ -86,15 +87,109 @@ List<MealEntity> rankMealsByRelevance(List<MealEntity> meals, String query) {
 /// away, even if a remote result happens to share a name, and backend
 /// (FDC/BLS/...) records are never merged with anything — see the note on
 /// [_nearDuplicateKey] for why (#1164).
-List<MealEntity> mergeAndRankMeals(List<MealEntity> a, List<MealEntity> b, String query) {
+///
+/// [referenceFirst] adds a tier for the search screen: reference foods
+/// (the backend's BLS/FDC records) rank above every Open Food Facts
+/// product, so a basic food such as "Mehl" or "Milch" is not buried under
+/// branded products that happen to score as well on text. The screen only
+/// asks for it when [referenceFoodsLead] says the reference foods answer
+/// the query; the AI resolver keeps the single merged tier it was tuned on.
+List<MealEntity> mergeAndRankMeals(
+  List<MealEntity> a,
+  List<MealEntity> b,
+  String query, {
+  bool referenceFirst = false,
+}) {
   final own = <MealEntity>[];
   final rest = <MealEntity>[];
   for (final meal in _deduplicateAcrossSources([...a, ...b])) {
     final isOwn = meal.source == MealSourceEntity.custom || meal.source == MealSourceEntity.recipe;
     (isOwn ? own : rest).add(meal);
   }
-  final collapsedRest = _collapseNearDuplicates(rest, query);
-  return [...rankMealsByRelevance(own, query), ...rankMealsByRelevance(collapsedRest, query)];
+  final collapsedRest = _collapseNearDuplicates(_dropBackendCopiesOfBasicFoods(rest), query);
+  if (!referenceFirst) {
+    return [...rankMealsByRelevance(own, query), ...rankMealsByRelevance(collapsedRest, query)];
+  }
+  final reference = [
+    for (final meal in collapsedRest)
+      if (meal.source == MealSourceEntity.fdc) meal,
+  ];
+  final products = [
+    for (final meal in collapsedRest)
+      if (meal.source != MealSourceEntity.fdc) meal,
+  ];
+  return [
+    ...rankMealsByRelevance(own, query),
+    ..._rankReferenceFoods(reference, query),
+    ...rankMealsByRelevance(products, query),
+  ];
+}
+
+/// True when the backend's reference foods answer [query] well enough to
+/// lead the search list ahead of Open Food Facts: at least one of them
+/// carries every query token in its name, as a word or inside a compound
+/// ("milch" in "Vollmilch"), allowing a plural ending ("tomaten" finds
+/// "Tomate"). A query naming a brand ("Milka", "Barilla Spaghetti") has a
+/// token no reference food carries, so it keeps the old merged ranking and
+/// the screen waits for Open Food Facts as before.
+bool referenceFoodsLead(List<MealEntity> foods, String query) {
+  final tokens = _tokenize(_normalize(query));
+  if (tokens.isEmpty) return false;
+  for (final meal in foods) {
+    if (meal.source != MealSourceEntity.fdc) continue;
+    final name = _normalize(meal.name);
+    if (name.isEmpty) continue;
+    if (tokens.every((token) => _nameCarries(name, token))) return true;
+  }
+  return false;
+}
+
+bool _nameCarries(String normalizedName, String token) {
+  if (normalizedName.contains(token)) return true;
+  final stem = _pluralStem(token);
+  return stem != null && normalizedName.contains(stem);
+}
+
+/// [token] without a German or English plural ending, or null when there
+/// is none or what is left is too short to match on safely ("eier" stays
+/// as it is rather than becoming "ei", which "Weizen" and "Reis" contain).
+String? _pluralStem(String token) {
+  for (final ending in const ['en', 'er', 'es', 'n', 's', 'e']) {
+    if (token.endsWith(ending)) {
+      final stem = token.substring(0, token.length - ending.length);
+      return stem.length >= 3 ? stem : null;
+    }
+  }
+  return null;
+}
+
+/// The bundled basic foods first, in the order they arrived in, then the
+/// other reference foods by relevance with BLS records ahead of the other
+/// datasets among equals, so the entry a German user expects ("Weizenmehl
+/// Type 405" from the BLS) edges ahead of a USDA record that scores the
+/// same.
+///
+/// The basic foods are not re-scored: `BasicFoodCatalogue` already ranked
+/// them on the words people type for them, which the name alone does not
+/// carry. On `eier` the name-only score put "Eierteigwaren" (egg pasta)
+/// above "Hühnerei" (egg), whose name does not contain the word at all.
+List<MealEntity> _rankReferenceFoods(List<MealEntity> meals, String query) {
+  final basics = [
+    for (final meal in meals)
+      if (meal.isBasicFood) meal,
+  ];
+  final decorated = [
+    for (final meal in meals)
+      if (!meal.isBasicFood)
+        (
+          meal: meal,
+          score:
+              scoreMealRelevance(meal, query) +
+              (meal.backendSource == SPConst.blsSourceCode ? 0.02 : 0.0),
+        ),
+  ];
+  mergeSort(decorated, compare: (a, b) => b.score.compareTo(a.score));
+  return [...basics, for (final entry in decorated) entry.meal];
 }
 
 /// Same dedup key as `SearchProductsUseCase._deduplicateMeals` (source +
@@ -121,6 +216,27 @@ List<MealEntity> _deduplicateAcrossSources(List<MealEntity> meals) {
     if (seenKeys.add(key)) uniqueMeals.add(meal);
   }
   return uniqueMeals;
+}
+
+/// A bundled basic food is a BLS record, and the backend serves the same
+/// record again once it answers, under its own id. The two cannot be
+/// matched by code (the bundle comes from the BLS file, not the backend),
+/// so a backend BLS record whose name equals a basic food's is dropped and
+/// the basic food, already on screen, stays. Only that pair is folded:
+/// two backend records are never merged with each other (#1164).
+List<MealEntity> _dropBackendCopiesOfBasicFoods(List<MealEntity> meals) {
+  final basicNames = {
+    for (final meal in meals)
+      if (meal.isBasicFood) _normalize(meal.name),
+  };
+  if (basicNames.isEmpty) return meals;
+  return [
+    for (final meal in meals)
+      if (meal.isBasicFood ||
+          meal.backendSource != SPConst.blsSourceCode ||
+          !basicNames.contains(_normalize(meal.name)))
+        meal,
+  ];
 }
 
 /// Collapses Open Food Facts products that share a normalized name — and,

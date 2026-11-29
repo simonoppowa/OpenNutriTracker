@@ -1,0 +1,8131 @@
+{
+ "source": "Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0. DOI 10.25826/Data20251217-134202-0",
+ "license": "CC BY 4.0",
+ "generator": "tool/generate_basic_foods.py",
+ "foods": [
+  {
+   "bls": "C214100",
+   "names": {
+    "de": "Weizen Mehl, Type 405",
+    "en": "Wheat flour, Type 405"
+   },
+   "terms": {
+    "de": [
+     "mehl",
+     "weizenmehl",
+     "weissmehl",
+     "405"
+    ],
+    "en": [
+     "flour",
+     "wheat flour",
+     "plain flour"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 348.0,
+    "proteins": 10.46,
+    "fat": 0.93,
+    "carbohydrates": 71.77,
+    "sugars": 0.307,
+    "fiber": 5.3,
+    "saturatedFat": 0.12,
+    "monounsaturatedFat": 0.1,
+    "polyunsaturatedFat": 0.44,
+    "cholesterol": 0.0,
+    "sodium": 0.9,
+    "potassium": 146.9,
+    "magnesium": 14.5,
+    "calcium": 10.8,
+    "iron": 0.6539,
+    "zinc": 0.4695,
+    "phosphorus": 68.4,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.041,
+    "vitaminB12": 0.0,
+    "niacin": 0.95
+   }
+  },
+  {
+   "bls": "C214200",
+   "names": {
+    "de": "Weizen Mehl, Type 550",
+    "en": "Wheat flour, Type 550"
+   },
+   "terms": {
+    "de": [
+     "mehl",
+     "weizenmehl",
+     "550"
+    ],
+    "en": [
+     "flour",
+     "wheat flour"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 349.0,
+    "proteins": 11.94,
+    "fat": 1.09,
+    "carbohydrates": 70.55,
+    "sugars": 0.4671,
+    "fiber": 4.86,
+    "saturatedFat": 0.14,
+    "monounsaturatedFat": 0.12,
+    "polyunsaturatedFat": 0.51,
+    "cholesterol": 0.0,
+    "sodium": 0.7,
+    "potassium": 148.0,
+    "magnesium": 23.8,
+    "calcium": 18.4,
+    "iron": 1.121,
+    "zinc": 0.7022,
+    "phosphorus": 101.2,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.1,
+    "vitaminB12": 0.0,
+    "niacin": 1.56
+   }
+  },
+  {
+   "bls": "C213200",
+   "names": {
+    "de": "Weizen Mehl, Type 1050",
+    "en": "Wheat flour, Type 1050"
+   },
+   "terms": {
+    "de": [
+     "mehl",
+     "weizenmehl",
+     "1050"
+    ],
+    "en": [
+     "flour",
+     "wheat flour"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 352.0,
+    "proteins": 13.08,
+    "fat": 1.7,
+    "carbohydrates": 67.91,
+    "sugars": 0.5263,
+    "fiber": 6.4,
+    "saturatedFat": 0.21,
+    "monounsaturatedFat": 0.19,
+    "polyunsaturatedFat": 0.8,
+    "cholesterol": 0.0,
+    "sodium": 0.7,
+    "potassium": 245.8,
+    "magnesium": 53.7,
+    "calcium": 26.2,
+    "iron": 2.351,
+    "zinc": 1.754,
+    "phosphorus": 189.2,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.243,
+    "vitaminB12": 0.0,
+    "niacin": 2.88
+   }
+  },
+  {
+   "bls": "C211000",
+   "names": {
+    "de": "Weizen Vollkornmehl",
+    "en": "Wheat wholemeal flour"
+   },
+   "terms": {
+    "de": [
+     "mehl",
+     "vollkornmehl",
+     "weizenvollkornmehl"
+    ],
+    "en": [
+     "flour",
+     "wholemeal flour",
+     "whole wheat flour"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 339.0,
+    "proteins": 12.76,
+    "fat": 1.78,
+    "carbohydrates": 61.78,
+    "sugars": 0.7438,
+    "fiber": 12.27,
+    "saturatedFat": 0.221,
+    "monounsaturatedFat": 0.198,
+    "polyunsaturatedFat": 0.844,
+    "cholesterol": 0.0,
+    "sodium": 0.7,
+    "potassium": 372.2,
+    "magnesium": 94.6,
+    "calcium": 32.9,
+    "iron": 3.284,
+    "zinc": 2.332,
+    "phosphorus": 291.4,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.46,
+    "vitaminB12": 0.0,
+    "niacin": 5.1
+   }
+  },
+  {
+   "bls": "C235000",
+   "names": {
+    "de": "Dinkel Vollkornmehl",
+    "en": "Spelt wholemeal flour"
+   },
+   "terms": {
+    "de": [
+     "mehl",
+     "dinkelmehl",
+     "dinkelvollkornmehl"
+    ],
+    "en": [
+     "flour",
+     "spelt flour"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 335.0,
+    "proteins": 13.42,
+    "fat": 2.3,
+    "carbohydrates": 60.13,
+    "sugars": 1.046,
+    "fiber": 10.15,
+    "saturatedFat": 0.237,
+    "monounsaturatedFat": 0.398,
+    "polyunsaturatedFat": 0.972,
+    "cholesterol": 0.0,
+    "sodium": 1.2,
+    "potassium": 216.9,
+    "magnesium": 108.7,
+    "calcium": 54.4,
+    "iron": 3.458,
+    "zinc": 3.163,
+    "phosphorus": 324.1,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.175,
+    "vitaminB12": 0.0,
+    "niacin": 5.13
+   }
+  },
+  {
+   "bls": "C223100",
+   "names": {
+    "de": "Roggen Mehl, Type 815",
+    "en": "Rye flour, Type 815"
+   },
+   "terms": {
+    "de": [
+     "mehl",
+     "roggenmehl"
+    ],
+    "en": [
+     "flour",
+     "rye flour"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 323.0,
+    "proteins": 7.54,
+    "fat": 0.92,
+    "carbohydrates": 65.17,
+    "sugars": 1.107,
+    "fiber": 11.88,
+    "saturatedFat": 0.1,
+    "monounsaturatedFat": 0.13,
+    "polyunsaturatedFat": 0.42,
+    "cholesterol": 0.0,
+    "sodium": 0.7,
+    "potassium": 285.7,
+    "magnesium": 36.0,
+    "calcium": 24.7,
+    "iron": 1.253,
+    "zinc": 1.377,
+    "phosphorus": 126.6,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.11,
+    "vitaminB12": 0.0,
+    "niacin": 0.7
+   }
+  },
+  {
+   "bls": "K230000",
+   "names": {
+    "de": "Kartoffelstärke (Kartoffelmehl)",
+    "en": "Potato starch (potato flour)"
+   },
+   "terms": {
+    "de": [
+     "stärke",
+     "speisestärke",
+     "kartoffelmehl"
+    ],
+    "en": [
+     "starch",
+     "potato starch"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 338.0,
+    "proteins": 0.614,
+    "fat": 0.1,
+    "carbohydrates": 83.1,
+    "sugars": 0.0,
+    "fiber": 1.0,
+    "saturatedFat": 0.034,
+    "monounsaturatedFat": 0.016,
+    "polyunsaturatedFat": 0.013,
+    "cholesterol": 0.0,
+    "sodium": 8.0,
+    "potassium": 15.0,
+    "magnesium": 6.0,
+    "calcium": 35.0,
+    "iron": 1.8,
+    "zinc": 0.15,
+    "phosphorus": 6.67,
+    "vitaminA": 0.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.01,
+    "vitaminB12": 0.0,
+    "niacin": 0.14
+   }
+  },
+  {
+   "bls": "C446000",
+   "names": {
+    "de": "Mais Stärke",
+    "en": "Maize starch"
+   },
+   "terms": {
+    "de": [
+     "stärke",
+     "speisestärke",
+     "maisstärke"
+    ],
+    "en": [
+     "starch",
+     "cornstarch",
+     "corn starch"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 348.0,
+    "proteins": 0.431,
+    "fat": 0.08,
+    "carbohydrates": 85.9,
+    "sugars": 0.0,
+    "fiber": 1.0,
+    "saturatedFat": 0.01,
+    "monounsaturatedFat": 0.025,
+    "polyunsaturatedFat": 0.041,
+    "cholesterol": 0.0,
+    "sodium": 3.0,
+    "potassium": 7.0,
+    "magnesium": 2.0,
+    "calcium": 10.0,
+    "iron": 0.5,
+    "zinc": 0.06,
+    "phosphorus": 30.0,
+    "vitaminA": 0.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.005,
+    "vitaminB12": 0.0,
+    "niacin": 0.03
+   }
+  },
+  {
+   "bls": "C133000",
+   "names": {
+    "de": "Hafer Flocken",
+    "en": "Oat flakes"
+   },
+   "terms": {
+    "de": [
+     "haferflocken",
+     "flocken",
+     "hafer"
+    ],
+    "en": [
+     "oats",
+     "oatmeal",
+     "rolled oats",
+     "porridge oats"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 348.0,
+    "proteins": 13.22,
+    "fat": 6.65,
+    "carbohydrates": 53.3,
+    "sugars": 0.74,
+    "fiber": 10.98,
+    "saturatedFat": 1.34,
+    "monounsaturatedFat": 2.359,
+    "polyunsaturatedFat": 2.682,
+    "cholesterol": 0.0,
+    "sodium": 1.98,
+    "potassium": 381.9,
+    "magnesium": 121.3,
+    "calcium": 44.0,
+    "iron": 4.437,
+    "zinc": 3.642,
+    "phosphorus": 325.0,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.098,
+    "vitaminB12": 0.0,
+    "niacin": 1.0
+   }
+  },
+  {
+   "bls": "C352000",
+   "names": {
+    "de": "Reis poliert, roh",
+    "en": "White rice raw"
+   },
+   "terms": {
+    "de": [
+     "reis",
+     "weisser reis"
+    ],
+    "en": [
+     "rice",
+     "white rice"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 351.0,
+    "proteins": 7.931,
+    "fat": 0.62,
+    "carbohydrates": 77.1,
+    "sugars": 0.28,
+    "fiber": 2.5,
+    "saturatedFat": 0.13,
+    "monounsaturatedFat": 0.225,
+    "polyunsaturatedFat": 0.232,
+    "cholesterol": 0.0,
+    "sodium": 15.77,
+    "potassium": 106.6,
+    "magnesium": 40.48,
+    "calcium": 5.0,
+    "iron": 0.2915,
+    "zinc": 3.033,
+    "phosphorus": 113.5,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.048,
+    "vitaminB12": 0.0,
+    "niacin": 1.3
+   }
+  },
+  {
+   "bls": "C352032",
+   "names": {
+    "de": "Reis poliert, gekocht",
+    "en": "White rice boiled"
+   },
+   "terms": {
+    "de": [
+     "reis",
+     "reis gekocht"
+    ],
+    "en": [
+     "rice",
+     "cooked rice",
+     "boiled rice"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 117.0,
+    "proteins": 3.3,
+    "fat": 0.35,
+    "carbohydrates": 24.8,
+    "sugars": 0.1,
+    "fiber": 0.61,
+    "saturatedFat": 0.04,
+    "monounsaturatedFat": 0.069,
+    "polyunsaturatedFat": 0.071,
+    "cholesterol": 0.0,
+    "sodium": 9.77,
+    "potassium": 31.63,
+    "magnesium": 13.66,
+    "calcium": 24.0,
+    "iron": 0.1409,
+    "zinc": 0.9203,
+    "phosphorus": 40.25,
+    "vitaminA": 0.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.012,
+    "vitaminB12": 0.0,
+    "niacin": 0.32
+   }
+  },
+  {
+   "bls": "C351000",
+   "names": {
+    "de": "Reis unpoliert, roh",
+    "en": "Brown rice raw"
+   },
+   "terms": {
+    "de": [
+     "reis",
+     "naturreis",
+     "vollkornreis"
+    ],
+    "en": [
+     "rice",
+     "brown rice"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 360.0,
+    "proteins": 8.384,
+    "fat": 2.7,
+    "carbohydrates": 73.43,
+    "sugars": 0.73,
+    "fiber": 4.0,
+    "saturatedFat": 0.4751,
+    "monounsaturatedFat": 1.041,
+    "polyunsaturatedFat": 0.944,
+    "cholesterol": 0.0,
+    "sodium": 3.906,
+    "potassium": 343.2,
+    "magnesium": 114.3,
+    "calcium": 13.8,
+    "iron": 1.522,
+    "zinc": 2.4,
+    "phosphorus": 282.0,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.275,
+    "vitaminB12": 0.0,
+    "niacin": 5.2
+   }
+  },
+  {
+   "bls": "C351032",
+   "names": {
+    "de": "Reis unpoliert, gekocht",
+    "en": "Brown rice boiled"
+   },
+   "terms": {
+    "de": [
+     "naturreis",
+     "vollkornreis",
+     "reis gekocht"
+    ],
+    "en": [
+     "brown rice",
+     "cooked rice"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 128.0,
+    "proteins": 3.006,
+    "fat": 0.917,
+    "carbohydrates": 26.32,
+    "sugars": 0.26,
+    "fiber": 1.4,
+    "saturatedFat": 0.1613,
+    "monounsaturatedFat": 0.354,
+    "polyunsaturatedFat": 0.32,
+    "cholesterol": 0.0,
+    "sodium": 1.179,
+    "potassium": 103.6,
+    "magnesium": 43.1,
+    "calcium": 5.2,
+    "iron": 0.574,
+    "zinc": 0.86,
+    "phosphorus": 101.0,
+    "vitaminA": 0.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.052,
+    "vitaminB12": 0.0,
+    "niacin": 1.472
+   }
+  },
+  {
+   "bls": "E401000",
+   "names": {
+    "de": "Teigwaren eifrei, roh",
+    "en": "Pasta egg-free, raw"
+   },
+   "terms": {
+    "de": [
+     "nudeln",
+     "pasta",
+     "spaghetti",
+     "teigwaren",
+     "makkaroni",
+     "penne"
+    ],
+    "en": [
+     "pasta",
+     "noodles",
+     "spaghetti"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 346.0,
+    "proteins": 12.4,
+    "fat": 1.6,
+    "carbohydrates": 68.83,
+    "sugars": 2.015,
+    "fiber": 3.406,
+    "saturatedFat": 0.233,
+    "polyunsaturatedFat": 0.618,
+    "cholesterol": 0.0,
+    "sodium": 3.1,
+    "potassium": 320.0,
+    "magnesium": 53.0,
+    "calcium": 27.9,
+    "iron": 2.7,
+    "zinc": 2.6,
+    "phosphorus": 360.0,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.1152,
+    "vitaminB12": 0.0,
+    "niacin": 3.3
+   }
+  },
+  {
+   "bls": "E401032",
+   "names": {
+    "de": "Teigwaren eifrei, gekocht",
+    "en": "Pasta egg-free, boiled"
+   },
+   "terms": {
+    "de": [
+     "nudeln",
+     "pasta",
+     "spaghetti",
+     "nudeln gekocht"
+    ],
+    "en": [
+     "pasta",
+     "noodles",
+     "spaghetti",
+     "cooked pasta"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 146.0,
+    "proteins": 5.4,
+    "fat": 0.702,
+    "carbohydrates": 28.68,
+    "sugars": 0.839,
+    "fiber": 1.494,
+    "saturatedFat": 0.101,
+    "polyunsaturatedFat": 0.271,
+    "cholesterol": 0.0,
+    "sodium": 0.7,
+    "potassium": 84.0,
+    "magnesium": 20.0,
+    "calcium": 11.6,
+    "iron": 0.888,
+    "zinc": 1.14,
+    "phosphorus": 150.0,
+    "vitaminA": 0.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.04548,
+    "vitaminB12": 0.0,
+    "niacin": 1.303
+   }
+  },
+  {
+   "bls": "E510000",
+   "names": {
+    "de": "Vollkornteigwaren eifrei, roh",
+    "en": "Wholemeal pasta egg-free, raw"
+   },
+   "terms": {
+    "de": [
+     "vollkornnudeln",
+     "nudeln",
+     "pasta"
+    ],
+    "en": [
+     "wholemeal pasta",
+     "whole wheat pasta",
+     "pasta"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 356.0,
+    "proteins": 14.3,
+    "fat": 2.93,
+    "carbohydrates": 62.9,
+    "sugars": 2.8,
+    "fiber": 10.2,
+    "saturatedFat": 0.429,
+    "monounsaturatedFat": 0.268,
+    "polyunsaturatedFat": 1.13,
+    "cholesterol": 0.0,
+    "sodium": 4.0,
+    "potassium": 453.0,
+    "magnesium": 116.0,
+    "calcium": 36.0,
+    "iron": 3.4,
+    "zinc": 2.9,
+    "phosphorus": 360.0,
+    "vitaminA": 0.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.3,
+    "vitaminB12": 0.0,
+    "niacin": 7.1
+   }
+  },
+  {
+   "bls": "E432000",
+   "names": {
+    "de": "Eierteigwaren roh",
+    "en": "Egg pasta raw"
+   },
+   "terms": {
+    "de": [
+     "eiernudeln",
+     "nudeln",
+     "spätzle"
+    ],
+    "en": [
+     "egg noodles",
+     "egg pasta",
+     "noodles"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 342.0,
+    "proteins": 13.2,
+    "fat": 2.0,
+    "carbohydrates": 66.09,
+    "sugars": 1.638,
+    "fiber": 3.38,
+    "saturatedFat": 0.804,
+    "monounsaturatedFat": 0.792,
+    "polyunsaturatedFat": 0.347,
+    "cholesterol": 2.0,
+    "sodium": 500.0,
+    "potassium": 378.0,
+    "magnesium": 49.0,
+    "calcium": 73.0,
+    "iron": 2.7,
+    "zinc": 1.3,
+    "phosphorus": 153.0,
+    "vitaminA": 67.0,
+    "vitaminD": 0.15,
+    "vitaminB6": 0.1235,
+    "vitaminB12": 0.0,
+    "niacin": 3.3
+   }
+  },
+  {
+   "bls": "C119200",
+   "names": {
+    "de": "Couscous (Hartweizen) roh",
+    "en": "Couscous (durum wheat) raw"
+   },
+   "terms": {
+    "de": [
+     "couscous"
+    ],
+    "en": [
+     "couscous"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 350.0,
+    "proteins": 11.69,
+    "fat": 1.7,
+    "carbohydrates": 68.92,
+    "sugars": 1.062,
+    "fiber": 6.17,
+    "saturatedFat": 0.241,
+    "polyunsaturatedFat": 0.73,
+    "cholesterol": 0.0,
+    "sodium": 6.4,
+    "potassium": 334.7,
+    "magnesium": 71.2,
+    "calcium": 25.8,
+    "iron": 2.577,
+    "zinc": 2.051,
+    "phosphorus": 253.8,
+    "vitaminA": 0.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.033,
+    "vitaminB12": 0.0,
+    "niacin": 2.92
+   }
+  },
+  {
+   "bls": "C119100",
+   "names": {
+    "de": "Bulgur (Hartweizen) roh",
+    "en": "Bulgur (durum wheat) raw"
+   },
+   "terms": {
+    "de": [
+     "bulgur"
+    ],
+    "en": [
+     "bulgur"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 353.0,
+    "proteins": 12.4,
+    "fat": 2.0,
+    "carbohydrates": 68.0,
+    "sugars": 1.9,
+    "fiber": 6.7,
+    "saturatedFat": 0.28,
+    "monounsaturatedFat": 0.27,
+    "polyunsaturatedFat": 0.86,
+    "cholesterol": 0.0,
+    "sodium": 11.0,
+    "potassium": 382.0,
+    "magnesium": 124.0,
+    "calcium": 32.0,
+    "iron": 1.1,
+    "zinc": 1.38,
+    "phosphorus": 291.0,
+    "vitaminA": 0.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.3,
+    "vitaminB12": 0.0,
+    "niacin": 5.0
+   }
+  },
+  {
+   "bls": "C118000",
+   "names": {
+    "de": "Quinoa weiß, roh",
+    "en": "Quinoa white, raw"
+   },
+   "terms": {
+    "de": [
+     "quinoa"
+    ],
+    "en": [
+     "quinoa"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 361.0,
+    "proteins": 12.56,
+    "fat": 6.29,
+    "carbohydrates": 59.65,
+    "sugars": 1.75,
+    "fiber": 7.6,
+    "saturatedFat": 0.643,
+    "monounsaturatedFat": 1.51,
+    "polyunsaturatedFat": 3.0,
+    "cholesterol": 0.0,
+    "sodium": 3.5,
+    "potassium": 586.2,
+    "magnesium": 195.0,
+    "calcium": 35.9,
+    "iron": 3.602,
+    "zinc": 2.593,
+    "phosphorus": 516.8,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.139,
+    "vitaminB12": 0.0,
+    "niacin": 1.0
+   }
+  },
+  {
+   "bls": "C219300",
+   "names": {
+    "de": "Hartweizen Grieß",
+    "en": "Durum wheat semolina"
+   },
+   "terms": {
+    "de": [
+     "griess",
+     "hartweizengriess"
+    ],
+    "en": [
+     "semolina"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 352.0,
+    "proteins": 13.36,
+    "fat": 1.48,
+    "carbohydrates": 68.92,
+    "sugars": 1.062,
+    "fiber": 4.84,
+    "saturatedFat": 0.22,
+    "monounsaturatedFat": 0.23,
+    "polyunsaturatedFat": 0.61,
+    "cholesterol": 0.0,
+    "sodium": 0.7,
+    "potassium": 216.2,
+    "magnesium": 38.4,
+    "calcium": 24.4,
+    "iron": 1.167,
+    "zinc": 1.226,
+    "phosphorus": 147.6,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.28,
+    "vitaminB12": 0.0,
+    "niacin": 2.92
+   }
+  },
+  {
+   "bls": "B311000",
+   "names": {
+    "de": "Weizenbrot/Weißbrot",
+    "en": "White bread/wheat bread"
+   },
+   "terms": {
+    "de": [
+     "brot",
+     "weissbrot"
+    ],
+    "en": [
+     "bread",
+     "white bread"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 272.0,
+    "proteins": 8.69,
+    "fat": 2.97,
+    "carbohydrates": 50.54,
+    "sugars": 3.97,
+    "fiber": 4.0,
+    "saturatedFat": 0.685,
+    "monounsaturatedFat": 0.837,
+    "polyunsaturatedFat": 0.468,
+    "sodium": 568.2,
+    "potassium": 139.5,
+    "magnesium": 21.8,
+    "calcium": 24.0,
+    "iron": 0.865,
+    "zinc": 0.67,
+    "phosphorus": 88.9,
+    "vitaminA": 0.0,
+    "vitaminC": 1.052,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.092,
+    "niacin": 0.96
+   }
+  },
+  {
+   "bls": "B271000",
+   "names": {
+    "de": "Roggenmischbrot",
+    "en": "Rye-wheat bread (> 50 % and < 90 % rye)"
+   },
+   "terms": {
+    "de": [
+     "brot",
+     "mischbrot",
+     "roggenmischbrot"
+    ],
+    "en": [
+     "bread",
+     "rye bread"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 218.0,
+    "proteins": 7.38,
+    "fat": 0.97,
+    "carbohydrates": 41.96,
+    "sugars": 1.26,
+    "fiber": 6.1,
+    "saturatedFat": 0.256,
+    "monounsaturatedFat": 0.267,
+    "polyunsaturatedFat": 0.4214,
+    "sodium": 588.0,
+    "potassium": 208.0,
+    "magnesium": 33.0,
+    "calcium": 29.0,
+    "iron": 1.24,
+    "zinc": 1.15,
+    "phosphorus": 128.0,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.13,
+    "niacin": 1.17
+   }
+  },
+  {
+   "bls": "B121000",
+   "names": {
+    "de": "Roggenvollkornbrot",
+    "en": "Wholemeal rye bread"
+   },
+   "terms": {
+    "de": [
+     "brot",
+     "vollkornbrot"
+    ],
+    "en": [
+     "bread",
+     "wholemeal bread",
+     "whole grain bread"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 193.0,
+    "proteins": 6.04,
+    "fat": 1.81,
+    "carbohydrates": 32.49,
+    "sugars": 4.58,
+    "fiber": 9.62,
+    "saturatedFat": 0.187,
+    "monounsaturatedFat": 0.552,
+    "polyunsaturatedFat": 0.564,
+    "sodium": 440.5,
+    "potassium": 255.5,
+    "magnesium": 55.7,
+    "calcium": 25.5,
+    "iron": 1.61,
+    "zinc": 1.35,
+    "phosphorus": 257.5,
+    "vitaminA": 2.9,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.102,
+    "niacin": 2.175
+   }
+  },
+  {
+   "bls": "B314000",
+   "names": {
+    "de": "Weizentoastbrot/Buttertoastbrot",
+    "en": "Wheat toast/butter toast"
+   },
+   "terms": {
+    "de": [
+     "toast",
+     "toastbrot",
+     "brot"
+    ],
+    "en": [
+     "toast",
+     "bread"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 261.0,
+    "proteins": 8.29,
+    "fat": 3.59,
+    "carbohydrates": 46.8,
+    "sugars": 3.7,
+    "fiber": 3.947,
+    "saturatedFat": 2.186,
+    "monounsaturatedFat": 0.7825,
+    "polyunsaturatedFat": 0.4218,
+    "cholesterol": 3.99,
+    "sodium": 598.0,
+    "potassium": 133.0,
+    "magnesium": 18.6,
+    "calcium": 15.8,
+    "iron": 0.85,
+    "zinc": 0.66,
+    "phosphorus": 88.5,
+    "vitaminA": 1.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.1,
+    "niacin": 1.41
+   }
+  },
+  {
+   "bls": "B511000",
+   "names": {
+    "de": "Weizenbrötchen",
+    "en": "Wheat roll"
+   },
+   "terms": {
+    "de": [
+     "brötchen",
+     "semmel",
+     "schrippe",
+     "weck"
+    ],
+    "en": [
+     "roll",
+     "bread roll",
+     "bun"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 280.0,
+    "proteins": 10.09,
+    "fat": 1.81,
+    "carbohydrates": 53.97,
+    "sugars": 3.07,
+    "fiber": 3.6,
+    "saturatedFat": 0.3866,
+    "monounsaturatedFat": 0.612,
+    "polyunsaturatedFat": 0.7569,
+    "sodium": 731.0,
+    "potassium": 163.0,
+    "magnesium": 22.2,
+    "calcium": 48.5,
+    "iron": 0.97,
+    "zinc": 0.8,
+    "phosphorus": 139.0,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.09,
+    "niacin": 1.42
+   }
+  },
+  {
+   "bls": "R458000",
+   "names": {
+    "de": "Backhefe getrocknet (Trockenbackhefe)",
+    "en": "Baker's yeast dried"
+   },
+   "terms": {
+    "de": [
+     "hefe",
+     "trockenhefe"
+    ],
+    "en": [
+     "yeast",
+     "dry yeast"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 334.0,
+    "proteins": 40.4,
+    "fat": 7.61,
+    "carbohydrates": 14.3,
+    "sugars": 0.0,
+    "fiber": 23.3,
+    "saturatedFat": 1.001,
+    "monounsaturatedFat": 4.31,
+    "polyunsaturatedFat": 0.017,
+    "cholesterol": 0.0,
+    "sodium": 51.0,
+    "potassium": 955.0,
+    "magnesium": 54.0,
+    "calcium": 30.0,
+    "iron": 9.1,
+    "zinc": 7.94,
+    "phosphorus": 637.0,
+    "vitaminC": 0.3,
+    "vitaminB6": 1.5,
+    "vitaminB12": 0.07,
+    "niacin": 40.2
+   }
+  },
+  {
+   "bls": "R459000",
+   "names": {
+    "de": "Backhefe frisch (Frischbackhefe)",
+    "en": "Baker's yeast fresh, pressed"
+   },
+   "terms": {
+    "de": [
+     "hefe",
+     "frischhefe"
+    ],
+    "en": [
+     "yeast",
+     "fresh yeast"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 128.0,
+    "proteins": 16.7,
+    "fat": 1.2,
+    "carbohydrates": 10.0,
+    "sugars": 0.0,
+    "fiber": 5.18,
+    "saturatedFat": 0.158,
+    "monounsaturatedFat": 0.679,
+    "polyunsaturatedFat": 0.003,
+    "cholesterol": 0.0,
+    "sodium": 34.0,
+    "potassium": 640.0,
+    "magnesium": 29.5,
+    "calcium": 22.67,
+    "iron": 3.5,
+    "zinc": 5.9,
+    "phosphorus": 473.0,
+    "vitaminB6": 0.4,
+    "niacin": 11.4
+   }
+  },
+  {
+   "bls": "R421100",
+   "names": {
+    "de": "Backpulver",
+    "en": "Baking powder"
+   },
+   "terms": {
+    "de": [
+     "backpulver"
+    ],
+    "en": [
+     "baking powder"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 88.0,
+    "proteins": 0.09,
+    "fat": 0.124,
+    "carbohydrates": 21.6,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 11800.0,
+    "potassium": 0.32,
+    "magnesium": 2.508,
+    "calcium": 17.68,
+    "iron": 0.911,
+    "zinc": 0.12,
+    "phosphorus": 9175.0,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB12": 0.0
+   }
+  },
+  {
+   "bls": "S111000",
+   "names": {
+    "de": "Zucker weiß (Raffinadezucker/Weißzucker)",
+    "en": "Sugar white (refined sugar)"
+   },
+   "terms": {
+    "de": [
+     "zucker",
+     "weisser zucker"
+    ],
+    "en": [
+     "sugar",
+     "white sugar"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 400.0,
+    "proteins": 0.0,
+    "fat": 0.0,
+    "carbohydrates": 100.0,
+    "sugars": 100.0,
+    "fiber": 0.0,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 5.0,
+    "potassium": 2.2,
+    "calcium": 0.6,
+    "iron": 0.17,
+    "phosphorus": 0.3,
+    "vitaminA": 0.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.0,
+    "vitaminB12": 0.0,
+    "niacin": 0.0
+   }
+  },
+  {
+   "bls": "S112000",
+   "names": {
+    "de": "Zucker braun (Kandisfarin/Rohzucker)",
+    "en": "Sugar brown (candyfarin/raw sugar)"
+   },
+   "terms": {
+    "de": [
+     "zucker",
+     "brauner zucker",
+     "rohrzucker"
+    ],
+    "en": [
+     "sugar",
+     "brown sugar"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 387.0,
+    "proteins": 0.0,
+    "fat": 0.0,
+    "carbohydrates": 96.7,
+    "sugars": 96.7,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 2.0,
+    "potassium": 90.0,
+    "magnesium": 14.0,
+    "calcium": 55.0,
+    "iron": 1.6,
+    "phosphorus": 24.0,
+    "vitaminA": 0.0,
+    "vitaminC": 0.7,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.0,
+    "vitaminB12": 0.0,
+    "niacin": 0.03
+   }
+  },
+  {
+   "bls": "S120000",
+   "names": {
+    "de": "Honig",
+    "en": "Honey"
+   },
+   "terms": {
+    "de": [
+     "honig"
+    ],
+    "en": [
+     "honey"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 305.0,
+    "proteins": 0.4,
+    "fat": 0.0,
+    "carbohydrates": 74.09,
+    "sugars": 70.76,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 3.0,
+    "potassium": 67.0,
+    "magnesium": 4.0,
+    "calcium": 5.0,
+    "iron": 0.3,
+    "zinc": 0.2,
+    "phosphorus": 4.933,
+    "vitaminA": 0.0,
+    "vitaminC": 0.389,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.1577,
+    "vitaminB12": 0.0,
+    "niacin": 0.681
+   }
+  },
+  {
+   "bls": "S132000",
+   "names": {
+    "de": "Konfitüre extra",
+    "en": "Jam extra quality"
+   },
+   "terms": {
+    "de": [
+     "marmelade",
+     "konfitüre"
+    ],
+    "en": [
+     "jam"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 234.0,
+    "proteins": 0.4,
+    "fat": 0.2,
+    "carbohydrates": 56.3,
+    "sugars": 56.3,
+    "fiber": 1.1,
+    "saturatedFat": 0.0156,
+    "monounsaturatedFat": 0.0314,
+    "polyunsaturatedFat": 0.118,
+    "cholesterol": 0.0,
+    "sodium": 3.0,
+    "potassium": 93.0,
+    "magnesium": 6.0,
+    "calcium": 8.0,
+    "iron": 0.305,
+    "zinc": 0.06,
+    "phosphorus": 12.8,
+    "vitaminA": 0.0,
+    "vitaminC": 19.9,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.01111,
+    "vitaminB12": 0.0,
+    "niacin": 0.27
+   }
+  },
+  {
+   "bls": "S145000",
+   "names": {
+    "de": "Nuss-Nougat-Creme",
+    "en": "Nut nougat cream (spread)"
+   },
+   "terms": {
+    "de": [
+     "nougatcreme",
+     "schokocreme",
+     "nusscreme"
+    ],
+    "en": [
+     "chocolate spread",
+     "hazelnut spread"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 530.0,
+    "proteins": 6.9,
+    "fat": 30.55,
+    "carbohydrates": 54.75,
+    "sugars": 53.07,
+    "fiber": 3.52,
+    "saturatedFat": 9.171,
+    "monounsaturatedFat": 15.92,
+    "polyunsaturatedFat": 3.935,
+    "cholesterol": 41.05,
+    "sodium": 28.6,
+    "potassium": 417.8,
+    "magnesium": 69.4,
+    "calcium": 121.5,
+    "iron": 2.66,
+    "zinc": 0.99,
+    "phosphorus": 185.0,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.312,
+    "niacin": 4.838
+   }
+  },
+  {
+   "bls": "S711000",
+   "names": {
+    "de": "Kakaopulver schwach entölt",
+    "en": "Cocoa powder lightly deoiled"
+   },
+   "terms": {
+    "de": [
+     "kakao",
+     "kakaopulver"
+    ],
+    "en": [
+     "cocoa",
+     "cocoa powder"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 365.0,
+    "proteins": 22.61,
+    "fat": 19.8,
+    "carbohydrates": 10.9,
+    "sugars": 0.9,
+    "fiber": 26.32,
+    "saturatedFat": 12.37,
+    "monounsaturatedFat": 6.695,
+    "polyunsaturatedFat": 0.6,
+    "sodium": 292.0,
+    "potassium": 2550.0,
+    "magnesium": 545.0,
+    "calcium": 154.0,
+    "iron": 46.8,
+    "zinc": 6.85,
+    "phosphorus": 729.0,
+    "vitaminA": 0.002,
+    "vitaminD": 1.63,
+    "vitaminB6": 0.34,
+    "vitaminB12": 1.2,
+    "niacin": 2.01
+   }
+  },
+  {
+   "bls": "S570000",
+   "names": {
+    "de": "Bitterschokolade",
+    "en": "Dark chocolate"
+   },
+   "terms": {
+    "de": [
+     "schokolade",
+     "zartbitterschokolade",
+     "bitterschokolade"
+    ],
+    "en": [
+     "chocolate",
+     "dark chocolate"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 563.0,
+    "proteins": 9.1,
+    "fat": 41.33,
+    "carbohydrates": 33.7,
+    "sugars": 30.0,
+    "fiber": 10.11,
+    "saturatedFat": 24.97,
+    "monounsaturatedFat": 13.19,
+    "polyunsaturatedFat": 1.33,
+    "cholesterol": 2.3,
+    "sodium": 8.0,
+    "potassium": 700.5,
+    "magnesium": 198.5,
+    "calcium": 70.3,
+    "iron": 11.46,
+    "zinc": 2.973,
+    "phosphorus": 277.0,
+    "vitaminA": 3.5,
+    "vitaminD": 3.97,
+    "niacin": 0.76
+   }
+  },
+  {
+   "bls": "S530000",
+   "names": {
+    "de": "Milchschokolade",
+    "en": "Milk chocolate"
+   },
+   "terms": {
+    "de": [
+     "schokolade",
+     "milchschokolade"
+    ],
+    "en": [
+     "chocolate",
+     "milk chocolate"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 532.0,
+    "proteins": 6.83,
+    "fat": 31.34,
+    "carbohydrates": 54.03,
+    "sugars": 52.83,
+    "fiber": 3.32,
+    "saturatedFat": 18.75,
+    "monounsaturatedFat": 9.42,
+    "polyunsaturatedFat": 1.09,
+    "cholesterol": 10.1,
+    "sodium": 75.4,
+    "potassium": 500.5,
+    "magnesium": 75.8,
+    "calcium": 170.3,
+    "iron": 5.127,
+    "zinc": 1.245,
+    "phosphorus": 216.5,
+    "vitaminA": 10.2,
+    "vitaminC": 1.0,
+    "vitaminD": 1.99,
+    "vitaminB12": 0.7,
+    "niacin": 0.38
+   }
+  },
+  {
+   "bls": "R111000",
+   "names": {
+    "de": "Speisesalz/Siedesalz/Tafelsalz",
+    "en": "Common salt/table salt"
+   },
+   "terms": {
+    "de": [
+     "salz",
+     "speisesalz"
+    ],
+    "en": [
+     "salt",
+     "table salt"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 0.0,
+    "proteins": 0.0,
+    "fat": 0.0,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 38140.0,
+    "potassium": 140.0,
+    "magnesium": 4.825,
+    "calcium": 51.9,
+    "zinc": 0.086,
+    "phosphorus": 6.695,
+    "vitaminA": 0.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.0,
+    "vitaminB12": 0.0,
+    "niacin": 0.0
+   }
+  },
+  {
+   "bls": "R114000",
+   "names": {
+    "de": "Speisesalz jodiert/Jodsalz",
+    "en": "Iodised salt"
+   },
+   "terms": {
+    "de": [
+     "salz",
+     "jodsalz"
+    ],
+    "en": [
+     "salt",
+     "iodised salt"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 0.0,
+    "proteins": 0.0,
+    "fat": 0.0,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 38140.0,
+    "potassium": 140.0,
+    "magnesium": 4.825,
+    "calcium": 51.9,
+    "zinc": 0.086,
+    "phosphorus": 6.695,
+    "vitaminA": 0.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.0,
+    "vitaminB12": 0.0,
+    "niacin": 0.0
+   }
+  },
+  {
+   "bls": "E111100",
+   "names": {
+    "de": "Hühnerei roh",
+    "en": "Chicken egg raw"
+   },
+   "terms": {
+    "de": [
+     "ei",
+     "eier",
+     "hühnerei"
+    ],
+    "en": [
+     "egg",
+     "eggs"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 135.0,
+    "proteins": 13.18,
+    "fat": 9.0,
+    "carbohydrates": 0.34,
+    "sugars": 0.34,
+    "fiber": 0.0,
+    "saturatedFat": 2.437,
+    "monounsaturatedFat": 3.425,
+    "polyunsaturatedFat": 1.415,
+    "cholesterol": 350.0,
+    "sodium": 154.0,
+    "potassium": 138.0,
+    "magnesium": 13.0,
+    "calcium": 52.0,
+    "iron": 1.8,
+    "zinc": 1.28,
+    "phosphorus": 210.0,
+    "vitaminA": 260.1,
+    "vitaminD": 1.8,
+    "vitaminB6": 0.08805,
+    "vitaminB12": 2.7,
+    "niacin": 0.05
+   }
+  },
+  {
+   "bls": "E111132",
+   "names": {
+    "de": "Hühnerei gekocht",
+    "en": "Chicken egg boiled"
+   },
+   "terms": {
+    "de": [
+     "ei",
+     "eier",
+     "gekochtes ei",
+     "frühstücksei"
+    ],
+    "en": [
+     "egg",
+     "eggs",
+     "boiled egg"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 144.0,
+    "proteins": 14.1,
+    "fat": 9.6,
+    "carbohydrates": 0.34,
+    "sugars": 0.34,
+    "fiber": 0.0,
+    "saturatedFat": 2.6,
+    "monounsaturatedFat": 3.67,
+    "polyunsaturatedFat": 1.49,
+    "cholesterol": 360.0,
+    "sodium": 150.0,
+    "potassium": 141.0,
+    "magnesium": 14.0,
+    "calcium": 55.0,
+    "iron": 1.97,
+    "zinc": 1.32,
+    "phosphorus": 210.0,
+    "vitaminA": 254.1,
+    "vitaminC": 0.0,
+    "vitaminD": 2.3,
+    "vitaminB6": 0.0677,
+    "vitaminB12": 2.0,
+    "niacin": 0.08
+   }
+  },
+  {
+   "bls": "E111182",
+   "names": {
+    "de": "Hühnerei gebraten ohne Fett (Pfanne)",
+    "en": "Chicken egg fried without fat (pan)"
+   },
+   "terms": {
+    "de": [
+     "spiegelei",
+     "ei",
+     "eier"
+    ],
+    "en": [
+     "fried egg",
+     "egg"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 151.0,
+    "proteins": 14.51,
+    "fat": 10.11,
+    "carbohydrates": 0.382,
+    "sugars": 0.382,
+    "fiber": 0.0,
+    "saturatedFat": 2.738,
+    "monounsaturatedFat": 3.848,
+    "polyunsaturatedFat": 1.59,
+    "cholesterol": 393.0,
+    "sodium": 173.0,
+    "potassium": 155.0,
+    "magnesium": 15.0,
+    "calcium": 58.0,
+    "iron": 2.0,
+    "zinc": 1.44,
+    "phosphorus": 236.0,
+    "vitaminA": 268.8,
+    "vitaminC": 0.0,
+    "vitaminD": 1.9,
+    "vitaminB6": 0.08706,
+    "vitaminB12": 2.9,
+    "niacin": 0.054
+   }
+  },
+  {
+   "bls": "E112100",
+   "names": {
+    "de": "Hühnerei Eigelb, roh",
+    "en": "Chicken egg yolk, raw"
+   },
+   "terms": {
+    "de": [
+     "eigelb",
+     "dotter"
+    ],
+    "en": [
+     "egg yolk"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 345.0,
+    "proteins": 15.6,
+    "fat": 31.3,
+    "carbohydrates": 0.21,
+    "sugars": 0.21,
+    "fiber": 0.0,
+    "saturatedFat": 8.51,
+    "monounsaturatedFat": 11.96,
+    "polyunsaturatedFat": 4.88,
+    "cholesterol": 1255.0,
+    "sodium": 52.0,
+    "potassium": 124.0,
+    "magnesium": 12.0,
+    "calcium": 149.0,
+    "iron": 6.24,
+    "zinc": 4.03,
+    "phosphorus": 590.0,
+    "vitaminA": 682.0,
+    "vitaminD": 7.0,
+    "vitaminB6": 0.284,
+    "vitaminB12": 8.21,
+    "niacin": 0.04
+   }
+  },
+  {
+   "bls": "E113100",
+   "names": {
+    "de": "Hühnerei Eiklar, roh",
+    "en": "Chicken egg white, raw"
+   },
+   "terms": {
+    "de": [
+     "eiweiss",
+     "eiklar"
+    ],
+    "en": [
+     "egg white"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 42.0,
+    "proteins": 9.9,
+    "fat": 0.03,
+    "carbohydrates": 0.41,
+    "sugars": 0.41,
+    "fiber": 0.0,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "sodium": 185.0,
+    "potassium": 149.0,
+    "magnesium": 12.0,
+    "calcium": 6.0,
+    "iron": 0.01,
+    "zinc": 0.01,
+    "phosphorus": 21.0,
+    "vitaminA": 0.0,
+    "vitaminC": 0.3,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.033,
+    "vitaminB12": 0.33,
+    "niacin": 0.04
+   }
+  },
+  {
+   "bls": "M111300",
+   "names": {
+    "de": "Vollmilch frisch, 3,5 % Fett, pasteurisiert",
+    "en": "Whole milk, fresh, 3.5 % fat, pasteurised"
+   },
+   "terms": {
+    "de": [
+     "milch",
+     "vollmilch"
+    ],
+    "en": [
+     "milk",
+     "whole milk"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 62.0,
+    "proteins": 3.55,
+    "fat": 3.49,
+    "carbohydrates": 4.03,
+    "sugars": 4.03,
+    "fiber": 0.0,
+    "saturatedFat": 2.209,
+    "monounsaturatedFat": 0.777,
+    "polyunsaturatedFat": 0.068,
+    "cholesterol": 13.9,
+    "sodium": 34.9,
+    "potassium": 153.5,
+    "magnesium": 11.2,
+    "calcium": 117.0,
+    "iron": 0.018,
+    "zinc": 0.34,
+    "phosphorus": 93.0,
+    "vitaminA": 24.0,
+    "vitaminC": 0.9557,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.039,
+    "vitaminB12": 0.37,
+    "niacin": 0.456
+   }
+  },
+  {
+   "bls": "M111200",
+   "names": {
+    "de": "Milch fettarm, frisch, 1,5 % Fett, pasteurisiert",
+    "en": "Milk low-fat, fresh, 1.5 % fat, pasteurised"
+   },
+   "terms": {
+    "de": [
+     "milch",
+     "fettarme milch"
+    ],
+    "en": [
+     "milk",
+     "low-fat milk",
+     "semi-skimmed milk"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 44.0,
+    "proteins": 3.49,
+    "fat": 1.54,
+    "carbohydrates": 3.86,
+    "sugars": 3.86,
+    "fiber": 0.0,
+    "saturatedFat": 1.012,
+    "monounsaturatedFat": 0.349,
+    "polyunsaturatedFat": 0.03,
+    "cholesterol": 6.0,
+    "sodium": 35.2,
+    "potassium": 156.0,
+    "magnesium": 11.4,
+    "calcium": 121.0,
+    "iron": 0.017,
+    "zinc": 0.34,
+    "phosphorus": 96.4,
+    "vitaminA": 10.0,
+    "vitaminC": 0.904,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.044,
+    "vitaminB12": 0.336,
+    "niacin": 0.3
+   }
+  },
+  {
+   "bls": "M113300",
+   "names": {
+    "de": "H-Vollmilch 3,5 % Fett, ultrahocherhitzt",
+    "en": "Whole milk, 3.5 % fat, ultra-heated"
+   },
+   "terms": {
+    "de": [
+     "milch",
+     "h-milch"
+    ],
+    "en": [
+     "milk",
+     "uht milk"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 62.0,
+    "proteins": 3.18,
+    "fat": 3.49,
+    "carbohydrates": 4.19,
+    "sugars": 4.19,
+    "fiber": 0.0,
+    "saturatedFat": 2.39,
+    "monounsaturatedFat": 0.87,
+    "polyunsaturatedFat": 0.119,
+    "cholesterol": 9.44,
+    "sodium": 35.8,
+    "potassium": 154.0,
+    "magnesium": 10.6,
+    "calcium": 111.7,
+    "iron": 0.02,
+    "zinc": 0.32,
+    "phosphorus": 95.2,
+    "vitaminA": 37.0,
+    "vitaminC": 0.9231,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.041,
+    "vitaminB12": 0.599,
+    "niacin": 0.224
+   }
+  },
+  {
+   "bls": "M150000",
+   "names": {
+    "de": "Buttermilch",
+    "en": "Buttermilk"
+   },
+   "terms": {
+    "de": [
+     "buttermilch"
+    ],
+    "en": [
+     "buttermilk"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 39.0,
+    "proteins": 3.23,
+    "fat": 0.56,
+    "carbohydrates": 4.73,
+    "sugars": 4.73,
+    "fiber": 0.0,
+    "saturatedFat": 0.39,
+    "monounsaturatedFat": 0.12,
+    "polyunsaturatedFat": 0.028,
+    "cholesterol": 7.4,
+    "sodium": 37.6,
+    "potassium": 158.0,
+    "magnesium": 10.6,
+    "calcium": 103.0,
+    "iron": 0.07,
+    "zinc": 0.28,
+    "phosphorus": 89.2,
+    "vitaminA": 3.9,
+    "vitaminC": 0.4,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.04,
+    "vitaminB12": 0.0,
+    "niacin": 0.598
+   }
+  },
+  {
+   "bls": "Q611000",
+   "names": {
+    "de": "Butter mild gesäuert",
+    "en": "Best quality butter"
+   },
+   "terms": {
+    "de": [
+     "butter"
+    ],
+    "en": [
+     "butter"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 747.0,
+    "proteins": 1.188,
+    "fat": 82.2,
+    "carbohydrates": 0.571,
+    "sugars": 0.571,
+    "fiber": 0.0,
+    "saturatedFat": 52.66,
+    "monounsaturatedFat": 17.69,
+    "polyunsaturatedFat": 1.765,
+    "cholesterol": 213.0,
+    "sodium": 11.0,
+    "potassium": 9.0,
+    "magnesium": 2.2,
+    "calcium": 19.0,
+    "iron": 0.166,
+    "zinc": 0.042,
+    "phosphorus": 21.0,
+    "vitaminA": 830.9,
+    "vitaminC": 0.2,
+    "vitaminD": 0.257,
+    "vitaminB6": 0.005,
+    "vitaminB12": 0.3,
+    "niacin": 0.034
+   }
+  },
+  {
+   "bls": "M173900",
+   "names": {
+    "de": "Schlagsahne mind. 36 % Fett",
+    "en": "Whipping cream min. 36 % fat"
+   },
+   "terms": {
+    "de": [
+     "sahne",
+     "schlagsahne"
+    ],
+    "en": [
+     "cream",
+     "whipping cream"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 363.0,
+    "proteins": 2.2,
+    "fat": 38.0,
+    "carbohydrates": 3.0,
+    "sugars": 3.0,
+    "fiber": 0.0,
+    "saturatedFat": 24.27,
+    "monounsaturatedFat": 8.589,
+    "polyunsaturatedFat": 1.037,
+    "cholesterol": 110.6,
+    "sodium": 30.0,
+    "potassium": 100.0,
+    "magnesium": 7.9,
+    "calcium": 70.0,
+    "iron": 0.08,
+    "zinc": 0.28,
+    "phosphorus": 60.0,
+    "vitaminA": 390.0,
+    "vitaminC": 0.9,
+    "vitaminD": 0.41,
+    "vitaminB6": 0.03,
+    "vitaminB12": 0.42,
+    "niacin": 0.08
+   }
+  },
+  {
+   "bls": "M172500",
+   "names": {
+    "de": "Sauerrahm/Saure Sahne, mind. 10 % Fett",
+    "en": "Sour cream min. 10 % fat"
+   },
+   "terms": {
+    "de": [
+     "saure sahne",
+     "sauerrahm",
+     "schmand"
+    ],
+    "en": [
+     "sour cream"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 119.0,
+    "proteins": 3.1,
+    "fat": 10.0,
+    "carbohydrates": 4.1,
+    "sugars": 4.1,
+    "fiber": 0.0,
+    "saturatedFat": 5.3,
+    "monounsaturatedFat": 3.0,
+    "polyunsaturatedFat": 0.4,
+    "cholesterol": 37.0,
+    "sodium": 40.0,
+    "potassium": 140.0,
+    "magnesium": 12.0,
+    "calcium": 110.0,
+    "iron": 0.14,
+    "zinc": 0.43,
+    "phosphorus": 90.0,
+    "vitaminA": 115.0,
+    "vitaminC": 1.0,
+    "vitaminD": 0.2,
+    "vitaminB6": 0.04,
+    "vitaminB12": 0.5,
+    "niacin": 0.11
+   }
+  },
+  {
+   "bls": "M141300",
+   "names": {
+    "de": "Joghurt mild, mind. 3,5 % Fett",
+    "en": "Yogurt mild, min. 3.5 % fat"
+   },
+   "terms": {
+    "de": [
+     "joghurt",
+     "naturjoghurt"
+    ],
+    "en": [
+     "yogurt",
+     "yoghurt",
+     "plain yogurt"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 67.0,
+    "proteins": 3.98,
+    "fat": 3.46,
+    "carbohydrates": 4.13,
+    "sugars": 4.13,
+    "fiber": 0.0,
+    "saturatedFat": 2.27,
+    "monounsaturatedFat": 0.868,
+    "polyunsaturatedFat": 0.108,
+    "cholesterol": 8.98,
+    "sodium": 40.0,
+    "potassium": 172.5,
+    "magnesium": 11.2,
+    "calcium": 110.5,
+    "iron": 0.022,
+    "zinc": 0.39,
+    "phosphorus": 106.4,
+    "vitaminA": 40.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.072,
+    "vitaminB12": 0.208,
+    "niacin": 0.428
+   }
+  },
+  {
+   "bls": "M141200",
+   "names": {
+    "de": "Joghurt fettarm, mind. 1,5 % bis max. 1,8 % Fett",
+    "en": "Yogurt low-fat, min. 1.5 % to max. 1.8 % fat"
+   },
+   "terms": {
+    "de": [
+     "joghurt",
+     "fettarmer joghurt"
+    ],
+    "en": [
+     "yogurt",
+     "yoghurt",
+     "low-fat yogurt"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 62.0,
+    "proteins": 5.035,
+    "fat": 1.6,
+    "carbohydrates": 6.046,
+    "sugars": 5.773,
+    "fiber": 0.0,
+    "saturatedFat": 0.92,
+    "monounsaturatedFat": 0.38,
+    "polyunsaturatedFat": 0.052,
+    "cholesterol": 4.25,
+    "sodium": 57.0,
+    "potassium": 149.0,
+    "magnesium": 11.0,
+    "calcium": 114.0,
+    "iron": 0.044,
+    "zinc": 0.36,
+    "phosphorus": 87.0,
+    "vitaminA": 22.3,
+    "vitaminC": 1.6,
+    "vitaminD": 0.028,
+    "vitaminB6": 0.044,
+    "vitaminB12": 0.4,
+    "niacin": 0.086
+   }
+  },
+  {
+   "bls": "M713100",
+   "names": {
+    "de": "Speisequark Magerstufe, Magerquark < 10 % Fett i. Tr.",
+    "en": "Quark < 10 % fat in dry matter"
+   },
+   "terms": {
+    "de": [
+     "quark",
+     "magerquark"
+    ],
+    "en": [
+     "quark"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 66.0,
+    "proteins": 11.85,
+    "fat": 0.18,
+    "carbohydrates": 3.68,
+    "sugars": 3.68,
+    "fiber": 0.0,
+    "saturatedFat": 0.114,
+    "monounsaturatedFat": 0.043,
+    "polyunsaturatedFat": 0.013,
+    "cholesterol": 4.1,
+    "sodium": 33.6,
+    "potassium": 151.0,
+    "magnesium": 11.6,
+    "calcium": 132.0,
+    "iron": 0.035,
+    "zinc": 0.56,
+    "phosphorus": 236.5,
+    "vitaminA": 1.0,
+    "vitaminC": 4.205,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.054,
+    "vitaminB12": 0.61,
+    "niacin": 0.135
+   }
+  },
+  {
+   "bls": "M713500",
+   "names": {
+    "de": "Speisequark Fettstufe, 40 % Fett i. Tr.",
+    "en": "Quark 40 % fat in dry matter"
+   },
+   "terms": {
+    "de": [
+     "quark",
+     "speisequark"
+    ],
+    "en": [
+     "quark"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 159.0,
+    "proteins": 10.87,
+    "fat": 11.4,
+    "carbohydrates": 2.6,
+    "sugars": 2.6,
+    "fiber": 0.0,
+    "saturatedFat": 6.173,
+    "monounsaturatedFat": 2.912,
+    "polyunsaturatedFat": 0.298,
+    "cholesterol": 30.3,
+    "sodium": 34.0,
+    "potassium": 82.0,
+    "magnesium": 10.0,
+    "calcium": 95.0,
+    "iron": 0.34,
+    "zinc": 0.5,
+    "phosphorus": 187.0,
+    "vitaminA": 94.0,
+    "vitaminC": 0.5,
+    "vitaminD": 0.19,
+    "vitaminB6": 0.08,
+    "vitaminB12": 0.72,
+    "niacin": 0.12
+   }
+  },
+  {
+   "bls": "M710100",
+   "names": {
+    "de": "Skyr, Frischkäse < 10 % Fett i. Tr.",
+    "en": "Skyr Icelandic style strained yogurt < 10 % fat in dry matter"
+   },
+   "terms": {
+    "de": [
+     "skyr"
+    ],
+    "en": [
+     "skyr"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 64.0,
+    "proteins": 10.35,
+    "fat": 0.84,
+    "carbohydrates": 3.19,
+    "sugars": 3.14,
+    "fiber": 0.18,
+    "saturatedFat": 0.47,
+    "monounsaturatedFat": 0.27,
+    "polyunsaturatedFat": 0.057,
+    "cholesterol": 5.2,
+    "sodium": 33.3,
+    "potassium": 141.5,
+    "magnesium": 11.3,
+    "calcium": 127.5,
+    "iron": 0.041,
+    "zinc": 0.46,
+    "phosphorus": 152.5,
+    "vitaminA": 1.5,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.054
+   }
+  },
+  {
+   "bls": "M711100",
+   "names": {
+    "de": "Körniger Frischkäse < 10 % Fett i. Tr.",
+    "en": "Cottage cheese < 10 % fat in dry matter"
+   },
+   "terms": {
+    "de": [
+     "hüttenkäse",
+     "körniger frischkäse"
+    ],
+    "en": [
+     "cottage cheese"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 73.0,
+    "proteins": 11.8,
+    "fat": 1.2,
+    "carbohydrates": 3.0,
+    "sugars": 3.0,
+    "fiber": 0.0,
+    "saturatedFat": 0.771,
+    "monounsaturatedFat": 0.273,
+    "polyunsaturatedFat": 0.034,
+    "cholesterol": 3.0,
+    "sodium": 200.0,
+    "potassium": 120.0,
+    "magnesium": 10.0,
+    "calcium": 100.0,
+    "iron": 0.07,
+    "zinc": 0.5,
+    "phosphorus": 170.0,
+    "vitaminA": 11.0,
+    "vitaminC": 4.205,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.04,
+    "vitaminB12": 0.7,
+    "niacin": 0.1
+   }
+  },
+  {
+   "bls": "M710800",
+   "names": {
+    "de": "Frischkäsezubereitung Natur, mind. 60 % Fett i. Tr.",
+    "en": "Cream cheese preparation min. 60 % fat in dry matter"
+   },
+   "terms": {
+    "de": [
+     "frischkäse",
+     "doppelrahmfrischkäse"
+    ],
+    "en": [
+     "cream cheese"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 252.0,
+    "proteins": 6.6,
+    "fat": 23.25,
+    "carbohydrates": 3.69,
+    "sugars": 3.69,
+    "fiber": 0.0,
+    "saturatedFat": 14.81,
+    "monounsaturatedFat": 5.852,
+    "polyunsaturatedFat": 0.638,
+    "cholesterol": 68.7,
+    "sodium": 284.5,
+    "potassium": 111.5,
+    "magnesium": 7.9,
+    "calcium": 91.4,
+    "iron": 0.049,
+    "zinc": 0.44,
+    "phosphorus": 95.8,
+    "vitaminA": 207.0,
+    "vitaminD": 0.56,
+    "vitaminB6": 0.1
+   }
+  },
+  {
+   "bls": "M402600",
+   "names": {
+    "de": "Gouda 48 % Fett i. Tr.",
+    "en": "Gouda cheese 48 % fat in dry matter"
+   },
+   "terms": {
+    "de": [
+     "käse",
+     "gouda"
+    ],
+    "en": [
+     "cheese",
+     "gouda"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 379.0,
+    "proteins": 22.47,
+    "fat": 31.58,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 22.53,
+    "monounsaturatedFat": 6.806,
+    "polyunsaturatedFat": 0.661,
+    "cholesterol": 50.35,
+    "sodium": 868.0,
+    "potassium": 100.1,
+    "magnesium": 31.1,
+    "calcium": 862.7,
+    "iron": 0.196,
+    "zinc": 3.59,
+    "phosphorus": 557.7,
+    "vitaminA": 273.0,
+    "vitaminC": 1.06,
+    "vitaminD": 0.35,
+    "vitaminB6": 0.066,
+    "vitaminB12": 1.78,
+    "niacin": 0.059
+   }
+  },
+  {
+   "bls": "M304600",
+   "names": {
+    "de": "Emmentaler mind. 45 % Fett i. Tr.",
+    "en": "Emmentaler cheese min. 45 % fat in dry matter"
+   },
+   "terms": {
+    "de": [
+     "käse",
+     "emmentaler"
+    ],
+    "en": [
+     "cheese",
+     "emmental",
+     "swiss cheese"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 374.0,
+    "proteins": 27.5,
+    "fat": 29.15,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 20.24,
+    "monounsaturatedFat": 6.795,
+    "polyunsaturatedFat": 0.654,
+    "cholesterol": 70.45,
+    "sodium": 213.0,
+    "potassium": 116.2,
+    "magnesium": 41.1,
+    "calcium": 1159.0,
+    "iron": 0.206,
+    "zinc": 4.8,
+    "phosphorus": 704.6,
+    "vitaminA": 227.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.064,
+    "vitaminB12": 2.225,
+    "niacin": 0.06
+   }
+  },
+  {
+   "bls": "M032100",
+   "names": {
+    "de": "Mozzarella mind. 45 % Fett i. Tr.",
+    "en": "Mozzarella min. 45 % fat in dry matter"
+   },
+   "terms": {
+    "de": [
+     "käse",
+     "mozzarella"
+    ],
+    "en": [
+     "cheese",
+     "mozzarella"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 259.0,
+    "proteins": 17.12,
+    "fat": 20.99,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "saturatedFat": 14.26,
+    "monounsaturatedFat": 4.737,
+    "polyunsaturatedFat": 0.663,
+    "cholesterol": 64.7,
+    "sodium": 187.0,
+    "potassium": 40.0,
+    "magnesium": 12.6,
+    "calcium": 378.0,
+    "iron": 0.14,
+    "zinc": 2.71,
+    "phosphorus": 282.0,
+    "vitaminA": 220.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.03,
+    "vitaminB12": 1.3,
+    "niacin": 0.06
+   }
+  },
+  {
+   "bls": "M306400",
+   "names": {
+    "de": "Parmesan mind. 30 % Fett i. Tr.",
+    "en": "Parmesan cheese min. 30 % fat in dry matter"
+   },
+   "terms": {
+    "de": [
+     "käse",
+     "parmesan"
+    ],
+    "en": [
+     "cheese",
+     "parmesan"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 391.0,
+    "proteins": 35.6,
+    "fat": 27.43,
+    "carbohydrates": 0.056,
+    "sugars": 0.056,
+    "fiber": 0.0,
+    "saturatedFat": 17.83,
+    "monounsaturatedFat": 7.182,
+    "polyunsaturatedFat": 0.743,
+    "cholesterol": 68.5,
+    "sodium": 667.0,
+    "potassium": 174.6,
+    "magnesium": 43.46,
+    "calcium": 1176.0,
+    "iron": 0.37,
+    "zinc": 5.94,
+    "phosphorus": 870.9,
+    "vitaminA": 350.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.65,
+    "vitaminB6": 0.096,
+    "vitaminB12": 2.0,
+    "niacin": 0.17
+   }
+  },
+  {
+   "bls": "M012200",
+   "names": {
+    "de": "Feta mind. 45 % Fett i. Tr.",
+    "en": "Feta min. 45 % fat in dry matter"
+   },
+   "terms": {
+    "de": [
+     "käse",
+     "feta",
+     "schafskäse"
+    ],
+    "en": [
+     "cheese",
+     "feta"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 284.0,
+    "proteins": 15.68,
+    "fat": 24.09,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "saturatedFat": 16.06,
+    "monounsaturatedFat": 5.07,
+    "polyunsaturatedFat": 1.089,
+    "cholesterol": 69.3,
+    "sodium": 957.0,
+    "potassium": 57.0,
+    "magnesium": 16.8,
+    "calcium": 248.0,
+    "iron": 0.14,
+    "zinc": 1.04,
+    "phosphorus": 223.0,
+    "vitaminA": 275.4,
+    "vitaminD": 0.0,
+    "vitaminB12": 0.44,
+    "niacin": 0.25
+   }
+  },
+  {
+   "bls": "M602600",
+   "names": {
+    "de": "Camembert mind. 45 % Fett i. Tr.",
+    "en": "Camembert cheese min. 45 % fat in dry matter"
+   },
+   "terms": {
+    "de": [
+     "käse",
+     "camembert"
+    ],
+    "en": [
+     "cheese",
+     "camembert"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 257.0,
+    "proteins": 19.58,
+    "fat": 19.82,
+    "carbohydrates": 0.05,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 13.72,
+    "monounsaturatedFat": 4.657,
+    "polyunsaturatedFat": 0.4467,
+    "cholesterol": 67.3,
+    "sodium": 558.2,
+    "potassium": 115.2,
+    "magnesium": 22.4,
+    "calcium": 557.5,
+    "iron": 0.105,
+    "zinc": 2.32,
+    "phosphorus": 381.8,
+    "vitaminA": 215.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.17,
+    "vitaminB12": 0.59,
+    "niacin": 0.8
+   }
+  },
+  {
+   "bls": "M524500",
+   "names": {
+    "de": "Halloumi Grillkäse",
+    "en": "Halloumi cheese"
+   },
+   "terms": {
+    "de": [
+     "käse",
+     "halloumi",
+     "grillkäse"
+    ],
+    "en": [
+     "cheese",
+     "halloumi"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 315.0,
+    "proteins": 21.46,
+    "fat": 25.06,
+    "carbohydrates": 0.1,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 14.79,
+    "monounsaturatedFat": 5.11,
+    "polyunsaturatedFat": 0.84,
+    "cholesterol": 74.8,
+    "sodium": 626.5,
+    "potassium": 66.2,
+    "magnesium": 25.1,
+    "calcium": 659.5,
+    "iron": 0.12,
+    "zinc": 2.82,
+    "phosphorus": 419.5,
+    "vitaminA": 218.0,
+    "vitaminC": 1.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.037,
+    "vitaminB12": 1.75,
+    "niacin": 0.06
+   }
+  },
+  {
+   "bls": "Q120000",
+   "names": {
+    "de": "Olivenöl",
+    "en": "Olive oil"
+   },
+   "terms": {
+    "de": [
+     "öl",
+     "olivenöl"
+    ],
+    "en": [
+     "oil",
+     "olive oil"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 899.0,
+    "proteins": 0.0,
+    "fat": 99.9,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 12.0,
+    "monounsaturatedFat": 74.7,
+    "polyunsaturatedFat": 7.4,
+    "cholesterol": 0.0687,
+    "sodium": 1.49,
+    "potassium": 1.31,
+    "magnesium": 0.81,
+    "calcium": 0.2315,
+    "iron": 0.1317,
+    "zinc": 0.04469,
+    "phosphorus": 2.498,
+    "vitaminA": 19.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.0,
+    "vitaminB12": 0.0,
+    "niacin": 0.0
+   }
+  },
+  {
+   "bls": "Q180000",
+   "names": {
+    "de": "Rapsöl/Rüböl",
+    "en": "Rapeseed oil/canola oil"
+   },
+   "terms": {
+    "de": [
+     "öl",
+     "rapsöl"
+    ],
+    "en": [
+     "oil",
+     "rapeseed oil",
+     "canola oil"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 900.0,
+    "proteins": 0.0,
+    "fat": 100.0,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 7.2,
+    "monounsaturatedFat": 57.51,
+    "polyunsaturatedFat": 27.24,
+    "cholesterol": 2.055,
+    "sodium": 1.65,
+    "potassium": 0.678,
+    "magnesium": 0.4455,
+    "calcium": 0.4417,
+    "iron": 0.1156,
+    "zinc": 0.04011,
+    "phosphorus": 1.702,
+    "vitaminA": 10.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.0,
+    "vitaminB12": 0.0
+   }
+  },
+  {
+   "bls": "Q320000",
+   "names": {
+    "de": "Sonnenblumenöl",
+    "en": "Sunflower oil"
+   },
+   "terms": {
+    "de": [
+     "öl",
+     "sonnenblumenöl"
+    ],
+    "en": [
+     "oil",
+     "sunflower oil"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 900.0,
+    "proteins": 0.0,
+    "fat": 100.0,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 11.0,
+    "monounsaturatedFat": 30.9,
+    "polyunsaturatedFat": 54.6,
+    "cholesterol": 0.47,
+    "sodium": 1.29,
+    "potassium": 0.6236,
+    "magnesium": 0.3392,
+    "calcium": 0.5118,
+    "iron": 0.07119,
+    "zinc": 0.05527,
+    "phosphorus": 0.4054,
+    "vitaminA": 0.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.0,
+    "vitaminB12": 0.0,
+    "niacin": 0.0
+   }
+  },
+  {
+   "bls": "Q550000",
+   "names": {
+    "de": "Kokosöl",
+    "en": "Coconut oil"
+   },
+   "terms": {
+    "de": [
+     "kokosöl",
+     "kokosfett"
+    ],
+    "en": [
+     "coconut oil"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 900.0,
+    "fat": 100.0,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 87.8,
+    "monounsaturatedFat": 5.19,
+    "polyunsaturatedFat": 0.9,
+    "cholesterol": 0.0,
+    "magnesium": 0.2,
+    "iron": 0.02,
+    "zinc": 0.0,
+    "phosphorus": 0.9,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB12": 0.0
+   }
+  },
+  {
+   "bls": "Q400000",
+   "names": {
+    "de": "Pflanzenmargarine Vollfett, angereichert mit Vitaminen",
+    "en": "Margarine full-fat, fortified with vitamins"
+   },
+   "terms": {
+    "de": [
+     "margarine"
+    ],
+    "en": [
+     "margarine"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 718.0,
+    "proteins": 0.11,
+    "fat": 79.6,
+    "carbohydrates": 0.1636,
+    "sugars": 0.1636,
+    "saturatedFat": 22.86,
+    "monounsaturatedFat": 38.27,
+    "polyunsaturatedFat": 14.55,
+    "cholesterol": 2.21,
+    "sodium": 89.2,
+    "potassium": 11.0,
+    "magnesium": 2.4,
+    "calcium": 16.1,
+    "iron": 0.0498,
+    "zinc": 0.0179,
+    "phosphorus": 0.9,
+    "vitaminA": 157.0,
+    "vitaminC": 0.0,
+    "vitaminD": 4.6,
+    "vitaminB6": 0.0
+   }
+  },
+  {
+   "bls": "Q991000",
+   "names": {
+    "de": "Mayonnaise (Fertigprodukt)",
+    "en": "Mayonnaise (ready-made product)"
+   },
+   "terms": {
+    "de": [
+     "mayo",
+     "mayonnaise"
+    ],
+    "en": [
+     "mayo",
+     "mayonnaise"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 750.0,
+    "proteins": 1.49,
+    "fat": 81.2,
+    "carbohydrates": 2.3,
+    "sugars": 2.3,
+    "fiber": 0.64,
+    "saturatedFat": 6.88,
+    "monounsaturatedFat": 42.77,
+    "polyunsaturatedFat": 25.23,
+    "cholesterol": 57.2,
+    "sodium": 364.0,
+    "potassium": 9.0,
+    "magnesium": 1.0,
+    "calcium": 7.0,
+    "iron": 0.23,
+    "zinc": 0.16,
+    "phosphorus": 30.0,
+    "vitaminA": 19.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.09,
+    "vitaminB12": 0.3,
+    "niacin": 0.2
+   }
+  },
+  {
+   "bls": "G561100",
+   "names": {
+    "de": "Tomate roh",
+    "en": "Tomato raw"
+   },
+   "terms": {
+    "de": [
+     "tomate",
+     "tomaten"
+    ],
+    "en": [
+     "tomato",
+     "tomatoes"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 22.0,
+    "proteins": 0.95,
+    "fat": 0.11,
+    "carbohydrates": 3.25,
+    "sugars": 3.25,
+    "fiber": 1.3,
+    "saturatedFat": 0.0216,
+    "monounsaturatedFat": 0.0106,
+    "polyunsaturatedFat": 0.0441,
+    "cholesterol": 0.0,
+    "sodium": 4.0,
+    "potassium": 239.0,
+    "magnesium": 12.0,
+    "calcium": 10.0,
+    "iron": 0.2,
+    "zinc": 0.14,
+    "phosphorus": 21.72,
+    "vitaminA": 51.0,
+    "vitaminC": 24.76,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.068,
+    "vitaminB12": 0.0,
+    "niacin": 0.5
+   }
+  },
+  {
+   "bls": "G568900",
+   "names": {
+    "de": "Tomate geschält, Konserve",
+    "en": "Tomato peeled, canned"
+   },
+   "terms": {
+    "de": [
+     "tomaten",
+     "dosentomaten",
+     "geschälte tomaten"
+    ],
+    "en": [
+     "tomatoes",
+     "canned tomatoes"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 24.0,
+    "proteins": 1.2,
+    "fat": 0.3,
+    "carbohydrates": 3.25,
+    "sugars": 3.25,
+    "fiber": 0.9,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.1,
+    "cholesterol": 0.0,
+    "sodium": 4.0,
+    "potassium": 239.0,
+    "magnesium": 12.0,
+    "calcium": 10.0,
+    "iron": 0.2,
+    "zinc": 0.14,
+    "phosphorus": 21.72,
+    "vitaminA": 30.0,
+    "vitaminC": 11.3,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.068,
+    "vitaminB12": 0.0,
+    "niacin": 0.5
+   }
+  },
+  {
+   "bls": "R160000",
+   "names": {
+    "de": "Tomatenmark",
+    "en": "Tomato paste"
+   },
+   "terms": {
+    "de": [
+     "tomatenmark"
+    ],
+    "en": [
+     "tomato paste",
+     "tomato puree"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 81.0,
+    "proteins": 3.4,
+    "fat": 0.2,
+    "carbohydrates": 13.2,
+    "sugars": 12.9,
+    "fiber": 4.7,
+    "saturatedFat": 0.04,
+    "monounsaturatedFat": 0.02,
+    "polyunsaturatedFat": 0.08,
+    "cholesterol": 0.0,
+    "sodium": 320.0,
+    "potassium": 1114.0,
+    "magnesium": 44.0,
+    "calcium": 52.0,
+    "iron": 3.146,
+    "zinc": 0.46,
+    "phosphorus": 64.0,
+    "vitaminA": 70.0,
+    "vitaminC": 67.54,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.23,
+    "vitaminB12": 0.0,
+    "niacin": 2.5
+   }
+  },
+  {
+   "bls": "G520100",
+   "names": {
+    "de": "Gurke roh",
+    "en": "Cucumber raw"
+   },
+   "terms": {
+    "de": [
+     "gurke",
+     "gurken",
+     "salatgurke"
+    ],
+    "en": [
+     "cucumber"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 16.0,
+    "proteins": 1.062,
+    "fat": 0.2,
+    "carbohydrates": 1.97,
+    "sugars": 1.97,
+    "fiber": 0.9,
+    "saturatedFat": 0.067,
+    "monounsaturatedFat": 0.005,
+    "polyunsaturatedFat": 0.088,
+    "cholesterol": 0.0,
+    "sodium": 3.0,
+    "potassium": 181.0,
+    "magnesium": 12.0,
+    "calcium": 19.0,
+    "iron": 0.228,
+    "zinc": 0.12,
+    "phosphorus": 15.48,
+    "vitaminA": 12.0,
+    "vitaminC": 8.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.00823,
+    "vitaminB12": 0.0,
+    "niacin": 0.2
+   }
+  },
+  {
+   "bls": "G543100",
+   "names": {
+    "de": "Gemüsepaprika rot, roh",
+    "en": "Sweet pepper red, raw"
+   },
+   "terms": {
+    "de": [
+     "paprika",
+     "paprikaschote",
+     "rote paprika"
+    ],
+    "en": [
+     "pepper",
+     "bell pepper",
+     "red pepper"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 36.0,
+    "proteins": 1.025,
+    "fat": 0.2,
+    "carbohydrates": 6.19,
+    "sugars": 6.19,
+    "fiber": 2.2,
+    "saturatedFat": 0.0323,
+    "monounsaturatedFat": 0.0025,
+    "polyunsaturatedFat": 0.1065,
+    "cholesterol": 0.0,
+    "sodium": 1.25,
+    "potassium": 211.0,
+    "magnesium": 14.12,
+    "calcium": 8.0,
+    "iron": 0.377,
+    "zinc": 0.187,
+    "phosphorus": 22.93,
+    "vitaminA": 233.0,
+    "vitaminC": 159.8,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.3375,
+    "vitaminB12": 0.0,
+    "niacin": 0.5
+   }
+  },
+  {
+   "bls": "G541100",
+   "names": {
+    "de": "Gemüsepaprika grün, roh",
+    "en": "Sweet pepper green, raw"
+   },
+   "terms": {
+    "de": [
+     "paprika",
+     "grüne paprika"
+    ],
+    "en": [
+     "pepper",
+     "bell pepper",
+     "green pepper"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 38.0,
+    "proteins": 1.08,
+    "fat": 0.24,
+    "carbohydrates": 6.88,
+    "sugars": 6.51,
+    "fiber": 2.0,
+    "saturatedFat": 0.061,
+    "monounsaturatedFat": 0.004,
+    "polyunsaturatedFat": 0.102,
+    "cholesterol": 0.0,
+    "sodium": 5.0,
+    "potassium": 155.0,
+    "magnesium": 8.0,
+    "calcium": 7.0,
+    "iron": 0.325,
+    "zinc": 0.11,
+    "phosphorus": 21.0,
+    "vitaminA": 15.0,
+    "vitaminC": 117.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.239,
+    "vitaminB12": 0.0,
+    "niacin": 0.5
+   }
+  },
+  {
+   "bls": "G542100",
+   "names": {
+    "de": "Gemüsepaprika gelb, roh",
+    "en": "Sweet pepper yellow, raw"
+   },
+   "terms": {
+    "de": [
+     "paprika",
+     "gelbe paprika"
+    ],
+    "en": [
+     "pepper",
+     "bell pepper",
+     "yellow pepper"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 28.0,
+    "proteins": 0.8,
+    "fat": 0.2,
+    "carbohydrates": 4.422,
+    "sugars": 4.422,
+    "fiber": 2.2,
+    "saturatedFat": 0.0512,
+    "monounsaturatedFat": 0.003,
+    "polyunsaturatedFat": 0.0853,
+    "cholesterol": 0.0,
+    "sodium": 1.0,
+    "potassium": 182.0,
+    "magnesium": 9.0,
+    "calcium": 6.0,
+    "iron": 0.38,
+    "zinc": 0.155,
+    "phosphorus": 22.93,
+    "vitaminA": 14.0,
+    "vitaminC": 159.8,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.1084,
+    "vitaminB12": 0.0,
+    "niacin": 0.4
+   }
+  },
+  {
+   "bls": "G480100",
+   "names": {
+    "de": "Speisezwiebel roh",
+    "en": "Onion raw"
+   },
+   "terms": {
+    "de": [
+     "zwiebel",
+     "zwiebeln"
+    ],
+    "en": [
+     "onion",
+     "onions"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 34.0,
+    "proteins": 1.156,
+    "fat": 0.15,
+    "carbohydrates": 6.01,
+    "sugars": 6.01,
+    "fiber": 1.4,
+    "saturatedFat": 0.025,
+    "monounsaturatedFat": 0.0151,
+    "polyunsaturatedFat": 0.0519,
+    "cholesterol": 0.0,
+    "sodium": 9.0,
+    "potassium": 174.0,
+    "magnesium": 10.0,
+    "calcium": 25.0,
+    "iron": 0.685,
+    "zinc": 0.21,
+    "phosphorus": 33.33,
+    "vitaminA": 0.0,
+    "vitaminC": 7.4,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.0677,
+    "vitaminB12": 0.0,
+    "niacin": 0.3
+   }
+  },
+  {
+   "bls": "G482100",
+   "names": {
+    "de": "Frühlingszwiebel/Lauchzwiebel, roh",
+    "en": "Spring onion raw"
+   },
+   "terms": {
+    "de": [
+     "frühlingszwiebel",
+     "lauchzwiebel"
+    ],
+    "en": [
+     "spring onion",
+     "scallion",
+     "green onion"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 27.0,
+    "proteins": 1.9,
+    "fat": 0.19,
+    "carbohydrates": 3.0,
+    "sugars": 2.8,
+    "fiber": 2.6,
+    "saturatedFat": 0.032,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 12.0,
+    "potassium": 268.0,
+    "magnesium": 16.0,
+    "calcium": 56.0,
+    "iron": 1.69,
+    "zinc": 0.18,
+    "phosphorus": 33.0,
+    "vitaminA": 52.0,
+    "vitaminC": 22.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.1,
+    "vitaminB12": 0.0,
+    "niacin": 0.5
+   }
+  },
+  {
+   "bls": "G490100",
+   "names": {
+    "de": "Knoblauch roh",
+    "en": "Garlic raw"
+   },
+   "terms": {
+    "de": [
+     "knoblauch"
+    ],
+    "en": [
+     "garlic"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 97.0,
+    "proteins": 6.05,
+    "fat": 0.42,
+    "carbohydrates": 3.0,
+    "sugars": 2.0,
+    "fiber": 28.3,
+    "saturatedFat": 0.063,
+    "monounsaturatedFat": 0.012,
+    "polyunsaturatedFat": 0.171,
+    "cholesterol": 0.0,
+    "sodium": 7.868,
+    "potassium": 384.7,
+    "magnesium": 16.38,
+    "calcium": 14.42,
+    "iron": 0.6958,
+    "zinc": 0.88,
+    "phosphorus": 134.0,
+    "vitaminA": 45.0,
+    "vitaminC": 14.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.14,
+    "vitaminB12": 0.0,
+    "niacin": 0.6
+   }
+  },
+  {
+   "bls": "G620100",
+   "names": {
+    "de": "Karotte/Möhre, roh",
+    "en": "Carrot raw"
+   },
+   "terms": {
+    "de": [
+     "karotte",
+     "karotten",
+     "möhre",
+     "möhren",
+     "mohrrübe"
+    ],
+    "en": [
+     "carrot",
+     "carrots"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 40.0,
+    "proteins": 0.84,
+    "fat": 0.4,
+    "carbohydrates": 6.471,
+    "sugars": 6.37,
+    "fiber": 2.9,
+    "saturatedFat": 0.093,
+    "monounsaturatedFat": 0.1037,
+    "polyunsaturatedFat": 0.0749,
+    "cholesterol": 0.0,
+    "sodium": 22.7,
+    "potassium": 355.1,
+    "magnesium": 12.0,
+    "calcium": 21.1,
+    "iron": 0.3553,
+    "zinc": 0.2558,
+    "phosphorus": 35.9,
+    "vitaminA": 945.0,
+    "vitaminC": 3.22,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.1676,
+    "vitaminB12": 0.0,
+    "niacin": 0.2
+   }
+  },
+  {
+   "bls": "G312100",
+   "names": {
+    "de": "Broccoli roh",
+    "en": "Broccoli raw"
+   },
+   "terms": {
+    "de": [
+     "brokkoli",
+     "broccoli"
+    ],
+    "en": [
+     "broccoli"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 35.0,
+    "proteins": 3.622,
+    "fat": 0.5967,
+    "carbohydrates": 2.3,
+    "sugars": 1.38,
+    "fiber": 3.0,
+    "saturatedFat": 0.1189,
+    "monounsaturatedFat": 0.0375,
+    "polyunsaturatedFat": 0.2588,
+    "cholesterol": 0.0,
+    "sodium": 26.0,
+    "potassium": 396.0,
+    "magnesium": 27.0,
+    "calcium": 43.0,
+    "iron": 0.978,
+    "zinc": 0.66,
+    "phosphorus": 45.31,
+    "vitaminA": 57.0,
+    "vitaminC": 80.95,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.119,
+    "vitaminB12": 0.0,
+    "niacin": 0.8
+   }
+  },
+  {
+   "bls": "G311100",
+   "names": {
+    "de": "Blumenkohl roh",
+    "en": "Cauliflower raw"
+   },
+   "terms": {
+    "de": [
+     "blumenkohl"
+    ],
+    "en": [
+     "cauliflower"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 35.0,
+    "proteins": 2.424,
+    "fat": 0.28,
+    "carbohydrates": 5.33,
+    "sugars": 2.16,
+    "fiber": 2.9,
+    "saturatedFat": 0.042,
+    "monounsaturatedFat": 0.0067,
+    "polyunsaturatedFat": 0.138,
+    "cholesterol": 0.0,
+    "sodium": 12.0,
+    "potassium": 280.0,
+    "magnesium": 14.0,
+    "calcium": 24.0,
+    "iron": 0.41,
+    "zinc": 0.31,
+    "phosphorus": 49.0,
+    "vitaminA": 1.0,
+    "vitaminC": 64.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.09483,
+    "vitaminB12": 0.0,
+    "niacin": 0.6
+   }
+  },
+  {
+   "bls": "G582100",
+   "names": {
+    "de": "Zucchini roh",
+    "en": "Courgette raw"
+   },
+   "terms": {
+    "de": [
+     "zucchini"
+    ],
+    "en": [
+     "courgette",
+     "zucchini"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 22.0,
+    "proteins": 1.3,
+    "fat": 0.287,
+    "carbohydrates": 3.0,
+    "sugars": 2.0,
+    "fiber": 1.1,
+    "saturatedFat": 0.068,
+    "monounsaturatedFat": 0.026,
+    "polyunsaturatedFat": 0.139,
+    "cholesterol": 0.0,
+    "sodium": 1.08,
+    "potassium": 257.6,
+    "magnesium": 28.61,
+    "calcium": 20.4,
+    "iron": 0.4,
+    "zinc": 0.24,
+    "phosphorus": 44.99,
+    "vitaminA": 17.0,
+    "vitaminC": 17.6,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.06,
+    "vitaminB12": 0.0,
+    "niacin": 0.408
+   }
+  },
+  {
+   "bls": "G510100",
+   "names": {
+    "de": "Aubergine roh",
+    "en": "Aubergine raw"
+   },
+   "terms": {
+    "de": [
+     "aubergine"
+    ],
+    "en": [
+     "aubergine",
+     "eggplant"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 19.0,
+    "proteins": 0.57,
+    "fat": 0.18,
+    "carbohydrates": 3.02,
+    "sugars": 2.69,
+    "fiber": 1.4,
+    "saturatedFat": 0.039,
+    "monounsaturatedFat": 0.018,
+    "polyunsaturatedFat": 0.087,
+    "cholesterol": 0.0,
+    "sodium": 4.0,
+    "potassium": 175.0,
+    "magnesium": 12.5,
+    "calcium": 8.0,
+    "iron": 0.2,
+    "zinc": 0.11,
+    "phosphorus": 21.4,
+    "vitaminA": 3.6,
+    "vitaminC": 4.09,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.068,
+    "vitaminB12": 0.0,
+    "niacin": 0.6
+   }
+  },
+  {
+   "bls": "G211100",
+   "names": {
+    "de": "Spinat roh",
+    "en": "Spinach raw"
+   },
+   "terms": {
+    "de": [
+     "spinat"
+    ],
+    "en": [
+     "spinach"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 18.0,
+    "proteins": 2.067,
+    "fat": 0.3,
+    "carbohydrates": 0.93,
+    "sugars": 0.75,
+    "fiber": 1.8,
+    "saturatedFat": 0.03,
+    "monounsaturatedFat": 0.015,
+    "polyunsaturatedFat": 0.162,
+    "cholesterol": 0.0,
+    "sodium": 50.0,
+    "potassium": 573.0,
+    "magnesium": 68.0,
+    "calcium": 81.0,
+    "iron": 2.1,
+    "zinc": 0.72,
+    "phosphorus": 45.77,
+    "vitaminA": 370.0,
+    "vitaminC": 56.99,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.08128,
+    "vitaminB12": 0.0,
+    "niacin": 1.0
+   }
+  },
+  {
+   "bls": "G105100",
+   "names": {
+    "de": "Kopfsalat roh",
+    "en": "Butterhead lettuce raw"
+   },
+   "terms": {
+    "de": [
+     "salat",
+     "kopfsalat"
+    ],
+    "en": [
+     "lettuce",
+     "butterhead lettuce"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 18.0,
+    "proteins": 1.5,
+    "fat": 0.22,
+    "carbohydrates": 1.7,
+    "sugars": 1.7,
+    "fiber": 1.4,
+    "saturatedFat": 0.038,
+    "monounsaturatedFat": 0.006,
+    "polyunsaturatedFat": 0.123,
+    "cholesterol": 0.0,
+    "sodium": 31.0,
+    "potassium": 306.0,
+    "magnesium": 20.0,
+    "calcium": 60.0,
+    "iron": 0.749,
+    "zinc": 0.3,
+    "phosphorus": 22.58,
+    "vitaminA": 182.0,
+    "vitaminC": 11.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.056,
+    "vitaminB12": 0.0,
+    "niacin": 0.32
+   }
+  },
+  {
+   "bls": "G103100",
+   "names": {
+    "de": "Eisbergsalat roh",
+    "en": "Iceberg lettuce raw"
+   },
+   "terms": {
+    "de": [
+     "salat",
+     "eisbergsalat"
+    ],
+    "en": [
+     "lettuce",
+     "iceberg lettuce"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 15.0,
+    "proteins": 0.8,
+    "fat": 0.2,
+    "carbohydrates": 1.62,
+    "sugars": 1.62,
+    "fiber": 1.8,
+    "saturatedFat": 0.05,
+    "monounsaturatedFat": 0.03,
+    "polyunsaturatedFat": 0.07,
+    "cholesterol": 0.0,
+    "sodium": 9.0,
+    "potassium": 175.0,
+    "magnesium": 7.0,
+    "calcium": 19.0,
+    "iron": 0.35,
+    "zinc": 0.16,
+    "phosphorus": 26.0,
+    "vitaminA": 19.0,
+    "vitaminC": 4.3,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.058,
+    "vitaminB12": 0.0,
+    "niacin": 0.3
+   }
+  },
+  {
+   "bls": "G130100",
+   "names": {
+    "de": "Rucola roh",
+    "en": "Rocket raw"
+   },
+   "terms": {
+    "de": [
+     "rucola",
+     "rauke"
+    ],
+    "en": [
+     "rocket",
+     "arugula"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 21.0,
+    "proteins": 3.6,
+    "fat": 0.4,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 1.7,
+    "saturatedFat": 0.066,
+    "monounsaturatedFat": 0.01,
+    "polyunsaturatedFat": 0.166,
+    "cholesterol": 0.0,
+    "sodium": 30.0,
+    "potassium": 326.0,
+    "magnesium": 28.0,
+    "calcium": 216.0,
+    "iron": 1.6,
+    "zinc": 0.36,
+    "phosphorus": 42.0,
+    "vitaminA": 232.0,
+    "vitaminC": 60.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.08,
+    "vitaminB12": 0.0,
+    "niacin": 0.7
+   }
+  },
+  {
+   "bls": "G104100",
+   "names": {
+    "de": "Feldsalat/Rapunzel, roh",
+    "en": "Lamb's lettuce raw"
+   },
+   "terms": {
+    "de": [
+     "feldsalat"
+    ],
+    "en": [
+     "lamb's lettuce"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 18.0,
+    "proteins": 1.9,
+    "fat": 0.36,
+    "carbohydrates": 0.808,
+    "sugars": 0.8,
+    "fiber": 1.8,
+    "saturatedFat": 0.017,
+    "monounsaturatedFat": 0.008,
+    "polyunsaturatedFat": 0.175,
+    "cholesterol": 0.0,
+    "sodium": 10.06,
+    "potassium": 441.0,
+    "magnesium": 39.5,
+    "calcium": 59.2,
+    "iron": 1.84,
+    "zinc": 0.32,
+    "phosphorus": 49.0,
+    "vitaminA": 267.0,
+    "vitaminC": 35.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.25,
+    "vitaminB12": 0.0,
+    "niacin": 0.38
+   }
+  },
+  {
+   "bls": "G342100",
+   "names": {
+    "de": "Weißkohl roh",
+    "en": "White cabbage raw"
+   },
+   "terms": {
+    "de": [
+     "kohl",
+     "weisskohl",
+     "weisskraut"
+    ],
+    "en": [
+     "cabbage",
+     "white cabbage"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 32.0,
+    "proteins": 1.382,
+    "fat": 0.19,
+    "carbohydrates": 4.54,
+    "sugars": 4.4,
+    "fiber": 3.0,
+    "saturatedFat": 0.0334,
+    "monounsaturatedFat": 0.0048,
+    "polyunsaturatedFat": 0.114,
+    "cholesterol": 0.0,
+    "sodium": 5.0,
+    "potassium": 254.0,
+    "magnesium": 12.0,
+    "calcium": 44.0,
+    "iron": 0.312,
+    "zinc": 0.16,
+    "phosphorus": 35.54,
+    "vitaminA": 4.0,
+    "vitaminC": 47.45,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.08128,
+    "vitaminB12": 0.0,
+    "niacin": 0.3
+   }
+  },
+  {
+   "bls": "G341100",
+   "names": {
+    "de": "Rotkohl roh",
+    "en": "Red cabbage raw"
+   },
+   "terms": {
+    "de": [
+     "rotkohl",
+     "blaukraut",
+     "rotkraut"
+    ],
+    "en": [
+     "red cabbage"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 28.0,
+    "proteins": 1.563,
+    "fat": 0.18,
+    "carbohydrates": 3.732,
+    "sugars": 3.66,
+    "fiber": 2.5,
+    "saturatedFat": 0.0334,
+    "monounsaturatedFat": 0.0066,
+    "polyunsaturatedFat": 0.098,
+    "cholesterol": 0.0,
+    "sodium": 11.0,
+    "potassium": 270.0,
+    "magnesium": 14.0,
+    "calcium": 36.0,
+    "iron": 0.405,
+    "zinc": 0.18,
+    "phosphorus": 29.0,
+    "vitaminA": 4.0,
+    "vitaminC": 67.28,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.15,
+    "vitaminB12": 0.0,
+    "niacin": 0.43
+   }
+  },
+  {
+   "bls": "G332100",
+   "names": {
+    "de": "Rosenkohl roh",
+    "en": "Brussels sprouts raw"
+   },
+   "terms": {
+    "de": [
+     "rosenkohl"
+    ],
+    "en": [
+     "brussels sprouts"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 40.0,
+    "proteins": 4.45,
+    "fat": 0.34,
+    "carbohydrates": 2.26,
+    "sugars": 1.58,
+    "fiber": 4.4,
+    "saturatedFat": 0.0511,
+    "monounsaturatedFat": 0.0079,
+    "polyunsaturatedFat": 0.194,
+    "cholesterol": 0.0,
+    "sodium": 9.0,
+    "potassium": 470.9,
+    "magnesium": 22.0,
+    "calcium": 35.0,
+    "iron": 0.92,
+    "zinc": 0.3,
+    "phosphorus": 83.6,
+    "vitaminA": 60.0,
+    "vitaminC": 128.5,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.35,
+    "vitaminB12": 0.0,
+    "niacin": 0.67
+   }
+  },
+  {
+   "bls": "G331100",
+   "names": {
+    "de": "Kohlrabi roh",
+    "en": "Kohlrabi raw"
+   },
+   "terms": {
+    "de": [
+     "kohlrabi"
+    ],
+    "en": [
+     "kohlrabi"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 28.0,
+    "proteins": 1.94,
+    "fat": 0.16,
+    "carbohydrates": 3.88,
+    "sugars": 3.704,
+    "fiber": 1.5,
+    "saturatedFat": 0.028,
+    "monounsaturatedFat": 0.0138,
+    "polyunsaturatedFat": 0.071,
+    "cholesterol": 0.0,
+    "sodium": 20.0,
+    "potassium": 322.0,
+    "magnesium": 43.0,
+    "calcium": 59.0,
+    "iron": 0.2,
+    "zinc": 0.17,
+    "phosphorus": 49.7,
+    "vitaminA": 1.0,
+    "vitaminC": 63.3,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.071,
+    "vitaminB12": 0.0,
+    "niacin": 1.8
+   }
+  },
+  {
+   "bls": "G470100",
+   "names": {
+    "de": "Porree/Lauch, roh",
+    "en": "Leek raw"
+   },
+   "terms": {
+    "de": [
+     "lauch",
+     "porree"
+    ],
+    "en": [
+     "leek"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 36.0,
+    "proteins": 2.14,
+    "fat": 0.25,
+    "carbohydrates": 5.0,
+    "sugars": 3.8,
+    "fiber": 2.2,
+    "saturatedFat": 0.044,
+    "monounsaturatedFat": 0.0098,
+    "polyunsaturatedFat": 0.104,
+    "cholesterol": 0.0,
+    "potassium": 275.0,
+    "magnesium": 7.0,
+    "calcium": 42.0,
+    "iron": 0.4,
+    "zinc": 0.2,
+    "phosphorus": 23.0,
+    "vitaminA": 45.0,
+    "vitaminC": 24.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.14,
+    "vitaminB12": 0.0,
+    "niacin": 0.3
+   }
+  },
+  {
+   "bls": "G660100",
+   "names": {
+    "de": "Knollensellerie roh",
+    "en": "Celeriac raw"
+   },
+   "terms": {
+    "de": [
+     "sellerie",
+     "knollensellerie"
+    ],
+    "en": [
+     "celeriac"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 30.0,
+    "proteins": 1.55,
+    "fat": 0.33,
+    "carbohydrates": 2.77,
+    "sugars": 2.11,
+    "fiber": 4.2,
+    "saturatedFat": 0.066,
+    "monounsaturatedFat": 0.013,
+    "polyunsaturatedFat": 0.173,
+    "cholesterol": 0.0,
+    "sodium": 77.0,
+    "potassium": 508.0,
+    "magnesium": 15.0,
+    "calcium": 41.0,
+    "iron": 0.53,
+    "zinc": 0.4,
+    "phosphorus": 69.0,
+    "vitaminA": 0.0,
+    "vitaminC": 8.25,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.2,
+    "vitaminB12": 0.0,
+    "niacin": 0.9
+   }
+  },
+  {
+   "bls": "G220100",
+   "names": {
+    "de": "Bleichsellerie roh",
+    "en": "Stalk celery raw"
+   },
+   "terms": {
+    "de": [
+     "sellerie",
+     "staudensellerie"
+    ],
+    "en": [
+     "celery"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 17.0,
+    "proteins": 1.2,
+    "fat": 0.1,
+    "carbohydrates": 1.5,
+    "sugars": 1.4,
+    "fiber": 2.553,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 78.0,
+    "potassium": 281.0,
+    "magnesium": 8.0,
+    "calcium": 40.0,
+    "iron": 0.12,
+    "zinc": 0.1,
+    "phosphorus": 22.0,
+    "vitaminA": 242.0,
+    "vitaminC": 7.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.02,
+    "vitaminB12": 0.0,
+    "niacin": 0.3
+   }
+  },
+  {
+   "bls": "G581000",
+   "names": {
+    "de": "Kürbis Hokkaido (C. maxima) roh",
+    "en": "Hokkaido pumpkin raw"
+   },
+   "terms": {
+    "de": [
+     "kürbis",
+     "hokkaido"
+    ],
+    "en": [
+     "pumpkin",
+     "squash"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 30.0,
+    "proteins": 1.4,
+    "fat": 0.2,
+    "carbohydrates": 5.298,
+    "sugars": 4.59,
+    "fiber": 0.78,
+    "saturatedFat": 0.047,
+    "monounsaturatedFat": 0.018,
+    "polyunsaturatedFat": 0.097,
+    "cholesterol": 0.0,
+    "sodium": 7.0,
+    "potassium": 407.0,
+    "magnesium": 16.9,
+    "calcium": 31.6,
+    "iron": 0.488,
+    "zinc": 0.28,
+    "phosphorus": 37.3,
+    "vitaminA": 267.0,
+    "vitaminC": 14.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.11,
+    "vitaminB12": 0.0,
+    "niacin": 1.6
+   }
+  },
+  {
+   "bls": "G450100",
+   "names": {
+    "de": "Spargel roh",
+    "en": "Asparagus raw"
+   },
+   "terms": {
+    "de": [
+     "spargel"
+    ],
+    "en": [
+     "asparagus"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 28.0,
+    "proteins": 1.96,
+    "fat": 0.156,
+    "carbohydrates": 3.98,
+    "sugars": 3.8,
+    "fiber": 1.4,
+    "saturatedFat": 0.0279,
+    "monounsaturatedFat": 0.00581,
+    "polyunsaturatedFat": 0.0747,
+    "cholesterol": 0.0,
+    "sodium": 2.14,
+    "potassium": 241.7,
+    "magnesium": 10.91,
+    "calcium": 19.95,
+    "iron": 0.4,
+    "zinc": 0.41,
+    "phosphorus": 44.2,
+    "vitaminA": 0.0,
+    "vitaminC": 19.89,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.054,
+    "vitaminB12": 0.0,
+    "niacin": 1.0
+   }
+  },
+  {
+   "bls": "G691100",
+   "names": {
+    "de": "Radieschen roh",
+    "en": "Small red radish raw"
+   },
+   "terms": {
+    "de": [
+     "radieschen"
+    ],
+    "en": [
+     "radish"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 18.0,
+    "proteins": 1.05,
+    "fat": 0.14,
+    "carbohydrates": 2.31,
+    "sugars": 2.133,
+    "fiber": 1.5,
+    "saturatedFat": 0.033,
+    "monounsaturatedFat": 0.016,
+    "polyunsaturatedFat": 0.055,
+    "cholesterol": 0.0,
+    "sodium": 22.0,
+    "potassium": 239.0,
+    "magnesium": 9.4,
+    "calcium": 25.0,
+    "iron": 0.441,
+    "zinc": 0.12,
+    "phosphorus": 17.0,
+    "vitaminA": 2.0,
+    "vitaminC": 29.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.06,
+    "vitaminB12": 0.0,
+    "niacin": 0.25
+   }
+  },
+  {
+   "bls": "G710100",
+   "names": {
+    "de": "Bohne grün, roh",
+    "en": "Bean green, raw"
+   },
+   "terms": {
+    "de": [
+     "bohnen",
+     "grüne bohnen"
+    ],
+    "en": [
+     "beans",
+     "green beans"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 28.0,
+    "proteins": 2.238,
+    "fat": 0.24,
+    "carbohydrates": 3.4,
+    "sugars": 2.26,
+    "fiber": 1.89,
+    "saturatedFat": 0.071,
+    "monounsaturatedFat": 0.007,
+    "polyunsaturatedFat": 0.115,
+    "cholesterol": 0.0,
+    "sodium": 1.98,
+    "potassium": 234.0,
+    "magnesium": 24.0,
+    "calcium": 65.0,
+    "iron": 0.78,
+    "zinc": 0.32,
+    "phosphorus": 35.81,
+    "vitaminA": 36.0,
+    "vitaminC": 18.94,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.03387,
+    "vitaminB12": 0.0,
+    "niacin": 0.8
+   }
+  },
+  {
+   "bls": "G760100",
+   "names": {
+    "de": "Erbse grün, roh",
+    "en": "Pea green, raw"
+   },
+   "terms": {
+    "de": [
+     "erbsen"
+    ],
+    "en": [
+     "peas"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 88.0,
+    "proteins": 5.9,
+    "fat": 0.48,
+    "carbohydrates": 12.3,
+    "sugars": 1.303,
+    "fiber": 5.0,
+    "saturatedFat": 0.099,
+    "monounsaturatedFat": 0.037,
+    "polyunsaturatedFat": 0.297,
+    "cholesterol": 0.0,
+    "sodium": 2.0,
+    "potassium": 370.0,
+    "magnesium": 40.0,
+    "calcium": 27.0,
+    "iron": 1.54,
+    "zinc": 1.098,
+    "phosphorus": 118.0,
+    "vitaminA": 36.0,
+    "vitaminC": 25.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.16,
+    "vitaminB12": 0.0,
+    "niacin": 2.38
+   }
+  },
+  {
+   "bls": "G570100",
+   "names": {
+    "de": "Zuckermais roh",
+    "en": "Sweetcorn raw"
+   },
+   "terms": {
+    "de": [
+     "mais",
+     "zuckermais"
+    ],
+    "en": [
+     "corn",
+     "sweetcorn"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 67.0,
+    "proteins": 3.28,
+    "fat": 1.23,
+    "carbohydrates": 9.4,
+    "sugars": 3.4,
+    "fiber": 2.8,
+    "saturatedFat": 0.165,
+    "monounsaturatedFat": 0.314,
+    "polyunsaturatedFat": 0.506,
+    "cholesterol": 0.0,
+    "sodium": 2.0,
+    "potassium": 288.9,
+    "magnesium": 27.06,
+    "calcium": 2.224,
+    "iron": 0.403,
+    "zinc": 0.65,
+    "phosphorus": 82.96,
+    "vitaminA": 2.51,
+    "vitaminC": 12.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.22,
+    "vitaminB12": 0.0,
+    "niacin": 1.7
+   }
+  },
+  {
+   "bls": "G570902",
+   "names": {
+    "de": "Zuckermais Konserve, abgetropft",
+    "en": "Sweetcorn canned, drained"
+   },
+   "terms": {
+    "de": [
+     "mais",
+     "dosenmais"
+    ],
+    "en": [
+     "corn",
+     "sweetcorn",
+     "canned corn"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 79.0,
+    "proteins": 2.71,
+    "fat": 1.94,
+    "carbohydrates": 10.84,
+    "sugars": 6.22,
+    "fiber": 3.59,
+    "saturatedFat": 0.384,
+    "monounsaturatedFat": 0.676,
+    "polyunsaturatedFat": 0.696,
+    "cholesterol": 0.0,
+    "sodium": 149.0,
+    "potassium": 188.0,
+    "magnesium": 18.0,
+    "calcium": 2.9,
+    "iron": 0.26,
+    "zinc": 0.3,
+    "phosphorus": 56.4,
+    "vitaminA": 3.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.089,
+    "vitaminB12": 0.0,
+    "niacin": 1.2
+   }
+  },
+  {
+   "bls": "K701100",
+   "names": {
+    "de": "Champignon roh",
+    "en": "Button mushroom raw"
+   },
+   "terms": {
+    "de": [
+     "champignon",
+     "champignons",
+     "pilze"
+    ],
+    "en": [
+     "mushroom",
+     "mushrooms"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 28.0,
+    "proteins": 3.66,
+    "fat": 0.274,
+    "carbohydrates": 2.9,
+    "sugars": 0.2,
+    "fiber": 1.9,
+    "saturatedFat": 0.0482,
+    "monounsaturatedFat": 0.00606,
+    "polyunsaturatedFat": 0.137,
+    "cholesterol": 0.0,
+    "sodium": 41.33,
+    "potassium": 245.0,
+    "magnesium": 13.0,
+    "calcium": 6.0,
+    "iron": 1.3,
+    "zinc": 0.51,
+    "phosphorus": 88.31,
+    "vitaminA": 1.0,
+    "vitaminC": 1.0,
+    "vitaminD": 0.4,
+    "vitaminB6": 0.055,
+    "niacin": 2.723
+   }
+  },
+  {
+   "bls": "F502100",
+   "names": {
+    "de": "Avocado roh",
+    "en": "Avocado raw"
+   },
+   "terms": {
+    "de": [
+     "avocado"
+    ],
+    "en": [
+     "avocado"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 132.0,
+    "proteins": 1.37,
+    "fat": 12.5,
+    "carbohydrates": 1.37,
+    "sugars": 1.37,
+    "fiber": 4.1,
+    "saturatedFat": 2.589,
+    "monounsaturatedFat": 7.58,
+    "polyunsaturatedFat": 1.523,
+    "sodium": 5.0,
+    "potassium": 550.0,
+    "magnesium": 24.6,
+    "calcium": 14.0,
+    "iron": 0.44,
+    "zinc": 0.644,
+    "phosphorus": 48.8,
+    "vitaminA": 10.0,
+    "vitaminC": 13.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.27,
+    "niacin": 1.01
+   }
+  },
+  {
+   "bls": "K110100",
+   "names": {
+    "de": "Kartoffel geschält, roh",
+    "en": "Potatoe peeled, raw"
+   },
+   "terms": {
+    "de": [
+     "kartoffel",
+     "kartoffeln"
+    ],
+    "en": [
+     "potato",
+     "potatoes"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 83.0,
+    "proteins": 1.94,
+    "fat": 0.1,
+    "carbohydrates": 17.9,
+    "sugars": 0.9,
+    "fiber": 1.42,
+    "saturatedFat": 0.0354,
+    "monounsaturatedFat": 0.0153,
+    "polyunsaturatedFat": 0.0135,
+    "cholesterol": 0.0,
+    "sodium": 3.4,
+    "potassium": 380.5,
+    "magnesium": 21.7,
+    "calcium": 9.0,
+    "iron": 0.8903,
+    "zinc": 0.4231,
+    "phosphorus": 31.3,
+    "vitaminA": 1.0,
+    "vitaminC": 18.76,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.1644,
+    "vitaminB12": 0.0,
+    "niacin": 0.3
+   }
+  },
+  {
+   "bls": "K110132",
+   "names": {
+    "de": "Kartoffel geschält, gekocht",
+    "en": "Potatoe peeled, boiled"
+   },
+   "terms": {
+    "de": [
+     "kartoffel",
+     "kartoffeln",
+     "salzkartoffeln"
+    ],
+    "en": [
+     "potato",
+     "potatoes",
+     "boiled potatoes"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 76.0,
+    "proteins": 2.0,
+    "fat": 0.1,
+    "carbohydrates": 15.83,
+    "sugars": 0.65,
+    "fiber": 2.05,
+    "saturatedFat": 0.0336,
+    "monounsaturatedFat": 0.0145,
+    "polyunsaturatedFat": 0.0128,
+    "cholesterol": 0.0,
+    "sodium": 2.6,
+    "potassium": 383.8,
+    "magnesium": 21.8,
+    "calcium": 6.7,
+    "iron": 0.395,
+    "zinc": 0.3092,
+    "phosphorus": 32.5,
+    "vitaminA": 1.0,
+    "vitaminC": 22.02,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.0462,
+    "vitaminB12": 0.0,
+    "niacin": 0.5
+   }
+  },
+  {
+   "bls": "K120134",
+   "names": {
+    "de": "Kartoffel ungeschält, gekocht",
+    "en": "Potatoe unpeeled, boiled"
+   },
+   "terms": {
+    "de": [
+     "kartoffel",
+     "kartoffeln",
+     "pellkartoffeln"
+    ],
+    "en": [
+     "potato",
+     "potatoes",
+     "jacket potatoes"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 71.0,
+    "proteins": 1.8,
+    "fat": 0.6,
+    "carbohydrates": 13.64,
+    "sugars": 1.096,
+    "fiber": 1.696,
+    "saturatedFat": 0.035,
+    "monounsaturatedFat": 0.016,
+    "polyunsaturatedFat": 0.013,
+    "cholesterol": 0.0,
+    "sodium": 3.0,
+    "potassium": 377.0,
+    "magnesium": 18.0,
+    "calcium": 11.0,
+    "iron": 0.61,
+    "zinc": 0.23,
+    "phosphorus": 50.0,
+    "vitaminA": 1.0,
+    "vitaminC": 14.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.107,
+    "vitaminB12": 0.0,
+    "niacin": 0.7
+   }
+  },
+  {
+   "bls": "K420100",
+   "names": {
+    "de": "Batate/Süßkartoffel, roh",
+    "en": "Batata/sweet potato, raw"
+   },
+   "terms": {
+    "de": [
+     "süsskartoffel",
+     "süsskartoffeln"
+    ],
+    "en": [
+     "sweet potato"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 119.0,
+    "proteins": 1.63,
+    "fat": 0.6,
+    "carbohydrates": 25.2,
+    "sugars": 5.5,
+    "fiber": 3.14,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 4.0,
+    "potassium": 360.0,
+    "magnesium": 18.3,
+    "calcium": 22.43,
+    "iron": 0.664,
+    "zinc": 0.23,
+    "phosphorus": 39.2,
+    "vitaminA": 658.0,
+    "vitaminC": 30.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.27,
+    "vitaminB12": 0.0,
+    "niacin": 0.6
+   }
+  },
+  {
+   "bls": "R211200",
+   "names": {
+    "de": "Ingwer/Ingwerwurzel, roh",
+    "en": "Ginger root raw"
+   },
+   "terms": {
+    "de": [
+     "ingwer"
+    ],
+    "en": [
+     "ginger"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 48.0,
+    "proteins": 1.92,
+    "fat": 0.75,
+    "carbohydrates": 6.8,
+    "sugars": 0.53,
+    "fiber": 1.9,
+    "saturatedFat": 0.2,
+    "monounsaturatedFat": 0.147,
+    "polyunsaturatedFat": 0.15,
+    "cholesterol": 0.0,
+    "sodium": 12.0,
+    "potassium": 372.0,
+    "magnesium": 33.0,
+    "calcium": 16.0,
+    "iron": 0.9,
+    "zinc": 0.33,
+    "phosphorus": 34.0,
+    "vitaminA": 4.0,
+    "vitaminC": 4.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.16,
+    "vitaminB12": 0.0,
+    "niacin": 0.76
+   }
+  },
+  {
+   "bls": "G250100",
+   "names": {
+    "de": "Petersilienblatt roh",
+    "en": "Parsley leaf raw"
+   },
+   "terms": {
+    "de": [
+     "petersilie"
+    ],
+    "en": [
+     "parsley"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 33.0,
+    "proteins": 4.088,
+    "fat": 0.36,
+    "carbohydrates": 1.31,
+    "sugars": 0.85,
+    "fiber": 4.25,
+    "saturatedFat": 0.043,
+    "monounsaturatedFat": 0.0072,
+    "polyunsaturatedFat": 0.192,
+    "cholesterol": 0.0,
+    "sodium": 125.5,
+    "potassium": 445.0,
+    "magnesium": 38.0,
+    "calcium": 138.0,
+    "iron": 3.791,
+    "zinc": 0.83,
+    "phosphorus": 87.29,
+    "vitaminA": 441.0,
+    "vitaminC": 159.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.2,
+    "vitaminB12": 0.0,
+    "niacin": 1.35
+   }
+  },
+  {
+   "bls": "G061000",
+   "names": {
+    "de": "Basilikum roh",
+    "en": "Basil raw"
+   },
+   "terms": {
+    "de": [
+     "basilikum"
+    ],
+    "en": [
+     "basil"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 23.0,
+    "proteins": 3.15,
+    "fat": 0.64,
+    "carbohydrates": 0.31,
+    "sugars": 0.31,
+    "fiber": 1.6,
+    "saturatedFat": 0.041,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 4.0,
+    "potassium": 295.0,
+    "magnesium": 64.0,
+    "calcium": 177.0,
+    "iron": 3.17,
+    "zinc": 0.81,
+    "phosphorus": 56.0,
+    "vitaminA": 266.0,
+    "vitaminC": 18.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.155,
+    "vitaminB12": 0.0,
+    "niacin": 0.902
+   }
+  },
+  {
+   "bls": "H725100",
+   "names": {
+    "de": "Linse reif",
+    "en": "Lentil mature"
+   },
+   "terms": {
+    "de": [
+     "linsen"
+    ],
+    "en": [
+     "lentils"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 323.0,
+    "proteins": 23.36,
+    "fat": 1.7,
+    "carbohydrates": 44.8,
+    "sugars": 1.3,
+    "fiber": 17.6,
+    "saturatedFat": 0.24,
+    "monounsaturatedFat": 0.018,
+    "polyunsaturatedFat": 0.73,
+    "cholesterol": 0.0,
+    "sodium": 7.0,
+    "potassium": 837.0,
+    "magnesium": 129.0,
+    "calcium": 64.67,
+    "iron": 8.03,
+    "zinc": 3.7,
+    "phosphorus": 408.0,
+    "vitaminA": 8.0,
+    "vitaminC": 7.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.55,
+    "vitaminB12": 0.0,
+    "niacin": 2.475
+   }
+  },
+  {
+   "bls": "H730000",
+   "names": {
+    "de": "Linse rot reif",
+    "en": "Lentil red mature"
+   },
+   "terms": {
+    "de": [
+     "linsen",
+     "rote linsen"
+    ],
+    "en": [
+     "lentils",
+     "red lentils"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 334.0,
+    "proteins": 25.6,
+    "fat": 2.17,
+    "carbohydrates": 48.8,
+    "sugars": 1.2,
+    "fiber": 8.5,
+    "saturatedFat": 0.379,
+    "monounsaturatedFat": 0.5,
+    "polyunsaturatedFat": 1.14,
+    "cholesterol": 0.0,
+    "sodium": 7.0,
+    "potassium": 668.0,
+    "magnesium": 59.0,
+    "calcium": 45.0,
+    "iron": 7.39,
+    "zinc": 3.6,
+    "phosphorus": 331.0,
+    "vitaminA": 3.0,
+    "vitaminC": 1.7,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.403,
+    "vitaminB12": 0.0,
+    "niacin": 1.5
+   }
+  },
+  {
+   "bls": "H730132",
+   "names": {
+    "de": "Linse reif, gekocht",
+    "en": "Lentil mature, boiled"
+   },
+   "terms": {
+    "de": [
+     "linsen",
+     "linsen gekocht"
+    ],
+    "en": [
+     "lentils",
+     "cooked lentils"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 119.0,
+    "proteins": 9.083,
+    "fat": 0.7,
+    "carbohydrates": 15.5,
+    "sugars": 0.5,
+    "fiber": 7.23,
+    "saturatedFat": 0.1,
+    "monounsaturatedFat": 0.007,
+    "polyunsaturatedFat": 0.29,
+    "cholesterol": 0.0,
+    "potassium": 211.0,
+    "magnesium": 22.0,
+    "calcium": 16.0,
+    "iron": 2.12,
+    "zinc": 0.9,
+    "phosphorus": 104.0,
+    "vitaminA": 3.0,
+    "vitaminC": 1.75,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.11,
+    "vitaminB12": 0.0,
+    "niacin": 1.2
+   }
+  },
+  {
+   "bls": "G770400",
+   "names": {
+    "de": "Kichererbse reif",
+    "en": "Chick pea mature"
+   },
+   "terms": {
+    "de": [
+     "kichererbsen"
+    ],
+    "en": [
+     "chickpeas"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 317.0,
+    "proteins": 18.58,
+    "fat": 5.915,
+    "carbohydrates": 39.6,
+    "sugars": 2.411,
+    "fiber": 15.51,
+    "saturatedFat": 0.918,
+    "monounsaturatedFat": 1.53,
+    "polyunsaturatedFat": 3.264,
+    "cholesterol": 0.0,
+    "sodium": 23.0,
+    "potassium": 800.0,
+    "magnesium": 79.0,
+    "calcium": 124.0,
+    "iron": 4.9,
+    "zinc": 2.373,
+    "phosphorus": 334.0,
+    "vitaminA": 15.0,
+    "vitaminC": 5.08,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.56,
+    "vitaminB12": 0.0,
+    "niacin": 1.72
+   }
+  },
+  {
+   "bls": "H742100",
+   "names": {
+    "de": "Kidneybohne reif",
+    "en": "Kidney bean mature"
+   },
+   "terms": {
+    "de": [
+     "bohnen",
+     "kidneybohnen"
+    ],
+    "en": [
+     "beans",
+     "kidney beans"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 316.0,
+    "proteins": 22.8,
+    "fat": 0.83,
+    "carbohydrates": 40.3,
+    "sugars": 2.4,
+    "fiber": 24.9,
+    "saturatedFat": 0.12,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 24.0,
+    "potassium": 1640.0,
+    "magnesium": 170.0,
+    "calcium": 106.5,
+    "iron": 6.15,
+    "zinc": 3.05,
+    "phosphorus": 407.0,
+    "vitaminA": 0.0,
+    "vitaminC": 4.5,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.397,
+    "vitaminB12": 0.0,
+    "niacin": 2.06
+   }
+  },
+  {
+   "bls": "H742132",
+   "names": {
+    "de": "Kidneybohne reif, gekocht",
+    "en": "Kidney bean mature, boiled"
+   },
+   "terms": {
+    "de": [
+     "bohnen",
+     "kidneybohnen"
+    ],
+    "en": [
+     "beans",
+     "kidney beans",
+     "cooked beans"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 129.0,
+    "proteins": 8.6,
+    "fat": 1.0,
+    "carbohydrates": 15.2,
+    "sugars": 0.9,
+    "fiber": 11.1,
+    "saturatedFat": 0.05,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "potassium": 366.0,
+    "magnesium": 40.0,
+    "calcium": 38.0,
+    "iron": 2.26,
+    "zinc": 0.88,
+    "phosphorus": 153.0,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.06,
+    "vitaminB12": 0.0,
+    "niacin": 0.7
+   }
+  },
+  {
+   "bls": "H861000",
+   "names": {
+    "de": "Tofu",
+    "en": "Tofu"
+   },
+   "terms": {
+    "de": [
+     "tofu"
+    ],
+    "en": [
+     "tofu"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 115.0,
+    "proteins": 15.51,
+    "fat": 5.63,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 1.3,
+    "saturatedFat": 0.924,
+    "monounsaturatedFat": 1.171,
+    "polyunsaturatedFat": 3.427,
+    "sodium": 13.0,
+    "potassium": 135.0,
+    "magnesium": 77.7,
+    "calcium": 185.0,
+    "iron": 2.84,
+    "zinc": 1.46,
+    "phosphorus": 214.0,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.05,
+    "niacin": 0.25
+   }
+  },
+  {
+   "bls": "F110100",
+   "names": {
+    "de": "Apfel roh",
+    "en": "Apple raw"
+   },
+   "terms": {
+    "de": [
+     "apfel",
+     "äpfel"
+    ],
+    "en": [
+     "apple",
+     "apples"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 58.0,
+    "proteins": 0.424,
+    "fat": 0.5,
+    "carbohydrates": 11.7,
+    "sugars": 10.49,
+    "fiber": 2.275,
+    "saturatedFat": 0.201,
+    "monounsaturatedFat": 0.022,
+    "polyunsaturatedFat": 0.244,
+    "cholesterol": 0.0,
+    "sodium": 1.0,
+    "potassium": 111.0,
+    "magnesium": 5.0,
+    "calcium": 5.0,
+    "iron": 0.1,
+    "zinc": 0.03,
+    "phosphorus": 10.53,
+    "vitaminA": 2.0,
+    "vitaminC": 10.16,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.05761,
+    "vitaminB12": 0.0,
+    "niacin": 0.1
+   }
+  },
+  {
+   "bls": "F503100",
+   "names": {
+    "de": "Banane roh",
+    "en": "Banana raw"
+   },
+   "terms": {
+    "de": [
+     "banane",
+     "bananen"
+    ],
+    "en": [
+     "banana",
+     "bananas"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 79.0,
+    "proteins": 1.319,
+    "fat": 0.4,
+    "carbohydrates": 15.89,
+    "sugars": 13.89,
+    "fiber": 2.0,
+    "saturatedFat": 0.0729,
+    "monounsaturatedFat": 0.023,
+    "polyunsaturatedFat": 0.0906,
+    "cholesterol": 0.0,
+    "sodium": 0.52,
+    "potassium": 334.0,
+    "magnesium": 28.0,
+    "calcium": 6.0,
+    "iron": 0.4,
+    "zinc": 0.18,
+    "phosphorus": 22.0,
+    "vitaminA": 4.0,
+    "vitaminC": 11.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.2551,
+    "vitaminB12": 0.0,
+    "niacin": 0.7
+   }
+  },
+  {
+   "bls": "F603100",
+   "names": {
+    "de": "Orange roh",
+    "en": "Orange raw"
+   },
+   "terms": {
+    "de": [
+     "orange",
+     "orangen",
+     "apfelsine"
+    ],
+    "en": [
+     "orange",
+     "oranges"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 49.0,
+    "proteins": 1.0,
+    "fat": 0.2,
+    "carbohydrates": 8.85,
+    "sugars": 8.85,
+    "fiber": 2.2,
+    "saturatedFat": 0.0278,
+    "monounsaturatedFat": 0.0554,
+    "polyunsaturatedFat": 0.07575,
+    "cholesterol": 0.0,
+    "sodium": 2.0,
+    "potassium": 156.0,
+    "magnesium": 11.0,
+    "calcium": 39.0,
+    "iron": 0.181,
+    "zinc": 0.08,
+    "phosphorus": 20.0,
+    "vitaminA": 8.0,
+    "vitaminC": 62.35,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.04115,
+    "vitaminB12": 0.0,
+    "niacin": 0.5
+   }
+  },
+  {
+   "bls": "F130100",
+   "names": {
+    "de": "Birne roh",
+    "en": "Pear raw"
+   },
+   "terms": {
+    "de": [
+     "birne",
+     "birnen"
+    ],
+    "en": [
+     "pear",
+     "pears"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 58.0,
+    "proteins": 0.3,
+    "fat": 0.29,
+    "carbohydrates": 13.16,
+    "sugars": 10.08,
+    "fiber": 2.8,
+    "saturatedFat": 0.0388,
+    "monounsaturatedFat": 0.0646,
+    "polyunsaturatedFat": 0.127,
+    "cholesterol": 0.0,
+    "sodium": 0.778,
+    "potassium": 124.0,
+    "magnesium": 6.0,
+    "calcium": 8.0,
+    "iron": 0.1,
+    "zinc": 0.11,
+    "phosphorus": 11.0,
+    "vitaminA": 1.0,
+    "vitaminC": 4.6,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.03292,
+    "vitaminB12": 0.0,
+    "niacin": 0.2
+   }
+  },
+  {
+   "bls": "F301100",
+   "names": {
+    "de": "Erdbeere roh",
+    "en": "Strawberry raw"
+   },
+   "terms": {
+    "de": [
+     "erdbeere",
+     "erdbeeren"
+    ],
+    "en": [
+     "strawberry",
+     "strawberries"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 38.0,
+    "proteins": 0.82,
+    "fat": 0.4,
+    "carbohydrates": 5.917,
+    "sugars": 5.857,
+    "fiber": 2.0,
+    "saturatedFat": 0.0313,
+    "monounsaturatedFat": 0.0628,
+    "polyunsaturatedFat": 0.238,
+    "cholesterol": 0.0,
+    "sodium": 1.0,
+    "potassium": 183.0,
+    "magnesium": 13.0,
+    "calcium": 16.0,
+    "iron": 0.459,
+    "zinc": 0.11,
+    "phosphorus": 25.38,
+    "vitaminA": 1.0,
+    "vitaminC": 56.86,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.02469,
+    "vitaminB12": 0.0,
+    "niacin": 0.6
+   }
+  },
+  {
+   "bls": "F302100",
+   "names": {
+    "de": "Himbeere roh",
+    "en": "Raspberry raw"
+   },
+   "terms": {
+    "de": [
+     "himbeere",
+     "himbeeren"
+    ],
+    "en": [
+     "raspberry",
+     "raspberries"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 43.0,
+    "proteins": 1.0,
+    "fat": 0.3,
+    "carbohydrates": 5.2,
+    "sugars": 5.2,
+    "fiber": 4.7,
+    "saturatedFat": 0.0101,
+    "monounsaturatedFat": 0.03,
+    "polyunsaturatedFat": 0.195,
+    "cholesterol": 0.0,
+    "potassium": 172.0,
+    "magnesium": 18.0,
+    "calcium": 13.0,
+    "iron": 0.6,
+    "zinc": 0.3,
+    "phosphorus": 28.0,
+    "vitaminA": 2.0,
+    "vitaminC": 24.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.09,
+    "vitaminB12": 0.0,
+    "niacin": 0.5
+   }
+  },
+  {
+   "bls": "F304100",
+   "names": {
+    "de": "Heidelbeere roh",
+    "en": "Blueberry raw"
+   },
+   "terms": {
+    "de": [
+     "heidelbeere",
+     "heidelbeeren",
+     "blaubeere",
+     "blaubeeren"
+    ],
+    "en": [
+     "blueberry",
+     "blueberries"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 61.0,
+    "proteins": 0.5,
+    "fat": 0.6,
+    "carbohydrates": 9.7,
+    "sugars": 9.7,
+    "fiber": 4.9,
+    "saturatedFat": 0.0558,
+    "monounsaturatedFat": 0.1004,
+    "polyunsaturatedFat": 0.4014,
+    "cholesterol": 0.0,
+    "sodium": 2.0,
+    "potassium": 84.0,
+    "magnesium": 6.0,
+    "calcium": 11.0,
+    "iron": 0.708,
+    "zinc": 0.14,
+    "phosphorus": 13.0,
+    "vitaminA": 4.0,
+    "vitaminC": 22.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.00677,
+    "vitaminB12": 0.0,
+    "niacin": 0.3
+   }
+  },
+  {
+   "bls": "F303100",
+   "names": {
+    "de": "Brombeere roh",
+    "en": "Blackberry raw"
+   },
+   "terms": {
+    "de": [
+     "brombeere",
+     "brombeeren"
+    ],
+    "en": [
+     "blackberry",
+     "blackberries"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 49.0,
+    "proteins": 1.3,
+    "fat": 0.2,
+    "carbohydrates": 10.2,
+    "sugars": 5.4,
+    "fiber": 3.2,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.1,
+    "cholesterol": 0.0,
+    "sodium": 1.0,
+    "potassium": 154.0,
+    "magnesium": 17.0,
+    "calcium": 16.0,
+    "iron": 0.6,
+    "zinc": 0.18,
+    "phosphorus": 24.0,
+    "vitaminA": 10.0,
+    "vitaminC": 17.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.05,
+    "vitaminB12": 0.0,
+    "niacin": 0.4
+   }
+  },
+  {
+   "bls": "F310100",
+   "names": {
+    "de": "Weintraube roh",
+    "en": "Grape raw"
+   },
+   "terms": {
+    "de": [
+     "weintraube",
+     "weintrauben",
+     "trauben"
+    ],
+    "en": [
+     "grapes",
+     "grape"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 61.0,
+    "proteins": 0.75,
+    "fat": 0.28,
+    "carbohydrates": 12.18,
+    "sugars": 12.08,
+    "fiber": 1.6,
+    "saturatedFat": 0.0625,
+    "monounsaturatedFat": 0.014,
+    "polyunsaturatedFat": 0.143,
+    "cholesterol": 0.0,
+    "sodium": 6.0,
+    "potassium": 173.0,
+    "magnesium": 7.0,
+    "calcium": 10.0,
+    "iron": 0.448,
+    "zinc": 0.05,
+    "phosphorus": 19.0,
+    "vitaminA": 2.0,
+    "vitaminC": 4.2,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.073,
+    "vitaminB12": 0.0,
+    "niacin": 0.23
+   }
+  },
+  {
+   "bls": "F514100",
+   "names": {
+    "de": "Kiwi roh",
+    "en": "Kiwi fruit raw"
+   },
+   "terms": {
+    "de": [
+     "kiwi"
+    ],
+    "en": [
+     "kiwi"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 61.0,
+    "proteins": 0.9,
+    "fat": 0.5,
+    "carbohydrates": 10.1,
+    "sugars": 10.1,
+    "fiber": 3.9,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.3,
+    "cholesterol": 0.0,
+    "sodium": 3.0,
+    "potassium": 280.0,
+    "magnesium": 14.0,
+    "calcium": 26.0,
+    "iron": 0.2,
+    "zinc": 0.09,
+    "phosphorus": 33.0,
+    "vitaminA": 3.0,
+    "vitaminC": 71.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.07,
+    "vitaminB12": 0.0,
+    "niacin": 0.3
+   }
+  },
+  {
+   "bls": "F601100",
+   "names": {
+    "de": "Zitrone roh",
+    "en": "Lemon raw"
+   },
+   "terms": {
+    "de": [
+     "zitrone",
+     "zitronen"
+    ],
+    "en": [
+     "lemon"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 40.0,
+    "proteins": 0.7,
+    "fat": 0.4,
+    "carbohydrates": 3.16,
+    "sugars": 3.16,
+    "fiber": 1.29,
+    "saturatedFat": 0.131,
+    "monounsaturatedFat": 0.038,
+    "polyunsaturatedFat": 0.307,
+    "cholesterol": 0.0,
+    "sodium": 4.0,
+    "potassium": 204.0,
+    "magnesium": 9.0,
+    "calcium": 32.0,
+    "iron": 0.15,
+    "zinc": 0.1,
+    "phosphorus": 16.0,
+    "vitaminA": 0.0,
+    "vitaminC": 50.67,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.06,
+    "vitaminB12": 0.0,
+    "niacin": 0.17
+   }
+  },
+  {
+   "bls": "F602100",
+   "names": {
+    "de": "Limette roh",
+    "en": "Lime raw"
+   },
+   "terms": {
+    "de": [
+     "limette",
+     "limetten"
+    ],
+    "en": [
+     "lime"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 28.0,
+    "proteins": 0.5,
+    "fat": 0.2,
+    "carbohydrates": 1.9,
+    "sugars": 1.9,
+    "fiber": 1.29,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.1,
+    "cholesterol": 0.0,
+    "sodium": 2.2,
+    "potassium": 135.0,
+    "magnesium": 6.7,
+    "calcium": 13.0,
+    "iron": 0.138,
+    "zinc": 0.0777,
+    "phosphorus": 11.0,
+    "vitaminA": 1.0,
+    "vitaminC": 43.5,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.06,
+    "vitaminB12": 0.0,
+    "niacin": 0.17
+   }
+  },
+  {
+   "bls": "F516100",
+   "names": {
+    "de": "Mango roh",
+    "en": "Mango raw"
+   },
+   "terms": {
+    "de": [
+     "mango"
+    ],
+    "en": [
+     "mango"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 60.0,
+    "proteins": 0.7,
+    "fat": 0.45,
+    "carbohydrates": 12.0,
+    "sugars": 11.0,
+    "fiber": 1.7,
+    "saturatedFat": 0.101,
+    "monounsaturatedFat": 0.182,
+    "polyunsaturatedFat": 0.076,
+    "cholesterol": 0.0,
+    "sodium": 9.0,
+    "potassium": 160.0,
+    "magnesium": 15.0,
+    "calcium": 25.0,
+    "iron": 0.65,
+    "zinc": 0.11,
+    "phosphorus": 13.0,
+    "vitaminA": 63.0,
+    "vitaminC": 37.34,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.1,
+    "vitaminB12": 0.0,
+    "niacin": 0.9
+   }
+  },
+  {
+   "bls": "F501100",
+   "names": {
+    "de": "Ananas roh",
+    "en": "Pineapple raw"
+   },
+   "terms": {
+    "de": [
+     "ananas"
+    ],
+    "en": [
+     "pineapple"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 46.0,
+    "proteins": 0.5,
+    "fat": 0.1,
+    "carbohydrates": 9.4,
+    "sugars": 9.4,
+    "fiber": 1.4,
+    "saturatedFat": 0.0208,
+    "monounsaturatedFat": 0.01999,
+    "polyunsaturatedFat": 0.0209,
+    "cholesterol": 0.0,
+    "sodium": 4.0,
+    "potassium": 121.0,
+    "magnesium": 13.0,
+    "calcium": 17.0,
+    "iron": 0.28,
+    "zinc": 0.1,
+    "phosphorus": 6.0,
+    "vitaminA": 7.0,
+    "vitaminC": 53.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.1,
+    "vitaminB12": 0.0,
+    "niacin": 0.3
+   }
+  },
+  {
+   "bls": "F203100",
+   "names": {
+    "de": "Pfirsich roh",
+    "en": "Peach raw"
+   },
+   "terms": {
+    "de": [
+     "pfirsich",
+     "pfirsiche"
+    ],
+    "en": [
+     "peach"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 39.0,
+    "proteins": 0.7,
+    "fat": 0.11,
+    "carbohydrates": 8.02,
+    "sugars": 6.99,
+    "fiber": 1.7,
+    "saturatedFat": 0.01,
+    "monounsaturatedFat": 0.034,
+    "polyunsaturatedFat": 0.044,
+    "cholesterol": 0.0,
+    "sodium": 0.687,
+    "potassium": 198.0,
+    "magnesium": 9.0,
+    "calcium": 6.0,
+    "iron": 0.276,
+    "zinc": 0.13,
+    "phosphorus": 20.0,
+    "vitaminA": 12.0,
+    "vitaminC": 10.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.026,
+    "vitaminB12": 0.0,
+    "niacin": 1.029
+   }
+  },
+  {
+   "bls": "F202100",
+   "names": {
+    "de": "Nektarine roh",
+    "en": "Nectarine raw"
+   },
+   "terms": {
+    "de": [
+     "nektarine",
+     "nektarinen"
+    ],
+    "en": [
+     "nectarine"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 48.0,
+    "proteins": 1.06,
+    "fat": 0.2,
+    "carbohydrates": 9.2,
+    "sugars": 8.2,
+    "fiber": 1.7,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.1,
+    "polyunsaturatedFat": 0.1,
+    "cholesterol": 0.0,
+    "sodium": 0.5,
+    "potassium": 245.0,
+    "magnesium": 8.0,
+    "calcium": 8.0,
+    "iron": 0.2,
+    "zinc": 0.13,
+    "phosphorus": 25.0,
+    "vitaminA": 17.0,
+    "vitaminC": 6.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.03,
+    "vitaminB12": 0.0,
+    "niacin": 1.0
+   }
+  },
+  {
+   "bls": "F211100",
+   "names": {
+    "de": "Süßkirsche roh",
+    "en": "Sweet cherry raw"
+   },
+   "terms": {
+    "de": [
+     "kirsche",
+     "kirschen"
+    ],
+    "en": [
+     "cherry",
+     "cherries"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 70.0,
+    "proteins": 0.9,
+    "fat": 0.31,
+    "carbohydrates": 15.33,
+    "sugars": 13.66,
+    "fiber": 1.9,
+    "saturatedFat": 0.07,
+    "monounsaturatedFat": 0.084,
+    "polyunsaturatedFat": 0.093,
+    "cholesterol": 0.0,
+    "sodium": 0.236,
+    "potassium": 214.0,
+    "magnesium": 12.0,
+    "calcium": 14.0,
+    "iron": 1.285,
+    "zinc": 0.08,
+    "phosphorus": 24.0,
+    "vitaminA": 5.0,
+    "vitaminC": 15.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.045,
+    "vitaminB12": 0.0,
+    "niacin": 0.27
+   }
+  },
+  {
+   "bls": "F220100",
+   "names": {
+    "de": "Pflaume roh",
+    "en": "Plum raw"
+   },
+   "terms": {
+    "de": [
+     "pflaume",
+     "pflaumen",
+     "zwetschge",
+     "zwetschgen"
+    ],
+    "en": [
+     "plum",
+     "plums"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 48.0,
+    "proteins": 0.3,
+    "fat": 0.17,
+    "carbohydrates": 10.71,
+    "sugars": 8.1,
+    "fiber": 1.7,
+    "saturatedFat": 0.022,
+    "monounsaturatedFat": 0.0516,
+    "polyunsaturatedFat": 0.078,
+    "cholesterol": 0.0,
+    "sodium": 0.8,
+    "potassium": 172.0,
+    "magnesium": 7.0,
+    "calcium": 8.0,
+    "iron": 0.2,
+    "zinc": 0.09,
+    "phosphorus": 16.0,
+    "vitaminA": 25.0,
+    "vitaminC": 5.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.045,
+    "vitaminB12": 0.0,
+    "niacin": 0.583
+   }
+  },
+  {
+   "bls": "F535100",
+   "names": {
+    "de": "Wassermelone roh",
+    "en": "Watermelon raw"
+   },
+   "terms": {
+    "de": [
+     "melone",
+     "wassermelone"
+    ],
+    "en": [
+     "melon",
+     "watermelon"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 35.0,
+    "proteins": 0.6,
+    "fat": 0.4,
+    "carbohydrates": 6.96,
+    "sugars": 6.72,
+    "fiber": 0.2,
+    "saturatedFat": 0.04911,
+    "monounsaturatedFat": 0.0502,
+    "polyunsaturatedFat": 0.059,
+    "cholesterol": 0.0,
+    "sodium": 3.0,
+    "potassium": 94.0,
+    "magnesium": 8.0,
+    "calcium": 8.0,
+    "iron": 0.3,
+    "zinc": 0.09,
+    "phosphorus": 9.0,
+    "vitaminA": 25.0,
+    "vitaminC": 6.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.07,
+    "vitaminB12": 0.0,
+    "niacin": 0.15
+   }
+  },
+  {
+   "bls": "F533100",
+   "names": {
+    "de": "Honigmelone roh",
+    "en": "Honeydew melon raw"
+   },
+   "terms": {
+    "de": [
+     "melone",
+     "honigmelone"
+    ],
+    "en": [
+     "melon",
+     "honeydew melon"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 46.0,
+    "proteins": 0.505,
+    "fat": 0.1,
+    "carbohydrates": 10.09,
+    "sugars": 10.07,
+    "fiber": 1.13,
+    "saturatedFat": 0.00932,
+    "monounsaturatedFat": 0.00288,
+    "polyunsaturatedFat": 0.01345,
+    "cholesterol": 0.0,
+    "sodium": 14.0,
+    "potassium": 238.0,
+    "magnesium": 9.0,
+    "calcium": 6.0,
+    "iron": 0.186,
+    "zinc": 0.1,
+    "phosphorus": 17.0,
+    "vitaminA": 10.0,
+    "vitaminC": 24.08,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.04741,
+    "vitaminB12": 0.0,
+    "niacin": 0.405
+   }
+  },
+  {
+   "bls": "F606100",
+   "names": {
+    "de": "Mandarine roh",
+    "en": "Mandarin raw"
+   },
+   "terms": {
+    "de": [
+     "mandarine",
+     "mandarinen",
+     "clementine"
+    ],
+    "en": [
+     "mandarin",
+     "tangerine",
+     "clementine"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 53.0,
+    "proteins": 1.0,
+    "fat": 0.3,
+    "carbohydrates": 10.1,
+    "sugars": 10.1,
+    "fiber": 1.12,
+    "saturatedFat": 0.042,
+    "monounsaturatedFat": 0.083,
+    "polyunsaturatedFat": 0.114,
+    "cholesterol": 0.0,
+    "sodium": 2.9,
+    "potassium": 140.0,
+    "magnesium": 11.0,
+    "calcium": 26.0,
+    "iron": 0.158,
+    "zinc": 0.07,
+    "phosphorus": 20.0,
+    "vitaminA": 70.0,
+    "vitaminC": 30.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.023,
+    "vitaminB12": 0.0,
+    "niacin": 0.2
+   }
+  },
+  {
+   "bls": "F604100",
+   "names": {
+    "de": "Grapefruit roh",
+    "en": "Grapefruit raw"
+   },
+   "terms": {
+    "de": [
+     "grapefruit"
+    ],
+    "en": [
+     "grapefruit"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 35.0,
+    "proteins": 0.5,
+    "fat": 0.15,
+    "carbohydrates": 6.5,
+    "sugars": 6.5,
+    "fiber": 0.6,
+    "saturatedFat": 0.0342,
+    "monounsaturatedFat": 0.029,
+    "polyunsaturatedFat": 0.056,
+    "cholesterol": 0.0,
+    "sodium": 1.0,
+    "potassium": 138.0,
+    "magnesium": 10.0,
+    "calcium": 24.0,
+    "iron": 0.11,
+    "zinc": 0.06,
+    "phosphorus": 18.0,
+    "vitaminA": 28.0,
+    "vitaminC": 40.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.02,
+    "vitaminB12": 0.0,
+    "niacin": 0.3
+   }
+  },
+  {
+   "bls": "F840100",
+   "names": {
+    "de": "Rosine/Sultanine (Weinbeere getrocknet)",
+    "en": "Raisin/sultana (grape dried)"
+   },
+   "terms": {
+    "de": [
+     "rosinen",
+     "sultaninen"
+    ],
+    "en": [
+     "raisins",
+     "sultanas"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 288.0,
+    "proteins": 2.7,
+    "fat": 1.0,
+    "carbohydrates": 61.8,
+    "sugars": 60.9,
+    "fiber": 5.4,
+    "saturatedFat": 0.2,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.5,
+    "cholesterol": 0.0,
+    "sodium": 11.0,
+    "potassium": 773.0,
+    "magnesium": 32.0,
+    "calcium": 52.0,
+    "iron": 2.36,
+    "zinc": 0.25,
+    "phosphorus": 101.0,
+    "vitaminA": 0.0,
+    "vitaminC": 1.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.2,
+    "vitaminB12": 0.0,
+    "niacin": 0.7
+   }
+  },
+  {
+   "bls": "F504400",
+   "names": {
+    "de": "Dattel getrocknet",
+    "en": "Date dried"
+   },
+   "terms": {
+    "de": [
+     "datteln"
+    ],
+    "en": [
+     "dates"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 356.0,
+    "proteins": 2.64,
+    "fat": 0.36,
+    "carbohydrates": 79.3,
+    "sugars": 78.92,
+    "fiber": 11.16,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 4.7,
+    "potassium": 704.0,
+    "magnesium": 51.2,
+    "calcium": 50.6,
+    "iron": 0.625,
+    "zinc": 0.26,
+    "phosphorus": 56.8,
+    "vitaminA": 1.0,
+    "vitaminC": 3.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.21,
+    "vitaminB12": 0.0,
+    "niacin": 1.3
+   }
+  },
+  {
+   "bls": "H210100",
+   "names": {
+    "de": "Mandel süß",
+    "en": "Sweet almond"
+   },
+   "terms": {
+    "de": [
+     "mandel",
+     "mandeln"
+    ],
+    "en": [
+     "almond",
+     "almonds"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 544.0,
+    "proteins": 22.33,
+    "fat": 46.6,
+    "carbohydrates": 3.87,
+    "sugars": 3.634,
+    "fiber": 10.0,
+    "saturatedFat": 4.01,
+    "monounsaturatedFat": 29.51,
+    "polyunsaturatedFat": 10.3,
+    "cholesterol": 0.0,
+    "sodium": 2.07,
+    "potassium": 676.4,
+    "magnesium": 218.0,
+    "calcium": 84.86,
+    "iron": 3.11,
+    "zinc": 3.156,
+    "phosphorus": 554.8,
+    "vitaminA": 10.0,
+    "vitaminC": 1.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.024,
+    "vitaminB12": 0.0,
+    "niacin": 3.06
+   }
+  },
+  {
+   "bls": "H120100",
+   "names": {
+    "de": "Walnuss",
+    "en": "Walnut"
+   },
+   "terms": {
+    "de": [
+     "walnuss",
+     "walnüsse"
+    ],
+    "en": [
+     "walnut",
+     "walnuts"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 721.0,
+    "proteins": 16.07,
+    "fat": 70.6,
+    "carbohydrates": 3.0,
+    "sugars": 2.68,
+    "fiber": 4.6,
+    "saturatedFat": 6.516,
+    "monounsaturatedFat": 11.65,
+    "polyunsaturatedFat": 51.65,
+    "potassium": 444.0,
+    "magnesium": 140.0,
+    "calcium": 87.3,
+    "iron": 2.78,
+    "zinc": 2.64,
+    "phosphorus": 320.0,
+    "vitaminA": 2.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.6,
+    "niacin": 1.21
+   }
+  },
+  {
+   "bls": "H130100",
+   "names": {
+    "de": "Haselnuss",
+    "en": "Hazelnut"
+   },
+   "terms": {
+    "de": [
+     "haselnuss",
+     "haselnüsse"
+    ],
+    "en": [
+     "hazelnut",
+     "hazelnuts"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 667.0,
+    "proteins": 16.25,
+    "fat": 63.3,
+    "carbohydrates": 4.2,
+    "sugars": 3.85,
+    "fiber": 7.6,
+    "saturatedFat": 5.267,
+    "monounsaturatedFat": 50.6,
+    "polyunsaturatedFat": 6.319,
+    "potassium": 745.0,
+    "magnesium": 163.0,
+    "calcium": 149.0,
+    "iron": 3.43,
+    "zinc": 2.08,
+    "phosphorus": 288.0,
+    "vitaminA": 2.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.66,
+    "niacin": 1.42
+   }
+  },
+  {
+   "bls": "H110600",
+   "names": {
+    "de": "Erdnuss geröstet",
+    "en": "Peanut roasted"
+   },
+   "terms": {
+    "de": [
+     "erdnuss",
+     "erdnüsse"
+    ],
+    "en": [
+     "peanut",
+     "peanuts"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 620.0,
+    "proteins": 29.0,
+    "fat": 49.7,
+    "carbohydrates": 9.9,
+    "sugars": 4.9,
+    "fiber": 8.4,
+    "saturatedFat": 7.7,
+    "monounsaturatedFat": 26.1,
+    "polyunsaturatedFat": 9.74,
+    "cholesterol": 0.0,
+    "sodium": 3.0,
+    "potassium": 687.0,
+    "magnesium": 165.1,
+    "calcium": 59.2,
+    "iron": 1.528,
+    "zinc": 3.4,
+    "phosphorus": 336.5,
+    "vitaminA": 1.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.4,
+    "vitaminB12": 0.0,
+    "niacin": 14.3
+   }
+  },
+  {
+   "bls": "H170100",
+   "names": {
+    "de": "Cashewkern",
+    "en": "Cashew nut"
+   },
+   "terms": {
+    "de": [
+     "cashew",
+     "cashews",
+     "cashewkerne"
+    ],
+    "en": [
+     "cashew",
+     "cashews"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 618.0,
+    "proteins": 21.01,
+    "fat": 47.1,
+    "carbohydrates": 26.0,
+    "sugars": 6.15,
+    "fiber": 3.0,
+    "saturatedFat": 9.262,
+    "monounsaturatedFat": 28.81,
+    "polyunsaturatedFat": 8.628,
+    "sodium": 10.0,
+    "potassium": 689.0,
+    "magnesium": 258.0,
+    "calcium": 38.0,
+    "iron": 6.41,
+    "zinc": 5.15,
+    "phosphorus": 500.0,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.53,
+    "niacin": 1.84
+   }
+  },
+  {
+   "bls": "H430100",
+   "names": {
+    "de": "Sonnenblumenkern",
+    "en": "Sunflower seed"
+   },
+   "terms": {
+    "de": [
+     "sonnenblumenkerne"
+    ],
+    "en": [
+     "sunflower seeds"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 564.0,
+    "proteins": 26.11,
+    "fat": 47.6,
+    "carbohydrates": 4.8,
+    "sugars": 3.45,
+    "fiber": 5.8,
+    "saturatedFat": 4.75,
+    "monounsaturatedFat": 13.44,
+    "polyunsaturatedFat": 26.7,
+    "potassium": 784.0,
+    "magnesium": 336.0,
+    "calcium": 85.7,
+    "iron": 5.72,
+    "zinc": 5.76,
+    "phosphorus": 688.0,
+    "vitaminA": 1.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 1.27,
+    "niacin": 5.0
+   }
+  },
+  {
+   "bls": "H310100",
+   "names": {
+    "de": "Kürbiskern",
+    "en": "Pumpkin seed"
+   },
+   "terms": {
+    "de": [
+     "kürbiskerne"
+    ],
+    "en": [
+     "pumpkin seeds"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 588.0,
+    "proteins": 35.49,
+    "fat": 46.34,
+    "carbohydrates": 2.81,
+    "sugars": 1.34,
+    "fiber": 8.66,
+    "saturatedFat": 7.692,
+    "monounsaturatedFat": 12.98,
+    "polyunsaturatedFat": 23.01,
+    "sodium": 27.7,
+    "potassium": 570.0,
+    "magnesium": 284.8,
+    "calcium": 9.943,
+    "iron": 4.892,
+    "zinc": 6.15,
+    "phosphorus": 515.8,
+    "vitaminA": 10.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.0922,
+    "vitaminB12": 0.0
+   }
+  },
+  {
+   "bls": "H480100",
+   "names": {
+    "de": "Chia-Samen",
+    "en": "Chia seeds"
+   },
+   "terms": {
+    "de": [
+     "chia",
+     "chiasamen"
+    ],
+    "en": [
+     "chia",
+     "chia seeds"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 479.0,
+    "proteins": 22.11,
+    "fat": 32.79,
+    "carbohydrates": 3.66,
+    "sugars": 0.4732,
+    "fiber": 40.23,
+    "saturatedFat": 3.54,
+    "monounsaturatedFat": 2.36,
+    "polyunsaturatedFat": 25.51,
+    "sodium": 0.3,
+    "potassium": 716.6,
+    "magnesium": 306.2,
+    "calcium": 583.4,
+    "iron": 7.582,
+    "zinc": 5.718,
+    "phosphorus": 705.8,
+    "vitaminA": 4.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.43,
+    "vitaminB12": 0.0,
+    "niacin": 6.37
+   }
+  },
+  {
+   "bls": "H410100",
+   "names": {
+    "de": "Leinsamen",
+    "en": "Linseed/flax seed"
+   },
+   "terms": {
+    "de": [
+     "leinsamen"
+    ],
+    "en": [
+     "flaxseed",
+     "linseed"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 470.0,
+    "proteins": 22.27,
+    "fat": 36.5,
+    "carbohydrates": 1.7,
+    "sugars": 1.21,
+    "fiber": 22.7,
+    "saturatedFat": 3.597,
+    "monounsaturatedFat": 7.141,
+    "polyunsaturatedFat": 25.37,
+    "sodium": 56.8,
+    "potassium": 731.0,
+    "magnesium": 323.0,
+    "calcium": 206.0,
+    "iron": 6.75,
+    "zinc": 4.17,
+    "phosphorus": 533.0,
+    "vitaminA": 4.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.43,
+    "niacin": 2.56
+   }
+  },
+  {
+   "bls": "H420100",
+   "names": {
+    "de": "Sesam",
+    "en": "Sesame seed"
+   },
+   "terms": {
+    "de": [
+     "sesam"
+    ],
+    "en": [
+     "sesame",
+     "sesame seeds"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 565.0,
+    "proteins": 20.9,
+    "fat": 50.4,
+    "carbohydrates": 1.42,
+    "sugars": 1.2,
+    "fiber": 11.18,
+    "saturatedFat": 7.55,
+    "monounsaturatedFat": 19.9,
+    "polyunsaturatedFat": 19.37,
+    "sodium": 45.0,
+    "potassium": 458.0,
+    "magnesium": 347.0,
+    "calcium": 783.0,
+    "iron": 10.0,
+    "zinc": 5.95,
+    "phosphorus": 607.0,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.79,
+    "vitaminB12": 0.0,
+    "niacin": 4.52
+   }
+  },
+  {
+   "bls": "H110800",
+   "names": {
+    "de": "Erdnussmus",
+    "en": "Peanut butter (100 % pure)"
+   },
+   "terms": {
+    "de": [
+     "erdnussbutter",
+     "erdnussmus"
+    ],
+    "en": [
+     "peanut butter"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 620.0,
+    "proteins": 29.0,
+    "fat": 49.7,
+    "carbohydrates": 9.9,
+    "sugars": 4.9,
+    "fiber": 8.4,
+    "saturatedFat": 7.7,
+    "monounsaturatedFat": 26.0,
+    "polyunsaturatedFat": 9.7,
+    "cholesterol": 0.0,
+    "sodium": 3.0,
+    "potassium": 687.0,
+    "magnesium": 165.1,
+    "calcium": 59.2,
+    "iron": 1.528,
+    "zinc": 3.4,
+    "phosphorus": 336.5,
+    "vitaminA": 1.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.4,
+    "vitaminB12": 0.0,
+    "niacin": 14.3
+   }
+  },
+  {
+   "bls": "V4A6100",
+   "names": {
+    "de": "Hähnchen Brust, ohne Haut, roh",
+    "en": "Chicken breast, without skin, raw"
+   },
+   "terms": {
+    "de": [
+     "hähnchen",
+     "hähnchenbrust",
+     "hühnchen",
+     "huhn",
+     "hühnerbrust"
+    ],
+    "en": [
+     "chicken",
+     "chicken breast"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 109.0,
+    "proteins": 21.81,
+    "fat": 2.42,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 0.547,
+    "monounsaturatedFat": 0.73,
+    "polyunsaturatedFat": 0.446,
+    "cholesterol": 77.8,
+    "sodium": 59.6,
+    "potassium": 402.0,
+    "magnesium": 28.1,
+    "calcium": 4.5,
+    "iron": 0.4137,
+    "zinc": 0.637,
+    "phosphorus": 217.7,
+    "vitaminA": 6.0,
+    "vitaminC": 2.5,
+    "vitaminD": 0.15,
+    "vitaminB6": 0.386,
+    "vitaminB12": 0.1,
+    "niacin": 17.9
+   }
+  },
+  {
+   "bls": "V486100",
+   "names": {
+    "de": "Pute Brust, ohne Haut, roh",
+    "en": "Turkey breast, without skin, raw"
+   },
+   "terms": {
+    "de": [
+     "pute",
+     "putenbrust",
+     "truthahn"
+    ],
+    "en": [
+     "turkey",
+     "turkey breast"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 105.0,
+    "proteins": 24.1,
+    "fat": 0.99,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 0.36,
+    "monounsaturatedFat": 0.223,
+    "polyunsaturatedFat": 0.235,
+    "cholesterol": 44.0,
+    "sodium": 46.0,
+    "potassium": 333.0,
+    "magnesium": 20.0,
+    "calcium": 4.5,
+    "iron": 0.5,
+    "zinc": 1.08,
+    "phosphorus": 235.9,
+    "vitaminA": 3.3,
+    "vitaminC": 2.5,
+    "vitaminD": 0.15,
+    "vitaminB6": 0.46,
+    "vitaminB12": 0.52,
+    "niacin": 7.2
+   }
+  },
+  {
+   "bls": "U010100",
+   "names": {
+    "de": "Rind Hackfleisch, roh",
+    "en": "Beef mince, raw"
+   },
+   "terms": {
+    "de": [
+     "hackfleisch",
+     "rinderhack",
+     "hack"
+    ],
+    "en": [
+     "mince",
+     "beef mince",
+     "ground beef"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 224.0,
+    "proteins": 19.1,
+    "fat": 16.39,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 7.395,
+    "monounsaturatedFat": 7.657,
+    "polyunsaturatedFat": 0.396,
+    "cholesterol": 61.0,
+    "sodium": 58.0,
+    "potassium": 305.0,
+    "magnesium": 18.8,
+    "calcium": 25.6,
+    "iron": 1.85,
+    "zinc": 4.167,
+    "phosphorus": 157.0,
+    "vitaminA": 19.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.59,
+    "vitaminB6": 0.201,
+    "vitaminB12": 4.3,
+    "niacin": 6.223
+   }
+  },
+  {
+   "bls": "U020100",
+   "names": {
+    "de": "Schwein Hackfleisch, roh",
+    "en": "Pork mince, raw"
+   },
+   "terms": {
+    "de": [
+     "hackfleisch",
+     "schweinehack",
+     "hack"
+    ],
+    "en": [
+     "mince",
+     "pork mince",
+     "ground pork"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 271.0,
+    "proteins": 17.88,
+    "fat": 22.14,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 7.391,
+    "monounsaturatedFat": 8.395,
+    "polyunsaturatedFat": 2.456,
+    "cholesterol": 57.72,
+    "sodium": 52.7,
+    "potassium": 296.1,
+    "magnesium": 17.6,
+    "calcium": 3.8,
+    "iron": 0.5716,
+    "zinc": 1.802,
+    "phosphorus": 146.0,
+    "vitaminA": 14.3,
+    "vitaminD": 0.47,
+    "vitaminB6": 0.402,
+    "niacin": 5.78
+   }
+  },
+  {
+   "bls": "U284100",
+   "names": {
+    "de": "Rind Hüfte, roh",
+    "en": "Beef rump, raw"
+   },
+   "terms": {
+    "de": [
+     "rind",
+     "rindfleisch",
+     "steak",
+     "rumpsteak"
+    ],
+    "en": [
+     "beef",
+     "steak",
+     "rump steak"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 110.0,
+    "proteins": 22.1,
+    "fat": 2.35,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 1.019,
+    "monounsaturatedFat": 1.016,
+    "polyunsaturatedFat": 0.124,
+    "cholesterol": 55.0,
+    "sodium": 57.0,
+    "potassium": 346.0,
+    "magnesium": 24.0,
+    "calcium": 4.0,
+    "iron": 2.6,
+    "zinc": 3.8,
+    "phosphorus": 198.0,
+    "vitaminA": 11.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.4,
+    "vitaminB6": 0.42,
+    "vitaminB12": 1.8,
+    "niacin": 5.2
+   }
+  },
+  {
+   "bls": "U211100",
+   "names": {
+    "de": "Rind Filet/Lende, roh",
+    "en": "Beef fillet (tenderloin) raw"
+   },
+   "terms": {
+    "de": [
+     "rind",
+     "rinderfilet",
+     "filet"
+    ],
+    "en": [
+     "beef",
+     "beef fillet",
+     "tenderloin"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 121.0,
+    "proteins": 21.2,
+    "fat": 4.0,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 1.802,
+    "monounsaturatedFat": 1.74,
+    "polyunsaturatedFat": 0.184,
+    "cholesterol": 50.8,
+    "sodium": 40.0,
+    "potassium": 338.0,
+    "magnesium": 22.0,
+    "calcium": 3.41,
+    "iron": 2.3,
+    "zinc": 4.41,
+    "phosphorus": 164.0,
+    "vitaminA": 11.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.4,
+    "vitaminB6": 0.5,
+    "vitaminB12": 3.89,
+    "niacin": 4.6
+   }
+  },
+  {
+   "bls": "U611100",
+   "names": {
+    "de": "Schwein Filet/Lende, roh",
+    "en": "Pork tenderloin, raw"
+   },
+   "terms": {
+    "de": [
+     "schwein",
+     "schweinefilet",
+     "filet"
+    ],
+    "en": [
+     "pork",
+     "pork tenderloin"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 118.0,
+    "proteins": 22.79,
+    "fat": 2.97,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 0.91,
+    "monounsaturatedFat": 0.982,
+    "polyunsaturatedFat": 0.295,
+    "cholesterol": 58.63,
+    "sodium": 49.0,
+    "potassium": 425.6,
+    "magnesium": 26.1,
+    "calcium": 4.9,
+    "iron": 0.888,
+    "zinc": 1.793,
+    "phosphorus": 210.8,
+    "vitaminA": 3.2,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.624,
+    "niacin": 8.37
+   }
+  },
+  {
+   "bls": "U622100",
+   "names": {
+    "de": "Schwein Kotelett (Rücken/cranial) roh",
+    "en": "Pork loin (cranial part) raw"
+   },
+   "terms": {
+    "de": [
+     "schwein",
+     "kotelett",
+     "schweinekotelett"
+    ],
+    "en": [
+     "pork",
+     "pork chop"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 175.0,
+    "proteins": 21.02,
+    "fat": 10.08,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 3.398,
+    "monounsaturatedFat": 3.608,
+    "polyunsaturatedFat": 0.841,
+    "cholesterol": 55.83,
+    "sodium": 48.7,
+    "potassium": 361.1,
+    "magnesium": 21.2,
+    "calcium": 6.2,
+    "iron": 0.4936,
+    "zinc": 1.666,
+    "phosphorus": 173.7,
+    "vitaminA": 7.9,
+    "vitaminD": 0.15,
+    "vitaminB6": 0.473,
+    "niacin": 7.38
+   }
+  },
+  {
+   "bls": "W424000",
+   "names": {
+    "de": "Schwein Kochschinken, Kochpökelware",
+    "en": "Pork ham, cooked cured"
+   },
+   "terms": {
+    "de": [
+     "schinken",
+     "kochschinken"
+    ],
+    "en": [
+     "ham"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 130.0,
+    "proteins": 22.5,
+    "fat": 3.7,
+    "carbohydrates": 0.74,
+    "sugars": 0.74,
+    "fiber": 0.0,
+    "saturatedFat": 1.328,
+    "monounsaturatedFat": 1.699,
+    "polyunsaturatedFat": 0.344,
+    "cholesterol": 60.0,
+    "sodium": 904.0,
+    "potassium": 340.2,
+    "magnesium": 15.75,
+    "calcium": 8.82,
+    "iron": 0.8327,
+    "zinc": 2.469,
+    "phosphorus": 282.7,
+    "vitaminA": 1.5,
+    "vitaminC": 36.9,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.2955,
+    "vitaminB12": 0.59,
+    "niacin": 4.6
+   }
+  },
+  {
+   "bls": "W140000",
+   "names": {
+    "de": "Salami",
+    "en": "Salami"
+   },
+   "terms": {
+    "de": [
+     "salami"
+    ],
+    "en": [
+     "salami"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 374.0,
+    "proteins": 23.54,
+    "fat": 30.9,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 12.31,
+    "monounsaturatedFat": 13.36,
+    "polyunsaturatedFat": 4.014,
+    "cholesterol": 83.7,
+    "sodium": 1170.0,
+    "potassium": 218.0,
+    "magnesium": 18.0,
+    "calcium": 25.0,
+    "iron": 1.95,
+    "zinc": 2.96,
+    "phosphorus": 225.0,
+    "vitaminA": 0.0,
+    "vitaminC": 14.0,
+    "vitaminD": 0.42,
+    "vitaminB6": 0.51,
+    "vitaminB12": 0.6877,
+    "niacin": 7.33
+   }
+  },
+  {
+   "bls": "W211200",
+   "names": {
+    "de": "Wiener Würstchen",
+    "en": "Vienna sausage"
+   },
+   "terms": {
+    "de": [
+     "würstchen",
+     "wiener"
+    ],
+    "en": [
+     "sausage",
+     "frankfurter",
+     "hot dog"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 289.0,
+    "proteins": 12.9,
+    "fat": 26.15,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 9.218,
+    "monounsaturatedFat": 10.7,
+    "polyunsaturatedFat": 2.831,
+    "cholesterol": 66.75,
+    "sodium": 816.2,
+    "potassium": 214.6,
+    "magnesium": 13.2,
+    "calcium": 11.7,
+    "iron": 0.635,
+    "zinc": 1.15,
+    "phosphorus": 150.5,
+    "vitaminA": 2.0,
+    "vitaminC": 23.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.25,
+    "niacin": 2.765
+   }
+  },
+  {
+   "bls": "W412000",
+   "names": {
+    "de": "Schwein Speck/Rückenspeck (grüner Speck) roh",
+    "en": "Pork bacon (loin) raw"
+   },
+   "terms": {
+    "de": [
+     "speck"
+    ],
+    "en": [
+     "bacon"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 746.0,
+    "proteins": 4.41,
+    "fat": 80.92,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 30.88,
+    "monounsaturatedFat": 35.69,
+    "polyunsaturatedFat": 9.24,
+    "cholesterol": 68.6,
+    "sodium": 39.7,
+    "potassium": 36.2,
+    "magnesium": 2.1,
+    "calcium": 3.1,
+    "iron": 0.2268,
+    "zinc": 0.1706,
+    "phosphorus": 24.4,
+    "vitaminA": 15.9,
+    "vitaminC": 0.0,
+    "vitaminD": 1.0,
+    "vitaminB6": 0.052,
+    "vitaminB12": 1.2,
+    "niacin": 0.86
+   }
+  },
+  {
+   "bls": "W561000",
+   "names": {
+    "de": "Putenbrust, Kochpökelware, geräuchert",
+    "en": "Turkey breast cold cuts, cooked cured, smoked"
+   },
+   "terms": {
+    "de": [
+     "putenbrust",
+     "aufschnitt"
+    ],
+    "en": [
+     "turkey",
+     "turkey breast",
+     "cold cuts"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 107.0,
+    "proteins": 23.02,
+    "fat": 1.63,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "saturatedFat": 0.503,
+    "monounsaturatedFat": 0.599,
+    "polyunsaturatedFat": 0.5445,
+    "cholesterol": 49.8,
+    "sodium": 1220.0,
+    "potassium": 428.0,
+    "magnesium": 23.0,
+    "calcium": 11.1,
+    "iron": 0.44,
+    "zinc": 0.997,
+    "phosphorus": 300.0,
+    "vitaminA": 1.0,
+    "vitaminC": 9.65,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.42,
+    "vitaminB12": 1.2,
+    "niacin": 9.46
+   }
+  },
+  {
+   "bls": "T410100",
+   "names": {
+    "de": "Lachs roh",
+    "en": "Salmon raw"
+   },
+   "terms": {
+    "de": [
+     "lachs",
+     "lachsfilet"
+    ],
+    "en": [
+     "salmon"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 180.0,
+    "proteins": 19.9,
+    "fat": 11.2,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "saturatedFat": 2.398,
+    "monounsaturatedFat": 3.553,
+    "polyunsaturatedFat": 3.462,
+    "cholesterol": 58.3,
+    "sodium": 31.9,
+    "potassium": 396.0,
+    "magnesium": 23.3,
+    "calcium": 11.0,
+    "iron": 0.24,
+    "zinc": 0.32,
+    "phosphorus": 232.0,
+    "vitaminA": 0.0,
+    "vitaminD": 3.8,
+    "vitaminB6": 0.55,
+    "vitaminB12": 3.9,
+    "niacin": 7.99
+   }
+  },
+  {
+   "bls": "T410600",
+   "names": {
+    "de": "Lachs geräuchert (Räucherlachs)",
+    "en": "Salmon smoked"
+   },
+   "terms": {
+    "de": [
+     "lachs",
+     "räucherlachs"
+    ],
+    "en": [
+     "salmon",
+     "smoked salmon"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 170.0,
+    "proteins": 21.25,
+    "fat": 9.2,
+    "carbohydrates": 0.16,
+    "sugars": 0.16,
+    "fiber": 0.0,
+    "saturatedFat": 1.73,
+    "monounsaturatedFat": 4.0,
+    "polyunsaturatedFat": 2.6,
+    "cholesterol": 40.3,
+    "sodium": 1170.0,
+    "potassium": 419.0,
+    "magnesium": 28.4,
+    "calcium": 6.6,
+    "iron": 0.147,
+    "zinc": 0.33,
+    "phosphorus": 280.0,
+    "vitaminA": 5.0,
+    "vitaminD": 0.94,
+    "vitaminB6": 0.634,
+    "vitaminB12": 2.34,
+    "niacin": 4.264
+   }
+  },
+  {
+   "bls": "T121100",
+   "names": {
+    "de": "Thunfisch roh",
+    "en": "Tuna raw"
+   },
+   "terms": {
+    "de": [
+     "thunfisch"
+    ],
+    "en": [
+     "tuna"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 139.0,
+    "proteins": 22.4,
+    "fat": 5.52,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 1.559,
+    "monounsaturatedFat": 1.723,
+    "polyunsaturatedFat": 1.328,
+    "cholesterol": 82.0,
+    "sodium": 43.0,
+    "potassium": 363.0,
+    "magnesium": 50.0,
+    "calcium": 40.0,
+    "iron": 3.3,
+    "zinc": 0.79,
+    "phosphorus": 266.0,
+    "vitaminA": 76.0,
+    "vitaminD": 4.54,
+    "vitaminB6": 0.46,
+    "vitaminB12": 4.25,
+    "niacin": 8.5
+   }
+  },
+  {
+   "bls": "T121902",
+   "names": {
+    "de": "Thunfisch im eigenen Saft, Konserve, abgetropft",
+    "en": "Tuna canned, drained"
+   },
+   "terms": {
+    "de": [
+     "thunfisch",
+     "thunfischdose"
+    ],
+    "en": [
+     "tuna",
+     "canned tuna"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 95.0,
+    "proteins": 22.87,
+    "fat": 0.41,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "saturatedFat": 0.1583,
+    "monounsaturatedFat": 0.06081,
+    "polyunsaturatedFat": 0.1606,
+    "cholesterol": 52.3,
+    "sodium": 360.0,
+    "potassium": 226.0,
+    "magnesium": 26.6,
+    "calcium": 10.0,
+    "iron": 1.34,
+    "zinc": 0.73,
+    "phosphorus": 172.0,
+    "vitaminA": 0.0,
+    "vitaminD": 1.468,
+    "vitaminB6": 0.95,
+    "vitaminB12": 2.2,
+    "niacin": 10.9
+   }
+  },
+  {
+   "bls": "T204100",
+   "names": {
+    "de": "Dorsch/Kabeljau, roh",
+    "en": "Cod raw"
+   },
+   "terms": {
+    "de": [
+     "kabeljau",
+     "dorsch"
+    ],
+    "en": [
+     "cod"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 79.0,
+    "proteins": 17.8,
+    "fat": 0.84,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 0.19,
+    "monounsaturatedFat": 0.206,
+    "polyunsaturatedFat": 0.395,
+    "cholesterol": 34.4,
+    "sodium": 72.0,
+    "potassium": 340.0,
+    "magnesium": 21.0,
+    "calcium": 28.0,
+    "iron": 0.16,
+    "zinc": 0.41,
+    "phosphorus": 169.0,
+    "vitaminA": 2.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.2,
+    "vitaminB12": 1.155,
+    "niacin": 2.3
+   }
+  },
+  {
+   "bls": "T213100",
+   "names": {
+    "de": "Alaska-Pollack/Alaska-Seelachs, roh",
+    "en": "Alaska pollock raw"
+   },
+   "terms": {
+    "de": [
+     "seelachs",
+     "alaska seelachs"
+    ],
+    "en": [
+     "pollock"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 57.0,
+    "proteins": 12.3,
+    "fat": 0.82,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 0.148,
+    "monounsaturatedFat": 0.09,
+    "polyunsaturatedFat": 0.26,
+    "cholesterol": 55.0,
+    "sodium": 109.0,
+    "potassium": 295.0,
+    "magnesium": 40.0,
+    "calcium": 11.0,
+    "iron": 0.22,
+    "zinc": 0.38,
+    "phosphorus": 120.0,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.04,
+    "vitaminB12": 1.8,
+    "niacin": 2.6
+   }
+  },
+  {
+   "bls": "T753100",
+   "names": {
+    "de": "Garnele/Granat/Krabbe, roh",
+    "en": "Common shrimp raw"
+   },
+   "terms": {
+    "de": [
+     "garnelen",
+     "shrimps",
+     "krabben"
+    ],
+    "en": [
+     "shrimp",
+     "prawns"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 87.0,
+    "proteins": 18.6,
+    "fat": 1.44,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 0.3179,
+    "monounsaturatedFat": 0.1856,
+    "polyunsaturatedFat": 0.5227,
+    "cholesterol": 134.6,
+    "sodium": 146.0,
+    "potassium": 230.0,
+    "magnesium": 22.5,
+    "calcium": 92.0,
+    "iron": 0.605,
+    "zinc": 0.91,
+    "phosphorus": 224.0,
+    "vitaminA": 2.3,
+    "vitaminC": 1.9,
+    "vitaminB6": 0.13,
+    "vitaminB12": 1.71,
+    "niacin": 2.43
+   }
+  },
+  {
+   "bls": "T102100",
+   "names": {
+    "de": "Hering roh",
+    "en": "Herring raw"
+   },
+   "terms": {
+    "de": [
+     "hering"
+    ],
+    "en": [
+     "herring"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 150.0,
+    "proteins": 17.2,
+    "fat": 9.005,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 2.343,
+    "monounsaturatedFat": 2.906,
+    "polyunsaturatedFat": 2.694,
+    "cholesterol": 60.0,
+    "sodium": 96.0,
+    "potassium": 335.0,
+    "magnesium": 26.0,
+    "calcium": 52.0,
+    "iron": 1.042,
+    "zinc": 0.77,
+    "phosphorus": 225.0,
+    "vitaminA": 8.0,
+    "vitaminC": 1.0,
+    "vitaminD": 16.0,
+    "vitaminB6": 0.45,
+    "vitaminB12": 10.0,
+    "niacin": 4.05
+   }
+  },
+  {
+   "bls": "N110000",
+   "names": {
+    "de": "Trinkwasser",
+    "en": "Drinking water"
+   },
+   "terms": {
+    "de": [
+     "wasser",
+     "leitungswasser"
+    ],
+    "en": [
+     "water",
+     "tap water"
+    ]
+   },
+   "unit": "ml",
+   "nutriments": {
+    "kcal": 0.0,
+    "proteins": 0.0,
+    "fat": 0.0,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 2.3,
+    "potassium": 0.2,
+    "magnesium": 0.9,
+    "calcium": 5.3,
+    "iron": 0.0001,
+    "zinc": 0.0012,
+    "phosphorus": 0.011,
+    "vitaminA": 0.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.0,
+    "vitaminB12": 0.0,
+    "niacin": 0.0
+   }
+  },
+  {
+   "bls": "N128000",
+   "names": {
+    "de": "Natürliches Mineralwasser still",
+    "en": "Natural mineral water still"
+   },
+   "terms": {
+    "de": [
+     "wasser",
+     "mineralwasser"
+    ],
+    "en": [
+     "water",
+     "mineral water"
+    ]
+   },
+   "unit": "ml",
+   "nutriments": {
+    "kcal": 0.0,
+    "proteins": 0.0,
+    "fat": 0.0,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 2.7,
+    "potassium": 0.5,
+    "magnesium": 3.3,
+    "calcium": 10.0,
+    "iron": 0.0001,
+    "zinc": 0.0012,
+    "phosphorus": 0.011,
+    "vitaminA": 0.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.0,
+    "vitaminB12": 0.0,
+    "niacin": 0.0
+   }
+  },
+  {
+   "bls": "N127000",
+   "names": {
+    "de": "Natürliches Mineralwasser mit Kohlensäure",
+    "en": "Natural mineral water carbonated"
+   },
+   "terms": {
+    "de": [
+     "wasser",
+     "sprudel",
+     "mineralwasser"
+    ],
+    "en": [
+     "water",
+     "sparkling water"
+    ]
+   },
+   "unit": "ml",
+   "nutriments": {
+    "kcal": 0.0,
+    "proteins": 0.0,
+    "fat": 0.0,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 2.7,
+    "potassium": 0.5,
+    "magnesium": 3.3,
+    "calcium": 10.0,
+    "iron": 0.0001,
+    "zinc": 0.0012,
+    "phosphorus": 0.011,
+    "vitaminA": 0.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.0,
+    "vitaminB12": 0.0,
+    "niacin": 0.0
+   }
+  },
+  {
+   "bls": "N410100",
+   "names": {
+    "de": "Kaffee (Getränk)",
+    "en": "Coffee (infusion)"
+   },
+   "terms": {
+    "de": [
+     "kaffee"
+    ],
+    "en": [
+     "coffee"
+    ]
+   },
+   "unit": "ml",
+   "nutriments": {
+    "kcal": 1.0,
+    "proteins": 0.12,
+    "fat": 0.0,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.3142,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 4.0,
+    "potassium": 109.0,
+    "magnesium": 8.3,
+    "calcium": 7.0,
+    "iron": 0.02,
+    "zinc": 0.01,
+    "phosphorus": 6.2,
+    "vitaminA": 0.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.0,
+    "vitaminB12": 0.0,
+    "niacin": 0.697
+   }
+  },
+  {
+   "bls": "N630000",
+   "names": {
+    "de": "Schwarztee (Getränk)",
+    "en": "Black tea (infusion)"
+   },
+   "terms": {
+    "de": [
+     "tee",
+     "schwarztee"
+    ],
+    "en": [
+     "tea",
+     "black tea"
+    ]
+   },
+   "unit": "ml",
+   "nutriments": {
+    "kcal": 0.0,
+    "fat": 0.0,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 2.0,
+    "potassium": 11.75,
+    "magnesium": 1.5,
+    "calcium": 5.0,
+    "iron": 0.0026,
+    "zinc": 0.0176,
+    "phosphorus": 0.8,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0
+   }
+  },
+  {
+   "bls": "N610100",
+   "names": {
+    "de": "Grüntee (Getränk)",
+    "en": "Green tea (infusion)"
+   },
+   "terms": {
+    "de": [
+     "tee",
+     "grüntee",
+     "grüner tee"
+    ],
+    "en": [
+     "tea",
+     "green tea"
+    ]
+   },
+   "unit": "ml",
+   "nutriments": {
+    "kcal": 0.0,
+    "proteins": 0.1,
+    "fat": 0.0,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 2.0,
+    "potassium": 7.22,
+    "magnesium": 1.27,
+    "calcium": 5.0,
+    "iron": 0.0024,
+    "zinc": 0.01614,
+    "phosphorus": 0.4,
+    "vitaminA": 0.0,
+    "vitaminC": 0.3,
+    "vitaminD": 0.0,
+    "vitaminB12": 0.0,
+    "niacin": 0.1
+   }
+  },
+  {
+   "bls": "N721000",
+   "names": {
+    "de": "Pfefferminztee (Getränk)",
+    "en": "Peppermint tea (infusion)"
+   },
+   "terms": {
+    "de": [
+     "tee",
+     "pfefferminztee"
+    ],
+    "en": [
+     "tea",
+     "peppermint tea"
+    ]
+   },
+   "unit": "ml",
+   "nutriments": {
+    "kcal": 0.0,
+    "proteins": 0.0,
+    "fat": 0.0,
+    "carbohydrates": 0.0,
+    "sugars": 0.0,
+    "fiber": 0.0,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 2.9,
+    "potassium": 14.4,
+    "magnesium": 2.9,
+    "calcium": 7.4,
+    "iron": 0.006,
+    "zinc": 0.0171,
+    "phosphorus": 0.8,
+    "vitaminA": 0.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.0,
+    "vitaminB12": 0.0,
+    "niacin": 0.0
+   }
+  },
+  {
+   "bls": "F110600",
+   "names": {
+    "de": "Apfelsaft",
+    "en": "Apple juice"
+   },
+   "terms": {
+    "de": [
+     "saft",
+     "apfelsaft"
+    ],
+    "en": [
+     "juice",
+     "apple juice"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 44.0,
+    "proteins": 0.097,
+    "carbohydrates": 10.59,
+    "sugars": 9.585,
+    "fiber": 0.31,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 6.0,
+    "potassium": 91.0,
+    "magnesium": 4.0,
+    "calcium": 5.0,
+    "iron": 0.2,
+    "zinc": 0.03,
+    "phosphorus": 6.74,
+    "vitaminA": 3.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.009,
+    "vitaminB12": 0.0,
+    "niacin": 0.2
+   }
+  },
+  {
+   "bls": "F603600",
+   "names": {
+    "de": "Orangensaft",
+    "en": "Orange juice"
+   },
+   "terms": {
+    "de": [
+     "saft",
+     "orangensaft",
+     "o-saft"
+    ],
+    "en": [
+     "juice",
+     "orange juice"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 41.0,
+    "proteins": 0.75,
+    "carbohydrates": 8.5,
+    "sugars": 8.5,
+    "fiber": 0.31,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 2.0,
+    "potassium": 137.0,
+    "magnesium": 10.0,
+    "calcium": 20.0,
+    "iron": 0.1,
+    "zinc": 0.03,
+    "phosphorus": 16.0,
+    "vitaminA": 3.0,
+    "vitaminC": 39.9,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.0275,
+    "vitaminB12": 0.0,
+    "niacin": 0.4
+   }
+  },
+  {
+   "bls": "C660000",
+   "names": {
+    "de": "Haferdrink ungesüßt",
+    "en": "Oat drink unsweetened"
+   },
+   "terms": {
+    "de": [
+     "haferdrink",
+     "hafermilch"
+    ],
+    "en": [
+     "oat milk",
+     "oat drink"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 29.0,
+    "proteins": 0.74,
+    "fat": 1.01,
+    "carbohydrates": 4.0,
+    "sugars": 3.815,
+    "fiber": 0.45,
+    "saturatedFat": 0.1245,
+    "monounsaturatedFat": 0.392,
+    "polyunsaturatedFat": 0.4236,
+    "cholesterol": 0.027,
+    "sodium": 47.24,
+    "potassium": 30.6,
+    "magnesium": 3.692,
+    "calcium": 4.373,
+    "iron": 0.05326,
+    "zinc": 0.05632,
+    "phosphorus": 20.65,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB12": 0.0
+   }
+  },
+  {
+   "bls": "H841100",
+   "names": {
+    "de": "Sojadrink ungesüßt",
+    "en": "Soya drink unsweetened"
+   },
+   "terms": {
+    "de": [
+     "sojadrink",
+     "sojamilch"
+    ],
+    "en": [
+     "soy milk",
+     "soya drink"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 30.0,
+    "proteins": 3.22,
+    "fat": 1.297,
+    "carbohydrates": 0.4,
+    "sugars": 0.389,
+    "fiber": 1.75,
+    "saturatedFat": 0.186,
+    "monounsaturatedFat": 0.2958,
+    "polyunsaturatedFat": 0.7203,
+    "cholesterol": 0.0,
+    "sodium": 25.48,
+    "potassium": 132.0,
+    "magnesium": 16.35,
+    "calcium": 14.56,
+    "iron": 0.4144,
+    "zinc": 0.2847,
+    "phosphorus": 42.45,
+    "vitaminA": 0.06,
+    "vitaminD": 0.0,
+    "niacin": 0.135
+   }
+  },
+  {
+   "bls": "H800000",
+   "names": {
+    "de": "Mandeldrink ungesüßt",
+    "en": "Almond drink unsweetened"
+   },
+   "terms": {
+    "de": [
+     "mandeldrink",
+     "mandelmilch"
+    ],
+    "en": [
+     "almond milk",
+     "almond drink"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 24.0,
+    "proteins": 0.87,
+    "fat": 2.159,
+    "carbohydrates": 0.2,
+    "sugars": 0.173,
+    "fiber": 0.13,
+    "saturatedFat": 0.186,
+    "monounsaturatedFat": 1.432,
+    "polyunsaturatedFat": 0.3858,
+    "cholesterol": 0.0,
+    "sodium": 51.0,
+    "potassium": 31.27,
+    "magnesium": 7.628,
+    "calcium": 12.54,
+    "iron": 0.09277,
+    "zinc": 0.1034,
+    "phosphorus": 18.32,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB12": 0.0,
+    "niacin": 0.115
+   }
+  },
+  {
+   "bls": "R132000",
+   "names": {
+    "de": "Senf mittelscharf",
+    "en": "Mustard medium hot"
+   },
+   "terms": {
+    "de": [
+     "senf"
+    ],
+    "en": [
+     "mustard"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 111.0,
+    "proteins": 5.51,
+    "fat": 6.96,
+    "carbohydrates": 2.94,
+    "sugars": 2.76,
+    "fiber": 4.5,
+    "saturatedFat": 0.496,
+    "monounsaturatedFat": 3.97,
+    "polyunsaturatedFat": 2.21,
+    "sodium": 1310.0,
+    "potassium": 162.0,
+    "magnesium": 62.2,
+    "calcium": 98.3,
+    "iron": 1.635,
+    "zinc": 0.81,
+    "phosphorus": 158.5,
+    "vitaminA": 1.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.062,
+    "niacin": 1.216
+   }
+  },
+  {
+   "bls": "R141100",
+   "names": {
+    "de": "Tomatenketchup",
+    "en": "Tomato ketchup"
+   },
+   "terms": {
+    "de": [
+     "ketchup"
+    ],
+    "en": [
+     "ketchup"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 98.0,
+    "proteins": 1.4,
+    "fat": 0.1,
+    "carbohydrates": 21.16,
+    "sugars": 20.82,
+    "fiber": 1.81,
+    "saturatedFat": 0.032,
+    "monounsaturatedFat": 0.019,
+    "polyunsaturatedFat": 0.019,
+    "sodium": 760.0,
+    "potassium": 356.5,
+    "magnesium": 15.8,
+    "calcium": 18.6,
+    "iron": 0.454,
+    "zinc": 0.13,
+    "phosphorus": 25.0,
+    "vitaminA": 36.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.329,
+    "niacin": 1.308
+   }
+  },
+  {
+   "bls": "R123100",
+   "names": {
+    "de": "Apfelessig",
+    "en": "Apple cider vinegar"
+   },
+   "terms": {
+    "de": [
+     "essig",
+     "apfelessig"
+    ],
+    "en": [
+     "vinegar",
+     "cider vinegar"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 18.0,
+    "proteins": 0.2,
+    "fat": 0.0,
+    "carbohydrates": 0.147,
+    "sugars": 0.147,
+    "fiber": 0.0,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 0.0,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 18.0,
+    "potassium": 100.0,
+    "magnesium": 4.2,
+    "calcium": 5.8,
+    "iron": 0.12,
+    "zinc": 0.036,
+    "phosphorus": 6.0,
+    "vitaminA": 0.0,
+    "vitaminC": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.0,
+    "vitaminB12": 0.0,
+    "niacin": 0.0
+   }
+  },
+  {
+   "bls": "K762400",
+   "names": {
+    "de": "Hefe Flocken/Nährhefe",
+    "en": "Yeast flakes/nutritional yeast"
+   },
+   "terms": {
+    "de": [
+     "hefeflocken"
+    ],
+    "en": [
+     "nutritional yeast"
+    ]
+   },
+   "unit": "g",
+   "nutriments": {
+    "kcal": 305.0,
+    "proteins": 48.7,
+    "fat": 4.5,
+    "carbohydrates": 6.2,
+    "sugars": 2.5,
+    "fiber": 22.5,
+    "saturatedFat": 0.0,
+    "monounsaturatedFat": 1.82,
+    "polyunsaturatedFat": 0.0,
+    "cholesterol": 0.0,
+    "sodium": 141.0,
+    "potassium": 1800.0,
+    "magnesium": 150.0,
+    "calcium": 130.0,
+    "iron": 4.1,
+    "zinc": 8.4,
+    "phosphorus": 1100.0,
+    "vitaminA": 0.0,
+    "vitaminD": 0.0,
+    "vitaminB6": 0.88,
+    "vitaminB12": 0.34,
+    "niacin": 18.5
+   }
+  }
+ ]
+}

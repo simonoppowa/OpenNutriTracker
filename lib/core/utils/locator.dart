@@ -1,5 +1,6 @@
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:get_it/get_it.dart';
+import 'package:opennutritracker/features/add_meal/data/basic_foods/basic_food_catalogue.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/favourite_meal_data_source.dart';
@@ -170,6 +171,7 @@ Future<void> initLocator() async {
   // so building one each time the user taps Search would accumulate
   // sockets for the life of the process.
   locator.registerLazySingleton<http.Client>(() => http.Client());
+  locator.registerLazySingleton<BasicFoodCatalogue>(() => BasicFoodCatalogue());
   locator.registerLazySingleton<ReadMealTextUseCase>(
     () => ReadMealTextUseCase(
       locator<AiCredentialStorage>(),

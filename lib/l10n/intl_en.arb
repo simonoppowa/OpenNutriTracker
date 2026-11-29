@@ -1057,6 +1057,7 @@
   "searchDefaultLabel": "Please enter a search word",
   "searchFoodPage": "Food",
   "searchLabel": "Search",
+  "searchMoreProductsLoadingLabel": "Loading more products…",
   "searchProductsPage": "Products",
   "searchResultsLabel": "Search results",
   "selectGenderDialogLabel": "Select Gender",
