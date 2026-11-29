@@ -8,6 +8,7 @@ import 'package:opennutritracker/features/add_meal/data/anthropic_meal_items_api
 import 'package:opennutritracker/features/add_meal/data/openai_meal_items_api.dart';
 import 'package:opennutritracker/features/add_meal/data/openai_compatible_meal_items_api.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_items_api.dart';
+import 'package:opennutritracker/features/add_meal/domain/photo_dish.dart';
 
 /// The rules every [MealItemsApi] must obey, whatever wire format it speaks.
 ///
@@ -161,6 +162,59 @@ void main() {
 
         expect(result.items, isEmpty);
         expect(result.errors, isNotEmpty);
+      });
+
+      test('the dish tool goes out under its own name and schema, with the '
+          'photo prompt it was given, and its input comes back unread', () async {
+        // The reply shapes above name the food-list tool; the dish tool's
+        // reply is the same shape under its own name.
+        final client = _FakeClient(
+          body: contract
+              .toolReply([
+                {'query': 'Ei', 'grams': 120},
+              ])
+              .replaceAll(mealItemsToolName, photoDishToolName),
+        );
+
+        final input = await contract.build(client).requestToolInput(
+          content: const MealPhotoContent(
+            mediaType: 'image/webp',
+            base64Data: _photoBytes,
+            prompt: 'Identify the dish in this photo.',
+          ),
+          system: 'system',
+          tool: photoDishTool,
+        );
+
+        expect(input['items'], [
+          {'query': 'Ei', 'grams': 120},
+        ]);
+        final sent = client.sentBody!;
+        expect(sent, contains(photoDishToolName));
+        expect(sent, isNot(contains(mealItemsToolName)));
+        expect(sent, contains('"grams"'));
+        expect(sent, contains('Identify the dish in this photo.'));
+        expect(sent, isNot(contains(mealPhotoContentPrompt)));
+      });
+
+      test('a call of the food-list tool does not answer the dish tool', () async {
+        final client = _FakeClient(
+          body: contract.toolReply([
+            {'query': 'Ei'},
+          ]),
+        );
+
+        await expectLater(
+          contract.build(client).requestToolInput(
+            content: const MealPhotoContent(
+              mediaType: 'image/webp',
+              base64Data: _photoBytes,
+            ),
+            system: 'system',
+            tool: photoDishTool,
+          ),
+          throwsA(isA<MealInterpreterException>()),
+        );
       });
 
       test('a reply with no tool call raises rather than reading as empty', () async {
@@ -422,8 +476,12 @@ class _FakeClient extends http.BaseClient {
     this.hangs = false,
   });
 
+  /// The JSON body of the last request sent.
+  String? sentBody;
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request is http.Request) sentBody = request.body;
     if (throwOnSend != null) throw throwOnSend!;
     if (hangs) return Completer<http.StreamedResponse>().future;
     return http.StreamedResponse(

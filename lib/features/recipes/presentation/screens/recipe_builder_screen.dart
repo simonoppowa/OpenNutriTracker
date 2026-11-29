@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
+import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image_picker_tile.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -21,9 +22,38 @@ import 'package:opennutritracker/features/recipes/presentation/widgets/recipe_nu
 import 'package:opennutritracker/features/scanner/scanner_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
+/// An ingredient to start a new recipe with, from a photo read as a dish.
+class RecipePrefillIngredient {
+  final MealEntity meal;
+
+  /// A model's estimate, shown as one until the user edits the ingredient.
+  final double grams;
+
+  const RecipePrefillIngredient({required this.meal, required this.grams});
+}
+
 class RecipeBuilderArguments {
   final RecipeEntity? existing;
-  const RecipeBuilderArguments({this.existing});
+
+  /// A new recipe's name, ingredients and the ingredients nothing matched,
+  /// from the add screen's camera. Every prefilled amount is marked as
+  /// estimated until edited.
+  final String? prefillName;
+  final List<RecipePrefillIngredient> prefillIngredients;
+  final List<String> prefillUnmatched;
+
+  /// Opened by the add screen's Cook: Save reads "Save & log", the weight
+  /// field asks for the cooked weight, and the saved recipe is popped back
+  /// to be logged. Every save pops the recipe; only this caller uses it.
+  final bool saveAndLog;
+
+  const RecipeBuilderArguments({
+    this.existing,
+    this.saveAndLog = false,
+    this.prefillName,
+    this.prefillIngredients = const [],
+    this.prefillUnmatched = const [],
+  });
 }
 
 class RecipeBuilderScreen extends StatefulWidget {
@@ -42,6 +72,17 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
   late TextEditingController _tagsController;
 
   bool _initialized = false;
+  bool _saveAndLog = false;
+
+  /// Prefilled ingredients whose amount nobody has confirmed. By identity:
+  /// editing one replaces it in the bloc, which is what clears its mark.
+  final _estimated = Set<RecipeIngredientEntity>.identity();
+
+  /// How many prefilled ingredients are still to arrive from the bloc
+  /// before they can be marked as estimated.
+  int _pendingEstimated = 0;
+
+  List<String> _unmatched = const [];
 
   @override
   void initState() {
@@ -61,7 +102,9 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
       _initialized = true;
       final args = ModalRoute.of(context)?.settings.arguments
           as RecipeBuilderArguments?;
+      _saveAndLog = args?.saveAndLog ?? false;
       _bloc.add(InitializeBuilderEvent(existing: args?.existing));
+      if (args != null && args.existing == null) _prefill(args);
       if (args?.existing != null) {
         final r = args!.existing!;
         _nameController.text = r.name;
@@ -71,6 +114,27 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
         _tagsController.text = r.tags.join(', ');
       }
     }
+  }
+
+  void _prefill(RecipeBuilderArguments args) {
+    final name = args.prefillName;
+    if (name != null) {
+      _nameController.text = name;
+      _bloc.add(UpdateNameEvent(name));
+    }
+    for (final prefill in args.prefillIngredients) {
+      _bloc.add(
+        AddIngredientEvent(
+          meal: prefill.meal,
+          amount: prefill.grams,
+          // A drink in the bundled list is measured in ml; a model's grams
+          // of it are near enough the same number.
+          unit: prefill.meal.mealUnit == 'ml' ? 'ml' : 'g',
+        ),
+      );
+    }
+    _pendingEstimated = args.prefillIngredients.length;
+    _unmatched = args.prefillUnmatched;
   }
 
   @override
@@ -99,8 +163,15 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
       bloc: _bloc,
       listener: (context, state) {
         if (state.didSave) {
-          Navigator.of(context).pop();
+          Navigator.of(context).pop(state.savedRecipe);
           return;
+        }
+        if (_pendingEstimated > 0 &&
+            state.ingredients.length >= _pendingEstimated) {
+          setState(() {
+            _estimated.addAll(state.ingredients.take(_pendingEstimated));
+            _pendingEstimated = 0;
+          });
         }
         // Sync the auto-computed total weight into the controller so the
         // user sees the running sum until they manually override it.
@@ -144,6 +215,15 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     ),
+                  ),
+                )
+              else if (_saveAndLog)
+                Semantics(
+                  identifier: 'recipe-builder-save-and-log',
+                  child: TextButton.icon(
+                    onPressed: () => _bloc.add(const SaveRecipeEvent()),
+                    icon: const Icon(Icons.check_rounded),
+                    label: Text(S.of(context).recipeSaveAndLogLabel),
                   ),
                 )
               else
@@ -238,6 +318,26 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: Dimens.spacing8),
+              if (_estimated.isNotEmpty || _unmatched.isNotEmpty)
+                Semantics(
+                  identifier: 'recipe-builder-photo-hint',
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: Dimens.spacing8),
+                    child: Text(
+                      [
+                        if (_estimated.isNotEmpty)
+                          S.of(context).recipePhotoEstimatedHint,
+                        if (_unmatched.isNotEmpty)
+                          S.of(context).recipePhotoUnmatchedHint(
+                            _unmatched.join(', '),
+                          ),
+                      ].join(' '),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: palette.textMuted,
+                      ),
+                    ),
+                  ),
+                ),
               if (state.ingredients.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: Dimens.spacing16),
@@ -253,6 +353,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                   state.ingredients.length,
                   (i) => IngredientListItem(
                     ingredient: state.ingredients[i],
+                    estimated: _estimated.contains(state.ingredients[i]),
                     onEdit: () => _onEditIngredient(context, i),
                     onRemove: () => _bloc.add(RemoveIngredientEvent(i)),
                   ),
@@ -269,6 +370,18 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                 label: Text(S.of(context).recipeAddIngredientLabel),
               ),
               const SizedBox(height: Dimens.spacing24),
+              // Cooking changes the weight (water boils off, pasta takes it
+              // up), and the per-100 g values are only right for the dish
+              // as eaten when the weight is the cooked one.
+              if (_saveAndLog) ...[
+                Text(
+                  S.of(context).recipeTotalWeightCookedHint,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: palette.textMuted,
+                  ),
+                ),
+                const SizedBox(height: Dimens.spacing8),
+              ],
               TextField(
                 controller: _totalWeightController,
                 keyboardType: const TextInputType.numberWithOptions(

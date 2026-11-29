@@ -248,11 +248,15 @@ class RecipeBuilderBloc
         tags: state.tags,
         imagePath: state.imagePath,
       );
-      await _saveUseCase.save(
+      // What was stored: the use case recomputes the nutrition and stamps
+      // the time, so that is the recipe to hand on and log.
+      final saved = await _saveUseCase.save(
         recipe,
         totalWeightOverridden: state.totalWeightOverridden,
       );
-      emit(state.copyWith(isSaving: false, didSave: true));
+      emit(
+        state.copyWith(isSaving: false, didSave: true, savedRecipe: saved),
+      );
     } catch (e) {
       emit(
         state.copyWith(

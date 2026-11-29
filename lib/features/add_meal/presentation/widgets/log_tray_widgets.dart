@@ -159,6 +159,137 @@ class _LogTrayRow extends StatelessWidget {
   }
 }
 
+/// The "To log" list as one row of chips, for the bar at the bottom of the
+/// add-food screen.
+///
+/// Down there rather than above the tiles: a list growing above them
+/// pushed every tile down under the finger, so a second tap landed on the
+/// food below the one meant. The row has one height however long the list
+/// gets, and scrolls sideways.
+class LogTrayChips extends StatelessWidget {
+  final LogTray tray;
+
+  const LogTrayChips({super.key, required this.tray});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Theme.of(context).brightness == Brightness.dark
+        ? AppPalette.dark
+        : AppPalette.light;
+    final items = tray.items;
+    return Row(
+      children: [
+        Expanded(
+          // A fixed set of chips, not a builder: the row is labelled as a
+          // whole, the way the tile grids are.
+          child: Semantics(
+            identifier: 'add-meal-tray-list',
+            container: true,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var i = 0; i < items.length; i++)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        end: Dimens.spacing8,
+                      ),
+                      child: _LogTrayChip(
+                        item: items[i],
+                        onRemove: () => tray.removeAt(i),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Semantics(
+          identifier: 'add-meal-tray-clear',
+          child: IconButton(
+            onPressed: tray.clear,
+            tooltip: S.of(context).profileTargetWeightClearAction,
+            icon: Icon(Icons.delete_sweep_outlined, color: palette.textMuted),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LogTrayChip extends StatelessWidget {
+  final LogTrayItem item;
+  final VoidCallback onRemove;
+
+  const _LogTrayChip({required this.item, required this.onRemove});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Theme.of(context).brightness == Brightness.dark
+        ? AppPalette.dark
+        : AppPalette.light;
+    final accent = Theme.of(context).colorScheme.primary;
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 220),
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 2, 6),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: Dimens.borderRadiusM,
+        border: Border.all(
+          color: accent.withValues(alpha: 0.45),
+          width: Dimens.hairline,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.meal.name ?? '?',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                // The amount and energy as the list's rows read them, so
+                // the chips add up to the total on the button (#1469).
+                Text(
+                  '${item.amountLabel} · '
+                  '${logTrayKcalLabel(context, item.kcal)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: palette.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // One identifier for every chip's control: the chips are found
+          // by their food's name, and an index in the id would shift
+          // whenever an earlier chip is removed.
+          Semantics(
+            identifier: 'add-meal-tray-remove',
+            child: IconButton(
+              onPressed: onRemove,
+              tooltip: S.of(context).logTrayRemoveLabel,
+              visualDensity: VisualDensity.compact,
+              iconSize: 18,
+              icon: Icon(Icons.close_rounded, color: palette.textMuted),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The one button that writes the whole list to the diary.
 class LogTrayLogButton extends StatelessWidget {
   final LogTray tray;

@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_photo_interpreter.dart';
+import 'package:opennutritracker/features/add_meal/domain/photo_dish.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_photo_usecase.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 
@@ -515,4 +516,90 @@ void main() {
       await expectLater(s.useCase.read(_photo), completes);
     });
   });
+
+  group('reading a dish', () {
+    ReadMealPhotoUseCase dishSubject(
+      MealDishPhotoInterpreter? interpreter, {
+      String? apiKey = 'k',
+    }) {
+      final storage = _MemoryStorage();
+      if (apiKey != null) {
+        storage.store['AiApiKeyTag'] = apiKey;
+        storage.store['AiAssistEnabledTag'] = 'true';
+      }
+      return ReadMealPhotoUseCase(
+        AiCredentialStorage(storage),
+        (_) => _FakeInterpreter(result: _oneItem),
+        dishInterpreterFactory: interpreter == null ? null : (_) => interpreter,
+      );
+    }
+
+    test('passes the photo and the locale to the dish interpreter', () async {
+      final interpreter = _FakeDishInterpreter(
+        dish: const PhotoDish(
+          name: 'Rührei',
+          kind: PhotoDishKind.dish,
+          ingredients: [PhotoDishIngredient(query: 'Ei', grams: 120)],
+        ),
+      );
+
+      final reading = await dishSubject(
+        interpreter,
+      ).readDish(_photo, localeCode: 'de');
+
+      expect(reading, isA<MealDishPhotoRead>());
+      expect((reading as MealDishPhotoRead).dish.name, 'Rührei');
+      expect(interpreter.sawPhoto, same(_photo));
+      expect(interpreter.sawLocale, 'de');
+    });
+
+    test('fails the way a food-list read does', () async {
+      final reading = await dishSubject(
+        _FakeDishInterpreter(
+          throws: const MealInterpreterException(
+            '401',
+            failure: MealInterpreterFailure.auth,
+          ),
+        ),
+      ).readDish(_photo);
+
+      expect(reading, isA<MealPhotoFailed>());
+      expect((reading as MealPhotoFailed).failure, MealPhotoFailure.auth);
+    });
+
+    test(
+      'without a key, or without a dish interpreter, is unavailable',
+      () async {
+        expect(
+          await dishSubject(
+            _FakeDishInterpreter(),
+            apiKey: null,
+          ).readDish(_photo),
+          isA<MealPhotoUnavailable>(),
+        );
+        expect(
+          await dishSubject(null).readDish(_photo),
+          isA<MealPhotoUnavailable>(),
+        );
+      },
+    );
+  });
+}
+
+class _FakeDishInterpreter implements MealDishPhotoInterpreter {
+  final PhotoDish? dish;
+  final Object? throws;
+  MealPhoto? sawPhoto;
+  String? sawLocale;
+
+  _FakeDishInterpreter({this.dish, this.throws});
+
+  @override
+  Future<PhotoDish> interpret(MealPhoto photo, {String? localeCode}) async {
+    sawPhoto = photo;
+    sawLocale = localeCode;
+    if (throws != null) throw throws!;
+    return dish ??
+        const PhotoDish(name: null, kind: PhotoDishKind.dish, ingredients: []);
+  }
 }

@@ -186,6 +186,25 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
     required MealContent content,
     required String system,
   }) async {
+    final input = await requestToolInput(
+      content: content,
+      system: system,
+      tool: mealItemsTool,
+    );
+    return validateParsedMealItems(
+      mealItemsFromJson(input['items']),
+      // Only the typed path corroborates: a photograph states no units at
+      // all, and its own counts-only filter already drops them.
+      statedIn: content is MealTextContent ? content.text : null,
+    );
+  }
+
+  @override
+  Future<Map<dynamic, dynamic>> requestToolInput({
+    required MealContent content,
+    required String system,
+    required MealTool tool,
+  }) async {
     final body = jsonEncode({
       'model': model,
       // An unforced model may think first, which the budget has to hold;
@@ -204,9 +223,9 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
         {
           'type': 'function',
           'function': {
-            'name': mealItemsToolName,
-            'description': mealItemsToolDescription,
-            'parameters': mealItemsToolSchema,
+            'name': tool.name,
+            'description': tool.description,
+            'parameters': tool.schema,
             // **No `strict: true`.** It looks like free rigour and is not.
             //
             // OpenAI's strict mode requires every key in `properties` to
@@ -245,7 +264,7 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
       if (toolChoice == ToolChoiceMode.namedFunction)
         'tool_choice': {
           'type': 'function',
-          'function': {'name': mealItemsToolName},
+          'function': {'name': tool.name},
         }
       else if (toolChoice == ToolChoiceMode.anyTool)
         'tool_choice': 'required',
@@ -350,12 +369,7 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
 
     _warnIfThePinDidNotHold(decoded);
 
-    return validateParsedMealItems(
-      _itemsFrom(decoded),
-      // Only the typed path corroborates: a photograph states no units at
-      // all, and its own counts-only filter already drops them.
-      statedIn: content is MealTextContent ? content.text : null,
-    );
+    return _toolInputFrom(decoded, tool.name);
   }
 
   /// Checks that the provider named in the app is the one that answered.
@@ -402,7 +416,7 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
   Object _contentJson(MealContent content) => switch (content) {
     MealTextContent(:final text) => text,
     MealPhotoContent(:final mediaType, :final base64Data) => [
-      {'type': 'text', 'text': mealPhotoContentPrompt},
+      {'type': 'text', 'text': content.prompt},
       {
         'type': 'image_url',
         'image_url': {'url': 'data:$mediaType;base64,$base64Data'},
@@ -417,7 +431,10 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
   /// `finish_reason: "error"` and the real status inside the choice, so the
   /// status line alone cannot be trusted. And `arguments` is a JSON string
   /// rather than an object, so it is decoded a second time.
-  List<ParsedMealItem> _itemsFrom(Map<String, dynamic> decoded) {
+  Map<dynamic, dynamic> _toolInputFrom(
+    Map<String, dynamic> decoded,
+    String toolName,
+  ) {
     final choices = decoded['choices'];
     if (choices is! List || choices.isEmpty) {
       throw const MealInterpreterException('response has no choices');
@@ -450,9 +467,9 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
       if (call is! Map) continue;
       final function = call['function'];
       if (function is! Map) continue;
-      if (function['name'] != mealItemsToolName) continue;
+      if (function['name'] != toolName) continue;
 
-      return mealItemsFromJson(_argumentsFrom(function['arguments']));
+      return _argumentsFrom(function['arguments']);
     }
 
     throw MealInterpreterException(
@@ -529,7 +546,7 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
   /// `arguments` is documented as a string of JSON. An object is accepted too
   /// rather than failing a reply that is otherwise exactly right — some
   /// providers send one, and the schema is enforced either way.
-  Object? _argumentsFrom(Object? arguments) {
+  Map<dynamic, dynamic> _argumentsFrom(Object? arguments) {
     final Object? decoded;
     if (arguments is String) {
       try {
@@ -543,6 +560,8 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
       decoded = arguments;
     }
 
-    return decoded is Map ? decoded['items'] : null;
+    // A non-object reads as empty, which every caller's own check then
+    // refuses.
+    return decoded is Map ? decoded : const {};
   }
 }

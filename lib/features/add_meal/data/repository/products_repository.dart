@@ -40,7 +40,7 @@ class ProductsRepository {
     );
 
     // The API returns hits in relevance order. Keep that as the relevance
-    // signal, drop items without nutriments or that fail plausibility, then
+    // signal, drop items whose nutriments fail plausibility, then
     // re-rank by fusing relevance position with OFF's popularity_key so
     // popular, well-maintained products surface first — without letting
     // popularity drag in off-topic matches the way a hard popularity sort does.
@@ -51,9 +51,17 @@ class ProductsRepository {
     final candidates = <_RankedOffProduct>[];
     for (var i = 0; i < offWordResponse.products.length; i++) {
       final dto = offWordResponse.products[i];
-      if (dto.nutriments == null) continue;
       final meal = MealEntity.fromOFFProduct(dto);
-      if (!_keepIfConsistent(meal)) continue;
+      // A hit without nutriments is kept as a thin record, not dropped.
+      // Search-a-licious stopped returning `nutriments` (checked 2026-11-29:
+      // none of 100 hits for "mehl" carried the field it was asked for), and
+      // dropping them emptied every Open Food Facts text search. The values
+      // arrive the way the serving fields always have: meal detail and the +
+      // fetch the full v2 record (fetchDetailedOffMeal), and a record that
+      // still has no energy or macros after that is not logged by the + —
+      // defaultLogTrayItem sends it to the detail screen instead. Hits that
+      // do carry nutriments (the classic-API fallback) are checked as before.
+      if (dto.nutriments != null && !_keepIfConsistent(meal)) continue;
       final inUserCountry = userCountryTag != null &&
           (dto.countries_tags?.contains(userCountryTag) ?? false);
       candidates.add(

@@ -11,10 +11,14 @@
 // sources and the config are faked.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
@@ -26,8 +30,10 @@ import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/features/add_meal/data/basic_foods/basic_food_catalogue.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/search_products_usecase.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
@@ -175,25 +181,35 @@ Future<void> _register() async {
   );
 }
 
-Widget _app() => MaterialApp(
-  localizationsDelegates: const [
-    S.delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-  ],
-  supportedLocales: S.supportedLocales,
-  onGenerateRoute: (settings) => MaterialPageRoute<void>(
-    settings: RouteSettings(
-      name: settings.name,
-      arguments: AddMealScreenArguments(
-        AddMealType.lunchType,
-        DateTime(2026, 10, 1),
+Widget _app() => ChangeNotifierProvider(
+  create: (_) => EnergyUnitProvider(usesKilojoules: false),
+  child: MaterialApp(
+    localizationsDelegates: const [
+      S.delegate,
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    supportedLocales: S.supportedLocales,
+    onGenerateRoute: (settings) => MaterialPageRoute<void>(
+      settings: RouteSettings(
+        name: settings.name,
+        arguments: AddMealScreenArguments(
+          AddMealType.lunchType,
+          DateTime(2026, 10, 1),
+        ),
       ),
+      builder: (_) => const AddMealScreen(),
     ),
-    builder: (_) => const AddMealScreen(),
   ),
 );
+
+/// Whether tile [a] comes before tile [b] in the grid's reading order.
+bool _before(WidgetTester tester, Finder a, Finder b) {
+  final pa = tester.getTopLeft(a);
+  final pb = tester.getTopLeft(b);
+  return pa.dy < pb.dy || (pa.dy == pb.dy && pa.dx < pb.dx);
+}
 
 void main() {
   group('AddMealScreen search states (#578)', () {
@@ -229,4 +245,138 @@ void main() {
       expect(find.text(l10nEn.noResultsFound), findsNothing);
     });
   });
+
+  group('AddMealScreen reference foods first', () {
+    tearDown(() async => getIt.reset());
+
+    Future<void> search(WidgetTester tester, String query) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, query);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+    }
+
+    testWidgets('reference foods show while Open Food Facts is answering', (
+      tester,
+    ) async {
+      await _register();
+      _repository.fdcResults = [_bls('Flour, wheat, type 405')];
+      _repository.offResults = [_off('Flour organic', brand: 'Bioland')];
+      final gate = _repository.offGate = Completer<void>();
+
+      await search(tester, 'flour');
+
+      expect(_card('Flour, wheat, type 405'), findsOneWidget);
+      expect(find.text(l10nEn.searchMoreProductsLoadingLabel), findsOneWidget);
+      expect(_card('Flour organic'), findsNothing);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10nEn.searchMoreProductsLoadingLabel), findsNothing);
+      expect(
+        _before(
+          tester,
+          _card('Flour, wheat, type 405'),
+          _card('Flour organic'),
+        ),
+        isTrue,
+      );
+    });
+
+    testWidgets('a brand query waits for both sources as before', (
+      tester,
+    ) async {
+      await _register();
+      _repository.fdcResults = [_bls('Spaghetti, cooked')];
+      _repository.offResults = [_off('Spaghetti n.5', brand: 'Barilla')];
+      final gate = _repository.offGate = Completer<void>();
+
+      await search(tester, 'barilla spaghetti');
+
+      expect(_card('Spaghetti, cooked'), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsWidgets);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(_card('Spaghetti n.5'), findsOneWidget);
+      expect(_card('Spaghetti, cooked'), findsOneWidget);
+    });
+
+    testWidgets('a bundled basic food shows before any source answered', (
+      tester,
+    ) async {
+      await _register();
+      getIt.registerLazySingleton<BasicFoodCatalogue>(
+        () => BasicFoodCatalogue(bundle: _StringBundle(_basicFoodsJson)),
+      );
+      final gate = _repository.offGate = Completer<void>();
+
+      await search(tester, 'eggs');
+
+      expect(_card('Chicken egg, whole, raw'), findsOneWidget);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(_card('Chicken egg, whole, raw'), findsOneWidget);
+    });
+  });
+}
+
+Finder _card(String name) => find.textContaining(name, findRichText: true);
+
+MealEntity _bls(String name) => MealEntity(
+  code: '${name.hashCode}',
+  name: name,
+  url: null,
+  mealQuantity: null,
+  mealUnit: 'g',
+  servingQuantity: null,
+  servingUnit: 'g',
+  servingSize: null,
+  nutriments: MealNutrimentsEntity.empty(),
+  source: MealSourceEntity.fdc,
+  backendSource: 'bls',
+  detailed: true,
+);
+
+MealEntity _off(String name, {String? brand}) => MealEntity(
+  code: 'off-${name.hashCode}',
+  name: name,
+  brands: brand,
+  url: null,
+  mealQuantity: null,
+  mealUnit: 'g',
+  servingQuantity: null,
+  servingUnit: 'g',
+  servingSize: null,
+  nutriments: MealNutrimentsEntity.empty(),
+  source: MealSourceEntity.off,
+);
+
+const _basicFoodsJson = '''
+{"foods": [{
+  "bls": "E111100",
+  "names": {"de": "Hühnerei, gesamt, roh", "en": "Chicken egg, whole, raw"},
+  "terms": {"de": ["ei", "eier"], "en": ["egg", "eggs"]},
+  "unit": "g",
+  "portion": {"grams": 60, "labels": {"de": "1 Stück", "en": "1 piece"}},
+  "nutriments": {"kcal": 137, "proteins": 12.9, "fat": 9.3, "carbohydrates": 0.7}
+}]}
+''';
+
+class _StringBundle extends CachingAssetBundle {
+  final String content;
+
+  _StringBundle(this.content);
+
+  @override
+  Future<ByteData> load(String key) async =>
+      ByteData.sublistView(utf8.encode(content));
+
+  @override
+  Future<String> loadString(String key, {bool cache = true}) async => content;
 }

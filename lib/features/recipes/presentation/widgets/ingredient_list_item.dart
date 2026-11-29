@@ -10,11 +10,16 @@ class IngredientListItem extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onRemove;
 
+  /// The amount is a model's estimate from a photo that nobody has
+  /// confirmed yet. Shown until the ingredient is edited.
+  final bool estimated;
+
   const IngredientListItem({
     super.key,
     required this.ingredient,
     this.onEdit,
     this.onRemove,
+    this.estimated = false,
   });
 
   @override
@@ -71,6 +76,35 @@ class IngredientListItem extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.bodySmall?.copyWith(color: palette.textMuted),
                     ),
+                    if (estimated) ...[
+                      const SizedBox(height: Dimens.spacing4),
+                      Semantics(
+                        identifier: 'recipe-ingredient-estimated',
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Dimens.spacing8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .tertiaryContainer,
+                            borderRadius: Dimens.borderRadiusS,
+                          ),
+                          child: Text(
+                            S.of(context).recipeIngredientEstimatedLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.labelSmall?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onTertiaryContainer,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

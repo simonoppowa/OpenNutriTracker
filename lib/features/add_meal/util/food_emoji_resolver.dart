@@ -14,12 +14,121 @@
 /// should fall back to their existing iconography. Keeping the map small
 /// and curated avoids a long-tail with mismatched emoji ("seaweed" → 🌿
 /// looks wrong; we'd rather show no emoji than a misleading one).
-String? resolveFoodEmoji(String? name) {
+///
+/// [languageCode] `de` adds a German lookup for the names the bundled basic
+/// foods and the BLS records carry ("Hühnerei roh", "Weizen Mehl, Type
+/// 405"), see [_resolveGermanFoodEmoji]. Any other language uses the English
+/// head-noun map alone.
+String? resolveFoodEmoji(String? name, {String? languageCode}) {
   if (name == null || name.isEmpty) return null;
   final head = name.split(',').first.trim().toLowerCase();
   if (head.isEmpty) return null;
-  return _nounToEmoji[head];
+  final english = _nounToEmoji[head];
+  if (english != null || languageCode != 'de') return english;
+  return _resolveGermanFoodEmoji(head);
 }
+
+/// German food names are compounds whose **last** part names the food:
+/// Hühner**ei**, Weizen**mehl**, Voll**milch**, Kidney**bohne**. So each
+/// word before the first comma is matched by its ending against
+/// [_germanEndings], longest ending first ("knoblauch" before "lauch",
+/// "kürbiskern" ends in "kern", not "kürbis"), and the first word that
+/// matches decides. BLS names put the food first ("Hühnerei roh", "Rind
+/// Hackfleisch, roh"), which is why the first match wins.
+///
+/// German only, on purpose: matched by ending, an English name would
+/// misfire ("tamarind" ends in "rind", beef). The same rule as the English
+/// map holds — no emoji rather than a misleading one — so the list is
+/// curated, an ending that would catch the wrong food has its exception
+/// listed as a longer ending ("brei" before "ei"), and a food with no
+/// fitting emoji is listed under the empty one, which stops the search.
+String? _resolveGermanFoodEmoji(String head) {
+  for (final word in head.split(RegExp(r'[\s/\-()]+'))) {
+    if (word.length < 2) continue;
+    for (final (ending, emoji) in _germanEndingsLongestFirst) {
+      if (word.endsWith(ending)) return emoji.isEmpty ? null : emoji;
+    }
+  }
+  return null;
+}
+
+const Map<String, List<String>> _germanEndings = {
+  // A food the list has no fitting emoji for, matched first so a later word
+  // cannot give it a wrong one: "Hefe Flocken" is not a bowl of cereal.
+  '': ['hefe', 'essig', 'tofu'],
+  '🥚': ['ei', 'eier', 'eigelb', 'eiklar'],
+  '🥣': ['brei', 'flocken', 'müsli'],
+  '🌾': ['mehl', 'weizen', 'hafer', 'roggen', 'dinkel', 'couscous', 'bulgur', 'quinoa', 'grieß'],
+  '🍚': ['reis'],
+  '🍝': ['teigwaren', 'nudel', 'nudeln', 'spaghetti'],
+  '🍞': ['brot', 'toast'],
+  '🥖': ['brötchen', 'baguette'],
+  '🥛': ['milch', 'sahne', 'rahm', 'drink'],
+  '🍦': ['joghurt', 'quark', 'skyr'],
+  '🧀': ['käse', 'gouda', 'emmentaler', 'mozzarella', 'parmesan', 'feta', 'camembert', 'halloumi'],
+  '🧈': ['butter', 'margarine'],
+  '🫒': ['öl', 'olive', 'oliven'],
+  '🍅': ['tomate', 'tomaten'],
+  '🥒': ['gurke', 'zucchini'],
+  '🫑': ['paprika', 'gemüsepaprika'],
+  '🧅': ['zwiebel', 'lauch', 'porree'],
+  '🧄': ['knoblauch'],
+  '🥕': ['karotte', 'möhre', 'möhren'],
+  '🥦': ['broccoli', 'brokkoli', 'blumenkohl'],
+  '🥬': ['salat', 'kohl', 'kohlrabi', 'sellerie'],
+  '🍃': ['spinat', 'rucola'],
+  '🍆': ['aubergine'],
+  '🎃': ['kürbis'],
+  '🎍': ['spargel'],
+  '🫘': ['bohne', 'bohnen', 'linse', 'linsen', 'kichererbse'],
+  '🟢': ['erbse', 'erbsen'],
+  '🌽': ['mais'],
+  '🍄': ['champignon', 'pilz', 'pilze'],
+  '🥑': ['avocado'],
+  '🥔': ['kartoffel', 'kartoffeln'],
+  '🍠': ['süßkartoffel', 'batate'],
+  '🍎': ['apfel', 'äpfel'],
+  '🍌': ['banane', 'bananen'],
+  '🍊': ['orange', 'mandarine', 'grapefruit'],
+  '🍋': ['zitrone', 'limette'],
+  '🍐': ['birne'],
+  '🍓': ['erdbeere', 'himbeere'],
+  '🫐': ['heidelbeere', 'blaubeere', 'brombeere'],
+  '🍇': ['traube', 'rosine'],
+  '🍒': ['kirsche'],
+  '🍑': ['pfirsich', 'nektarine', 'aprikose'],
+  '🍍': ['ananas'],
+  '🥭': ['mango'],
+  '🥝': ['kiwi'],
+  '🍈': ['melone'],
+  '🍉': ['wassermelone'],
+  '🥥': ['kokosnuss'],
+  '🥜': ['nuss', 'mandel', 'erdnuss'],
+  '🌰': ['kern', 'samen', 'sesam'],
+  '🍗': ['hähnchen', 'huhn'],
+  '🦃': ['pute', 'puten', 'putenbrust'],
+  '🥩': ['rind', 'hackfleisch'],
+  '🥓': ['schwein', 'speck'],
+  '🍖': ['schinken'],
+  '🌭': ['wurst', 'würstchen', 'salami'],
+  '🐟': ['fisch', 'lachs', 'dorsch', 'kabeljau', 'hering', 'seelachs', 'pollack'],
+  '🦐': ['garnele', 'krabbe'],
+  '💧': ['wasser'],
+  '☕': ['kaffee'],
+  '🍵': ['tee'],
+  '🧃': ['saft'],
+  '🍬': ['zucker'],
+  '🍯': ['honig'],
+  '🍫': ['schokolade', 'kakaopulver'],
+  '🧂': ['salz'],
+  '🥫': ['ketchup', 'senf', 'mayonnaise', 'tomatenmark'],
+  '🌿': ['ingwer', 'basilikum', 'petersilie'],
+};
+
+final List<(String, String)> _germanEndingsLongestFirst = [
+  for (final entry in _germanEndings.entries)
+    for (final ending in entry.value) (ending, entry.key),
+]..sort((a, b) => b.$1.length.compareTo(a.$1.length));
 
 /// Source of truth: each emoji owns the head nouns it should match.
 /// Grouping by emoji makes duplicates obvious at a glance and keeps the

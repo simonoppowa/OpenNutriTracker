@@ -271,6 +271,22 @@ void main() {
       expect(product.brands, 'Gerber, Yogurt Melts');
     });
 
+    test('taxonomy prefixes in a Search-a-licious list are stripped', () {
+      final product = OFFProductDTO.fromJson({
+        'code': '4056489232919',
+        'brands': ['xx:Belbake', 'xx:Lidl', 'en:rewe'],
+      });
+      expect(product.brands, 'Belbake, Lidl, rewe');
+    });
+
+    test('a colon later in a brand name is kept', () {
+      final product = OFFProductDTO.fromJson({
+        'code': '1',
+        'brands': ['xx:Brand: Special Edition'],
+      });
+      expect(product.brands, 'Brand: Special Edition');
+    });
+
     test('v2 returns brands as a comma-separated string; kept as-is', () {
       final product = OFFProductDTO.fromJson({
         'code': '1',

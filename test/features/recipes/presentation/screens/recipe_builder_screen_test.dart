@@ -270,4 +270,158 @@ void main() {
     expect(find.text(l10nEn.discardChangesTitle), findsNothing);
     expect(find.byType(RecipeBuilderScreen), findsNothing);
   });
+
+  testWidgets('opened by Cook: Save reads Save & log, asks for the cooked '
+      'weight, and hands the saved recipe back', (tester) async {
+    tester.view.physicalSize = const Size(1080, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Object? popped;
+    await tester.pumpWidget(
+      ChangeNotifierProvider<EnergyUnitProvider>(
+        create: (_) => EnergyUnitProvider(),
+        child: MaterialApp(
+          localizationsDelegates: const [S.delegate],
+          supportedLocales: S.supportedLocales,
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                popped = await Navigator.of(context).push(
+                  MaterialPageRoute<Object>(
+                    settings: RouteSettings(
+                      arguments: RecipeBuilderArguments(
+                        existing: _soup(totalWeightG: 720),
+                        saveAndLog: true,
+                      ),
+                    ),
+                    builder: (_) => const RecipeBuilderScreen(),
+                  ),
+                );
+              },
+              child: const Text('cook'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('cook'));
+    await tester.pumpAndSettle();
+
+    expect(find.bySemanticsIdentifier('recipe-builder-save'), findsNothing);
+    expect(find.text(l10nEn.recipeTotalWeightCookedHint), findsOneWidget);
+
+    await tester.tap(find.bySemanticsIdentifier('recipe-builder-save-and-log'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RecipeBuilderScreen), findsNothing);
+    expect(popped, isA<RecipeEntity>());
+    expect((popped! as RecipeEntity).name, 'Soup');
+    expect((popped! as RecipeEntity).totalWeightG, 720);
+  });
+
+  testWidgets('opened anywhere else, it keeps Save and no weighing hint', (
+    tester,
+  ) async {
+    await pumpBuilder(tester, _soup(totalWeightG: 720));
+
+    expect(find.bySemanticsIdentifier('recipe-builder-save'), findsOneWidget);
+    expect(
+      find.bySemanticsIdentifier('recipe-builder-save-and-log'),
+      findsNothing,
+    );
+    expect(find.text(l10nEn.recipeTotalWeightCookedHint), findsNothing);
+  });
+
+  group('prefilled from a photo', () {
+    MealEntity food(String name, double kcal) => MealEntity(
+      code: name,
+      name: name,
+      url: null,
+      mealQuantity: null,
+      mealUnit: 'g',
+      servingQuantity: null,
+      servingUnit: null,
+      servingSize: null,
+      nutriments: MealNutrimentsEntity(
+        energyKcal100: kcal,
+        carbohydrates100: 1,
+        fat100: 10,
+        proteins100: 12,
+        sugars100: null,
+        saturatedFat100: null,
+        fiber100: null,
+      ),
+      source: MealSourceEntity.fdc,
+    );
+
+    Future<void> pumpPrefilled(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ChangeNotifierProvider<EnergyUnitProvider>(
+          create: (_) => EnergyUnitProvider(),
+          child: MaterialApp(
+            localizationsDelegates: const [S.delegate],
+            supportedLocales: S.supportedLocales,
+            onGenerateRoute: (_) => MaterialPageRoute(
+              settings: RouteSettings(
+                arguments: RecipeBuilderArguments(
+                  saveAndLog: true,
+                  prefillName: 'Rührei',
+                  prefillIngredients: [
+                    RecipePrefillIngredient(meal: food('Ei', 140), grams: 120),
+                    RecipePrefillIngredient(
+                      meal: food('Butter', 740),
+                      grams: 10,
+                    ),
+                  ],
+                  prefillUnmatched: const ['Schnittlauch'],
+                ),
+              ),
+              builder: (_) => const RecipeBuilderScreen(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Finder estimatedChips() =>
+        find.bySemanticsIdentifier('recipe-ingredient-estimated');
+
+    testWidgets('starts with the name, the ingredients marked as estimated, '
+        'and what was not found', (tester) async {
+      await pumpPrefilled(tester);
+
+      expect(find.widgetWithText(TextField, 'Rührei'), findsOneWidget);
+      expect(find.text('Ei'), findsOneWidget);
+      expect(find.text('Butter'), findsOneWidget);
+      expect(estimatedChips(), findsNWidgets(2));
+      expect(
+        find.textContaining(l10nEn.recipePhotoUnmatchedHint('Schnittlauch')),
+        findsOneWidget,
+      );
+      // 120 g of egg and 10 g of butter: the weight is the ingredient sum.
+      expect(find.widgetWithText(TextField, '130'), findsOneWidget);
+    });
+
+    testWidgets('editing an ingredient takes its estimated mark away', (
+      tester,
+    ) async {
+      await pumpPrefilled(tester);
+
+      await tester.tap(find.text('Ei'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, l10nEn.recipeIngredientAmountLabel),
+        '110',
+      );
+      await tester.tap(find.text(l10nEn.addLabel));
+      await tester.pumpAndSettle();
+
+      expect(estimatedChips(), findsOneWidget);
+      expect(find.text('110 g · 154 kcal'), findsOneWidget);
+    });
+  });
 }

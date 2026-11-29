@@ -62,6 +62,10 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   String _initialUnit = "";
   String _initialQuantity = "";
 
+  /// See [MealDetailScreenArguments.estimatedGrams]. Kept for the re-pick
+  /// after hydration, so the full record does not reset it to 100 g.
+  double? _estimatedGrams;
+
   // Set on the first didChangeDependencies pass, which is the only one that
   // reads the route arguments and requests hydration (see there).
   bool _argumentsRead = false;
@@ -148,6 +152,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       intakeTypeEntity = args.intakeTypeEntity;
       _usesImperialUnits = args.usesImperialUnits;
       _logTray = args.logTray;
+      _estimatedGrams = args.usesImperialUnits ? null : args.estimatedGrams;
       _argumentsRead = true;
 
       // Thin OFF search results get hydrated to the full product record
@@ -178,6 +183,25 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
 
     _applyingInitialSelection = true;
     try {
+      final estimate = _estimatedGrams;
+      if (estimate != null && _initialUnit == "" && _initialQuantity == "") {
+        // The same three units the default below picks between, so the
+        // dropdown always holds the one chosen here.
+        _initialUnit = meal.isLiquid
+            ? UnitDropdownItem.ml.toString()
+            : meal.isSolid
+            ? UnitDropdownItem.g.toString()
+            : UnitDropdownItem.gml.toString();
+        _initialQuantity = estimate.round().toString();
+        quantityTextController.text = _initialQuantity;
+        _mealDetailBloc.add(
+          UpdateKcalEvent(
+            meal: meal,
+            totalQuantity: _initialQuantity,
+            selectedUnit: _initialUnit,
+          ),
+        );
+      }
       if (_initialUnit == "") {
         // `scalableServingQuantity`, not `hasServingValues` (#629): the latter
         // is true for a record whose serving is unparseable text, and nothing
@@ -392,6 +416,31 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
         ),
         SliverList(
           delegate: SliverChildListDelegate([
+            // The amount below came from a photo, not from the user; said
+            // here rather than in a snackbar, which would sit over Add.
+            if (_estimatedGrams != null)
+              Semantics(
+                identifier: 'meal-detail-estimated-hint',
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.photo_camera_outlined,
+                        size: 20,
+                        color: Theme.of(context).colorScheme.tertiary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          S.of(context).photoAmountEstimatedLabel,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             const SizedBox(height: 16),
             Center(
               child: ClipRRect(
@@ -558,12 +607,18 @@ class MealDetailScreenArguments {
   /// to it and returns there instead of logging.
   final LogTray? logTray;
 
+  /// A model's estimate of the amount, from a photo. Starts the sheet at it
+  /// in grams (ml for a drink) instead of the usual default, for the user to
+  /// check. Metric only: an imperial user starts at the usual default.
+  final double? estimatedGrams;
+
   MealDetailScreenArguments(
     this.mealEntity,
     this.intakeTypeEntity,
     this.day,
     this.usesImperialUnits, {
     this.logTray,
+    this.estimatedGrams,
   });
 }
 

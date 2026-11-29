@@ -126,7 +126,7 @@ void main() {
   Future<void> openFavourites(WidgetTester tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l10nEn.favouritesLabel));
+    await tester.tap(find.bySemanticsIdentifier('add-meal-tab-favourites'));
     await tester.pumpAndSettle();
   }
 
@@ -174,9 +174,8 @@ void main() {
     expect(find.text(l10nEn.favouritesEmptyTitle), findsOneWidget);
   });
 
-  testWidgets('typing filters the list and stays on Favourites', (
-    tester,
-  ) async {
+  testWidgets('typing searches every source; clearing the field goes back '
+      'to Favourites, not to Recently', (tester) async {
     favourites
       ..add(_meal('lunch', 'Packed lunch'))
       ..add(_meal('oats', 'Overnight oats'));
@@ -184,24 +183,12 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'oats');
     await tester.pumpAndSettle();
+    expect(_withIdentifier('add-meal-favourites-list'), findsNothing);
 
-    expect(
-      find.textContaining('Overnight oats', findRichText: true),
-      findsOneWidget,
-    );
-    expect(
-      find.textContaining('Packed lunch', findRichText: true),
-      findsNothing,
-    );
-    final chip = tester.widget<ChoiceChip>(
-      find.widgetWithText(ChoiceChip, l10nEn.favouritesLabel),
-    );
-    expect(chip.selected, isTrue);
-
-    // Clearing the field goes back to the whole list, not to Recently.
     await tester.enterText(find.byType(TextField), '');
     await tester.pumpAndSettle();
 
+    expect(_withIdentifier('add-meal-favourites-list'), findsOneWidget);
     expect(
       find.textContaining('Packed lunch', findRichText: true),
       findsOneWidget,
@@ -353,6 +340,5 @@ void main() {
 
 final _cardStar = find.byType(FavouriteToggleButton);
 
-Finder _withIdentifier(String identifier) => find.byWidgetPredicate(
-  (w) => w is Semantics && w.properties.identifier == identifier,
-);
+Finder _withIdentifier(String identifier) =>
+    find.bySemanticsIdentifier(identifier);

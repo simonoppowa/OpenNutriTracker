@@ -10,7 +10,9 @@ import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_text
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_portion_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/photo_dish.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/resolve_parsed_meals_usecase.dart';
+import 'package:opennutritracker/features/add_meal/domain/usecase/resolve_photo_dish_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/search_products_usecase.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/bulk_add_bloc.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
@@ -870,6 +872,94 @@ void main() {
 
     expect(state.rows, isEmpty);
     expect(state.parseErrors, hasLength(1));
+  });
+
+  group('reading a photo as a dish', () {
+    Future<BulkAddState> readDish(
+      MealPhotoReadResult reading, {
+      bool withResolver = true,
+      Map<String, List<MealEntity>> results = const {},
+    }) async {
+      final bloc = BulkAddBloc(
+        ResolveParsedMealsUseCase(_FakeSearch(results)),
+        parserOnlyReader(),
+        _StubPhotoReader(reading),
+        resolvePhotoDishUseCase: withResolver
+            ? ResolvePhotoDishUseCase(
+                ResolveParsedMealsUseCase(_FakeSearch(results)),
+                (query, languageCode) async =>
+                    query == 'Ei' ? [meal('Hühnerei, gesamt, roh')] : [],
+              )
+            : null,
+      );
+      bloc.add(ReadMealDishPhotoEvent(photo: _photo, usesImperialUnits: false));
+      return bloc.stream.firstWhere((s) => s is! BulkAddLoadingState);
+    }
+
+    test('hands back the dish matched to foods, basic foods first', () async {
+      final state = await readDish(
+        const MealDishPhotoRead(
+          PhotoDish(
+            name: 'Rührei mit Speck',
+            kind: PhotoDishKind.dish,
+            ingredients: [
+              PhotoDishIngredient(query: 'Ei', grams: 120),
+              PhotoDishIngredient(query: 'Speck', grams: 30),
+              PhotoDishIngredient(query: 'Schnittlauch', grams: 2),
+            ],
+          ),
+        ),
+        results: {
+          // The fixture's foods carry no nutriments, and a food without
+          // energy is never taken as an ingredient.
+          'Speck': [meal('Speck ohne Werte'), _withEnergy('Speck')],
+        },
+      );
+
+      expect(state, isA<BulkAddDishReadyState>());
+      final draft = (state as BulkAddDishReadyState).draft;
+      expect(draft.name, 'Rührei mit Speck');
+      expect(draft.matched.map((m) => m.meal!.name), [
+        'Hühnerei, gesamt, roh',
+        'Speck',
+      ]);
+      expect(draft.unmatched, ['Schnittlauch']);
+    });
+
+    test('a photo without food lands on the usual nothing-to-log answer', () async {
+      final state = await readDish(
+        const MealDishPhotoRead(
+          PhotoDish(name: null, kind: PhotoDishKind.dish, ingredients: []),
+        ),
+      );
+
+      expect(state, isA<BulkAddLoadedState>());
+      expect((state as BulkAddLoadedState).rows, isEmpty);
+    });
+
+    test('fails the way a food-list photo does', () async {
+      final state = await readDish(
+        const MealPhotoFailed(MealPhotoFailure.auth),
+      );
+
+      expect(state, isA<BulkAddPhotoErrorState>());
+      expect((state as BulkAddPhotoErrorState).error, BulkAddPhotoError.auth);
+    });
+
+    test('without a dish resolver it reports the feature unavailable', () async {
+      final state = await readDish(
+        const MealDishPhotoRead(
+          PhotoDish(name: null, kind: PhotoDishKind.single, ingredients: []),
+        ),
+        withResolver: false,
+      );
+
+      expect(state, isA<BulkAddPhotoErrorState>());
+      expect(
+        (state as BulkAddPhotoErrorState).error,
+        BulkAddPhotoError.unavailable,
+      );
+    });
   });
 
   group('reading a photo', () {
@@ -1743,6 +1833,12 @@ class _StubPhotoReader implements ReadMealPhotoUseCase {
   }) async => reading;
 
   @override
+  Future<MealPhotoReadResult> readDish(
+    MealPhoto photo, {
+    String? localeCode,
+  }) async => reading;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -1791,3 +1887,24 @@ class _EmptyStorage implements FlutterSecureStorage {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+MealEntity _withEnergy(String name) => MealEntity(
+  code: name,
+  name: name,
+  url: null,
+  mealQuantity: null,
+  mealUnit: 'g',
+  servingQuantity: null,
+  servingUnit: null,
+  servingSize: null,
+  source: MealSourceEntity.fdc,
+  nutriments: const MealNutrimentsEntity(
+    energyKcal100: 540,
+    carbohydrates100: 1,
+    fat100: 50,
+    proteins100: 20,
+    sugars100: null,
+    saturatedFat100: null,
+    fiber100: null,
+  ),
+);

@@ -164,6 +164,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
             : quickServingOptionsFor(
                 widget.product,
                 S.of(context).gramUnit,
+                wholeRecipeLabel: S.of(context).quickServingWholeRecipeLabel,
               );
         return Container(
           decoration: BoxDecoration(

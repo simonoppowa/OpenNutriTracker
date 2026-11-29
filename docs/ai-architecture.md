@@ -16,6 +16,7 @@ pays no provider.
 1. [The one rule that shapes everything](#the-one-rule-that-shapes-everything)
 2. [A typed meal, end to end](#a-typed-meal-end-to-end)
 3. [A photo, end to end](#a-photo-end-to-end)
+   - [A photo read as a dish](#a-photo-read-as-a-dish)
 4. [Where a request goes](#where-a-request-goes)
 5. [Choosing a provider](#choosing-a-provider)
 6. [A server you run: the probe](#a-server-you-run-the-probe)
@@ -257,6 +258,38 @@ logged as 200 servings. The row falls back to the amount an unquantified item ge
 it. The rule sits in the shared photo interpreter rather than in a client, so a provider added
 later inherits it.
 
+### A photo read as a dish
+
+The add screen's camera reads a photo differently from the review screen's own camera button.
+Instead of listing foods to log one by one, it asks what was cooked: the dish's name, whether it is
+one food on its own (`single`) or several (`dish`), and each ingredient as a generic basic food
+with **an estimated weight in grams**. Capture, encoding, the disclosure, the cache cleanup and
+every failure message are the same as above; the photo travels through the same review screen,
+which hands the result back instead of showing rows.
+
+**This is the one path where a model may say a number of grams, and the exception is bounded.**
+The counts-only rule exists because an estimate logged as if it were a measurement is worse than
+no answer. Here the estimate is never logged as one:
+
+- A dish opens as a **new recipe in the recipe builder**, every ingredient's amount marked
+  *Estimated* until the user edits it, with a note above the list saying the amounts came from
+  the photo and naming any ingredient nothing matched. The user saves it ("Save & log"), then
+  picks how much of it they ate in meal detail, which offers the whole dish as a preset.
+- A single food opens in **meal detail at the estimated amount**, with a line above it saying the
+  amount came from the photo. Imperial users start at the usual default instead.
+- Nothing reaches the diary until the user presses Add in meal detail.
+
+**Still no nutrition from the model.** The dish tool's schema carries `dishName`, `kind`, and per
+item `query` and `grams`, nothing else, and [`photoDishFromJson`](../lib/features/add_meal/domain/photo_dish.dart)
+enforces it in Dart: unknown fields are ignored, an ingredient's grams outside 1–2000 are dropped
+(the food stays, the user enters the amount), estimates adding up to more than 3000 g are all
+dropped, at most 25 ingredients are kept, and a reply whose every item was unusable raises rather
+than reading as "no food". Each ingredient is matched to a food with the bundled basic foods
+first, then the usual resolver; a food without an energy value is never taken.
+
+All three clients send the dish tool through the same seam (`MealItemsApi.requestToolInput`), so
+every provider, guard and pin above applies unchanged; only the tool and the prompt differ.
+
 ## Where a request goes
 
 ```mermaid
@@ -482,6 +515,8 @@ Independent checks, not a sequence. Each one is pinned by a test that fails if i
 |---|---|---|---|
 | Schema with no nutrition fields | a model supplying a calorie count | [`meal_items_api.dart`](../lib/features/add_meal/domain/meal_items_api.dart) | [`openrouter_meal_items_api_test.dart`](../test/unit_test/openrouter_meal_items_api_test.dart) — *the schema exposes only query, quantity, unit and portion* |
 | Dart-side re-validation | a reply that ignored the schema | [`meal_text_parser.dart`](../lib/features/add_meal/util/meal_text_parser.dart) | [`meal_text_parser_test.dart`](../test/unit_test/meal_text_parser_test.dart) |
+| Dish photo: no nutrition, bounded estimates | a calorie field, or an implausible weight, from the dish tool | [`photo_dish.dart`](../lib/features/add_meal/domain/photo_dish.dart) | [`photo_dish_test.dart`](../test/unit_test/photo_dish_test.dart) — *nutrition the model added goes nowhere*; *a weight out of bounds keeps the food and loses the number*; *the schema carries no nutrition field* |
+| Dish photo estimates shown as estimates | a model's grams logged unseen | [`recipe_builder_screen.dart`](../lib/features/recipes/presentation/screens/recipe_builder_screen.dart), [`meal_detail_screen.dart`](../lib/features/meal_detail/meal_detail_screen.dart) | [`recipe_builder_screen_test.dart`](../test/features/recipes/presentation/screens/recipe_builder_screen_test.dart) — *editing an ingredient takes its estimated mark away*; [`default_to_raw_food_units_screen_test.dart`](../test/features/meal_detail/default_to_raw_food_units_screen_test.dart) — *wins over the serving, and says it is an estimate* |
 | Counts only from a photo | an amount nobody stated arriving as if somebody had | [`model_meal_photo_interpreter.dart`](../lib/features/add_meal/data/model_meal_photo_interpreter.dart) | [`model_meal_photo_interpreter_test.dart`](../test/unit_test/model_meal_photo_interpreter_test.dart) — *a measured amount loses both its unit and its number*; *a fractional amount is not a count, so it goes too* |
 | Payload never logged by a client | the meal you typed, or a photo, reaching a log or an error string from a failed send | all three clients | contract test — *a failing send puts the payload in neither the error nor the log*; *a photo never reaches the error or the log either* |
 | Response body withheld on rejection | a provider's error text carrying your content back into a log | all three clients | contract test — *a rejected request does not carry the response body* |
@@ -535,9 +570,12 @@ address**. An IPv4-only check would never have seen where the connection actuall
 
 | File | Responsibility |
 |---|---|
-| [`meal_items_api.dart`](../lib/features/add_meal/domain/meal_items_api.dart) | The schema, the tool contract, and reading `items` back |
+| [`meal_items_api.dart`](../lib/features/add_meal/domain/meal_items_api.dart) | The schema, the tool contract (`requestItems`, and `requestToolInput` for any other tool), and reading `items` back |
 | [`meal_text_interpreter.dart`](../lib/features/add_meal/domain/meal_text_interpreter.dart) | What "read this text" means, independent of provider |
 | [`meal_photo_interpreter.dart`](../lib/features/add_meal/domain/meal_photo_interpreter.dart) | The same for a photograph |
+| [`photo_dish.dart`](../lib/features/add_meal/domain/photo_dish.dart) | A photo read as a dish: the dish tool, its schema, and its checks |
+| [`model_meal_dish_photo_interpreter.dart`](../lib/features/add_meal/data/model_meal_dish_photo_interpreter.dart) | Prompt for reading a photo as a dish |
+| [`resolve_photo_dish_usecase.dart`](../lib/features/add_meal/domain/usecase/resolve_photo_dish_usecase.dart) | Matching a dish's ingredients to foods, basic foods first |
 | [`meal_interpreter_exception.dart`](../lib/features/add_meal/domain/meal_interpreter_exception.dart) | The failure kinds every client classifies into |
 | [`anthropic_meal_items_api.dart`](../lib/features/add_meal/data/anthropic_meal_items_api.dart) | Anthropic Messages wire format |
 | [`openai_meal_items_api.dart`](../lib/features/add_meal/data/openai_meal_items_api.dart) | OpenAI Responses wire format |

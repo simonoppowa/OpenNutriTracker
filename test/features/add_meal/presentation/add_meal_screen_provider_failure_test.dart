@@ -368,7 +368,7 @@ void main() {
         'both providers down on a landscape phone: the error scrolls instead '
         'of overflowing, and Retry stays reachable', (tester) async {
       // 800 x 360 logical: a phone on its side, where the space left under
-      // the search field, chips and header is shorter than the error.
+      // the search field and header is shorter than the error.
       tester.view.physicalSize = const Size(2400, 1080);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
@@ -388,11 +388,18 @@ void main() {
       expect(tester.takeException(), isNull,
           reason: 'the error must not overflow the results area');
       final retry = find.bySemanticsIdentifier('search-all-retry');
+      // The page's own scroll view: the search field has a horizontal one.
       await tester.scrollUntilVisible(
         retry,
         50,
-        scrollable: find.byType(Scrollable).last,
+        scrollable: find
+            .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
+      await tester.pumpAndSettle();
       _repository
         ..offThrows = false
         ..fdcThrows = false

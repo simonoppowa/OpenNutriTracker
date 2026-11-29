@@ -151,3 +151,15 @@ class BulkAddLoadedState extends BulkAddState {
     modelFailure,
   ];
 }
+
+/// A photo read as a dish and matched to foods. The screen hands it back to
+/// whoever opened it, which turns it into a recipe to review or a food to
+/// log.
+class BulkAddDishReadyState extends BulkAddState {
+  final PhotoDishDraft draft;
+
+  const BulkAddDishReadyState(this.draft);
+
+  @override
+  List<Object?> get props => [draft];
+}

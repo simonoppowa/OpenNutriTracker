@@ -1,5 +1,6 @@
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:get_it/get_it.dart';
+import 'package:opennutritracker/features/add_meal/data/basic_foods/basic_food_catalogue.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/favourite_meal_data_source.dart';
@@ -81,6 +82,7 @@ import 'package:opennutritracker/core/utils/env.dart';
 import 'package:http/http.dart' as http;
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/features/add_meal/data/meal_items_api_factory.dart';
+import 'package:opennutritracker/features/add_meal/data/model_meal_dish_photo_interpreter.dart';
 import 'package:opennutritracker/features/add_meal/data/model_meal_photo_interpreter.dart';
 import 'package:opennutritracker/features/add_meal/data/model_meal_text_interpreter.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/probe_ai_endpoint_usecase.dart';
@@ -102,6 +104,7 @@ import 'package:opennutritracker/features/add_meal/data/data_sources/off_data_so
 import 'package:opennutritracker/features/add_meal/data/data_sources/sp_food_data_source.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/resolve_parsed_meals_usecase.dart';
+import 'package:opennutritracker/features/add_meal/domain/usecase/resolve_photo_dish_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/search_products_usecase.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/add_meal_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/bulk_add_bloc.dart';
@@ -170,6 +173,7 @@ Future<void> initLocator() async {
   // so building one each time the user taps Search would accumulate
   // sockets for the life of the process.
   locator.registerLazySingleton<http.Client>(() => http.Client());
+  locator.registerLazySingleton<BasicFoodCatalogue>(() => BasicFoodCatalogue());
   locator.registerLazySingleton<ReadMealTextUseCase>(
     () => ReadMealTextUseCase(
       locator<AiCredentialStorage>(),
@@ -182,6 +186,8 @@ Future<void> initLocator() async {
       locator<AiCredentialStorage>(),
       (selection) =>
           ModelMealPhotoInterpreter(mealItemsApiFor(locator(), selection)),
+      dishInterpreterFactory: (selection) =>
+          ModelMealDishPhotoInterpreter(mealItemsApiFor(locator(), selection)),
     ),
   );
   // A singleton because it is the thing that outlives the settings dialog:
@@ -381,7 +387,12 @@ Future<void> initLocator() async {
   );
   locator.registerFactory<AddMealBloc>(() => AddMealBloc(locator()));
   locator.registerFactory<BulkAddBloc>(
-    () => BulkAddBloc(locator(), locator(), locator()),
+    () => BulkAddBloc(
+      locator(),
+      locator(),
+      locator(),
+      resolvePhotoDishUseCase: locator(),
+    ),
   );
   locator.registerFactory<ProductsBloc>(
     () => ProductsBloc(locator(), locator()),
@@ -469,6 +480,15 @@ Future<void> initLocator() async {
   // between one bulk-add session and the next.
   locator.registerFactory<ResolveParsedMealsUseCase>(
     () => ResolveParsedMealsUseCase(locator()),
+  );
+  // The add screen's camera: a photo read as a dish, matched to foods with
+  // the bundled basic foods first.
+  locator.registerFactory<ResolvePhotoDishUseCase>(
+    () => ResolvePhotoDishUseCase(locator(), (query, languageCode) async {
+      final catalogue = locator<BasicFoodCatalogue>();
+      await catalogue.load();
+      return catalogue.search(query, languageCode: languageCode ?? 'en');
+    }),
   );
   locator.registerLazySingleton<SearchProductByBarcodeUseCase>(
     () => SearchProductByBarcodeUseCase(
