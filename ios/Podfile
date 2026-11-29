@@ -40,5 +40,13 @@ end
 post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
+    # Several plugins still declare iOS 11–13, which Xcode 27 refuses to
+    # build ("supported deployment target versions is 15.0 to …"). The app
+    # itself needs 15.5 (platform above), so no pod can run lower anyway.
+    target.build_configurations.each do |config|
+      if config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f < 15.5
+        config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.5'
+      end
+    end
   end
 end
