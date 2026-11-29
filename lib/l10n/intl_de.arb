@@ -7,6 +7,7 @@
   "addMealDescribeLabel": "Beschreiben",
   "addMealSnapMealLabel": "Mahlzeit fotografieren",
   "addMealTileDetailsHint": "Details anzeigen",
+  "addToListLabel": "Zur Liste hinzufügen",
   "additionalInfoLabelCompendium2011": "Informationen bereitgestellt von\n'2024 Compendium\n of Physical Activities'",
   "additionalInfoLabelCustom": "Benutzerdefinierte Mahlzeit",
   "additionalInfoLabelFDC": "Weitere Informationen unter\nFoodData Central",
@@ -16,6 +17,9 @@
   "favouritesLabel": "Favoriten",
   "foodSourcesAlwaysEnabledLabel": "Immer aktiviert",
   "foodSourcesHelpText": "Suchergebnisse stammen aus diesen Lebensmitteldatenbanken. Open Food Facts liefert die Produkt- und Barcode-Suche und ist immer aktiviert.",
+  "logTrayAddedLabel": "Zur Liste hinzugefügt",
+  "logTrayLogFailedLabel": "Die Einträge konnten nicht gespeichert werden. Bitte erneut versuchen.",
+  "logTrayRemoveLabel": "Von der Liste entfernen",
   "machineTranslatedNameHint": "Name automatisch übersetzt",
   "measureUnitBar": "{count, plural, one{Riegel} other{Riegel}}",
   "@measureUnitBar": {
@@ -113,6 +117,9 @@
       }
     }
   },
+  "quickServingWholeRecipeLabel": "Ganzes Gericht",
+  "recipeSaveAndLogLabel": "Speichern & eintragen",
+  "recipeTotalWeightCookedHint": "Wiege das fertige Gericht und trage das Gewicht hier ein. Beim Kochen verdampft Wasser oder wird aufgenommen, und die Werte pro 100 g richten sich nach diesem Gewicht.",
   "settingsFoodSourcesLabel": "Lebensmitteldatenbanken",
   "settingsFoodSourcesSubtitle": "Wähle, woher die Suchergebnisse stammen",
   "onboardingOtherOptionsLabel": "Weitere Optionen",

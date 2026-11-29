@@ -147,4 +147,58 @@ void main() {
       ]);
     });
   });
+
+  group('a recipe', () {
+    MealEntity recipe({String? mealQuantity = '640.0'}) => MealEntity(
+      code: 'pancakes',
+      name: 'Pancakes',
+      url: null,
+      mealQuantity: mealQuantity,
+      mealUnit: 'g',
+      servingQuantity: null,
+      servingUnit: null,
+      servingSize: null,
+      nutriments: _nutriments,
+      source: MealSourceEntity.recipe,
+    );
+
+    test('gets the whole dish at its total weight', () {
+      final options = quickServingOptionsFor(
+        recipe(),
+        'g',
+        wholeRecipeLabel: 'Whole dish',
+      );
+
+      final whole = options.singleWhere((o) => o.id == 'whole-recipe');
+      expect(whole.quantity, 640);
+      expect(whole.unit, 'g');
+      expect(whole.label, 'Whole dish');
+    });
+
+    test('without a label, or without a weight, gets none', () {
+      expect(
+        quickServingOptionsFor(recipe(), 'g').map((o) => o.id),
+        isNot(contains('whole-recipe')),
+      );
+      expect(
+        quickServingOptionsFor(
+          recipe(mealQuantity: null),
+          'g',
+          wholeRecipeLabel: 'Whole dish',
+        ).map((o) => o.id),
+        isNot(contains('whole-recipe')),
+      );
+    });
+
+    test('a product does not get it', () {
+      expect(
+        quickServingOptionsFor(
+          _meal(mealUnit: 'g'),
+          'g',
+          wholeRecipeLabel: 'Whole dish',
+        ).map((o) => o.id),
+        isNot(contains('whole-recipe')),
+      );
+    });
+  });
 }

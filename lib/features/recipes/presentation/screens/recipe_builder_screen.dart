@@ -23,7 +23,13 @@ import 'package:opennutritracker/generated/l10n.dart';
 
 class RecipeBuilderArguments {
   final RecipeEntity? existing;
-  const RecipeBuilderArguments({this.existing});
+
+  /// Opened by the add screen's Cook: Save reads "Save & log", the weight
+  /// field asks for the cooked weight, and the saved recipe is popped back
+  /// to be logged. Every save pops the recipe; only this caller uses it.
+  final bool saveAndLog;
+
+  const RecipeBuilderArguments({this.existing, this.saveAndLog = false});
 }
 
 class RecipeBuilderScreen extends StatefulWidget {
@@ -42,6 +48,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
   late TextEditingController _tagsController;
 
   bool _initialized = false;
+  bool _saveAndLog = false;
 
   @override
   void initState() {
@@ -61,6 +68,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
       _initialized = true;
       final args = ModalRoute.of(context)?.settings.arguments
           as RecipeBuilderArguments?;
+      _saveAndLog = args?.saveAndLog ?? false;
       _bloc.add(InitializeBuilderEvent(existing: args?.existing));
       if (args?.existing != null) {
         final r = args!.existing!;
@@ -99,7 +107,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
       bloc: _bloc,
       listener: (context, state) {
         if (state.didSave) {
-          Navigator.of(context).pop();
+          Navigator.of(context).pop(state.savedRecipe);
           return;
         }
         // Sync the auto-computed total weight into the controller so the
@@ -144,6 +152,15 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     ),
+                  ),
+                )
+              else if (_saveAndLog)
+                Semantics(
+                  identifier: 'recipe-builder-save-and-log',
+                  child: TextButton.icon(
+                    onPressed: () => _bloc.add(const SaveRecipeEvent()),
+                    icon: const Icon(Icons.check_rounded),
+                    label: Text(S.of(context).recipeSaveAndLogLabel),
                   ),
                 )
               else
@@ -269,6 +286,18 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                 label: Text(S.of(context).recipeAddIngredientLabel),
               ),
               const SizedBox(height: Dimens.spacing24),
+              // Cooking changes the weight (water boils off, pasta takes it
+              // up), and the per-100 g values are only right for the dish
+              // as eaten when the weight is the cooked one.
+              if (_saveAndLog) ...[
+                Text(
+                  S.of(context).recipeTotalWeightCookedHint,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: palette.textMuted,
+                  ),
+                ),
+                const SizedBox(height: Dimens.spacing8),
+              ],
               TextField(
                 controller: _totalWeightController,
                 keyboardType: const TextInputType.numberWithOptions(

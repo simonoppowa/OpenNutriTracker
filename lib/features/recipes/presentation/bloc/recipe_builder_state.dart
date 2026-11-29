@@ -21,6 +21,10 @@ class RecipeBuilderState extends Equatable {
   final bool isExistingRecipe;
   final bool isSaving;
   final bool didSave;
+
+  /// What the last successful save wrote, so the screen can hand it back
+  /// to whoever opened it (the add screen's Cook logs it next).
+  final RecipeEntity? savedRecipe;
   final SaveError? saveError;
   final String? errorMessage;
 
@@ -38,6 +42,7 @@ class RecipeBuilderState extends Equatable {
     required this.isExistingRecipe,
     required this.isSaving,
     required this.didSave,
+    this.savedRecipe,
     required this.saveError,
     required this.errorMessage,
   });
@@ -74,6 +79,7 @@ class RecipeBuilderState extends Equatable {
     bool? isExistingRecipe,
     bool? isSaving,
     bool? didSave,
+    RecipeEntity? savedRecipe,
     SaveError? saveError,
     String? errorMessage,
     bool clearServingsCount = false,
@@ -97,6 +103,7 @@ class RecipeBuilderState extends Equatable {
       isExistingRecipe: isExistingRecipe ?? this.isExistingRecipe,
       isSaving: isSaving ?? this.isSaving,
       didSave: didSave ?? this.didSave,
+      savedRecipe: savedRecipe ?? this.savedRecipe,
       saveError: clearSaveError ? null : (saveError ?? this.saveError),
       errorMessage: errorMessage ?? this.errorMessage,
     );
@@ -132,6 +139,7 @@ class RecipeBuilderState extends Equatable {
         isExistingRecipe,
         isSaving,
         didSave,
+        savedRecipe,
         saveError,
         errorMessage,
       ];

@@ -25,11 +25,15 @@ class QuickServingOption {
 /// can hide the row entirely rather than show a chip that rounds to
 /// nothing meaningful.
 ///
-/// [gramUnitLabel] is passed in so this helper stays context-free.
+/// [gramUnitLabel] is passed in so this helper stays context-free, and so
+/// is [wholeRecipeLabel]: with it, a recipe also gets a preset for the whole
+/// dish at its total weight, which is what someone who just cooked it most
+/// often ate (or shared out from).
 List<QuickServingOption> quickServingOptionsFor(
   MealEntity product,
-  String gramUnitLabel,
-) {
+  String gramUnitLabel, {
+  String? wholeRecipeLabel,
+}) {
   final servingUnit = UnitDropdownItem.serving.toString();
   final gramUnit = UnitDropdownItem.g.toString();
   final options = <QuickServingOption>[];
@@ -66,6 +70,20 @@ List<QuickServingOption> quickServingOptionsFor(
         quantity: 100,
         unit: gramUnit,
         label: '100 $gramUnitLabel',
+      ),
+    );
+  }
+  final recipeWeightG = double.tryParse(product.mealQuantity ?? '');
+  if (wholeRecipeLabel != null &&
+      product.source == MealSourceEntity.recipe &&
+      recipeWeightG != null &&
+      recipeWeightG > 0) {
+    options.add(
+      QuickServingOption(
+        id: 'whole-recipe',
+        quantity: (recipeWeightG * 100).round() / 100,
+        unit: gramUnit,
+        label: wholeRecipeLabel,
       ),
     );
   }

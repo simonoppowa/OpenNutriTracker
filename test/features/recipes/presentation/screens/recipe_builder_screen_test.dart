@@ -270,4 +270,65 @@ void main() {
     expect(find.text(l10nEn.discardChangesTitle), findsNothing);
     expect(find.byType(RecipeBuilderScreen), findsNothing);
   });
+
+  testWidgets('opened by Cook: Save reads Save & log, asks for the cooked '
+      'weight, and hands the saved recipe back', (tester) async {
+    tester.view.physicalSize = const Size(1080, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Object? popped;
+    await tester.pumpWidget(
+      ChangeNotifierProvider<EnergyUnitProvider>(
+        create: (_) => EnergyUnitProvider(),
+        child: MaterialApp(
+          localizationsDelegates: const [S.delegate],
+          supportedLocales: S.supportedLocales,
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                popped = await Navigator.of(context).push(
+                  MaterialPageRoute<Object>(
+                    settings: RouteSettings(
+                      arguments: RecipeBuilderArguments(
+                        existing: _soup(totalWeightG: 720),
+                        saveAndLog: true,
+                      ),
+                    ),
+                    builder: (_) => const RecipeBuilderScreen(),
+                  ),
+                );
+              },
+              child: const Text('cook'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('cook'));
+    await tester.pumpAndSettle();
+
+    expect(find.bySemanticsIdentifier('recipe-builder-save'), findsNothing);
+    expect(find.text(l10nEn.recipeTotalWeightCookedHint), findsOneWidget);
+
+    await tester.tap(find.bySemanticsIdentifier('recipe-builder-save-and-log'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RecipeBuilderScreen), findsNothing);
+    expect(popped, isA<RecipeEntity>());
+    expect((popped! as RecipeEntity).name, 'Soup');
+    expect((popped! as RecipeEntity).totalWeightG, 720);
+  });
+
+  testWidgets('opened anywhere else, it keeps Save and no weighing hint', (
+    tester,
+  ) async {
+    await pumpBuilder(tester, _soup(totalWeightG: 720));
+
+    expect(find.bySemanticsIdentifier('recipe-builder-save'), findsOneWidget);
+    expect(
+      find.bySemanticsIdentifier('recipe-builder-save-and-log'),
+      findsNothing,
+    );
+    expect(find.text(l10nEn.recipeTotalWeightCookedHint), findsNothing);
+  });
 }

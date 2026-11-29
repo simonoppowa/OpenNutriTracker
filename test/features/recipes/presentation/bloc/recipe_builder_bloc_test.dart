@@ -133,6 +133,8 @@ void main() {
       expect(repo.saved, hasLength(1));
       expect(repo.saved.single.name, 'Cake');
       expect(repo.saved.single.id, isNotEmpty);
+      // Handed back to the screen, which pops it to the add screen's Cook.
+      expect(bloc.state.savedRecipe, same(repo.saved.single));
     });
 
     test('initialize with existing recipe sets isExistingRecipe', () async {

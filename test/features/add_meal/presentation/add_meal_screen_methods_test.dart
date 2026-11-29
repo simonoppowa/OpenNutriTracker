@@ -7,11 +7,13 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/search_products_usecase.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
@@ -22,6 +24,8 @@ import 'package:opennutritracker/features/add_meal/presentation/bloc/food_bloc.d
 import 'package:opennutritracker/features/add_meal/presentation/bloc/products_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/recent_meal_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/screens/bulk_add_screen.dart';
+import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
+import 'package:opennutritracker/features/recipes/presentation/screens/recipe_builder_screen.dart';
 import 'package:opennutritracker/features/scanner/scanner_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -263,7 +267,58 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(pushed.single.name, NavigationOptions.recipeBuilderRoute);
-    expect(pushed.single.arguments, isNull);
+    expect(
+      (pushed.single.arguments as RecipeBuilderArguments).saveAndLog,
+      isTrue,
+    );
+  });
+
+  testWidgets('the cooked recipe opens for logging to this meal', (
+    tester,
+  ) async {
+    await _register();
+    final pushed = <RouteSettings>[];
+    await tester.pumpWidget(_app(pushed));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsIdentifier('add-meal-cook-mode'));
+    await tester.pumpAndSettle();
+    final recipe = RecipeEntity(
+      id: 'pancakes',
+      name: 'Pancakes',
+      description: null,
+      ingredients: const [],
+      totalWeightG: 600,
+      aggregatedNutrimentsPer100: MealNutrimentsEntity.empty(),
+      createdAt: DateTime(2026, 11, 29),
+      updatedAt: DateTime(2026, 11, 29),
+      servingsCount: null,
+    );
+    tester.state<NavigatorState>(find.byType(Navigator)).pop(recipe);
+    await tester.pumpAndSettle();
+
+    expect(pushed.last.name, NavigationOptions.mealDetailRoute);
+    final args = pushed.last.arguments as MealDetailScreenArguments;
+    expect(args.mealEntity.source, MealSourceEntity.recipe);
+    expect(args.mealEntity.name, 'Pancakes');
+    expect(args.intakeTypeEntity, IntakeTypeEntity.breakfast);
+    expect(args.logTray, isNotNull);
+  });
+
+  testWidgets('leaving the builder without saving logs nothing', (
+    tester,
+  ) async {
+    await _register();
+    final pushed = <RouteSettings>[];
+    await tester.pumpWidget(_app(pushed));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsIdentifier('add-meal-cook-mode'));
+    await tester.pumpAndSettle();
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+
+    expect(pushed.single.name, NavigationOptions.recipeBuilderRoute);
   });
 
   testWidgets('the tabs switch between Recent and Favourites', (tester) async {
