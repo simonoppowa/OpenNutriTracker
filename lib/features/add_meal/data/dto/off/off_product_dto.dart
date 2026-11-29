@@ -7,11 +7,21 @@ import 'package:opennutritracker/features/add_meal/data/dto/off/off_product_nutr
 
 part 'off_product_dto.g.dart';
 
+/// The language prefix of an Open Food Facts taxonomy entry: `xx:` (no
+/// language) or a two-letter code, as in `xx:Belbake` or `en:lidl`.
+final _taxonomyLanguagePrefix = RegExp(r'^[a-z]{2}:');
+
 String? _brandsFromJson(dynamic value) {
   if (value == null) return null;
   if (value is List) {
+    // Search-a-licious answers with taxonomy entries — `["xx:Belbake",
+    // "xx:Lidl"]` since late 2026 — which showed on the result cards as
+    // "xx:Belbake, xx:Lidl". The prefix is stripped here only: a free-text
+    // `brands` string from the v2 endpoint is the label's own spelling.
     final parts = value
-        .map((e) => e?.toString().trim())
+        .map(
+          (e) => e?.toString().trim().replaceFirst(_taxonomyLanguagePrefix, ''),
+        )
         .whereType<String>()
         .where((e) => e.isNotEmpty);
     return parts.isEmpty ? null : parts.join(', ');
