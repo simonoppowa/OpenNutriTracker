@@ -1656,5 +1656,74 @@
   },
   "aiAssistModelsInsecureLabel": "Rien n'a été envoyé : cette adresse est publique et non chiffrée. Utilisez https ou saisissez plutôt le nom du modèle.",
   "aiAssistProbePhotoLabel": "Photos",
-  "aiAssistProbeUnknownLabel": "Pas encore vérifié."
+  "aiAssistProbeUnknownLabel": "Pas encore vérifié.",
+  "aiAssistProviderLabel": "Fournisseur",
+  "aiAssistModelLabel": "Modèle",
+  "aiAssistServedByLabel": "Fourni par {provider}",
+  "@aiAssistServedByLabel": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistModelRecommendedLabel": "Recommandé",
+  "aiAssistModelCheaperLabel": "Moins cher, mais moins performant avec les photos de mauvaise qualité",
+  "bulkAddModelUnsupportedLabel": "L’IA n’a pas fonctionné : le modèle sélectionné n’a pas pu être utilisé.",
+  "bulkAddModelNoCreditLabel": "L’IA n’a pas fonctionné : votre compte fournisseur ne dispose plus de crédits.",
+  "bulkAddModelInsecureServerLabel": "L’IA n’a pas fonctionné : cette adresse est publique et non chiffrée.",
+  "bulkAddModelTimedOutLabel": "L’IA n’a pas fonctionné : votre serveur n’a pas répondu dans le délai imparti.",
+  "bulkAddWaitElapsedLabel": "En attente de la réponse de votre serveur · {seconds} s",
+  "@bulkAddWaitElapsedLabel": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkAddWaitModelLoadingLabel": "Votre serveur est peut-être en train de charger son modèle. La première requête après une période d’inactivité peut prendre une ou deux minutes : c’est normal.",
+  "bulkAddWaitCancelLabel": "Annuler",
+  "aiAssistModelMoreItemsLabel": "Liste davantage d'éléments à partir d'une photo",
+  "aiAssistModelCheapestLabel": "Le moins cher de cette liste",
+  "aiAssistModelCheaperThanRecommendedLabel": "Moins cher que le modèle recommandé",
+  "@aiAssistModelCheaperThanRecommendedLabel": {
+    "description": "Note under a model in the AI settings: it costs less than the first (recommended) model. A price fact only, no claim about quality."
+  },
+  "aiAssistNoKeyForProviderLabel": "Aucune clé n'est enregistrée pour ce fournisseur.",
+  "aiAssistKeyFieldLabel": "Clé API {provider}",
+  "@aiAssistKeyFieldLabel": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistKeySavedLabel": "Clé enregistrée",
+  "aiAssistRemoveKeyLabel": "Supprimer la clé",
+  "bulkAddReadByModelLabel": "Lu par l'IA — vérifier chaque ligne",
+  "bulkAddModelKeyRejectedLabel": "L'IA n'a pas fonctionné : ta clé API a été rejetée.",
+  "bulkAddPhotoLabel": "Lire une photo",
+  "bulkAddPhotoDisclosureCommon": "OpenNutriTracker ne conserve aucune copie de ses propres données, et elles ne sont jamais incluses dans tes exports.",
+  "bulkAddPhotoDisclosureAnthropic": "La photo est envoyée à Anthropic pour identifier les aliments qu'elle contient.",
+  "bulkAddPhotoDisclosureOpenRouter": "La photo est envoyée à OpenRouter, qui la transmet à {provider} pour identifier les aliments qu'elle contient.",
+  "@bulkAddPhotoDisclosureOpenRouter": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "bulkAddPhotoDisclosureOpenAI": "La photo est envoyée à OpenAI pour identifier les aliments qu'elle contient. OpenAI la conserve jusqu'à 30 jours pour surveiller les abus, et plus longtemps si la loi l'exige ou si c'est raisonnablement nécessaire pour protéger ses services ou un tiers contre un préjudice.",
+  "bulkAddPhotoDisclosureOwnServer": "La photo est envoyée à {host} pour identifier les aliments qu'elle contient.",
+  "@bulkAddPhotoDisclosureOwnServer": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "bulkAddReadFromPhotoLabel": "Lire à partir d'une photo — vérifier chaque aliment et chaque quantité",
+  "bulkAddPhotoUnavailableLabel": "Active l’assistance IA aux repas dans les paramètres pour analyser les photos",
+  "bulkAddPhotoKeyRejectedLabel": "Ta clé API a été rejetée. Vérifie-la dans les Paramètres.",
+  "bulkAddPhotoCameraFailedLabel": "Impossible d'ouvrir l'appareil photo. Vérifie l'autorisation de la caméra, puis réessaie."
 }
