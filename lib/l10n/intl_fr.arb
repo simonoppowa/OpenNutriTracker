@@ -1392,7 +1392,7 @@
       }
     }
   },
-  "onboardingHealthyRangeLabel": "Plage normale pour {height}: {range}",
+  "onboardingHealthyRangeLabel": "Plage normale pour {height} : {range}",
   "@onboardingHealthyRangeLabel": {
     "placeholders": {
       "height": {
@@ -1590,5 +1590,69 @@
   "aiAssistEndpointPublicPlaintextLabel": "Cette adresse est publique et non chiffrée ; par conséquent, les requêtes qui lui sont adressées sont refusées. Utilisez le protocole https ou une adresse privée.",
   "aiAssistProbeSectionLabel": "Vérification de la configuration",
   "settingsAiAssistOnLabel": "Activée",
-  "aiAssistExperimentalNote": "Cette fonctionnalité pourrait changer ou être retirée, les fournisseurs et modèles offerts pourraient le pourraient également."
+  "aiAssistExperimentalNote": "Cette fonctionnalité peut évoluer ou être retirée, et les fournisseurs et modèles proposés peuvent changer en conséquence.",
+  "sharedMealParseLabel": "Valider",
+  "bulkAddNoMatchLabel": "Aucune correspondance pour cet élément",
+  "bulkAddUncertainLabel": "Vérifiez cette correspondance",
+  "bulkAddErrorQuantityTooSmall": "Élément {number} : la quantité doit être supérieure à 0",
+  "@bulkAddErrorQuantityTooSmall": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkAddErrorQuantityTooLarge": "Élément {number} : la quantité doit être {bound} ou moins",
+  "@bulkAddErrorQuantityTooLarge": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "bound": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAiAssistLabel": "Assistance IA pour les repas",
+  "aiAssistProbeRunningLabel": "Vérification de ce serveur en cours. Les deux contrôles s'exécutent l'un après l'autre : prévoyez jusqu'à {minutes, plural, one{une minute} other{{minutes} minutes}}. Vous pouvez fermer cet écran, la réponse sera là à votre retour.",
+  "@aiAssistProbeRunningLabel": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "aiAssistProbeCheckLabel": "Tester ce serveur",
+  "aiAssistProbeTextLabel": "Texte du repas",
+  "aiAssistProbePassedLabel": "Vérifié : ce serveur a renvoyé des éléments.",
+  "aiAssistProbeNoAnswerLabel": "Vérifié : aucune réponse reçue, on ne sait donc rien de ce serveur. Réessayez quand il est démarré et joignable.",
+  "aiAssistProbeTextFailedLabel": "Vérifié : ce modèle n'a renvoyé aucun élément. Les repas saisis sont toujours lus par l'analyseur hors ligne, et vous pouvez quand même essayer.",
+  "aiAssistProbePhotoFailedLabel": "Vérifié : ce modèle n'a renvoyé aucun élément pour une photo, la lecture de photo n'est donc pas proposée pour ce serveur.",
+  "aiAssistLoadModelsLabel": "Charger les modèles",
+  "aiAssistPickModelLabel": "Choisir un modèle",
+  "aiAssistModelsUnreachableLabel": "Impossible de joindre {host}. Il est peut-être en veille, sur un autre réseau ou derrière un VPN : saisissez plutôt le nom du modèle.",
+  "@aiAssistModelsUnreachableLabel": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistModelsEmptyLabel": "{host} a répondu, mais ne propose aucun modèle. Saisissez plutôt le nom du modèle.",
+  "@aiAssistModelsEmptyLabel": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistModelsRejectedLabel": "{host} a répondu, mais pas avec une liste de modèles. Vérifiez l'adresse ou saisissez plutôt le nom du modèle.",
+  "@aiAssistModelsRejectedLabel": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistModelsInsecureLabel": "Rien n'a été envoyé : cette adresse est publique et non chiffrée. Utilisez https ou saisissez plutôt le nom du modèle."
 }
