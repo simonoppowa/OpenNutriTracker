@@ -1654,5 +1654,7 @@
       }
     }
   },
-  "aiAssistModelsInsecureLabel": "Rien n'a été envoyé : cette adresse est publique et non chiffrée. Utilisez https ou saisissez plutôt le nom du modèle."
+  "aiAssistModelsInsecureLabel": "Rien n'a été envoyé : cette adresse est publique et non chiffrée. Utilisez https ou saisissez plutôt le nom du modèle.",
+  "aiAssistProbePhotoLabel": "Photos",
+  "aiAssistProbeUnknownLabel": "Pas encore vérifié."
 }
