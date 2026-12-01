@@ -1392,7 +1392,7 @@
       }
     }
   },
-  "onboardingHealthyRangeLabel": "Plage normale pour {height}: {range}",
+  "onboardingHealthyRangeLabel": "Plage normale pour {height} : {range}",
   "@onboardingHealthyRangeLabel": {
     "placeholders": {
       "height": {
@@ -1588,5 +1588,142 @@
   "aiAssistEndpointInvalidLabel": "Saisissez une adresse commençant par http:// ou https://",
   "aiAssistModelRequiredLabel": "Indiquez le nom du modèle que ce serveur doit utiliser.",
   "aiAssistEndpointPublicPlaintextLabel": "Cette adresse est publique et non chiffrée ; par conséquent, les requêtes qui lui sont adressées sont refusées. Utilisez le protocole https ou une adresse privée.",
-  "aiAssistProbeSectionLabel": "Vérification de la configuration"
+  "aiAssistProbeSectionLabel": "Vérification de la configuration",
+  "settingsAiAssistOnLabel": "Activée",
+  "aiAssistExperimentalNote": "Cette fonctionnalité peut évoluer ou être retirée, et les fournisseurs et modèles proposés peuvent changer en conséquence.",
+  "sharedMealParseLabel": "Valider",
+  "bulkAddNoMatchLabel": "Aucune correspondance pour cet élément",
+  "bulkAddUncertainLabel": "Vérifiez cette correspondance",
+  "bulkAddErrorQuantityTooSmall": "Élément {number} : la quantité doit être supérieure à 0",
+  "@bulkAddErrorQuantityTooSmall": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkAddErrorQuantityTooLarge": "Élément {number} : la quantité doit être {bound} ou moins",
+  "@bulkAddErrorQuantityTooLarge": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "bound": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAiAssistLabel": "Assistance IA pour les repas",
+  "aiAssistProbeRunningLabel": "Vérification de ce serveur en cours. Les deux contrôles s'exécutent l'un après l'autre : prévoyez jusqu'à {minutes, plural, one{une minute} other{{minutes} minutes}}. Vous pouvez fermer cet écran, la réponse sera là à votre retour.",
+  "@aiAssistProbeRunningLabel": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "aiAssistProbeCheckLabel": "Tester ce serveur",
+  "aiAssistProbeTextLabel": "Texte du repas",
+  "aiAssistProbePassedLabel": "Vérifié : ce serveur a renvoyé des éléments.",
+  "aiAssistProbeNoAnswerLabel": "Vérifié : aucune réponse reçue, on ne sait donc rien de ce serveur. Réessayez quand il est démarré et joignable.",
+  "aiAssistProbeTextFailedLabel": "Vérifié : ce modèle n'a renvoyé aucun élément. Les repas saisis sont toujours lus par l'analyseur hors ligne, et vous pouvez quand même essayer.",
+  "aiAssistProbePhotoFailedLabel": "Vérifié : ce modèle n'a renvoyé aucun élément pour une photo, la lecture de photo n'est donc pas proposée pour ce serveur.",
+  "aiAssistLoadModelsLabel": "Charger les modèles",
+  "aiAssistPickModelLabel": "Choisir un modèle",
+  "aiAssistModelsUnreachableLabel": "Impossible de joindre {host}. Il est peut-être en veille, sur un autre réseau ou derrière un VPN : saisissez plutôt le nom du modèle.",
+  "@aiAssistModelsUnreachableLabel": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistModelsEmptyLabel": "{host} a répondu, mais ne propose aucun modèle. Saisissez plutôt le nom du modèle.",
+  "@aiAssistModelsEmptyLabel": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistModelsRejectedLabel": "{host} a répondu, mais pas avec une liste de modèles. Vérifiez l'adresse ou saisissez plutôt le nom du modèle.",
+  "@aiAssistModelsRejectedLabel": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistModelsInsecureLabel": "Rien n'a été envoyé : cette adresse est publique et non chiffrée. Utilisez https ou saisissez plutôt le nom du modèle.",
+  "aiAssistProbePhotoLabel": "Photos",
+  "aiAssistProbeUnknownLabel": "Pas encore vérifié.",
+  "aiAssistProviderLabel": "Fournisseur",
+  "aiAssistModelLabel": "Modèle",
+  "aiAssistServedByLabel": "Fourni par {provider}",
+  "@aiAssistServedByLabel": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistModelRecommendedLabel": "Recommandé",
+  "aiAssistModelCheaperLabel": "Moins cher, mais moins performant avec les photos de mauvaise qualité",
+  "bulkAddModelUnsupportedLabel": "L’IA n’a pas fonctionné : le modèle sélectionné n’a pas pu être utilisé.",
+  "bulkAddModelNoCreditLabel": "L’IA n’a pas fonctionné : votre compte fournisseur ne dispose plus de crédits.",
+  "bulkAddModelInsecureServerLabel": "L’IA n’a pas fonctionné : cette adresse est publique et non chiffrée.",
+  "bulkAddModelTimedOutLabel": "L’IA n’a pas fonctionné : votre serveur n’a pas répondu dans le délai imparti.",
+  "bulkAddWaitElapsedLabel": "En attente de la réponse de votre serveur · {seconds} s",
+  "@bulkAddWaitElapsedLabel": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkAddWaitModelLoadingLabel": "Votre serveur est peut-être en train de charger son modèle. La première requête après une période d’inactivité peut prendre une ou deux minutes : c’est normal.",
+  "bulkAddWaitCancelLabel": "Annuler",
+  "aiAssistModelMoreItemsLabel": "Liste davantage d'éléments à partir d'une photo",
+  "aiAssistModelCheapestLabel": "Le moins cher de cette liste",
+  "aiAssistModelCheaperThanRecommendedLabel": "Moins cher que le modèle recommandé",
+  "@aiAssistModelCheaperThanRecommendedLabel": {
+    "description": "Note under a model in the AI settings: it costs less than the first (recommended) model. A price fact only, no claim about quality."
+  },
+  "aiAssistNoKeyForProviderLabel": "Aucune clé n'est enregistrée pour ce fournisseur.",
+  "aiAssistKeyFieldLabel": "Clé API {provider}",
+  "@aiAssistKeyFieldLabel": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistKeySavedLabel": "Clé enregistrée",
+  "aiAssistRemoveKeyLabel": "Supprimer la clé",
+  "bulkAddReadByModelLabel": "Lu par l'IA — vérifier chaque ligne",
+  "bulkAddModelKeyRejectedLabel": "L'IA n'a pas fonctionné : ta clé API a été rejetée.",
+  "bulkAddPhotoLabel": "Lire une photo",
+  "bulkAddPhotoDisclosureCommon": "OpenNutriTracker ne conserve aucune copie de ses propres données, et elles ne sont jamais incluses dans tes exports.",
+  "bulkAddPhotoDisclosureAnthropic": "La photo est envoyée à Anthropic pour identifier les aliments qu'elle contient.",
+  "bulkAddPhotoDisclosureOpenRouter": "La photo est envoyée à OpenRouter, qui la transmet à {provider} pour identifier les aliments qu'elle contient.",
+  "@bulkAddPhotoDisclosureOpenRouter": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "bulkAddPhotoDisclosureOpenAI": "La photo est envoyée à OpenAI pour identifier les aliments qu'elle contient. OpenAI la conserve jusqu'à 30 jours pour surveiller les abus, et plus longtemps si la loi l'exige ou si c'est raisonnablement nécessaire pour protéger ses services ou un tiers contre un préjudice.",
+  "bulkAddPhotoDisclosureOwnServer": "La photo est envoyée à {host} pour identifier les aliments qu'elle contient.",
+  "@bulkAddPhotoDisclosureOwnServer": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "bulkAddReadFromPhotoLabel": "Lire à partir d'une photo — vérifier chaque aliment et chaque quantité",
+  "bulkAddPhotoUnavailableLabel": "Active l’assistance IA aux repas dans les paramètres pour analyser les photos",
+  "bulkAddPhotoKeyRejectedLabel": "Ta clé API a été rejetée. Vérifie-la dans les Paramètres.",
+  "bulkAddPhotoCameraFailedLabel": "Impossible d'ouvrir l'appareil photo. Vérifie l'autorisation de la caméra, puis réessaie."
 }
