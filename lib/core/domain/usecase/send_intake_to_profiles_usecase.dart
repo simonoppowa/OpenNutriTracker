@@ -56,61 +56,66 @@ class SendIntakeToProfilesUsecase {
     // today, but this keeps the usecase safe regardless of caller.
     if (target.id == _hiveDBProvider.activeProfileId) return;
 
-    final scoped = ScopedHiveDBProvider(
-      intakeBox: await _hiveDBProvider.openScopedBox<IntakeDBO>(
-        HiveDBProvider.intakeBoxName,
-        suffix,
-      ),
-      trackedDayBox: await _hiveDBProvider.openScopedBox<TrackedDayDBO>(
-        HiveDBProvider.trackedDayBoxName,
-        suffix,
-      ),
-      userBox: await _hiveDBProvider.openScopedBox<UserDBO>(
-        HiveDBProvider.userBoxName,
-        suffix,
-      ),
-      configBox: await _hiveDBProvider.openScopedBox<ConfigDBO>(
-        HiveDBProvider.configBoxName,
-        suffix,
-      ),
-      userActivityBox: await _hiveDBProvider.openScopedBox<UserActivityDBO>(
-        HiveDBProvider.userActivityBoxName,
-        suffix,
-      ),
-      // App config is shared, so the goal calc reads the same global box.
-      appConfigBox: _hiveDBProvider.appConfigBox,
-    );
-
-    final userRepository = UserRepository(UserDataSource(scoped));
-    // A profile that hasn't finished onboarding has no user data and no
-    // goals to seed a tracked day with — skip it rather than guess. Still
-    // close the boxes we just opened so this early return doesn't leak them.
-    if (!await userRepository.hasUserData()) {
-      await _closeScoped(suffix);
-      return;
-    }
-
-    try {
-      final intakeRepository = IntakeRepository(IntakeDataSource(scoped));
-      final addTrackedDay = AddTrackedDayUsecase(
-        TrackedDayRepository(TrackedDayDataSource(scoped)),
+    // The boxes are opened, used and closed under the tracked-day lock, like
+    // every other scoped use of a profile's boxes. openScopedBox hands back
+    // the box that is already open, so a custom-meal delete or merge working
+    // on the same profile would otherwise close it under this copy, or this
+    // copy close it under them.
+    await withTrackedDayLock(() async {
+      final scoped = ScopedHiveDBProvider(
+        intakeBox: await _hiveDBProvider.openScopedBox<IntakeDBO>(
+          HiveDBProvider.intakeBoxName,
+          suffix,
+        ),
+        trackedDayBox: await _hiveDBProvider.openScopedBox<TrackedDayDBO>(
+          HiveDBProvider.trackedDayBoxName,
+          suffix,
+        ),
+        userBox: await _hiveDBProvider.openScopedBox<UserDBO>(
+          HiveDBProvider.userBoxName,
+          suffix,
+        ),
+        configBox: await _hiveDBProvider.openScopedBox<ConfigDBO>(
+          HiveDBProvider.configBoxName,
+          suffix,
+        ),
+        userActivityBox: await _hiveDBProvider.openScopedBox<UserActivityDBO>(
+          HiveDBProvider.userActivityBoxName,
+          suffix,
+        ),
+        // App config is shared, so the goal calc reads the same global box.
+        appConfigBox: _hiveDBProvider.appConfigBox,
       );
-      final configRepository = ConfigRepository(ConfigDataSource(scoped));
-      final getKcalGoal = GetKcalGoalUsecase(
-        userRepository,
-        configRepository,
-        UserActivityRepository(UserActivityDataSource(scoped)),
-      );
-      final getMacroGoal = GetMacroGoalUsecase(configRepository);
 
-      // The target's rows may still be keyed by the boundary of its last
-      // activation, while the rows written below go by the current one.
-      // Moving them over first, as activating it would, keeps its
-      // recorded boundary true; otherwise the next activation moves an
-      // activity's credit onto a row this copy created with the credit
-      // already in its goal, and counts it twice (#1317). Held across the
-      // copies too, so no boundary move lands in between.
-      await withTrackedDayLock(() async {
+      final userRepository = UserRepository(UserDataSource(scoped));
+      // A profile that hasn't finished onboarding has no user data and no
+      // goals to seed a tracked day with — skip it rather than guess. Still
+      // close the boxes we just opened so this early return doesn't leak them.
+      if (!await userRepository.hasUserData()) {
+        await _closeScoped(suffix);
+        return;
+      }
+
+      try {
+        final intakeRepository = IntakeRepository(IntakeDataSource(scoped));
+        final addTrackedDay = AddTrackedDayUsecase(
+          TrackedDayRepository(TrackedDayDataSource(scoped)),
+        );
+        final configRepository = ConfigRepository(ConfigDataSource(scoped));
+        final getKcalGoal = GetKcalGoalUsecase(
+          userRepository,
+          configRepository,
+          UserActivityRepository(UserActivityDataSource(scoped)),
+        );
+        final getMacroGoal = GetMacroGoalUsecase(configRepository);
+
+        // The target's rows may still be keyed by the boundary of its last
+        // activation, while the rows written below go by the current one.
+        // Moving them over first, as activating it would, keeps its
+        // recorded boundary true; otherwise the next activation moves an
+        // activity's credit onto a row this copy created with the credit
+        // already in its goal, and counts it twice (#1317). Held across the
+        // copies too, so no boundary move lands in between.
         await ensureTrackedDaysMatchEntries(scoped, ConfigDataSource(scoped));
         await _copyIntakes(
           intakes,
@@ -119,14 +124,14 @@ class SendIntakeToProfilesUsecase {
           getKcalGoal,
           getMacroGoal,
         );
-      });
-    } finally {
-      // These boxes were opened solely for this copy — close them so they
-      // don't stay resident (memory/file handles) for the rest of the app's
-      // lifetime, mirroring how switching profiles closes the outgoing
-      // box-set. The shared appConfigBox is left untouched.
-      await _closeScoped(suffix);
-    }
+      } finally {
+        // These boxes were opened solely for this copy — close them so they
+        // don't stay resident (memory/file handles) for the rest of the app's
+        // lifetime, mirroring how switching profiles closes the outgoing
+        // box-set. The shared appConfigBox is left untouched.
+        await _closeScoped(suffix);
+      }
+    });
   }
 
   Future<void> _copyIntakes(
