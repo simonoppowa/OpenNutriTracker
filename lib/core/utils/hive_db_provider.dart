@@ -305,6 +305,10 @@ class HiveDBProvider extends ChangeNotifier {
   /// profile that isn't active) should close it afterwards so it doesn't
   /// stay resident — mirroring how switching profiles closes the outgoing
   /// box-set. A no-op if the box isn't open.
+  ///
+  /// [openScopedBox] hands back the box that is already open, so a box
+  /// another caller is using would be closed under it: open, use and close
+  /// a scoped box inside `withTrackedDayLock`.
   Future<void> closeScopedBox<E>(String baseName, String boxSuffix) async {
     final name = boxNameFor(baseName, boxSuffix);
     if (Hive.isBoxOpen(name)) {

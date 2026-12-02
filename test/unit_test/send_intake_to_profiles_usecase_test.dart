@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
@@ -13,6 +15,7 @@ import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/send_intake_to_profiles_usecase.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 
@@ -22,12 +25,14 @@ import '../helpers/hive_test_setup.dart';
 /// "target profile" without the full Hive/encryption bootstrap.
 class _TestHiveDBProvider extends HiveDBProvider {
   final Map<String, Box<dynamic>> _scoped;
+  final List<(String, String)> openedBoxes = [];
   final List<(String, String)> closedBoxes = [];
 
   _TestHiveDBProvider(this._scoped);
 
   @override
   Future<Box<E>> openScopedBox<E>(String baseName, String boxSuffix) async {
+    openedBoxes.add((baseName, boxSuffix));
     return _scoped[baseName] as Box<E>;
   }
 
@@ -225,4 +230,39 @@ void main() {
       });
     },
   );
+
+  // A custom-meal delete or merge opens and closes the same scoped boxes
+  // while holding the tracked-day lock. openScopedBox hands back the box
+  // that is already open, so a copy that opened the boxes before taking
+  // the lock, or closed them after releasing it, could have them closed
+  // under it, or close them under the delete.
+  test('opens and closes the target boxes only while holding the tracked-day '
+      'lock', () async {
+    final target = ProfileEntity(
+      id: 'target',
+      name: 'Target',
+      createdAt: DateTime(2026, 1, 1),
+      boxSuffix: 'target',
+    );
+    final holding = Completer<void>();
+    final release = Completer<void>();
+    final otherWriter = withTrackedDayLock(() async {
+      holding.complete();
+      await release.future;
+    });
+    await holding.future;
+
+    final copy = sut.copyToProfiles([buildIntake()], [target]);
+    final closedBeforeNextWriter = withTrackedDayLock(
+      () async => provider.closedBoxes.length,
+    );
+    await pumpEventQueue();
+    expect(provider.openedBoxes, isEmpty);
+
+    release.complete();
+    await otherWriter;
+    await copy;
+    expect(provider.openedBoxes, hasLength(5));
+    expect(await closedBeforeNextWriter, 5);
+  });
 }
