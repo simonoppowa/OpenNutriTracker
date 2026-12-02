@@ -1725,5 +1725,18 @@
   "bulkAddReadFromPhotoLabel": "Lire à partir d'une photo — vérifier chaque aliment et chaque quantité",
   "bulkAddPhotoUnavailableLabel": "Active l’assistance IA aux repas dans les paramètres pour analyser les photos",
   "bulkAddPhotoKeyRejectedLabel": "Ta clé API a été rejetée. Vérifie-la dans les Paramètres.",
-  "bulkAddPhotoCameraFailedLabel": "Impossible d'ouvrir l'appareil photo. Vérifie l'autorisation de la caméra, puis réessaie."
+  "bulkAddPhotoCameraFailedLabel": "Impossible d'ouvrir l'appareil photo. Vérifie l'autorisation de la caméra, puis réessaie.",
+  "bulkAddPhotoFailedLabel": "Impossible de lire la photo. Vérifiez votre connexion Internet et réessayez.",
+  "bulkAddPhotoUnreadableLabel": "Impossible d’utiliser cette image. Essayez avec une autre photo.",
+  "bulkAddPhotoUnsupportedLabel": "Ce modèle ne peut pas analyser les photos. Choisissez-en un autre dans les paramètres ou saisissez les aliments manuellement.",
+  "bulkAddPhotoNoCreditLabel": "Impossible de payer cette requête : votre compte fournisseur ne dispose plus de crédits. Rechargez votre compte auprès de votre fournisseur ou saisissez les aliments manuellement.",
+  "bulkAddPhotoNoFoodLabel": "Aucun aliment détecté sur cette photo. Essayez avec une autre photo ou saisissez les aliments manuellement.",
+  "addMealSnapMealLabel": "Photographier mon repas",
+  "addMealDescribeLabel": "Décrire",
+  "bulkAddReviewTitle": "Vérifier les aliments",
+  "bulkAddUpdateMatchesLabel": "Mettre à jour les correspondances",
+  "bulkAddYourPhotoLabel": "Votre photo",
+  "bulkAddRetakeLabel": "Reprendre",
+  "addToListLabel": "Ajouter à la liste",
+  "logTrayAddedLabel": "Ajouté à la liste"
 }
