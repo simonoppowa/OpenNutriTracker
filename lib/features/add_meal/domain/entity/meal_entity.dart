@@ -352,8 +352,10 @@ class MealEntity extends Equatable {
     detailed: detailed,
   );
 
-  factory MealEntity.empty() => MealEntity(
-    code: IdGenerator.getUniqueID(),
+  /// A new custom meal. [code] seeds a known barcode, e.g. one a scan did
+  /// not find; without it the meal gets an internal id.
+  factory MealEntity.empty({String? code}) => MealEntity(
+    code: code ?? IdGenerator.getUniqueID(),
     name: null,
     url: null,
     mealQuantity: null,

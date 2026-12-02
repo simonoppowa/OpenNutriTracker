@@ -21,6 +21,7 @@ import 'package:opennutritracker/features/add_meal/presentation/bloc/search_debo
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/log_tray_widgets.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/add_food_methods.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/create_custom_food_dialog.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/default_results_widget.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/meal_search_bar.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -1112,27 +1113,9 @@ class _AddMealScreenState extends State<AddMealScreen> {
   }
 
   void _onCustomAddButtonPressed(bool usesImperialUnits) {
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(S.of(context).createCustomDialogTitle),
-          content: Text(S.of(context).createCustomDialogContent),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(), // close dialog
-              child: Text(S.of(context).dialogCancelLabel),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pop(); // Close dialog
-                _openEditMealScreen(usesImperialUnits);
-              },
-              child: Text(S.of(context).buttonYesLabel),
-            ),
-          ],
-        );
-      },
+    showCreateCustomFoodDialog(
+      context,
+      onConfirm: () => _openEditMealScreen(usesImperialUnits),
     );
   }
 
