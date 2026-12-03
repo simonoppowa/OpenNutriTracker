@@ -49,4 +49,59 @@ void main() {
       isNotNull,
     );
   });
+
+  const keepIntact = 'Keep everything except the last few changes';
+
+  testWidgets('offers no repair for a possible wrong key', (tester) async {
+    await tester.pumpWidget(
+      StorageRecoveryApp(
+        errorCode: 'hive_wrong_key_or_corrupted',
+        onRetry: () async {},
+      ),
+    );
+
+    expect(find.text(keepIntact), findsNothing);
+  });
+
+  testWidgets('a box damaged at its end can be repaired, then bootstrap '
+      'retries', (tester) async {
+    final calls = <String>[];
+
+    await tester.pumpWidget(
+      StorageRecoveryApp(
+        errorCode: 'hive_box_damaged_at_end',
+        onRetry: () async => calls.add('retry'),
+        onRecover: () async => calls.add('recover'),
+      ),
+    );
+
+    expect(
+      find.text('A copy of the damaged files is kept on this device.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text(keepIntact));
+    await tester.pumpAndSettle();
+
+    expect(calls, ['recover', 'retry']);
+  });
+
+  testWidgets('a failed repair shows the error and does not retry', (
+    tester,
+  ) async {
+    var retries = 0;
+
+    await tester.pumpWidget(
+      StorageRecoveryApp(
+        errorCode: 'hive_box_damaged_at_end',
+        onRetry: () async => retries++,
+        onRecover: () async => throw StateError('disk full'),
+      ),
+    );
+
+    await tester.tap(find.text(keepIntact));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Repair failed: Bad state: disk full'), findsOneWidget);
+    expect(retries, 0);
+  });
 }

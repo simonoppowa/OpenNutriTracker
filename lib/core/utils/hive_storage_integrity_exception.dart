@@ -1,3 +1,5 @@
+import 'package:opennutritracker/core/utils/hive_box_recovery.dart';
+
 /// Thrown when local Hive data cannot be opened safely — most often because
 /// the AES key is missing/empty in secure storage while non-empty `*.hive`
 /// files still exist, or because the key no longer decrypts the on-disk
@@ -6,14 +8,24 @@
 /// Intentionally distinct from a generic [StateError] so bootstrap can
 /// classify key-loss / decrypt failures without mistaking them for ordinary
 /// bugs. Callers must not mint a new key or enable Hive crash recovery in
-/// response; either would silently wipe user data.
+/// response; either would silently wipe user data. The one exception is
+/// [recover], which keeps a copy of the damaged files first.
 class HiveStorageIntegrityException implements Exception {
-  HiveStorageIntegrityException(this.code, this.message, {this.cause});
+  HiveStorageIntegrityException(
+    this.code,
+    this.message, {
+    this.cause,
+    this.recover,
+  });
 
   /// Stable machine-readable reason for logs and (post-consent) diagnostics.
   final String code;
   final String message;
   final Object? cause;
+
+  /// Set only for [boxDamagedAtEnd]: copies the damaged box files aside and
+  /// cuts each box at its first bad frame, keeping everything before it.
+  final Future<HiveRecoveryResult> Function()? recover;
 
   factory HiveStorageIntegrityException.emptyKey() =>
       HiveStorageIntegrityException(
@@ -45,6 +57,18 @@ class HiveStorageIntegrityException implements Exception {
             'Leaving the on-disk files untouched.',
         cause: cause,
       );
+
+  factory HiveStorageIntegrityException.boxDamagedAtEnd(
+    Object cause, {
+    required Future<HiveRecoveryResult> Function() recover,
+  }) => HiveStorageIntegrityException(
+    'hive_box_damaged_at_end',
+    'An encrypted Hive box reads with the current key up to a damaged end, '
+        'most likely writes lost to a power cut. Leaving the on-disk files '
+        'untouched.',
+    cause: cause,
+    recover: recover,
+  );
 
   @override
   String toString() {
