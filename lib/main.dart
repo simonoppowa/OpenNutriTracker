@@ -87,7 +87,13 @@ Future<void> _bootstrapApp() async {
       error,
       stackTrace,
     );
-    runApp(StorageRecoveryApp(errorCode: error.code, onRetry: _bootstrapApp));
+    runApp(
+      StorageRecoveryApp(
+        errorCode: error.code,
+        onRetry: _bootstrapApp,
+        onRecover: error.recover,
+      ),
+    );
     return;
   }
 

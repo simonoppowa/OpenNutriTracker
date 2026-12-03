@@ -15,8 +15,10 @@ import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
+import 'package:opennutritracker/core/utils/hive_box_recovery.dart';
 import 'package:opennutritracker/core/utils/hive_storage_integrity_exception.dart';
 import 'package:opennutritracker/hive_registrar.g.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// Owns every Hive box the app uses.
 ///
@@ -282,18 +284,43 @@ class HiveDBProvider extends ChangeNotifier {
         crashRecovery: false,
       );
     } on HiveError catch (error, stackTrace) {
-      // Typical message: "Wrong checksum in hive file $path. ..."
+      // Typical messages: "Wrong checksum in hive file. Box may be
+      // corrupted." or "Could not read the box. The encryption cipher may be
+      // wrong or the box may be corrupted."
       final lower = error.message.toLowerCase();
       if (lower.contains('checksum') ||
           lower.contains('corrupted') ||
           lower.contains('crc')) {
         Error.throwWithStackTrace(
-          HiveStorageIntegrityException.wrongKeyOrCorrupted(error),
+          await _classifyDamagedBox(name, error),
           stackTrace,
         );
       }
       rethrow;
     }
+  }
+
+  /// A box whose start still reads with the current key lost only its last
+  /// writes and can be cut back; anything else may be a wrong key, so it
+  /// gets no repair offer.
+  Future<HiveStorageIntegrityException> _classifyDamagedBox(
+    String name,
+    HiveError error,
+  ) async {
+    try {
+      // Hive.initFlutter() keeps the boxes in the documents directory.
+      final directory = (await getApplicationDocumentsDirectory()).path;
+      final recovery = HiveBoxRecovery(directory, _cipher);
+      if (await recovery.isDamagedAtEnd(name)) {
+        return HiveStorageIntegrityException.boxDamagedAtEnd(
+          error,
+          recover: recovery.recoverDamagedBoxes,
+        );
+      }
+    } catch (_) {
+      // Unclassified stays on the safe side: no repair is offered.
+    }
+    return HiveStorageIntegrityException.wrongKeyOrCorrupted(error);
   }
 
   Future<Box<E>> openScopedBox<E>(String baseName, String boxSuffix) {

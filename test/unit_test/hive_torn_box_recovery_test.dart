@@ -1,0 +1,128 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce_flutter/hive_flutter.dart';
+import 'package:opennutritracker/core/utils/hive_db_provider.dart';
+import 'package:opennutritracker/core/utils/hive_storage_integrity_exception.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+
+class _FakePathProvider extends PathProviderPlatform
+    with MockPlatformInterfaceMixin {
+  _FakePathProvider(this.documentsPath);
+
+  final String documentsPath;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => documentsPath;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final key = List<int>.generate(32, (i) => i);
+  final otherKey = List<int>.generate(32, (i) => 255 - i);
+  late Directory hiveDir;
+  late File profileBoxFile;
+
+  // ProfileBox is the first box initHiveDB opens, so its failure is the one
+  // the provider reports.
+  Future<void> writeProfileBox(List<int> withKey) async {
+    final box = await Hive.openBox<String>(
+      HiveDBProvider.profileBoxName,
+      encryptionCipher: HiveAesCipher(withKey),
+      path: hiveDir.path,
+    );
+    for (var i = 0; i < 5; i++) {
+      await box.put('k$i', 'value $i');
+    }
+    await box.close();
+  }
+
+  Future<HiveStorageIntegrityException> openFails(List<int> withKey) async {
+    try {
+      await HiveDBProvider().initHiveDB(Uint8List.fromList(withKey));
+    } on HiveStorageIntegrityException catch (error) {
+      return error;
+    }
+    fail('initHiveDB opened a damaged box');
+  }
+
+  setUp(() async {
+    hiveDir = await Directory.systemTemp.createTemp('ont_torn_box_test_');
+    PathProviderPlatform.instance = _FakePathProvider(hiveDir.path);
+    profileBoxFile = File('${hiveDir.path}/profilebox.hive');
+  });
+
+  tearDown(() async {
+    await Hive.close();
+    await hiveDir.delete(recursive: true);
+  });
+
+  test('a box whose last write was lost is classified as damaged at the end '
+      'and recovery keeps the entries before it', () async {
+    await writeProfileBox(key);
+    // A power cut after the length reached disk but the data did not: the
+    // file keeps its size, its last bytes read as zeros.
+    final length = await profileBoxFile.length();
+    final raf = await profileBoxFile.open(mode: FileMode.append);
+    await raf.setPosition(length - 20);
+    await raf.writeFrom(List<int>.filled(20, 0));
+    await raf.close();
+    final damagedBytes = await profileBoxFile.readAsBytes();
+
+    final error = await openFails(key);
+
+    expect(error.code, 'hive_box_damaged_at_end');
+    expect(error.recover, isNotNull);
+    // Classifying must not touch the original file.
+    expect(await profileBoxFile.readAsBytes(), damagedBytes);
+
+    final result = await error.recover!();
+
+    expect(result.boxNames, ['profilebox']);
+    final copies = hiveDir
+        .listSync()
+        .whereType<Directory>()
+        .where((dir) => dir.path.split('/').last.startsWith('damaged-'))
+        .toList();
+    expect(copies, hasLength(1));
+    expect(result.backupDirectory, copies.single.path);
+    expect(
+      File('${copies.single.path}/profilebox.hive').readAsBytesSync(),
+      damagedBytes,
+    );
+
+    final repaired = await Hive.openBox<String>(
+      HiveDBProvider.profileBoxName,
+      encryptionCipher: HiveAesCipher(key),
+      path: hiveDir.path,
+      crashRecovery: false,
+    );
+    expect(repaired.toMap(), {
+      'k0': 'value 0',
+      'k1': 'value 1',
+      'k2': 'value 2',
+      'k3': 'value 3',
+    });
+  });
+
+  test('a box opened with the wrong key keeps the wrong-key code, offers no '
+      'recovery and is left unchanged', () async {
+    await writeProfileBox(otherKey);
+    final bytes = await profileBoxFile.readAsBytes();
+
+    final error = await openFails(key);
+
+    expect(error.code, 'hive_wrong_key_or_corrupted');
+    expect(error.recover, isNull);
+    expect(await profileBoxFile.readAsBytes(), bytes);
+    expect(
+      hiveDir.listSync().whereType<Directory>().where(
+        (dir) => dir.path.split('/').last.startsWith('damaged-'),
+      ),
+      isEmpty,
+    );
+  });
+}
