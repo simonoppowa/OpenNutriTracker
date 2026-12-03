@@ -1685,5 +1685,20 @@
   "favouriteRemoveTooltip": "Ta bort från favoriter",
   "favouritesEmptyTitle": "Inga favoriter än",
   "favouritesLabel": "Favoriter",
-  "sharedMealInvalidCodeLabel": "Ange en giltig delad måltidskod."
+  "sharedMealInvalidCodeLabel": "Ange en giltig delad måltidskod.",
+  "sharedMealPartialTotalLabel": "Totalt (ofullständigt)",
+  "minuteShortLabel": "min",
+  "@minuteShortLabel": {
+    "description": "Short unit after a duration of activity in minutes, e.g. '30 min'."
+  },
+  "missingProductInfoFields": "Saknar: {fields}",
+  "@missingProductInfoFields": {
+    "description": "Under the missing-information warning on the food detail screen; names the required values the food lacks. {fields} is a comma-separated list of the nutrient labels, e.g. 'Missing: fat, protein'.",
+    "placeholders": {
+      "fields": {
+        "type": "String",
+        "example": "fat, protein"
+      }
+    }
+  }
 }
