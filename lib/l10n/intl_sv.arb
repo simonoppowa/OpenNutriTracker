@@ -1756,5 +1756,6 @@
   "partialResultsAllSourcesDownNotice": "Ingen livsmedelsdatakälla på nätet svarade. Endast dina sparade livsmedel visas.",
   "paCalisthenicsVigorous": "Kroppsviktsövningar (hög intensitet)",
   "paCircuitTraining": "Cirkelträning",
-  "paEllipticalTrainer": "Crosstrainer (elliptisk maskin)"
+  "paEllipticalTrainer": "Crosstrainer (elliptisk maskin)",
+  "paRowingMachine": "roddmaskin"
 }
