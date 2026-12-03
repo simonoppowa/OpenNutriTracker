@@ -1681,5 +1681,9 @@
   "calorieWidgetOpenAppHint": "Öppna appen",
   "@calorieWidgetOpenAppHint": {
     "description": "Calorie widget placeholder, shown until the app has written today's figures."
-  }
+  },
+  "favouriteRemoveTooltip": "Ta bort från favoriter",
+  "favouritesEmptyTitle": "Inga favoriter än",
+  "favouritesLabel": "Favoriter",
+  "sharedMealInvalidCodeLabel": "Ange en giltig delad måltidskod."
 }
