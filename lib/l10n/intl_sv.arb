@@ -1655,5 +1655,6 @@
   "healthSyncDisclosureContinueAction": "Fortsätt",
   "healthSyncUnavailableLabel": "Hälsodata är inte tillgängliga på den här enheten. Import av träningspass kräver Health Connect på Android eller Apple Health på iOS.",
   "sourcesEnergyCompensationTitle": "Tillgodoräknade träningskalorier",
-  "sourcesEnergyCompensationDescription": "För importerade träningspass räknas en mindre energimängd till godo än den som enheten anger. Människor kompenserar för träning genom att förbruka färre kalorier under resten av dagen – ungefär 28 % i genomsnitt, och mer vid högre kroppsfettprocent. Den föreslagna andelen bygger på denna forskning och kan ändras under Inställningar → Hälsosynkronisering. Själva energiförbrukningen anges av appen eller enheten som registrerade träningspasset och beräknas inte med appens MET-formel."
+  "sourcesEnergyCompensationDescription": "För importerade träningspass räknas en mindre energimängd till godo än den som enheten anger. Människor kompenserar för träning genom att förbruka färre kalorier under resten av dagen – ungefär 28 % i genomsnitt, och mer vid högre kroppsfettprocent. Den föreslagna andelen bygger på denna forskning och kan ändras under Inställningar → Hälsosynkronisering. Själva energiförbrukningen anges av appen eller enheten som registrerade träningspasset och beräknas inte med appens MET-formel.",
+  "errorLoadingFavourites": "Kunde inte läsa in aktiviteter"
 }
