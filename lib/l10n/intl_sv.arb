@@ -1726,5 +1726,6 @@
       }
     }
   },
-  "paCalisthenicsVigorousDesc": "kraftig ansträngning (t.ex. pushups, sit-ups, pull-ups, jumping jacks, burpees)"
+  "paCalisthenicsVigorousDesc": "kraftig ansträngning (t.ex. pushups, sit-ups, pull-ups, jumping jacks, burpees)",
+  "paCircuitTrainingDesc": "inklusive kettlebells, någon aerob rörelse med minimal vila, kraftig intensitet"
 }
