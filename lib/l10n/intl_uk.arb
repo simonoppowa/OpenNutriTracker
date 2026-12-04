@@ -3,7 +3,7 @@
   "activityLabel": "Активність",
   "addItemLabel": "Додати новий елемент:",
   "addLabel": "Додати",
-  "additionalInfoLabelCompendium2011": "Інформація надана\n \"2024 Compendium\n of Physical Activities\"",
+  "additionalInfoLabelCompendium2011": "Інформація надана \n довідником \n\"2024 Compendium \n of Physical Activities\"",
   "additionalInfoLabelCustom": "Власний елемент їжі",
   "additionalInfoLabelFDC": "Більше інформації на\nFoodData Central",
   "additionalInfoLabelSource": "Більше інформації на\n{sourceName}",
@@ -116,13 +116,13 @@
   "ageLabel": "Вік",
   "allItemsLabel": "Всі",
   "alphaVersionName": "[Альфа]",
-  "appDescription": "OpenNutriTracker — це безкоштовний трекер калорій та поживних речовин з відкритим кодом, який поважає вашу конфіденційність і не містить реклами",
+  "appDescription": "OpenNutriTracker — це безкоштовний трекер калорій та поживних речовин з відкритим кодом, який поважає вашу конфіденційність і не містить реклами.",
   "appLicenseLabel": "Ліцензія GPL-3.0",
   "appTitle": "OpenNutriTracker",
   "appVersionName": "Версія {versionNumber}",
   "barcodeInvalidEan13CheckDigit": "Цей 13-значний штрих-код, схоже, введено з помилкою: остання цифра не збігається з рештою",
   "baseQuantityLabel": "Поживність на",
-  "bmiInfo": "Індекс маси тіла (ІМТ) — це індекс для класифікації надмірної ваги та ожиріння у дорослих. Визначається як вага в кілограмах, поділена на квадрат зросту в метрах (кг/м²). ІМТ не розрізняє жирову і м'язову масу і може бути неточним для деяких людей.",
+  "bmiInfo": "Індекс маси тіла (ІМТ) — це індекс для класифікації надмірної ваги та ожиріння у дорослих. Визначається як вага в кілограмах, поділена на квадрат зросту в метрах (кг/м²). \n\nІМТ не розрізняє жирову і м'язову масу і може бути неточним для деяких людей.",
   "bmiInfoClassificationSection": "Класифікація ВООЗ",
   "bmiInfoFormulaSection": "Формула",
   "bmiInfoScreenTitle": "Як обчислюється ваш ІМТ",
@@ -330,7 +330,7 @@
   "exportAction": "Експортувати",
   "exportImportAppDataLabel": "Експортувати / Імпортувати дані застосунку",
   "exportImportCsvRecipesNote": "CSV зберігає активність, журнал прийомів їжі та відстежувані дні. Рецепти й додані фото зберігаються лише в JSON — перейдіть на JSON, якщо хочете залишити їх у резервній копії.",
-  "exportImportDescription": "Ви можете експортувати дані додатка у zip-файл і імпортувати їх пізніше. Це корисно, якщо ви хочете зробити резервну копію або перенести дані на інший пристрій. Додаток не використовує жодних хмарних сервісів для зберігання ваших даних.",
+  "exportImportDescription": "Ви можете експортувати дані додатка у zip-файл і імпортувати їх пізніше. Це корисно, якщо ви хочете зробити резервну копію або перенести дані на інший пристрій.\n\nДодаток не використовує жодних хмарних сервісів для зберігання ваших даних.",
   "exportImportErrorLabel": "Помилка експорту / імпорту",
   "exportImportErrorUnreadableLabel": "Не вдалося прочитати вибраний файл. Виберіть резервну копію .zip, експортовану OpenNutriTracker.",
   "exportImportErrorWriteFailedLabel": "Не вдалося зберегти файл у вибраному місці. Спробуйте іншу папку.",
@@ -528,7 +528,7 @@
   "nutritionalStatusRiskAverage": "Середній",
   "nutritionalStatusRiskIncreased": "Підвищений",
   "nutritionalStatusRiskLabel": "Ризик супутніх захворювань: {riskValue}",
-  "nutritionalStatusRiskLow": "Низький (але ризик інших клінічних проблем підвищений)",
+  "nutritionalStatusRiskLow": "Низький \n(але ризик інших \nклінічних проблем підвищений)",
   "nutritionalStatusRiskModerate": "Помірний",
   "nutritionalStatusRiskSevere": "Серйозний",
   "nutritionalStatusRiskVerySevere": "Дуже серйозний",
@@ -1052,7 +1052,7 @@
   "sourcesIconTooltip": "Переглянути джерела",
   "sourcesMacrosDescription": "Стандартний розподіл 60% вуглеводів, 25% жирів і 15% білків входить у діапазони споживання поживних речовин, рекомендовані ВООЗ. Ти можеш змінити його в Налаштування → Розрахунки. Джерело: WHO Technical Report Series 916 (2003), Diet, Nutrition and the Prevention of Chronic Diseases.",
   "sourcesMacrosTitle": "Розподіл макроелементів",
-  "sourcesNonBinaryDescription": "Дослідження енергетичних витрат історично використовували лише бінарні категорії статі, тому для небінарних осіб не існує єдиної підтвердженої формули TDEE. Тому OpenNutriTracker у Налаштування → Розрахунки пропонує вибір між усередненим орієнтиром, орієнтиром, типовим для естрогену, та орієнтиром, типовим для тестостерону. Якщо точне значення є дійсно важливим для тебе, будь ласка, поговори з лікарем, який знає твій гормональний стан.",
+  "sourcesNonBinaryDescription": "Дослідження енергетичних витрат історично використовували лише бінарні категорії статі, тому для небінарних осіб не існує єдиної підтвердженої формули TDEE. Тому OpenNutriTracker у Налаштуваннях → Розрахунки пропонує вибір між усередненим, типовим для естрогену або типовим для тестостерону орієнтиром. Якщо точне значення справді важливе для вашого лікування, будь ласка, зверніться до лікаря, який знає ваш гормональний стан.",
   "sourcesNutrientReferenceTitle": "Референсні норми споживання поживних речовин",
   "sourcesNutrientReferenceDescription": "Щоденні референсні значення, показані в панелі поживних речовин щоденника, взяті зі зведеного звіту Dietary Reference Intakes Institute of Medicine, який охоплює цільові показники для кожної поживної речовини у дорослих.",
   "sourcesNonBinaryTitle": "Розрахунок калорій для небінарних осіб",
@@ -1448,7 +1448,7 @@
   "shareFoodLabel": "Поділитися продуктом",
   "shareQrTooLargeLabel": "Цей код завеликий для QR-зображення. Скопіюйте код або поділіться ним як текстом.",
   "shareQrUnavailableLabel": "Не вдалося створити QR-зображення. Скопіюйте код або поділіться ним як текстом.",
-  "logWaterAmountLabelFlOz": "Додати {amount} рідк. унц.",
+  "logWaterAmountLabelFlOz": "Додати {amount} fl oz",
   "@logWaterAmountLabelFlOz": {
     "placeholders": {
       "amount": {
@@ -1456,7 +1456,7 @@
       }
     }
   },
-  "waterChipLabelFlOz": "{current} / {goal} рідк. унц.",
+  "waterChipLabelFlOz": "{current} / {goal} fl oz",
   "@waterChipLabelFlOz": {
     "placeholders": {
       "current": {
