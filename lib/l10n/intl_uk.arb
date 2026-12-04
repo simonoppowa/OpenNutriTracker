@@ -1324,5 +1324,260 @@
   "healthSyncDisclosureContinueAction": "Продовжити",
   "healthSyncUnavailableLabel": "Дані про здоров’я недоступні на цьому пристрої. Для імпорту тренувань потрібен Health Connect на Android або Apple Health на iOS.",
   "sourcesEnergyCompensationTitle": "Зарахування калорій за тренування",
-  "sourcesEnergyCompensationDescription": "Імпортовані тренування зараховуються з меншою енергією, ніж повідомляє пристрій. Люди компенсують навантаження, спалюючи менше калорій протягом решти дня — у середньому близько 28%, а за вищого відсотка жиру більше. Рекомендоване значення походить із цього дослідження, і його можна змінити в Налаштуваннях → Синхронізація зі здоров’ям. Саму енергію повідомляє застосунок або пристрій, який записав тренування; вона не обчислюється формулою MET у застосунку."
+  "sourcesEnergyCompensationDescription": "Імпортовані тренування зараховуються з меншою енергією, ніж повідомляє пристрій. Люди компенсують навантаження, спалюючи менше калорій протягом решти дня — у середньому близько 28%, а за вищого відсотка жиру більше. Рекомендоване значення походить із цього дослідження, і його можна змінити в Налаштуваннях → Синхронізація зі здоров’ям. Саму енергію повідомляє застосунок або пристрій, який записав тренування; вона не обчислюється формулою MET у застосунку.",
+  "addToSectionLabel": "Додати до розділу «{section}»",
+  "@addToSectionLabel": {
+    "description": "Screen reader label of the plus at the foot of a meal or activity list, e.g. 'Add to Breakfast'.",
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "calorieWidgetAccessibilityLabel": "{consumed} з {goal} кілокалорій",
+  "@calorieWidgetAccessibilityLabel": {
+    "description": "Spoken by VoiceOver for the iOS home-screen calorie widget.",
+    "placeholders": {
+      "consumed": {
+        "type": "String"
+      },
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "calorieWidgetDescription": "Спожиті сьогодні калорії та ваша ціль.",
+  "@calorieWidgetDescription": {
+    "description": "Subtitle of the calorie widget in the iOS widget gallery."
+  },
+  "calorieWidgetGoalLabel": "з {goal}",
+  "@calorieWidgetGoalLabel": {
+    "description": "Shown under the kcal eaten inside the calorie widget's progress ring, e.g. 'of 2000'.",
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "calorieWidgetOpenAppHint": "Відкрити застосунок",
+  "@calorieWidgetOpenAppHint": {
+    "description": "Calorie widget placeholder, shown until the app has written today's figures."
+  },
+  "errorLoadingFavourites": "Не вдалося завантажити обране",
+  "favouriteAddTooltip": "Додати до обраного",
+  "favouriteRemoveTooltip": "Видалити з обраного",
+  "favouritesEmptySubtitle": "Торкніться зірочки на будь-якому продукті чи прийомі їжі, щоб зберегти його тут і швидко записувати.",
+  "favouritesEmptyTitle": "Обраного поки немає",
+  "favouritesLabel": "Обране",
+  "sharedMealParseLabel": "Розпізнати",
+  "sharedMealInvalidCodeLabel": "Введіть дійсний код спільного прийому їжі.",
+  "sharedMealUnnamedLabel": "Продукт без назви",
+  "sharedMealUnavailableLabel": "Недоступно — цей елемент буде пропущено.",
+  "sharedMealTotalLabel": "Разом",
+  "sharedMealPartialTotalLabel": "Разом (неповне)",
+  "hourShortLabel": "год",
+  "@hourShortLabel": {
+    "description": "Short unit after a number of hours, e.g. '4 h', read by a screen reader on the day boundary slider."
+  },
+  "minuteShortLabel": "хв",
+  "@minuteShortLabel": {
+    "description": "Short unit after a duration of activity in minutes, e.g. '30 min'."
+  },
+  "missingProductInfoFields": "Відсутнє: {fields}",
+  "@missingProductInfoFields": {
+    "description": "Under the missing-information warning on the food detail screen; names the required values the food lacks. {fields} is a comma-separated list of the nutrient labels, e.g. 'Missing: fat, protein'.",
+    "placeholders": {
+      "fields": {
+        "type": "String",
+        "example": "fat, protein"
+      }
+    }
+  },
+  "noResultsSearchAll": "Шукати всюди",
+  "partialResultsNotice": "Одне з джерел продуктів не відповіло. Деякі результати можуть бути відсутні.",
+  "partialResultsAllSourcesDownNotice": "Жодне онлайн-джерело продуктів не відповіло. Показано лише ваші збережені продукти.",
+  "onboardingPageProgressSemantic": "Сторінка {current} з {total}",
+  "@onboardingPageProgressSemantic": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingMacrosChangeLaterHint": "Ви можете змінити це пізніше в Налаштуваннях → {category} → {item}.",
+  "@onboardingMacrosChangeLaterHint": {
+    "description": "Under the macro gram targets on the onboarding overview. Says the values are not edited here and where they can be changed. {category} is the Settings group name and {item} the row name, both filled in from their own strings.",
+    "placeholders": {
+      "category": {
+        "type": "String",
+        "example": "Goals & nutrition"
+      },
+      "item": {
+        "type": "String",
+        "example": "Macro split"
+      }
+    }
+  },
+  "paCalisthenicsVigorous": "калістеніка (інтенсивна)",
+  "paCalisthenicsVigorousDesc": "інтенсивні зусилля (наприклад, віджимання, підйоми корпусу, підтягування, стрибки з розведенням рук і ніг, берпі)",
+  "paCircuitTraining": "колове тренування",
+  "paCircuitTrainingDesc": "зокрема з гирями, аеробні рухи з мінімальним відпочинком, висока інтенсивність",
+  "paEllipticalTrainer": "орбітрек",
+  "paRowingMachine": "гребний тренажер",
+  "paStairTreadmillErgometer": "сходовий тренажер-ергометр",
+  "paTrackField1": "легка атлетика (метання)",
+  "paTrackField2": "легка атлетика (стрибки та метання списа)",
+  "paTrackField3": "легка атлетика (бар'єрний біг)",
+  "paYoga": "йога",
+  "paYogaDesc": "загальна, хатха",
+  "recipeTotalWeightCalculatedHelper": "Розраховано за інгредієнтами. Для рідин прийнято 1 мл ≈ 1 г.",
+  "recipeTotalWeightManualHelper": "Введено вручну, тому зміна інгредієнтів на неї не вплине.",
+  "recipeTotalWeightUseIngredientTotalButton": "Використати суму інгредієнтів",
+  "settingsKjAdjustmentLabel": "Щоденне коригування кДж",
+  "settingsShowAiFeaturesLabel": "Показувати функції ШІ",
+  "@settingsShowAiFeaturesLabel": {
+    "description": "Settings switch (#1518). Off hides Snap meal, the AI badges and AI meal assistance, and stops anything being sent to an AI model."
+  },
+  "settingsShowAiFeaturesSubtitle": "Фото страви та допомога ШІ з прийомами їжі. Поки вимкнено, нічого не надсилається до моделі ШІ.",
+  "settingsDefaultToRawFoodUnitsLabel": "За замовчуванням вага чи об'єм, а не порції",
+  "settingsDefaultToRawFoodUnitsSubtitle": "Якщо в продукту є порція, записувати за вагою чи об'ємом. Порції все одно можна вибрати у списку одиниць.",
+  "shareCodeErrorLabel": "Не вдалося поділитися кодом. Спробуйте ще раз або скопіюйте його.",
+  "shareFoodLabel": "Поділитися продуктом",
+  "shareQrTooLargeLabel": "Цей код завеликий для QR-зображення. Скопіюйте код або поділіться ним як текстом.",
+  "shareQrUnavailableLabel": "Не вдалося створити QR-зображення. Скопіюйте код або поділіться ним як текстом.",
+  "logWaterAmountLabelFlOz": "Додати {amount} рідк. унц.",
+  "@logWaterAmountLabelFlOz": {
+    "placeholders": {
+      "amount": {
+        "type": "int"
+      }
+    }
+  },
+  "waterChipLabelFlOz": "{current} / {goal} рідк. унц.",
+  "@waterChipLabelFlOz": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "goal": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceInputStartTooltip": "Продиктувати прийом їжі",
+  "voiceInputStopTooltip": "Зупинити прослуховування",
+  "voiceInputLanguageTooltip": "Мова диктування: {language}. Торкніться, щоб змінити.",
+  "@voiceInputLanguageTooltip": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceInputPermissionDenied": "Дозвольте доступ до мікрофона та розпізнавання мовлення, щоб диктувати прийом їжі.",
+  "voiceInputUnavailable": "Розпізнавання мовлення недоступне на цьому пристрої.",
+  "aiAssistDisclosureOwnServerGemini": "Зі збереженою адресою текст, який ви вводите на екрані додавання кількох позицій — і будь-яке фото, яке ви там зчитуєте — надсилається до Gemini API від Google за адресою {host}. Це не сервер, який ви запускаєте самі: його отримує Google, а проєкт не має жодних стосунків із Google. За безоплатного використання Gemini API Google може використовувати надіслане для вдосконалення своїх продуктів і машинного навчання, а також його можуть читати рецензенти-люди. За платного використання, а також за будь-якого використання в ЄЕЗ, Швейцарії та Великій Британії Google не використовує надіслане для вдосконалення своїх продуктів, але протягом обмеженого часу зберігає його в журналах для виявлення зловживань.",
+  "@aiAssistDisclosureOwnServerGemini": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistModelCheaperThanRecommendedLabel": "Дешевша за рекомендовану модель",
+  "@aiAssistModelCheaperThanRecommendedLabel": {
+    "description": "Note under a model in the AI settings: it costs less than the first (recommended) model. A price fact only, no claim about quality."
+  },
+  "addMealSnapMealLabel": "Фото страви",
+  "addMealDescribeLabel": "Описати",
+  "bulkAddReviewTitle": "Перегляд позицій",
+  "bulkAddUpdateMatchesLabel": "Оновити відповідники",
+  "bulkAddYourPhotoLabel": "Ваше фото",
+  "bulkAddRetakeLabel": "Зробити нове фото",
+  "addToListLabel": "Додати до списку",
+  "bulkAddToListLabel": "{count, plural, one{Додати {count} позицію} few{Додати {count} позиції} many{Додати {count} позицій} other{Додати {count} позиції}}",
+  "@bulkAddToListLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "logTrayTitle": "До запису · {count}",
+  "@logTrayTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "logTrayRemoveLabel": "Прибрати зі списку",
+  "logTrayEditAmountLabel": "Змінити кількість",
+  "logTrayAddedLabel": "Додано до списку",
+  "logTrayLogFailedLabel": "Не вдалося записати ці позиції. Спробуйте ще раз.",
+  "settingsSupportLabel": "Підтримати OpenNutriTracker",
+  "settingsSupportSubtitle": "Донат, переклад, код, оцінка",
+  "supportHeader": "OpenNutriTracker безкоштовний, без реклами та з відкритим кодом, створений волонтерами. Якщо він вам допомагає, ось кілька способів віддячити.",
+  "supportGroupSpreadWord": "Розкажіть іншим",
+  "supportGroupSkills": "Допоможіть своїми навичками",
+  "supportGroupMoney": "Підтримайте грошима",
+  "supportRateTitle": "Оцініть застосунок",
+  "supportRateSubtitle": "Оцінка допомагає іншим знайти OpenNutriTracker.",
+  "supportShareTitle": "Поділіться з другом",
+  "supportShareSubtitle": "Надішліть посилання через будь-який застосунок.",
+  "supportStarTitle": "Поставте зірку на GitHub",
+  "supportStarSubtitle": "Підтримайте проєкт там, де його шукають розробники.",
+  "supportTranslateTitle": "Допоможіть із перекладом",
+  "supportTranslateSubtitle": "Перекладайте в браузері на Weblate. Програмувати не потрібно.",
+  "supportReportTitle": "Повідомте про помилку чи ідею",
+  "supportReportSubtitle": "Створіть запит на GitHub. Інші зможуть його переглянути й проголосувати.",
+  "supportCodeTitle": "Долучіться кодом",
+  "supportCodeSubtitle": "Flutter і Dart. Почніть із посібника для контриб'юторів.",
+  "supportTipTitle": "Залишити донат",
+  "supportTipSubtitle": "Разовий донат через магазин застосунків. Нічого не розблоковує — просто допомагає.",
+  "supportTipSmall": "Невеликий донат",
+  "supportTipMedium": "Середній донат",
+  "supportTipLarge": "Великий донат",
+  "supportTipThanksTitle": "Дякуємо!",
+  "supportTipThanksBody": "Ваш внесок — {tipName} ({price}) — допомагає зберегти OpenNutriTracker безкоштовним.",
+  "@supportTipThanksBody": {
+    "placeholders": {
+      "tipName": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "supportTipLeft": "Ви залишили донат — дякуємо!",
+  "supportTipLoadFailed": "Не вдалося завантажити варіанти донатів. Вони доступні у версіях застосунку з App Store і Google Play.",
+  "supportTipPending": "Ваш донат очікує завершення платежу.",
+  "supportTipFailed": "Донат не пройшов.",
+  "supportShareLinks": "App Store: {appStoreUrl}\nGoogle Play: {playStoreUrl}",
+  "@supportShareLinks": {
+    "placeholders": {
+      "appStoreUrl": {
+        "type": "String"
+      },
+      "playStoreUrl": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarPreviousMonthLabel": "Попередній місяць",
+  "@calendarPreviousMonthLabel": {
+    "description": "Screen reader label of the Diary calendar's left arrow."
+  },
+  "calendarNextMonthLabel": "Наступний місяць",
+  "@calendarNextMonthLabel": {
+    "description": "Screen reader label of the Diary calendar's right arrow."
+  },
+  "removeIngredientLabel": "Видалити інгредієнт",
+  "@removeIngredientLabel": {
+    "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
+  }
 }
