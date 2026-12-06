@@ -69,3 +69,83 @@ At the best revert all the visible generated files now, only env.g.dart is neede
 7.⁠ ⁠Restart VSC, VSC detects now that this is a flutter project. On the Bottom Right "No Device" ist displayed, click on it, then select "Start Medium Phone" on the command Palette on the top. Wait for the phone to boot up.
 
 8. Press F5 to start a debug session (may take a while on the first time). Keep the virtual phone running all the time, just start and stop Debugging.
+
+## macOS and Linux setup
+
+The following steps are shared by the iOS and Android paths below. Contributions should target the `develop` branch; see [CONTRIBUTING.md](CONTRIBUTING.md) for the branch and pull-request rules.
+
+1. Install [FVM](https://fvm.app/) and clone the repository:
+
+```sh
+git clone https://github.com/simonoppowa/OpenNutriTracker.git
+cd OpenNutriTracker
+fvm install
+```
+
+2. Create the local environment file and install the pinned Flutter dependencies:
+
+```sh
+cp .env.example .env
+fvm flutter pub get
+```
+
+Edit `.env` if you need live backend credentials. The placeholders are enough for a debug build that does not use those services; see `docs/supabase-self-hosting.md` for a self-hosted food database.
+
+3. Run build_runner:
+
+```sh
+fvm dart run build_runner build
+```
+
+If your `flutter` and `dart` commands already point at the FVM SDK, the equivalent repository shortcuts are `just install` and `just build`. Review generated changes before committing and do not include unrelated generated files.
+
+### iOS on macOS
+
+1. Install Xcode from the App Store, then run `fvm flutter doctor -v` and resolve any remaining Xcode or CocoaPods issues it reports.
+
+2. Start the iOS simulator:
+
+```sh
+open -a Simulator
+fvm flutter devices
+```
+
+3. Run the app from the repository root:
+
+```sh
+fvm flutter run
+```
+
+The first iOS build can take several minutes while Flutter builds the app and installs CocoaPods dependencies. If CocoaPods specifically reports a missing `Pods` project, run `cd ios && pod install && cd ..`, then retry.
+
+To run on a physical iPhone, open `ios/Runner.xcworkspace` in Xcode, select the `Runner` target, and choose your development team under **Signing & Capabilities**. Change the bundle identifier if your team cannot use the existing one. Simulator builds do not require signing.
+
+### Android on macOS or Linux
+
+1. Install Android Studio with the Android SDK, Android SDK Command-line Tools, and an emulator image. You can use **More Actions → SDK Manager** and **Virtual Device Manager** as described in the Windows section.
+
+2. Point Flutter at the SDK. The default locations are commonly:
+
+```sh
+# macOS
+fvm flutter config --android-sdk "$HOME/Library/Android/sdk"
+
+# Linux example
+fvm flutter config --android-sdk "$HOME/Android/Sdk"
+```
+
+Use the actual SDK path shown in Android Studio if yours differs. Accept the Android licenses and verify the setup:
+
+```sh
+fvm flutter doctor --android-licenses
+fvm flutter doctor -v
+```
+
+3. Create and start a virtual device in Android Studio, or use an existing emulator. Then run:
+
+```sh
+fvm flutter devices
+fvm flutter run
+```
+
+For a physical Android device, enable developer options and USB debugging, connect the device, and accept the debugging prompt before running `fvm flutter run`.
