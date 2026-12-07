@@ -288,6 +288,14 @@ void main() {
       );
     });
 
+    test('Search-a-licious "xx:" brand prefix is stripped', () {
+      final product = OFFProductDTO.fromJson({
+        'code': '1',
+        'brands': ['xx:德青源', 'xx:Seven Eleven', 'xx:', 'Gerber'],
+      });
+      expect(product.brands, '德青源, Seven Eleven, Gerber');
+    });
+
     test('blank entries in a brands list are dropped', () {
       final product = OFFProductDTO.fromJson({
         'code': '1',
