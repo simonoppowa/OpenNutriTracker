@@ -1,1 +1,1912 @@
-{}
+{
+  "activityExample": "p. ex. córrer, anar en bicicleta, ioga ...",
+  "activityLabel": "Activitat",
+  "addItemLabel": "Afegeix un element nou:",
+  "addLabel": "Afegeix",
+  "addToSectionLabel": "Afegeix a {section}",
+  "@addToSectionLabel": {
+    "description": "Screen reader label of the plus at the foot of a meal or activity list, e.g. 'Add to Breakfast'.",
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "additionalInfoLabelCompendium2011": "Informació proporcionada\n pel \n«2024 Compendium\n of Physical Activities»",
+  "additionalInfoLabelCustom": "Aliment personalitzat",
+  "additionalInfoLabelFDC": "Més informació a\nFoodData Central",
+  "additionalInfoLabelSource": "Més informació a\n{sourceName}",
+  "@additionalInfoLabelSource": {
+    "placeholders": {
+      "sourceName": {
+        "type": "String"
+      }
+    }
+  },
+  "foodSourcesAlwaysEnabledLabel": "Sempre activada",
+  "foodSourcesHelpText": "Els resultats de la cerca provenen d'aquestes bases de dades d'aliments. Open Food Facts s'utilitza per a la cerca de productes i de codis de barres i sempre està activada.",
+  "machineTranslatedNameHint": "Nom traduït automàticament",
+  "measureUnitBar": "{count, plural, one{barreta} other{barretes}}",
+  "@measureUnitBar": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitBottle": "{count, plural, one{ampolla} other{ampolles}}",
+  "@measureUnitBottle": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitCan": "{count, plural, one{llauna} other{llaunes}}",
+  "@measureUnitCan": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitCup": "{count, plural, one{tassa} other{tasses}}",
+  "@measureUnitCup": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitEgg": "{count, plural, one{ou} other{ous}}",
+  "@measureUnitEgg": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitPackage": "{count, plural, one{paquet} other{paquets}}",
+  "@measureUnitPackage": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitPiece": "{count, plural, one{peça} other{peces}}",
+  "@measureUnitPiece": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitPortion": "{count, plural, one{porció} other{porcions}}",
+  "@measureUnitPortion": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitServing": "{count, plural, one{ració} other{racions}}",
+  "@measureUnitServing": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitSlice": "{count, plural, one{llesca} other{llesques}}",
+  "@measureUnitSlice": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitTablespoon": "{count, plural, one{cullerada} other{cullerades}}",
+  "@measureUnitTablespoon": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitTeaspoon": "{count, plural, one{culleradeta} other{culleradetes}}",
+  "@measureUnitTeaspoon": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "settingsFoodSourcesLabel": "Bases de dades d'aliments",
+  "settingsFoodSourcesSubtitle": "Trieu d'on provenen els resultats de la cerca d'aliments",
+  "onboardingOtherOptionsLabel": "Altres opcions",
+  "onboardingOtherOptionsSubtitle": "Personalitzeu l'aplicació — podeu canviar-ho tot més tard a la configuració",
+  "additionalInfoLabelOFF": "Més informació a\nOpenFoodFacts",
+  "additionalInfoLabelRecipe": "Recepta personalitzada",
+  "additionalInfoLabelUnknown": "Aliment desconegut",
+  "ageLabel": "Edat",
+  "allItemsLabel": "Tots",
+  "alphaVersionName": "[Alfa]",
+  "appDescription": "OpenNutriTracker és una aplicació gratuïta i de codi obert, que respecta la vostra privadesa, per fer el seguiment de les calories i els nutrients.",
+  "appLicenseLabel": "Llicència GPL-3.0",
+  "appTitle": "OpenNutriTracker",
+  "appVersionName": "Versió {versionNumber}",
+  "@appVersionName": {
+    "placeholders": {
+      "versionNumber": {
+        "type": "String"
+      }
+    }
+  },
+  "barcodeInvalidEan13CheckDigit": "Sembla que aquest codi de barres de 13 dígits s'ha escrit malament: l'últim dígit no concorda amb la resta",
+  "baseQuantityLabel": "Valors nutricionals per",
+  "bmiInfo": "L'índex de massa corporal (IMC) és un índex per classificar el sobrepès i l'obesitat en adults. Es defineix com el pes en quilograms dividit pel quadrat de l'alçada en metres (kg/m²).\n\nL'IMC no distingeix entre la massa grassa i la massa muscular, i en algunes persones pot ser enganyós.",
+  "bmiInfoClassificationSection": "Classificació de l'OMS",
+  "bmiInfoFormulaSection": "Fórmula",
+  "bmiInfoScreenTitle": "Com es calcula el vostre IMC",
+  "bmiLabel": "IMC",
+  "breakfastExample": "p. ex. cereals, llet, cafè ...",
+  "breakfastLabel": "Esmorzar",
+  "burnedLabel": "cremades",
+  "buttonNextLabel": "SEGÜENT",
+  "buttonResetLabel": "Restableix",
+  "buttonSaveLabel": "Desa",
+  "buttonStartLabel": "COMENÇA",
+  "buttonYesLabel": "SÍ",
+  "calciumLabel": "calci",
+  "calculationsMacronutrientsDistributionLabel": "Distribució de macros",
+  "calculationsMacrosDistribution": "{pctCarbs} % hidrats, {pctFats} % greixos, {pctProteins} % proteïnes",
+  "@calculationsMacrosDistribution": {
+    "placeholders": {
+      "pctCarbs": {},
+      "pctFats": {},
+      "pctProteins": {}
+    }
+  },
+  "calculationsRecommendedLabel": "(recomanada)",
+  "calculationsTDEEIOM2006Label": "Equació de l'Institute of Medicine (2005)",
+  "calculationsTDEELabel": "Equació del TDEE",
+  "calorieWidgetAccessibilityLabel": "{consumed} de {goal} quilocalories",
+  "@calorieWidgetAccessibilityLabel": {
+    "description": "Spoken by VoiceOver for the iOS home-screen calorie widget.",
+    "placeholders": {
+      "consumed": {
+        "type": "String"
+      },
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "calorieWidgetDescription": "Les calories consumides avui i el vostre objectiu.",
+  "@calorieWidgetDescription": {
+    "description": "Subtitle of the calorie widget in the iOS widget gallery."
+  },
+  "calorieWidgetGoalLabel": "de {goal}",
+  "@calorieWidgetGoalLabel": {
+    "description": "Shown under the kcal eaten inside the calorie widget's progress ring, e.g. 'of 2000'.",
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "calorieWidgetOpenAppHint": "Obriu l'aplicació",
+  "@calorieWidgetOpenAppHint": {
+    "description": "Calorie widget placeholder, shown until the app has written today's figures."
+  },
+  "caloriesProfileAveragedLabel": "Referència mitjana (per defecte)",
+  "caloriesProfileEstrogenTypicalLabel": "Referència típica d'estrògens",
+  "caloriesProfileInfoBody": "No hi ha cap referència de calories publicada per a persones no binàries: les equacions de referència es basen en mostres masculines i femenines. Per defecte fem servir la mitjana de totes dues, un punt de partida neutre que no us demana que reveleu res més sobre el vostre cos. El control lliscant de kcal de la configuració sempre és disponible per afinar-ho; això és un punt de partida, no una estimació precisa.",
+  "caloriesProfileInfoTitle": "Referència de calories",
+  "caloriesProfileTestosteroneTypicalLabel": "Referència típica de testosterona",
+  "carbohydrateLabel": "hidrats de carboni",
+  "carbsLabel": "hidrats",
+  "carbsLabelShort": "h",
+  "cholesterolLabel": "colesterol",
+  "chooseWeeklyWeightGoalLabel": "Ritme setmanal de pes",
+  "chooseWeightGoalLabel": "Trieu l'objectiu de pes",
+  "clearOffCacheConfirmContent": "Elimina els resultats de cerca i d'escaneig d'Open Food Facts i FDC desats a la memòria cau local. La memòria cau es torna a crear automàticament a mesura que cerqueu i escanegeu productes. Els vostres àpats personalitzats no es veuen afectats.",
+  "clearOffCacheConfirmTitle": "Voleu buidar els elements de la memòria cau?",
+  "clearOffCacheLabel": "Buida els elements de la memòria cau",
+  "clearOffCacheSubtitle": "{count} element(s) · {size}",
+  "@clearOffCacheSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "cmLabel": "cm",
+  "codeCopiedLabel": "S'ha copiat el codi",
+  "copyCodeLabel": "Copia el codi",
+  "copyDialogTitle": "A quin tipus d'àpat el voleu copiar?",
+  "copyOrDeleteTimeDialogContent": "Amb «Copia a avui» podeu copiar l'àpat al dia d'avui. Amb «Suprimeix» podeu suprimir l'àpat.",
+  "copyOrDeleteTimeDialogTitle": "Què voleu fer?",
+  "createCustomDialogContent": "Voleu crear un aliment personalitzat?",
+  "createCustomDialogTitle": "Voleu crear un aliment personalitzat?",
+  "createRecipeTitle": "Crea una recepta",
+  "csvImportContributeOffAndroidLink": "Android",
+  "csvImportContributeOffIosLink": "iOS",
+  "csvImportContributeOffPrefix": "Teniu un codi de barres? Ajudeu tothom afegint el producte a Open Food Facts:",
+  "csvImportErrorLabel": "No s'ha pogut llegir el fitxer CSV. Comproveu-ne el format i torneu-ho a provar.",
+  "csvImportPartialLabel": "S'han importat {imported} àpat(s); s'han omès {skipped} fila(es) perquè tenien dades no vàlides.",
+  "@csvImportPartialLabel": {
+    "placeholders": {
+      "imported": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "csvImportSuccessLabel": "S'han importat {count} àpat(s).",
+  "@csvImportSuccessLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "customActivityDescription": "Introduïu directament les calories cremades, per a entrenaments que no són a la llista o per a dades d'una polsera o un rellotge d'activitat",
+  "customActivityDescriptionKj": "Introduïu directament els quilojoules cremats, per a entrenaments que no són a la llista o per a dades d'una polsera o un rellotge d'activitat",
+  "customActivityKcalHint": "p. ex. 250",
+  "customActivityKcalLabel": "Calories cremades",
+  "customActivityName": "Activitat personalitzada",
+  "customActivityNameFieldHint": "p. ex. Tornada a casa en bici al vespre",
+  "customActivityNameFieldLabel": "Nom (opcional)",
+  "customActivityPickFromTemplate": "Tria entre les plantilles desades",
+  "customActivitySaveAsTemplate": "Desa com a plantilla per a la propera vegada",
+  "customActivityTemplatesEmpty": "Encara no heu desat cap plantilla. Marqueu «Desa com a plantilla per a la propera vegada» per desar una activitat personalitzada per a més endavant.",
+  "customMealBarcodeHint": "Escanegeu o escriviu un codi de barres per recuperar aquest àpat més endavant",
+  "customMealBarcodeInvalid": "El codi de barres ha de tenir entre 8 i 14 dígits",
+  "customMealBarcodeLabel": "Codi de barres",
+  "customMealBarcodeScanButton": "Escaneja el codi de barres",
+  "customMealFormAdvanced": "Avançat",
+  "customMealFormAdvancedHelp": "Definiu les mides i els valors per cada 100 per escalar-ho amb precisió.",
+  "customMealFormModeLabel": "Vista del formulari",
+  "customMealFormSimple": "Senzill",
+  "customMealFormSimpleHelp": "Escriviu els totals d'una ració.",
+  "customMealFormSimpleFieldHelper": "{unit} en una ració",
+  "@customMealFormSimpleFieldHelper": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "customMealsDeleteConfirmContent": "També s'eliminaran totes les entrades del diari d'aquest perfil que facin servir aquest àpat.",
+  "customMealsDeleteConfirmTitle": "Voleu suprimir l'àpat personalitzat?",
+  "customMealsEmptyLabel": "Encara no heu desat cap àpat personalitzat.",
+  "dailyKcalAdjustmentLabel": "Ajust diari de kcal:",
+  "dailyKjAdjustmentLabel": "Ajust diari de kJ:",
+  "dataCollectionLabel": "Envia informes d'error per ajudar a corregir errors. No s'hi inclou cap registre d'aliments ni dades de pes.",
+  "deleteAllLabel": "Suprimeix-ho tot",
+  "settingsDeleteAllDataLabel": "Restableix les dades del perfil",
+  "settingsDeleteAllDataSubtitle": "Perfil, àpats, activitats, historial de pes i sessions de dejuni",
+  "settingsDeleteAllDataConfirmTitle": "Voleu restablir les dades del perfil?",
+  "settingsDeleteAllDataConfirmContent": "Això elimina el perfil, els àpats, les activitats, l'historial de pes i les sessions de dejuni només del perfil actual. També elimina la clau del proveïdor d'IA i l'adreça del servidor, que comparteixen tots els perfils d'aquest dispositiu. El contingut compartit (àpats personalitzats, receptes, plantilles d'activitat) i els catàlegs d'Open Food Facts i USDA Food Data Central no es veuen afectats. Aquesta acció no es pot desfer.",
+  "policyChangeNoticeTitle": "Hem actualitzat la política de privadesa",
+  "policyChangeNoticeBody": "L'aplicació continua fent exactament el mateix. El que ha canviat és tot el que us n'expliquem.\n\nAra indiquem el nom dels serveis que sempre han rebut les vostres cerques. Hi ha una secció nova sobre les dades de salut, per a la importació d'entrenaments que podeu activar. I ara informem de la ubicació aproximada que el nostre servidor de cerca d'aliments registra amb cada sol·licitud i conserva durant 24 hores.\n\nEl vostre diari es continua desant al vostre dispositiu, com sempre.",
+  "policyChangeNoticeReadAction": "Llegeix la política",
+  "policyChangeNoticeDismissAction": "Entesos",
+  "settingsDeleteAllDataConfirmAction": "Restableix el perfil",
+  "lowKcalWarningTitle": "Aquest objectiu diari és força baix",
+  "lowKcalWarningBody": "La majoria d'adults no haurien de menjar menys de {threshold} kcal al dia de manera continuada sense supervisió mèdica. Us recomanem que en parleu amb un professional sanitari abans de mantenir un objectiu tan baix.",
+  "@lowKcalWarningBody": {
+    "placeholders": {
+      "threshold": {
+        "type": "int"
+      }
+    }
+  },
+  "lowKcalWarningViewDisclaimer": "Mostra l'avís legal",
+  "deleteSelectedRecipesConfirmTitle": "Voleu suprimir les receptes seleccionades ({count})?",
+  "@deleteSelectedRecipesConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteTimeDialogContent": "Voleu suprimir l'element seleccionat?",
+  "deleteTimeDialogPluralContent": "Voleu suprimir tots els elements d'aquest àpat?",
+  "deleteTimeDialogPluralTitle": "Voleu suprimir els elements?",
+  "deleteTimeDialogTitle": "Voleu suprimir l'element?",
+  "dialogCancelLabel": "CANCEL·LA",
+  "dialogCopyLabel": "Copia a avui",
+  "dialogDeleteLabel": "SUPRIMEIX",
+  "dialogOKLabel": "D'acord",
+  "diaryFutureDateWarning": "Esteu editant una data futura",
+  "diaryLabel": "Diari",
+  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} kcal",
+  "@diaryMealKcalConsumedOfTarget": {
+    "placeholders": {
+      "consumed": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "diaryNutrientPanelDataDisclaimer": "Aquí només se sumen els nutrients que consten als àpats que heu registrat. Si a un àpat li falta un valor, no aporta res a aquell nutrient, de manera que aquests totals poden quedar per sota de la realitat.",
+  "diaryNutrientPanelTitle": "Nutrients d'avui",
+  "driPanelInfoTitle": "Ingesta de referència",
+  "driPanelInfoBody": "Aquests valors de referència provenen de les ingestes dietètiques de referència (DRI) de l'IOM per a adults i varien segons l'edat i el gènere. Són un punt de referència, no un objectiu: les vostres necessitats poden ser diferents.",
+  "driPanelInfoLinkLabel": "Font: IOM Dietary Reference Intakes",
+  "driPanelReferenceLabel": "ref. {value}",
+  "@driPanelReferenceLabel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "diarySortByCarbs": "Hidrats (de més a menys)",
+  "diarySortByFat": "Greixos (de més a menys)",
+  "diarySortByKcal": "Calories (de més a menys)",
+  "diarySortByLabel": "Ordena per",
+  "diarySortByProtein": "Proteïnes (de més a menys)",
+  "diarySortByTime": "Hora d'addició",
+  "dinnerExample": "p. ex. sopa, pollastre, vi ...",
+  "dinnerLabel": "Sopar",
+  "discardChangesConfirmLabel": "Descarta",
+  "discardChangesContent": "Es perdran els canvis que no hàgiu desat.",
+  "discardChangesTitle": "Voleu descartar els canvis?",
+  "disclaimerAcknowledgeLabel": "Ho entenc",
+  "disclaimerText": "OpenNutriTracker no és una aplicació mèdica. Les dades proporcionades no estan validades i s'han d'utilitzar amb precaució. Mantingueu un estil de vida saludable i consulteu un professional si teniu cap problema. No se'n recomana l'ús durant una malaltia, l'embaràs o la lactància. Per consultar les fonts revisades per parells en què es basa cada càlcul, toqueu la icona d'informació a la pantalla d'Inici o de Perfil.",
+  "downloadSampleCsvAction": "Àpats d'exemple (csv)",
+  "downloadSampleJsonAction": "Àpats d'exemple (json)",
+  "downloadSampleRecipesCsvAction": "Receptes d'exemple (csv)",
+  "downloadSampleRecipesJsonAction": "Receptes d'exemple (json)",
+  "duplicateMealDialogContent": "Aquest aliment ja s'ha afegit avui a aquest àpat. Voleu tornar-lo a afegir?",
+  "duplicateRecipeLabel": "Duplica",
+  "duplicateRecipeNameSuffix": "(còpia)",
+  "editItemDialogTitle": "Edita l'element",
+  "editMealLabel": "Edita l'àpat",
+  "editRecipeTitle": "Edita la recepta",
+  "energyLabel": "energia",
+  "energyLeftLabel": "restants",
+  "energyTooMuchLabel": "de més",
+  "energyUnitKcalLabel": "Quilocalories (kcal)",
+  "energyUnitKjLabel": "Quilojoules (kJ)",
+  "errorFetchingProductData": "Error en obtenir les dades del producte",
+  "errorLoadingActivities": "Error en carregar les activitats",
+  "errorLoadingFavourites": "Error en carregar els favorits",
+  "errorMealSave": "Error en desar l'àpat. Heu introduït correctament la informació de l'àpat?",
+  "errorOpeningBrowser": "Error en obrir el navegador",
+  "errorOpeningEmail": "Error en obrir l'aplicació de correu electrònic",
+  "errorProductNotFound": "No s'ha trobat el producte",
+  "exportAction": "Exporta",
+  "exportImportAppDataLabel": "Exporta / importa les dades de l'aplicació",
+  "exportImportCsvRecipesNote": "El CSV conserva l'activitat, el registre d'àpats i els dies amb seguiment. Les receptes, els favorits i les fotos que hàgiu adjuntat només es desen en JSON: canvieu a JSON si els voleu incloure a la còpia de seguretat.",
+  "exportImportDescription": "Podeu exportar les dades de l'aplicació a un fitxer zip i importar-les més tard. És útil si voleu fer una còpia de seguretat de les dades o transferir-les a un altre dispositiu.\n\nL'aplicació no utilitza cap servei al núvol per desar les vostres dades.",
+  "exportImportErrorLabel": "Error d'exportació / importació",
+  "exportImportErrorUnreadableLabel": "No s'ha pogut llegir el fitxer seleccionat. Trieu la còpia de seguretat .zip que va exportar OpenNutriTracker.",
+  "exportImportErrorWriteFailedLabel": "No s'ha pogut desar el fitxer a la ubicació triada. Proveu una altra carpeta.",
+  "exportImportSuccessLabel": "Exportació / importació correcta",
+  "fatLabel": "greixos",
+  "fatLabelShort": "g",
+  "favouriteAddTooltip": "Afegeix als favorits",
+  "favouriteRemoveTooltip": "Treu dels favorits",
+  "favouritesEmptySubtitle": "Toqueu l'estrella de qualsevol aliment o àpat per tenir-lo aquí, a punt per registrar-lo.",
+  "favouritesEmptyTitle": "Encara no hi ha favorits",
+  "favouritesLabel": "Favorits",
+  "fiberLabel": "fibra",
+  "flOzUnit": "fl.oz",
+  "ftLabel": "ft",
+  "inLabel": "in",
+  "genderFemaleLabel": "femení",
+  "genderLabel": "Gènere",
+  "genderMaleLabel": "masculí",
+  "genderNonBinaryLabel": "no binari",
+  "goalGainWeight": "Guanyar pes",
+  "goalLabel": "Objectiu",
+  "goalLoseWeight": "Perdre pes",
+  "goalMaintainWeight": "Mantenir el pes",
+  "gramMilliliterUnit": "g/ml",
+  "gramUnit": "g",
+  "heightLabel": "Alçada",
+  "homeLabel": "Inici",
+  "homeFirstMealHint": "Toqueu + per registrar el primer àpat o la primera activitat",
+  "homeDemoBannerLabel": "Esteu veient dades d'exemple",
+  "homeDemoBannerAction": "Configura el perfil",
+  "homeDemoBannerConfirmTitle": "Voleu configurar el vostre propi perfil?",
+  "homeDemoBannerConfirmContent": "S'esborraran les dades d'exemple i configurareu el vostre propi perfil. Aquesta acció no es pot desfer.",
+  "homeDemoBannerConfirmAction": "Continua",
+  "trendsDailyAverageLabel": "Mitjana diària",
+  "trendsLabel": "Tendències",
+  "youLabel": "Vós",
+  "trendsCaloriesLabel": "Calories",
+  "trendsDaysOnTrack": "dies dins l'objectiu aquesta setmana",
+  "trendsDayStreakLabel": "dies seguits",
+  "trendsBestStreakLabel": "millor",
+  "trendsPerWeekSuffix": "/setmana",
+  "trendsWeeksToGoalLabel": "setmanes fins a l'objectiu",
+  "trendsWaterLabel": "Aigua",
+  "importAction": "Importa",
+  "importActivityConfirmContent": "Aquestes activitats s'afegiran al dia d'avui.",
+  "importActivityConfirmTitle": "Voleu importar {count} activitats?",
+  "@importActivityConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importActivityLabel": "Importa un entrenament compartit",
+  "importActivitySuccessLabel": "S'ha importat l'entrenament",
+  "importCustomFoodDataDescription": "Importeu els vostres àpats des d'un fitxer CSV o enganxant-hi JSON. Baixeu un exemple per veure el format esperat i els camps obligatoris.",
+  "importCustomFoodDataLabel": "Importa dades d'aliments personalitzats",
+  "importMealConfirmContent": "Aquests elements s'afegiran a «{mealType}».",
+  "@importMealConfirmContent": {
+    "placeholders": {
+      "mealType": {
+        "type": "String"
+      }
+    }
+  },
+  "importMealConfirmTitle": "Voleu importar {count} elements?",
+  "@importMealConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importMealErrorLabel": "Codi QR no vàlid",
+  "importMealLabel": "Importa un àpat compartit",
+  "sharedMealParseLabel": "Interpreta",
+  "sharedMealInvalidCodeLabel": "Introduïu un codi d'àpat compartit vàlid.",
+  "sharedMealUnnamedLabel": "Aliment sense nom",
+  "sharedMealUnavailableLabel": "No disponible: aquest element s'ometrà.",
+  "sharedMealTotalLabel": "Total",
+  "sharedMealPartialTotalLabel": "Total (incomplet)",
+  "importMealSuccessLabel": "S'ha importat l'àpat",
+  "importMealsCsvAction": "Importa àpats (csv)",
+  "importMealsJsonAction": "Importa àpats (json)",
+  "importOffFetchFailedLabel": "Elements que no s'han pogut obtenir d'OpenFoodFacts: {count}.",
+  "@importOffFetchFailedLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importRecipeConfirmContent": "Ingredients: {count}. Voleu importar aquesta recepta?",
+  "@importRecipeConfirmContent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importRecipeErrorLabel": "No s'ha pogut interpretar el codi de la recepta",
+  "importRecipeLabel": "Importa una recepta",
+  "importRecipeSuccessLabel": "S'ha importat la recepta",
+  "importRecipesCsvAction": "Importa receptes (csv)",
+  "importRecipesJsonAction": "Importa receptes (json)",
+  "inconsistentNutritionWarningBody": "Aquests valors no acaben de quadrar: les calories que heu introduït no coincideixen amb l'energia dels hidrats, els greixos i les proteïnes de sota. Voleu desar-ho igualment o revisar-ho?",
+  "inconsistentNutritionWarningEdit": "Revisa-ho",
+  "inconsistentNutritionWarningSaveAnyway": "Desa igualment",
+  "inconsistentNutritionWarningTitle": "Les xifres no acaben de quadrar",
+  "infoAddedActivityLabel": "S'ha afegit una activitat nova",
+  "infoAddedIntakeLabel": "S'ha afegit una ingesta nova",
+  "ironLabel": "ferro",
+  "itemDeletedSnackbar": "S'ha suprimit l'element",
+  "itemUpdatedSnackbar": "S'ha actualitzat l'element",
+  "kcalGoalInfoActivityExplanation": "Les calories cremades amb les activitats registrades se sumen al vostre objectiu, de manera que el dèficit o el superàvit previst es manté igual els dies d'entrenament.",
+  "kcalGoalInfoActivitySection": "Pas 4 · Exercici d'avui",
+  "kcalGoalInfoAdjustmentExplanationFlat": "El vostre objectiu de pes aplica un ajust diari fix: −500 kcal per perdre'n, +500 kcal per guanyar-ne, 0 per mantenir-lo.",
+  "kcalGoalInfoAdjustmentExplanationWeekly": "El ritme setmanal determina l'ajust diari. 1 kg de greix corporal emmagatzema unes 7.700 kcal, de manera que cada kg per setmana modifica l'objectiu en unes 1.100 kcal al dia.",
+  "kcalGoalInfoAdjustmentSection": "Pas 2 · Ajust per l'objectiu de pes",
+  "kcalGoalInfoAppliedAdjustmentLabel": "Ajust aplicat",
+  "kcalGoalInfoAveragedNote": "Amb la referència mitjana, el vostre TDEE és el punt mitjà entre els resultats de les referències masculina i femenina.",
+  "kcalGoalInfoBaseAdjustmentLabel": "Ajust de l'objectiu",
+  "kcalGoalInfoEstimateNote": "Totes les fórmules són estimacions a escala de població — les necessitats individuals varien. El vostre objectiu és un punt de partida, no un consell mèdic.",
+  "kcalGoalInfoFemaleReferenceLabel": "Referència femenina",
+  "kcalGoalInfoInputsSection": "Les vostres dades",
+  "kcalGoalInfoIntro": "El vostre objectiu diari de calories es calcula amb equacions científiques publicades i només a partir dels valors següents. Aquesta pàgina mostra totes les xifres que intervenen en l'objectiu d'avui.",
+  "kcalGoalInfoLearnMoreLabel": "Documentació completa del càlcul",
+  "kcalGoalInfoMacroExplanation": "El vostre objectiu de calories es reparteix entre hidrats, greixos i proteïnes segons la vostra distribució de macros (per defecte: 60 % hidrats, 25 % greixos, 15 % proteïnes — es pot ajustar a Configuració). Els objectius en grams es dedueixen de les densitats energètiques: els hidrats de carboni i les proteïnes aporten 4 kcal per gram, i els greixos, 9 kcal per gram.",
+  "kcalGoalInfoMacroSection": "Distribució de macronutrients",
+  "kcalGoalInfoMaleReferenceLabel": "Referència masculina",
+  "kcalGoalInfoManualExplanation": "Un ajust fix que definiu a Configuració, per quan sabeu que les vostres necessitats són diferents de l'estimació.",
+  "kcalGoalInfoManualSection": "Pas 3 · Ajust manual",
+  "kcalGoalInfoPaRowLabel": "Coeficient d'activitat (PA)",
+  "kcalGoalInfoPalRowLabel": "Nivell d'activitat física (PAL)",
+  "kcalGoalInfoResultSection": "Objectiu de calories d'avui",
+  "kcalGoalInfoTaperNote": "Com que la reducció progressiva cap al pes objectiu està activada, l'ajust disminueix a mesura que us acosteu al pes objectiu (efecte complet a més de 5 kg de distància, manteniment a menys d'1 kg).",
+  "kcalGoalInfoTdeeExplanation": "La vostra despesa energètica diària total (TDEE) — l'energia que gasteu en un dia normal — s'estima amb l'equació de l'IOM 2005 a partir de l'edat, el pes, l'alçada i el nivell d'activitat.",
+  "kcalGoalInfoTdeeResultLabel": "El vostre TDEE",
+  "kcalGoalInfoTdeeSection": "Pas 1 · Energia de manteniment (TDEE)",
+  "kcalLabel": "kcal",
+  "kcalLeftLabel": "kcal restants",
+  "kcalTooMuchLabel": "kcal de més",
+  "kgLabel": "kg",
+  "kjLabel": "kJ",
+  "hourShortLabel": "h",
+  "@hourShortLabel": {
+    "description": "Short unit after a number of hours, e.g. '4 h', read by a screen reader on the day boundary slider."
+  },
+  "minuteShortLabel": "min",
+  "@minuteShortLabel": {
+    "description": "Short unit after a duration of activity in minutes, e.g. '30 min'."
+  },
+  "lbsLabel": "lbs",
+  "stLabel": "st",
+  "lunchExample": "p. ex. pizza, amanida, arròs ...",
+  "lunchLabel": "Dinar",
+  "macroDistributionLabel": "Distribució de macronutrients:",
+  "magnesiumLabel": "magnesi",
+  "mealBrandsLabel": "Marques",
+  "mealCarbsLabel": "Hidrats de carboni",
+  "mealDetailCurrentSelectionLabel": "(+{kcal} kcal de la selecció actual)",
+  "@mealDetailCurrentSelectionLabel": {
+    "placeholders": {
+      "kcal": {
+        "type": "String"
+      }
+    }
+  },
+  "mealDetailDayTotalLabel": "Total del dia: {consumed} / {goal}",
+  "@mealDetailDayTotalLabel": {
+    "placeholders": {
+      "consumed": {
+        "type": "String"
+      },
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "mealEnergyLabel": "Energia",
+  "mealFatLabel": "Greixos",
+  "mealImageLabel": "Afegeix una foto",
+  "mealImagePickFromGallery": "Tria de la galeria",
+  "mealImageRemove": "Elimina la foto",
+  "mealImageReplace": "Substitueix la foto",
+  "mealImageTakePhoto": "Fes una foto",
+  "mealKcalLabel": "kcal",
+  "mealNameLabel": "Nom de l'aliment",
+  "mealNameValidationError": "El nom de l'aliment ha de contenir almenys una lletra",
+  "mealNutrientsPerQtyLabel": "Per {qty} {unit}",
+  "@mealNutrientsPerQtyLabel": {
+    "placeholders": {
+      "qty": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "mealNutrientsTotalLabel": "Quantitat total",
+  "mealPatternFiveSmall": "Cinc àpats petits",
+  "mealPatternMediterranean": "Mediterrani",
+  "mealPatternOmad": "OMAD",
+  "mealPatternPresetsLabel": "Configuracions predefinides",
+  "mealPatternStandard": "Estàndard",
+  "mealPatternTwoMeal": "Dos àpats",
+  "mealProteinLabel": "Proteïnes",
+  "mealSizeLabel": "Mida de l'envàs",
+  "mealSizeLabelImperial": "Mida de l'envàs (oz/fl oz)",
+  "mealUnitLabel": "Unitat de l'aliment",
+  "micronutrientsLabel": "Micronutrients",
+  "milliliterUnit": "ml",
+  "missingProductInfo": "Al producte li falta informació obligatòria de kcal o de macronutrients",
+  "missingProductInfoFields": "Dades que falten: {fields}",
+  "@missingProductInfoFields": {
+    "description": "Under the missing-information warning on the food detail screen; names the required values the food lacks. {fields} is a comma-separated list of the nutrient labels, e.g. 'Missing: fat, protein'.",
+    "placeholders": {
+      "fields": {
+        "type": "String",
+        "example": "fat, protein"
+      }
+    }
+  },
+  "monounsaturatedFatLabel": "greixos monoinsaturats",
+  "newCustomMealLabel": "Nou aliment personalitzat",
+  "niacinLabel": "niacina (B3)",
+  "noActivityRecentlyAddedLabel": "No hi ha cap activitat afegida recentment",
+  "noMealsRecentlyAddedLabel": "No hi ha cap aliment afegit recentment",
+  "noResultsFound": "No s'ha trobat cap resultat",
+  "noResultsSubtitle": "Cap aliment no coincideix amb la cerca. Proveu un altre nom, escanegeu el codi de barres o creeu-ne un de propi.",
+  "noResultsScanBarcode": "Escaneja el codi de barres",
+  "noResultsCreateCustomFood": "Crea un aliment personalitzat",
+  "noResultsSearchAll": "Cerca-ho tot",
+  "partialResultsNotice": "Una de les fonts d'aliments no ha respost. És possible que faltin alguns resultats.",
+  "partialResultsAllSourcesDownNotice": "Cap font d'aliments en línia no ha respost. Només es mostren els aliments desats.",
+  "notAvailableLabel": "N/D",
+  "nothingAddedLabel": "No s'ha afegit res",
+  "notificationsDailyReminderBody": "No oblideu registrar els àpats d'avui!",
+  "notificationsDailyReminderChannelName": "Recordatoris diaris",
+  "notificationsDailyReminderChannelDescription": "Recordatori diari per registrar els àpats",
+  "notificationsDailyReminderTitle": "OpenNutriTracker",
+  "notificationsPermissionDeniedSnack": "S'ha denegat el permís de notificacions.",
+  "nutrientPanelAllHiddenLabel": "Tots els nutrients estan ocults — activeu-ne alguns a Configuració → Nutrients.",
+  "nutrientPanelLimitLabel": "límit",
+  "nutrientPanelDayLabel": "Dia",
+  "nutrientPanelWeekLabel": "Setmana",
+  "nutritionInfoLabel": "Informació nutricional",
+  "nutritionalStatusNormalWeight": "Pes normal",
+  "nutritionalStatusObeseClassI": "Obesitat de classe I",
+  "nutritionalStatusObeseClassII": "Obesitat de classe II",
+  "nutritionalStatusObeseClassIII": "Obesitat de classe III",
+  "nutritionalStatusPreObesity": "Preobesitat",
+  "nutritionalStatusRiskAverage": "Mitjà",
+  "nutritionalStatusRiskIncreased": "Augmentat",
+  "nutritionalStatusRiskLabel": "Risc de comorbiditats: {riskValue}",
+  "@nutritionalStatusRiskLabel": {
+    "placeholders": {
+      "riskValue": {
+        "type": "String"
+      }
+    }
+  },
+  "nutritionalStatusRiskLow": "Baix \n(però amb un risc més alt d'altres \nproblemes clínics)",
+  "nutritionalStatusRiskModerate": "Moderat",
+  "nutritionalStatusRiskSevere": "Greu",
+  "nutritionalStatusRiskVerySevere": "Molt greu",
+  "nutritionalStatusUnderweight": "Pes insuficient",
+  "offDisclaimer": "Les dades que us proporciona aquesta aplicació s'obtenen de la base de dades d'Open Food Facts. No es pot garantir l'exactitud, la completesa ni la fiabilitat de la informació proporcionada. Les dades es proporcionen «tal com són» i la font d'origen de les dades (Open Food Facts) no es fa responsable de cap dany derivat de l'ús que se'n faci.",
+  "onboardingActivityQuestionSubtitle": "Quin és el vostre nivell d'activitat? (sense comptar els entrenaments)",
+  "onboardingAdultEquationNotice": "Els objectius de calories es calculen amb equacions de referència per a adults. Si teniu menys de 19 anys, contrasteu el resultat amb un metge o un dietista.",
+  "onboardingBirthdayHint": "Introduïu la data",
+  "onboardingBirthdayQuestionSubtitle": "Quina és la vostra data de naixement?",
+  "onboardingBlockedActivitySnack": "Seleccioneu el vostre nivell d'activitat per continuar",
+  "onboardingBlockedBodySnack": "Introduïu una alçada i un pes vàlids per continuar",
+  "onboardingBlockedDemoPolicySnack": "Accepteu la política de privadesa per provar la demostració",
+  "onboardingBlockedGoalSnack": "Seleccioneu el vostre objectiu de pes per continuar",
+  "onboardingBlockedOverviewSnack": "Falten algunes dades. Torneu enrere i completeu els passos anteriors.",
+  "onboardingBlockedPolicySnack": "Accepteu la política de privadesa per continuar",
+  "onboardingBlockedProfileSnack": "Seleccioneu el vostre gènere i introduïu la data de naixement per continuar",
+  "onboardingEnterBirthdayLabel": "Data de naixement",
+  "onboardingGenderQuestionSubtitle": "Quin és el vostre gènere?",
+  "onboardingGoalQuestionSubtitle": "Quin és el vostre objectiu de pes actual?",
+  "onboardingFoodSourcesEnabledCount": "{enabled} de {total} activades",
+  "@onboardingFoodSourcesEnabledCount": {
+    "placeholders": {
+      "enabled": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingGoalSuggestedBadge": "Suggerit",
+  "onboardingGoalSuggestionBmi": "El vostre IMC és de {bmi} — OMS: {status}.",
+  "@onboardingGoalSuggestionBmi": {
+    "placeholders": {
+      "bmi": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingGoalSuggestionTarget": "Segons el pes objectiu que heu introduït.",
+  "onboardingHeightExampleHintCm": "p. ex. 170",
+  "onboardingHeightExampleHintFt": "p. ex. 5.8",
+  "onboardingHeightQuestionSubtitle": "Quina és la vostra alçada actual?",
+  "onboardingHealthyRangeApply": "Utilitza {weight}",
+  "@onboardingHealthyRangeApply": {
+    "placeholders": {
+      "weight": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingHealthyRangeLabel": "Interval saludable per a {height}: {range}",
+  "@onboardingHealthyRangeLabel": {
+    "placeholders": {
+      "height": {
+        "type": "String"
+      },
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingHealthyRangeSource": "OMS, IMC 18,5–24,9",
+  "onboardingImplausibleChange": "Canvia",
+  "onboardingImplausibleHeightBody": "{value} és una alçada poc habitual. Voleu mantenir-la?",
+  "@onboardingImplausibleHeightBody": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingImplausibleKeep": "Mantén",
+  "onboardingImplausibleTitle": "Comproveu aquest valor",
+  "onboardingImplausibleWeightBody": "{value} és un pes poc habitual. Voleu mantenir-lo?",
+  "@onboardingImplausibleWeightBody": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingIntroDescription": "Per començar, l'aplicació necessita algunes dades sobre vós per calcular el vostre objectiu diari de calories.\nTota la vostra informació es desa de manera segura al dispositiu.",
+  "onboardingIntroSourcesLinkLabel": "Consulta les fonts mèdiques dels nostres càlculs",
+  "onboardingKcalPerDayLabel": "kcal al dia",
+  "onboardingKjPerDayLabel": "kJ al dia",
+  "onboardingNonBinaryDisclaimer": "No hi ha cap referència calòrica publicada per a persones no binàries, de manera que per defecte fem servir la mitjana de les fórmules masculina i femenina — un punt de partida, no una estimació precisa. Podeu ajustar-ho en qualsevol moment a Configuració → Càlculs.",
+  "onboardingOverviewLabel": "Resum",
+  "onboardingSaveUserError": "Dades incorrectes, torneu-ho a provar",
+  "onboardingTargetWeightHintOptional": "Opcional",
+  "onboardingTargetWeightSubtitle": "Hi ha algun pes que vulgueu assolir? Podeu deixar aquest camp en blanc o canviar-lo més tard a Perfil.",
+  "onboardingTryDemoLabel": "Prova la demostració",
+  "onboardingTryDemoSubtitle": "Ometeu la configuració i exploreu l'app amb dades de mostra. Abans cal que accepteu la política de privadesa.",
+  "onboardingTryDemoDisclaimer": "Només fa servir dades de mostra fictícies. Els informes d'error continuen desactivats tret que els activeu més endavant. Les fotos de mostra i la cerca d'aliments poden fer servir la xarxa.",
+  "onboardingTryDemoError": "No s'ha pogut configurar la demostració. Torneu-ho a provar.",
+  "onboardingWeightExampleHintKg": "p. ex. 60",
+  "onboardingWeightExampleHintLbs": "p. ex. 132",
+  "onboardingWeightQuestionSubtitle": "Quin és el vostre pes actual?",
+  "onboardingFoodUnitsSubtitle": "Com registreu els aliments i les begudes",
+  "onboardingWelcomeLabel": "Us donem la benvinguda a",
+  "onboardingWrongHeightLabel": "Introduïu una alçada correcta",
+  "onboardingWrongWeightLabel": "Introduïu un pes correcte",
+  "onboardingYourGoalLabel": "El vostre objectiu de calories:",
+  "onboardingYourMacrosGoalLabel": "Els vostres objectius de macronutrients:",
+  "onboardingPageProgressSemantic": "Pàgina {current} de {total}",
+  "@onboardingPageProgressSemantic": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingMacrosChangeLaterHint": "Podeu canviar aquests valors més endavant a Configuració → {category} → {item}.",
+  "@onboardingMacrosChangeLaterHint": {
+    "description": "Under the macro gram targets on the onboarding overview. Says the values are not edited here and where they can be changed. {category} is the Settings group name and {item} the row name, both filled in from their own strings.",
+    "placeholders": {
+      "category": {
+        "type": "String",
+        "example": "Goals & nutrition"
+      },
+      "item": {
+        "type": "String",
+        "example": "Macro split"
+      }
+    }
+  },
+  "ozUnit": "oz",
+  "paActiveVideoGames": "videojocs actius",
+  "paActiveVideoGamesDesc": "Wii Sports, Dance Dance Revolution, en general",
+  "paAmericanFootballGeneral": "futbol americà",
+  "paAmericanFootballGeneralDesc": "touch, flag, en general",
+  "paArcheryGeneral": "tir amb arc",
+  "paArcheryGeneralDesc": "no de cacera",
+  "paAutoRacing": "automobilisme",
+  "paAutoRacingDesc": "monoplaces",
+  "paBackpackingGeneral": "excursionisme amb motxilla",
+  "paBackpackingGeneralDesc": "en general",
+  "paBadmintonGeneral": "bàdminton",
+  "paBadmintonGeneralDesc": "individuals i dobles informals, en general",
+  "paBasketballGeneral": "bàsquet",
+  "paBasketballGeneralDesc": "en general",
+  "paBicyclingGeneral": "ciclisme",
+  "paBicyclingGeneralDesc": "en general",
+  "paBicyclingMountainGeneral": "ciclisme de muntanya",
+  "paBicyclingMountainGeneralDesc": "en general",
+  "paBicyclingStationaryGeneral": "bicicleta estàtica",
+  "paBicyclingStationaryGeneralDesc": "en general",
+  "paBilliardsGeneral": "billar",
+  "paBilliardsGeneralDesc": "en general",
+  "paBowlingGeneral": "bitlles",
+  "paBowlingGeneralDesc": "en general",
+  "paBoxingBag": "boxa (sac de boxa)",
+  "paBoxingBagDesc": "sac de boxa",
+  "paBoxingGeneral": "boxa",
+  "paBoxingGeneralDesc": "al ring, en general",
+  "paBroomball": "broomball",
+  "paBroomballDesc": "en general",
+  "paCalisthenicsGeneral": "calistènia",
+  "paCalisthenicsGeneralDesc": "esforç lleuger o moderat, en general (p. ex., exercicis d'esquena)",
+  "paCalisthenicsVigorous": "calistènia (intensa)",
+  "paCalisthenicsVigorousDesc": "esforç intens (p. ex., flexions, abdominals, dominades, salts d'estrella, burpees)",
+  "paCanoeingGeneral": "piragüisme",
+  "paCanoeingGeneralDesc": "rem per esbarjo, en general",
+  "paCatch": "futbol americà o beisbol",
+  "paCatchDesc": "passar-se la pilota",
+  "paCheerleading": "animació esportiva (cheerleading)",
+  "paCheerleadingDesc": "moviments gimnàstics, de competició",
+  "paChildrenGame": "jocs infantils",
+  "paChildrenGameDesc": "(p. ex., xarranca, quatre quadrats, pilota presonera, aparells de parc infantil, t-ball, tetherball, bales, màquines recreatives), esforç moderat",
+  "paCircuitTraining": "entrenament en circuit",
+  "paCircuitTrainingDesc": "amb peses russes, una mica de moviment aeròbic amb descans mínim, intensitat alta",
+  "paClimbingHillsNoLoadGeneral": "pujar costes, sense càrrega",
+  "paClimbingHillsNoLoadGeneralDesc": "sense càrrega",
+  "paCricket": "críquet",
+  "paCricketDesc": "batre, llançar, defensar el camp",
+  "paCroquet": "croquet",
+  "paCroquetDesc": "en general",
+  "paCrossCountrySkiing": "esquí de fons",
+  "paCrossCountrySkiingDesc": "de fons, en general",
+  "paCurling": "cúrling",
+  "paCurlingDesc": "en general",
+  "paDancingAerobicGeneral": "aeròbic",
+  "paDancingAerobicGeneralDesc": "en general",
+  "paDancingGeneral": "ball en general",
+  "paDancingGeneralDesc": "p. ex. disco, ball folklòric, dansa irlandesa, ball en línia, polca, contradansa, country",
+  "paDartsWall": "dards",
+  "paDartsWallDesc": "de paret o de gespa",
+  "paDivingGeneral": "busseig",
+  "paDivingGeneralDesc": "busseig en apnea, busseig amb ampolles, en general",
+  "paDivingSpringboardPlatform": "salts de trampolí o de palanca",
+  "paDivingSpringboardPlatformDesc": "trampolí o palanca",
+  "paEllipticalTrainer": "màquina el·líptica",
+  "paFencing": "esgrima",
+  "paFencingDesc": "en general",
+  "paFrisbee": "jugar a frisbee",
+  "paFrisbeeDesc": "en general",
+  "paGeneralDesc": "en general",
+  "paGolfGeneral": "golf",
+  "paGolfGeneralDesc": "en general",
+  "paGymnasticsGeneral": "gimnàstica",
+  "paGymnasticsGeneralDesc": "en general",
+  "paHackySack": "hacky sack",
+  "paHackySackDesc": "en general",
+  "paHandballGeneral": "handbol",
+  "paHandballGeneralDesc": "en general",
+  "paHangGliding": "ala delta",
+  "paHangGlidingDesc": "en general",
+  "paHeadingBicycling": "ciclisme",
+  "paHeadingConditionalExercise": "exercicis de condicionament",
+  "paHeadingDancing": "ball",
+  "paHeadingRunning": "córrer",
+  "paHeadingSports": "esports",
+  "paHeadingWalking": "caminar",
+  "paHeadingWaterActivities": "activitats aquàtiques",
+  "paHeadingWinterActivities": "activitats d'hivern",
+  "paHighIntensityIntervalExercise": "exercici d'intervals d'alta intensitat",
+  "paHighIntensityIntervalExerciseDesc": "esforç moderat",
+  "paHighIntensityIntervalExerciseVigorous": "exercici d'intervals d'alta intensitat (intens)",
+  "paHighIntensityIntervalExerciseVigorousDesc": "burpees, escaladors, esquats amb salt, Tabata, esforç intens",
+  "paHikingCrossCountry": "senderisme",
+  "paHikingCrossCountryDesc": "camp a través",
+  "paHockeyField": "hoquei sobre herba",
+  "paHockeyFieldDesc": "en general",
+  "paHorseRidingGeneral": "equitació",
+  "paHorseRidingGeneralDesc": "en general",
+  "paIceHockeyGeneral": "hoquei sobre gel",
+  "paIceHockeyGeneralDesc": "en general",
+  "paIceSkatingGeneral": "patinatge sobre gel",
+  "paIceSkatingGeneralDesc": "en general",
+  "paJaiAlai": "jai alai (pilota basca)",
+  "paJaiAlaiDesc": "en general",
+  "paJoggingGeneral": "córrer a ritme suau",
+  "paJoggingGeneralDesc": "en general",
+  "paJuggling": "malabars",
+  "paJugglingDesc": "en general",
+  "paKayakingModerate": "caiac",
+  "paKayakingModerateDesc": "esforç moderat",
+  "paKickball": "kickball",
+  "paKickballDesc": "en general",
+  "paLacrosse": "lacrosse",
+  "paLacrosseDesc": "en general",
+  "paLawnBowling": "boles sobre gespa",
+  "paLawnBowlingDesc": "bocce, a l'aire lliure",
+  "paMartialArtsModerate": "arts marcials",
+  "paMartialArtsModerateDesc": "diversos tipus, ritme moderat (p. ex., judo, jujutsu, karate, kickboxing, taekwondo, tae-bo, boxa tailandesa)",
+  "paMartialArtsSlower": "arts marcials (ritme més lent)",
+  "paMartialArtsSlowerDesc": "diversos tipus, ritme més lent, principiants, pràctica",
+  "paMotoCross": "motocròs",
+  "paMotoCrossDesc": "esports de motor fora de carretera, vehicle tot terreny, en general",
+  "paMountainClimbing": "escalada",
+  "paMountainClimbingDesc": "escalada en roca o alpinisme",
+  "paNordicWalking": "marxa nòrdica",
+  "paOrienteering": "orientació",
+  "paOrienteeringDesc": "en general",
+  "paPaddleBoarding": "paddle surf",
+  "paPaddleBoardingDesc": "dempeus",
+  "paPaddleBoat": "patí de pedals",
+  "paPaddleBoatDesc": "en general",
+  "paPaddleball": "paddleball",
+  "paPaddleballDesc": "informal, en general",
+  "paPickleball": "pickleball",
+  "paPilates": "pilates",
+  "paPoloHorse": "polo",
+  "paPoloHorseDesc": "a cavall",
+  "paRacquetball": "raquetbol",
+  "paRacquetballDesc": "en general",
+  "paResistanceTraining": "entrenament de força",
+  "paResistanceTrainingDesc": "aixecament de peses, pes lliure, màquines Nautilus o Universal",
+  "paResistanceTrainingVigorous": "entrenament de força (intens)",
+  "paResistanceTrainingVigorousDesc": "esforç intens, powerlifting o culturisme",
+  "paRodeoSportGeneralModerate": "esports de rodeo",
+  "paRodeoSportGeneralModerateDesc": "en general, esforç moderat",
+  "paRollerbladingLight": "patinatge en línia",
+  "paRollerbladingLightDesc": "amb patins en línia",
+  "paRopeJumpingGeneral": "saltar a corda",
+  "paRopeJumpingGeneralDesc": "ritme moderat, 100-120 salts/min, en general, amb els dos peus, rebot simple",
+  "paRopeSkippingGeneral": "salt de corda",
+  "paRopeSkippingGeneralDesc": "en general",
+  "paRowingMachine": "màquina de rem",
+  "paRugbyCompetitive": "rugbi",
+  "paRugbyCompetitiveDesc": "rugbi a quinze, en equip, de competició",
+  "paRugbyNonCompetitive": "rugbi touch",
+  "paRugbyNonCompetitiveDesc": "touch, no competitiu",
+  "paRunningGeneral": "córrer",
+  "paRunningGeneralDesc": "en general",
+  "paSailingGeneral": "vela",
+  "paSailingGeneralDesc": "vela en vaixell i en taula, windsurf, vela sobre gel, en general",
+  "paShuffleboard": "shuffleboard",
+  "paShuffleboardDesc": "en general",
+  "paSkateboardingGeneral": "monopatí",
+  "paSkateboardingGeneralDesc": "en general, esforç moderat",
+  "paSkatingRoller": "patinatge sobre rodes",
+  "paSkatingRollerDesc": "en general",
+  "paSkiingGeneral": "esquí",
+  "paSkiingGeneralDesc": "en general",
+  "paSkiingWaterWakeboarding": "esquí aquàtic",
+  "paSkiingWaterWakeboardingDesc": "esquí aquàtic o wakeboard",
+  "paSkydiving": "paracaigudisme",
+  "paSkydivingDesc": "paracaigudisme, salt BASE, pònting",
+  "paSnorkeling": "busseig amb tub",
+  "paSnorkelingDesc": "en general",
+  "paSnowShovingModerate": "treure neu amb pala",
+  "paSnowShovingModerateDesc": "a mà, esforç moderat",
+  "paSnowshoeing": "raquetes de neu",
+  "paSoccerGeneral": "futbol",
+  "paSoccerGeneralDesc": "informal, en general",
+  "paSoftballBaseballGeneral": "softbol / beisbol",
+  "paSoftballBaseballGeneralDesc": "llançament ràpid o lent, en general",
+  "paSquashGeneral": "esquaix",
+  "paSquashGeneralDesc": "en general",
+  "paStairTreadmillErgometer": "simulador d'escales",
+  "paStretching": "estiraments",
+  "paStretchingDesc": "suaus, en general",
+  "paSurfing": "surf",
+  "paSurfingDesc": "bodyboard o surf de taula, en general",
+  "paSwimmingGeneral": "natació",
+  "paSwimmingGeneralDesc": "mantenir-se a flotació vertical, esforç moderat, en general",
+  "paTableTennisGeneral": "tennis de taula",
+  "paTableTennisGeneralDesc": "tennis de taula, ping-pong",
+  "paTaiChiQiGongGeneral": "tai-txi, qigong",
+  "paTaiChiQiGongGeneralDesc": "en general",
+  "paTennisGeneral": "tennis",
+  "paTennisGeneralDesc": "en general",
+  "paTrackField1": "atletisme (llançaments)",
+  "paTrackField1Desc": "(p. ex. pes, disc, martell)",
+  "paTrackField2": "atletisme (salts i javelina)",
+  "paTrackField2Desc": "(p. ex. salt d'alçada, salt de llargada, triple salt, javelina, salt de perxa)",
+  "paTrackField3": "atletisme (tanques)",
+  "paTrackField3Desc": "(p. ex. obstacles, tanques)",
+  "paTrampolineLight": "llit elàstic",
+  "paTrampolineLightDesc": "recreatiu",
+  "paTreadmillRunning": "córrer en cinta",
+  "paTreadmillRunningDesc": "en cinta de córrer, en general",
+  "paUnicyclingGeneral": "monocicle",
+  "paUnicyclingGeneralDesc": "en general",
+  "paVolleyballGeneral": "voleibol",
+  "paVolleyballGeneralDesc": "no competitiu, equips de 6 - 9 persones, en general",
+  "paWalkingForPleasure": "caminar",
+  "paWalkingForPleasureDesc": "per plaer",
+  "paWalkingTheDog": "passejar el gos",
+  "paWalkingTheDogDesc": "en general",
+  "paWallyball": "wallyball",
+  "paWallyballDesc": "en general",
+  "paWaterAerobics": "exercici aquàtic",
+  "paWaterAerobicsDesc": "aeròbic aquàtic, calistènia aquàtica",
+  "paWaterPolo": "waterpolo",
+  "paWaterPoloDesc": "en general",
+  "paWaterVolleyball": "voleibol aquàtic",
+  "paWaterVolleyballDesc": "en general",
+  "paWateraerobicsCalisthenics": "aeròbic aquàtic",
+  "paWateraerobicsCalisthenicsDesc": "aeròbic aquàtic, calistènia aquàtica",
+  "paWrestling": "lluita",
+  "paWrestlingDesc": "en general",
+  "paYoga": "ioga",
+  "paYogaDesc": "en general, hatha",
+  "palActiveDescriptionLabel": "Feina majoritàriament dempeus o caminant i temps lliure actiu",
+  "palActiveLabel": "Actiu",
+  "palLowActiveDescriptionLabel": "p. ex. feina asseguda o dempeus i activitats lleugeres en el temps lliure",
+  "palLowLActiveLabel": "Poc actiu",
+  "palSedentaryDescriptionLabel": "p. ex. feina d'oficina i temps lliure majoritàriament assegut",
+  "palSedentaryLabel": "Sedentari",
+  "palVeryActiveDescriptionLabel": "Feina majoritàriament caminant, corrent o carregant pes i temps lliure actiu",
+  "palVeryActiveLabel": "Molt actiu",
+  "pasteCodeHint": "Enganxeu aquí el codi de l'àpat compartit",
+  "pasteCodeLabel": "Enganxa el codi",
+  "per100gmlLabel": "Per 100 g/ml",
+  "perServingLabel": "Per ració",
+  "phosphorusLabel": "fòsfor",
+  "polyunsaturatedFatLabel": "greixos poliinsaturats",
+  "potassiumLabel": "potassi",
+  "privacyPolicyLabel": "Política de privadesa",
+  "profileLabel": "Perfil",
+  "profileTargetWeightClearAction": "Esborra",
+  "profileTargetWeightLabel": "Pes objectiu",
+  "profileTargetWeightNotSetLabel": "No definit",
+  "profileTargetWeightReached": "Heu assolit el vostre objectiu",
+  "profileTargetWeightToGo": "{value} per arribar al vostre objectiu",
+  "@profileTargetWeightToGo": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "profileWeightHistoryTitle": "Historial de pes",
+  "proteinLabel": "proteïnes",
+  "proteinLabelShort": "p",
+  "quantityLabel": "Quantitat",
+  "quickAddAddedSnack": "S'ha afegit a {mealType}",
+  "@quickAddAddedSnack": {
+    "placeholders": {
+      "mealType": {
+        "type": "String"
+      }
+    }
+  },
+  "quickAddBottomSheetTitle": "Addició ràpida",
+  "quickAddCardLabel": "Addició ràpida",
+  "quickAddCarbsHint": "Hidrats (g, opcional)",
+  "quickAddDefaultName": "Addició ràpida",
+  "quickAddEnergyLabelKcal": "Energia (kcal)",
+  "quickAddEnergyLabelKj": "Energia (kJ)",
+  "quickAddFatHint": "Greixos (g, opcional)",
+  "quickAddProteinHint": "Proteïnes (g, opcional)",
+  "quickAddSubmitLabel": "Afegeix",
+  "quickAddTitleHint": "Títol",
+  "readLabel": "He llegit i accepto la política de privadesa.",
+  "recentlyAddedLabel": "Recents",
+  "recipeAddIngredientLabel": "Afegeix un ingredient",
+  "recipeDeleteConfirmContent": "Es conservaran les entrades anteriors del diari registrades a partir d'aquesta recepta.",
+  "recipeDeleteConfirmTitle": "Voleu suprimir la recepta?",
+  "recipeDescriptionLabel": "Descripció (opcional)",
+  "recipeImageLabel": "Afegeix una foto",
+  "recipeImagePickFromGallery": "Tria de la galeria",
+  "recipeImageRemove": "Elimina la foto",
+  "recipeImageReplace": "Substitueix la foto",
+  "recipeImageTakePhoto": "Fes una foto",
+  "recipeIngredientAmountLabel": "Quantitat",
+  "recipeIngredientCountLabel": "{count} ingredient(s)",
+  "@recipeIngredientCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recipeIngredientUnitLabel": "Unitat",
+  "recipeIngredientsLabel": "Ingredients",
+  "recipeInvalidTotalWeightLabel": "El pes total ha de ser més gran que zero",
+  "recipeLogCtaLabel": "Registra aquesta recepta",
+  "recipeNameLabel": "Nom de la recepta",
+  "recipeNameRequiredLabel": "Cal un nom per a la recepta",
+  "recipeNeedsIngredientsLabel": "Afegiu almenys un ingredient",
+  "recipeNoIngredientsLabel": "Encara no hi ha cap ingredient",
+  "recipeNutritionPer100Label": "Per 100 g",
+  "recipeNutritionPreviewLabel": "Valor nutricional (total)",
+  "recipeSaveErrorLabel": "No s'ha pogut desar la recepta.",
+  "recipeSaveForLaterDescription": "Activeu-ho per conservar aquest àpat a la llista de desats per a la propera vegada. Deixeu-ho desactivat si és puntual i no el tornareu a menjar.",
+  "recipeSaveForLaterLabel": "Desa per a la propera vegada",
+  "recipeSaveLabel": "Desa la recepta",
+  "recipeServingsCountHelper": "Permet registrar aquesta recepta per racions en lloc de per grams.",
+  "recipeServingsCountLabel": "Racions (opcional)",
+  "recipeTagsHelper": "Separades per comes, p. ex. «esmorzar, vegà»",
+  "recipeTagsLabel": "Etiquetes",
+  "recipeTotalWeightCalculatedHelper": "Calculat a partir dels ingredients. Per als líquids s'aplica l'aproximació 1 ml ≈ 1 g.",
+  "recipeTotalWeightManualHelper": "Introduït manualment; no canviarà encara que canvieu els ingredients.",
+  "recipeTotalWeightLabel": "Pes total (g)",
+  "recipeTotalWeightUseIngredientTotalButton": "Usa el total dels ingredients",
+  "recipesEmptyHint": "Creeu un àpat amb diversos ingredients i reutilitzeu-lo com qualsevol altre aliment.",
+  "recipesEmptyLabel": "Encara no hi ha cap recepta",
+  "recipesFilterAllLabel": "Totes",
+  "recipesLabel": "Receptes",
+  "recipesLoadErrorLabel": "No s'han pogut carregar les receptes. Torneu-ho a provar més tard.",
+  "reportErrorDialogText": "Voleu informar el desenvolupador d'un error?",
+  "retryLabel": "Torna-ho a provar",
+  "saturatedFatLabel": "greixos saturats",
+  "scanProductLabel": "Escaneja un producte",
+  "scannerManualEntryButton": "Escriu el codi manualment",
+  "scannerManualEntryCancel": "Cancel·la",
+  "scannerManualEntryDialogTitle": "Introduïu el codi de barres",
+  "scannerManualEntryFieldHint": "Entre 8 i 14 xifres",
+  "scannerManualEntryInvalid": "Aquest codi de barres no sembla vàlid. Comproveu les xifres i torneu-ho a provar.",
+  "scannerManualEntrySubmit": "Cerca",
+  "searchDefaultLabel": "Introduïu un terme de cerca",
+  "searchFoodPage": "Aliments",
+  "searchLabel": "Cerca",
+  "searchProductsPage": "Productes",
+  "searchResultsLabel": "Resultats de la cerca",
+  "selectGenderDialogLabel": "Seleccioneu el gènere",
+  "selectHeightDialogLabel": "Seleccioneu l'alçada",
+  "selectPalCategoryLabel": "Seleccioneu el nivell d'activitat",
+  "selectWeightDialogLabel": "Seleccioneu el pes",
+  "selectionCountLabel": "Seleccionats: {count}",
+  "@selectionCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sendCrashReports": "Envia informes d'error",
+  "servingLabel": "Ració",
+  "servingSizeLabelImperial": "Una ració (oz/fl oz)",
+  "servingSizeLabelMetric": "Una ració",
+  "settingAboutLabel": "Quant a",
+  "settingFeedbackLabel": "Comentaris",
+  "settingsCalciumGoalDescription": "Objectiu diari de calci en mil·ligrams. La referència per defecte és 1000 mg.",
+  "settingsCalciumGoalLabel": "Objectiu de calci",
+  "settingsCaloriesTaperDescription": "Redueix el dèficit diari de mica en mica perquè els últims quilos no se us facin una muntanya.",
+  "settingsCaloriesTaperLabel": "Ajusta l'objectiu de calories en apropar-se al pes objectiu",
+  "settingsCustomMealsLabel": "Àpats personalitzats",
+  "settingsDayStartDescription": "Trieu l'hora en què comença el vostre dia. Els àpats i les activitats registrats abans d'aquesta hora compten per al dia anterior; és útil si treballeu de nit o mengeu tard.",
+  "settingsDayStartHourLabel": "{hour}:00",
+  "@settingsDayStartHourLabel": {
+    "placeholders": {
+      "hour": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsDayStartHoursPickerLabel": "Hores",
+  "settingsDayStartLabel": "El dia comença a les",
+  "settingsDayStartMinutesPickerLabel": "Minuts",
+  "settingsDayStartTimeLabel": "{hour}:{minute}",
+  "@settingsDayStartTimeLabel": {
+    "placeholders": {
+      "hour": {
+        "type": "int"
+      },
+      "minute": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDisclaimerLabel": "Avís legal",
+  "settingsDistanceLabel": "Distància",
+  "settingsEnergyUnitLabel": "Unitat d'energia",
+  "settingsFibreGoalDescription": "Objectiu diari de fibra en grams. El valor per defecte varia segons l'edat i el gènere (de 21 g a 38 g).",
+  "settingsFibreGoalLabel": "Objectiu de fibra",
+  "settingsImperialLabel": "Imperial (lbs, ft, oz)",
+  "settingsKcalAdjustmentLabel": "Ajust diari de kcal",
+  "settingsKjAdjustmentLabel": "Ajust diari de kJ",
+  "settingsKcalGoalInfoLabel": "Com es calcula el vostre objectiu",
+  "settingsIronGoalDescription": "Objectiu diari de ferro en mil·ligrams. El valor per defecte varia segons el gènere (8 mg masculí, 18 mg femení, 14 mg en altres casos).",
+  "settingsIronGoalLabel": "Objectiu de ferro",
+  "settingsCategoryAbout": "Quant a",
+  "settingsCategoryAppearance": "Aparença",
+  "settingsCategoryData": "Dades",
+  "settingsCategoryDisplay": "Visualització",
+  "settingsCategoryGoals": "Objectius i nutrició",
+  "settingsCategoryUnits": "Unitats i energia",
+  "settingsLabel": "Configuració",
+  "settingsLanguageLabel": "Idioma",
+  "settingsMaterialYouTitle": "Usa els colors del sistema",
+  "settingsMaterialYouSubtitle": "Adapta el color d'èmfasi al fons de pantalla a Android 12 i versions posteriors.",
+  "settingsAccentColourTitle": "Color d'èmfasi",
+  "settingsAccentSubtitleMaterialYou": "Material You",
+  "settingsAccentSubtitleCustom": "Personalitzat",
+  "settingsAccentSubtitleDefault": "Per defecte",
+  "settingsAccentPresetsHeader": "Trieu un color",
+  "settingsAccentCustomColour": "Color personalitzat…",
+  "settingsAccentCustomSubtitle": "Obre el selector de to per triar-lo amb precisió",
+  "settingsAccentHexLabel": "Codi hexadecimal",
+  "settingsAccentHexInvalid": "Aquest codi hexadecimal no sembla correcte: ha de tenir sis caràcters, de 0-9 i A-F.",
+  "settingsAccentHueTitle": "Color d'èmfasi",
+  "settingsAccentHueDisabledHint": "Desactiveu els colors del sistema per triar un color d'èmfasi personalitzat.",
+  "settingsAccentHueReset": "Restableix",
+  "settingsMacroSplitLabel": "Repartiment de macros",
+  "settingsLicensesLabel": "Llicències",
+  "settingsMagnesiumGoalDescription": "Objectiu diari de magnesi en mil·ligrams. El valor per defecte varia segons el gènere (400 mg masculí, 310 mg femení, 355 mg en altres casos).",
+  "settingsMagnesiumGoalLabel": "Objectiu de magnesi",
+  "settingsMassLabel": "Massa",
+  "settingsMetricLabel": "Mètric (kg, cm, ml)",
+  "settingsNotificationsLabel": "Recordatori diari",
+  "settingsNotificationsTimeLabel": "Hora del recordatori: {time}",
+  "@settingsNotificationsTimeLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsNutrientGoalsHint": "Objectius personals per a cada nutrient del tauler diari. Quan en definiu un, el diari el fa servir en lloc de la referència diària per defecte.",
+  "settingsNutrientGoalsLabel": "Objectius de nutrients",
+  "settingsNutrientsHelp": "Trieu quins nutrients es mostren al tauler diari. Els que amagueu es poden tornar a activar en qualsevol moment.",
+  "settingsNutrientsLabel": "Nutrients",
+  "settingsNutrientsSubtitle": "Trieu quins nutrients apareixen al tauler del diari",
+  "settingsPerMealKcalShareBreakfast": "Esmorzar",
+  "settingsPerMealKcalShareDescription": "Repartiu l'objectiu diari de kcal entre l'esmorzar, el dinar, el sopar i els refrigeris. Els percentatges han de sumar 100 %.",
+  "settingsPerMealKcalShareDinner": "Sopar",
+  "settingsPerMealKcalShareLabel": "Repartiment de kcal per àpat",
+  "settingsPerMealKcalShareLunch": "Dinar",
+  "settingsPerMealKcalShareSnack": "Refrigeri",
+  "settingsPotassiumGoalDescription": "Objectiu diari de potassi en mil·ligrams. La referència per defecte és 3500 mg.",
+  "settingsPotassiumGoalLabel": "Objectiu de potassi",
+  "settingsPrivacySettings": "Configuració de privadesa",
+  "settingsDemoPrivacyNote": "Els informes d'error no estan disponibles mentre visualitzeu dades de mostra. Primer configureu el vostre perfil.",
+  "settingsReportErrorLabel": "Informa d'un error",
+  "settingsSaturatedFatGoalDescription": "Límit diari de greixos saturats en grams. La referència per defecte és 20 g.",
+  "settingsSaturatedFatGoalLabel": "Objectiu de greixos saturats",
+  "settingsShowActivityTracking": "Mostra el seguiment d'activitat",
+  "settingsShowMealMacros": "Mostra els macros dels àpats",
+  "settingsShowMicronutrientsLabel": "Mostra els micronutrients",
+  "settingsShowAiFeaturesLabel": "Mostra les funcionalitats d'IA",
+  "@settingsShowAiFeaturesLabel": {
+    "description": "Settings switch (#1518). Off hides Snap meal, the AI badges and AI meal assistance, and stops anything being sent to an AI model."
+  },
+  "settingsShowAiFeaturesSubtitle": "Fotografia d'àpats i assistència d'IA per als àpats. Mentre estigui desactivat, no s'envia res a cap model d'IA.",
+  "settingsDefaultToRawFoodUnitsLabel": "Per defecte, pes o volum en lloc de racions",
+  "settingsDefaultToRawFoodUnitsSubtitle": "Quan un aliment té una ració definida, es registra per pes o volum. Podeu continuar triant racions al menú desplegable d'unitats.",
+  "settingsSodiumGoalDescription": "Límit diari de sodi en mil·ligrams. La referència per defecte és 2300 mg.",
+  "settingsSodiumGoalLabel": "Objectiu de sodi",
+  "settingsSourceCodeLabel": "Codi font",
+  "settingsSourcesLabel": "Fonts i referències",
+  "settingsSugarsGoalDescription": "Límit diari de sucres en grams. La referència per defecte és 50 g.",
+  "settingsSugarsGoalLabel": "Objectiu de sucres",
+  "settingsSystemLabel": "Sistema",
+  "settingsThemeDarkLabel": "Fosc",
+  "settingsThemeLabel": "Tema",
+  "settingsThemeLightLabel": "Clar",
+  "settingsThemeSystemDefaultLabel": "Per defecte del sistema",
+  "settingsUnitsLabel": "Unitats",
+  "settingsFoodUnitsLabel": "Unitats dels aliments",
+  "settingsHeightUnitsLabel": "Unitats d'alçada",
+  "settingsBodyWeightUnitLabel": "Unitat de pes corporal",
+  "settingsFoodUnitsMetric": "Mètric (g, kg, ml, l)",
+  "settingsFoodUnitsImperial": "Imperial (lbs, oz, fl oz)",
+  "settingsHeightUnitsMetric": "Mètric (mm, cm, m)",
+  "settingsHeightUnitsImperial": "Imperial (ft, in)",
+  "settingsVitaminB12GoalDescription": "Objectiu diari de vitamina B12 en micrograms. La referència per defecte és 2,4 µg.",
+  "settingsVitaminB12GoalLabel": "Objectiu de vitamina B12",
+  "settingsVitaminDGoalDescription": "Objectiu diari de vitamina D en micrograms. La referència per defecte és 15 µg.",
+  "settingsVitaminDGoalLabel": "Objectiu de vitamina D",
+  "settingsVolumeLabel": "Volum",
+  "shareActivityLabel": "Comparteix l'entrenament",
+  "shareCodeErrorLabel": "No s'ha pogut compartir el codi. Torneu-ho a provar o copieu-lo.",
+  "shareCodeLabel": "Comparteix el codi",
+  "shareFoodLabel": "Comparteix l'aliment",
+  "shareMealLabel": "Comparteix l'àpat",
+  "shareQrTooLargeLabel": "Aquest codi és massa gran per a una imatge QR. Copieu o compartiu el codi com a text.",
+  "shareQrUnavailableLabel": "No s'ha pogut crear la imatge QR. Copieu o compartiu el codi com a text.",
+  "shareRecipeLabel": "Comparteix la recepta",
+  "snackExample": "p. ex. poma, gelat, xocolata ...",
+  "snackLabel": "Refrigeri",
+  "sodiumLabel": "sodi",
+  "sourcesActivityDescription": "Les calories cremades durant una activitat s'estimen com a MET × pes corporal (kg) × durada (hores), amb els valors de l'Adult Compendium of Physical Activities.",
+  "sourcesActivityTitle": "Calories de les activitats (valors MET)",
+  "sourcesBmiDescription": "L'IMC es calcula dividint el pes (kg) per l'alçada al quadrat (m²). Les categories de salut (pes insuficient, normal, preobesitat, obesitat de classe I–III) segueixen la classificació de l'IMC per a adults de l'Organització Mundial de la Salut.",
+  "sourcesBmiTitle": "Índex de massa corporal (IMC)",
+  "sourcesEnergyDescription": "Els objectius diaris de calories, la taxa metabòlica basal i els coeficients d'activitat física fan servir les equacions de l'Institute of Medicine. Font: Institute of Medicine (2005). Dietary Reference Intakes for Energy, Carbohydrate, Fiber, Fat, Fatty Acids, Cholesterol, Protein, and Amino Acids, capítol 5 i taula 5-5.",
+  "sourcesEnergyTitle": "Necessitats energètiques (TDEE, TMB i nivell d'activitat)",
+  "sourcesIconTooltip": "Mostra les fonts",
+  "sourcesMacrosDescription": "La distribució per defecte de 60 % d'hidrats de carboni, 25 % de greixos i 15 % de proteïnes està dins dels intervals d'ingesta de nutrients per a la població publicats per l'OMS. Podeu ajustar-la a Configuració → Càlculs. Font: WHO Technical Report Series 916 (2003), Diet, Nutrition and the Prevention of Chronic Diseases.",
+  "sourcesMacrosTitle": "Distribució de macronutrients",
+  "sourcesNonBinaryDescription": "Històricament, la recerca sobre la despesa energètica ha fet servir categories de sexe binàries, de manera que no hi ha cap fórmula de TDEE validada específica per a persones no binàries. Per això, OpenNutriTracker us permet triar entre una referència mitjana, una referència típica d'estrògens o una referència típica de testosterona a Configuració → Càlculs. Si una xifra precisa és realment important per a la vostra atenció sanitària, parleu amb un professional sanitari que conegui el vostre estat hormonal.",
+  "sourcesNutrientReferenceTitle": "Ingestes de referència de nutrients",
+  "sourcesNutrientReferenceDescription": "Les quantitats diàries de referència que es mostren al tauler de nutrients del diari provenen del resum de les Dietary Reference Intakes de l'Institute of Medicine, que recull els objectius de cada nutrient per a adults.",
+  "sourcesNonBinaryTitle": "Estimació de calories per a persones no binàries",
+  "sourcesOpenSourceLabel": "Mostra la font",
+  "sourcesScreenIntro": "OpenNutriTracker fa servir metodologies consolidades i revisades per parells per a tots els càlculs que mostra. Les cites següents enllacen amb les fonts originals perquè pugueu comprovar vosaltres mateixos qualsevol xifra.",
+  "sugarLabel": "sucres",
+  "suggestedLabel": "Suggerit",
+  "suppliedLabel": "consumides",
+  "transFatLabel": "greixos trans",
+  "unitLabel": "Unitat",
+  "vitaminALabel": "vitamina A",
+  "vitaminB12Label": "vitamina B12",
+  "vitaminB6Label": "vitamina B6",
+  "vitaminCLabel": "vitamina C",
+  "vitaminDLabel": "vitamina D",
+  "warningLabel": "Avís",
+  "weeklyWeightGoalKgPerWeek": "{rate} kg/setmana",
+  "@weeklyWeightGoalKgPerWeek": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "weeklyWeightGoalLabel": "Ritme setmanal",
+  "weeklyWeightGoalLbsPerWeek": "{rate} lbs/setmana",
+  "@weeklyWeightGoalLbsPerWeek": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "weeklyWeightGoalNoneLabel": "Sense definir",
+  "weightHistoryAddEntry": "Afegeix una entrada",
+  "weightHistoryChartEmptyState": "Registreu almenys dos dies per veure'n la tendència.",
+  "weightHistoryDateLabel": "Data",
+  "weightHistoryNoEntries": "Encara no hi ha cap registre de pes. Afegiu-ne el primer per començar a seguir-ne la tendència.",
+  "weightHistoryNoteLabel": "Nota (opcional)",
+  "weightHistoryWeightLabel": "Pes",
+  "weightLabel": "Pes",
+  "yearsLabel": "{age} anys",
+  "@yearsLabel": {
+    "placeholders": {
+      "age": {
+        "type": "int"
+      }
+    }
+  },
+  "logWaterAmountLabel": "Afegeix {amount} ml",
+  "@logWaterAmountLabel": {
+    "placeholders": {
+      "amount": {
+        "type": "int"
+      }
+    }
+  },
+  "logWaterAmountLabelFlOz": "Afegeix {amount} fl.oz",
+  "@logWaterAmountLabelFlOz": {
+    "placeholders": {
+      "amount": {
+        "type": "int"
+      }
+    }
+  },
+  "logWaterDialogTitle": "Registra la ingesta d'aigua",
+  "logWaterNothingToUndoLabel": "No hi ha res per desfer",
+  "logWaterUndoLabel": "Desfés l'últim",
+  "mlLabel": "ml",
+  "settingsWaterGoalDescription": "S'utilitza per a l'indicador d'aigua de la pantalla d'inici.",
+  "settingsWaterGoalLabel": "Objectiu diari d'aigua",
+  "waterChipLabel": "{current} / {goal} ml",
+  "@waterChipLabel": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "goal": {
+        "type": "int"
+      }
+    }
+  },
+  "waterChipLabelFlOz": "{current} / {goal} fl.oz",
+  "@waterChipLabelFlOz": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "goal": {
+        "type": "int"
+      }
+    }
+  },
+  "zincLabel": "zinc",
+  "profileFastingEntry": "Temporitzador de dejuni",
+  "fastingTitle": "Temporitzador de dejuni",
+  "fastingSubtitle": "Un temporitzador senzill per controlar el temps entre àpats. Sense ratxes ni objectius, només el rellotge.",
+  "fastingWarningTitle": "Abans de començar",
+  "fastingWarningBody": "Controlar el temps de dejuni pot ser útil per a algunes persones i angoixant per a d'altres, especialment per a qui té antecedents de trastorns de la conducta alimentària. Si és el vostre cas, cuideu-vos primer. Podeu trobar suport a BEAT (Regne Unit) i NEDA (EUA).",
+  "fastingWarningDecline": "No és per a mi",
+  "fastingWarningAccept": "Ho entenc, activa el temporitzador",
+  "fastingPresetCustom": "Personalitzat",
+  "fastingStart": "Inicia el temporitzador",
+  "fastingCancel": "Acaba el dejuni",
+  "fastingCancelConfirmTitle": "Voleu acabar el dejuni ara?",
+  "fastingCancelConfirmBody": "Es tancarà la sessió actual.",
+  "fastingComplete": "Sessió completada",
+  "fastingLinkBeat": "BEAT (Regne Unit)",
+  "fastingLinkNeda": "NEDA (EUA)",
+  "fastingElapsedLabel": "Transcorregut",
+  "fastingRemainingValue": "Falten {value}",
+  "@fastingRemainingValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingTargetValue": "Objectiu: {value}",
+  "@fastingTargetValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "hoursLabel": "hores",
+  "dialogCloseLabel": "Tanca",
+  "customMealsRowMoreTooltip": "Més accions",
+  "customMealsMergeAction": "Fusiona amb un altre aliment personalitzat",
+  "customMealsMergePickerTitle": "Trieu l'aliment personalitzat amb què es fusionarà",
+  "customMealsMergeChooseSurvivorTitle": "Quin es conserva?",
+  "customMealsMergeContinueAction": "Continua",
+  "customMealsMergeConfirmTitle": "Voleu fusionar els aliments personalitzats?",
+  "customMealsMergeConfirmContent": "Totes les entrades registrades amb {loser} passaran a mostrar {winner}, i {loser} s'eliminarà dels vostres aliments personalitzats. Aquesta acció no es pot desfer.",
+  "@customMealsMergeConfirmContent": {
+    "placeholders": {
+      "loser": {
+        "type": "String"
+      },
+      "winner": {
+        "type": "String"
+      }
+    }
+  },
+  "customMealsMergeConfirmAction": "Fusiona",
+  "customMealsMergeSuccessSnackbarOne": "Fusionat — ara {winner} té 1 entrada registrada.",
+  "@customMealsMergeSuccessSnackbarOne": {
+    "placeholders": {
+      "winner": {
+        "type": "String"
+      }
+    }
+  },
+  "customMealsMergeSuccessSnackbarOther": "Fusionat — ara {winner} té {count} entrades registrades.",
+  "@customMealsMergeSuccessSnackbarOther": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "winner": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingHomeChipBody": "Dejuni · falten {remaining}",
+  "@fastingHomeChipBody": {
+    "placeholders": {
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingNotificationChannelName": "Temporitzador de dejuni",
+  "fastingNotificationChannelDescription": "Avisos puntuals quan una sessió de dejuni arriba a l'objectiu.",
+  "fastingNotificationCompleteTitle": "Sessió de dejuni completada",
+  "fastingNotificationCompleteBody": "Heu arribat al temps objectiu.",
+  "profileImageLabel": "Afegeix una foto",
+  "profileImageReplace": "Canvia la foto",
+  "profileImageRemove": "Elimina la foto",
+  "switchProfileLabel": "Canvia de perfil",
+  "addProfileLabel": "Afegeix un perfil",
+  "manageProfilesLabel": "Gestiona els perfils",
+  "editProfileTitle": "Edita el perfil",
+  "profileNameLabel": "Nom",
+  "profileNameHint": "Nom del perfil",
+  "defaultProfileName": "Perfil 1",
+  "profileActiveLabel": "Actiu",
+  "deleteProfileConfirmTitle": "Voleu suprimir el perfil?",
+  "deleteProfileConfirmContent": "El perfil i totes les seves dades se suprimiran de manera permanent. Aquesta acció no es pot desfer.",
+  "copyToProfileLabel": "Copia a un perfil",
+  "copiedToProfileSnackbar": "S'ha copiat l'àpat al perfil",
+  "copyActionLabel": "Copia",
+  "quickAddActivityTitleLabel": "Afegeix ràpidament una activitat",
+  "quickAddActivityDurationLabel": "Durada (min, opcional)",
+  "quickAddActivityEnergyLabelKcal": "Energia cremada (kcal)",
+  "quickAddActivityEnergyLabelKj": "Energia cremada (kJ)",
+  "quickAddActivityAddedSnack": "S'ha afegit l'activitat",
+  "quickAddActivityNameLabel": "Nom (opcional)",
+  "scannerLockOrientationTooltip": "Bloqueja en vertical",
+  "scannerUnlockOrientationTooltip": "Permet la rotació",
+  "bulkAddTitle": "Afegeix diversos aliments",
+  "bulkAddInputHint": "2 ous, 100g de pa torrat, cafè sol",
+  "bulkAddParseLabel": "Cerca els aliments",
+  "voiceInputStartTooltip": "Dicta l'àpat",
+  "voiceInputStopTooltip": "Deixa d'escoltar",
+  "voiceInputLanguageTooltip": "Idioma del dictat: {language}. Toqueu per canviar-lo.",
+  "@voiceInputLanguageTooltip": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceInputPermissionDenied": "Permeteu l'accés al micròfon i al reconeixement de veu per dictar un àpat.",
+  "voiceInputUnavailable": "El reconeixement de veu no està disponible en aquest dispositiu.",
+  "bulkAddSubmitLabel": "{count, plural, =1{Registra 1 aliment} other{Registra {count} aliments}}",
+  "@bulkAddSubmitLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkAddNoMatchLabel": "No s'ha trobat cap coincidència per a aquest aliment",
+  "bulkAddUncertainLabel": "Comproveu aquesta coincidència",
+  "bulkAddSkipLabel": "Omet",
+  "bulkAddIncludeLabel": "Inclou",
+  "bulkAddChooseFoodLabel": "Tria un altre aliment",
+  "bulkAddNothingToLogLabel": "Encara no hi ha res per registrar",
+  "bulkAddSearchFailedLabel": "No s'han pogut cercar aquests aliments",
+  "bulkAddCheckAmountLabel": "Comproveu la unitat d'aquesta quantitat",
+  "bulkAddDefaultAmountLabel": "Quantitat no indicada",
+  "bulkAddErrorInvalidName": "Aliment {number}: no és un nom d'aliment vàlid",
+  "@bulkAddErrorInvalidName": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkAddErrorQuantityTooSmall": "Aliment {number}: la quantitat ha de ser superior a 0",
+  "@bulkAddErrorQuantityTooSmall": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkAddErrorQuantityTooLarge": "Aliment {number}: la quantitat ha de ser {bound} o inferior",
+  "@bulkAddErrorQuantityTooLarge": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "bound": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkAddRowQuantityInvalid": "Introduïu un nombre amb dos decimals com a màxim",
+  "bulkAddRowQuantityTooSmall": "La quantitat ha de ser superior a 0",
+  "bulkAddRowQuantityTooLarge": "La quantitat ha de ser {bound} o inferior",
+  "@bulkAddRowQuantityTooLarge": {
+    "placeholders": {
+      "bound": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAiAssistLabel": "Assistència d'IA per als àpats",
+  "settingsAiAssistNotConfiguredLabel": "Desactivada — no hi ha cap clau desada",
+  "settingsAiAssistOnLabel": "Activada",
+  "settingsAiAssistPausedLabel": "En pausa — clau desada",
+  "settingsAiAssistEnabledLabel": "Utilitza l'assistència d'IA",
+  "aiAssistExperimentalLabel": "Experimental",
+  "aiAssistExperimentalNote": "Aquesta funcionalitat pot canviar o desaparèixer, i els proveïdors i models disponibles també poden canviar.",
+  "aiConsentTitle": "Abans d'activar-ho",
+  "bulkAddModelHintLabel": "Un model ho pot llegir per vós",
+  "bulkAddModelHintKeyLabel": "Amb la vostra clau de l'API",
+  "aiConsentChangeProviderNote": "Podeu canviar de proveïdor més endavant. Les condicions de cada proveïdor es mostren a Configuració, i no s'envia res del que escriviu o fotografieu fins que no feu servir la funcionalitat.",
+  "aiConsentOwnServerCheckNote": "En desar l'adreça del vostre servidor, també se li pregunta quins models ofereix i s'hi fa una comprovació de configuració — amb una línia d'exemple fixa i una fotografia de mostra nostra, mai res vostre.",
+  "aiConsentAgreeLabel": "HO ENTENC",
+  "aiAssistDisclosureCommon": "El vostre diari i el vostre perfil no s'envien mai. Els valors nutricionals sempre provenen de les bases de dades d'aliments, mai del model. La clau només es desa en aquest dispositiu: OpenNutriTracker no la veu mai i no en paga l'ús.",
+  "aiAssistDisclosureAnthropic": "Amb una clau desada, el text que escriviu a la pantalla d'afegir diversos aliments, i qualsevol foto que hi decidiu llegir, s'envia a Anthropic. Les fotos s'envien només per a aquella sol·licitud i no es desen mai.",
+  "aiAssistDisclosureOpenRouter": "Amb una clau desada, el text que escriviu a la pantalla d'afegir diversos aliments, i qualsevol foto que hi decidiu llegir, s'envia a OpenRouter, que ho reenvia al proveïdor que serveix el model que hàgiu triat. A més, OpenRouter reenvia a aquest proveïdor una identitat associada al compte en cada sol·licitud, i això no es pot desactivar. OpenRouter no conserva el vostre contingut més enllà d'encaminar la sol·licitud, excepte quan ho requereixin la detecció d'abusos, la seguretat, la facturació o el compliment legal. L'empresa que serveix el vostre model conserva el que rep d'acord amb la seva pròpia política.",
+  "aiAssistDisclosureOpenAI": "Amb una clau desada, el text que escriviu a la pantalla d'afegir diversos aliments, i qualsevol foto que hi decidiu llegir, s'envia a OpenAI. OpenAI conserva el que envieu durant un màxim de 30 dies per detectar possibles abusos, i més temps si la llei ho exigeix o si és raonablement necessari per protegir de danys els seus serveis o un tercer.",
+  "aiAssistProviderOwnServerLabel": "Servidor propi",
+  "aiAssistEndpointFieldLabel": "Adreça del servidor",
+  "aiAssistModelFieldLabel": "Nom del model",
+  "aiAssistDisclosureOwnServerSecure": "Amb una adreça desada, el text que escriviu a la pantalla d'afegir diversos aliments, i qualsevol foto que hi decidiu llegir, s'envia a {host}, un servidor que gestioneu vós. No ho rep cap tercer, i el projecte no té cap relació amb aquella màquina ni pot garantir res sobre el que hi queda guardat. La connexió està xifrada.",
+  "@aiAssistDisclosureOwnServerSecure": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistDisclosureOwnServerPlaintext": "Amb una adreça desada, el text que escriviu a la pantalla d'afegir diversos aliments, i qualsevol foto que hi decidiu llegir, s'envia a {host}, un servidor que gestioneu vós. No ho rep cap tercer, i el projecte no té cap relació amb aquella màquina ni pot garantir res sobre el que hi queda guardat. Aquesta adreça és HTTP simple, així que la connexió no està xifrada: qualsevol dispositiu de la xarxa entre aquest telèfon i aquell servidor pot llegir el que s'hi envia.",
+  "@aiAssistDisclosureOwnServerPlaintext": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistDisclosureOwnServerGemini": "Amb una adreça desada, el text que escriviu a la pantalla d'afegir diversos aliments, i qualsevol foto que hi decidiu llegir, s'envia a l'API Gemini de Google a {host}. Aquest no és un servidor que gestioneu vós: ho rep Google, i el projecte no té cap relació amb Google. Amb l'ús gratuït de l'API Gemini, Google pot fer servir el que envieu per millorar els seus productes i les seves tecnologies d'aprenentatge automàtic, i és possible que revisors humans ho llegeixin. Amb l'ús de pagament, i amb qualsevol ús a l'Espai Econòmic Europeu, Suïssa i el Regne Unit, Google no ho fa servir per millorar els seus productes, però ho registra durant un temps limitat per detectar-ne usos indeguts.",
+  "@aiAssistDisclosureOwnServerGemini": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistEndpointInvalidLabel": "Introduïu una adreça que comenci per http:// o https://",
+  "aiAssistModelRequiredLabel": "Indiqueu el nom del model que ha de fer servir aquest servidor.",
+  "aiAssistEndpointPublicPlaintextLabel": "Aquesta adreça és pública i no està xifrada, així que es rebutgen les sol·licituds que s'hi fan. Feu servir https o una adreça privada.",
+  "aiAssistProbeSectionLabel": "Comprovació de la configuració",
+  "aiAssistProbeRunningLabel": "S'està comprovant aquest servidor. Les dues comprovacions s'executen una darrere l'altra, així que pot trigar fins a {minutes, plural, one{un minut} other{{minutes} minuts}}. Podeu tancar-ho: la resposta serà aquí quan torneu.",
+  "@aiAssistProbeRunningLabel": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "aiAssistProbeCheckLabel": "Comprova aquest servidor",
+  "aiAssistProbeTextLabel": "Text de l'àpat",
+  "aiAssistProbePhotoLabel": "Fotos",
+  "aiAssistProbePassedLabel": "Comprovat: aquest servidor ha respost amb aliments.",
+  "aiAssistProbeUnknownLabel": "Encara no s'ha comprovat.",
+  "aiAssistProbeNoAnswerLabel": "Comprovat: no ha arribat cap resposta, així que no s'ha pogut saber res d'aquest servidor. Torneu-ho a provar quan estigui actiu i accessible.",
+  "aiAssistProbeTextFailedLabel": "Comprovat: aquest model ha respost sense cap aliment. L'analitzador sense connexió continua llegint els àpats escrits, i encara podeu provar el model.",
+  "aiAssistProbePhotoFailedLabel": "Comprovat: aquest model ha respost sense cap aliment per a una foto, així que per a aquest servidor no s'ofereix la lectura de fotos.",
+  "aiAssistLoadModelsLabel": "Carrega els models",
+  "aiAssistPickModelLabel": "Trieu un model",
+  "aiAssistModelsUnreachableLabel": "No s'ha pogut connectar amb {host}. Pot ser que estigui en repòs, en una altra xarxa o darrere d'una VPN: escriviu el nom del model a mà.",
+  "@aiAssistModelsUnreachableLabel": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistModelsEmptyLabel": "{host} ha respost, però no hi ha cap model a la llista. Escriviu el nom del model a mà.",
+  "@aiAssistModelsEmptyLabel": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistModelsRejectedLabel": "{host} ha respost, però no amb una llista de models. Comproveu l'adreça o escriviu el nom del model a mà.",
+  "@aiAssistModelsRejectedLabel": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistModelsInsecureLabel": "No s'ha enviat res: aquesta adreça és pública i no està xifrada. Feu servir https o escriviu el nom del model a mà.",
+  "aiAssistProviderLabel": "Proveïdor",
+  "aiAssistModelLabel": "Model",
+  "aiAssistServedByLabel": "Servit per {provider}",
+  "@aiAssistServedByLabel": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistModelRecommendedLabel": "Recomanat",
+  "aiAssistModelCheaperLabel": "Més barat, i menys precís amb fotos de mala qualitat",
+  "aiAssistModelMoreItemsLabel": "Detecta més aliments en una foto",
+  "aiAssistModelCheapestLabel": "El més barat d'aquesta llista",
+  "aiAssistModelCheaperThanRecommendedLabel": "Més barat que el model recomanat",
+  "@aiAssistModelCheaperThanRecommendedLabel": {
+    "description": "Note under a model in the AI settings: it costs less than the first (recommended) model. A price fact only, no claim about quality."
+  },
+  "aiAssistNoKeyForProviderLabel": "No hi ha cap clau desada per a aquest proveïdor.",
+  "aiAssistKeyFieldLabel": "Clau de l'API de {provider}",
+  "@aiAssistKeyFieldLabel": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistKeySavedLabel": "Clau desada",
+  "aiAssistRemoveKeyLabel": "Elimina la clau",
+  "bulkAddReadByModelLabel": "Llegit per la IA: comproveu cada fila",
+  "bulkAddModelKeyRejectedLabel": "La IA no s'ha executat: s'ha rebutjat la vostra clau de l'API.",
+  "bulkAddModelUnsupportedLabel": "La IA no s'ha executat: no s'ha pogut fer servir el model seleccionat.",
+  "bulkAddModelNoCreditLabel": "La IA no s'ha executat: el vostre compte del proveïdor s'ha quedat sense crèdit.",
+  "bulkAddModelInsecureServerLabel": "La IA no s'ha executat: aquesta adreça és pública i no està xifrada.",
+  "bulkAddModelTimedOutLabel": "La IA no s'ha executat: el vostre servidor no ha respost a temps.",
+  "bulkAddWaitElapsedLabel": "S'està esperant el vostre servidor · {seconds} s",
+  "@bulkAddWaitElapsedLabel": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkAddWaitModelLoadingLabel": "És possible que el vostre servidor estigui carregant el model. La primera sol·licitud després d'una estona pot trigar un minut o dos: és normal.",
+  "bulkAddWaitCancelLabel": "Cancel·la",
+  "bulkAddPhotoLabel": "Llegeix una foto",
+  "bulkAddPhotoDisclosureCommon": "OpenNutriTracker no en guarda cap còpia pròpia i mai no s'inclou a les vostres exportacions.",
+  "bulkAddPhotoDisclosureAnthropic": "La foto s'envia a Anthropic per identificar-ne els aliments.",
+  "bulkAddPhotoDisclosureOpenRouter": "La foto s'envia a OpenRouter, que la reenvia a {provider} per identificar-ne els aliments.",
+  "@bulkAddPhotoDisclosureOpenRouter": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "bulkAddPhotoDisclosureOpenAI": "La foto s'envia a OpenAI per identificar-ne els aliments. OpenAI la conserva fins a 30 dies per detectar-hi possibles abusos, i més temps si la llei ho exigeix o si és raonablement necessari per protegir de danys els seus serveis o tercers.",
+  "bulkAddPhotoDisclosureOwnServer": "La foto s'envia a {host} per identificar-ne els aliments.",
+  "@bulkAddPhotoDisclosureOwnServer": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "bulkAddReadFromPhotoLabel": "Llegit d'una foto — comproveu cada aliment i quantitat",
+  "bulkAddPhotoUnavailableLabel": "Activeu l'assistència d'IA per als àpats a la configuració per poder llegir fotos",
+  "bulkAddPhotoKeyRejectedLabel": "S'ha rebutjat la vostra clau de l'API. Comproveu-la a la configuració.",
+  "bulkAddPhotoCameraFailedLabel": "No s'ha pogut obrir la càmera. Comproveu el permís de la càmera i torneu-ho a provar.",
+  "bulkAddPhotoFailedLabel": "No s'ha pogut llegir la foto. Comproveu la connexió i torneu-ho a provar.",
+  "bulkAddPhotoUnreadableLabel": "No s'ha pogut fer servir aquesta imatge. Proveu amb una altra foto.",
+  "bulkAddPhotoUnsupportedLabel": "Aquest model no pot llegir fotos. Trieu-ne un altre a la configuració o bé escriviu els aliments.",
+  "bulkAddPhotoNoCreditLabel": "No s'ha pogut pagar aquesta sol·licitud: el vostre compte del proveïdor no té crèdit. Recarregueu-lo amb el proveïdor o bé escriviu els aliments.",
+  "bulkAddPhotoNoFoodLabel": "No s'ha trobat cap aliment en aquesta foto. Proveu amb una altra foto o bé escriviu els aliments.",
+  "addMealSnapMealLabel": "Fotografia l'àpat",
+  "addMealDescribeLabel": "Descriu",
+  "bulkAddReviewTitle": "Revisa els aliments",
+  "bulkAddUpdateMatchesLabel": "Actualitza les coincidències",
+  "bulkAddYourPhotoLabel": "La vostra foto",
+  "bulkAddRetakeLabel": "Repeteix",
+  "addToListLabel": "Afegeix a la llista",
+  "bulkAddToListLabel": "{count, plural, =1{Afegeix 1 aliment} other{Afegeix {count} aliments}}",
+  "@bulkAddToListLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "logTrayTitle": "Per registrar · {count}",
+  "@logTrayTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "logTrayRemoveLabel": "Treu de la llista",
+  "logTrayEditAmountLabel": "Canvia la quantitat",
+  "logTrayAddedLabel": "S'ha afegit a la llista",
+  "logTrayLogFailedLabel": "No s'han pogut registrar aquests aliments. Torneu-ho a provar.",
+  "settingsHealthSyncSubtitle": "Importació d'entrenaments",
+  "healthSyncAutoImportLabel": "Importa automàticament els entrenaments de {platform}",
+  "@healthSyncAutoImportLabel": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncKcalMultiplierLabel": "Còmput de calories dels entrenaments",
+  "healthSyncKcalMultiplierSubtitle": "Normalment el cos compensa l'exercici cremant menys calories la resta del dia. Amb un 100 %, totes les calories de l'entrenament compten per a l'objectiu diari.",
+  "healthSyncKcalMultiplierValueLabel": "{percent} %",
+  "@healthSyncKcalMultiplierValueLabel": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "healthSyncSuggestedLabel": "Suggerit per a vós: {percent} %",
+  "@healthSyncSuggestedLabel": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "healthSyncImportNowLabel": "Importa ara",
+  "healthSyncLastImportLabel": "Última importació: {time}",
+  "@healthSyncLastImportLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncNeverImportedLabel": "Encara no s'ha importat cap entrenament",
+  "healthSyncImportedCountLabel": "{count, plural, =0{No hi ha entrenaments nous} one{S'ha importat 1 entrenament} other{S'han importat {count} entrenaments}}",
+  "@healthSyncImportedCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "healthSyncPermissionDeniedLabel": "No s'ha concedit accés a {platform}. Permeteu que OpenNutriTracker llegeixi els entrenaments per poder-los importar.",
+  "@healthSyncPermissionDeniedLabel": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncDisclosureTitle": "Voleu importar entrenaments de {platform}?",
+  "@healthSyncDisclosureTitle": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncDisclosureBody": "OpenNutriTracker llegirà de {platform} els entrenaments que hàgiu acabat: el tipus, quan es van fer, quant van durar i l'energia que indiquen.\n\nEls entrenaments s'afegeixen al vostre diari com a activitats que podeu editar o suprimir, i l'energia que indiquen augmenta l'objectiu de calories d'aquell dia en la proporció que trieu.",
+  "@healthSyncDisclosureBody": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncDisclosureBodyFatAddendum": "OpenNutriTracker també llegirà el percentatge de greix corporal més recent que tingui {platform}. Aquesta dada de greix corporal s'utilitza per suggerir quina hauria de ser aquesta proporció.",
+  "@healthSyncDisclosureBodyFatAddendum": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncDisclosureFooter": "No s'escriu res a {platform} i no s'envia res enlloc: tot es queda en aquest dispositiu.\n\nPodeu desactivar-ho en qualsevol moment i, si ho feu, ja no es llegirà res més.",
+  "@healthSyncDisclosureFooter": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncDisclosureContinueAction": "Continua",
+  "healthSyncUnavailableLabel": "Les dades de salut no estan disponibles en aquest dispositiu. Per importar entrenaments cal Health Connect a Android o Apple Health a iOS.",
+  "sourcesEnergyCompensationTitle": "Còmput de calories dels entrenaments",
+  "sourcesEnergyCompensationDescription": "Als entrenaments importats se'ls compta menys energia de la que indica el dispositiu. Les persones compensen l'exercici cremant menys calories durant la resta del dia: de mitjana, al voltant d'un 28 %, i més com més alt és el percentatge de greix corporal. El còmput suggerit es basa en aquesta recerca i el podeu canviar a Configuració → Sincronització de salut. L'energia la indica l'aplicació o el dispositiu que ha enregistrat l'entrenament; no es calcula amb la fórmula MET de l'aplicació.",
+  "settingsSupportLabel": "Dona suport a OpenNutriTracker",
+  "settingsSupportSubtitle": "Propina, traducció, codi, valoració",
+  "supportHeader": "OpenNutriTracker és gratuït, sense anuncis i de codi obert, i el fan persones voluntàries. Si us és útil, aquí teniu algunes maneres de tornar-li el favor.",
+  "supportGroupSpreadWord": "Fes-ne difusió",
+  "supportGroupSkills": "Aporta coneixements",
+  "supportGroupMoney": "Aporta diners",
+  "supportRateTitle": "Valora l'aplicació",
+  "supportRateSubtitle": "Una valoració ajuda altres persones a trobar OpenNutriTracker.",
+  "supportShareTitle": "Comparteix-la amb un amic",
+  "supportShareSubtitle": "Envieu-ne l'enllaç des de qualsevol aplicació.",
+  "supportStarTitle": "Dona-li una estrella a GitHub",
+  "supportStarSubtitle": "Mostreu el vostre suport al projecte allà on es fixen els desenvolupadors.",
+  "supportTranslateTitle": "Ajuda a traduir",
+  "supportTranslateSubtitle": "Traduïu des del navegador a Weblate. No cal saber programar.",
+  "supportReportTitle": "Informa d'un error o proposa una idea",
+  "supportReportSubtitle": "Obriu una incidència a GitHub. Altres persones la poden veure i votar.",
+  "supportCodeTitle": "Contribueix amb codi",
+  "supportCodeSubtitle": "Flutter i Dart. Comenceu per la guia de contribució.",
+  "supportTipTitle": "Deixa una propina",
+  "supportTipSubtitle": "Una propina única a través de la botiga. No desbloqueja res: simplement ajuda.",
+  "supportTipSmall": "Propina petita",
+  "supportTipMedium": "Propina mitjana",
+  "supportTipLarge": "Propina gran",
+  "supportTipThanksTitle": "Gràcies!",
+  "supportTipThanksBody": "La vostra aportació ({tipName}, {price}) ajuda a mantenir OpenNutriTracker gratuït.",
+  "@supportTipThanksBody": {
+    "placeholders": {
+      "tipName": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "supportTipLeft": "Heu deixat una propina. Gràcies!",
+  "supportTipLoadFailed": "No s'han pogut carregar les propines. Les propines funcionen a les versions de l'aplicació de l'App Store i de Google Play.",
+  "supportTipPending": "La vostra propina està pendent que es completi el pagament.",
+  "supportTipFailed": "No s'ha pogut completar la propina.",
+  "supportShareLinks": "App Store: {appStoreUrl}\nGoogle Play: {playStoreUrl}",
+  "@supportShareLinks": {
+    "placeholders": {
+      "appStoreUrl": {
+        "type": "String"
+      },
+      "playStoreUrl": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarPreviousMonthLabel": "Mes anterior",
+  "@calendarPreviousMonthLabel": {
+    "description": "Screen reader label of the Diary calendar's left arrow."
+  },
+  "calendarNextMonthLabel": "Mes següent",
+  "@calendarNextMonthLabel": {
+    "description": "Screen reader label of the Diary calendar's right arrow."
+  },
+  "removeIngredientLabel": "Elimina l'ingredient",
+  "@removeIngredientLabel": {
+    "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
+  }
+}
