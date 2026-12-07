@@ -4,9 +4,9 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/features/add_meal/data/dto/off/off_product_dto.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_bloc.dart';
-import 'package:opennutritracker/features/add_meal/data/dto/off/off_product_dto.dart';
 
 /// Regression test for #495 — custom-food serving size.
 ///
@@ -73,7 +73,28 @@ void main() {
       );
     }
 
-      // #1597: a scanned product with no nutrition data was edited, but the typed
+    test('serving unit is the selected unit, not the serving quantity text',
+        () {
+      final meal = build(servingQuantity: '50', unit: 'g');
+      expect(meal.servingUnit, 'g');
+      expect(meal.servingQuantity, 50);
+      // The old bug stored the quantity text as the unit.
+      expect(meal.servingUnit, isNot('50'));
+    });
+
+    test('serving and meal units agree (one shared selector)', () {
+      final meal = build(servingQuantity: '30', unit: 'ml');
+      expect(meal.servingUnit, 'ml');
+      expect(meal.mealUnit, 'ml');
+    });
+
+    test('the g/ml default unit is preserved on the serving', () {
+      final meal = build(servingQuantity: '100', unit: 'g/ml');
+      expect(meal.servingUnit, 'g/ml');
+    });
+  });
+
+  // #1597: a scanned product with no nutrition data was edited, but the typed
   // values vanished on save. The edited meal came back with `detailed: false`,
   // so meal detail hydrated it from Open Food Facts and the empty record
   // replaced what the user had typed.
@@ -126,27 +147,6 @@ void main() {
 
     test('a custom meal is not marked detailed', () {
       expect(edit(MealEntity.empty()).detailed, isFalse);
-    });
-  });
-
-    test('serving unit is the selected unit, not the serving quantity text',
-        () {
-      final meal = build(servingQuantity: '50', unit: 'g');
-      expect(meal.servingUnit, 'g');
-      expect(meal.servingQuantity, 50);
-      // The old bug stored the quantity text as the unit.
-      expect(meal.servingUnit, isNot('50'));
-    });
-
-    test('serving and meal units agree (one shared selector)', () {
-      final meal = build(servingQuantity: '30', unit: 'ml');
-      expect(meal.servingUnit, 'ml');
-      expect(meal.mealUnit, 'ml');
-    });
-
-    test('the g/ml default unit is preserved on the serving', () {
-      final meal = build(servingQuantity: '100', unit: 'g/ml');
-      expect(meal.servingUnit, 'g/ml');
     });
   });
 }
