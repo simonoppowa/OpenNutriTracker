@@ -7,12 +7,17 @@ import 'package:opennutritracker/features/add_meal/data/dto/off/off_product_nutr
 
 part 'off_product_dto.g.dart';
 
+// Search-a-licious tags each brand with the "no language" prefix, e.g.
+// `xx:Nutella` or `xx:德青源`. It is part of the tag, not the brand name.
+final _brandLanguagePrefix = RegExp(r'^xx:');
+
 String? _brandsFromJson(dynamic value) {
   if (value == null) return null;
   if (value is List) {
     final parts = value
         .map((e) => e?.toString().trim())
         .whereType<String>()
+        .map((e) => e.replaceFirst(_brandLanguagePrefix, '').trim())
         .where((e) => e.isNotEmpty);
     return parts.isEmpty ? null : parts.join(', ');
   }
