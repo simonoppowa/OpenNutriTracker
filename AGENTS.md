@@ -245,6 +245,7 @@ lib/
       usecase/      # Business logic operations
     presentation/
       main_screen.dart  # Bottom nav shell (Home / Diary / Profile)
+      adaptive/         # iPhone Duo strip and fold split, see docs/iphone-duo.md
       widgets/          # Shared UI components
     styles/       # Color schemes, typography
     utils/        # locator.dart (DI), hive_db_provider.dart, env.dart, calc/, etc.

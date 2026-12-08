@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/l10n/app_locales.dart';
+import 'package:opennutritracker/core/presentation/adaptive/device_layout.dart';
 import 'package:opennutritracker/core/presentation/main_screen.dart';
 import 'package:opennutritracker/core/presentation/splash_screen.dart';
 import 'package:opennutritracker/core/presentation/storage_recovery_app.dart';
@@ -236,6 +237,8 @@ class OpenNutriTrackerApp extends StatefulWidget {
 
 class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
     with WidgetsBindingObserver {
+  final _deviceLayout = DeviceLayoutService();
+
   @override
   void initState() {
     super.initState();
@@ -245,6 +248,7 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _deviceLayout.dispose();
     super.dispose();
   }
 
@@ -378,8 +382,10 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
       ],
       supportedLocales: _appLocales,
       // Above the Navigator, so dialogs and sheets are covered too.
-      builder: (context, child) =>
-          KeyboardDismisser(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => DeviceLayoutScope(
+        layout: _deviceLayout,
+        child: KeyboardDismisser(child: child ?? const SizedBox.shrink()),
+      ),
       initialRoute: NavigationOptions.splashRoute,
       routes: {
         NavigationOptions.splashRoute: (context) =>

@@ -1102,6 +1102,8 @@ class _AddMealScreenState extends State<AddMealScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      // Keeps the sheet clear of iPhone Duo's side status bar and camera.
+      useSafeArea: true,
       showDragHandle: true,
       builder: (sheetContext) => QuickAddBottomSheet(
         intakeType: _mealType.getIntakeType(),

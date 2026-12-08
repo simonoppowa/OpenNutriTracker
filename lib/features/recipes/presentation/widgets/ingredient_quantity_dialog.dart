@@ -23,6 +23,8 @@ Future<IngredientQuantitySelection?> showIngredientQuantityDialog(
   return showModalBottomSheet<IngredientQuantitySelection>(
     context: context,
     isScrollControlled: true,
+    // Keeps the sheet clear of iPhone Duo's side status bar and camera.
+    useSafeArea: true,
     builder: (ctx) => _IngredientQuantitySheet(
       meal: meal,
       initialAmount: initialAmount,

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/presentation/adaptive/device_layout.dart';
+import 'package:opennutritracker/core/presentation/adaptive/vertical_bar.dart';
 import 'package:opennutritracker/core/presentation/widgets/add_item_bottom_sheet.dart';
 import 'package:opennutritracker/core/presentation/widgets/demo_mode_banner.dart';
+import 'package:opennutritracker/core/presentation/widgets/vertical_nav_bar.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/utils/health_rationale_service.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -120,84 +123,117 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
-    return Scaffold(
+    final layout = DeviceLayoutScope.of(context);
+    final mediaQuery = MediaQuery.of(context);
+    final bar = VerticalBarGeometry.resolve(layout, mediaQuery);
+    final fab = Semantics(
+      identifier: 'fab-add-item',
+      child: FloatingActionButton(
+        onPressed: () => _onFabPressed(context),
+        tooltip: S.of(context).addLabel,
+        child: const Icon(Icons.add, size: 30),
+      ),
+    );
+    final scaffold = Scaffold(
       appBar: _appbarPages[_selectedPageIndex],
-      body: Column(
-        children: [
-          if (_isDemoData) const DemoModeBanner(),
-          Expanded(
-            child: IndexedStack(
-              index: _selectedPageIndex,
-              children: _bodyPages,
-            ),
-          ),
-        ],
-      ),
-      floatingActionButton: Semantics(
-        identifier: 'fab-add-item',
-        child: FloatingActionButton(
-          onPressed: () => _onFabPressed(context),
-          tooltip: S.of(context).addLabel,
-          child: const Icon(Icons.add, size: 30),
-        ),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      bottomNavigationBar: BottomAppBar(
-        color: palette.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        height: 78,
-        padding: EdgeInsets.zero,
-        shape: const CircularNotchedRectangle(),
-        notchMargin: 8,
-        child: Row(
+      // Without a bottom bar (iPhone Duo's strip), nothing else keeps the
+      // pages clear of the home indicator.
+      body: SafeArea(
+        top: false,
+        left: false,
+        right: false,
+        bottom: bar != null,
+        child: Column(
           children: [
-            _NavItem(
-              id: 'nav-home',
-              icon: Icons.home_outlined,
-              selectedIcon: Icons.home_rounded,
-              label: S.of(context).homeLabel,
-              index: 0,
-              selectedIndex: _selectedPageIndex,
-              palette: palette,
-              onTap: _setPage,
-            ),
-            _NavItem(
-              id: 'nav-diary',
-              icon: Icons.book_outlined,
-              selectedIcon: Icons.book_rounded,
-              label: S.of(context).diaryLabel,
-              index: 1,
-              selectedIndex: _selectedPageIndex,
-              palette: palette,
-              onTap: _setPage,
-            ),
-            const SizedBox(width: 64), // notch gap for the centre Add FAB
-            _NavItem(
-              id: 'nav-trends',
-              icon: Icons.insights_outlined,
-              selectedIcon: Icons.insights_rounded,
-              label: S.of(context).trendsLabel,
-              index: 2,
-              selectedIndex: _selectedPageIndex,
-              palette: palette,
-              onTap: _setPage,
-            ),
-            _NavItem(
-              id: 'nav-you',
-              icon: Icons.account_circle_outlined,
-              selectedIcon: Icons.account_circle_rounded,
-              label: S.of(context).youLabel,
-              index: 3,
-              selectedIndex: _selectedPageIndex,
-              palette: palette,
-              onTap: _setPage,
+            if (_isDemoData) const DemoModeBanner(),
+            Expanded(
+              child: IndexedStack(
+                index: _selectedPageIndex,
+                children: _bodyPages,
+              ),
             ),
           ],
         ),
       ),
+      floatingActionButton: bar == null ? fab : null,
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      bottomNavigationBar: bar == null
+          ? BottomAppBar(
+              color: palette.surface,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              height: 78,
+              padding: EdgeInsets.zero,
+              shape: const CircularNotchedRectangle(),
+              notchMargin: 8,
+              child: Row(
+                children: [
+                  for (final (index, destination) in _destinations.indexed)
+                    if (index == 2) ...[
+                      const SizedBox(width: 64), // notch gap for the Add FAB
+                      _buildNavItem(destination, index, palette),
+                    ] else
+                      _buildNavItem(destination, index, palette),
+                ],
+              ),
+            )
+          : null,
+    );
+    // iPhone Duo: the tab bar and Add move into the strip iOS reserves on
+    // the side, below (or above) the status bar and camera, as UIKit's own
+    // tab bars do there.
+    return VerticalBarShell(
+      stripColor: palette.surface,
+      stripBuilder: (context, bar) => VerticalNavBar(
+        geometry: bar,
+        destinations: _destinations,
+        selectedIndex: _selectedPageIndex,
+        onSelect: _setPage,
+        addLabel: S.of(context).addLabel,
+        onAdd: () => _onFabPressed(context),
+      ),
+      child: scaffold,
     );
   }
+
+  List<NavDestination> get _destinations => [
+    NavDestination(
+      id: 'nav-home',
+      icon: Icons.home_outlined,
+      selectedIcon: Icons.home_rounded,
+      label: S.of(context).homeLabel,
+    ),
+    NavDestination(
+      id: 'nav-diary',
+      icon: Icons.book_outlined,
+      selectedIcon: Icons.book_rounded,
+      label: S.of(context).diaryLabel,
+    ),
+    NavDestination(
+      id: 'nav-trends',
+      icon: Icons.insights_outlined,
+      selectedIcon: Icons.insights_rounded,
+      label: S.of(context).trendsLabel,
+    ),
+    NavDestination(
+      id: 'nav-you',
+      icon: Icons.account_circle_outlined,
+      selectedIcon: Icons.account_circle_rounded,
+      label: S.of(context).youLabel,
+    ),
+  ];
+
+  Widget _buildNavItem(NavDestination d, int index, AppPalette palette) =>
+      _NavItem(
+        id: d.id,
+        icon: d.icon,
+        selectedIcon: d.selectedIcon,
+        label: d.label,
+        index: index,
+        selectedIndex: _selectedPageIndex,
+        palette: palette,
+        onTap: _setPage,
+      );
 
   void _setPage(int selectedIndex) {
     setState(() {

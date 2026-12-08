@@ -1751,6 +1751,8 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      // Keeps the sheet clear of iPhone Duo's side status bar and camera.
+      useSafeArea: true,
       showDragHandle: true,
       builder: (_) => QuickAddBottomSheet(
         intakeType: _args.intakeTypeEntity,
