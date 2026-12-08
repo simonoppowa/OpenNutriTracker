@@ -4,10 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/utils/bounds/validator.dart';
 import 'package:opennutritracker/core/utils/calc/healthy_weight_calc.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_fold_row.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_display_format.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/body_weight_input.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/feet_inches_input.dart';
@@ -49,6 +51,11 @@ class OnboardingBodyMeasurementsPageBody extends StatefulWidget {
   /// the footer snackbar and no indication of which field is at fault.
   final ValueListenable<int>? showErrorsSignal;
 
+  /// Set in iPhone Duo's book pose: height and weight on the leading side of
+  /// the fold, the target weight, healthy range and food units on the
+  /// trailing side.
+  final FoldColumns? foldColumns;
+
   const OnboardingBodyMeasurementsPageBody({
     super.key,
     required this.setButtonContent,
@@ -59,6 +66,7 @@ class OnboardingBodyMeasurementsPageBody extends StatefulWidget {
     this.initialBodyWeightUnit = BodyWeightUnit.kg,
     this.initialFoodImperial = false,
     this.showErrorsSignal,
+    this.foldColumns,
   });
 
   @override
@@ -82,6 +90,13 @@ class _OnboardingBodyMeasurementsPageBodyState
   /// it into view. The card sits below that field, so the keyboard covers it
   /// while the user is deciding what to type.
   final _healthyRangeKey = GlobalKey();
+
+  /// Keep the feet/inches and stones/pounds fields, which hold their text in
+  /// their own State, when the device turns and the fields move between one
+  /// column and two (the metric fields' [Form] keys do the same for them).
+  final _heightGroupKey = GlobalKey();
+  final _weightGroupKey = GlobalKey();
+  final _targetGroupKey = GlobalKey();
 
   /// Pending scroll-into-view, cancelled on dispose and superseded when the
   /// field is focused again.
@@ -515,6 +530,373 @@ class _OnboardingBodyMeasurementsPageBodyState
 
   @override
   Widget build(BuildContext context) {
+    final leading = <Widget>[
+      Text(
+        S.of(context).heightLabel,
+        style: Theme.of(context).textTheme.headlineSmall,
+      ),
+      Text(
+        S.of(context).onboardingHeightQuestionSubtitle,
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      const SizedBox(height: 16.0),
+      // Imperial height is two coupled fields (feet + inches) rather than
+      // decimal feet, the way height is actually read. Metric stays a
+      // single validated cm field.
+      _isHeightImperial
+          ? Focus(
+              key: _heightGroupKey,
+              canRequestFocus: false,
+              onFocusChange: _onHeightGroupFocusChange,
+              child: Semantics(
+                identifier: 'onboarding-height-field',
+                child: FeetInchesInput(
+                  initialCm: _parsedHeight ?? widget.initialHeightCm,
+                  identifierPrefix: 'onboarding-height',
+                  errorText: _showHeightError && _parsedHeight == null
+                      ? S.of(context).onboardingWrongHeightLabel
+                      : null,
+                  onChangedCm: (cm) {
+                    setState(() => _parsedHeight = cm);
+                    checkCorrectInput();
+                  },
+                ),
+              ),
+            )
+          : Form(
+              key: _heightFormKey,
+              child: Semantics(
+                identifier: 'onboarding-height-field',
+                child: TextFormField(
+                  controller: _heightController,
+                  focusNode: _heightFocusNode,
+                  onChanged: (text) {
+                    setState(() {
+                      _parsedHeight = ValueValidator.parseHeightInCm(
+                        double.tryParse(text.replaceAll(',', '.')),
+                        isImperial: false,
+                      );
+                    });
+                    // Keep an already-visible error in step with the
+                    // fix in progress; stay silent until then.
+                    if (_showHeightError) {
+                      _heightFormKey.currentState?.validate();
+                    }
+                    checkCorrectInput();
+                  },
+                  onFieldSubmitted: (_) {
+                    FocusScope.of(context).requestFocus(_weightFocusNode);
+                  },
+                  validator: validateHeight,
+                  decoration: InputDecoration(
+                    labelText: S.of(context).cmLabel,
+                    hintText: S.of(context).onboardingHeightExampleHintCm,
+                    filled: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                ),
+              ),
+            ),
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8.0),
+        child: ToggleButtons(
+          borderRadius: const BorderRadius.all(Radius.circular(8)),
+          isSelected: [!_isHeightImperial, _isHeightImperial],
+          onPressed: (int index) {
+            setState(() {
+              _isHeightImperial = index == 1;
+              // Metric is a single field; when returning to it from
+              // ft/in, rewrite the displayed cm text from the live
+              // parsed value rather than leaving whatever was typed
+              // before the last switch to imperial.
+              if (!_isHeightImperial && _parsedHeight != null) {
+                _heightController.text = _formatRestoredNumber(_parsedHeight!);
+              }
+              _heightFormKey.currentState?.validate();
+              checkCorrectInput();
+            });
+          },
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: Text(S.of(context).cmLabel),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: Text(S.of(context).ftLabel),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 32.0),
+      Text(
+        S.of(context).weightLabel,
+        style: Theme.of(context).textTheme.headlineSmall,
+      ),
+      Text(
+        S.of(context).onboardingWeightQuestionSubtitle,
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      const SizedBox(height: 8.0),
+      // 3-way body-weight unit selector.
+      Semantics(
+        identifier: 'onboarding-body-weight-unit',
+        child: SegmentedButton<BodyWeightUnit>(
+          segments: [
+            ButtonSegment(
+              value: BodyWeightUnit.kg,
+              label: Text(S.of(context).kgLabel),
+            ),
+            ButtonSegment(
+              value: BodyWeightUnit.lb,
+              label: Text(S.of(context).lbsLabel),
+            ),
+            ButtonSegment(
+              value: BodyWeightUnit.st,
+              label: Text(S.of(context).stLabel),
+            ),
+          ],
+          selected: {_bodyWeightUnit},
+          onSelectionChanged: (Set<BodyWeightUnit> selection) {
+            setState(() {
+              _bodyWeightUnit = selection.first;
+              _reseedWeightControllersForUnitChange();
+              if (!_isWeightSt) {
+                _weightFormKey.currentState?.validate();
+                _targetWeightFormKey.currentState?.validate();
+              }
+              checkCorrectInput();
+            });
+          },
+        ),
+      ),
+      const SizedBox(height: 16.0),
+      _isWeightSt
+          ? Focus(
+              key: _weightGroupKey,
+              canRequestFocus: false,
+              onFocusChange: _onWeightGroupFocusChange,
+              child: BodyWeightInput(
+                initialKg: _parsedWeight ?? widget.initialWeightKg,
+                unit: BodyWeightUnit.st,
+                errorText: _showWeightError && _parsedWeight == null
+                    ? S.of(context).onboardingWrongWeightLabel
+                    : null,
+                onChangedKg: (kg) {
+                  setState(() => _parsedWeight = kg);
+                  checkCorrectInput();
+                },
+                identifierPrefix: 'onboarding-weight',
+              ),
+            )
+          : Form(
+              key: _weightFormKey,
+              child: Semantics(
+                identifier: 'onboarding-weight-field',
+                child: TextFormField(
+                  controller: _weightController,
+                  focusNode: _weightFocusNode,
+                  onChanged: (text) {
+                    setState(() {
+                      _parsedWeight = ValueValidator.parseWeightInKg(
+                        double.tryParse(text.replaceAll(',', '.')),
+                        isImperial: _isWeightLb,
+                      );
+                    });
+                    if (_showWeightError) {
+                      _weightFormKey.currentState?.validate();
+                    }
+                    checkCorrectInput();
+                  },
+                  onFieldSubmitted: (_) {
+                    FocusScope.of(context).requestFocus(_targetWeightFocusNode);
+                  },
+                  validator: validateWeight,
+                  decoration: InputDecoration(
+                    labelText: _isWeightLb
+                        ? S.of(context).lbsLabel
+                        : S.of(context).kgLabel,
+                    hintText: _isWeightLb
+                        ? S.of(context).onboardingWeightExampleHintLbs
+                        : S.of(context).onboardingWeightExampleHintKg,
+                    filled: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  textInputAction: TextInputAction.done,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(
+                      RegExp(r'^\d+([.,]\d{0,1})?$'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+      const SizedBox(height: 32.0),
+    ];
+    final trailing = <Widget>[
+      // Target weight — optional. A new user can set it once in onboarding
+      // instead of having to find Profile after first-run. Leaving it blank
+      // keeps the user without a target and is valid.
+      Text(
+        S.of(context).profileTargetWeightLabel,
+        style: Theme.of(context).textTheme.headlineSmall,
+      ),
+      Text(
+        S.of(context).onboardingTargetWeightSubtitle,
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      const SizedBox(height: 16.0),
+      _isWeightSt
+          ? Focus(
+              key: _targetGroupKey,
+              canRequestFocus: false,
+              onFocusChange: _onTargetGroupFocusChange,
+              child: BodyWeightInput(
+                // Keyed on the applied suggestion so tapping the chip
+                // re-seeds the stones/pounds pair, which reads its
+                // value from initialKg only when it is built.
+                key: ValueKey(_parsedTargetWeight),
+                initialKg: _parsedTargetWeight ?? widget.initialTargetWeightKg,
+                unit: BodyWeightUnit.st,
+                errorText:
+                    _showTargetError &&
+                        _targetHasInput &&
+                        _parsedTargetWeight == null
+                    ? S.of(context).onboardingWrongWeightLabel
+                    : null,
+                onInputPresenceChanged: (hasInput) {
+                  _targetHasInput = hasInput;
+                },
+                onChangedKg: (kg) {
+                  _parsedTargetWeight = kg;
+                  checkCorrectInput();
+                },
+                identifierPrefix: 'onboarding-target-weight',
+              ),
+            )
+          : Form(
+              key: _targetWeightFormKey,
+              child: Semantics(
+                identifier: 'onboarding-target-weight-field',
+                child: TextFormField(
+                  controller: _targetWeightController,
+                  focusNode: _targetWeightFocusNode,
+                  onChanged: (text) {
+                    setState(() {
+                      _parsedTargetWeight = text.trim().isEmpty
+                          ? null
+                          : ValueValidator.parseWeightInKg(
+                              double.tryParse(text.replaceAll(',', '.')),
+                              isImperial: _isWeightLb,
+                            );
+                    });
+                    if (_showTargetError) {
+                      _targetWeightFormKey.currentState?.validate();
+                    }
+                    checkCorrectInput();
+                  },
+                  onFieldSubmitted: (_) {
+                    FocusScope.of(context).unfocus();
+                  },
+                  validator: validateOptionalTargetWeight,
+                  decoration: InputDecoration(
+                    labelText: _isWeightLb
+                        ? S.of(context).lbsLabel
+                        : S.of(context).kgLabel,
+                    hintText: S.of(context).onboardingTargetWeightHintOptional,
+                    filled: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  textInputAction: TextInputAction.done,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(
+                      RegExp(r'^\d+([.,]\d{0,1})?$'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+      if (_parsedHeight != null && _parsedWeight != null) ...[
+        const SizedBox(height: 16.0),
+        _buildHealthyRangeCard(),
+      ],
+      const SizedBox(height: 32.0),
+      // Food units are chosen explicitly rather than inferred from the
+      // height toggle, so a UK user on feet and stones can still log
+      // food in grams.
+      Text(
+        S.of(context).settingsFoodUnitsLabel,
+        style: Theme.of(context).textTheme.headlineSmall,
+      ),
+      Text(
+        S.of(context).onboardingFoodUnitsSubtitle,
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      const SizedBox(height: 8.0),
+      Builder(
+        builder: (context) {
+          // Two equal-width buttons filling the row so each can show the
+          // full metric / imperial unit list rather than one example.
+          final buttonWidth = (MediaQuery.of(context).size.width - 48) / 2;
+          return Semantics(
+            identifier: 'onboarding-food-units',
+            child: ToggleButtons(
+              borderRadius: const BorderRadius.all(Radius.circular(8)),
+              constraints: BoxConstraints(
+                minHeight: 48,
+                minWidth: buttonWidth,
+                maxWidth: buttonWidth,
+              ),
+              isSelected: [!_isFoodImperial, _isFoodImperial],
+              onPressed: (int index) {
+                setState(() {
+                  _isFoodImperial = index == 1;
+                  checkCorrectInput();
+                });
+              },
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                  child: Text(
+                    S.of(context).settingsFoodUnitsMetric,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                  child: Text(
+                    S.of(context).settingsFoodUnitsImperial,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    ];
+    final columns = widget.foldColumns;
+    if (columns != null) {
+      return OnboardingFoldRow(
+        columns: columns,
+        leading: leading,
+        trailing: trailing,
+      );
+    }
     // Wrapped in a SingleChildScrollView so the extra target-weight
     // section doesn't overflow on short screens or in widget tests, which
     // pump straight into a Scaffold body without any outer scrollable.
@@ -524,370 +906,7 @@ class _OnboardingBodyMeasurementsPageBodyState
         child: Column(
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              S.of(context).heightLabel,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            Text(
-              S.of(context).onboardingHeightQuestionSubtitle,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 16.0),
-            // Imperial height is two coupled fields (feet + inches) rather than
-            // decimal feet, the way height is actually read. Metric stays a
-            // single validated cm field.
-            _isHeightImperial
-                ? Focus(
-                    canRequestFocus: false,
-                    onFocusChange: _onHeightGroupFocusChange,
-                    child: Semantics(
-                      identifier: 'onboarding-height-field',
-                      child: FeetInchesInput(
-                        initialCm: _parsedHeight ?? widget.initialHeightCm,
-                        identifierPrefix: 'onboarding-height',
-                        errorText: _showHeightError && _parsedHeight == null
-                            ? S.of(context).onboardingWrongHeightLabel
-                            : null,
-                        onChangedCm: (cm) {
-                          setState(() => _parsedHeight = cm);
-                          checkCorrectInput();
-                        },
-                      ),
-                    ),
-                  )
-                : Form(
-                    key: _heightFormKey,
-                    child: Semantics(
-                      identifier: 'onboarding-height-field',
-                      child: TextFormField(
-                        controller: _heightController,
-                        focusNode: _heightFocusNode,
-                        onChanged: (text) {
-                          setState(() {
-                            _parsedHeight = ValueValidator.parseHeightInCm(
-                              double.tryParse(text.replaceAll(',', '.')),
-                              isImperial: false,
-                            );
-                          });
-                          // Keep an already-visible error in step with the
-                          // fix in progress; stay silent until then.
-                          if (_showHeightError) {
-                            _heightFormKey.currentState?.validate();
-                          }
-                          checkCorrectInput();
-                        },
-                        onFieldSubmitted: (_) {
-                          FocusScope.of(context).requestFocus(_weightFocusNode);
-                        },
-                        validator: validateHeight,
-                        decoration: InputDecoration(
-                          labelText: S.of(context).cmLabel,
-                          hintText: S.of(context).onboardingHeightExampleHintCm,
-                          filled: true,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                      ),
-                    ),
-                  ),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8.0),
-              child: ToggleButtons(
-                borderRadius: const BorderRadius.all(Radius.circular(8)),
-                isSelected: [!_isHeightImperial, _isHeightImperial],
-                onPressed: (int index) {
-                  setState(() {
-                    _isHeightImperial = index == 1;
-                    // Metric is a single field; when returning to it from
-                    // ft/in, rewrite the displayed cm text from the live
-                    // parsed value rather than leaving whatever was typed
-                    // before the last switch to imperial.
-                    if (!_isHeightImperial && _parsedHeight != null) {
-                      _heightController.text = _formatRestoredNumber(
-                        _parsedHeight!,
-                      );
-                    }
-                    _heightFormKey.currentState?.validate();
-                    checkCorrectInput();
-                  });
-                },
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                    child: Text(S.of(context).cmLabel),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                    child: Text(S.of(context).ftLabel),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 32.0),
-            Text(
-              S.of(context).weightLabel,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            Text(
-              S.of(context).onboardingWeightQuestionSubtitle,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8.0),
-            // 3-way body-weight unit selector.
-            Semantics(
-              identifier: 'onboarding-body-weight-unit',
-              child: SegmentedButton<BodyWeightUnit>(
-                segments: [
-                  ButtonSegment(
-                    value: BodyWeightUnit.kg,
-                    label: Text(S.of(context).kgLabel),
-                  ),
-                  ButtonSegment(
-                    value: BodyWeightUnit.lb,
-                    label: Text(S.of(context).lbsLabel),
-                  ),
-                  ButtonSegment(
-                    value: BodyWeightUnit.st,
-                    label: Text(S.of(context).stLabel),
-                  ),
-                ],
-                selected: {_bodyWeightUnit},
-                onSelectionChanged: (Set<BodyWeightUnit> selection) {
-                  setState(() {
-                    _bodyWeightUnit = selection.first;
-                    _reseedWeightControllersForUnitChange();
-                    if (!_isWeightSt) {
-                      _weightFormKey.currentState?.validate();
-                      _targetWeightFormKey.currentState?.validate();
-                    }
-                    checkCorrectInput();
-                  });
-                },
-              ),
-            ),
-            const SizedBox(height: 16.0),
-            _isWeightSt
-                ? Focus(
-                    canRequestFocus: false,
-                    onFocusChange: _onWeightGroupFocusChange,
-                    child: BodyWeightInput(
-                      initialKg: _parsedWeight ?? widget.initialWeightKg,
-                      unit: BodyWeightUnit.st,
-                      errorText: _showWeightError && _parsedWeight == null
-                          ? S.of(context).onboardingWrongWeightLabel
-                          : null,
-                      onChangedKg: (kg) {
-                        setState(() => _parsedWeight = kg);
-                        checkCorrectInput();
-                      },
-                      identifierPrefix: 'onboarding-weight',
-                    ),
-                  )
-                : Form(
-                    key: _weightFormKey,
-                    child: Semantics(
-                      identifier: 'onboarding-weight-field',
-                      child: TextFormField(
-                        controller: _weightController,
-                        focusNode: _weightFocusNode,
-                        onChanged: (text) {
-                          setState(() {
-                            _parsedWeight = ValueValidator.parseWeightInKg(
-                              double.tryParse(text.replaceAll(',', '.')),
-                              isImperial: _isWeightLb,
-                            );
-                          });
-                          if (_showWeightError) {
-                            _weightFormKey.currentState?.validate();
-                          }
-                          checkCorrectInput();
-                        },
-                        onFieldSubmitted: (_) {
-                          FocusScope.of(
-                            context,
-                          ).requestFocus(_targetWeightFocusNode);
-                        },
-                        validator: validateWeight,
-                        decoration: InputDecoration(
-                          labelText: _isWeightLb
-                              ? S.of(context).lbsLabel
-                              : S.of(context).kgLabel,
-                          hintText: _isWeightLb
-                              ? S.of(context).onboardingWeightExampleHintLbs
-                              : S.of(context).onboardingWeightExampleHintKg,
-                          filled: true,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        textInputAction: TextInputAction.done,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'^\d+([.,]\d{0,1})?$'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-            const SizedBox(height: 32.0),
-            // Target weight — optional. A new user can set it once in onboarding
-            // instead of having to find Profile after first-run. Leaving it blank
-            // keeps the user without a target and is valid.
-            Text(
-              S.of(context).profileTargetWeightLabel,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            Text(
-              S.of(context).onboardingTargetWeightSubtitle,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 16.0),
-            _isWeightSt
-                ? Focus(
-                    canRequestFocus: false,
-                    onFocusChange: _onTargetGroupFocusChange,
-                    child: BodyWeightInput(
-                      // Keyed on the applied suggestion so tapping the chip
-                      // re-seeds the stones/pounds pair, which reads its
-                      // value from initialKg only when it is built.
-                      key: ValueKey(_parsedTargetWeight),
-                      initialKg:
-                          _parsedTargetWeight ?? widget.initialTargetWeightKg,
-                      unit: BodyWeightUnit.st,
-                      errorText:
-                          _showTargetError &&
-                              _targetHasInput &&
-                              _parsedTargetWeight == null
-                          ? S.of(context).onboardingWrongWeightLabel
-                          : null,
-                      onInputPresenceChanged: (hasInput) {
-                        _targetHasInput = hasInput;
-                      },
-                      onChangedKg: (kg) {
-                        _parsedTargetWeight = kg;
-                        checkCorrectInput();
-                      },
-                      identifierPrefix: 'onboarding-target-weight',
-                    ),
-                  )
-                : Form(
-                    key: _targetWeightFormKey,
-                    child: Semantics(
-                      identifier: 'onboarding-target-weight-field',
-                      child: TextFormField(
-                        controller: _targetWeightController,
-                        focusNode: _targetWeightFocusNode,
-                        onChanged: (text) {
-                          setState(() {
-                            _parsedTargetWeight = text.trim().isEmpty
-                                ? null
-                                : ValueValidator.parseWeightInKg(
-                                    double.tryParse(text.replaceAll(',', '.')),
-                                    isImperial: _isWeightLb,
-                                  );
-                          });
-                          if (_showTargetError) {
-                            _targetWeightFormKey.currentState?.validate();
-                          }
-                          checkCorrectInput();
-                        },
-                        onFieldSubmitted: (_) {
-                          FocusScope.of(context).unfocus();
-                        },
-                        validator: validateOptionalTargetWeight,
-                        decoration: InputDecoration(
-                          labelText: _isWeightLb
-                              ? S.of(context).lbsLabel
-                              : S.of(context).kgLabel,
-                          hintText: S
-                              .of(context)
-                              .onboardingTargetWeightHintOptional,
-                          filled: true,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        textInputAction: TextInputAction.done,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'^\d+([.,]\d{0,1})?$'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-            if (_parsedHeight != null && _parsedWeight != null) ...[
-              const SizedBox(height: 16.0),
-              _buildHealthyRangeCard(),
-            ],
-            const SizedBox(height: 32.0),
-            // Food units are chosen explicitly rather than inferred from the
-            // height toggle, so a UK user on feet and stones can still log
-            // food in grams.
-            Text(
-              S.of(context).settingsFoodUnitsLabel,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            Text(
-              S.of(context).onboardingFoodUnitsSubtitle,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8.0),
-            Builder(
-              builder: (context) {
-                // Two equal-width buttons filling the row so each can show the
-                // full metric / imperial unit list rather than one example.
-                final buttonWidth =
-                    (MediaQuery.of(context).size.width - 48) / 2;
-                return Semantics(
-                  identifier: 'onboarding-food-units',
-                  child: ToggleButtons(
-                    borderRadius: const BorderRadius.all(Radius.circular(8)),
-                    constraints: BoxConstraints(
-                      minHeight: 48,
-                      minWidth: buttonWidth,
-                      maxWidth: buttonWidth,
-                    ),
-                    isSelected: [!_isFoodImperial, _isFoodImperial],
-                    onPressed: (int index) {
-                      setState(() {
-                        _isFoodImperial = index == 1;
-                        checkCorrectInput();
-                      });
-                    },
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                        child: Text(
-                          S.of(context).settingsFoodUnitsMetric,
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                        child: Text(
-                          S.of(context).settingsFoodUnitsImperial,
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ],
+          children: [...leading, ...trailing],
         ),
       ),
     );

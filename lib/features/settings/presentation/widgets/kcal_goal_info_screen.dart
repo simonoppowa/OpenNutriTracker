@@ -3,7 +3,9 @@ import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart
 import 'package:opennutritracker/core/domain/entity/kcal_goal_breakdown_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_breakdown_usecase.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
@@ -55,7 +57,7 @@ class _KcalGoalInfoScreenState extends State<KcalGoalInfoScreen> {
   Widget build(BuildContext context) {
     final l10n = S.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.settingsKcalGoalInfoLabel)),
+      appBar: AdaptiveAppBar(title: Text(l10n.settingsKcalGoalInfoLabel)),
       body: FutureBuilder<KcalGoalBreakdownEntity>(
         future: _breakdown,
         builder: (context, snapshot) {
@@ -63,12 +65,16 @@ class _KcalGoalInfoScreenState extends State<KcalGoalInfoScreen> {
           if (breakdown == null) {
             return const Center(child: CircularProgressIndicator());
           }
-          return ListView(
+          // Open like a book on iPhone Duo: the leading side of the fold
+          // derives the goal from the profile (inputs, TDEE, the weight-goal
+          // adjustment); the trailing side adds today's changes and shows the
+          // result, with the notes and sources under it.
+          return FoldSplit(
             padding: const EdgeInsets.symmetric(
               horizontal: Dimens.spacing16,
               vertical: Dimens.spacing16,
             ),
-            children: [
+            leading: [
               Text(
                 l10n.kcalGoalInfoIntro,
                 style: Theme.of(context).textTheme.bodyMedium,
@@ -80,6 +86,8 @@ class _KcalGoalInfoScreenState extends State<KcalGoalInfoScreen> {
               const SizedBox(height: Dimens.spacing12),
               _AdjustmentCard(breakdown: breakdown),
               const SizedBox(height: Dimens.spacing12),
+            ],
+            trailing: [
               _ManualAdjustmentCard(breakdown: breakdown),
               const SizedBox(height: Dimens.spacing12),
               _ActivityCard(breakdown: breakdown),

@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/notification_service.dart';
@@ -23,6 +24,7 @@ import 'package:opennutritracker/features/onboarding/presentation/widgets/onboar
 import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_overview_page_body.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_activity_page_body.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/highlight_button.dart';
+import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_fold_row.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_about_you_page_body.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_body_measurements_page_body.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -57,6 +59,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     safeArea: 0,
     bodyAlignment: Alignment.topCenter,
     bodyFlex: 6,
+  );
+
+  /// In iPhone Duo's book pose a page's content spans the full width, so
+  /// the bodies' columns line up with the fold; each column puts the 16 pt
+  /// margin back itself.
+  late final _splitPageDecoration = _pageDecoration.copyWith(
+    contentMargin: const EdgeInsets.symmetric(
+      vertical: OnboardingFoldRow.margin,
+    ),
   );
 
   final _defaultImageWidget = null;
@@ -157,7 +168,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return const Center(child: CircularProgressIndicator());
   }
 
+  /// In iPhone Duo's book pose each page splits along the fold, its
+  /// context on the leading side and its inputs on the trailing side, where
+  /// Next, Back and the page dots stay with them.
   Widget _getLoadedContent(BuildContext context) {
+    return FoldColumnsBuilder(
+      builder: (context, columns) => _getIntroductionScreen(context, columns),
+    );
+  }
+
+  Widget _getIntroductionScreen(BuildContext context, FoldColumns? columns) {
     return IntroductionScreen(
       key: _introKey,
       scrollPhysics: const NeverScrollableScrollPhysics(),
@@ -183,56 +203,104 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       // description.
       progressSemantic: (current, total) =>
           S.of(context).onboardingPageProgressSemantic(current, total),
-      pages: _getPageViewModels(),
+      controlsPosition: columns == null
+          ? const Position(left: 0, right: 0, bottom: 0)
+          : _trailingColumnPosition(context, columns),
+      pages: _getPageViewModels(columns),
+    );
+  }
+
+  /// The trailing column, for the bar with Back and the page dots.
+  Position _trailingColumnPosition(BuildContext context, FoldColumns columns) {
+    if (Directionality.of(context) == TextDirection.rtl) {
+      return Position(left: 0, right: columns.gap + columns.right, bottom: 0);
+    }
+    return Position(left: columns.left + columns.gap, right: 0, bottom: 0);
+  }
+
+  /// A page's Next button, in the trailing column when split.
+  Widget _footer(FoldColumns? columns, Widget button) {
+    if (columns == null) return button;
+    return Builder(
+      builder: (context) => columns.row(
+        context,
+        leading: const SizedBox.shrink(),
+        trailing: button,
+      ),
     );
   }
 
   /// Builds the pages in [_OnboardingPage] order. The two have to stay in
   /// step, since every jump resolves through that enum's indices.
-  List<PageViewModel> _getPageViewModels() {
+  List<PageViewModel> _getPageViewModels(FoldColumns? columns) {
     final selection = _onboardingBloc.userSelection;
+    final decoration = columns == null ? _pageDecoration : _splitPageDecoration;
     final pages = <PageViewModel>[
         PageViewModel(
-          title: S.of(context).onboardingWelcomeLabel,
-          decoration: _pageDecoration,
+          title: columns == null ? S.of(context).onboardingWelcomeLabel : null,
+          // Split, the welcome heads the leading column.
+          titleWidget: columns == null
+              ? null
+              : Builder(
+                  builder: (context) => columns.row(
+                    context,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    leading: Text(
+                      S.of(context).onboardingWelcomeLabel,
+                      style: decoration.titleTextStyle,
+                      textAlign: TextAlign.center,
+                    ),
+                    trailing: const SizedBox.shrink(),
+                  ),
+                ),
+          decoration: decoration,
           image: _defaultImageWidget,
           bodyWidget: OnboardingIntroPageBody(
+            foldColumns: columns,
             setPageContent: _setIntroPageData,
             initialAcceptedPolicy: _introPageButtonActive,
             initialAcceptedDataCollection: selection.acceptDataCollection,
           ),
-          footer: HighlightButton(
-            buttonLabel: S.of(context).buttonStartLabel,
-            onButtonPressed: () => _scrollToPage(_OnboardingPage.aboutYou),
-            buttonActive: _introPageButtonActive,
-            inactiveMessage: S.of(context).onboardingBlockedPolicySnack,
+          footer: _footer(
+            columns,
+            HighlightButton(
+              buttonLabel: S.of(context).buttonStartLabel,
+              onButtonPressed: () => _scrollToPage(_OnboardingPage.aboutYou),
+              buttonActive: _introPageButtonActive,
+              inactiveMessage: S.of(context).onboardingBlockedPolicySnack,
+            ),
           ),
         ),
         PageViewModel(
           titleWidget: const SizedBox(),
           // empty
-          decoration: _pageDecoration,
+          decoration: decoration,
           image: _defaultImageWidget,
           bodyWidget: OnboardingAboutYouPageBody(
+            foldColumns: columns,
             setPageContent: _setAboutYouPageData,
             initialGender: selection.gender,
             initialCaloriesProfile: selection.caloriesProfile,
             initialBirthday: selection.birthday,
           ),
-          footer: HighlightButton(
-            buttonLabel: S.of(context).buttonNextLabel,
-            onButtonPressed: () =>
-                _scrollToPage(_OnboardingPage.bodyMeasurements),
-            buttonActive: _aboutYouPageButtonActive,
-            inactiveMessage: S.of(context).onboardingBlockedProfileSnack,
+          footer: _footer(
+            columns,
+            HighlightButton(
+              buttonLabel: S.of(context).buttonNextLabel,
+              onButtonPressed: () =>
+                  _scrollToPage(_OnboardingPage.bodyMeasurements),
+              buttonActive: _aboutYouPageButtonActive,
+              inactiveMessage: S.of(context).onboardingBlockedProfileSnack,
+            ),
           ),
         ),
         PageViewModel(
           titleWidget: const SizedBox(),
           // empty
-          decoration: _pageDecoration,
+          decoration: decoration,
           image: _defaultImageWidget,
           bodyWidget: OnboardingBodyMeasurementsPageBody(
+            foldColumns: columns,
             setButtonContent: _setBodyMeasurementsPageData,
             initialHeightCm: selection.height,
             initialWeightKg: selection.weight,
@@ -242,55 +310,68 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             initialFoodImperial: selection.foodUsesImperial,
             showErrorsSignal: _bodyMeasurementsShowErrors,
           ),
-          footer: HighlightButton(
-            buttonLabel: S.of(context).buttonNextLabel,
-            onButtonPressed: () => _scrollToPage(_OnboardingPage.activity),
-            buttonActive: _bodyMeasurementsPageButtonActive,
-            inactiveMessage: S.of(context).onboardingBlockedBodySnack,
-            onBlockedPressed: () => _bodyMeasurementsShowErrors.value++,
+          footer: _footer(
+            columns,
+            HighlightButton(
+              buttonLabel: S.of(context).buttonNextLabel,
+              onButtonPressed: () => _scrollToPage(_OnboardingPage.activity),
+              buttonActive: _bodyMeasurementsPageButtonActive,
+              inactiveMessage: S.of(context).onboardingBlockedBodySnack,
+              onBlockedPressed: () => _bodyMeasurementsShowErrors.value++,
+            ),
           ),
         ),
         PageViewModel(
           titleWidget: const SizedBox(),
           // empty
-          decoration: _pageDecoration,
+          decoration: decoration,
           image: _defaultImageWidget,
           bodyWidget: OnboardingActivityPageBody(
+            foldColumns: columns,
             setButtonContent: _setActivityPageData,
             initialActivity: selection.activity,
           ),
-          footer: HighlightButton(
-            buttonLabel: S.of(context).buttonNextLabel,
-            onButtonPressed: () => _scrollToPage(_OnboardingPage.goal),
-            buttonActive: _activityPageButtonActive,
-            inactiveMessage: S.of(context).onboardingBlockedActivitySnack,
+          footer: _footer(
+            columns,
+            HighlightButton(
+              buttonLabel: S.of(context).buttonNextLabel,
+              onButtonPressed: () => _scrollToPage(_OnboardingPage.goal),
+              buttonActive: _activityPageButtonActive,
+              inactiveMessage: S.of(context).onboardingBlockedActivitySnack,
+            ),
           ),
         ),
         PageViewModel(
           titleWidget: const SizedBox(),
           // empty
-          decoration: _pageDecoration,
+          decoration: decoration,
           image: _defaultImageWidget,
           bodyWidget: OnboardingGoalPageBody(
+            foldColumns: columns,
             setButtonContent: _setGoalPageData,
             initialGoal: selection.goal,
             heightCm: selection.height,
             weightKg: selection.weight,
             targetWeightKg: selection.targetWeight,
           ),
-          footer: HighlightButton(
-            buttonLabel: S.of(context).buttonNextLabel,
-            onButtonPressed: () => _scrollToPage(_OnboardingPage.otherOptions),
-            buttonActive: _goalPageButtonActive,
-            inactiveMessage: S.of(context).onboardingBlockedGoalSnack,
+          footer: _footer(
+            columns,
+            HighlightButton(
+              buttonLabel: S.of(context).buttonNextLabel,
+              onButtonPressed: () =>
+                  _scrollToPage(_OnboardingPage.otherOptions),
+              buttonActive: _goalPageButtonActive,
+              inactiveMessage: S.of(context).onboardingBlockedGoalSnack,
+            ),
           ),
         ),
         PageViewModel(
           titleWidget: const SizedBox(),
           // empty
-          decoration: _pageDecoration,
+          decoration: decoration,
           image: _defaultImageWidget,
           bodyWidget: OnboardingOtherOptionsPageBody(
+            foldColumns: columns,
             setPageContent: _setOtherOptionsPageData,
             initialTheme: selection.appTheme,
             initialFoodSourceToggles: selection.foodSourceToggles,
@@ -305,18 +386,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
           // Everything on this page is optional and pre-filled with
           // defaults, so the button is always active.
-          footer: HighlightButton(
-            buttonLabel: S.of(context).buttonNextLabel,
-            onButtonPressed: () => _scrollToPage(_OnboardingPage.overview),
-            buttonActive: true,
+          footer: _footer(
+            columns,
+            HighlightButton(
+              buttonLabel: S.of(context).buttonNextLabel,
+              onButtonPressed: () => _scrollToPage(_OnboardingPage.overview),
+              buttonActive: true,
+            ),
           ),
         ),
         PageViewModel(
           titleWidget: const SizedBox(),
           // empty
-          decoration: _pageDecoration,
+          decoration: decoration,
           image: _defaultImageWidget,
           bodyWidget: OnboardingOverviewPageBody(
+            foldColumns: columns,
             calorieGoalDayString:
                 _onboardingBloc.getOverviewCalorieGoal()?.round().toString() ??
                     "?",
@@ -335,13 +420,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             lowKcalWarningThreshold:
                 _onboardingBloc.getOverviewRecommendedKcalFloor(),
           ),
-          footer: HighlightButton(
-            buttonLabel: S.of(context).buttonStartLabel,
-            onButtonPressed: () {
-              _onOverviewStartButtonPressed(context);
-            },
-            buttonActive: _overviewPageButtonActive,
-            inactiveMessage: S.of(context).onboardingBlockedOverviewSnack,
+          footer: _footer(
+            columns,
+            HighlightButton(
+              buttonLabel: S.of(context).buttonStartLabel,
+              onButtonPressed: () {
+                _onOverviewStartButtonPressed(context);
+              },
+              buttonActive: _overviewPageButtonActive,
+              inactiveMessage: S.of(context).onboardingBlockedOverviewSnack,
+            ),
           ),
         ),
       ];

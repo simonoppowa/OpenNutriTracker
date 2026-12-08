@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/presentation/widgets/share_qr_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -76,66 +78,77 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(
+      appBar: AdaptiveAppBar(
         title: Text(recipe.name),
         actions: [
-          IconButton(
-            tooltip: S.of(context).shareRecipeLabel,
-            icon: const Icon(Icons.share_outlined),
-            onPressed: () {
-              final code = SharedRecipePayload.fromRecipe(recipe).toJsonString();
-              showDialog(
-                context: context,
-                builder: (_) => ShareQrDialog(
-                  title: S.of(context).shareRecipeLabel,
-                  code: code,
-                  fileBaseName: 'recipe_qr',
-                ),
-              );
-            },
+          StripAction(
+            child: IconButton(
+              tooltip: S.of(context).shareRecipeLabel,
+              icon: const Icon(Icons.share_outlined),
+              onPressed: () {
+                final code = SharedRecipePayload.fromRecipe(
+                  recipe,
+                ).toJsonString();
+                showDialog(
+                  context: context,
+                  builder: (_) => ShareQrDialog(
+                    title: S.of(context).shareRecipeLabel,
+                    code: code,
+                    fileBaseName: 'recipe_qr',
+                  ),
+                );
+              },
+            ),
           ),
-          IconButton(
-            tooltip: S.of(context).editRecipeTitle,
-            icon: const Icon(Icons.edit_outlined),
-            onPressed: () async {
-              await Navigator.of(context).pushNamed(
-                NavigationOptions.recipeBuilderRoute,
-                arguments: RecipeBuilderArguments(existing: recipe),
-              );
-              if (mounted) _bloc.add(LoadRecipeEvent(recipe.id));
-            },
+          StripAction(
+            child: IconButton(
+              tooltip: S.of(context).editRecipeTitle,
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () async {
+                await Navigator.of(context).pushNamed(
+                  NavigationOptions.recipeBuilderRoute,
+                  arguments: RecipeBuilderArguments(existing: recipe),
+                );
+                if (mounted) _bloc.add(LoadRecipeEvent(recipe.id));
+              },
+            ),
           ),
-          PopupMenuButton<_RecipeMenuAction>(
-            icon: const Icon(Icons.more_vert_rounded),
-            onSelected: (action) => _onMenuSelected(context, action, recipe),
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: _RecipeMenuAction.duplicate,
-                child: Row(
-                  children: [
-                    const Icon(Icons.copy_outlined),
-                    const SizedBox(width: Dimens.spacing12),
-                    Text(S.of(context).duplicateRecipeLabel),
-                  ],
+          StripAction(
+            child: PopupMenuButton<_RecipeMenuAction>(
+              icon: const Icon(Icons.more_vert_rounded),
+              onSelected: (action) => _onMenuSelected(context, action, recipe),
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: _RecipeMenuAction.duplicate,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.copy_outlined),
+                      const SizedBox(width: Dimens.spacing12),
+                      Text(S.of(context).duplicateRecipeLabel),
+                    ],
+                  ),
                 ),
-              ),
-              PopupMenuItem(
-                value: _RecipeMenuAction.delete,
-                child: Row(
-                  children: [
-                    const Icon(Icons.delete_outline_rounded),
-                    const SizedBox(width: Dimens.spacing12),
-                    Text(S.of(context).dialogDeleteLabel),
-                  ],
+                PopupMenuItem(
+                  value: _RecipeMenuAction.delete,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.delete_outline_rounded),
+                      const SizedBox(width: Dimens.spacing12),
+                      Text(S.of(context).dialogDeleteLabel),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
-      body: ListView(
+      // Book pose: the recipe's description and totals on one side of the
+      // fold, its ingredients and Log on the other. A phone gets one list in
+      // the same order.
+      body: FoldSplit(
         padding: const EdgeInsets.all(Dimens.spacing16),
-        children: [
+        leading: [
           if (recipe.description != null && recipe.description!.isNotEmpty) ...[
             Text(
               recipe.description!,
@@ -148,6 +161,8 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
             totalWeightG: recipe.totalWeightG,
           ),
           const SizedBox(height: Dimens.spacing24),
+        ],
+        trailing: [
           Text(
             S.of(context).recipeIngredientsLabel,
             style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),

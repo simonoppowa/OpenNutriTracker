@@ -18,6 +18,7 @@ import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/presentation/adaptive/device_layout.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -599,6 +600,47 @@ Finder _submitButton() => find.widgetWithIcon(FilledButton, Icons.add_rounded);
 
 void main() {
   tearDown(() async => getIt.reset());
+
+  testWidgets('iPhone Duo open like a book: the field leads, the rows and the '
+      'button that logs them trail, and typed text survives the turn', (
+    tester,
+  ) async {
+    await _register({
+      'toast': [_meal('Toast')],
+    });
+    // The page beside the strip: 867 pt wide, the fold (with UIKit's touch
+    // margins) from x 455.5 to 495.5.
+    tester.view.physicalSize = const Size(867, 669);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final layout = ValueNotifier(DeviceLayout.compact);
+    addTearDown(layout.dispose);
+    await tester.pumpWidget(DeviceLayoutScope(layout: layout, child: _app()));
+    await tester.pumpAndSettle();
+    await _parse(tester, '200g toast');
+    await tester.enterText(find.byType(TextField).first, '200g toast, tea');
+    await tester.pumpAndSettle();
+
+    layout.value = const DeviceLayout(
+      verticalBarSide: VerticalBarSide.none,
+      folds: [
+        DeviceFold(bounds: Rect.fromLTWH(455.5, 0, 40, 669), active: false),
+      ],
+    );
+    await tester.pumpAndSettle();
+
+    final input = tester.getRect(find.bySemanticsIdentifier('bulk-add-input'));
+    expect(input.right, lessThanOrEqualTo(455.5));
+    expect(find.text('200g toast, tea'), findsOneWidget);
+    for (final id in ['bulk-add-row-list', 'bulk-add-submit']) {
+      expect(
+        tester.getRect(find.bySemanticsIdentifier(id)).left,
+        greaterThanOrEqualTo(495.5),
+        reason: id,
+      );
+    }
+    expect(find.text('Toast'), findsOneWidget);
+  });
 
   testWidgets('Search mid-dictation ends dictation, so its pause timeout '
       'does not match the text a second time', (tester) async {

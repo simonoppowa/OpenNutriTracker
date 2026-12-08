@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:opennutritracker/core/presentation/adaptive/device_layout.dart';
+import 'package:opennutritracker/core/presentation/adaptive/vertical_bar.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
@@ -269,5 +271,145 @@ void main() {
 
     expect(find.text(l10nEn.discardChangesTitle), findsNothing);
     expect(find.byType(RecipeBuilderScreen), findsNothing);
+  });
+
+  group('iPhone Duo', () {
+    // The inner display held like a book, as the Xcode 27.2 simulator
+    // reports it: strip on the right, fold top to bottom. With the strip on
+    // the right the page starts at x 0, so window and fold coordinates are
+    // the same below.
+    const book = DeviceLayout(
+      verticalBarSide: VerticalBarSide.right,
+      folds: [
+        DeviceFold(bounds: Rect.fromLTWH(455.5, 0, 40, 669), active: false),
+      ],
+      occlusions: [Rect.fromLTWH(867, 0, 84, 124)],
+    );
+
+    void bookWindow(WidgetTester tester) {
+      tester.view.physicalSize = const Size(951, 669);
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
+      tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 34);
+    }
+
+    void portraitWindow(WidgetTester tester) {
+      tester.view.physicalSize = const Size(669, 951);
+      tester.view.padding = const FakeViewPadding(top: 82, bottom: 34);
+      tester.view.viewPadding = const FakeViewPadding(top: 82, bottom: 34);
+    }
+
+    /// The app as main.dart builds it on iOS, with the builder pushed over
+    /// a blank page.
+    Future<ValueNotifier<DeviceLayout>> pumpDuo(WidgetTester tester) async {
+      bookWindow(tester);
+      addTearDown(tester.view.reset);
+      final layout = ValueNotifier(book);
+      addTearDown(layout.dispose);
+      final routes = VerticalBarRoutes();
+      addTearDown(routes.dispose);
+      final navigator = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        ChangeNotifierProvider<EnergyUnitProvider>(
+          create: (_) => EnergyUnitProvider(),
+          child: MaterialApp(
+            navigatorKey: navigator,
+            navigatorObservers: [routes],
+            localizationsDelegates: const [S.delegate],
+            supportedLocales: S.supportedLocales,
+            builder: (context, child) => DeviceLayoutScope(
+              layout: layout,
+              child: VerticalBarHost(routes: routes, child: child!),
+            ),
+            home: const Scaffold(),
+          ),
+        ),
+      );
+      navigator.currentState!.push(
+        MaterialPageRoute<void>(
+          settings: RouteSettings(
+            arguments: RecipeBuilderArguments(
+              existing: _soup(totalWeightG: 800),
+            ),
+          ),
+          builder: (_) => const RecipeBuilderScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return layout;
+    }
+
+    bool inStrip(WidgetTester tester, Finder finder) =>
+        tester.getRect(finder).left >= 867;
+
+    Finder name() => find.widgetWithText(TextField, l10nEn.recipeNameLabel);
+    Finder save() => find.bySemanticsIdentifier('recipe-builder-save');
+
+    testWidgets('Back and Save go to the strip, Back first', (tester) async {
+      await pumpDuo(tester);
+
+      expect(inStrip(tester, find.byType(BackButton)), isTrue);
+      expect(save(), findsOneWidget);
+      expect(inStrip(tester, save()), isTrue);
+      expect(find.byTooltip(l10nEn.recipeSaveLabel), findsOneWidget);
+      expect(find.text(l10nEn.recipeSaveLabel), findsNothing);
+      expect(
+        tester.getRect(find.byType(BackButton)).top,
+        lessThan(tester.getRect(save()).top),
+      );
+
+      // Save in the strip saves: a blank name is refused.
+      await tester.enterText(name(), '');
+      await tester.pumpAndSettle();
+      await tester.tap(save());
+      await tester.pumpAndSettle();
+      expect(find.text(l10nEn.recipeNameRequiredLabel), findsOneWidget);
+    });
+
+    testWidgets('details and ingredients sit either side of the fold', (
+      tester,
+    ) async {
+      await pumpDuo(tester);
+
+      expect(tester.getRect(name()).right, lessThanOrEqualTo(455.5));
+      expect(
+        tester.getRect(find.text(l10nEn.recipeIngredientsLabel)).left,
+        greaterThanOrEqualTo(495.5),
+      );
+      expect(
+        tester.getRect(find.text(l10nEn.recipeAddIngredientLabel)).left,
+        greaterThanOrEqualTo(495.5),
+      );
+      expect(
+        tester
+            .getRect(
+              find.widgetWithText(TextField, l10nEn.recipeTotalWeightLabel),
+            )
+            .left,
+        greaterThanOrEqualTo(495.5),
+      );
+    });
+
+    testWidgets('typed text survives opening and turning the device', (
+      tester,
+    ) async {
+      final layout = await pumpDuo(tester);
+      await tester.enterText(name(), 'Soup with leeks');
+      await tester.pumpAndSettle();
+
+      // Opened in portrait: one list, Save back in the app bar.
+      portraitWindow(tester);
+      layout.value = DeviceLayout.compact;
+      await tester.pumpAndSettle();
+      expect(find.text(l10nEn.recipeSaveLabel), findsOneWidget);
+      expect(save(), findsOneWidget);
+      expect(find.text('Soup with leeks'), findsOneWidget);
+
+      bookWindow(tester);
+      layout.value = book;
+      await tester.pumpAndSettle();
+      expect(find.text('Soup with leeks'), findsOneWidget);
+      expect(tester.getRect(name()).right, lessThanOrEqualTo(455.5));
+    });
   });
 }

@@ -4,11 +4,14 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
 import 'package:opennutritracker/core/presentation/scanner_orientation_mixin.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/home/domain/entity/shared_meal_payload.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/shared_meal_import_dialogs.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/shared_meal_importer.dart';
+import 'package:opennutritracker/features/scanner/presentation/widgets/scanner_fold_error.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 
@@ -103,20 +106,27 @@ class _ImportMealScannerScreenState extends State<ImportMealScannerScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
+      appBar: AdaptiveAppBar(
         title: Text(S.of(context).importMealLabel),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.keyboard_rounded),
-            tooltip: S.of(context).pasteCodeLabel,
-            onPressed: _showPasteCodeDialog,
+          StripAction(
+            child: IconButton(
+              icon: const Icon(Icons.keyboard_rounded),
+              tooltip: S.of(context).pasteCodeLabel,
+              onPressed: _showPasteCodeDialog,
+            ),
           ),
-          buildPortraitLockAction(context),
+          StripAction(child: buildPortraitLockAction(context)),
         ],
       ),
-      body: MobileScanner(
-        controller: _cameraController,
-        onDetect: _onDetect,
+      // The preview spans the content area in every pose, the fold
+      // included; only an error message is kept off the fold.
+      body: FoldColumnsBuilder(
+        builder: (context, columns) => MobileScanner(
+          controller: _cameraController,
+          onDetect: _onDetect,
+          errorBuilder: scannerFoldErrorBuilder(columns),
+        ),
       ),
     );
   }

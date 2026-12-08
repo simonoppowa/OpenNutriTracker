@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
 import 'package:opennutritracker/core/presentation/ai_assist_summary.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -61,11 +63,14 @@ class AiConsentScreen extends StatelessWidget {
     final body = theme.textTheme.bodyLarge;
 
     return Scaffold(
-      appBar: AppBar(title: Text(s.aiConsentTitle)),
+      appBar: AdaptiveAppBar(title: Text(s.aiConsentTitle)),
       body: SafeArea(
-        child: ListView(
+        // Open like a book on iPhone Duo: what is shared, and with whom, on
+        // the leading side of the fold; the notes on that agreement and the
+        // answer to it on the trailing side.
+        child: FoldSplit(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-          children: [
+          leading: [
             // The destination first, because it is the fact that changes
             // between one user's decision and another's.
             Text(
@@ -82,6 +87,8 @@ class AiConsentScreen extends StatelessWidget {
             // and the same sentences the settings dialog shows.
             Text(s.aiAssistDisclosureCommon, style: body),
             const SizedBox(height: 20),
+          ],
+          trailing: [
             // One agreement covers the feature, not one provider (#835), so
             // the screen has to say that plainly rather than let a user infer
             // they agreed only to the company in front of them.

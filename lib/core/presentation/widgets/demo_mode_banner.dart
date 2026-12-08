@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/demo/demo_seeder.dart';
@@ -24,7 +25,7 @@ class DemoModeBanner extends StatelessWidget {
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final accent = Theme.of(context).colorScheme.primary;
     final textTheme = Theme.of(context).textTheme;
-    return Padding(
+    final banner = Padding(
       padding: const EdgeInsets.fromLTRB(
         Dimens.spacing16,
         Dimens.spacing12,
@@ -89,6 +90,18 @@ class DemoModeBanner extends StatelessWidget {
           ),
         ),
       ),
+    );
+    // On iPhone Duo held like a book the banner keeps to the leading side
+    // of the fold, so neither its label nor its action sits on the crease.
+    return FoldColumnsBuilder(
+      builder: (context, columns) => columns == null
+          ? banner
+          : columns.row(
+              context,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              leading: banner,
+              trailing: const SizedBox.shrink(),
+            ),
     );
   }
 

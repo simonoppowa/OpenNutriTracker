@@ -18,6 +18,7 @@ import 'package:opennutritracker/core/presentation/widgets/edit_activity_dialog.
 import 'package:opennutritracker/core/presentation/widgets/edit_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
@@ -173,8 +174,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     return Stack(
       children: [
-        ListView(
-          children: [
+        // On iPhone Duo today's totals sit on one side of the fold and the
+        // day's activity and meals on the other; elsewhere this is one list.
+        FoldSplit(
+          leading: [
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 Dimens.spacing16,
@@ -236,6 +239,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   caloriesProfile: userCaloriesProfile,
                 ),
               ),
+          ],
+          trailing: [
             if (showActivityTracking)
               ActivityVerticalList(
                 day: DateTime.now(),

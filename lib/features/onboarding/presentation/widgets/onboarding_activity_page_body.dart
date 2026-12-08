@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_activity_selection_entity.dart';
+import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_fold_row.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class OnboardingActivityPageBody extends StatefulWidget {
@@ -9,10 +11,15 @@ class OnboardingActivityPageBody extends StatefulWidget {
   setButtonContent;
   final UserActivitySelectionEntity? initialActivity;
 
+  /// Set in iPhone Duo's book pose: the question on the leading side of the
+  /// fold, the activity levels to choose from on the trailing side.
+  final FoldColumns? foldColumns;
+
   const OnboardingActivityPageBody({
     super.key,
     required this.setButtonContent,
     this.initialActivity,
+    this.foldColumns,
   });
 
   @override
@@ -62,27 +69,38 @@ class _OnboardingActivityPageBodyState
 
   @override
   Widget build(BuildContext context) {
+    final leading = <Widget>[
+      Text(
+        S.of(context).activityLabel,
+        style: Theme.of(context).textTheme.headlineSmall,
+      ),
+      Text(
+        S.of(context).onboardingActivityQuestionSubtitle,
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      const SizedBox(height: Dimens.spacing16),
+    ];
+    final trailing = <Widget>[
+      for (final activity in UserActivitySelectionEntity.values) ...[
+        _buildActivityCard(activity),
+        const SizedBox(height: Dimens.spacing12),
+      ],
+    ];
+    final columns = widget.foldColumns;
+    if (columns != null) {
+      return OnboardingFoldRow(
+        columns: columns,
+        leading: leading,
+        trailing: trailing,
+      );
+    }
     return SingleChildScrollView(
       child: SizedBox(
         width: double.infinity,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              S.of(context).activityLabel,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            Text(
-              S.of(context).onboardingActivityQuestionSubtitle,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: Dimens.spacing16),
-            for (final activity in UserActivitySelectionEntity.values) ...[
-              _buildActivityCard(activity),
-              const SizedBox(height: Dimens.spacing12),
-            ],
-          ],
+          children: [...leading, ...trailing],
         ),
       ),
     );

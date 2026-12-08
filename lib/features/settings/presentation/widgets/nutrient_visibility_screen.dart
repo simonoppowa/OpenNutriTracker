@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/daily_nutrient_panel.dart';
@@ -81,11 +83,13 @@ class _NutrientVisibilityScreenState extends State<NutrientVisibilityScreen> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(s.settingsNutrientsLabel)),
+      appBar: AdaptiveAppBar(title: Text(s.settingsNutrientsLabel)),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              children: [
+          // Open like a book on iPhone Duo: the explanation on the leading
+          // side of the fold, the list it explains on the trailing side.
+          : FoldSplit(
+              leading: [
                 Padding(
                   padding: const EdgeInsets.symmetric(
                       horizontal: 16.0, vertical: 8.0),
@@ -94,6 +98,8 @@ class _NutrientVisibilityScreenState extends State<NutrientVisibilityScreen> {
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
+              ],
+              trailing: [
                 for (final key in NutrientPanelKeys.all)
                   CheckboxListTile(
                     title: Text(_labelFor(context, key)),

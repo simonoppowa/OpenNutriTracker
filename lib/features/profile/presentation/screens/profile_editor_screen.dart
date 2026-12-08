@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/update_profile_usecase.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image_picker_tile.dart';
@@ -48,7 +50,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     return Scaffold(
-      appBar: AppBar(
+      appBar: AdaptiveAppBar(
         toolbarHeight: MediaQuery.textScalerOf(context).scale(kToolbarHeight),
         title: Text(
           s.editProfileTitle,
@@ -56,18 +58,30 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
-          Semantics(
-            identifier: 'profile-editor-save',
-            child: TextButton(
-              onPressed: _onSave,
-              child: Text(s.buttonSaveLabel),
+          StripAction(
+            stripChild: Semantics(
+              identifier: 'profile-editor-save',
+              child: IconButton(
+                icon: const Icon(Icons.check),
+                tooltip: s.buttonSaveLabel,
+                onPressed: _onSave,
+              ),
+            ),
+            child: Semantics(
+              identifier: 'profile-editor-save',
+              child: TextButton(
+                onPressed: _onSave,
+                child: Text(s.buttonSaveLabel),
+              ),
             ),
           ),
         ],
       ),
-      body: ListView(
+      // On iPhone Duo held like a book the picture sits on one side of the
+      // fold and the name on the other; elsewhere this is one list.
+      body: FoldSplit(
         padding: const EdgeInsets.all(16),
-        children: [
+        leading: [
           Center(
             child: UserImagePickerTile(
               kind: UserImageKind.profile,
@@ -81,6 +95,8 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
           if (_imageCredit != null)
             UnsplashCreditFromSidecar(credit: _imageCredit!),
           const SizedBox(height: 16),
+        ],
+        trailing: [
           Semantics(
             identifier: 'profile-editor-name',
             child: TextField(

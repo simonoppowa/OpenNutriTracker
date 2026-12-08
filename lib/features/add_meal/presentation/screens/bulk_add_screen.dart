@@ -8,6 +8,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:logging/logging.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
@@ -118,6 +120,9 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
   /// key at all, and to every user who had deliberately switched the feature
   /// off.
   late Future<bool> _photoAvailable = _resolvePhotoAvailable();
+
+  /// What [_photoAvailable] last answered, as the photo action showed it.
+  bool _photoShown = false;
 
   Future<bool> _resolvePhotoAvailable() async {
     if (!await locator<AiCredentialStorage>().isEnabled()) return false;
@@ -363,10 +368,16 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
     super.dispose();
   }
 
+  // The entry block and the rows move between the phone layout and the two
+  // columns either side of iPhone Duo's fold. Keyed so they keep their
+  // State as they move: the field's focus, the rows' scroll position.
+  final _inputKey = GlobalKey();
+  final _bodyKey = GlobalKey();
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
+      appBar: AdaptiveAppBar(
         // Once there are rows the screen is a review, whichever way in the
         // user came — typed here, described on the add-food screen, or
         // photographed.
@@ -382,62 +393,142 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
           // Only offered when the user has a key enabled. There is no
           // offline way to read a photo, so showing the action to everyone
           // would advertise a button that can only ever apologise.
-          FutureBuilder<bool>(
-            future: _photoAvailable,
-            builder: (context, snapshot) => snapshot.data == true
-                ? Semantics(
-                    identifier: 'bulk-add-photo',
-                    child: IconButton(
-                      onPressed: _onPhotoPressed,
-                      icon: const Icon(Icons.photo_camera_rounded),
-                      tooltip: S.of(context).bulkAddPhotoLabel,
-                    ),
-                  )
-                : const SizedBox.shrink(),
+          StripAction(
+            child: FutureBuilder<bool>(
+              future: _photoAvailable,
+              // The action is built anew when it moves between the bar and
+              // iPhone Duo's strip; without this it would blink out for a
+              // frame each time the device turns or opens.
+              initialData: _photoShown,
+              builder: (context, snapshot) {
+                _photoShown = snapshot.data == true;
+                return _photoShown
+                    ? Semantics(
+                        identifier: 'bulk-add-photo',
+                        child: IconButton(
+                          onPressed: _onPhotoPressed,
+                          icon: const Icon(Icons.photo_camera_rounded),
+                          tooltip: S.of(context).bulkAddPhotoLabel,
+                        ),
+                      )
+                    : const SizedBox.shrink();
+              },
+            ),
           ),
         ],
       ),
-      body: SafeArea(
-        child: BlocBuilder<BulkAddBloc, BulkAddState>(
-          bloc: _bloc,
-          builder: (context, state) => LayoutBuilder(
-            builder: (context, constraints) => Column(
-              children: [
-                // The **field** is bounded, not the block. At 2x on a 320dp
-                // screen the entry block measured 388px — a four-line field
-                // plus a full-height button — against about 595px of body,
-                // and with the submit bar's 192 that left the rows nothing
-                // and overflowed by 14px. #820.
-                //
-                // Capping the whole block was tried first and is worse: the
-                // Search button falls below the fold inside the scroll view,
-                // so the primary action of the screen has to be scrolled to.
-                // Bounding the field alone keeps the button where it is.
-                //
-                // A ceiling rather than fewer `maxLines`: shrinking the field
-                // at large text scales would take multi-line entry away from
-                // exactly the users who need the biggest text, on a screen
-                // that exists for typing several items at once.
-                if (state is BulkAddLoadedState &&
-                    state.source == BulkAddReadSource.photo)
-                  _buildPhotoSource(context)
-                else
-                  _buildInput(
-                    context,
-                    state,
-                    maxFieldHeight: constraints.maxHeight * 0.3,
+      // iPhone Duo open like a book: what is typed on one side of the fold,
+      // what it matched on the other. Null everywhere else.
+      body: FoldColumnsBuilder(
+        builder: (context, columns) => columns != null
+            ? _buildSplit(context, columns)
+            : SafeArea(
+                child: BlocBuilder<BulkAddBloc, BulkAddState>(
+                  bloc: _bloc,
+                  builder: (context, state) => LayoutBuilder(
+                    builder: (context, constraints) => Column(
+                      children: [
+                        // The **field** is bounded, not the block. At 2x on a
+                        // 320dp screen the entry block measured 388px — a
+                        // four-line field plus a full-height button — against
+                        // about 595px of body, and with the submit bar's 192
+                        // that left the rows nothing and overflowed by 14px.
+                        // #820.
+                        //
+                        // Capping the whole block was tried first and is
+                        // worse: the Search button falls below the fold inside
+                        // the scroll view, so the primary action of the screen
+                        // has to be scrolled to. Bounding the field alone
+                        // keeps the button where it is.
+                        //
+                        // A ceiling rather than fewer `maxLines`: shrinking
+                        // the field at large text scales would take multi-line
+                        // entry away from exactly the users who need the
+                        // biggest text, on a screen that exists for typing
+                        // several items at once.
+                        _buildEntry(
+                          context,
+                          state,
+                          maxFieldHeight: constraints.maxHeight * 0.3,
+                        ),
+                        const Divider(height: 1),
+                        Expanded(
+                          child: KeyedSubtree(
+                            key: _bodyKey,
+                            child: _buildBody(context, state),
+                          ),
+                        ),
+                        if (state is BulkAddLoadedState)
+                          _buildSubmitBar(context, state),
+                      ],
+                    ),
                   ),
-                const Divider(height: 1),
-                Expanded(child: _buildBody(context, state)),
-                if (state is BulkAddLoadedState)
-                  _buildSubmitBar(context, state),
-              ],
-            ),
-          ),
-        ),
+                ),
+              ),
       ),
     );
   }
+
+  /// The text field and its Find foods button, or the photo it read.
+  Widget _buildEntry(
+    BuildContext context,
+    BulkAddState state, {
+    required double maxFieldHeight,
+  }) => state is BulkAddLoadedState && state.source == BulkAddReadSource.photo
+      ? _buildPhotoSource(context)
+      : KeyedSubtree(
+          key: _inputKey,
+          child: _buildInput(context, state, maxFieldHeight: maxFieldHeight),
+        );
+
+  /// iPhone Duo open like a book. The leading column is the entry: the
+  /// field or the photo, and the line offering a model. The trailing column
+  /// is the review: the rows it matched, with the button that logs them
+  /// under them. Nothing sits on the fold.
+  Widget _buildSplit(BuildContext context, FoldColumns columns) => SafeArea(
+    // The fold's position is relative to the page's edges.
+    left: false,
+    right: false,
+    child: BlocBuilder<BulkAddBloc, BulkAddState>(
+      bloc: _bloc,
+      builder: (context, state) => LayoutBuilder(
+        builder: (context, constraints) => columns.row(
+          context,
+          leading: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildEntry(
+                  context,
+                  state,
+                  maxFieldHeight: constraints.maxHeight * 0.5,
+                ),
+                // Moved here from above the rows, for the states that show
+                // it there.
+                if (state is BulkAddInitial ||
+                    state is BulkAddLoadedState && state.rows.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: _buildModelHint(context),
+                  ),
+              ],
+            ),
+          ),
+          trailing: Column(
+            children: [
+              Expanded(
+                child: KeyedSubtree(
+                  key: _bodyKey,
+                  child: _buildBody(context, state, withModelHint: false),
+                ),
+              ),
+              if (state is BulkAddLoadedState) _buildSubmitBar(context, state),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 
   /// Puts the hint above [body] without letting it push anything off screen.
   ///
@@ -637,7 +728,13 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
     ),
   );
 
-  Widget _buildBody(BuildContext context, BulkAddState state) {
+  /// [withModelHint] false leaves out the line offering a model, for a
+  /// layout that shows it beside the field instead.
+  Widget _buildBody(
+    BuildContext context,
+    BulkAddState state, {
+    bool withModelHint = true,
+  }) {
     if (state is BulkAddLoadingState) {
       return FutureBuilder<bool>(
         future: _waitsOnOwnServer,
@@ -713,27 +810,27 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
       // 112px more than this region has before anything has been parsed.
       // Scrolling rather than clipping, for the reason #777 settled — the
       // words are the point.
-      return SingleChildScrollView(child: _buildModelHint(context));
+      return withModelHint
+          ? SingleChildScrollView(child: _buildModelHint(context))
+          : const SizedBox.shrink();
     }
     if (state.rows.isEmpty) {
-      return _withModelHint(
-        context,
-        _centeredMessage(context, switch (state) {
-          // A bad segment explains itself; that outranks either generic line.
-          _ when state.parseErrors.isNotEmpty => _parseErrorsText(
-            context,
-            state.parseErrors,
-          ),
-          // The model looked at a photograph and reported no food. "Nothing to
-          // log yet" is true but reads as though nothing happened, and the
-          // notice that would have said a photo was read is not drawn on this
-          // branch — so the one screen where the user most needs to know a
-          // machine answered was the one screen that never said so.
-          _ when state.source == BulkAddReadSource.photo =>
-            S.of(context).bulkAddPhotoNoFoodLabel,
-          _ => S.of(context).bulkAddNothingToLogLabel,
-        }),
-      );
+      final message = _centeredMessage(context, switch (state) {
+        // A bad segment explains itself; that outranks either generic line.
+        _ when state.parseErrors.isNotEmpty => _parseErrorsText(
+          context,
+          state.parseErrors,
+        ),
+        // The model looked at a photograph and reported no food. "Nothing to
+        // log yet" is true but reads as though nothing happened, and the
+        // notice that would have said a photo was read is not drawn on this
+        // branch — so the one screen where the user most needs to know a
+        // machine answered was the one screen that never said so.
+        _ when state.source == BulkAddReadSource.photo =>
+          S.of(context).bulkAddPhotoNoFoodLabel,
+        _ => S.of(context).bulkAddNothingToLogLabel,
+      });
+      return withModelHint ? _withModelHint(context, message) : message;
     }
 
     // The list is the labelled surface, not each child — row identifiers

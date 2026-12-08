@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:opennutritracker/core/domain/usecase/get_physical_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
 import 'package:opennutritracker/core/presentation/scanner_orientation_mixin.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/met_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -14,6 +16,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/domain/entity/shared_activity_payload.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/scanner/presentation/widgets/scanner_fold_error.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class ImportActivityScannerArguments {
@@ -95,20 +98,27 @@ class _ImportActivityScannerScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
+      appBar: AdaptiveAppBar(
         title: Text(S.of(context).importActivityLabel),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.keyboard_rounded),
-            tooltip: S.of(context).pasteCodeLabel,
-            onPressed: _showPasteCodeDialog,
+          StripAction(
+            child: IconButton(
+              icon: const Icon(Icons.keyboard_rounded),
+              tooltip: S.of(context).pasteCodeLabel,
+              onPressed: _showPasteCodeDialog,
+            ),
           ),
-          buildPortraitLockAction(context),
+          StripAction(child: buildPortraitLockAction(context)),
         ],
       ),
-      body: MobileScanner(
-        controller: _cameraController,
-        onDetect: _onDetect,
+      // The preview spans the content area in every pose, the fold
+      // included; only an error message is kept off the fold.
+      body: FoldColumnsBuilder(
+        builder: (context, columns) => MobileScanner(
+          controller: _cameraController,
+          onDetect: _onDetect,
+          errorBuilder: scannerFoldErrorBuilder(columns),
+        ),
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
@@ -120,9 +121,11 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     bool showActivityTracking,
     Set<String> daysWithEntries,
   ) {
-    return ListView(
+    // On iPhone Duo the calendar and the picked day sit either side of the
+    // fold; elsewhere this is the one list it always was.
+    return FoldSplit(
       padding: const EdgeInsets.only(bottom: Dimens.spacing16),
-      children: [
+      leading: [
         DiaryTableCalendar(
           trackedDaysMap: trackedDaysMap,
           daysWithEntries: daysWithEntries,
@@ -143,6 +146,8 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
               ),
             ),
           ),
+      ],
+      trailing: [
         const SizedBox(height: Dimens.spacing8),
         // Swipe horizontally on the day's detail to step a day back / forward.
         GestureDetector(

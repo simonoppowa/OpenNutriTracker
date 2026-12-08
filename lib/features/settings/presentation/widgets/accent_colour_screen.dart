@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart';
 
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
@@ -54,7 +56,9 @@ class _AccentColourScreenState extends State<AccentColourScreen> {
   Widget build(BuildContext context) {
     final isAndroid = Theme.of(context).platform == TargetPlatform.android;
     return Scaffold(
-      appBar: AppBar(title: Text(S.of(context).settingsAccentColourTitle)),
+      appBar: AdaptiveAppBar(
+        title: Text(S.of(context).settingsAccentColourTitle),
+      ),
       body: BlocBuilder<SettingsBloc, SettingsState>(
         bloc: _settingsBloc,
         builder: (context, state) {
@@ -66,14 +70,16 @@ class _AccentColourScreenState extends State<AccentColourScreen> {
           final accent = Theme.of(context).colorScheme.primary;
           final materialYouActive = isAndroid && state.useMaterialYou;
           final currentArgb = state.accentColor;
-          return ListView(
+          // Open like a book on iPhone Duo: the presets on the leading side
+          // of the fold, the custom colour picker on the trailing side.
+          return FoldSplit(
             padding: const EdgeInsets.fromLTRB(
               Dimens.spacing16,
               Dimens.spacing16,
               Dimens.spacing16,
               Dimens.spacing32,
             ),
-            children: [
+            leading: [
               if (isAndroid)
                 AppCard(
                   padding: const EdgeInsets.symmetric(vertical: Dimens.spacing4),
@@ -171,6 +177,8 @@ class _AccentColourScreenState extends State<AccentColourScreen> {
                 ),
               ),
               const SizedBox(height: Dimens.spacing24),
+            ],
+            trailing: [
               AppCard(
                 padding: const EdgeInsets.symmetric(vertical: Dimens.spacing4),
                 child: Semantics(

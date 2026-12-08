@@ -311,17 +311,23 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
                         // entries shouldn't accumulate template clutter.
                         Semantics(
                           identifier: 'activity-detail-save-as-template',
-                          child: CheckboxListTile(
-                            contentPadding: EdgeInsets.zero,
-                            controlAffinity: ListTileControlAffinity.leading,
-                            value: _saveAsTemplate,
-                            onChanged: (value) {
-                              setState(() {
-                                _saveAsTemplate = value ?? false;
-                              });
-                            },
-                            title: Text(
-                              S.of(context).customActivitySaveAsTemplate,
+                          // Its own Material: the sheet's coloured Container
+                          // would otherwise hide the tile's ink, which
+                          // ListTile asserts against in debug builds.
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              controlAffinity: ListTileControlAffinity.leading,
+                              value: _saveAsTemplate,
+                              onChanged: (value) {
+                                setState(() {
+                                  _saveAsTemplate = value ?? false;
+                                });
+                              },
+                              title: Text(
+                                S.of(context).customActivitySaveAsTemplate,
+                              ),
                             ),
                           ),
                         ),

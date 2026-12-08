@@ -11,6 +11,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
+import 'package:opennutritracker/features/scanner/presentation/widgets/scanner_fold_error.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image_picker_tile.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
@@ -248,49 +251,83 @@ class _EditMealScreenState extends State<EditMealScreen> {
     _maybeReinterpretKcalField(usesKj);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
+    final title = Text(
+      S.of(context).editMealLabel,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(
+        context,
+      ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+    );
     return SafeArea(
-      child: Scaffold(
-        backgroundColor: palette.canvas,
-        appBar: AppBar(
+      child: FoldColumnsBuilder(
+        builder: (context, columns) => Scaffold(
           backgroundColor: palette.canvas,
-          surfaceTintColor: Colors.transparent,
-          toolbarHeight: MediaQuery.textScalerOf(context).scale(kToolbarHeight),
-          title: Text(
-            S.of(context).editMealLabel,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          actions: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Dimens.spacing16, 0, Dimens.spacing16, 0),
-              child: Semantics(
-                identifier: 'edit-meal-save',
-                child: FilledButton(
-                  onPressed: () => _onSavePressed(_usesImperialUnits),
-                  style: FilledButton.styleFrom(
-                    shape: const RoundedRectangleBorder(borderRadius: Dimens.borderRadiusM),
+          appBar: AdaptiveAppBar(
+            backgroundColor: palette.canvas,
+            surfaceTintColor: Colors.transparent,
+            toolbarHeight: MediaQuery.textScalerOf(
+              context,
+            ).scale(kToolbarHeight),
+            // iPhone Duo held like a book: Save moves to the strip, and
+            // the title stays at the start, ending before the fold.
+            centerTitle: columns == null ? null : false,
+            title: columns == null
+                ? title
+                : ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: _foldTitleMaxWidth(context, columns),
+                    ),
+                    child: title,
                   ),
-                  child: Text(S.of(context).buttonSaveLabel),
+            actions: [
+              StripAction(
+                stripChild: Semantics(
+                  identifier: 'edit-meal-save',
+                  child: IconButton(
+                    tooltip: S.of(context).buttonSaveLabel,
+                    onPressed: () => _onSavePressed(_usesImperialUnits),
+                    icon: const Icon(Icons.check_rounded),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Dimens.spacing16,
+                    0,
+                    Dimens.spacing16,
+                    0,
+                  ),
+                  child: Semantics(
+                    identifier: 'edit-meal-save',
+                    child: FilledButton(
+                      onPressed: () => _onSavePressed(_usesImperialUnits),
+                      style: FilledButton.styleFrom(
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: Dimens.borderRadiusM,
+                        ),
+                      ),
+                      child: Text(S.of(context).buttonSaveLabel),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-        body: BlocBuilder<EditMealBloc, EditMealState>(
-          bloc: _editMealBloc,
-          builder: (BuildContext context, EditMealState state) {
-            if (state is EditMealLoadingState) {
-              return _getLoadingContent();
-            } else if (state is EditMealLoadedState) {
-              if (!_formModeHydrated) {
-                _formMode = state.formMode;
-                _formModeHydrated = true;
+            ],
+          ),
+          body: BlocBuilder<EditMealBloc, EditMealState>(
+            bloc: _editMealBloc,
+            builder: (BuildContext context, EditMealState state) {
+              if (state is EditMealLoadingState) {
+                return _getLoadingContent();
+              } else if (state is EditMealLoadedState) {
+                if (!_formModeHydrated) {
+                  _formMode = state.formMode;
+                  _formModeHydrated = true;
+                }
+                return _getLoadedContent(state.usesImperialUnits, usesKj);
               }
-              return _getLoadedContent(state.usesImperialUnits, usesKj);
-            }
-            return const SizedBox.shrink();
-          },
+              return const SizedBox.shrink();
+            },
+          ),
         ),
       ),
     );
@@ -349,9 +386,13 @@ class _EditMealScreenState extends State<EditMealScreen> {
         : advancedHelper;
     // perQtyHelper is the advanced-mode helper, passed to the micronutrient fields.
     final String? perQtyHelper = isSimple ? null : advancedHelper;
-    return ListView(
+    // iPhone Duo held like a book: what the food is on the leading side of
+    // the fold, its nutrition on the trailing side. Every field keeps its
+    // text in a controller this State owns, so nothing typed is lost when
+    // the device turns and a field moves between the lists.
+    return FoldSplit(
       padding: const EdgeInsets.all(16),
-      children: [
+      leading: [
         // Custom meals get the same picker tile recipes use — a single
         // tappable circle with an overlay camera icon, "Add a photo"
         // text beneath, and a bottom-sheet for the action choice.
@@ -504,6 +545,10 @@ class _EditMealScreenState extends State<EditMealScreen> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
           ),
           const SizedBox(height: 48),
+        ],
+      ],
+      trailing: [
+        if (!isSimple)
           Semantics(
             identifier: 'edit-meal-nutrients-mode',
             child: SegmentedButton<bool>(
@@ -526,7 +571,6 @@ class _EditMealScreenState extends State<EditMealScreen> {
               },
             ),
           ),
-        ],
         const SizedBox(height: 16),
         TextFormField(
           controller: _kcalTextController,
@@ -1092,6 +1136,16 @@ class _EditMealScreenState extends State<EditMealScreen> {
   }
 }
 
+/// The widest a toolbar title can be and still end before iPhone Duo's
+/// fold: the leading column, less the toolbar's spacing either side of the
+/// title and room for a Back button, for when Back stays in the bar.
+double _foldTitleMaxWidth(BuildContext context, FoldColumns columns) {
+  final leading = Directionality.of(context) == TextDirection.rtl
+      ? columns.right
+      : columns.left;
+  return leading - kToolbarHeight - 2 * NavigationToolbar.kMiddleSpacing;
+}
+
 class EditMealScreenArguments {
   final DateTime day;
   final MealEntity mealEntity;
@@ -1257,9 +1311,29 @@ class _EditMealBarcodeScanPageState extends State<_EditMealBarcodeScanPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(S.of(context).customMealBarcodeScanButton)),
-      body: MobileScanner(controller: _controller, onDetect: _onDetect),
+    final title = Text(S.of(context).customMealBarcodeScanButton);
+    // On iPhone Duo, Back moves to the strip and the preview spans the
+    // content area, across the fold; held like a book, the title stays at
+    // the start, ending before the fold.
+    return FoldColumnsBuilder(
+      builder: (context, columns) => Scaffold(
+        appBar: AdaptiveAppBar(
+          centerTitle: columns == null ? null : false,
+          title: columns == null
+              ? title
+              : ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: _foldTitleMaxWidth(context, columns),
+                  ),
+                  child: title,
+                ),
+        ),
+        body: MobileScanner(
+          controller: _controller,
+          onDetect: _onDetect,
+          errorBuilder: scannerFoldErrorBuilder(columns),
+        ),
+      ),
     );
   }
 }

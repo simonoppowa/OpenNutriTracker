@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/core/presentation/widgets/image_full_screen.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
@@ -46,6 +48,11 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
 
   late MealDetailBloc _mealDetailBloc;
   final _scrollController = ScrollController();
+
+  // Keeps the bottom sheet's State (its focus, a save in flight) when the
+  // device turns and the fold split moves it between the Scaffold's sheet
+  // slot and the body.
+  final _bottomSheetKey = GlobalKey();
 
   late MealEntity meal;
   late DateTime _day;
@@ -337,47 +344,83 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           curr.hydratedMeal != null && curr.hydratedMeal != prev.hydratedMeal,
       listener: (context, state) => _onMealHydrated(state.hydratedMeal!),
       child: SafeArea(
-        child: Scaffold(
-          backgroundColor:
-              (Theme.of(context).brightness == Brightness.dark ? AppPalette.dark : AppPalette.light).canvas,
-          body: BlocBuilder<MealDetailBloc, MealDetailState>(
-            bloc: _mealDetailBloc,
-            builder: (context, state) {
-              if (state is MealDetailInitial) {
-                return _getLoadedContent(
-                  context,
-                  state.totalQuantityConverted,
-                  state.totalKcal,
-                  state.totalCarbs,
-                  state.totalFat,
-                  state.totalProtein,
-                  state.selectedUnit,
-                  state.dayKcalConsumed,
-                  state.dayKcalGoal,
-                  state.isHydrating,
+        child: FoldColumnsBuilder(
+          builder: (context, columns) {
+            final body = BlocBuilder<MealDetailBloc, MealDetailState>(
+              bloc: _mealDetailBloc,
+              builder: (context, state) {
+                if (state is MealDetailInitial) {
+                  return _getLoadedContent(
+                    context,
+                    state.totalQuantityConverted,
+                    state.totalKcal,
+                    state.totalCarbs,
+                    state.totalFat,
+                    state.totalProtein,
+                    state.selectedUnit,
+                    state.dayKcalConsumed,
+                    state.dayKcalGoal,
+                    state.isHydrating,
+                    columns,
+                  );
+                }
+                return const Center(child: CircularProgressIndicator());
+              },
+            );
+            final bottomSheet =
+                BlocSelector<MealDetailBloc, MealDetailState, String>(
+                  key: _bottomSheetKey,
+                  bloc: _mealDetailBloc,
+                  selector: (state) => state.selectedUnit,
+                  builder: (context, selectedUnit) {
+                    return MealDetailBottomSheet(
+                      product: meal,
+                      day: _day,
+                      intakeTypeEntity: intakeTypeEntity,
+                      selectedUnit: selectedUnit,
+                      usesImperialUnits: _usesImperialUnits,
+                      mealDetailBloc: _mealDetailBloc,
+                      quantityTextController: quantityTextController,
+                      onQuantityOrUnitChanged: onQuantityOrUnitChanged,
+                      logTray: _logTray,
+                      editingTrayItem: _editingTrayItem,
+                    );
+                  },
                 );
-              }
-              return const Center(child: CircularProgressIndicator());
-            },
-          ),
-        bottomSheet: BlocSelector<MealDetailBloc, MealDetailState, String>(
-          bloc: _mealDetailBloc,
-          selector: (state) => state.selectedUnit,
-          builder: (context, selectedUnit) {
-            return MealDetailBottomSheet(
-              product: meal,
-              day: _day,
-              intakeTypeEntity: intakeTypeEntity,
-              selectedUnit: selectedUnit,
-              usesImperialUnits: _usesImperialUnits,
-              mealDetailBloc: _mealDetailBloc,
-              quantityTextController: quantityTextController,
-              onQuantityOrUnitChanged: onQuantityOrUnitChanged,
-              logTray: _logTray,
-              editingTrayItem: _editingTrayItem,
+            return Scaffold(
+              backgroundColor:
+                  (Theme.of(context).brightness == Brightness.dark
+                          ? AppPalette.dark
+                          : AppPalette.light)
+                      .canvas,
+              // The body keeps its place in the tree either way, so turning
+              // the device keeps its scroll position.
+              body: Stack(
+                children: [
+                  body,
+                  // iPhone Duo held like a book: the sheet sits under the
+                  // trailing column instead of across the fold, so the
+                  // energy and macros it changes stay in view beside it,
+                  // keyboard up or not.
+                  if (columns != null)
+                    Align(
+                      alignment: Alignment.bottomCenter,
+                      child: columns.row(
+                        context,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        leading: const SizedBox.shrink(),
+                        trailing: bottomSheet,
+                      ),
+                    ),
+                ],
+              ),
+              // Kept filled while split, so the Scaffold doesn't animate its
+              // sheet slot closed and open when the device turns.
+              bottomSheet: columns == null
+                  ? bottomSheet
+                  : const SizedBox.shrink(),
             );
           },
-          ),
         ),
       ),
     );
@@ -394,13 +437,131 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     double dayKcalConsumed,
     double dayKcalGoal,
     bool isHydrating,
+    FoldColumns? columns,
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
+    // iPhone Duo held like a book: the app bar stays full width, but its
+    // text sits above the leading column, clear of the fold.
+    Widget aboveLeading(
+      Widget child, {
+      CrossAxisAlignment crossAxisAlignment = CrossAxisAlignment.stretch,
+    }) => columns == null
+        ? child
+        : columns.row(
+            context,
+            crossAxisAlignment: crossAxisAlignment,
+            leading: child,
+            trailing: const SizedBox.shrink(),
+          );
+    final title = Text(
+      meal.name ?? '',
+      style: Theme.of(
+        context,
+      ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+      overflow: TextOverflow.ellipsis,
+    );
+    final image = Center(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(80),
+        child: GestureDetector(
+          child: Hero(
+            tag: ImageFullScreen.fullScreenHeroTag,
+            child: CachedNetworkImage(
+              width: 250,
+              height: 250,
+              cacheManager: locator<CacheManager>(),
+              imageUrl: meal.mainImageUrl ?? "",
+              fit: BoxFit.cover,
+              placeholder: (context, string) => const MealPlaceholder(),
+              errorWidget: (context, url, error) => const MealPlaceholder(),
+            ),
+          ),
+          onTap: () {
+            Navigator.of(context).pushNamed(
+              NavigationOptions.imageFullScreenRoute,
+              arguments: ImageFullScreenArguments(meal.mainImageUrl ?? ""),
+            );
+          },
+        ),
+      ),
+    );
+    // What the amount in the sheet changes: the energy and the macros.
+    final summary = <Widget>[
+      Row(
+        children: [
+          Text(
+            // A value the food lacks shows as missing, not as
+            // the bloc's 0 (#1474).
+            meal.nutriments.energyKcal100 == null
+                ? missingNutrientPlaceholder
+                : EnergyDisplay.formatWithUnit(context, totalKcal),
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          MealValueUnitText(
+            value: double.parse(totalQuantity),
+            meal: meal,
+            displayUnit: selectedUnit == UnitDropdownItem.serving.toString()
+                ? meal.servingUnit
+                : selectedUnit,
+            usesImperialUnits: _usesImperialUnits,
+            textStyle: Theme.of(context).textTheme.bodyMedium,
+            prefix: ' / ',
+          ),
+        ],
+      ),
+      const SizedBox(height: Dimens.spacing16),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          MealDetailMacroNutrients(
+            typeString: S.of(context).carbsLabel,
+            value: meal.nutriments.carbohydrates100 == null ? null : totalCarbs,
+            color: palette.carbs,
+          ),
+          MealDetailMacroNutrients(
+            typeString: S.of(context).fatLabel,
+            value: meal.nutriments.fat100 == null ? null : totalFat,
+            color: palette.fat,
+          ),
+          MealDetailMacroNutrients(
+            typeString: S.of(context).proteinLabel,
+            value: meal.nutriments.proteins100 == null ? null : totalProtein,
+            color: palette.protein,
+          ),
+        ],
+      ),
+    ];
+    final details = <Widget>[
+      if (isHydrating)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 16.0),
+          child: LinearProgressIndicator(minHeight: 2),
+        ),
+      MealDetailNutrimentsTable(
+        product: meal,
+        usesImperialUnits: _usesImperialUnits,
+        servingQuantity: meal.servingQuantity,
+        servingUnit: meal.servingUnit,
+        showMicronutrients: _showMicronutrients,
+      ),
+      const SizedBox(height: 32.0),
+      MealInfoButton(
+        url: meal.url,
+        source: meal.source,
+        backendSource: meal.backendSource,
+      ),
+      meal.source == MealSourceEntity.off
+          ? const Column(children: [SizedBox(height: 32), OffDisclaimer()])
+          : const SizedBox(),
+      const SizedBox(height: 200.0), // height added to scroll
+    ];
     return CustomScrollView(
       controller: _scrollController,
       slivers: [
-        SliverAppBar(
+        AdaptiveSliverAppBar(
           pinned: true,
           backgroundColor: palette.surface,
           surfaceTintColor: Colors.transparent,
@@ -413,182 +574,130 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           title: AnimatedOpacity(
             opacity: _showAppBarTitle ? 1.0 : 0.0,
             duration: const Duration(milliseconds: 200),
-            child: Text(
-              meal.name ?? '',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w800),
-              overflow: TextOverflow.ellipsis,
-            ),
+            child: columns == null
+                ? title
+                // Fills the toolbar, so centring can't move it onto the
+                // fold, and ends before the leading column does.
+                : Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: _foldTitleMaxWidth(context, columns),
+                      ),
+                      child: title,
+                    ),
+                  ),
           ),
           bottom: PreferredSize(
             preferredSize: Size.fromHeight(dayKcalGoal > 0 ? 68 : 0),
-            child: DailyKcalOverview(
-              dayKcalConsumed: dayKcalConsumed,
-              dayKcalGoal: dayKcalGoal,
-              currentSelectionKcal: totalKcal,
+            child: aboveLeading(
+              DailyKcalOverview(
+                dayKcalConsumed: dayKcalConsumed,
+                dayKcalGoal: dayKcalGoal,
+                currentSelectionKcal: totalKcal,
+              ),
+              crossAxisAlignment: CrossAxisAlignment.start,
             ),
           ),
           flexibleSpace: FlexibleSpaceBar(
             background: Padding(
-              padding: EdgeInsets.only(
-                bottom: dayKcalGoal > 0 ? 68 : 0,
-              ),
-              child: MealTitleExpanded(
-                meal: meal,
-                usesImperialUnits: _usesImperialUnits,
+              padding: EdgeInsets.only(bottom: dayKcalGoal > 0 ? 68 : 0),
+              child: aboveLeading(
+                MealTitleExpanded(
+                  meal: meal,
+                  usesImperialUnits: _usesImperialUnits,
+                ),
               ),
             ),
           ),
           actions: [
-            FavouriteToggleButton(
-              meal: meal,
-              semanticsIdentifier: 'meal-detail-favourite',
+            StripAction(
+              child: FavouriteToggleButton(
+                meal: meal,
+                semanticsIdentifier: 'meal-detail-favourite',
+              ),
             ),
-            Semantics(
-              identifier: 'meal-detail-edit',
-              child: IconButton(
-                onPressed: () {
-                  Navigator.of(context).pushNamed(
-                    NavigationOptions.editMealRoute,
-                    arguments: EditMealScreenArguments(
-                      _day,
-                      meal,
-                      intakeTypeEntity,
-                      _usesImperialUnits,
-                      logTray: _logTray,
-                      editingTrayItem: _editingTrayItem,
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.edit_rounded),
+            StripAction(
+              // The strip's buttons need a tooltip: VoiceOver reads it.
+              stripChild: Semantics(
+                identifier: 'meal-detail-edit',
+                child: IconButton(
+                  tooltip: S.of(context).editMealLabel,
+                  onPressed: _onEditPressed,
+                  icon: const Icon(Icons.edit_rounded),
+                ),
+              ),
+              child: Semantics(
+                identifier: 'meal-detail-edit',
+                child: IconButton(
+                  onPressed: _onEditPressed,
+                  icon: const Icon(Icons.edit_rounded),
+                ),
               ),
             ),
           ],
         ),
-        SliverList(
-          delegate: SliverChildListDelegate([
-            const SizedBox(height: 16),
-            Center(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(80),
-                child: GestureDetector(
-                  child: Hero(
-                    tag: ImageFullScreen.fullScreenHeroTag,
-                    child: CachedNetworkImage(
-                      width: 250,
-                      height: 250,
-                      cacheManager: locator<CacheManager>(),
-                      imageUrl: meal.mainImageUrl ?? "",
-                      fit: BoxFit.cover,
-                      placeholder: (context, string) => const MealPlaceholder(),
-                      errorWidget: (context, url, error) =>
-                          const MealPlaceholder(),
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.of(context).pushNamed(
-                      NavigationOptions.imageFullScreenRoute,
-                      arguments: ImageFullScreenArguments(
-                        meal.mainImageUrl ?? "",
-                      ),
-                    );
-                  },
+        if (columns == null)
+          SliverList(
+            delegate: SliverChildListDelegate([
+              const SizedBox(height: 16),
+              image,
+              UnsplashCreditLine(imageUrl: meal.mainImageUrl),
+              Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  children: [
+                    ...summary,
+                    const SizedBox(height: Dimens.spacing24),
+                    Divider(color: palette.border, height: Dimens.hairline),
+                    const SizedBox(height: Dimens.spacing24),
+                    ...details,
+                  ],
                 ),
               ),
+            ]),
+          )
+        else
+          // The food and what this amount of it adds up to on the leading
+          // side; the full nutrient table on the other, above the sheet.
+          columns.sliverRow(
+            context,
+            leading: SliverList(
+              delegate: SliverChildListDelegate([
+                const SizedBox(height: 16),
+                image,
+                UnsplashCreditLine(imageUrl: meal.mainImageUrl),
+                Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(children: summary),
+                ),
+              ]),
             ),
-            UnsplashCreditLine(imageUrl: meal.mainImageUrl),
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        // A value the food lacks shows as missing, not as
-                        // the bloc's 0 (#1474).
-                        meal.nutriments.energyKcal100 == null
-                            ? missingNutrientPlaceholder
-                            : EnergyDisplay.formatWithUnit(context, totalKcal),
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.w800),
-                      ),
-                      MealValueUnitText(
-                        value: double.parse(totalQuantity),
-                        meal: meal,
-                        displayUnit:
-                            selectedUnit == UnitDropdownItem.serving.toString()
-                                ? meal.servingUnit
-                                : selectedUnit,
-                        usesImperialUnits: _usesImperialUnits,
-                        textStyle: Theme.of(context).textTheme.bodyMedium,
-                        prefix: ' / ',
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: Dimens.spacing16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      MealDetailMacroNutrients(
-                        typeString: S.of(context).carbsLabel,
-                        value: meal.nutriments.carbohydrates100 == null
-                            ? null
-                            : totalCarbs,
-                        color: palette.carbs,
-                      ),
-                      MealDetailMacroNutrients(
-                        typeString: S.of(context).fatLabel,
-                        value: meal.nutriments.fat100 == null
-                            ? null
-                            : totalFat,
-                        color: palette.fat,
-                      ),
-                      MealDetailMacroNutrients(
-                        typeString: S.of(context).proteinLabel,
-                        value: meal.nutriments.proteins100 == null
-                            ? null
-                            : totalProtein,
-                        color: palette.protein,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: Dimens.spacing24),
-                  Divider(color: palette.border, height: Dimens.hairline),
-                  const SizedBox(height: Dimens.spacing24),
-                  if (isHydrating)
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 16.0),
-                      child: LinearProgressIndicator(minHeight: 2),
-                    ),
-                  MealDetailNutrimentsTable(
-                    product: meal,
-                    usesImperialUnits: _usesImperialUnits,
-                    servingQuantity: meal.servingQuantity,
-                    servingUnit: meal.servingUnit,
-                    showMicronutrients: _showMicronutrients,
-                  ),
-                  const SizedBox(height: 32.0),
-                  MealInfoButton(
-                    url: meal.url,
-                    source: meal.source,
-                    backendSource: meal.backendSource,
-                  ),
-                  meal.source == MealSourceEntity.off
-                      ? const Column(
-                          children: [SizedBox(height: 32), OffDisclaimer()],
-                        )
-                      : const SizedBox(),
-                  const SizedBox(height: 200.0), // height added to scroll
-                ],
-              ),
+            trailing: SliverList(
+              delegate: SliverChildListDelegate([
+                Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(children: details),
+                ),
+              ]),
             ),
-          ]),
-        ),
+          ),
       ],
+    );
+  }
+
+
+  void _onEditPressed() {
+    Navigator.of(context).pushNamed(
+      NavigationOptions.editMealRoute,
+      arguments: EditMealScreenArguments(
+        _day,
+        meal,
+        intakeTypeEntity,
+        _usesImperialUnits,
+        logTray: _logTray,
+        editingTrayItem: _editingTrayItem,
+      ),
     );
   }
 
@@ -625,6 +734,16 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   }
 }
 
+/// The widest a toolbar title can be and still end before iPhone Duo's
+/// fold: the leading column, less the toolbar's spacing either side of the
+/// title and room for a Back button, for when Back stays in the bar.
+double _foldTitleMaxWidth(BuildContext context, FoldColumns columns) {
+  final leading = Directionality.of(context) == TextDirection.rtl
+      ? columns.right
+      : columns.left;
+  return leading - kToolbarHeight - 2 * NavigationToolbar.kMiddleSpacing;
+}
+
 class MealDetailScreenArguments {
   final MealEntity mealEntity;
   final IntakeTypeEntity intakeTypeEntity;
@@ -649,4 +768,3 @@ class MealDetailScreenArguments {
     this.editingTrayItem,
   });
 }
-

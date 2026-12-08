@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/off_const.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_const.dart';
@@ -66,11 +68,13 @@ class _FoodSourcesScreenState extends State<FoodSourcesScreen> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(s.settingsFoodSourcesLabel)),
+      appBar: AdaptiveAppBar(title: Text(s.settingsFoodSourcesLabel)),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              children: [
+          // Open like a book on iPhone Duo: the explanation on the leading
+          // side of the fold, the list it explains on the trailing side.
+          : FoldSplit(
+              leading: [
                 Padding(
                   padding: const EdgeInsets.symmetric(
                       horizontal: 16.0, vertical: 8.0),
@@ -79,6 +83,8 @@ class _FoodSourcesScreenState extends State<FoodSourcesScreen> {
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
+              ],
+              trailing: [
                 SwitchListTile(
                   secondary: _infoButton(OFFConst.offWebsiteUrl),
                   title: const Text(OFFConst.offSourceName),
