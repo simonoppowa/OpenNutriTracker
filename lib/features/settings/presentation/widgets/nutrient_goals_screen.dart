@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -316,8 +318,41 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final reset = Semantics(
+      identifier: 'nutrient-goals-reset',
+      child: TextButton(
+        onPressed: _loaded ? _resetAll : null,
+        child: Text(s.buttonResetLabel),
+      ),
+    );
+    final save = Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 16, 0),
+      child: Semantics(
+        identifier: 'nutrient-goals-save',
+        child: FilledButton(
+          onPressed: _loaded ? _save : null,
+          child: Text(s.buttonSaveLabel),
+        ),
+      ),
+    );
+    final resetSymbol = Semantics(
+      identifier: 'nutrient-goals-reset',
+      child: IconButton(
+        icon: const Icon(Icons.restart_alt_rounded),
+        tooltip: s.buttonResetLabel,
+        onPressed: _loaded ? _resetAll : null,
+      ),
+    );
+    final saveSymbol = Semantics(
+      identifier: 'nutrient-goals-save',
+      child: IconButton(
+        icon: const Icon(Icons.check_rounded),
+        tooltip: s.buttonSaveLabel,
+        onPressed: _loaded ? _save : null,
+      ),
+    );
     return Scaffold(
-      appBar: AppBar(
+      appBar: AdaptiveAppBar(
         // Grow the bar with the text scale so the title can wrap to two lines
         // beside the actions rather than clipping at large font sizes.
         toolbarHeight: MediaQuery.textScalerOf(context).scale(kToolbarHeight),
@@ -326,29 +361,18 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
+        // In iPhone Duo's strip, Save comes first under Back.
         actions: [
-          Semantics(
-            identifier: 'nutrient-goals-reset',
-            child: TextButton(
-              onPressed: _loaded ? _resetAll : null,
-              child: Text(s.buttonResetLabel),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 16, 0),
-            child: Semantics(
-              identifier: 'nutrient-goals-save',
-              child: FilledButton(
-                onPressed: _loaded ? _save : null,
-                child: Text(s.buttonSaveLabel),
-              ),
-            ),
-          ),
+          StripAction(stripChild: resetSymbol, child: reset),
+          StripAction(prominent: true, stripChild: saveSymbol, child: save),
         ],
       ),
       body: !_loaded
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
+          // Open like a book on iPhone Duo: the hint and the first five
+          // goals on the leading side of the fold, the other five on the
+          // trailing side.
+          : FoldSplit(
               // The list draws under the navigation bar (edge-to-edge), so
               // its end clears the bar for the last field to be reachable.
               padding: EdgeInsets.fromLTRB(
@@ -357,7 +381,7 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
                 16,
                 16 + MediaQuery.paddingOf(context).bottom,
               ),
-              children: [
+              leading: [
                 Text(
                   s.settingsNutrientGoalsHint,
                   style: Theme.of(context).textTheme.bodySmall,
@@ -438,6 +462,8 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
                   onTextSubmitted: () => _applyText(_calciumController,
                       _calciumMin, _calciumMax, (v) => _calcium = v),
                 ),
+              ],
+              trailing: [
                 _NutrientRow(
                   label: s.settingsIronGoalLabel,
                   description: s.settingsIronGoalDescription,

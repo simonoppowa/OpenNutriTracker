@@ -1,11 +1,13 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/calories_profile_info_dialog.dart';
 import 'package:opennutritracker/core/utils/bounds/validator.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_gender_selection_entity.dart';
+import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_fold_row.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class OnboardingAboutYouPageBody extends StatefulWidget {
@@ -20,12 +22,17 @@ class OnboardingAboutYouPageBody extends StatefulWidget {
   final CaloriesProfileEntity? initialCaloriesProfile;
   final DateTime? initialBirthday;
 
+  /// Set in iPhone Duo's book pose: gender on the leading side of the fold,
+  /// age on the trailing side.
+  final FoldColumns? foldColumns;
+
   const OnboardingAboutYouPageBody({
     super.key,
     required this.setPageContent,
     this.initialGender,
     this.initialCaloriesProfile,
     this.initialBirthday,
+    this.foldColumns,
   });
 
   @override
@@ -101,123 +108,131 @@ class _OnboardingAboutYouPageBodyState
     final birthday = _selectedDate;
     final showAdultEquationNotice =
         birthday != null && ValueValidator.isUnderAdultAge(birthday);
+    final leading = <Widget>[
+      Row(
+        children: [
+          Expanded(
+            child: AutoSizeText(
+              S.of(context).genderLabel,
+              maxLines: 1,
+              minFontSize: 16,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            tooltip: S.of(context).sourcesIconTooltip,
+            icon: const Icon(Icons.info_outline),
+            onPressed: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const SourcesScreen())),
+          ),
+        ],
+      ),
+      Text(
+        S.of(context).onboardingGenderQuestionSubtitle,
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      const SizedBox(height: 16.0),
+      Wrap(
+        spacing: 8.0,
+        runSpacing: 8.0,
+        children: [
+          _buildGenderChip(UserGenderSelectionEntity.genderMale),
+          _buildGenderChip(UserGenderSelectionEntity.genderFemale),
+          _buildGenderChip(UserGenderSelectionEntity.genderNonBinary),
+        ],
+      ),
+      if (showNonBinaryNotice) ...[
+        const SizedBox(height: 12.0),
+        Container(
+          padding: const EdgeInsets.all(12.0),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.info_outline,
+                    size: 18,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      S.of(context).onboardingNonBinaryDisclaimer,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8.0),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _openCaloriesProfileDialog,
+                  icon: const Icon(Icons.tune_outlined, size: 18),
+                  label: Text(
+                    (_selectedCaloriesProfile ?? CaloriesProfileEntity.averaged)
+                        .getName(context),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+      const SizedBox(height: 32.0),
+    ];
+    final trailing = <Widget>[
+      Text(
+        S.of(context).ageLabel,
+        style: Theme.of(context).textTheme.headlineSmall,
+      ),
+      Text(
+        S.of(context).onboardingBirthdayQuestionSubtitle,
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      const SizedBox(height: 16.0),
+      Semantics(
+        identifier: 'onboarding-birthday-field',
+        child: TextFormField(
+          controller: _dateInput,
+          readOnly: true,
+          decoration: InputDecoration(
+            hintText: S.of(context).onboardingEnterBirthdayLabel,
+            labelText: S.of(context).onboardingEnterBirthdayLabel,
+            prefixIcon: const Icon(Icons.calendar_month_outlined),
+            filled: true,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+          onTap: onDateInputClicked,
+        ),
+      ),
+      if (showAdultEquationNotice) ...[
+        const SizedBox(height: 12.0),
+        _buildAdultEquationNotice(),
+      ],
+    ];
+    final columns = widget.foldColumns;
+    if (columns != null) {
+      return OnboardingFoldRow(
+        columns: columns,
+        leading: leading,
+        trailing: trailing,
+      );
+    }
     return SizedBox(
       width: double.infinity,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: AutoSizeText(
-                  S.of(context).genderLabel,
-                  maxLines: 1,
-                  minFontSize: 16,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-              ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: S.of(context).sourcesIconTooltip,
-                icon: const Icon(Icons.info_outline),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const SourcesScreen()),
-                ),
-              ),
-            ],
-          ),
-          Text(
-            S.of(context).onboardingGenderQuestionSubtitle,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 16.0),
-          Wrap(
-            spacing: 8.0,
-            runSpacing: 8.0,
-            children: [
-              _buildGenderChip(UserGenderSelectionEntity.genderMale),
-              _buildGenderChip(UserGenderSelectionEntity.genderFemale),
-              _buildGenderChip(UserGenderSelectionEntity.genderNonBinary),
-            ],
-          ),
-          if (showNonBinaryNotice) ...[
-            const SizedBox(height: 12.0),
-            Container(
-              padding: const EdgeInsets.all(12.0),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.info_outline,
-                        size: 18,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          S.of(context).onboardingNonBinaryDisclaimer,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8.0),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: _openCaloriesProfileDialog,
-                      icon: const Icon(Icons.tune_outlined, size: 18),
-                      label: Text(
-                        (_selectedCaloriesProfile ??
-                                CaloriesProfileEntity.averaged)
-                            .getName(context),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: 32.0),
-          Text(
-            S.of(context).ageLabel,
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          Text(
-            S.of(context).onboardingBirthdayQuestionSubtitle,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 16.0),
-          Semantics(
-            identifier: 'onboarding-birthday-field',
-            child: TextFormField(
-              controller: _dateInput,
-              readOnly: true,
-              decoration: InputDecoration(
-                hintText: S.of(context).onboardingEnterBirthdayLabel,
-                labelText: S.of(context).onboardingEnterBirthdayLabel,
-                prefixIcon: const Icon(Icons.calendar_month_outlined),
-                filled: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              onTap: onDateInputClicked,
-            ),
-          ),
-          if (showAdultEquationNotice) ...[
-            const SizedBox(height: 12.0),
-            _buildAdultEquationNotice(),
-          ],
-        ],
+        children: [...leading, ...trailing],
       ),
     );
   }

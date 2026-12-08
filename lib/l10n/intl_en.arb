@@ -1571,5 +1571,13 @@
   "removeIngredientLabel": "Remove ingredient",
   "@removeIngredientLabel": {
     "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
+  },
+  "scannerTorchTooltip": "Flashlight",
+  "@scannerTorchTooltip": {
+    "description": "Tooltip and screen reader label of the barcode scanner's button that turns the flashlight on or off."
+  },
+  "scannerSwitchCameraTooltip": "Switch camera",
+  "@scannerSwitchCameraTooltip": {
+    "description": "Tooltip and screen reader label of the barcode scanner's button that switches between the front and back camera."
   }
 }

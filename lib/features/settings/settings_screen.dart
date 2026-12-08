@@ -5,6 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/l10n/shipped_locales.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_banner_version.dart';
 import 'package:opennutritracker/core/presentation/ai_assist_summary.dart';
@@ -233,7 +235,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // does for every other row of the You tab. It renders the same: a
           // shrink-wrapped, unscrollable list of fixed children *is* a
           // Column, with a viewport in the way.
-          final children = <Widget>[
+          //
+          // Open like a book on iPhone Duo, the pushed form splits along the
+          // fold by whole sections: what is tracked and how it shows
+          // (Units, Goals, Display) on the leading side, the app itself
+          // (Appearance, Notifications, Data, About) on the trailing side.
+          final leading = <Widget>[
               SettingsCategoryHeader(
                 palette: palette,
                 label: S.of(context).settingsCategoryUnits,
@@ -458,6 +465,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
               const SizedBox(height: Dimens.spacing20),
+          ];
+          final trailing = <Widget>[
               SettingsCategoryHeader(
                 palette: palette,
                 label: S.of(context).settingsCategoryAppearance,
@@ -689,16 +698,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ];
 
           if (widget.embedded) {
-            return Column(mainAxisSize: MainAxisSize.min, children: children);
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [...leading, ...trailing],
+            );
           }
-          return ListView(
+          return FoldSplit(
             padding: const EdgeInsets.fromLTRB(
               Dimens.spacing16,
               Dimens.spacing16,
               Dimens.spacing16,
               Dimens.spacing32,
             ),
-            children: children,
+            leading: leading,
+            trailing: trailing,
           );
         }
         return const SizedBox();
@@ -706,7 +719,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (widget.embedded) return body;
     return Scaffold(
-      appBar: AppBar(title: Text(S.of(context).settingsLabel)),
+      appBar: AdaptiveAppBar(title: Text(S.of(context).settingsLabel)),
       body: body,
     );
   }

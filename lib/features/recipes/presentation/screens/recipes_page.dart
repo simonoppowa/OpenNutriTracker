@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_recipe_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -35,6 +37,11 @@ class _RecipesPageState extends State<RecipesPage>
   // Multi-select state. Empty set = normal mode.
   final Set<String> _selectedIds = {};
   bool get _selectionMode => _selectedIds.isNotEmpty;
+  // Keep the shown tab's scroll position when the device opens or turns and
+  // the tabs move between the tab view and the two columns beside the fold.
+  // (The tab view builds only the selected tab.)
+  final _recipesTabKey = GlobalKey();
+  final _customMealsTabKey = GlobalKey();
 
   @override
   void initState() {
@@ -77,71 +84,130 @@ class _RecipesPageState extends State<RecipesPage>
     // Scaffold + AppBar, so the title bar clears the status bar / notch on
     // iPhone and the create/import actions live where you'd expect them.
     return Scaffold(
-      appBar: AppBar(
+      appBar: AdaptiveAppBar(
         title: Text(S.of(context).recipesLabel),
         actions: [
-          PopupMenuButton<_RecipesAction>(
-            tooltip: S.of(context).addLabel,
-            icon: const Icon(Icons.add),
-            onSelected: (action) => _onAddSelected(context, action),
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: _RecipesAction.newRecipe,
-                child: Row(
-                  children: [
-                    const Icon(Icons.menu_book_outlined),
-                    const SizedBox(width: Dimens.spacing12),
-                    Text(S.of(context).createRecipeTitle),
-                  ],
+          StripAction(
+            child: PopupMenuButton<_RecipesAction>(
+              tooltip: S.of(context).addLabel,
+              icon: const Icon(Icons.add),
+              onSelected: (action) => _onAddSelected(context, action),
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: _RecipesAction.newRecipe,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.menu_book_outlined),
+                      const SizedBox(width: Dimens.spacing12),
+                      Text(S.of(context).createRecipeTitle),
+                    ],
+                  ),
                 ),
-              ),
-              PopupMenuItem(
-                value: _RecipesAction.newCustomMeal,
-                child: Row(
-                  children: [
-                    const Icon(Icons.restaurant_outlined),
-                    const SizedBox(width: Dimens.spacing12),
-                    Text(S.of(context).newCustomMealLabel),
-                  ],
+                PopupMenuItem(
+                  value: _RecipesAction.newCustomMeal,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.restaurant_outlined),
+                      const SizedBox(width: Dimens.spacing12),
+                      Text(S.of(context).newCustomMealLabel),
+                    ],
+                  ),
                 ),
-              ),
-              PopupMenuItem(
-                value: _RecipesAction.importRecipe,
-                child: Row(
-                  children: [
-                    const Icon(Icons.qr_code_scanner_outlined),
-                    const SizedBox(width: Dimens.spacing12),
-                    Text(S.of(context).importRecipeLabel),
-                  ],
+                PopupMenuItem(
+                  value: _RecipesAction.importRecipe,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.qr_code_scanner_outlined),
+                      const SizedBox(width: Dimens.spacing12),
+                      Text(S.of(context).importRecipeLabel),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
       body: BlocProvider.value(
         value: _customMealsBloc,
-        child: Column(
-          children: [
-            TabBar(
-              controller: _tabController,
-              tabs: [
-                Tab(text: S.of(context).recipesLabel),
-                Tab(text: S.of(context).settingsCustomMealsLabel),
-              ],
-            ),
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
+        child: FoldColumnsBuilder(
+          builder: (context, columns) {
+            final recipesTab = KeyedSubtree(
+              key: _recipesTabKey,
+              child: _buildRecipesTab(),
+            );
+            final customMealsTab = KeyedSubtree(
+              key: _customMealsTabKey,
+              child: CustomMealsTab(usesImperialUnits: _usesImperialUnits),
+            );
+            if (columns == null) {
+              return Column(
                 children: [
-                  _buildRecipesTab(),
-                  CustomMealsTab(usesImperialUnits: _usesImperialUnits),
+                  TabBar(
+                    controller: _tabController,
+                    tabs: [
+                      Tab(text: S.of(context).recipesLabel),
+                      Tab(text: S.of(context).settingsCustomMealsLabel),
+                    ],
+                  ),
+                  Expanded(
+                    child: TabBarView(
+                      controller: _tabController,
+                      children: [recipesTab, customMealsTab],
+                    ),
+                  ),
                 ],
+              );
+            }
+            // Book pose: both tabs at once, one either side of the fold,
+            // each under its tab's name. The search, tag filter and
+            // selection stay with the recipes they act on.
+            return columns.row(
+              context,
+              leading: _buildColumn(
+                context,
+                S.of(context).recipesLabel,
+                recipesTab,
               ),
-            ),
-          ],
+              trailing: _buildColumn(
+                context,
+                S.of(context).settingsCustomMealsLabel,
+                // The recipes list beside it has the primary scroll
+                // controller.
+                PrimaryScrollController.none(child: customMealsTab),
+              ),
+            );
+          },
         ),
       ),
+    );
+  }
+
+  Widget _buildColumn(BuildContext context, String title, Widget child) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Dimens.spacing16,
+            Dimens.spacing12,
+            Dimens.spacing16,
+            0,
+          ),
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+        Expanded(child: child),
+      ],
     );
   }
 

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
@@ -133,16 +135,23 @@ class SourcesScreen extends StatelessWidget {
     ];
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.settingsSourcesLabel)),
-      body: ListView(
+      appBar: AdaptiveAppBar(title: Text(l10n.settingsSourcesLabel)),
+      // Open like a book on iPhone Duo: the introduction and the core
+      // calculations (energy, BMI, macros, activity) on the leading side of
+      // the fold; energy compensation, non-binary estimates and nutrient
+      // references on the trailing side.
+      body: FoldSplit(
         padding: const EdgeInsets.symmetric(horizontal: Dimens.spacing16, vertical: Dimens.spacing16),
-        children: [
+        leading: [
           Text(
             l10n.sourcesScreenIntro,
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: Dimens.spacing16),
-          ...entries.map((entry) => _SourceCard(entry: entry)),
+          ...entries.take(4).map((entry) => _SourceCard(entry: entry)),
+        ],
+        trailing: [
+          ...entries.skip(4).map((entry) => _SourceCard(entry: entry)),
         ],
       ),
     );

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
@@ -7,6 +7,8 @@ import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/delete_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
@@ -178,7 +180,9 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(S.of(context).profileWeightHistoryTitle)),
+      appBar: AdaptiveAppBar(
+        title: Text(S.of(context).profileWeightHistoryTitle),
+      ),
       floatingActionButton: Semantics(
         identifier: 'weight-history-add',
         child: FloatingActionButton.extended(
@@ -190,42 +194,93 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _entries.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: Text(
-                  S.of(context).weightHistoryNoEntries,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
-              ),
+          ? FoldColumnsBuilder(
+              builder: (context, columns) => columns == null
+                  ? _buildEmpty()
+                  // iPhone Duo held like a book: on the side where the
+                  // readings and Add entry will be.
+                  : columns.row(
+                      context,
+                      leading: const SizedBox.shrink(),
+                      trailing: _buildEmpty(),
+                    ),
             )
-          : ListView.separated(
-              padding: const EdgeInsets.only(top: 8, bottom: 96),
-              itemCount: _entries.length + 1,
-              separatorBuilder: (context, index) {
-                // No divider between the chart card and the first list tile.
-                if (index == 0) return const SizedBox.shrink();
-                return const Divider(height: 1);
-              },
-              itemBuilder: (context, index) {
-                if (index == 0) {
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildRangeSelector(),
-                      WeightTrendChart(
-                        entries: _entries,
-                        bodyWeightUnit: _bodyWeightUnit,
-                        targetWeightKg: _targetWeightKg,
-                        windowDays: _calculateWindowDays(),
-                      ),
-                    ],
-                  );
-                }
-                return _buildEntryTile(_entries[index - 1]);
-              },
+          : FoldColumnsBuilder(
+              builder: (context, columns) => columns == null
+                  ? ListView.separated(
+                      padding: const EdgeInsets.only(top: 8, bottom: 96),
+                      itemCount: _entries.length + 1,
+                      separatorBuilder: (context, index) {
+                        // No divider between the chart card and the first
+                        // list tile.
+                        if (index == 0) return const SizedBox.shrink();
+                        return const Divider(height: 1);
+                      },
+                      itemBuilder: (context, index) {
+                        if (index == 0) return _buildChart();
+                        return _buildEntryTile(_entries[index - 1]);
+                      },
+                    )
+                  : _buildSplit(context, columns),
             ),
+    );
+  }
+
+  Widget _buildEmpty() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Text(
+          S.of(context).weightHistoryNoEntries,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildChart() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildRangeSelector(),
+        WeightTrendChart(
+          entries: _entries,
+          bodyWeightUnit: _bodyWeightUnit,
+          targetWeightKg: _targetWeightKg,
+          windowDays: _calculateWindowDays(),
+        ),
+      ],
+    );
+  }
+
+  /// iPhone Duo held like a book: the chart and its range on the leading
+  /// side of the fold, the readings on the trailing side, each scrolling on
+  /// its own.
+  Widget _buildSplit(BuildContext context, FoldColumns columns) {
+    final ltr = Directionality.of(context) == TextDirection.ltr;
+    return columns.row(
+      context,
+      leading: ListView(
+        primary: ltr,
+        // The chart's last date label is centred on its last day, so it
+        // overhangs the chart's end, which faces the fold here, by half its
+        // width.
+        padding: EdgeInsetsDirectional.only(
+          top: 8,
+          bottom: 96,
+          end: MediaQuery.textScalerOf(context).scale(24),
+        ),
+        children: [_buildChart()],
+      ),
+      trailing: ListView.separated(
+        primary: !ltr,
+        // Bottom room for the Add entry button, which floats over this side.
+        padding: const EdgeInsets.only(top: 8, bottom: 96),
+        itemCount: _entries.length,
+        separatorBuilder: (context, index) => const Divider(height: 1),
+        itemBuilder: (context, index) => _buildEntryTile(_entries[index]),
+      ),
     );
   }
 

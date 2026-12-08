@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/user_bmi_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/bmi_calc.dart';
@@ -41,7 +43,7 @@ class _BmiInfoScreenState extends State<BmiInfoScreen> {
   Widget build(BuildContext context) {
     final l10n = S.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.bmiInfoScreenTitle)),
+      appBar: AdaptiveAppBar(title: Text(l10n.bmiInfoScreenTitle)),
       body: FutureBuilder<UserEntity>(
         future: _user,
         builder: (context, snapshot) {
@@ -51,12 +53,15 @@ class _BmiInfoScreenState extends State<BmiInfoScreen> {
           }
           final bmi = BMICalc.getBMI(user);
           final status = BMICalc.getNutritionalStatus(bmi);
-          return ListView(
+          // On iPhone Duo held like a book the user's own numbers sit on one
+          // side of the fold, the WHO table and sources on the other;
+          // elsewhere this is one list.
+          return FoldSplit(
             padding: const EdgeInsets.symmetric(
               horizontal: Dimens.spacing16,
               vertical: Dimens.spacing16,
             ),
-            children: [
+            leading: [
               Text(
                 l10n.bmiInfo,
                 style: Theme.of(context).textTheme.bodyMedium,
@@ -97,6 +102,8 @@ class _BmiInfoScreenState extends State<BmiInfoScreen> {
                 ],
               ),
               const SizedBox(height: Dimens.spacing12),
+            ],
+            trailing: [
               _SectionCard(
                 title: l10n.bmiInfoClassificationSection,
                 children: [

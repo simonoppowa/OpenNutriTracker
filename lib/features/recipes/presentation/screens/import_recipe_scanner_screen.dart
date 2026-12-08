@@ -3,8 +3,11 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
+import 'package:opennutritracker/features/scanner/presentation/widgets/scanner_fold_error.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/presentation/scanner_orientation_mixin.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/recipes/domain/entity/shared_recipe_payload.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
@@ -82,20 +85,27 @@ class _ImportRecipeScannerScreenState extends State<ImportRecipeScannerScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
+      appBar: AdaptiveAppBar(
         title: Text(S.of(context).importRecipeLabel),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.keyboard_outlined),
-            tooltip: S.of(context).pasteCodeLabel,
-            onPressed: _showPasteCodeDialog,
+          StripAction(
+            child: IconButton(
+              icon: const Icon(Icons.keyboard_outlined),
+              tooltip: S.of(context).pasteCodeLabel,
+              onPressed: _showPasteCodeDialog,
+            ),
           ),
-          buildPortraitLockAction(context),
+          StripAction(child: buildPortraitLockAction(context)),
         ],
       ),
-      body: MobileScanner(
-        controller: _cameraController,
-        onDetect: _onDetect,
+      // The preview spans the content area on every pose, the fold
+      // included (HIG, iPhone Duo); only an error message moves off it.
+      body: FoldColumnsBuilder(
+        builder: (context, columns) => MobileScanner(
+          controller: _cameraController,
+          onDetect: _onDetect,
+          errorBuilder: scannerFoldErrorBuilder(columns),
+        ),
       ),
     );
   }

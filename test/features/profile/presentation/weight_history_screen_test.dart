@@ -14,9 +14,11 @@ import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/delete_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
+import 'package:opennutritracker/core/presentation/adaptive/device_layout.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/profile/presentation/weight_history_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import '../../../helpers/book_pose_harness.dart';
 import '../../../helpers/fake_reload_blocs.dart';
 import '../../../helpers/test_l10n.dart';
 
@@ -332,5 +334,72 @@ void main() {
     expect(deleteUsecase.deleted, hasLength(1));
     expect(deleteUsecase.deleted.single.weightKg, 80.0);
     expect(deleteUsecase.deleted.single.filedDay, DateTime(2026, 3, 10));
+  });
+
+  group('iPhone Duo', () {
+    testWidgets('book pose: the chart beside the readings, Back in the strip, '
+        'and the phone list again once the fold goes', (tester) async {
+      final today = DateTime.now();
+      DateTime day(int daysAgo) {
+        final d = today.subtract(Duration(days: daysAgo));
+        return DateTime(d.year, d.month, d.day);
+      }
+
+      final entries = [
+        WeightLogEntity(date: day(0), weightKg: 71.0),
+        WeightLogEntity(date: day(7), weightKg: 71.5),
+        WeightLogEntity(date: day(14), weightKg: 72.0),
+      ];
+      final layout = await pumpInBookPose(tester, _buildScreen(entries));
+
+      final screen = find.byType(WeightHistoryScreen);
+      expect(tester.getSize(screen), const Size(867, 669));
+      expect(inBookStrip(tester, find.byType(BackButton)), isTrue);
+      // The chart and its range on the leading side, each reading on the
+      // trailing side, and nothing on the fold.
+      expect(find.byType(ListView), findsNWidgets(2));
+      final rangeSelector = find.byWidgetPredicate((w) => w is SegmentedButton);
+      expect(tester.getRect(rangeSelector).right, lessThan(bookFold.left));
+      expect(
+        tester.getRect(find.byType(LineChart)).right,
+        lessThan(bookFold.left),
+      );
+      expect(find.byType(ListTile), findsNWidgets(3));
+      for (final tile in find.byType(ListTile).evaluate()) {
+        expect(
+          tester.getRect(find.byWidget(tile.widget)).left,
+          greaterThanOrEqualTo(bookFold.right),
+        );
+      }
+      expectClearOfFold(tester, screen);
+
+      // Opened flat in portrait: one list, Back in the app bar again, and
+      // the picked range kept.
+      await tester.tap(find.text('60d'));
+      await tester.pumpAndSettle();
+      layout.value = DeviceLayout.compact;
+      await tester.pumpAndSettle();
+      expect(find.byType(ListView), findsOneWidget);
+      expect(
+        tester
+            .getRect(find.byType(AppBar))
+            .contains(tester.getCenter(find.byType(BackButton))),
+        isTrue,
+      );
+      final range = tester.widget<SegmentedButton<Object?>>(rangeSelector);
+      expect(range.selected.single.toString(), endsWith('days60'));
+    });
+
+    testWidgets('book pose: with no readings, the hint keeps off the fold', (
+      tester,
+    ) async {
+      await pumpInBookPose(tester, _buildScreen(const []));
+
+      expect(
+        tester.getRect(find.text(l10nEn.weightHistoryNoEntries)).left,
+        greaterThanOrEqualTo(bookFold.right),
+      );
+      expectClearOfFold(tester, find.byType(WeightHistoryScreen));
+    });
   });
 }

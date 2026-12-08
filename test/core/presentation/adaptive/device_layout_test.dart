@@ -72,7 +72,7 @@ void main() {
       return features;
     }
 
-    testWidgets('reports a fold to Flutter only while it is active', (
+    testWidgets('reports a fold that runs top to bottom, flat or folded', (
       tester,
     ) async {
       const bounds = Rect.fromLTWH(455.5, 0, 40, 669);
@@ -88,7 +88,7 @@ void main() {
       expect(folded.single.bounds, bounds);
       expect(folded.single.state, DisplayFeatureState.postureHalfOpened);
 
-      // Flat open: dialogs may sit across the crease, as UIKit's do.
+      // Flat open: dialogs still keep to one side, as the content does.
       final flat = await featuresUnder(
         tester,
         const DeviceLayout(
@@ -96,7 +96,20 @@ void main() {
           folds: [DeviceFold(bounds: bounds, active: false)],
         ),
       );
-      expect(flat, isEmpty);
+      expect(flat.single.bounds, bounds);
+      expect(flat.single.state, DisplayFeatureState.postureFlat);
+
+      // Open in portrait: the fold runs side to side; nothing splits.
+      final portrait = await featuresUnder(
+        tester,
+        const DeviceLayout(
+          verticalBarSide: VerticalBarSide.none,
+          folds: [
+            DeviceFold(bounds: Rect.fromLTWH(0, 455.5, 669, 40), active: true),
+          ],
+        ),
+      );
+      expect(portrait, isEmpty);
     });
   });
 

@@ -200,25 +200,30 @@ class DeviceLayoutScope extends StatelessWidget {
     return ValueListenableBuilder<DeviceLayout>(
       valueListenable: layout,
       builder: (context, value, child) {
-        final fold = value.activeFold;
-        Widget result = DeviceLayoutData(layout: value, child: child!);
-        if (fold != null && fold.isVertical) {
-          final mediaQuery = MediaQuery.of(context);
-          result = MediaQuery(
-            data: mediaQuery.copyWith(
-              displayFeatures: [
-                ...mediaQuery.displayFeatures,
-                DisplayFeature(
-                  bounds: fold.bounds,
-                  type: DisplayFeatureType.fold,
-                  state: DisplayFeatureState.postureHalfOpened,
+        // The fold the layout splits around, flat or folded, so dialogs,
+        // sheets and menus open on one side of it like the content, and
+        // don't jump across as the device folds.
+        final fold = value.anyFold;
+        final mediaQuery = MediaQuery.of(context);
+        // Always a MediaQuery, so the app below isn't remounted when the
+        // fold starts or stops being reported.
+        return MediaQuery(
+          data: fold == null || !fold.isVertical
+              ? mediaQuery
+              : mediaQuery.copyWith(
+                  displayFeatures: [
+                    ...mediaQuery.displayFeatures,
+                    DisplayFeature(
+                      bounds: fold.bounds,
+                      type: DisplayFeatureType.fold,
+                      state: fold.active
+                          ? DisplayFeatureState.postureHalfOpened
+                          : DisplayFeatureState.postureFlat,
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            child: result,
-          );
-        }
-        return result;
+          child: DeviceLayoutData(layout: value, child: child!),
+        );
       },
       child: child,
     );

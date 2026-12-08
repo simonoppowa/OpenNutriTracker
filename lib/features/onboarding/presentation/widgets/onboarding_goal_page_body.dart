@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/goal_suggestion_entity.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_goal_selection_entity.dart';
+import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_fold_row.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class OnboardingGoalPageBody extends StatefulWidget {
@@ -15,6 +17,10 @@ class OnboardingGoalPageBody extends StatefulWidget {
   final double? weightKg;
   final double? targetWeightKg;
 
+  /// Set in iPhone Duo's book pose: the question on the leading side of the
+  /// fold, the goals to choose from and the suggestion on the trailing side.
+  final FoldColumns? foldColumns;
+
   const OnboardingGoalPageBody({
     super.key,
     required this.setButtonContent,
@@ -22,6 +28,7 @@ class OnboardingGoalPageBody extends StatefulWidget {
     this.heightCm,
     this.weightKg,
     this.targetWeightKg,
+    this.foldColumns,
   });
 
   @override
@@ -61,31 +68,42 @@ class _OnboardingGoalPageBodyState extends State<OnboardingGoalPageBody> {
   @override
   Widget build(BuildContext context) {
     final suggestion = _suggestion;
+    final leading = <Widget>[
+      Text(
+        S.of(context).goalLabel,
+        style: Theme.of(context).textTheme.headlineSmall,
+      ),
+      Text(
+        S.of(context).onboardingGoalQuestionSubtitle,
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      const SizedBox(height: Dimens.spacing16),
+    ];
+    final trailing = <Widget>[
+      for (final goal in UserGoalSelectionEntity.values) ...[
+        _buildGoalRow(goal, suggestion),
+        const SizedBox(height: Dimens.spacing8),
+      ],
+      if (suggestion != null) ...[
+        const SizedBox(height: Dimens.spacing8),
+        _buildSuggestionCard(suggestion),
+      ],
+    ];
+    final columns = widget.foldColumns;
+    if (columns != null) {
+      return OnboardingFoldRow(
+        columns: columns,
+        leading: leading,
+        trailing: trailing,
+      );
+    }
     return SingleChildScrollView(
       child: SizedBox(
         width: double.infinity,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              S.of(context).goalLabel,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            Text(
-              S.of(context).onboardingGoalQuestionSubtitle,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: Dimens.spacing16),
-            for (final goal in UserGoalSelectionEntity.values) ...[
-              _buildGoalRow(goal, suggestion),
-              const SizedBox(height: Dimens.spacing8),
-            ],
-            if (suggestion != null) ...[
-              const SizedBox(height: Dimens.spacing8),
-              _buildSuggestionCard(suggestion),
-            ],
-          ],
+          children: [...leading, ...trailing],
         ),
       ),
     );

@@ -36,6 +36,9 @@ class _FoldSplitState extends State<FoldSplit> {
   // opens or turns and it moves between one list and two.
   final _keys = <GlobalKey>[];
 
+  // The one list, and the leading list once split, share a scroll position.
+  final _listKey = GlobalKey();
+
   List<Widget> _keyed(List<Widget> children, int first) {
     while (_keys.length < first + children.length) {
       _keys.add(GlobalKey());
@@ -50,47 +53,54 @@ class _FoldSplitState extends State<FoldSplit> {
   Widget build(BuildContext context) {
     final leading = _keyed(widget.leading, 0);
     final trailing = _keyed(widget.trailing, widget.leading.length);
-    final fold = DeviceLayoutScope.of(context).anyFold;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = fold == null
-            ? null
-            : FoldColumns.resolve(fold, constraints.maxWidth);
+    return FoldColumnsBuilder(
+      builder: (context, columns) {
         if (columns == null) {
           return ListView(
+            key: _listKey,
             padding: widget.padding,
             children: [...leading, ...trailing],
           );
         }
-        final mediaQuery = MediaQuery.of(context);
-        Widget column(double width, List<Widget> children, bool primary) {
-          return SizedBox(
-            width: width,
-            child: MediaQuery(
-              // Children that size themselves off the screen width get
-              // their column's instead.
-              data: mediaQuery.copyWith(
-                size: Size(width, mediaQuery.size.height),
-              ),
-              child: ListView(
-                primary: primary,
-                padding: widget.padding,
-                children: children,
-              ),
-            ),
-          );
-        }
-
-        final isRtl = Directionality.of(context) == TextDirection.rtl;
-        return Row(
-          textDirection: TextDirection.ltr,
-          children: [
-            column(columns.left, isRtl ? trailing : leading, !isRtl),
-            SizedBox(width: columns.gap),
-            column(columns.right, isRtl ? leading : trailing, isRtl),
-          ],
+        return columns.row(
+          context,
+          leading: ListView(
+            key: _listKey,
+            primary: Directionality.of(context) == TextDirection.ltr,
+            padding: widget.padding,
+            children: leading,
+          ),
+          trailing: ListView(
+            primary: Directionality.of(context) == TextDirection.rtl,
+            padding: widget.padding,
+            children: trailing,
+          ),
         );
       },
+    );
+  }
+}
+
+/// Builds with the fold's two [FoldColumns] when this box is split by a fold
+/// running top to bottom (iPhone Duo open like a book), or with null.
+///
+/// For content that doesn't scroll as a list, e.g. a tab bar or a search
+/// field above results: lay it out with [FoldColumns.row] so nothing sits
+/// on the fold. The box must span the full width of the coordinate space its
+/// [DeviceLayoutScope] describes, e.g. a page body or app bar.
+class FoldColumnsBuilder extends StatelessWidget {
+  final Widget Function(BuildContext context, FoldColumns? columns) builder;
+
+  const FoldColumnsBuilder({super.key, required this.builder});
+
+  @override
+  Widget build(BuildContext context) {
+    final fold = DeviceLayoutScope.of(context).anyFold;
+    return LayoutBuilder(
+      builder: (context, constraints) => builder(
+        context,
+        fold == null ? null : FoldColumns.resolve(fold, constraints.maxWidth),
+      ),
     );
   }
 }
@@ -106,6 +116,35 @@ class FoldColumns {
 
   const FoldColumns(this.left, this.gap, this.right);
 
+  /// [leading] and [trailing] either side of the fold, each in a
+  /// [MediaQuery] the width of its column (for children that size themselves
+  /// off the screen width). Right-to-left text swaps the columns.
+  Widget row(
+    BuildContext context, {
+    required Widget leading,
+    required Widget trailing,
+    CrossAxisAlignment crossAxisAlignment = CrossAxisAlignment.stretch,
+  }) {
+    final mediaQuery = MediaQuery.of(context);
+    Widget column(double width, Widget child) => SizedBox(
+      width: width,
+      child: MediaQuery(
+        data: mediaQuery.copyWith(size: Size(width, mediaQuery.size.height)),
+        child: child,
+      ),
+    );
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    return Row(
+      textDirection: TextDirection.ltr,
+      crossAxisAlignment: crossAxisAlignment,
+      children: [
+        column(left, isRtl ? trailing : leading),
+        SizedBox(width: gap),
+        column(right, isRtl ? leading : trailing),
+      ],
+    );
+  }
+
   static FoldColumns? resolve(DeviceFold fold, double width) {
     final bounds = fold.bounds;
     if (!fold.isVertical || !width.isFinite) return null;
@@ -115,6 +154,34 @@ class FoldColumns {
       return null;
     }
     return FoldColumns(left, bounds.width, right);
+  }
+
+  /// [row] for slivers, e.g. a detail page's body under its app bar in a
+  /// [CustomScrollView].
+  Widget sliverRow(
+    BuildContext context, {
+    required Widget leading,
+    required Widget trailing,
+  }) {
+    // SliverCrossAxisGroup lays its slivers out left to right whatever the
+    // text direction.
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    return SliverCrossAxisGroup(
+      slivers: [
+        SliverConstrainedCrossAxis(
+          maxExtent: left,
+          sliver: isRtl ? trailing : leading,
+        ),
+        SliverConstrainedCrossAxis(
+          maxExtent: gap,
+          sliver: const SliverToBoxAdapter(),
+        ),
+        SliverConstrainedCrossAxis(
+          maxExtent: right,
+          sliver: isRtl ? leading : trailing,
+        ),
+      ],
+    );
   }
 
   @override

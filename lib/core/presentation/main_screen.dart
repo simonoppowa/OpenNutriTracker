@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
-import 'package:opennutritracker/core/presentation/adaptive/device_layout.dart';
 import 'package:opennutritracker/core/presentation/adaptive/vertical_bar.dart';
 import 'package:opennutritracker/core/presentation/widgets/add_item_bottom_sheet.dart';
 import 'package:opennutritracker/core/presentation/widgets/demo_mode_banner.dart';
-import 'package:opennutritracker/core/presentation/widgets/vertical_nav_bar.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/utils/health_rationale_service.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -123,9 +121,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
-    final layout = DeviceLayoutScope.of(context);
-    final mediaQuery = MediaQuery.of(context);
-    final bar = VerticalBarGeometry.resolve(layout, mediaQuery);
+    final bar = VerticalBarScope.geometryOf(context);
     final fab = Semantics(
       identifier: 'fab-add-item',
       child: FloatingActionButton(
@@ -181,41 +177,71 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     );
     // iPhone Duo: the tab bar and Add move into the strip iOS reserves on
     // the side, below (or above) the status bar and camera, as UIKit's own
-    // tab bars do there.
-    return VerticalBarShell(
+    // tab bars do there. Symbols only, as the HIG asks of vertical bars; the
+    // tooltip is the label VoiceOver reads.
+    final colorScheme = Theme.of(context).colorScheme;
+    return VerticalToolbar(
       stripColor: palette.surface,
-      stripBuilder: (context, bar) => VerticalNavBar(
-        geometry: bar,
-        destinations: _destinations,
-        selectedIndex: _selectedPageIndex,
-        onSelect: _setPage,
-        addLabel: S.of(context).addLabel,
-        onAdd: () => _onFabPressed(context),
-      ),
+      top: [
+        Semantics(
+          identifier: 'fab-add-item',
+          child: IconButton.filled(
+            onPressed: () => _onFabPressed(context),
+            tooltip: S.of(context).addLabel,
+            iconSize: 28,
+            icon: const Icon(Icons.add),
+          ),
+        ),
+      ],
+      bottom: [
+        for (final (index, d) in _destinations.indexed)
+          Semantics(
+            identifier: d.id,
+            child: IconButton(
+              isSelected: index == _selectedPageIndex,
+              onPressed: () => _setPage(index),
+              tooltip: d.label,
+              icon: Icon(d.icon),
+              selectedIcon: Icon(d.selectedIcon),
+              style: ButtonStyle(
+                backgroundColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.selected)
+                      ? colorScheme.primaryContainer
+                      : null,
+                ),
+                foregroundColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.selected)
+                      ? colorScheme.onPrimaryContainer
+                      : colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+      ],
       child: scaffold,
     );
   }
 
-  List<NavDestination> get _destinations => [
-    NavDestination(
+  List<_Destination> get _destinations => [
+    _Destination(
       id: 'nav-home',
       icon: Icons.home_outlined,
       selectedIcon: Icons.home_rounded,
       label: S.of(context).homeLabel,
     ),
-    NavDestination(
+    _Destination(
       id: 'nav-diary',
       icon: Icons.book_outlined,
       selectedIcon: Icons.book_rounded,
       label: S.of(context).diaryLabel,
     ),
-    NavDestination(
+    _Destination(
       id: 'nav-trends',
       icon: Icons.insights_outlined,
       selectedIcon: Icons.insights_rounded,
       label: S.of(context).trendsLabel,
     ),
-    NavDestination(
+    _Destination(
       id: 'nav-you',
       icon: Icons.account_circle_outlined,
       selectedIcon: Icons.account_circle_rounded,
@@ -223,7 +249,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     ),
   ];
 
-  Widget _buildNavItem(NavDestination d, int index, AppPalette palette) =>
+  Widget _buildNavItem(_Destination d, int index, AppPalette palette) =>
       _NavItem(
         id: d.id,
         icon: d.icon,
@@ -262,6 +288,22 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       },
     );
   }
+}
+
+/// One tab of the main screen's navigation.
+class _Destination {
+  /// The `Semantics` identifier, e.g. `nav-home`.
+  final String id;
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+
+  const _Destination({
+    required this.id,
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+  });
 }
 
 class _NavItem extends StatelessWidget {

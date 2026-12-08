@@ -38,6 +38,7 @@ New interactive widgets take `Semantics(identifier: 'kebab-case')`, locale-indep
 - `lib/generated/` and `env.g.dart` are gitignored — their absence from a diff is correct, never ask for them. Every other `*.g.dart` is committed: a changed `@HiveType` / `@HiveField` / `@JsonSerializable` without its regenerated file is a real finding.
 - `locator<T>()` on a `registerFactory` type returns a **fresh** instance in its initial state, not the screen's — reading `.state` off one is a bug `flutter analyze` cannot see.
 - The same constructor call with the same arguments at three or more sites: point at it once.
+- A screen's app bar is `AdaptiveAppBar`, not `AppBar`; its icon actions are wrapped in `StripAction`, and bodies use `FoldSplit`/`FoldColumnsBuilder` (iPhone Duo, `docs/iphone-duo.md`).
 - Reformatted lines the change did not need: mention once, ask for those hunks back. The cause is pinned-SDK format drift plus the `just format` that `CONTRIBUTING.md` tells contributors to run — never blame the contributor, never suggest a repo-wide reformat.
 - If you can read the linked issue, name any state it asked for that no test covers. If you cannot, do not characterise what it asked for.
 

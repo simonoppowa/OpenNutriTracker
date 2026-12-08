@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -64,7 +66,7 @@ class _FastingScreenState extends State<FastingScreen> {
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return Scaffold(
       backgroundColor: palette.canvas,
-      appBar: AppBar(
+      appBar: AdaptiveAppBar(
         backgroundColor: palette.canvas,
         title: Text(l10n.fastingTitle),
       ),
@@ -113,74 +115,93 @@ class _FastingScreenState extends State<FastingScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final textTheme = Theme.of(context).textTheme;
-    return Padding(
+    final subtitle = Text(
+      l10n.fastingSubtitle,
+      style: textTheme.bodyMedium?.copyWith(color: palette.textMuted),
+    );
+    final presets = AppCard(
       padding: const EdgeInsets.all(Dimens.spacing20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Wrap(
+        spacing: Dimens.spacing8,
+        runSpacing: Dimens.spacing8,
         children: [
-          Text(
-            l10n.fastingSubtitle,
-            style: textTheme.bodyMedium?.copyWith(color: palette.textMuted),
-          ),
-          const SizedBox(height: Dimens.spacing24),
-          AppCard(
-            padding: const EdgeInsets.all(Dimens.spacing20),
-            child: Wrap(
-              spacing: Dimens.spacing8,
-              runSpacing: Dimens.spacing8,
-              children: [
-                for (final h in _presetHours)
-                  Semantics(
-                    identifier: 'fasting-preset-${h}h',
-                    child: ChoiceChip(
-                      label: Text('${h}h'),
-                      selected: _selectedHours == h && _customHours == null,
-                      onSelected: (_) {
-                        setState(() {
-                          _selectedHours = h;
-                          _customHours = null;
-                        });
-                      },
-                    ),
-                  ),
-                Semantics(
-                  identifier: 'fasting-preset-custom',
-                  child: ChoiceChip(
-                    label: Text(
-                      _customHours == null
-                          ? l10n.fastingPresetCustom
-                          : '${_customHours}h',
-                    ),
-                    selected: _customHours != null,
-                    onSelected: (_) => _pickCustomHours(context),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: Dimens.spacing32),
-          Center(
-            child: Semantics(
-              identifier: 'fasting-start',
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  shape: Dimens.shapeM,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: Dimens.spacing32,
-                    vertical: Dimens.spacing16,
-                  ),
-                ),
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: Text(l10n.fastingStart),
-                onPressed: () {
-                  final hours = _customHours ?? _selectedHours;
-                  _bloc.add(FastingStartRequested(hours * 60));
+          for (final h in _presetHours)
+            Semantics(
+              identifier: 'fasting-preset-${h}h',
+              child: ChoiceChip(
+                label: Text('${h}h'),
+                selected: _selectedHours == h && _customHours == null,
+                onSelected: (_) {
+                  setState(() {
+                    _selectedHours = h;
+                    _customHours = null;
+                  });
                 },
               ),
+            ),
+          Semantics(
+            identifier: 'fasting-preset-custom',
+            child: ChoiceChip(
+              label: Text(
+                _customHours == null
+                    ? l10n.fastingPresetCustom
+                    : '${_customHours}h',
+              ),
+              selected: _customHours != null,
+              onSelected: (_) => _pickCustomHours(context),
             ),
           ),
         ],
       ),
+    );
+    final start = Center(
+      child: Semantics(
+        identifier: 'fasting-start',
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(
+            shape: Dimens.shapeM,
+            padding: const EdgeInsets.symmetric(
+              horizontal: Dimens.spacing32,
+              vertical: Dimens.spacing16,
+            ),
+          ),
+          icon: const Icon(Icons.play_arrow_rounded),
+          label: Text(l10n.fastingStart),
+          onPressed: () {
+            final hours = _customHours ?? _selectedHours;
+            _bloc.add(FastingStartRequested(hours * 60));
+          },
+        ),
+      ),
+    );
+    Widget page(List<Widget> children) => Padding(
+      padding: const EdgeInsets.all(Dimens.spacing20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      ),
+    );
+    return FoldColumnsBuilder(
+      builder: (context, columns) => columns == null
+          ? page([
+              subtitle,
+              const SizedBox(height: Dimens.spacing24),
+              presets,
+              const SizedBox(height: Dimens.spacing32),
+              start,
+            ])
+          // iPhone Duo held like a book: what fasting here means on the
+          // leading side of the fold, the windows and Start together on the
+          // trailing side.
+          : columns.row(
+              context,
+              leading: page([subtitle]),
+              trailing: page([
+                presets,
+                const SizedBox(height: Dimens.spacing32),
+                start,
+              ]),
+            ),
     );
   }
 
@@ -238,99 +259,112 @@ class _FastingScreenState extends State<FastingScreen> {
     final progress = state.target.inSeconds == 0
         ? 0.0
         : (state.elapsed.inSeconds / state.target.inSeconds).clamp(0.0, 1.0);
-    return Padding(
-      padding: const EdgeInsets.all(Dimens.spacing24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: Dimens.spacing24),
-          Center(
-            child: SizedBox(
-              width: 220,
-              height: 220,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  SizedBox.expand(
-                    child: CircularProgressIndicator(
-                      value: progress,
-                      strokeWidth: 12,
-                      strokeCap: StrokeCap.round,
-                      color: accent,
-                      backgroundColor: palette.surfaceMuted,
-                    ),
-                  ),
-                  // The ring is a fixed 220px, but the time text scales with
-                  // the user's font setting. Scale the centre content down to
-                  // fit so a large font never overflows the ring.
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: Dimens.spacing24,
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            elapsed,
-                            style: textTheme.headlineMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: palette.textStrong,
-                            ),
-                          ),
-                          const SizedBox(height: Dimens.spacing4),
-                          Text(
-                            l10n.fastingElapsedLabel,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: palette.textMuted,
-                            ),
-                          ),
-                        ],
+    final ring = Center(
+      child: SizedBox(
+        width: 220,
+        height: 220,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            SizedBox.expand(
+              child: CircularProgressIndicator(
+                value: progress,
+                strokeWidth: 12,
+                strokeCap: StrokeCap.round,
+                color: accent,
+                backgroundColor: palette.surfaceMuted,
+              ),
+            ),
+            // The ring is a fixed 220px, but the time text scales with
+            // the user's font setting. Scale the centre content down to
+            // fit so a large font never overflows the ring.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Dimens.spacing24),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      elapsed,
+                      style: textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: palette.textStrong,
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: Dimens.spacing4),
+                    Text(
+                      l10n.fastingElapsedLabel,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: palette.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+    final summary = AppCard(
+      padding: const EdgeInsets.all(Dimens.spacing20),
+      child: Column(
+        children: [
+          Text(
+            l10n.fastingRemainingValue(remaining),
+            style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: Dimens.spacing24),
-          AppCard(
-            padding: const EdgeInsets.all(Dimens.spacing20),
-            child: Column(
-              children: [
-                Text(
-                  l10n.fastingRemainingValue(remaining),
-                  style: textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: Dimens.spacing4),
-                Text(
-                  l10n.fastingTargetValue(_formatDuration(state.target)),
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: palette.textMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: Dimens.spacing32),
-          Semantics(
-            identifier: 'fasting-cancel',
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                shape: Dimens.shapeM,
-                side: BorderSide(color: palette.border, width: Dimens.hairline),
-                padding: const EdgeInsets.symmetric(vertical: Dimens.spacing16),
-              ),
-              icon: const Icon(Icons.stop_circle_outlined),
-              label: Text(l10n.fastingCancel),
-              onPressed: () => _confirmCancel(context, l10n),
-            ),
+          const SizedBox(height: Dimens.spacing4),
+          Text(
+            l10n.fastingTargetValue(_formatDuration(state.target)),
+            style: textTheme.bodyMedium?.copyWith(color: palette.textMuted),
           ),
         ],
       ),
+    );
+    final cancel = Semantics(
+      identifier: 'fasting-cancel',
+      child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          shape: Dimens.shapeM,
+          side: BorderSide(color: palette.border, width: Dimens.hairline),
+          padding: const EdgeInsets.symmetric(vertical: Dimens.spacing16),
+        ),
+        icon: const Icon(Icons.stop_circle_outlined),
+        label: Text(l10n.fastingCancel),
+        onPressed: () => _confirmCancel(context, l10n),
+      ),
+    );
+    Widget page(List<Widget> children) => Padding(
+      padding: const EdgeInsets.all(Dimens.spacing24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+    return FoldColumnsBuilder(
+      builder: (context, columns) => columns == null
+          ? page([
+              const SizedBox(height: Dimens.spacing24),
+              ring,
+              const SizedBox(height: Dimens.spacing24),
+              summary,
+              const SizedBox(height: Dimens.spacing32),
+              cancel,
+            ])
+          // iPhone Duo held like a book: the timer on the leading side of the
+          // fold, what is left and Cancel on the trailing side.
+          : columns.row(
+              context,
+              leading: page([const SizedBox(height: Dimens.spacing24), ring]),
+              trailing: page([
+                const SizedBox(height: Dimens.spacing24),
+                summary,
+                const SizedBox(height: Dimens.spacing32),
+                cancel,
+              ]),
+            ),
     );
   }
 
@@ -339,46 +373,64 @@ class _FastingScreenState extends State<FastingScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final accent = Theme.of(context).colorScheme.primary;
-    return Padding(
+    final badge = Container(
+      padding: const EdgeInsets.all(Dimens.spacing24),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.14),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(Icons.check_rounded, size: 64, color: accent),
+    );
+    final title = Text(
+      l10n.fastingComplete,
+      style: textTheme.headlineSmall?.copyWith(
+        fontWeight: FontWeight.w800,
+        color: palette.textStrong,
+      ),
+      textAlign: TextAlign.center,
+    );
+    final close = Semantics(
+      identifier: 'fasting-complete-close',
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          shape: Dimens.shapeM,
+          padding: const EdgeInsets.symmetric(
+            horizontal: Dimens.spacing32,
+            vertical: Dimens.spacing16,
+          ),
+        ),
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(l10n.dialogCloseLabel),
+      ),
+    );
+    Widget page(List<Widget> children) => Padding(
       padding: const EdgeInsets.all(Dimens.spacing24),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(Dimens.spacing24),
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.14),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(Icons.check_rounded, size: 64, color: accent),
-          ),
-          const SizedBox(height: Dimens.spacing24),
-          Text(
-            l10n.fastingComplete,
-            style: textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: palette.textStrong,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: Dimens.spacing32),
-          Semantics(
-            identifier: 'fasting-complete-close',
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                shape: Dimens.shapeM,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Dimens.spacing32,
-                  vertical: Dimens.spacing16,
-                ),
-              ),
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(l10n.dialogCloseLabel),
-            ),
-          ),
-        ],
+        children: children,
       ),
+    );
+    return FoldColumnsBuilder(
+      builder: (context, columns) => columns == null
+          ? page([
+              badge,
+              const SizedBox(height: Dimens.spacing24),
+              title,
+              const SizedBox(height: Dimens.spacing32),
+              close,
+            ])
+          // iPhone Duo held like a book: the check mark on the leading side
+          // of the fold, the message and Close on the trailing side.
+          : columns.row(
+              context,
+              leading: page([badge]),
+              trailing: page([
+                title,
+                const SizedBox(height: Dimens.spacing32),
+                close,
+              ]),
+            ),
     );
   }
 

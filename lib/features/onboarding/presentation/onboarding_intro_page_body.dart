@@ -1,11 +1,13 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_banner_version.dart';
 import 'package:opennutritracker/core/utils/app_const.dart';
 import 'package:opennutritracker/core/utils/demo/demo_seeder.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
+import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_fold_row.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
@@ -16,11 +18,16 @@ class OnboardingIntroPageBody extends StatefulWidget {
     required this.setPageContent,
     this.initialAcceptedPolicy = false,
     this.initialAcceptedDataCollection = false,
+    this.foldColumns,
   });
 
   final Function(bool active, bool acceptedDataCollection) setPageContent;
   final bool initialAcceptedPolicy;
   final bool initialAcceptedDataCollection;
+
+  /// Set in iPhone Duo's book pose: the app and what it does on the leading
+  /// side of the fold, the consents and the demo on the trailing side.
+  final FoldColumns? foldColumns;
 
   @override
   State<OnboardingIntroPageBody> createState() =>
@@ -38,128 +45,137 @@ class _OnboardingIntroPageBodyState extends State<OnboardingIntroPageBody> {
       future: AppConst.getVersionNumber(),
       builder: (BuildContext context, AsyncSnapshot<dynamic> snapshot) {
         if (snapshot.hasData) {
+          final leading = [
+            AppBannerVersion(versionNumber: snapshot.requireData),
+            const SizedBox(height: 32.0),
+            Text(
+              S.of(context).appDescription,
+              style: Theme.of(context).textTheme.bodyLarge,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 32.0),
+            Text(
+              S.of(context).onboardingIntroDescription,
+              style: Theme.of(context).textTheme.bodyLarge,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16.0),
+          ];
+          final trailing = [
+            // Policy first: both Start (footer) and Try Demo require it.
+            ListTile(
+              onTap: () => _togglePolicy(),
+              title: Text.rich(
+                textAlign: TextAlign.center,
+                TextSpan(
+                  text: S.of(context).readLabel,
+                  style: Theme.of(context).textTheme.bodySmall,
+                  children: [
+                    TextSpan(
+                      text: ' ${S.of(context).privacyPolicyLabel}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.primary,
+                        decoration: TextDecoration.underline,
+                      ),
+                      recognizer: TapGestureRecognizer()
+                        ..onTap = () {
+                          _launchUrl();
+                        },
+                    ),
+                  ],
+                ),
+              ),
+              leading: Semantics(
+                identifier: 'onboarding-checkbox-privacy',
+                child: Checkbox(
+                  value: _acceptedPolicy,
+                  onChanged: (value) {
+                    if (value != null) {
+                      _togglePolicy();
+                    }
+                  },
+                ),
+              ),
+            ),
+            ListTile(
+              onTap: () => _toggleDataCollection(),
+              title: Text(
+                S.of(context).dataCollectionLabel,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              leading: Semantics(
+                identifier: 'onboarding-checkbox-data',
+                child: Checkbox(
+                  value: _acceptedDataCollection,
+                  onChanged: (value) => _toggleDataCollection(),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16.0),
+            Semantics(
+              identifier: 'onboarding-try-demo',
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  // Stays tappable without the policy so the tap can
+                  // explain itself; only the in-flight seed truly
+                  // disables it.
+                  onPressed: _seedingDemo
+                      ? null
+                      : (_acceptedPolicy ? _tryDemo : _policyRequired),
+                  style: _acceptedPolicy
+                      ? null
+                      : OutlinedButton.styleFrom(
+                          foregroundColor: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.38),
+                        ),
+                  icon: _seedingDemo
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.visibility_outlined),
+                  label: Text(S.of(context).onboardingTryDemoLabel),
+                ),
+              ),
+            ),
+            const SizedBox(height: 4.0),
+            Text(
+              S.of(context).onboardingTryDemoSubtitle,
+              style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 4.0),
+            Text(
+              S.of(context).onboardingTryDemoDisclaimer,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8.0),
+            TextButton.icon(
+              onPressed: () => _openSources(context),
+              icon: const Icon(Icons.menu_book_outlined),
+              label: Text(S.of(context).onboardingIntroSourcesLinkLabel),
+            ),
+          ];
+          final columns = widget.foldColumns;
+          if (columns != null) {
+            return OnboardingFoldRow(
+              columns: columns,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              leading: leading,
+              trailing: trailing,
+            );
+          }
           // Scroll so the demo CTA + checkboxes still fit on shorter
           // viewports (e.g. the 800×600 surface used by widget tests).
           return SingleChildScrollView(
-            child: Column(
-              children: [
-                AppBannerVersion(versionNumber: snapshot.requireData),
-                const SizedBox(height: 32.0),
-                Text(
-                  S.of(context).appDescription,
-                  style: Theme.of(context).textTheme.bodyLarge,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 32.0),
-                Text(
-                  S.of(context).onboardingIntroDescription,
-                  style: Theme.of(context).textTheme.bodyLarge,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16.0),
-                // Policy first: both Start (footer) and Try Demo require it.
-                ListTile(
-                  onTap: () => _togglePolicy(),
-                  title: Text.rich(
-                    textAlign: TextAlign.center,
-                    TextSpan(
-                      text: S.of(context).readLabel,
-                      style: Theme.of(context).textTheme.bodySmall,
-                      children: [
-                        TextSpan(
-                          text: ' ${S.of(context).privacyPolicyLabel}',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(context).colorScheme.primary,
-                                decoration: TextDecoration.underline,
-                              ),
-                          recognizer: TapGestureRecognizer()
-                            ..onTap = () {
-                              _launchUrl();
-                            },
-                        ),
-                      ],
-                    ),
-                  ),
-                  leading: Semantics(
-                    identifier: 'onboarding-checkbox-privacy',
-                    child: Checkbox(
-                      value: _acceptedPolicy,
-                      onChanged: (value) {
-                        if (value != null) {
-                          _togglePolicy();
-                        }
-                      },
-                    ),
-                  ),
-                ),
-                ListTile(
-                  onTap: () => _toggleDataCollection(),
-                  title: Text(
-                    S.of(context).dataCollectionLabel,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  leading: Semantics(
-                    identifier: 'onboarding-checkbox-data',
-                    child: Checkbox(
-                      value: _acceptedDataCollection,
-                      onChanged: (value) => _toggleDataCollection(),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16.0),
-                Semantics(
-                  identifier: 'onboarding-try-demo',
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      // Stays tappable without the policy so the tap can
-                      // explain itself; only the in-flight seed truly
-                      // disables it.
-                      onPressed: _seedingDemo
-                          ? null
-                          : (_acceptedPolicy ? _tryDemo : _policyRequired),
-                      style: _acceptedPolicy
-                          ? null
-                          : OutlinedButton.styleFrom(
-                              foregroundColor: Theme.of(
-                                context,
-                              ).colorScheme.onSurface.withValues(alpha: 0.38),
-                            ),
-                      icon: _seedingDemo
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.visibility_outlined),
-                      label: Text(S.of(context).onboardingTryDemoLabel),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4.0),
-                Text(
-                  S.of(context).onboardingTryDemoSubtitle,
-                  style: Theme.of(context).textTheme.bodySmall,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 4.0),
-                Text(
-                  S.of(context).onboardingTryDemoDisclaimer,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8.0),
-                TextButton.icon(
-                  onPressed: () => _openSources(context),
-                  icon: const Icon(Icons.menu_book_outlined),
-                  label: Text(S.of(context).onboardingIntroSourcesLinkLabel),
-                ),
-              ],
-            ),
+            child: Column(children: [...leading, ...trailing]),
           );
         } else {
           return const SizedBox();

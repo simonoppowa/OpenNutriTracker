@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_goal_breakdown_entity.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/low_kcal_warning_card.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_fold_row.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -23,6 +25,10 @@ class OnboardingOverviewPageBody extends StatelessWidget {
   /// is still incomplete, in which case the page shows the goal alone.
   final KcalGoalBreakdownEntity? breakdown;
 
+  /// Set in iPhone Duo's book pose: the calorie goal and how it was reached
+  /// on the leading side of the fold, the macros on the trailing side.
+  final FoldColumns? foldColumns;
+
   const OnboardingOverviewPageBody({
     super.key,
     required this.setButtonActive,
@@ -34,6 +40,7 @@ class OnboardingOverviewPageBody extends StatelessWidget {
     this.showLowKcalWarning = false,
     this.lowKcalWarningThreshold = 0,
     this.breakdown,
+    this.foldColumns,
   });
 
   @override
@@ -48,73 +55,84 @@ class OnboardingOverviewPageBody extends StatelessWidget {
     final perDayLabel = usesKilojoules
         ? S.of(context).onboardingKjPerDayLabel
         : S.of(context).onboardingKcalPerDayLabel;
+    final leading = <Widget>[
+      Text(
+        S.of(context).onboardingOverviewLabel,
+        style: Theme.of(context).textTheme.headlineSmall,
+      ),
+      const SizedBox(height: 32.0),
+      Text(
+        S.of(context).onboardingYourGoalLabel,
+        style: Theme.of(context).textTheme.bodyLarge,
+      ),
+      const SizedBox(height: 8.0),
+      Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              displayGoalString,
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+            Text(
+              perDayLabel,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.6),
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (breakdown != null) ...[
+        const SizedBox(height: 16.0),
+        _buildDerivation(context, breakdown!),
+      ],
+      if (showLowKcalWarning) ...[
+        const SizedBox(height: 24.0),
+        LowKcalWarningCard(
+          thresholdKcal: lowKcalWarningThreshold,
+          margin: EdgeInsets.zero,
+        ),
+      ],
+      const SizedBox(height: 32.0),
+    ];
+    final trailing = <Widget>[
+      Text(
+        S.of(context).onboardingYourMacrosGoalLabel,
+        style: Theme.of(context).textTheme.bodyLarge,
+      ),
+      const SizedBox(height: 8.0),
+      _buildMacroSummary(context),
+      const SizedBox(height: 24.0),
+      Center(
+        child: TextButton.icon(
+          onPressed: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const SourcesScreen())),
+          icon: const Icon(Icons.menu_book_outlined),
+          label: Text(S.of(context).settingsSourcesLabel),
+        ),
+      ),
+    ];
+    final columns = foldColumns;
+    if (columns != null) {
+      return OnboardingFoldRow(
+        columns: columns,
+        leading: leading,
+        trailing: trailing,
+      );
+    }
     return SizedBox(
       width: double.infinity,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            S.of(context).onboardingOverviewLabel,
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          const SizedBox(height: 32.0),
-          Text(
-            S.of(context).onboardingYourGoalLabel,
-            style: Theme.of(context).textTheme.bodyLarge,
-          ),
-          const SizedBox(height: 8.0),
-          Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.max,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  displayGoalString,
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                ),
-                Text(
-                  perDayLabel,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.6),
-                      ),
-                ),
-              ],
-            ),
-          ),
-          if (breakdown != null) ...[
-            const SizedBox(height: 16.0),
-            _buildDerivation(context, breakdown!),
-          ],
-          if (showLowKcalWarning) ...[
-            const SizedBox(height: 24.0),
-            LowKcalWarningCard(
-              thresholdKcal: lowKcalWarningThreshold,
-              margin: EdgeInsets.zero,
-            ),
-          ],
-          const SizedBox(height: 32.0),
-          Text(
-            S.of(context).onboardingYourMacrosGoalLabel,
-            style: Theme.of(context).textTheme.bodyLarge,
-          ),
-          const SizedBox(height: 8.0),
-          _buildMacroSummary(context),
-          const SizedBox(height: 24.0),
-          Center(
-            child: TextButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const SourcesScreen()),
-              ),
-              icon: const Icon(Icons.menu_book_outlined),
-              label: Text(S.of(context).settingsSourcesLabel),
-            ),
-          ),
-        ],
+        children: [...leading, ...trailing],
       ),
     );
   }

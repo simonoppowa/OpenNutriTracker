@@ -1,9 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:opennutritracker/core/presentation/adaptive/vertical_bar.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
-import 'package:opennutritracker/core/utils/navigation_options.dart';
 
 /// Friendly, highly readable type. Nunito carries everything — rounded enough to
 /// feel warm, calm enough to stay legible in dense lists. Heavy weights give the
@@ -163,12 +161,7 @@ ThemeData buildAppTheme(AppPalette p) {
         TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
         TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
         TargetPlatform.fuchsia: FadeForwardsPageTransitionsBuilder(),
-        // iPhone Duo: pushed pages keep clear of the vertical bar strip; the
-        // main screen draws its tab bar into it instead.
-        TargetPlatform.iOS: VerticalBarPageTransitionsBuilder(
-          inner: CupertinoPageTransitionsBuilder(),
-          ownsBar: {NavigationOptions.mainRoute},
-        ),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
       },
     ),

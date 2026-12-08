@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -60,10 +61,13 @@ class _TrendsView extends StatelessWidget {
         if (state is! TrendsLoaded) {
           return const Center(child: CircularProgressIndicator());
         }
-        return ListView(
+        // On iPhone Duo held like a book the streak, the range and the
+        // energy and macro averages sit on one side of the fold, water and
+        // weight on the other; elsewhere this is one list.
+        return FoldSplit(
           padding: const EdgeInsets.fromLTRB(
               Dimens.spacing16, Dimens.spacing8, Dimens.spacing16, Dimens.spacing32),
-          children: [
+          leading: [
             _StreakCard(
               days: state.days,
               priorWeek: state.priorWeek,
@@ -79,6 +83,8 @@ class _TrendsView extends StatelessWidget {
             _MacrosTrendCard(
                 days: state.days, rangeDays: state.windowDays, palette: palette),
             const SizedBox(height: Dimens.spacing16),
+          ],
+          trailing: [
             _WaterTrendCard(
               waterByDay: state.waterByDay,
               goalMl: state.waterGoalMl,

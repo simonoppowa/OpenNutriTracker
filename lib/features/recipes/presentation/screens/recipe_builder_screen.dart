@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image_picker_tile.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -125,7 +127,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
             }
           },
           child: Scaffold(
-            appBar: AppBar(
+            appBar: AdaptiveAppBar(
             toolbarHeight: MediaQuery.textScalerOf(context).scale(kToolbarHeight),
             title: Text(
               state.isExistingRecipe
@@ -136,30 +138,57 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
             ),
             actions: [
               if (state.isSaving)
-                const Padding(
-                  padding: EdgeInsets.only(right: 16),
-                  child: Center(
-                    child: SizedBox(
+                StripAction(
+                  // Holds Save's place in the strip while it saves, sized
+                  // like the strip's buttons.
+                  stripChild: IconButton(
+                    onPressed: null,
+                    tooltip: S.of(context).recipeSaveLabel,
+                    icon: const SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     ),
                   ),
+                  child: Padding(
+                    padding: EdgeInsets.only(right: 16),
+                    child: Center(
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  ),
                 )
               else
-                Semantics(
-                  identifier: 'recipe-builder-save',
-                  child: TextButton.icon(
-                    onPressed: () => _bloc.add(const SaveRecipeEvent()),
-                    icon: const Icon(Icons.save_outlined),
-                    label: Text(S.of(context).recipeSaveLabel),
+                StripAction(
+                  stripChild: Semantics(
+                    identifier: 'recipe-builder-save',
+                    child: IconButton(
+                      icon: const Icon(Icons.save_outlined),
+                      tooltip: S.of(context).recipeSaveLabel,
+                      onPressed: () => _bloc.add(const SaveRecipeEvent()),
+                    ),
+                  ),
+                  child: Semantics(
+                    identifier: 'recipe-builder-save',
+                    child: TextButton.icon(
+                      onPressed: () => _bloc.add(const SaveRecipeEvent()),
+                      icon: const Icon(Icons.save_outlined),
+                      label: Text(S.of(context).recipeSaveLabel),
+                    ),
                   ),
                 ),
             ],
           ),
-          body: ListView(
+          // Book pose: the recipe's details on one side of the fold, its
+          // ingredients, weight and totals on the other. A phone gets one
+          // list in the same order. Every field's text lives in a controller
+          // of this State, so it survives moving between the lists.
+          body: FoldSplit(
             padding: const EdgeInsets.all(Dimens.spacing16),
-            children: [
+            leading: [
               UserImagePickerTile(
                 kind: UserImageKind.recipe,
                 imagePath: state.imagePath,
@@ -233,6 +262,8 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                 },
               ),
               const SizedBox(height: Dimens.spacing24),
+            ],
+            trailing: [
               Text(
                 S.of(context).recipeIngredientsLabel,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
@@ -370,31 +401,50 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
   }
 
   Future<void> _onAddIngredient(BuildContext context) async {
+    // Keeps the search's query and results when the device opens or turns
+    // and the search moves into or out of a column beside the fold.
+    final searchKey = GlobalKey();
     final selectedMeal = await Navigator.of(context).push<MealEntity>(
       MaterialPageRoute(
-        builder: (searchContext) => Scaffold(
-          appBar: AppBar(
-            title: Text(S.of(context).recipeAddIngredientLabel),
-          ),
-          body: FoodSearchTabView(
-            onMealSelected: (meal) => Navigator.of(searchContext).pop(meal),
-            onBarcodePressed: () async {
-              // Push the scanner in pick-mode — it pops a MealEntity back to
-              // us instead of routing into the meal-detail logging flow. We
-              // then thread the scanned meal through the same code path the
-              // tap-to-pick handler uses, so the quantity dialog runs
-              // identically whether the user typed or scanned.
-              final scannedMeal = await Navigator.of(searchContext)
-                  .pushNamed(
-                    NavigationOptions.scannerRoute,
-                    arguments: ScannerScreenArguments.pick(),
-                  );
-              if (scannedMeal is MealEntity && searchContext.mounted) {
-                Navigator.of(searchContext).pop(scannedMeal);
-              }
-            },
-          ),
-        ),
+        builder: (searchContext) {
+          final search = KeyedSubtree(
+            key: searchKey,
+            child: FoodSearchTabView(
+              onMealSelected: (meal) => Navigator.of(searchContext).pop(meal),
+              onBarcodePressed: () async {
+                // Push the scanner in pick-mode — it pops a MealEntity back to
+                // us instead of routing into the meal-detail logging flow. We
+                // then thread the scanned meal through the same code path the
+                // tap-to-pick handler uses, so the quantity dialog runs
+                // identically whether the user typed or scanned.
+                final scannedMeal = await Navigator.of(searchContext)
+                    .pushNamed(
+                      NavigationOptions.scannerRoute,
+                      arguments: ScannerScreenArguments.pick(),
+                    );
+                if (scannedMeal is MealEntity && searchContext.mounted) {
+                  Navigator.of(searchContext).pop(scannedMeal);
+                }
+              },
+            ),
+          );
+          return Scaffold(
+            appBar: AdaptiveAppBar(
+              title: Text(S.of(context).recipeAddIngredientLabel),
+            ),
+            // Book pose: the search on one side of the fold, what the recipe
+            // holds so far on the other.
+            body: FoldColumnsBuilder(
+              builder: (context, columns) => columns == null
+                  ? search
+                  : columns.row(
+                      context,
+                      leading: search,
+                      trailing: _IngredientsSoFar(bloc: _bloc),
+                    ),
+            ),
+          );
+        },
       ),
     );
     if (selectedMeal == null || !context.mounted) return;
@@ -483,4 +533,48 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
     );
   }
 
+}
+
+/// The recipe's ingredients, read-only, beside the ingredient search.
+class _IngredientsSoFar extends StatelessWidget {
+  final RecipeBuilderBloc bloc;
+
+  const _IngredientsSoFar({required this.bloc});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = isDark ? AppPalette.dark : AppPalette.light;
+    final textTheme = Theme.of(context).textTheme;
+    return BlocBuilder<RecipeBuilderBloc, RecipeBuilderState>(
+      bloc: bloc,
+      builder: (context, state) => ListView(
+        // The search beside it has the primary scroll controller.
+        primary: false,
+        padding: const EdgeInsets.all(Dimens.spacing16),
+        children: [
+          Text(
+            S.of(context).recipeIngredientsLabel,
+            style: textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: Dimens.spacing8),
+          if (state.ingredients.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: Dimens.spacing16),
+              child: Text(
+                S.of(context).recipeNoIngredientsLabel,
+                style: textTheme.bodyMedium?.copyWith(
+                  color: palette.textMuted,
+                ),
+              ),
+            )
+          else
+            for (final ingredient in state.ingredients)
+              IngredientListItem(ingredient: ingredient),
+        ],
+      ),
+    );
+  }
 }

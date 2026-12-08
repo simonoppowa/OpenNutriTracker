@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/app_const.dart';
@@ -147,15 +149,18 @@ class _SupportScreenState extends State<SupportScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.settingsSupportLabel)),
-      body: ListView(
+      appBar: AdaptiveAppBar(title: Text(l10n.settingsSupportLabel)),
+      // Open like a book on iPhone Duo: the introduction and the free ways to
+      // help on the leading side of the fold, skills and the tip jar on the
+      // trailing side.
+      body: FoldSplit(
         padding: const EdgeInsets.fromLTRB(
           Dimens.spacing16,
           Dimens.spacing8,
           Dimens.spacing16,
           Dimens.spacing32,
         ),
-        children: [
+        leading: [
           Padding(
             padding: const EdgeInsets.fromLTRB(
               Dimens.spacing12,
@@ -202,6 +207,8 @@ class _SupportScreenState extends State<SupportScreen> {
             ],
           ),
           const SizedBox(height: Dimens.spacing20),
+        ],
+        trailing: [
           SettingsCategoryHeader(
             palette: palette,
             label: l10n.supportGroupSkills,

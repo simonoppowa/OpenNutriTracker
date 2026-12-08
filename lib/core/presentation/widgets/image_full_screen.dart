@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_placeholder.dart';
 
@@ -28,7 +29,14 @@ class _ImageFullScreenState extends State<ImageFullScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: AppBar(elevation: 0, backgroundColor: Colors.transparent),
+      appBar: AdaptiveAppBar(
+        elevation: 0,
+        backgroundColor: Colors.transparent,
+        // The theme's colour, which AppBar uses anyway. Beside iPhone Duo's
+        // strip it keeps Back readable: the strip shows the canvas through
+        // the transparent colour, and would otherwise pick white for it.
+        foregroundColor: Theme.of(context).appBarTheme.foregroundColor,
+      ),
       body: InteractiveViewer(
         child: Hero(
           tag: ImageFullScreen.fullScreenHeroTag,

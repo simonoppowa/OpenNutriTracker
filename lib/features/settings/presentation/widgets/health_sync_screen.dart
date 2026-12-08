@@ -9,7 +9,9 @@ import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/workout_compensation_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -311,11 +313,14 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
     final textTheme = Theme.of(context).textTheme;
     final canEdit = _isAvailable && _importEnabled && !_busy;
     return Scaffold(
-      appBar: AppBar(title: Text(healthPlatformName)),
+      appBar: AdaptiveAppBar(title: Text(healthPlatformName)),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              children: [
+          // Open like a book on iPhone Duo: what is imported, and how much
+          // of it counts, on the leading side of the fold; importing now and
+          // the privacy policy on the trailing side.
+          : FoldSplit(
+              leading: [
                 if (!_isAvailable)
                   Padding(
                     padding: const EdgeInsets.symmetric(
@@ -341,6 +346,8 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
                   ),
                 ),
                 _buildMultiplierSection(context, s, textTheme, canEdit),
+              ],
+              trailing: [
                 Semantics(
                   identifier: 'health-sync-import-now',
                   child: ListTile(

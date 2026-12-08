@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
 import 'package:opennutritracker/core/presentation/widgets/section_group.dart';
 import 'package:opennutritracker/core/presentation/ai_assist_summary.dart';
 import 'package:opennutritracker/core/presentation/widgets/badged_title.dart';
@@ -12,6 +13,7 @@ import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/off_const.dart';
 import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_const.dart';
+import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_fold_row.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
@@ -55,6 +57,11 @@ class OnboardingOtherOptionsPageBody extends StatefulWidget {
   /// a test that does not exercise it should not have to register one.
   final AiEndpointProbeRunner? aiProbeRunner;
 
+  /// Set in iPhone Duo's book pose: the page's heading and the theme on the
+  /// leading side of the fold, food sources, the reminder and AI assistance
+  /// on the trailing side.
+  final FoldColumns? foldColumns;
+
   const OnboardingOtherOptionsPageBody({
     super.key,
     required this.setPageContent,
@@ -65,6 +72,7 @@ class OnboardingOtherOptionsPageBody extends StatefulWidget {
     required this.initialAccentColor,
     this.aiCredentials,
     this.aiProbeRunner,
+    this.foldColumns,
   });
 
   @override
@@ -94,6 +102,10 @@ class _OnboardingOtherOptionsPageBodyState
   /// wipe, and on iOS the keystore outlives a reinstall, so a returning user
   /// can reach this page with it already set.
   bool _aiHidden = false;
+
+  /// Keeps the food sources list open or closed when the device turns and
+  /// the page moves between one column and two.
+  final _foodSourcesKey = GlobalKey();
 
   @override
   void initState() {
@@ -269,80 +281,91 @@ class _OnboardingOtherOptionsPageBodyState
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final leading = <Widget>[
+      Text(
+        s.onboardingOtherOptionsLabel,
+        style: Theme.of(context).textTheme.headlineSmall,
+      ),
+      Text(
+        s.onboardingOtherOptionsSubtitle,
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      const SizedBox(height: Dimens.spacing24),
+      SectionHeader(label: s.settingsThemeLabel),
+      const SizedBox(height: Dimens.spacing12),
+      SectionGroup(
+        tiles: [
+          Padding(
+            padding: const EdgeInsets.all(Dimens.spacing12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SegmentedButton<AppThemeEntity>(
+                  segments: [
+                    for (final theme in AppThemeEntity.values)
+                      ButtonSegment(
+                        value: theme,
+                        label: Text(_themeLabel(context, theme)),
+                      ),
+                  ],
+                  selected: {_selectedTheme},
+                  onSelectionChanged: (selection) =>
+                      _onThemeSelected(selection.first),
+                ),
+                const SizedBox(height: Dimens.spacing16),
+                Text(
+                  s.settingsAccentColourTitle,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: Dimens.spacing8),
+                _buildAccentColorRow(context),
+              ],
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: Dimens.spacing24),
+    ];
+    final trailing = <Widget>[
+      SectionHeader(label: s.settingsFoodSourcesLabel),
+      const SizedBox(height: Dimens.spacing12),
+      SectionGroup(tiles: [_buildFoodSourcesTile(context)]),
+      const SizedBox(height: Dimens.spacing24),
+      SectionHeader(label: s.settingsNotificationsLabel),
+      const SizedBox(height: Dimens.spacing12),
+      SectionGroup(
+        tiles: [
+          Semantics(
+            identifier: 'onboarding-daily-reminder',
+            child: SwitchListTile(
+              dense: true,
+              title: Text(s.settingsNotificationsLabel),
+              subtitle: Text(s.notificationsDailyReminderBody),
+              value: _dailyReminderEnabled,
+              onChanged: (value) {
+                setState(() => _dailyReminderEnabled = value);
+                _publish();
+              },
+            ),
+          ),
+        ],
+      ),
+      ...?_buildAiAssistSection(context, s),
+    ];
+    final columns = widget.foldColumns;
+    if (columns != null) {
+      return OnboardingFoldRow(
+        columns: columns,
+        leading: leading,
+        trailing: trailing,
+      );
+    }
     return SingleChildScrollView(
       child: SizedBox(
         width: double.infinity,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              s.onboardingOtherOptionsLabel,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            Text(
-              s.onboardingOtherOptionsSubtitle,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: Dimens.spacing24),
-            SectionHeader(label: s.settingsThemeLabel),
-            const SizedBox(height: Dimens.spacing12),
-            SectionGroup(
-              tiles: [
-                Padding(
-                  padding: const EdgeInsets.all(Dimens.spacing12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SegmentedButton<AppThemeEntity>(
-                        segments: [
-                          for (final theme in AppThemeEntity.values)
-                            ButtonSegment(
-                              value: theme,
-                              label: Text(_themeLabel(context, theme)),
-                            ),
-                        ],
-                        selected: {_selectedTheme},
-                        onSelectionChanged: (selection) =>
-                            _onThemeSelected(selection.first),
-                      ),
-                      const SizedBox(height: Dimens.spacing16),
-                      Text(
-                        s.settingsAccentColourTitle,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      const SizedBox(height: Dimens.spacing8),
-                      _buildAccentColorRow(context),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: Dimens.spacing24),
-            SectionHeader(label: s.settingsFoodSourcesLabel),
-            const SizedBox(height: Dimens.spacing12),
-            SectionGroup(tiles: [_buildFoodSourcesTile(context)]),
-            const SizedBox(height: Dimens.spacing24),
-            SectionHeader(label: s.settingsNotificationsLabel),
-            const SizedBox(height: Dimens.spacing12),
-            SectionGroup(
-              tiles: [
-                Semantics(
-                  identifier: 'onboarding-daily-reminder',
-                  child: SwitchListTile(
-                    dense: true,
-                    title: Text(s.settingsNotificationsLabel),
-                    subtitle: Text(s.notificationsDailyReminderBody),
-                    value: _dailyReminderEnabled,
-                    onChanged: (value) {
-                      setState(() => _dailyReminderEnabled = value);
-                      _publish();
-                    },
-                  ),
-                ),
-              ],
-            ),
-            ...?_buildAiAssistSection(context, s),
-          ],
+          children: [...leading, ...trailing],
         ),
       ),
     );
@@ -417,6 +440,7 @@ class _OnboardingOtherOptionsPageBodyState
     final total = alwaysOnCount + SPConst.settingsSelectableFoodSources.length;
 
     return Semantics(
+      key: _foodSourcesKey,
       identifier: 'onboarding-food-sources',
       child: ExpansionTile(
         shape: const Border(),

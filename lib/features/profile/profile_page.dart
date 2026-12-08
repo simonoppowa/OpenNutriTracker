@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/section_group.dart';
 import 'package:opennutritracker/core/presentation/widgets/calories_profile_info_dialog.dart';
@@ -100,14 +101,17 @@ class _ProfilePageState extends State<ProfilePage> {
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
-    return ListView(
+    // On iPhone Duo held like a book who you are, your BMI and your goal and
+    // weight sit on one side of the fold, the rest of the profile and the
+    // settings on the other; elsewhere this is one list.
+    return FoldSplit(
       padding: const EdgeInsets.fromLTRB(
         Dimens.spacing16,
         Dimens.spacing12,
         Dimens.spacing16,
         _fabClearance,
       ),
-      children: [
+      leading: [
         const ProfileSwitcherHeader(),
         const SizedBox(height: Dimens.spacing24),
         BMIOverview(
@@ -247,6 +251,8 @@ class _ProfilePageState extends State<ProfilePage> {
           ],
         ),
         const SizedBox(height: Dimens.spacing24),
+      ],
+      trailing: [
         SectionHeader(
           label: S.of(context).settingsWaterGoalLabel,
           palette: palette,
@@ -353,6 +359,9 @@ class _ProfilePageState extends State<ProfilePage> {
           child: Theme(
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
             child: ExpansionTile(
+              // Keeps it open when the list it is in is rebuilt, as when
+              // iPhone Duo opens or closes and the page splits or joins.
+              key: const PageStorageKey<String>('profile-settings'),
               shape: const Border(),
               collapsedShape: const Border(),
               tilePadding: const EdgeInsets.symmetric(

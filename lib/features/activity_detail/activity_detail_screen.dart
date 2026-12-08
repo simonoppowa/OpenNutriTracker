@@ -4,6 +4,8 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/custom_activity_template_entity.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -42,6 +44,11 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
 
   late ActivityDetailBloc _activityDetailBloc;
 
+  // Keeps the bottom sheet's State (the template name, Save as template, a
+  // save in flight) when the device turns and the fold split moves it
+  // between the Scaffold's sheet slot and the body.
+  final _bottomSheetKey = GlobalKey();
+
   late double totalQuantity;
   late double totalKcal;
 
@@ -78,29 +85,65 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return SafeArea(
-      child: Scaffold(
-        backgroundColor: palette.canvas,
-        body: BlocBuilder<ActivityDetailBloc, ActivityDetailState>(
-          bloc: _activityDetailBloc,
-          builder: (context, state) {
-            if (state is ActivityDetailInitial) {
-              _activityDetailBloc.add(LoadActivityDetailEvent(activityEntity));
-              return getLoadingContent();
-            } else if (state is ActivityDetailLoadingState) {
-              return getLoadingContent();
-            } else if (state is ActivityDetailLoadedState) {
-              return getLoadedContent(state.totalKcalBurned, state.userEntity);
-            } else {
-              return const SizedBox();
-            }
-          },
-        ),
-        bottomSheet: ActivityDetailBottomSheet(
-          onAddButtonPressed: onAddButtonPressed,
-          quantityTextController: quantityTextController,
-          activityEntity: activityEntity,
-          activityDetailBloc: _activityDetailBloc,
-        ),
+      child: FoldColumnsBuilder(
+        builder: (context, columns) {
+          final body = BlocBuilder<ActivityDetailBloc, ActivityDetailState>(
+            bloc: _activityDetailBloc,
+            builder: (context, state) {
+              if (state is ActivityDetailInitial) {
+                _activityDetailBloc.add(
+                  LoadActivityDetailEvent(activityEntity),
+                );
+                return getLoadingContent();
+              } else if (state is ActivityDetailLoadingState) {
+                return getLoadingContent();
+              } else if (state is ActivityDetailLoadedState) {
+                return getLoadedContent(
+                  state.totalKcalBurned,
+                  state.userEntity,
+                  columns,
+                );
+              } else {
+                return const SizedBox();
+              }
+            },
+          );
+          final bottomSheet = ActivityDetailBottomSheet(
+            key: _bottomSheetKey,
+            onAddButtonPressed: onAddButtonPressed,
+            quantityTextController: quantityTextController,
+            activityEntity: activityEntity,
+            activityDetailBloc: _activityDetailBloc,
+          );
+          return Scaffold(
+            backgroundColor: palette.canvas,
+            // The body keeps its place in the tree either way, so turning
+            // the device keeps its scroll position.
+            body: Stack(
+              children: [
+                body,
+                // iPhone Duo held like a book: the sheet sits under the
+                // leading column instead of across the fold, so the energy
+                // it changes stays in view beside it, keyboard up or not.
+                if (columns != null)
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: columns.row(
+                      context,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      leading: bottomSheet,
+                      trailing: const SizedBox.shrink(),
+                    ),
+                  ),
+              ],
+            ),
+            // Kept filled while split, so the Scaffold doesn't animate its
+            // sheet slot closed and open when the device turns.
+            bottomSheet: columns == null
+                ? bottomSheet
+                : const SizedBox.shrink(),
+          );
+        },
       ),
     );
   }
@@ -109,116 +152,128 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     return const Center(child: CircularProgressIndicator());
   }
 
-  Widget getLoadedContent(double totalKcalBurned, UserEntity userEntity) {
+  Widget getLoadedContent(
+    double totalKcalBurned,
+    UserEntity userEntity,
+    FoldColumns? columns,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final accent = Theme.of(context).colorScheme.primary;
     final text = Theme.of(context).textTheme;
+    final flexibleSpace = LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final top = constraints.biggest.height;
+        final barsHeight = MediaQuery.of(context).padding.top + kToolbarHeight;
+        const offset = 10;
+        return FlexibleSpaceBar(
+          expandedTitleScale: 1, // don't scale title
+          background: ActivityTitleExpanded(activity: activityEntity),
+          title: AnimatedOpacity(
+            opacity: 1.0,
+            duration: const Duration(milliseconds: 300),
+            child: top > barsHeight - offset && top < barsHeight + offset
+                ? Text(
+                    activityEntity.getName(context),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  )
+                : const SizedBox(),
+          ),
+        );
+      },
+    );
+    final icon = Center(
+      child: Container(
+        width: _containerSize,
+        height: _containerSize,
+        decoration: BoxDecoration(
+          color: accent.withValues(alpha: 0.14),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(activityEntity.displayIcon, size: 64, color: accent),
+      ),
+    );
+    final details = Padding(
+      padding: const EdgeInsets.all(Dimens.spacing16),
+      child: Column(
+        children: [
+          AppCard(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Dimens.spacing20,
+              vertical: Dimens.spacing16,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                // set Focus
+                Text(
+                  // For Custom activities the user enters kcal/kJ directly,
+                  // so the leading tilde (which implies an estimate) is
+                  // dropped: the figure on screen is exactly what they
+                  // typed in.
+                  activityEntity.isCustom
+                      ? EnergyDisplay.formatWithUnit(context, totalKcal)
+                      : '~${EnergyDisplay.formatWithUnit(context, totalKcal)}',
+                  style: text.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: palette.textStrong,
+                  ),
+                ),
+                // For Custom activities the duration line would just
+                // mirror the kcal figure, which is confusing — so we
+                // hide it.
+                if (!activityEntity.isCustom)
+                  Text(
+                    ' / ${totalQuantity.toInt()} ${S.of(context).minuteShortLabel}',
+                    style: text.titleMedium?.copyWith(color: palette.textMuted),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: Dimens.spacing32),
+          // The Compendium attribution only makes sense for the
+          // built-in activities it actually sourced. Custom activities
+          // are user-entered, so the citation would be misleading.
+          if (!activityEntity.isCustom) const ActivityInfoButton(),
+          const SizedBox(height: 200.0), // height added to scroll
+        ],
+      ),
+    );
     return CustomScrollView(
       controller: _scrollController,
       slivers: [
-        SliverAppBar(
+        AdaptiveSliverAppBar(
           pinned: true,
           backgroundColor: palette.canvas,
           expandedHeight: 200,
-          flexibleSpace: LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints constraints) {
-              final top = constraints.biggest.height;
-              final barsHeight =
-                  MediaQuery.of(context).padding.top + kToolbarHeight;
-              const offset = 10;
-              return FlexibleSpaceBar(
-                expandedTitleScale: 1, // don't scale title
-                background: ActivityTitleExpanded(activity: activityEntity),
-                title: AnimatedOpacity(
-                  opacity: 1.0,
-                  duration: const Duration(milliseconds: 300),
-                  child: top > barsHeight - offset && top < barsHeight + offset
-                      ? Text(
-                          activityEntity.getName(context),
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(
-                                color: Theme.of(context).colorScheme.onSurface,
-                              ),
-                        )
-                      : const SizedBox(),
+          // iPhone Duo held like a book: the bar stays full width, its
+          // title above the leading column, clear of the fold.
+          flexibleSpace: columns == null
+              ? flexibleSpace
+              : columns.row(
+                  context,
+                  leading: flexibleSpace,
+                  trailing: const SizedBox.shrink(),
                 ),
-              );
-            },
+        ),
+        if (columns == null)
+          SliverList(delegate: SliverChildListDelegate([icon, details]))
+        else
+          // The activity on the leading side, above the sheet that sets
+          // the amount; what it burns on the trailing side.
+          columns.sliverRow(
+            context,
+            leading: SliverToBoxAdapter(child: icon),
+            trailing: SliverToBoxAdapter(child: details),
           ),
-        ),
-        SliverList(
-          delegate: SliverChildListDelegate([
-            Center(
-              child: Container(
-                width: _containerSize,
-                height: _containerSize,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.14),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  activityEntity.displayIcon,
-                  size: 64,
-                  color: accent,
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(Dimens.spacing16),
-              child: Column(
-                children: [
-                  AppCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: Dimens.spacing20,
-                      vertical: Dimens.spacing16,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        // set Focus
-                        Text(
-                          // For Custom activities the user enters kcal/kJ directly,
-                          // so the leading tilde (which implies an estimate) is
-                          // dropped: the figure on screen is exactly what they
-                          // typed in.
-                          activityEntity.isCustom
-                              ? EnergyDisplay.formatWithUnit(context, totalKcal)
-                              : '~${EnergyDisplay.formatWithUnit(context, totalKcal)}',
-                          style: text.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: palette.textStrong,
-                          ),
-                        ),
-                        // For Custom activities the duration line would just
-                        // mirror the kcal figure, which is confusing — so we
-                        // hide it.
-                        if (!activityEntity.isCustom)
-                          Text(
-                            ' / ${totalQuantity.toInt()} ${S.of(context).minuteShortLabel}',
-                            style: text.titleMedium?.copyWith(
-                              color: palette.textMuted,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: Dimens.spacing32),
-                  // The Compendium attribution only makes sense for the
-                  // built-in activities it actually sourced. Custom activities
-                  // are user-entered, so the citation would be misleading.
-                  if (!activityEntity.isCustom) const ActivityInfoButton(),
-                  const SizedBox(height: 200.0), // height added to scroll
-                ],
-              ),
-            ),
-          ]),
-        ),
       ],
     );
   }
+
 
   /// For a Custom activity the typed value is read in whichever unit the
   /// user is currently displaying (kcal or kJ) and converted back to kcal

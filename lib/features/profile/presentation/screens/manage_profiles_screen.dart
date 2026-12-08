@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/profile/presentation/screens/profile_editor_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_display_name.dart';
@@ -37,7 +39,7 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(s.manageProfilesLabel)),
+      appBar: AdaptiveAppBar(title: Text(s.manageProfilesLabel)),
       floatingActionButton: Semantics(
         identifier: 'manage-profiles-add',
         child: FloatingActionButton.extended(
@@ -49,34 +51,62 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
           label: Text(s.addProfileLabel),
         ),
       ),
-      body: ListView(
+      body: FoldColumnsBuilder(
+        builder: (context, columns) {
+          if (columns == null) {
+            return ListView(
+              children: [
+                for (final profile in _profiles) _buildTile(context, profile),
+              ],
+            );
+          }
+          // iPhone Duo held like a book: the active profile on the leading
+          // side of the fold, the others on the trailing side.
+          final ltr = Directionality.of(context) == TextDirection.ltr;
+          return columns.row(
+            context,
+            leading: ListView(
+              primary: ltr,
+              children: [
+                for (final profile in _profiles)
+                  if (profile.id == _activeId) _buildTile(context, profile),
+              ],
+            ),
+            trailing: ListView(
+              primary: !ltr,
+              children: [
+                for (final profile in _profiles)
+                  if (profile.id != _activeId) _buildTile(context, profile),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildTile(BuildContext context, ProfileEntity profile) {
+    final s = S.of(context);
+    return ListTile(
+      leading: ProfileAvatar(profile: profile),
+      title: Text(profileDisplayName(context, profile)),
+      subtitle: profile.id == _activeId ? Text(s.profileActiveLabel) : null,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          for (final profile in _profiles)
-            ListTile(
-              leading: ProfileAvatar(profile: profile),
-              title: Text(profileDisplayName(context, profile)),
-              subtitle: profile.id == _activeId
-                  ? Text(s.profileActiveLabel)
-                  : null,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Semantics(
-                    identifier: 'manage-profiles-edit',
-                    child: IconButton(
-                      icon: const Icon(Icons.edit_outlined),
-                      onPressed: () => _onEdit(profile),
-                    ),
-                  ),
-                  if (_profiles.length > 1)
-                    Semantics(
-                      identifier: 'manage-profiles-delete',
-                      child: IconButton(
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () => _onDelete(profile),
-                      ),
-                    ),
-                ],
+          Semantics(
+            identifier: 'manage-profiles-edit',
+            child: IconButton(
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => _onEdit(profile),
+            ),
+          ),
+          if (_profiles.length > 1)
+            Semantics(
+              identifier: 'manage-profiles-delete',
+              child: IconButton(
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => _onDelete(profile),
               ),
             ),
         ],

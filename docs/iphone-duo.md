@@ -7,18 +7,19 @@ How the app adapts to iPhone Duo's two displays, following Apple's
 
 | Pose | Layout |
 | --- | --- |
-| Closed (outer display), either orientation | The tab bar and Add move into the strip iOS reserves on the side, below or above the status bar and camera, as icon-only buttons. Page content stays clear of the strip. |
-| Open like a book (inner display, landscape) | Same strip. Home puts today's totals on one side of the fold and the day's activity and meals on the other; Diary puts the calendar on one side and the picked day on the other. The split does not move when the device folds or unfolds. |
-| Partly folded like a book | As above. Dialogs and other popups that honour `MediaQuery.displayFeatures` open on one side of the fold instead of across it. |
-| Open in portrait | The phone layout, with horizontal bars (iOS keeps the status bar on top here). |
+| Closed (outer display), either orientation | Toolbars and the tab bar move into the strip iOS reserves on the side, below or above the status bar and camera, as icon-only buttons. On the main screen: Add at the top, the four tabs at the bottom. On every other screen: Back or Close at the top, then the screen's actions (Save first). Titles stay at the top of the page. |
+| Open like a book (inner display, landscape) | Same strip. Every screen lays its content out either side of the fold and leaves the fold clear: e.g. Home has today's totals \| meals, Settings its first sections \| the rest, Add meal the search and what to log \| the results, Meal detail the summary \| the nutrients. The layout is the same flat and partly folded, so nothing moves as the device folds. |
+| Partly folded like a book | As above. Dialogs, sheets and menus open on one side of the fold, flat or folded, so they don't jump as the device folds. |
+| Open in portrait | The phone layout, with horizontal bars (iOS keeps the status bar on top here). Scrolling content passes the horizontal fold, as in Apple's apps. |
 
-Every pushed screen is kept clear of the strip; only the main screen draws
-into it. Trends and You lay out as on a phone, just wider. All four tabs
-and the Add button are the same in every pose.
+Functions and state are the same in every pose: the same tabs, actions and
+form contents. Text-only buttons (Save, Log) become symbols in the strip,
+with their label as the tooltip VoiceOver reads.
 
 Nothing changes on any other iPhone, on iPad or on Android:
-`DeviceLayoutService` reports nothing outside iOS, and the iOS code reports
-no strip or fold on hardware without them.
+`DeviceLayoutService` reports nothing outside iOS, the strip host is only
+built on iOS, and with no strip and no fold every widget builds what it
+built before.
 
 ## How it works
 
@@ -28,30 +29,38 @@ no strip or fold on hardware without them.
   camera (kind *occlusion*), on `com.opennutritracker/device_layout`. It
   sends again when the view resizes, its traits change or the hinge moves.
 - `lib/core/presentation/adaptive/`:
-  - `device_layout.dart`: the values, the channel listener, and the
-    `DeviceLayoutScope` above the Navigator. While a fold runs top to bottom
-    and the device is partly folded, the scope adds it to
-    `MediaQuery.displayFeatures` so Flutter's own dialogs avoid it.
-  - `vertical_bar.dart`: the strip's geometry, and the page transitions
-    builder (iOS only, set in `app_theme.dart`) that keeps every pushed page
-    beside it. `VerticalBarShell` keeps the main screen's tree the same shape
-    with or without the strip, so tabs keep their state when the device
-    turns or opens.
-  - `fold_split.dart`: the two-column list Home and Diary use.
-- `lib/core/presentation/widgets/vertical_nav_bar.dart`: the strip's buttons.
-  When the free height is short (closed, landscape) they shrink to 44 pt
-  with no gaps.
+  - `device_layout.dart`: the values, the channel listener, and
+    `DeviceLayoutScope`. While a fold runs top to bottom, the scope adds it
+    to `MediaQuery.displayFeatures`, so Flutter's dialogs, sheets and menus
+    avoid it.
+  - `vertical_bar.dart`: `VerticalBarHost` sits above the Navigator (iOS
+    only) and lays it out beside the strip, so every route, dialog, sheet and
+    snack bar stays clear of it. Its tree has the same shape with or without
+    a strip, so pages keep their state when the device turns or opens.
+    `VerticalToolbar` puts a page's buttons into the strip through an
+    `OverlayPortal`: shown only for the top page, and inert (tinted like the
+    barrier) while a dialog or sheet is open. Each button takes touches
+    across the strip's full width, and a long press presses it, as on iOS;
+    the tooltip is its VoiceOver label, not a long-press popup.
+  - `fold_split.dart`: `FoldSplit` (two scrolling lists either side of the
+    fold, explicit groups) and `FoldColumnsBuilder` (anything else, e.g. a
+    tab bar, a search field, or slivers with `FoldColumns.sliverRow`).
+- `lib/core/presentation/widgets/adaptive_app_bar.dart`: `AdaptiveAppBar`
+  and `AdaptiveSliverAppBar`, used by every screen in place of `AppBar`.
+  Beside the strip, Back or Close and the actions marked `StripAction` move
+  into it; anywhere else they are the plain `AppBar`.
 
-## Known gaps
+### Choices
 
-Left for later, to keep this change small:
-
-- The main screen keeps its horizontal app bar on the outer display, and
-  pushed pages keep Back in their top bar with the strip left empty.
-- Trends, You and pushed pages lay content straight across the fold band.
-- Bottom sheets that don't ask for a safe area can reach under the strip.
-  Quick add activity and the ingredient quantity sheet now ask for one; most
-  others already have their own `SafeArea`.
+- Folds that run side to side (inner display in portrait) don't split
+  content and aren't reported to dialogs: Flutter would put bottom sheets
+  in the top half.
+- Snack bars span the content width, fold included; they are brief and
+  carry no more than a line or two.
+- With the strip on the left (closed, landscape), the iOS back swipe starts
+  at the strip's edge rather than the screen's.
+- Onboarding pages slide across the fold while changing page, as any paged
+  content does.
 
 ## Building and testing
 
@@ -77,3 +86,18 @@ To try it, run `just dev_seed` on the **iPhone Duo** simulator and change
 the pose from Xcode's Device Hub. The Dart side is covered by
 `test/core/presentation/adaptive/`, which uses values measured on the
 simulator.
+
+## Writing a screen
+
+- Use `AdaptiveAppBar` (or `AdaptiveSliverAppBar`) instead of `AppBar`. Wrap
+  each icon action in `StripAction`; give a text action a `stripChild`
+  icon button with the same label as its tooltip, and mark Save or Done
+  `prominent`. At most five strip items including Back (the closed device
+  in landscape has room for five).
+- Lay the body out with `FoldSplit` or `FoldColumnsBuilder` so nothing readable or tappable sits on the fold;
+  keep controls in the column of the content they act on. With no fold,
+  these build exactly the phone layout.
+- Keep form values in controllers owned by the screen: content moves
+  between columns when the device opens or turns.
+- `test/helpers/book_pose_harness.dart` pumps a screen in the book pose and
+  checks the fold band.

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/presentation/adaptive/fold_split.dart';
+import 'package:opennutritracker/core/presentation/widgets/adaptive_app_bar.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
@@ -147,125 +149,222 @@ class _AddMealScreenState extends State<AddMealScreen> {
         // the return to the day, or logged after being removed.
         child: AbsorbPointer(
           absorbing: _logging,
-          child: _withLogButtonAboveKeyboard(
-            context,
-            _buildScaffold(context, palette),
+          // iPhone Duo open like a book: the entry block on one side of the
+          // fold, the results on the other. Null everywhere else.
+          child: FoldColumnsBuilder(
+            builder: (context, columns) => _withLogButtonAboveKeyboard(
+              context,
+              _buildScaffold(context, palette, columns),
+              columns,
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildScaffold(BuildContext context, AppPalette palette) {
+  // The parts that move between the phone layout and the two columns
+  // either side of iPhone Duo's fold. Keyed so they keep their State as
+  // they move: the search field and the describe panel own their text, and
+  // the results their scroll position.
+  final _entryKey = GlobalKey();
+  final _sourceChipsKey = GlobalKey();
+  final _resultsKey = GlobalKey();
+
+  Widget _buildScaffold(
+    BuildContext context,
+    AppPalette palette,
+    FoldColumns? columns,
+  ) {
     return Scaffold(
       // Let the keyboard overlay the results rather than compress the body.
       // In landscape the space above the keyboard is shorter than the pinned
       // search bar + tab bar, which otherwise overflows (issue #165 testing).
       resizeToAvoidBottomInset: false,
-      appBar: AppBar(
+      appBar: AdaptiveAppBar(
         title: Text(_mealType.getTypeName(context)),
         actions: [
-          Semantics(
-            identifier: 'add-meal-quick-add',
-            child: TextButton(
-              onPressed: _onQuickAddPressed,
-              child: Text(S.of(context).quickAddCardLabel),
+          StripAction(
+            stripChild: Semantics(
+              identifier: 'add-meal-quick-add',
+              child: IconButton(
+                onPressed: _onQuickAddPressed,
+                icon: const Icon(Icons.bolt_rounded),
+                tooltip: S.of(context).quickAddCardLabel,
+              ),
+            ),
+            child: Semantics(
+              identifier: 'add-meal-quick-add',
+              child: TextButton(
+                onPressed: _onQuickAddPressed,
+                child: Text(S.of(context).quickAddCardLabel),
+              ),
             ),
           ),
-          BlocBuilder<AddMealBloc, AddMealState>(
-            bloc: _addMealBloc,
-            builder: (BuildContext context, AddMealState state) {
-              if (state is AddMealLoadedState) {
-                return Semantics(
-                  identifier: 'add-meal-custom-add',
-                  child: IconButton(
-                    onPressed: () =>
-                        _onCustomAddButtonPressed(state.usesImperialUnits),
-                    icon: const Icon(Icons.add_circle_outline),
-                  ),
-                );
-              }
-              return const SizedBox();
-            },
+          StripAction(
+            child: BlocBuilder<AddMealBloc, AddMealState>(
+              bloc: _addMealBloc,
+              builder: (BuildContext context, AddMealState state) {
+                if (state is AddMealLoadedState) {
+                  return Semantics(
+                    identifier: 'add-meal-custom-add',
+                    child: IconButton(
+                      onPressed: () =>
+                          _onCustomAddButtonPressed(state.usesImperialUnits),
+                      icon: const Icon(Icons.add_circle_outline),
+                      tooltip: S.of(context).noResultsCreateCustomFood,
+                    ),
+                  );
+                }
+                return const SizedBox();
+              },
+            ),
           ),
         ],
       ),
       // Below the results rather than over them, so the last result stays
       // reachable while the list is waiting. While the keyboard is up it
       // would sit under it (the body does not resize, see above), so then
-      // the button floats just above the keyboard instead (#1520).
+      // the button floats just above the keyboard instead (#1520). Split by
+      // the fold, it sits under the list it logs (see _buildSplit).
       bottomNavigationBar:
-          _logTray.isEmpty || MediaQuery.viewInsetsOf(context).bottom > 0
+          columns != null ||
+              _logTray.isEmpty ||
+              MediaQuery.viewInsetsOf(context).bottom > 0
           ? null
           : SafeArea(top: false, child: _buildLogButton()),
-      body: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Dimens.spacing16),
-          child: LayoutBuilder(
-            builder: (context, constraints) => Column(
-              children: [
-                const SizedBox(height: Dimens.spacing8),
-                // The entry block is bounded and scrolls past its ceiling: the
-                // tiles and the open describe panel are taller than what a
-                // landscape phone leaves above the keyboard, and the results
-                // below must keep a share of the screen (#165).
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: constraints.maxHeight * 0.5,
-                  ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // The barcode lives on its own tile now, so the field
-                        // carries no suffix icon of its own.
-                        MealSearchBar(
-                          searchStringListener: _searchStringListener,
-                          onSearchSubmit: _onSearchSubmit,
-                          onSearchChanged: _onSearchChanged,
-                          onBarcodePressed: null,
+      body: columns != null
+          ? _buildSplit(context, palette, columns)
+          : SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Dimens.spacing16,
+                ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Column(
+                    children: [
+                      const SizedBox(height: Dimens.spacing8),
+                      // The entry block is bounded and scrolls past its
+                      // ceiling: the tiles and the open describe panel are
+                      // taller than what a landscape phone leaves above the
+                      // keyboard, and the results below must keep a share of
+                      // the screen (#165).
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: constraints.maxHeight * 0.5,
                         ),
-                        const SizedBox(height: Dimens.spacing12),
-                        AddFoodMethodTiles(
-                          onBarcodePressed: _onBarcodeIconPressed,
-                          onSnapMealPressed: () =>
-                              _openBulkAdd(startWithPhoto: true),
-                          onDescribePressed: () =>
-                              setState(() => _describeOpen = !_describeOpen),
-                          describeOpen: _describeOpen,
-                          showAi: !_aiHidden,
+                        child: SingleChildScrollView(
+                          child: _buildEntry(context),
                         ),
-                        if (_describeOpen) ...[
-                          const SizedBox(height: Dimens.spacing12),
-                          DescribeMealPanel(
-                            onFindFoods: (text) =>
-                                _openBulkAdd(initialText: text),
-                          ),
-                        ],
-                        if (!_logTray.isEmpty) ...[
-                          const SizedBox(height: Dimens.spacing16),
-                          LogTrayList(tray: _logTray, onEdit: _onEditTrayItem),
-                        ],
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: Dimens.spacing12),
+                      _buildSourceChips(context, palette),
+                      const SizedBox(height: Dimens.spacing12),
+                      Expanded(child: _buildResultsArea(context, palette)),
+                    ],
                   ),
                 ),
-                const SizedBox(height: Dimens.spacing12),
-                _buildSourceChips(context, palette),
-                const SizedBox(height: Dimens.spacing12),
-                // Rebuild on every keystroke so the empty-state logic can tell
-                // "no results for this query" apart from "a newer query is
-                // still debouncing/searching" — the latter shows a spinner.
-                Expanded(
-                  child: ValueListenableBuilder<String>(
-                    valueListenable: _searchStringListener,
-                    builder: (context, query, _) =>
-                        _buildResults(context, palette, query),
-                  ),
-                ),
-              ],
+              ),
             ),
+    );
+  }
+
+  /// The search field, the other ways in, and the "To log" list.
+  Widget _buildEntry(BuildContext context) => Column(
+    key: _entryKey,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      // The barcode lives on its own tile now, so the field carries no
+      // suffix icon of its own.
+      MealSearchBar(
+        searchStringListener: _searchStringListener,
+        onSearchSubmit: _onSearchSubmit,
+        onSearchChanged: _onSearchChanged,
+        onBarcodePressed: null,
+      ),
+      const SizedBox(height: Dimens.spacing12),
+      AddFoodMethodTiles(
+        onBarcodePressed: _onBarcodeIconPressed,
+        onSnapMealPressed: () => _openBulkAdd(startWithPhoto: true),
+        onDescribePressed: () => setState(() => _describeOpen = !_describeOpen),
+        describeOpen: _describeOpen,
+        showAi: !_aiHidden,
+      ),
+      if (_describeOpen) ...[
+        const SizedBox(height: Dimens.spacing12),
+        DescribeMealPanel(
+          onFindFoods: (text) => _openBulkAdd(initialText: text),
+        ),
+      ],
+      if (!_logTray.isEmpty) ...[
+        const SizedBox(height: Dimens.spacing16),
+        LogTrayList(tray: _logTray, onEdit: _onEditTrayItem),
+      ],
+    ],
+  );
+
+  // Rebuild on every keystroke so the empty-state logic can tell "no
+  // results for this query" apart from "a newer query is still
+  // debouncing/searching" — the latter shows a spinner.
+  Widget _buildResultsArea(BuildContext context, AppPalette palette) =>
+      ValueListenableBuilder<String>(
+        key: _resultsKey,
+        valueListenable: _searchStringListener,
+        builder: (context, query, _) => _buildResults(context, palette, query),
+      );
+
+  /// iPhone Duo open like a book. The leading column is the entry block:
+  /// the search field, the other ways in, and the "To log" list with the
+  /// button that logs it. The trailing column is what the search found,
+  /// with the source chips that filter it above it, as on a phone. Nothing
+  /// sits on the fold.
+  Widget _buildSplit(
+    BuildContext context,
+    AppPalette palette,
+    FoldColumns columns,
+  ) {
+    return SafeArea(
+      top: false,
+      // The fold's position is relative to the page's edges.
+      left: false,
+      right: false,
+      child: columns.row(
+        context,
+        // The column ends above the keyboard, so the log button stays under
+        // the list it logs rather than floating over it, and the list
+        // scrolls clear of both. A column this tall has the room the
+        // landscape phone lacks (#165).
+        leading: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    Dimens.spacing16,
+                    Dimens.spacing8,
+                    Dimens.spacing16,
+                    Dimens.spacing16,
+                  ),
+                  child: _buildEntry(context),
+                ),
+              ),
+              if (!_logTray.isEmpty) _buildLogButton(),
+            ],
+          ),
+        ),
+        trailing: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Dimens.spacing16),
+          child: Column(
+            children: [
+              const SizedBox(height: Dimens.spacing8),
+              _buildSourceChips(context, palette),
+              const SizedBox(height: Dimens.spacing12),
+              Expanded(child: _buildResultsArea(context, palette)),
+            ],
           ),
         ),
       ),
@@ -300,12 +399,19 @@ class _AddMealScreenState extends State<AddMealScreen> {
   /// The Stack is there whether or not the button is: wrapping the screen
   /// only while the keyboard is up would rebuild the search field under a
   /// new parent, drop its focus and close the very keyboard that caused it.
-  Widget _withLogButtonAboveKeyboard(BuildContext context, Widget screen) {
+  ///
+  /// Not split by iPhone Duo's fold: the leading column makes room for the
+  /// button above the keyboard there (see _buildSplit).
+  Widget _withLogButtonAboveKeyboard(
+    BuildContext context,
+    Widget screen,
+    FoldColumns? columns,
+  ) {
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     return Stack(
       children: [
         Positioned.fill(child: screen),
-        if (!_logTray.isEmpty && keyboardInset > 0)
+        if (columns == null && !_logTray.isEmpty && keyboardInset > 0)
           Positioned(
             left: 0,
             right: 0,
@@ -453,6 +559,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
       ),
     );
     return Align(
+      key: _sourceChipsKey,
       alignment: Alignment.centerLeft,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -1102,8 +1209,6 @@ class _AddMealScreenState extends State<AddMealScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      // Keeps the sheet clear of iPhone Duo's side status bar and camera.
-      useSafeArea: true,
       showDragHandle: true,
       builder: (sheetContext) => QuickAddBottomSheet(
         intakeType: _mealType.getIntakeType(),
