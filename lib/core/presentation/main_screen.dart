@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/utils/meal_type_suggester.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/diary/diary_page.dart';
 import 'package:opennutritracker/core/presentation/widgets/home_appbar.dart';
+import 'package:opennutritracker/features/fasting/presentation/fasting_screen.dart';
 import 'package:opennutritracker/features/home/home_page.dart';
 import 'package:opennutritracker/core/presentation/widgets/main_appbar.dart';
 import 'package:opennutritracker/features/profile/profile_page.dart';
@@ -30,9 +31,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   /// platform side clears the flag on read, so a race would not open the
   /// screen twice — but it would spend two channel round trips finding out.
   bool _checkingHealthRationale = false;
-
-  late List<Widget> _bodyPages;
-  late List<PreferredSizeWidget> _appbarPages;
 
   @override
   void initState() {
@@ -100,36 +98,37 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeDependencies() {
-    _bodyPages = [
-      const HomePage(),
-      const DiaryPage(),
-      const TrendsPage(),
-      const ProfilePage(),
-    ];
-    _appbarPages = [
-      const HomeAppbar(),
-      MainAppbar(title: S.of(context).diaryLabel, iconData: Icons.book),
-      MainAppbar(title: S.of(context).trendsLabel, iconData: Icons.insights),
-      MainAppbar(title: S.of(context).youLabel, iconData: Icons.account_circle),
-    ];
-    super.didChangeDependencies();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
+    final bodyPages = [
+      const HomePage(),
+      const DiaryPage(),
+      FastingScreen(
+        isEmbedded: true,
+        isActiveTab: _selectedPageIndex == 2,
+        onDeclineWarning: () => _setPage(0),
+      ),
+      const TrendsPage(),
+      const ProfilePage(),
+    ];
+    final appbarPages = <PreferredSizeWidget>[
+      const HomeAppbar(),
+      MainAppbar(title: S.of(context).diaryLabel, iconData: Icons.book),
+      MainAppbar(
+        title: S.of(context).fastingTitle,
+        iconData: Icons.timer_outlined,
+      ),
+      MainAppbar(title: S.of(context).trendsLabel, iconData: Icons.insights),
+      MainAppbar(title: S.of(context).youLabel, iconData: Icons.account_circle),
+    ];
     return Scaffold(
-      appBar: _appbarPages[_selectedPageIndex],
+      appBar: appbarPages[_selectedPageIndex],
       body: Column(
         children: [
           if (_isDemoData) const DemoModeBanner(),
           Expanded(
-            child: IndexedStack(
-              index: _selectedPageIndex,
-              children: _bodyPages,
-            ),
+            child: IndexedStack(index: _selectedPageIndex, children: bodyPages),
           ),
         ],
       ),
@@ -141,15 +140,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           child: const Icon(Icons.add, size: 30),
         ),
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       bottomNavigationBar: BottomAppBar(
         color: palette.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         height: 78,
         padding: EdgeInsets.zero,
-        shape: const CircularNotchedRectangle(),
-        notchMargin: 8,
         child: Row(
           children: [
             _NavItem(
@@ -172,13 +169,22 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               palette: palette,
               onTap: _setPage,
             ),
-            const SizedBox(width: 64), // notch gap for the centre Add FAB
+            _NavItem(
+              id: 'nav-fasting',
+              icon: Icons.timer_outlined,
+              selectedIcon: Icons.timer_rounded,
+              label: S.of(context).fastingNavLabel,
+              index: 2,
+              selectedIndex: _selectedPageIndex,
+              palette: palette,
+              onTap: _setPage,
+            ),
             _NavItem(
               id: 'nav-trends',
               icon: Icons.insights_outlined,
               selectedIcon: Icons.insights_rounded,
               label: S.of(context).trendsLabel,
-              index: 2,
+              index: 3,
               selectedIndex: _selectedPageIndex,
               palette: palette,
               onTap: _setPage,
@@ -188,7 +194,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               icon: Icons.account_circle_outlined,
               selectedIcon: Icons.account_circle_rounded,
               label: S.of(context).youLabel,
-              index: 3,
+              index: 4,
               selectedIndex: _selectedPageIndex,
               palette: palette,
               onTap: _setPage,
@@ -270,6 +276,8 @@ class _NavItem extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(
                     context,
                   ).textTheme.labelSmall?.copyWith(color: color),

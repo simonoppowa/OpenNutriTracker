@@ -23,6 +23,12 @@ class FastingSessionDBO extends HiveObject {
   DateTime? completedAt;
   @HiveField(4)
   DateTime? cancelledAt;
+  @HiveField(5)
+  String? planId;
+  @HiveField(6)
+  String? mood;
+  @HiveField(7)
+  String? note;
 
   FastingSessionDBO({
     required this.id,
@@ -30,6 +36,9 @@ class FastingSessionDBO extends HiveObject {
     required this.targetDurationMinutes,
     this.completedAt,
     this.cancelledAt,
+    this.planId,
+    this.mood,
+    this.note,
   });
 
   factory FastingSessionDBO.fromJson(Map<String, dynamic> json) =>

@@ -9,12 +9,15 @@ class StartFastingUseCase {
 
   Future<FastingSessionEntity> call({
     required int targetDurationMinutes,
+    DateTime? startedAt,
+    String? planId,
     DateTime? now,
   }) async {
     final session = FastingSessionEntity(
       id: IdGenerator.getUniqueID(),
-      startedAt: now ?? DateTime.now(),
+      startedAt: startedAt ?? now ?? DateTime.now(),
       targetDurationMinutes: targetDurationMinutes,
+      planId: planId,
     );
     await _repository.addSession(session);
     return session;

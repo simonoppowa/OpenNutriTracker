@@ -1237,6 +1237,7 @@
   "zincLabel": "zinc",
   "profileFastingEntry": "Fasting timer",
   "fastingTitle": "Fasting timer",
+  "fastingNavLabel": "Fasting",
   "fastingSubtitle": "A simple timer for tracking time between meals. No streaks, no targets, just the clock.",
   "fastingWarningTitle": "Before you start",
   "fastingWarningBody": "Tracking fasting time can be helpful for some people and distressing for others, especially anyone with a history of disordered eating. If that's you, please look after yourself first. Support is available from BEAT (UK) and NEDA (US).",
@@ -1304,6 +1305,90 @@
   "fastingNotificationChannelDescription": "One-off pings when a fasting session reaches its target.",
   "fastingNotificationCompleteTitle": "Fasting session complete",
   "fastingNotificationCompleteBody": "Your target time has been reached.",
+  "fastingPlansTitle": "Choose a fasting plan",
+  "fastingPlanPopularBadge": "Popular",
+  "fastingPlanWindowLabel": "{fast}h fast · {eat}h eat",
+  "@fastingPlanWindowLabel": {
+    "placeholders": {
+      "fast": { "type": "int" },
+      "eat": { "type": "int" }
+    }
+  },
+  "fastingPlanExtendedLabel": "{fast}h extended fast",
+  "@fastingPlanExtendedLabel": {
+    "placeholders": {
+      "fast": { "type": "int" }
+    }
+  },
+  "fastingPlanLevelBeginner": "Beginner",
+  "fastingPlanLevelPopular": "Balanced",
+  "fastingPlanLevelAdvanced": "Advanced",
+  "fastingPlanLevelExtended": "Extended",
+  "fastingStartTimeLabel": "Started",
+  "fastingTargetEndLabel": "Target end",
+  "fastingStartNow": "Now",
+  "fastingEditStartTime": "Edit start time",
+  "fastingEditTarget": "Edit target",
+  "fastingEndsAtPreview": "Ends {time}",
+  "@fastingEndsAtPreview": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "fastingBodyStagesTitle": "Body stages",
+  "fastingStageCurrentBadge": "Current stage",
+  "fastingStageHoursRange": "{start}h–{end}h",
+  "@fastingStageHoursRange": {
+    "placeholders": {
+      "start": { "type": "int" },
+      "end": { "type": "int" }
+    }
+  },
+  "fastingStageHoursFrom": "{start}h+",
+  "@fastingStageHoursFrom": {
+    "placeholders": {
+      "start": { "type": "int" }
+    }
+  },
+  "fastingStageDigestingTitle": "Digesting",
+  "fastingStageDigestingDesc": "Your body is digesting your last meal and blood sugar is stabilizing.",
+  "fastingStageBloodSugarTitle": "Blood sugar drop",
+  "fastingStageBloodSugarDesc": "Insulin levels decline, signaling your body to stop storing energy.",
+  "fastingStageFatBurningTitle": "Fat burning",
+  "fastingStageFatBurningDesc": "Glycogen stores run low and your body shifts toward burning stored fat.",
+  "fastingStageKetosisTitle": "Ketosis",
+  "fastingStageKetosisDesc": "Fat breakdown accelerates, producing ketones for steady fuel.",
+  "fastingStageAutophagyTitle": "Autophagy",
+  "fastingStageAutophagyDesc": "Cellular cleanup ramps up, recycling damaged cell components.",
+  "fastingStageDeepRenewalTitle": "Deep renewal",
+  "fastingStageDeepRenewalDesc": "Extended cellular regeneration and deep metabolic rest.",
+  "fastingJournalTitle": "How are you feeling?",
+  "fastingJournalNoteHint": "Add a note about your energy or hunger...",
+  "fastingJournalAddNote": "Add note",
+  "fastingJournalEditNote": "Edit note",
+  "fastingJournalSave": "Save",
+  "fastingMoodGreat": "Great",
+  "fastingMoodGood": "Good",
+  "fastingMoodOkay": "Okay",
+  "fastingMoodTired": "Tired",
+  "fastingMoodHungry": "Hungry",
+  "fastingHistoryTitle": "Past sessions",
+  "fastingHistoryEmpty": "Your completed and closed sessions will appear here.",
+  "fastingStatsSessions": "Sessions",
+  "fastingStatsTotalTime": "Total time",
+  "fastingDurationHoursMinutes": "{hours}h {minutes}m",
+  "@fastingDurationHoursMinutes": {
+    "placeholders": {
+      "hours": { "type": "int" },
+      "minutes": { "type": "int" }
+    }
+  },
+  "fastingStageReached": "Reached {stage}",
+  "@fastingStageReached": {
+    "placeholders": {
+      "stage": { "type": "String" }
+    }
+  },
   "profileImageLabel": "Add a photo",
   "profileImageReplace": "Change photo",
   "profileImageRemove": "Remove photo",
