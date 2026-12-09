@@ -119,7 +119,9 @@ import 'package:opennutritracker/features/fasting/domain/usecase/acknowledge_fas
 import 'package:opennutritracker/features/fasting/domain/usecase/cancel_fasting_usecase.dart';
 import 'package:opennutritracker/features/fasting/domain/usecase/complete_fasting_usecase.dart';
 import 'package:opennutritracker/features/fasting/domain/usecase/get_active_fasting_session_usecase.dart';
+import 'package:opennutritracker/features/fasting/domain/usecase/get_fasting_history_usecase.dart';
 import 'package:opennutritracker/features/fasting/domain/usecase/start_fasting_usecase.dart';
+import 'package:opennutritracker/features/fasting/domain/usecase/update_fasting_session_usecase.dart';
 import 'package:opennutritracker/features/fasting/presentation/bloc/fasting_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
@@ -236,9 +238,7 @@ Future<void> initLocator() async {
   // The iOS home-screen widget's App Group copy. One instance for Home,
   // the language picker, delete-all and the profile switch, so they share
   // the App Group it resolves once from the bundle id.
-  locator.registerLazySingleton<CalorieWidgetStore>(
-    HomeWidgetCalorieStore.new,
-  );
+  locator.registerLazySingleton<CalorieWidgetStore>(HomeWidgetCalorieStore.new);
 
   // Cache manager
   locator.registerLazySingleton<CacheManager>(
@@ -336,15 +336,14 @@ Future<void> initLocator() async {
   // create-from-popup flow on the same tab — both must mutate / observe the
   // same instance so the list refreshes after a new entry is created.
   locator.registerLazySingleton<CustomMealsBloc>(
-    () =>
-        CustomMealsBloc(
-          locator(),
-          locator(),
-          locator(),
-          locator(),
-          locator(),
-          locator(),
-        ),
+    () => CustomMealsBloc(
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+    ),
   );
 
   locator.registerFactory<ActivitiesBloc>(() => ActivitiesBloc(locator()));
@@ -397,6 +396,8 @@ Future<void> initLocator() async {
   // state reset cleanly each time the user opens the screen.
   locator.registerFactory<FastingBloc>(
     () => FastingBloc(
+      locator(),
+      locator(),
       locator(),
       locator(),
       locator(),
@@ -625,6 +626,8 @@ Future<void> initLocator() async {
   locator.registerFactory(() => CompleteFastingUseCase(locator()));
   locator.registerFactory(() => GetActiveFastingSessionUseCase(locator()));
   locator.registerFactory(() => AcknowledgeFastingWarningUseCase(locator()));
+  locator.registerFactory(() => UpdateFastingSessionUseCase(locator()));
+  locator.registerFactory(() => GetFastingHistoryUseCase(locator()));
 
   // Recipe use cases
   locator.registerLazySingleton(() => ComputeRecipeNutritionUseCase());
