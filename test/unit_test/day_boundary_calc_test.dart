@@ -396,6 +396,94 @@ void main() {
     });
   });
 
+  group('DayBoundaryCalc.momentInLogicalDay', () {
+    // The day and time of an entry the user picks rather than the clock:
+    // "I had it on the 12th at 20:00", typed in after midnight on the 13th.
+    final the12th = DateTime(2026, 12, 12);
+
+    test('without a boundary the diary day is the calendar date', () {
+      expect(
+        DayBoundaryCalc.momentInLogicalDay(the12th, 20, 0, 0),
+        DateTime(2026, 12, 12, 20),
+      );
+      expect(
+        DayBoundaryCalc.momentInLogicalDay(the12th, 1, 30, null),
+        DateTime(2026, 12, 12, 1, 30),
+      );
+    });
+
+    test('a time before the boundary falls on the next calendar date', () {
+      // With "Day starts at" 04:00, 01:30 on the diary's 12th is the
+      // small hours of the 13th.
+      expect(
+        DayBoundaryCalc.momentInLogicalDay(the12th, 1, 30, 240),
+        DateTime(2026, 12, 13, 1, 30),
+      );
+      expect(
+        DayBoundaryCalc.momentInLogicalDay(the12th, 4, 0, 240),
+        DateTime(2026, 12, 12, 4),
+      );
+      expect(
+        DayBoundaryCalc.momentInLogicalDay(the12th, 3, 59, 240),
+        DateTime(2026, 12, 13, 3, 59),
+      );
+    });
+
+    test('a picked midnight is a moment, not a day label', () {
+      // A bare midnight reads as "a day, no time": the time chip would
+      // show nothing picked, and under a boundary the entry would be
+      // filed by its calendar date instead of rolling back.
+      final midnight = DayBoundaryCalc.momentInLogicalDay(the12th, 0, 0, 0);
+      expect(DayBoundaryCalc.isDayLabel(midnight), isFalse);
+      expect((midnight.hour, midnight.minute), (0, 0));
+      expect(DayBoundaryCalc.dayLabelOf(midnight, 0), the12th);
+
+      final underBoundary = DayBoundaryCalc.momentInLogicalDay(
+        the12th,
+        0,
+        0,
+        240,
+      );
+      expect(DayBoundaryCalc.isDayLabel(underBoundary), isFalse);
+      expect(DayBoundaryCalc.dayLabelOf(underBoundary, 240), the12th);
+    });
+
+    test('is the inverse of dayLabelOf for every time of day', () {
+      // Whatever is picked, the Diary lists the entry under the day that
+      // was picked. One disagreement would log a food to a day the user
+      // did not choose.
+      //
+      // Winter and month-end dates only: no zone moves its clocks on or
+      // next to them. Beside a clock change the boundary itself is an
+      // hour off (see the method), in whatever zone the suite runs in.
+      final labels = [
+        the12th,
+        DateTime.utc(2026, 12, 12),
+        DateTime(2026, 12, 31),
+        DateTime(2026, 2, 28),
+      ];
+      for (final offset in const [null, -5, 0, 1, 240, 270, 1439, 1440]) {
+        for (final label in labels) {
+          for (var hour = 0; hour < 24; hour++) {
+            for (final minute in const [0, 1, 29, 30, 59]) {
+              final moment = DayBoundaryCalc.momentInLogicalDay(
+                label,
+                hour,
+                minute,
+                offset,
+              );
+              expect(
+                DayBoundaryCalc.dayKeyOf(moment, offset),
+                label.toParsedDay(),
+                reason: '$label $hour:$minute at $offset minutes',
+              );
+            }
+          }
+        }
+      }
+    });
+  });
+
   group('ConfigEntity-level clamping (via the minutes companion)', () {
     // The actual clamping happens at the entity boundary, but the
     // data-source code path also defends itself. This documents the

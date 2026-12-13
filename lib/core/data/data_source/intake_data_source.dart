@@ -76,6 +76,10 @@ class IntakeDataSource {
 
   /// Applies [fields] to every stored copy of [intakeId], so an install
   /// the old import doubled (#1357) ends up with copies that agree.
+  ///
+  /// `amount` and `dateTime` are the fields an edit can change. A new
+  /// `dateTime` can list the entry under another day; the caller moves its
+  /// totals to that day's row.
   Future<IntakeDBO?> updateIntake(
     String intakeId,
     Map<String, dynamic> fields,
@@ -94,6 +98,7 @@ class IntakeDataSource {
     }
     for (final copy in copies) {
       copy.value.amount = fields['amount'] ?? copy.value.amount;
+      copy.value.dateTime = fields['dateTime'] ?? copy.value.dateTime;
     }
     await _intakeBox.putAll({for (final copy in copies) copy.key: copy.value});
     return _intakeBox.get(copies.first.key);

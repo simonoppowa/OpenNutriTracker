@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/add_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/move_intake_totals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
@@ -56,6 +57,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final DeleteWaterIntakeUsecase _deleteWaterIntakeUsecase;
   final CalorieWidgetStore _calorieWidgetStore;
 
+  /// Moves an entry's totals to another day when an edit changes its date.
+  /// Left out where a test only edits amounts.
+  final MoveIntakeTotalsUsecase? _moveIntakeTotals;
+
   DateTime currentDay = DateTime.now();
 
   HomeBloc(
@@ -75,7 +80,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     this._addWaterIntakeUsecase,
     this._deleteWaterIntakeUsecase, {
     CalorieWidgetStore? calorieWidgetStore,
+    MoveIntakeTotalsUsecase? moveIntakeTotals,
   }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore(),
+       _moveIntakeTotals = moveIntakeTotals,
        super(HomeInitial()) {
     on<LoadItemsEvent>((event, emit) async {
       emit(HomeLoadingState());
@@ -320,13 +327,16 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     _addConfigUsecase.setConfigDisclaimer(acceptedDisclaimer);
   }
 
-  Future<void> updateIntakeItem(
+  /// Applies [fields] — `amount`, `dateTime` or both — to the entry and
+  /// keeps the day totals in step. Returns the day the edit moved the
+  /// entry to, or null when it stayed on today.
+  Future<DateTime?> updateIntakeItem(
     String intakeId,
     Map<String, dynamic> fields,
   ) async {
     // The day, the entry and its row under one lock, so no boundary move
     // or reconciliation lands between them (#1317).
-    final dateTime = await withTrackedDayLockOnProfile(() async {
+    final updated = await withTrackedDayLockOnProfile(() async {
       final dateTime = await _currentLogicalDay();
       // Get old intake values
       final oldIntakeObject = await _getIntakeUsecase.getIntakeById(intakeId);
@@ -336,11 +346,26 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         fields,
       );
       if (newIntakeObject == null) return null;
-      await _updateIntakeTotals(dateTime, oldIntakeObject, newIntakeObject);
-      return dateTime;
+      final movedTo = await _moveIntakeTotals?.dayMovedTo(
+        oldIntakeObject,
+        newIntakeObject,
+      );
+      if (movedTo != null) {
+        // A new date or time lists the entry under another day: its
+        // totals leave today's row for that day's.
+        await _moveIntakeTotals!.move(
+          fromDay: dateTime,
+          before: oldIntakeObject,
+          after: newIntakeObject,
+        );
+      } else {
+        await _updateIntakeTotals(dateTime, oldIntakeObject, newIntakeObject);
+      }
+      return (today: dateTime, movedTo: movedTo);
     });
-    if (dateTime == null) return;
-    _updateDiaryPage(dateTime);
+    if (updated == null) return null;
+    _updateDiaryPage(updated.today);
+    return updated.movedTo;
   }
 
   Future<void> _updateIntakeTotals(

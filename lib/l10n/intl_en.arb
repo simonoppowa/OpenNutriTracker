@@ -1571,5 +1571,34 @@
   "removeIngredientLabel": "Remove ingredient",
   "@removeIngredientLabel": {
     "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
+  },
+  "intakeDateTodayLabel": "Today",
+  "@intakeDateTodayLabel": {
+    "description": "Label of the date chip on a food entry when the entry is logged to today."
+  },
+  "intakeDateYesterdayLabel": "Yesterday",
+  "@intakeDateYesterdayLabel": {
+    "description": "Label of the date chip on a food entry when the entry is logged to yesterday."
+  },
+  "intakeDateTooltip": "Date eaten",
+  "@intakeDateTooltip": {
+    "description": "Tooltip and screen reader label of the chip that opens the date picker for a food entry."
+  },
+  "intakeTimeTooltip": "Time eaten",
+  "@intakeTimeTooltip": {
+    "description": "Tooltip and screen reader label of the chip that opens the time picker for a food entry."
+  },
+  "intakeTimeNotSetLabel": "Set time",
+  "@intakeTimeNotSetLabel": {
+    "description": "Label of the time chip on a food entry that has a date but no time of day yet."
+  },
+  "intakeMovedSnackbar": "Moved to {date}",
+  "@intakeMovedSnackbar": {
+    "description": "Shown after an edit changed the day a food entry is logged to. {date} is a formatted date such as 'Sat, Dec 12'.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   }
 }

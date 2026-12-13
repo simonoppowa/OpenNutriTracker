@@ -172,6 +172,47 @@ class DayBoundaryCalc {
         dayA.day == dayB.day;
   }
 
+  /// The moment a clock reading of [hour]:[minute] falls at within the
+  /// diary day labelled [dayLabel], given [offsetTotalMinutes] — the
+  /// inverse of [dayLabelOf], for an entry whose day and time the user
+  /// picks instead of the clock.
+  ///
+  /// A reading before the boundary belongs to the diary day that began on
+  /// the previous calendar date, so it falls on the calendar date after
+  /// the label: with a 04:00 boundary, 01:30 on the diary's 12th is 01:30
+  /// on the 13th. Without a boundary the label's own date is the date.
+  ///
+  /// Never a day label itself: a picked midnight is stored a millisecond
+  /// late, or [isDayLabel] would read it as "no time" and file it by its
+  /// calendar date whatever the boundary.
+  ///
+  /// Exact except next to a clock change under a boundary. [dayLabelOf]
+  /// subtracts elapsed time, so on the day the clocks move the boundary
+  /// sits an hour off the configured one, and the hour beside it belongs
+  /// to the neighbouring diary day — for a picked time as for an entry
+  /// logged live in that hour. The result is then listed a day from
+  /// [dayLabel]; callers show the day [dayLabelOf] gives back, not the one
+  /// they asked for.
+  static DateTime momentInLogicalDay(
+    DateTime dayLabel,
+    int hour,
+    int minute,
+    int? offsetTotalMinutes,
+  ) {
+    final beforeBoundary =
+        hour * 60 + minute < _sanitiseTotalMinutes(offsetTotalMinutes);
+    final moment = DateTime(
+      dayLabel.year,
+      dayLabel.month,
+      dayLabel.day + (beforeBoundary ? 1 : 0),
+      hour,
+      minute,
+    );
+    return isDayLabel(moment)
+        ? moment.add(const Duration(milliseconds: 1))
+        : moment;
+  }
+
   static DateTime _logicalDayOfTotalMinutes(DateTime moment, int totalMinutes) {
     final shifted = moment.subtract(Duration(minutes: totalMinutes));
     return DateTime(shifted.year, shifted.month, shifted.day);

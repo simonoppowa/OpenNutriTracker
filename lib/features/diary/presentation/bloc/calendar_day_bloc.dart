@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_activity_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/move_intake_totals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
@@ -36,6 +37,10 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
   final GetConfigUsecase _getConfigUsecase;
   final AddConfigUsecase _addConfigUsecase;
 
+  /// Moves an entry's totals to another day when an edit changes its date.
+  /// Left out where a test only edits amounts.
+  final MoveIntakeTotalsUsecase? _moveIntakeTotals;
+
   DateTime? _currentDay;
 
   CalendarDayBloc(
@@ -48,8 +53,10 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     this._updateIntakeUsecase,
     this._updateUserActivityUsecase,
     this._getConfigUsecase,
-    this._addConfigUsecase,
-  ) : super(CalendarDayInitial()) {
+    this._addConfigUsecase, {
+    MoveIntakeTotalsUsecase? moveIntakeTotals,
+  }) : _moveIntakeTotals = moveIntakeTotals,
+       super(CalendarDayInitial()) {
     on<LoadCalendarDayEvent>((event, emit) async {
       emit(CalendarDayLoading());
       final day = _dateLabel(event.day);
@@ -202,14 +209,17 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     });
   }
 
-  Future<void> updateIntakeItem(
+  /// Applies [fields] — `amount`, `dateTime` or both — to the entry listed
+  /// under [day] and keeps the day totals in step. Returns the day the edit
+  /// moved the entry to, or null when it stayed on [day].
+  Future<DateTime?> updateIntakeItem(
     String intakeId,
     Map<String, dynamic> fields,
     DateTime day,
   ) async {
     day = _dateLabel(day);
     // The entry and its row together (#1317).
-    await withTrackedDayLockOnProfile(() async {
+    return withTrackedDayLockOnProfile<DateTime?>(() async {
       final oldIntake = await _getIntakeUsecase.getIntakeById(intakeId);
       assert(oldIntake != null);
       final newIntake = await _updateIntakeUsecase.updateIntake(
@@ -217,7 +227,19 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
         fields,
       );
       assert(newIntake != null);
-      if (oldIntake!.amount > newIntake!.amount) {
+      final movedTo = await _moveIntakeTotals?.dayMovedTo(
+        oldIntake!,
+        newIntake!,
+      );
+      if (movedTo != null) {
+        // A new date or time lists the entry under another day: its
+        // totals leave this day's row for that day's.
+        await _moveIntakeTotals!.move(
+          fromDay: day,
+          before: oldIntake!,
+          after: newIntake!,
+        );
+      } else if (oldIntake!.amount > newIntake!.amount) {
         await _addTrackedDayUsecase.removeDayCaloriesTracked(
           day,
           oldIntake.totalKcal - newIntake.totalKcal,
@@ -242,6 +264,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
               newIntake.totalProteinsGram - oldIntake.totalProteinsGram,
         );
       }
+      return movedTo;
     });
   }
 
