@@ -14,6 +14,7 @@ import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/demo/unsplash_attribution.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_time.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/favourite_toggle_button.dart';
@@ -48,7 +49,16 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   final _scrollController = ScrollController();
 
   late MealEntity meal;
-  late DateTime _day;
+
+  /// When the food was eaten, which the sheet's date and time chips change.
+  /// The add-food screen's own when this screen was opened from it, so a
+  /// food sent to its list is logged with the time picked here; otherwise
+  /// one of this screen's, starting from the day it was opened for.
+  late LogTime _logTime;
+
+  /// The [LogTime] this screen was handed, to hand on; null when
+  /// [_logTime] is its own.
+  LogTime? _sharedLogTime;
   late IntakeTypeEntity intakeTypeEntity;
 
   final quantityTextController = TextEditingController();
@@ -98,11 +108,20 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
 
   @override
   void dispose() {
+    if (_argumentsRead) {
+      _logTime.removeListener(_onLogTimeChanged);
+      // Its own only; the add-food screen's outlives this screen.
+      if (_sharedLogTime == null) _logTime.dispose();
+    }
     _scrollController.removeListener(_handleScroll);
     _scrollController.dispose();
     quantityTextController.dispose();
     super.dispose();
   }
+
+  /// The banner counts the food against the day it will be logged to.
+  void _onLogTimeChanged() =>
+      _mealDetailBloc.add(LoadDailyTotalsEvent(_logTime.value));
 
   void _handleScroll() {
     final show = _scrollController.offset >= _collapseScrollThreshold - 4;
@@ -146,7 +165,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           ModalRoute.of(context)?.settings.arguments
               as MealDetailScreenArguments;
       meal = args.mealEntity;
-      _day = args.day;
+      _sharedLogTime = args.logTime;
+      _logTime = args.logTime ?? LogTime(args.day);
+      _logTime.addListener(_onLogTimeChanged);
       intakeTypeEntity = args.intakeTypeEntity;
       _usesImperialUnits = args.usesImperialUnits;
       _logTray = args.logTray;
@@ -160,7 +181,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       _mealDetailBloc.add(HydrateMealEvent(meal));
     }
 
-    _mealDetailBloc.add(LoadDailyTotalsEvent(_day));
+    _mealDetailBloc.add(LoadDailyTotalsEvent(_logTime.value));
 
     _applyInitialSelection();
 
@@ -366,7 +387,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           builder: (context, selectedUnit) {
             return MealDetailBottomSheet(
               product: meal,
-              day: _day,
+              day: _logTime.value,
+              logTime: _logTime,
               intakeTypeEntity: intakeTypeEntity,
               selectedUnit: selectedUnit,
               usesImperialUnits: _usesImperialUnits,
@@ -453,12 +475,13 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                   Navigator.of(context).pushNamed(
                     NavigationOptions.editMealRoute,
                     arguments: EditMealScreenArguments(
-                      _day,
+                      _logTime.value,
                       meal,
                       intakeTypeEntity,
                       _usesImperialUnits,
                       logTray: _logTray,
                       editingTrayItem: _editingTrayItem,
+                      logTime: _sharedLogTime,
                     ),
                   );
                 },
@@ -640,6 +663,10 @@ class MealDetailScreenArguments {
   /// saves over the row instead of adding another.
   final LogTrayItem? editingTrayItem;
 
+  /// The add-food screen's date and time, when the screen was opened from
+  /// it. Takes the place of [day], and a change made here shows there.
+  final LogTime? logTime;
+
   MealDetailScreenArguments(
     this.mealEntity,
     this.intakeTypeEntity,
@@ -647,6 +674,7 @@ class MealDetailScreenArguments {
     this.usesImperialUnits, {
     this.logTray,
     this.editingTrayItem,
+    this.logTime,
   });
 }
 
