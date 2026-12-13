@@ -5,10 +5,12 @@ import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/presentation/widgets/intake_date_time_field.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/serving_label_localizer.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_time.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -21,7 +23,14 @@ import 'package:opennutritracker/generated/l10n.dart';
 
 class MealDetailBottomSheet extends StatefulWidget {
   final MealEntity product;
+
+  /// The day the food is logged to, until the date or time chip changes
+  /// it. Not read when a [logTime] is given.
   final DateTime day;
+
+  /// When the food was eaten, shared with the screens around this sheet.
+  /// Without one the sheet keeps its own, starting from [day].
+  final LogTime? logTime;
   final IntakeTypeEntity intakeTypeEntity;
   final TextEditingController quantityTextController;
   final MealDetailBloc mealDetailBloc;
@@ -49,6 +58,7 @@ class MealDetailBottomSheet extends StatefulWidget {
     super.key,
     required this.product,
     required this.day,
+    this.logTime,
     required this.intakeTypeEntity,
     required this.quantityTextController,
     required this.onQuantityOrUnitChanged,
@@ -69,6 +79,8 @@ class MealDetailBottomSheet extends StatefulWidget {
 class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   final _quantityFocusNode = FocusNode();
 
+  late final LogTime _logTime = widget.logTime ?? LogTime(widget.day);
+
   /// Set from the first tap on Add until its submission ends. The save can
   /// wait for the tracked-day lock (#1317) with the sheet still open, and
   /// a second tap would pass the duplicate check again and log the meal
@@ -88,6 +100,8 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   @override
   void dispose() {
     widget.logTray?.removeListener(_onTrayChanged);
+    // Its own only; one it was handed belongs to the screen that made it.
+    if (widget.logTime == null) _logTime.dispose();
     _quantityFocusNode.removeListener(_onQuantityFocusChanged);
     _quantityFocusNode.dispose();
     widget.quantityTextController.removeListener(_onQuantityChanged);
@@ -267,30 +281,51 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                           ),
                         ],
                       ),
-                      if (quickOptions.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(
-                            top: Dimens.spacing12,
-                          ),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Wrap(
-                              spacing: Dimens.spacing8,
-                              children: [
-                                for (final option in quickOptions)
-                                  Semantics(
-                                    identifier:
-                                        'meal-detail-chip-${option.id}',
-                                    child: ActionChip(
-                                      label: Text(option.label),
-                                      onPressed: () =>
-                                          _onQuickServingSelected(option),
+                      // The portion presets, and when the food was eaten:
+                      // now, unless it is being logged after the fact. On
+                      // one line where both fit, presets at the start and
+                      // the date and time at the end, so the sheet is no
+                      // taller for it; the date and time drop to a line of
+                      // their own where they do not.
+                      Padding(
+                        padding: const EdgeInsets.only(top: Dimens.spacing12),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            spacing: Dimens.spacing8,
+                            children: [
+                              if (quickOptions.isNotEmpty)
+                                Wrap(
+                                  spacing: Dimens.spacing8,
+                                  children: [
+                                    for (final option in quickOptions)
+                                      Semantics(
+                                        identifier:
+                                            'meal-detail-chip-${option.id}',
+                                        child: ActionChip(
+                                          label: Text(option.label),
+                                          onPressed: () =>
+                                              _onQuickServingSelected(option),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ValueListenableBuilder<DateTime>(
+                                valueListenable: _logTime,
+                                builder: (context, eatenAt, _) =>
+                                    IntakeDateTimeField(
+                                      value: eatenAt,
+                                      onChanged: (value) =>
+                                          _logTime.value = value,
+                                      identifierPrefix: 'meal-detail',
+                                      enabled: !_submitting,
                                     ),
-                                  ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
+                      ),
                       const SizedBox(height: Dimens.spacing16),
                       Semantics(
                         identifier: 'meal-detail-add',
@@ -495,7 +530,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       widget.mealDetailBloc.state.totalQuantityConverted,
       widget.intakeTypeEntity,
       widget.product,
-      widget.day,
+      _logTime.value,
     );
 
     // Refresh Home Page
@@ -518,22 +553,24 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   // #212: Check if this meal was already added today for the same meal type
   Future<bool> _checkForDuplicate(BuildContext context) async {
     final getIntakeUsecase = locator<GetIntakeUsecase>();
+    // The day it is being logged to, which the date chip may have changed.
+    final day = _logTime.value;
     final List<IntakeEntity> todayIntakes;
 
     switch (widget.intakeTypeEntity) {
       case IntakeTypeEntity.breakfast:
         todayIntakes = await getIntakeUsecase.getBreakfastIntakeByDay(
-          widget.day,
+          day,
         );
         break;
       case IntakeTypeEntity.lunch:
-        todayIntakes = await getIntakeUsecase.getLunchIntakeByDay(widget.day);
+        todayIntakes = await getIntakeUsecase.getLunchIntakeByDay(day);
         break;
       case IntakeTypeEntity.dinner:
-        todayIntakes = await getIntakeUsecase.getDinnerIntakeByDay(widget.day);
+        todayIntakes = await getIntakeUsecase.getDinnerIntakeByDay(day);
         break;
       case IntakeTypeEntity.snack:
-        todayIntakes = await getIntakeUsecase.getSnackIntakeByDay(widget.day);
+        todayIntakes = await getIntakeUsecase.getSnackIntakeByDay(day);
         break;
     }
 

@@ -157,6 +157,9 @@ class _FakeProducts extends Fake implements ProductsRepository {
 
 class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
   final writes = <({String unit, String amount, String? name})>[];
+
+  /// The day each of [writes] was logged with.
+  final days = <DateTime>[];
   int? failAt;
 
   /// When set, every write waits on it.
@@ -174,6 +177,7 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
     if (failAt == writes.length) throw StateError('write failed');
     await gate?.future;
     writes.add((unit: unit, amount: amountText, name: meal.name));
+    days.add(day);
   }
 }
 
@@ -1047,6 +1051,132 @@ void main() {
 
       expect(pushed.single.name, NavigationOptions.mealDetailRoute);
       expect(_logButton(), findsNothing);
+    });
+  });
+  group('when it was eaten', () {
+    /// Picks [day] of October 2026, the month the screen was opened for,
+    /// in the date picker the title's date button opens.
+    Future<void> pickDay(
+      WidgetTester tester,
+      String identifier,
+      int day,
+    ) async {
+      await tester.tap(find.bySemanticsIdentifier(identifier));
+      await tester.pumpAndSettle();
+      final picker = find.byType(DatePickerDialog);
+      await tester.tap(
+        find.descendant(of: picker, matching: find.text('$day')),
+      );
+      await tester.tap(find.descendant(of: picker, matching: find.text('OK')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('untouched, the list is logged to the day the screen was '
+        'opened for', (tester) async {
+      await _register([_meal('Oats')]);
+      await _openAddMeal(tester, []);
+      await _tapPlus(tester, 'Oats');
+      await tester.pumpAndSettle();
+
+      await tester.tap(_logButton());
+      await tester.pumpAndSettle();
+
+      expect(_mealDetailBloc.days, [DateTime(2026, 10, 18)]);
+    });
+
+    testWidgets('a day picked under the title is the day the list is logged '
+        'to', (tester) async {
+      await _register([_meal('Oats'), _meal('Milk')]);
+      await _openAddMeal(tester, []);
+      await _tapPlus(tester, 'Oats');
+      await tester.pumpAndSettle();
+
+      // Picked after the first food was added: the list is dated when it
+      // is logged, not food by food.
+      await pickDay(tester, 'add-meal-date', 17);
+      await _tapPlus(tester, 'Milk');
+      await tester.pumpAndSettle();
+      await tester.tap(_logButton());
+      await tester.pumpAndSettle();
+
+      expect(_mealDetailBloc.writes.map((w) => w.name), ['Oats', 'Milk']);
+      expect(_mealDetailBloc.days, [
+        DateTime(2026, 10, 17),
+        DateTime(2026, 10, 17),
+      ]);
+    });
+
+    testWidgets('every screen it opens is handed the same date and time', (
+      tester,
+    ) async {
+      await _register([_meal('Oats')]);
+      final pushed = <RouteSettings>[];
+      await _openAddMeal(tester, pushed);
+      await pickDay(tester, 'add-meal-date', 17);
+
+      await tester.tap(_card('Oats'));
+      await tester.pumpAndSettle();
+      final detail = pushed.last.arguments as MealDetailScreenArguments;
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.bySemanticsIdentifier('add-meal-method-barcode'));
+      await tester.pumpAndSettle();
+      final scanner = pushed.last.arguments as ScannerScreenArguments;
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.bySemanticsIdentifier('add-meal-method-photo'));
+      await tester.pumpAndSettle();
+      final review = pushed.last.arguments as BulkAddScreenArguments;
+
+      expect(detail.logTime, isNotNull);
+      expect(detail.logTime!.value, DateTime(2026, 10, 17));
+      expect(detail.day, DateTime(2026, 10, 17));
+      expect(scanner.logTime, same(detail.logTime));
+      expect(scanner.day, DateTime(2026, 10, 17));
+      expect(review.logTime, same(detail.logTime));
+      expect(review.eatenAt, DateTime(2026, 10, 17));
+
+      // A day picked on one of those screens is the one this screen logs
+      // its list with.
+      detail.logTime!.value = DateTime(2026, 10, 16, 20);
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
+      await _tapPlus(tester, 'Oats');
+      await tester.pumpAndSettle();
+      await tester.tap(_logButton());
+      await tester.pumpAndSettle();
+      expect(_mealDetailBloc.days, [DateTime(2026, 10, 16, 20)]);
+    });
+
+    testWidgets('Quick add logs on the day picked on its own sheet', (
+      tester,
+    ) async {
+      await _register([]);
+      final addIntake = _RecordingAddIntakeUsecase();
+      getIt
+        ..registerSingleton<AddIntakeUsecase>(addIntake)
+        ..registerSingleton<AddTrackedDayUsecase>(
+          _ExistingDayAddTrackedDayUsecase(),
+        );
+      await _openAddMeal(tester, []);
+
+      await tester.tap(find.bySemanticsIdentifier('add-meal-quick-add'));
+      await tester.pumpAndSettle();
+      Finder field(String id) => find.descendant(
+        of: find.bySemanticsIdentifier(id),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(field('quick-add-title'), 'Cake');
+      await tester.enterText(field('quick-add-energy'), '350');
+      await tester.pumpAndSettle();
+      await pickDay(tester, 'quick-add-date', 17);
+      await tester.tap(find.bySemanticsIdentifier('quick-add-submit'));
+      await tester.pumpAndSettle();
+
+      expect(addIntake.stored.single.meal.name, 'Cake');
+      expect(addIntake.stored.single.dateTime, DateTime(2026, 10, 17));
     });
   });
 }

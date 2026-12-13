@@ -13,6 +13,7 @@ import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_const.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_time.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/favourite_toggle_button.dart';
 import 'package:opennutritracker/features/add_meal/util/food_emoji_resolver.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
@@ -34,6 +35,10 @@ class MealItemCard extends StatelessWidget {
   /// amount without opening it. Null keeps the + opening the detail screen.
   final VoidCallback? onQuickAdd;
 
+  /// The add-food screen's date and time, handed to the detail screen the
+  /// card opens, where it takes the place of [day].
+  final LogTime? logTime;
+
   const MealItemCard({
     super.key,
     required this.day,
@@ -43,6 +48,7 @@ class MealItemCard extends StatelessWidget {
     this.favouriteSemanticsIdentifier,
     this.logTray,
     this.onQuickAdd,
+    this.logTime,
   });
 
   @override
@@ -250,9 +256,10 @@ class MealItemCard extends StatelessWidget {
       arguments: MealDetailScreenArguments(
         mealEntity,
         addMealType.getIntakeType(),
-        day,
+        logTime?.value ?? day,
         usesImperialUnits,
         logTray: logTray,
+        logTime: logTime,
       ),
     );
   }
