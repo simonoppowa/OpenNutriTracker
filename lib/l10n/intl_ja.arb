@@ -1,0 +1,1912 @@
+{
+  "activityExample": "例：ランニング、サイクリング、ヨガなど",
+  "activityLabel": "運動",
+  "addItemLabel": "新しい項目を追加：",
+  "addLabel": "追加",
+  "addToSectionLabel": "{section}に追加",
+  "@addToSectionLabel": {
+    "description": "Screen reader label of the plus at the foot of a meal or activity list, e.g. 'Add to Breakfast'.",
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "additionalInfoLabelCompendium2011": "運動データは\n『2024 Compendium\nof Physical Activities』\nに基づいています。",
+  "additionalInfoLabelCustom": "カスタム食品",
+  "additionalInfoLabelFDC": "FoodData Centralで\n詳細を確認",
+  "additionalInfoLabelSource": "{sourceName}で\n詳細を確認",
+  "@additionalInfoLabelSource": {
+    "placeholders": {
+      "sourceName": {
+        "type": "String"
+      }
+    }
+  },
+  "foodSourcesAlwaysEnabledLabel": "常に有効",
+  "foodSourcesHelpText": "以下のデータベースから食品を検索します。商品検索とバーコード検索に使うOpen Food Factsは常に有効です。",
+  "machineTranslatedNameHint": "自動翻訳された名称です",
+  "measureUnitBar": "{count, plural, one{本} other{本}}",
+  "@measureUnitBar": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitBottle": "{count, plural, one{本} other{本}}",
+  "@measureUnitBottle": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitCan": "{count, plural, one{缶} other{缶}}",
+  "@measureUnitCan": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitCup": "{count, plural, one{カップ} other{カップ}}",
+  "@measureUnitCup": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitEgg": "{count, plural, one{個} other{個}}",
+  "@measureUnitEgg": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitPackage": "{count, plural, one{パック} other{パック}}",
+  "@measureUnitPackage": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitPiece": "{count, plural, one{個} other{個}}",
+  "@measureUnitPiece": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitPortion": "{count, plural, one{人分} other{人分}}",
+  "@measureUnitPortion": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitServing": "{count, plural, one{食分} other{食分}}",
+  "@measureUnitServing": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitSlice": "{count, plural, one{枚} other{枚}}",
+  "@measureUnitSlice": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitTablespoon": "{count, plural, one{大さじ} other{大さじ}}",
+  "@measureUnitTablespoon": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "measureUnitTeaspoon": "{count, plural, one{小さじ} other{小さじ}}",
+  "@measureUnitTeaspoon": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "settingsFoodSourcesLabel": "食品データベース",
+  "settingsFoodSourcesSubtitle": "食品の検索に使うデータベースを選べます。",
+  "onboardingOtherOptionsLabel": "その他の設定",
+  "onboardingOtherOptionsSubtitle": "使いやすいようにアプリを設定しましょう。どの項目も後から「設定」で変更できます。",
+  "additionalInfoLabelOFF": "Open Food Factsで\n詳細を確認",
+  "additionalInfoLabelRecipe": "自作レシピ",
+  "additionalInfoLabelUnknown": "不明な食品",
+  "ageLabel": "年齢",
+  "allItemsLabel": "すべて",
+  "alphaVersionName": "[アルファ版]",
+  "appDescription": "OpenNutriTrackerは、カロリーや栄養素の摂取量を記録できる無料のオープンソースアプリです。プライバシーの保護を重視しています。",
+  "appLicenseLabel": "GPL-3.0ライセンス",
+  "appTitle": "OpenNutriTracker",
+  "appVersionName": "バージョン {versionNumber}",
+  "@appVersionName": {
+    "placeholders": {
+      "versionNumber": {
+        "type": "String"
+      }
+    }
+  },
+  "barcodeInvalidEan13CheckDigit": "13桁のバーコードの末尾の数字が正しくないようです。入力した番号を確認してください。",
+  "baseQuantityLabel": "栄養成分の基準量",
+  "bmiInfo": "BMI（体格指数）は、成人の過体重や肥満の程度を判定する指標です。体重（kg）を身長（m）の二乗で割って求めます（kg/m²）。\n\nBMIは脂肪と筋肉を区別しないため、体格によっては実態を正しく反映しないことがあります。",
+  "bmiInfoClassificationSection": "WHOの分類",
+  "bmiInfoFormulaSection": "計算式",
+  "bmiInfoScreenTitle": "BMIの計算方法",
+  "bmiLabel": "BMI",
+  "breakfastExample": "例：シリアル、牛乳、コーヒーなど",
+  "breakfastLabel": "朝食",
+  "burnedLabel": "消費",
+  "buttonNextLabel": "次へ",
+  "buttonResetLabel": "リセット",
+  "buttonSaveLabel": "保存",
+  "buttonStartLabel": "開始",
+  "buttonYesLabel": "はい",
+  "calciumLabel": "カルシウム",
+  "calculationsMacronutrientsDistributionLabel": "PFCバランス",
+  "calculationsMacrosDistribution": "炭水化物{pctCarbs}%、脂質{pctFats}%、たんぱく質{pctProteins}%",
+  "@calculationsMacrosDistribution": {
+    "placeholders": {
+      "pctCarbs": {},
+      "pctFats": {},
+      "pctProteins": {}
+    }
+  },
+  "calculationsRecommendedLabel": "（推奨）",
+  "calculationsTDEEIOM2006Label": "米国医学研究所（IOM）の推定式（2005年）",
+  "calculationsTDEELabel": "TDEEの計算式",
+  "calorieWidgetAccessibilityLabel": "摂取カロリーは{consumed}キロカロリー、目標は{goal}キロカロリーです。",
+  "@calorieWidgetAccessibilityLabel": {
+    "description": "Spoken by VoiceOver for the iOS home-screen calorie widget.",
+    "placeholders": {
+      "consumed": {
+        "type": "String"
+      },
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "calorieWidgetDescription": "今日の摂取カロリーと目標を表示します。",
+  "@calorieWidgetDescription": {
+    "description": "Subtitle of the calorie widget in the iOS widget gallery."
+  },
+  "calorieWidgetGoalLabel": "目標 {goal}",
+  "@calorieWidgetGoalLabel": {
+    "description": "Shown under the kcal eaten inside the calorie widget's progress ring, e.g. 'of 2000'.",
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "calorieWidgetOpenAppHint": "アプリを開く",
+  "@calorieWidgetOpenAppHint": {
+    "description": "Calorie widget placeholder, shown until the app has written today's figures."
+  },
+  "caloriesProfileAveragedLabel": "男女の平均値（初期設定）",
+  "caloriesProfileEstrogenTypicalLabel": "エストロゲン優位の基準値",
+  "caloriesProfileInfoBody": "ノンバイナリーの方を対象としたカロリーの基準値は公表されていません。既存の計算式は、男性と女性それぞれのデータに基づいています。体のことを詳しく入力せずに始められるよう、初期設定では両者の平均を使います。これはあくまで目安です。「設定」のkcalスライダーでいつでも微調整できます。",
+  "caloriesProfileInfoTitle": "カロリー計算の基準",
+  "caloriesProfileTestosteroneTypicalLabel": "テストステロン優位の基準値",
+  "carbohydrateLabel": "炭水化物",
+  "carbsLabel": "炭水化物",
+  "carbsLabelShort": "C",
+  "cholesterolLabel": "コレステロール",
+  "chooseWeeklyWeightGoalLabel": "1週間の体重増減目標",
+  "chooseWeightGoalLabel": "体重管理の目標を選択",
+  "clearOffCacheConfirmContent": "端末に一時保存されたOpen Food FactsとFDCの検索結果やスキャン結果を削除します。キャッシュは次に検索やスキャンをしたときに自動で作成されます。自分で登録した食品は削除されません。",
+  "clearOffCacheConfirmTitle": "キャッシュを削除しますか？",
+  "clearOffCacheLabel": "キャッシュを削除",
+  "clearOffCacheSubtitle": "{count}件 · {size}",
+  "@clearOffCacheSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "cmLabel": "cm",
+  "codeCopiedLabel": "コードをコピーしました",
+  "copyCodeLabel": "コードをコピー",
+  "copyDialogTitle": "どの食事にコピーしますか？",
+  "copyOrDeleteTimeDialogContent": "「今日にコピー」を選ぶと、この食事を今日の記録にも追加できます。「削除」を選ぶと、元の記録が削除されます。",
+  "copyOrDeleteTimeDialogTitle": "操作を選択",
+  "createCustomDialogContent": "この食品を自分で登録しますか？",
+  "createCustomDialogTitle": "カスタム食品の登録",
+  "createRecipeTitle": "レシピを作成",
+  "csvImportContributeOffAndroidLink": "Android",
+  "csvImportContributeOffIosLink": "iOS",
+  "csvImportContributeOffPrefix": "バーコードがある場合は、ほかのユーザーも検索できるように、Open Food Factsへの商品登録にご協力ください。",
+  "csvImportErrorLabel": "CSVファイルを読み込めませんでした。形式を確認して、もう一度お試しください。",
+  "csvImportPartialLabel": "食事を{imported}件インポートしました。データに不備があるため、{skipped}行をスキップしました。",
+  "@csvImportPartialLabel": {
+    "placeholders": {
+      "imported": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "csvImportSuccessLabel": "食事を{count}件インポートしました。",
+  "@csvImportSuccessLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "customActivityDescription": "リストにない運動の消費カロリーや、フィットネストラッカーの測定値を直接入力できます。",
+  "customActivityDescriptionKj": "リストにない運動の消費エネルギーや、フィットネストラッカーの測定値をキロジュールで直接入力できます。",
+  "customActivityKcalHint": "例：250",
+  "customActivityKcalLabel": "消費カロリー",
+  "customActivityName": "カスタム運動",
+  "customActivityNameFieldHint": "例：自転車通勤（帰り）",
+  "customActivityNameFieldLabel": "運動名（任意）",
+  "customActivityPickFromTemplate": "保存済みのテンプレートから選択",
+  "customActivitySaveAsTemplate": "次回用にテンプレートとして保存",
+  "customActivityTemplatesEmpty": "保存済みのテンプレートはありません。カスタム運動を再利用するには、「次回用にテンプレートとして保存」にチェックを入れてください。",
+  "customMealBarcodeHint": "バーコードをスキャンするか番号を入力すると、後からこの食品を呼び出せます。",
+  "customMealBarcodeInvalid": "バーコードは8〜14桁の数字で入力してください。",
+  "customMealBarcodeLabel": "バーコード",
+  "customMealBarcodeScanButton": "バーコードをスキャン",
+  "customMealFormAdvanced": "詳細",
+  "customMealFormAdvancedHelp": "内容量と、基準量を100としたときの栄養成分を入力すると、食べた量に合わせて正確に換算できます。",
+  "customMealFormModeLabel": "入力モード",
+  "customMealFormSimple": "簡易",
+  "customMealFormSimpleHelp": "1食分の栄養成分の合計を入力してください。",
+  "customMealFormSimpleFieldHelper": "1食分あたりの量（{unit}）",
+  "@customMealFormSimpleFieldHelper": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "customMealsDeleteConfirmContent": "このプロフィールの食事日記から、この食品を使った記録もすべて削除されます。",
+  "customMealsDeleteConfirmTitle": "カスタム食品を削除しますか？",
+  "customMealsEmptyLabel": "保存済みのカスタム食品はありません",
+  "dailyKcalAdjustmentLabel": "1日あたりの調整量（Kcal）：",
+  "dailyKjAdjustmentLabel": "1日あたりの調整量（kJ）：",
+  "dataCollectionLabel": "不具合の修正に役立てるため、クラッシュレポートを送信します。食事の記録や体重のデータは含まれません。",
+  "deleteAllLabel": "すべて削除",
+  "settingsDeleteAllDataLabel": "プロフィールのデータをリセット",
+  "settingsDeleteAllDataSubtitle": "プロフィール、食事・運動・体重・断食の記録",
+  "settingsDeleteAllDataConfirmTitle": "プロフィールのデータをリセットしますか？",
+  "settingsDeleteAllDataConfirmContent": "現在のプロフィールの情報と、食事・運動・体重・断食の記録を削除します。他のプロフィールの記録は残りますが、この端末の全プロフィールで共有しているAIプロバイダーのAPIキーとサーバーアドレスは削除されます。共有のカスタム食品、レシピ、運動テンプレート、Open Food FactsとUSDA Food Data Centralの食品データベースには影響しません。この操作は元に戻せません。",
+  "policyChangeNoticeTitle": "プライバシーポリシーを更新しました",
+  "policyChangeNoticeBody": "アプリの動作に変更はありません。プライバシーポリシーの説明をより詳しくしました。\n\nこれまで検索内容をどのサービスに送信していたかを明記しました。また、ワークアウトの取り込みを有効にした場合のヘルスケアデータの取り扱いについて、新たに項目を設けました。食品検索用のサーバーが検索リクエストとともにおおよその位置情報を記録し、24時間保管することも明記しました。\n\n食事日記はこれまでどおり、端末内にのみ保存されます。",
+  "policyChangeNoticeReadAction": "プライバシーポリシーを読む",
+  "policyChangeNoticeDismissAction": "わかりました",
+  "settingsDeleteAllDataConfirmAction": "プロフィールをリセット",
+  "lowKcalWarningTitle": "1日の目標摂取カロリーが低めです",
+  "lowKcalWarningBody": "ほとんどの成人には、短期間でも医師の指導なしに1日の摂取量を{threshold} kcal未満に抑えることはおすすめできません。この目標で続ける前に、医師などの専門家への相談をご検討ください。",
+  "@lowKcalWarningBody": {
+    "placeholders": {
+      "threshold": {
+        "type": "int"
+      }
+    }
+  },
+  "lowKcalWarningViewDisclaimer": "免責事項を確認",
+  "deleteSelectedRecipesConfirmTitle": "レシピを{count}件削除しますか？",
+  "@deleteSelectedRecipesConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteTimeDialogContent": "選択した項目を削除しますか？",
+  "deleteTimeDialogPluralContent": "この食事の項目をすべて削除しますか？",
+  "deleteTimeDialogPluralTitle": "項目をまとめて削除しますか？",
+  "deleteTimeDialogTitle": "項目を削除しますか？",
+  "dialogCancelLabel": "キャンセル",
+  "dialogCopyLabel": "今日にコピー",
+  "dialogDeleteLabel": "削除",
+  "dialogOKLabel": "OK",
+  "diaryFutureDateWarning": "明日以降の記録を編集中です",
+  "diaryLabel": "食事日記",
+  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} kcal",
+  "@diaryMealKcalConsumedOfTarget": {
+    "placeholders": {
+      "consumed": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "diaryNutrientPanelDataDisclaimer": "記録した食事のうち、栄養素ごとに数値が登録されている分だけを合計しています。数値が未登録の食品があると、実際の摂取量より少なく表示されることがあります。",
+  "diaryNutrientPanelTitle": "今日の栄養摂取量",
+  "driPanelInfoTitle": "摂取基準量",
+  "driPanelInfoBody": "米国医学研究所（IOM）の成人向け食事摂取基準に基づく参考値で、年齢や性別によって異なります。個人の目標値ではありません。実際に必要な量には個人差があります。",
+  "driPanelInfoLinkLabel": "出典：米国医学研究所（IOM）の食事摂取基準",
+  "driPanelReferenceLabel": "参考値 {value}",
+  "@driPanelReferenceLabel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "diarySortByCarbs": "炭水化物の多い順",
+  "diarySortByFat": "脂質の多い順",
+  "diarySortByKcal": "カロリーの高い順",
+  "diarySortByLabel": "並べ替え",
+  "diarySortByProtein": "たんぱく質の多い順",
+  "diarySortByTime": "追加した順",
+  "dinnerExample": "例：スープ、チキン、ワインなど",
+  "dinnerLabel": "夕食",
+  "discardChangesConfirmLabel": "破棄",
+  "discardChangesContent": "保存していない変更は失われます。",
+  "discardChangesTitle": "変更を破棄しますか？",
+  "disclaimerAcknowledgeLabel": "理解しました",
+  "disclaimerText": "OpenNutriTrackerは医療用アプリではありません。提供するデータは検証されていないため、取り扱いにはご注意ください。健康的な生活を心がけ、気になることがあれば専門家にご相談ください。病気のときや妊娠中・授乳中のご利用はおすすめしません。各計算の根拠となる査読済みの文献は、ホーム画面またはプロフィール画面の情報アイコンをタップすると確認できます。",
+  "downloadSampleCsvAction": "食事のサンプル（CSV）",
+  "downloadSampleJsonAction": "食事のサンプル（JSON）",
+  "downloadSampleRecipesCsvAction": "レシピのサンプル（CSV）",
+  "downloadSampleRecipesJsonAction": "レシピのサンプル（JSON）",
+  "duplicateMealDialogContent": "この食品は今日のこの食事にすでに追加されています。もう一度追加しますか？",
+  "duplicateRecipeLabel": "複製",
+  "duplicateRecipeNameSuffix": "（コピー）",
+  "editItemDialogTitle": "項目を編集",
+  "editMealLabel": "食事を編集",
+  "editRecipeTitle": "レシピを編集",
+  "energyLabel": "エネルギー",
+  "energyLeftLabel": "残り",
+  "energyTooMuchLabel": "超過",
+  "energyUnitKcalLabel": "キロカロリー（kcal）",
+  "energyUnitKjLabel": "キロジュール（kJ）",
+  "errorFetchingProductData": "商品情報を取得できませんでした。",
+  "errorLoadingActivities": "運動を読み込めませんでした。",
+  "errorLoadingFavourites": "お気に入りを読み込めませんでした。",
+  "errorMealSave": "食事を保存できませんでした。入力内容を確認してください。",
+  "errorOpeningBrowser": "ブラウザを開けませんでした。",
+  "errorOpeningEmail": "メールアプリを開けませんでした。",
+  "errorProductNotFound": "商品が見つかりませんでした。",
+  "exportAction": "エクスポート",
+  "exportImportAppDataLabel": "アプリデータのエクスポート・インポート",
+  "exportImportCsvRecipesNote": "CSVには運動や食事の記録と、記録した日付が保存されます。レシピ、お気に入り、添付した写真もバックアップするには、JSONに切り替えてください。",
+  "exportImportDescription": "アプリのデータをZIPファイルに書き出し、後から読み込めます。バックアップや別の端末へのデータ移行に便利です。\n\nこのアプリでは、データをクラウドに保存しません。",
+  "exportImportErrorLabel": "エクスポート・インポートに失敗しました。",
+  "exportImportErrorUnreadableLabel": "選択したファイルを読み込めませんでした。OpenNutriTrackerから書き出したバックアップファイル（.zip）を選んでください。",
+  "exportImportErrorWriteFailedLabel": "選択した場所にファイルを保存できませんでした。別のフォルダを選んでください。",
+  "exportImportSuccessLabel": "エクスポート・インポートが完了しました。",
+  "fatLabel": "脂質",
+  "fatLabelShort": "F",
+  "favouriteAddTooltip": "お気に入りに追加",
+  "favouriteRemoveTooltip": "お気に入りから削除",
+  "favouritesEmptySubtitle": "食品や食事の星マークをタップすると、ここに表示され、次回からすぐに記録できます。",
+  "favouritesEmptyTitle": "お気に入りはまだありません",
+  "favouritesLabel": "お気に入り",
+  "fiberLabel": "食物繊維",
+  "flOzUnit": "fl.oz",
+  "ftLabel": "ft",
+  "inLabel": "in",
+  "genderFemaleLabel": "女性",
+  "genderLabel": "性別",
+  "genderMaleLabel": "男性",
+  "genderNonBinaryLabel": "ノンバイナリー",
+  "goalGainWeight": "増量",
+  "goalLabel": "目標",
+  "goalLoseWeight": "減量",
+  "goalMaintainWeight": "体重維持",
+  "gramMilliliterUnit": "g/ml",
+  "gramUnit": "g",
+  "heightLabel": "身長",
+  "homeLabel": "ホーム",
+  "homeFirstMealHint": "「+」をタップして、食事や運動の記録を始めましょう。",
+  "homeDemoBannerLabel": "サンプルデータを表示中",
+  "homeDemoBannerAction": "プロフィールを設定",
+  "homeDemoBannerConfirmTitle": "自分のプロフィールを設定しますか？",
+  "homeDemoBannerConfirmContent": "サンプルデータを削除して、プロフィールの設定に進みます。この操作は元に戻せません。",
+  "homeDemoBannerConfirmAction": "続ける",
+  "trendsDailyAverageLabel": "1日平均",
+  "trendsLabel": "推移",
+  "youLabel": "あなた",
+  "trendsCaloriesLabel": "カロリー",
+  "trendsDaysOnTrack": "日達成（今週）",
+  "trendsDayStreakLabel": "日連続",
+  "trendsBestStreakLabel": "最長記録",
+  "trendsPerWeekSuffix": "/週",
+  "trendsWeeksToGoalLabel": "週間で目標到達",
+  "trendsWaterLabel": "水分",
+  "importAction": "インポート",
+  "importActivityConfirmContent": "今日の運動記録に追加します。",
+  "importActivityConfirmTitle": "運動を{count}件インポートしますか？",
+  "@importActivityConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importActivityLabel": "共有された運動をインポート",
+  "importActivitySuccessLabel": "運動をインポートしました。",
+  "importCustomFoodDataDescription": "CSVファイルを読み込むか、JSONを貼り付けて、カスタム食品をインポートできます。データの形式や必須項目は、サンプルをダウンロードしてご確認ください。",
+  "importCustomFoodDataLabel": "カスタム食品のデータをインポート",
+  "importMealConfirmContent": "{mealType}に追加します。",
+  "@importMealConfirmContent": {
+    "placeholders": {
+      "mealType": {
+        "type": "String"
+      }
+    }
+  },
+  "importMealConfirmTitle": "{count}品をインポートしますか？",
+  "@importMealConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importMealErrorLabel": "無効なQRコードです。",
+  "importMealLabel": "共有された食事をインポート",
+  "sharedMealParseLabel": "読み取る",
+  "sharedMealInvalidCodeLabel": "食事の共有コードを正しく入力してください。",
+  "sharedMealUnnamedLabel": "名前のない食品",
+  "sharedMealUnavailableLabel": "情報を取得できないため、この食品はスキップします。",
+  "sharedMealTotalLabel": "合計",
+  "sharedMealPartialTotalLabel": "合計（一部の食品を除く）",
+  "importMealSuccessLabel": "食事をインポートしました。",
+  "importMealsCsvAction": "食事をインポート（CSV）",
+  "importMealsJsonAction": "食事をインポート（JSON）",
+  "importOffFetchFailedLabel": "Open Food Factsから{count}件の情報を取得できませんでした。",
+  "@importOffFetchFailedLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importRecipeConfirmContent": "このレシピ（材料{count}品）をインポートしますか？",
+  "@importRecipeConfirmContent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importRecipeErrorLabel": "レシピのコードを読み取れませんでした。",
+  "importRecipeLabel": "レシピをインポート",
+  "importRecipeSuccessLabel": "レシピをインポートしました。",
+  "importRecipesCsvAction": "レシピをインポート（CSV）",
+  "importRecipesJsonAction": "レシピをインポート（JSON）",
+  "inconsistentNutritionWarningBody": "入力したカロリーが、下の炭水化物・脂質・たんぱく質の量から計算したカロリーと一致しません。このまま保存しますか？",
+  "inconsistentNutritionWarningEdit": "入力内容を確認",
+  "inconsistentNutritionWarningSaveAnyway": "このまま保存",
+  "inconsistentNutritionWarningTitle": "カロリーと栄養成分の値が合いません",
+  "infoAddedActivityLabel": "運動を記録しました。",
+  "infoAddedIntakeLabel": "食事を記録しました。",
+  "ironLabel": "鉄",
+  "itemDeletedSnackbar": "項目を削除しました。",
+  "itemUpdatedSnackbar": "項目を更新しました。",
+  "kcalGoalInfoActivityExplanation": "運動を記録すると、消費したカロリーが目標摂取カロリーに加算されます。運動した日も、摂取カロリーと消費カロリーの差を計画どおりに保てます。",
+  "kcalGoalInfoActivitySection": "ステップ4　今日の運動",
+  "kcalGoalInfoAdjustmentExplanationFlat": "体重の目標に応じて、毎日同じ量だけ摂取カロリーを調整します。減量なら−500 kcal、増量なら+500 kcal、維持なら0です。",
+  "kcalGoalInfoAdjustmentExplanationWeekly": "週あたりの減量・増量ペースから、1日の調整量を求めます。体脂肪1 kgは約7,700 kcalに相当するため、週に1 kgの増減を目指す場合、1日の目標摂取カロリーを約1,100 kcal調整します。",
+  "kcalGoalInfoAdjustmentSection": "ステップ2　体重の目標に応じた調整",
+  "kcalGoalInfoAppliedAdjustmentLabel": "実際の調整量",
+  "kcalGoalInfoAveragedNote": "男女の平均値を選んだ場合、男性と女性それぞれの基準で計算した値の平均がTDEEになります。",
+  "kcalGoalInfoBaseAdjustmentLabel": "目標に応じた調整量",
+  "kcalGoalInfoEstimateNote": "どの計算式も集団のデータに基づく推定式で、実際に必要なエネルギーには個人差があります。この目標値はあくまで最初の目安であり、医学的な助言ではありません。",
+  "kcalGoalInfoFemaleReferenceLabel": "女性の基準値",
+  "kcalGoalInfoInputsSection": "入力した値",
+  "kcalGoalInfoIntro": "1日の目標摂取カロリーは、以下の値を公表済みの研究に基づく計算式に当てはめて求めます。ここでは、今日の目標の計算に使った数値をすべて確認できます。",
+  "kcalGoalInfoLearnMoreLabel": "計算方法の詳細",
+  "kcalGoalInfoMacroExplanation": "PFCバランスに応じて、目標摂取カロリーを三大栄養素に配分します。初期設定は炭水化物60%、脂質25%、たんぱく質15%で、「設定」から変更できます。各栄養素の目標摂取量は、1 gあたり炭水化物とたんぱく質が4 kcal、脂質が9 kcalとして計算します。",
+  "kcalGoalInfoMacroSection": "三大栄養素の配分",
+  "kcalGoalInfoMaleReferenceLabel": "男性の基準値",
+  "kcalGoalInfoManualExplanation": "推定値と実際の必要量に差がある場合は、設定で毎日の調整量を指定できます。",
+  "kcalGoalInfoManualSection": "ステップ3　手動調整",
+  "kcalGoalInfoPaRowLabel": "身体活動係数（PA）",
+  "kcalGoalInfoPalRowLabel": "身体活動レベル（PAL）",
+  "kcalGoalInfoResultSection": "今日の目標摂取カロリー",
+  "kcalGoalInfoTaperNote": "目標体重に近づくにつれて調整量を小さくする設定がオンです。目標体重との差が5 kgを超える場合は設定した調整量をそのまま適用し、1 kg以内になると体重維持に切り替えます。",
+  "kcalGoalInfoTdeeExplanation": "1日の総消費エネルギー（TDEE）は、年齢、体重、身長、身体活動レベルをもとに、米国医学研究所（IOM）の計算式（2005年）で推定します。",
+  "kcalGoalInfoTdeeResultLabel": "推定TDEE",
+  "kcalGoalInfoTdeeSection": "ステップ1　体重維持に必要なエネルギー（TDEE）",
+  "kcalLabel": "kcal",
+  "kcalLeftLabel": "kcal 残っています",
+  "kcalTooMuchLabel": "kcal 超過",
+  "kgLabel": "kg",
+  "kjLabel": "kJ",
+  "hourShortLabel": "h",
+  "@hourShortLabel": {
+    "description": "Short unit after a number of hours, e.g. '4 h', read by a screen reader on the day boundary slider."
+  },
+  "minuteShortLabel": "min",
+  "@minuteShortLabel": {
+    "description": "Short unit after a duration of activity in minutes, e.g. '30 min'."
+  },
+  "lbsLabel": "lbs",
+  "stLabel": "st",
+  "lunchExample": "例：ピザ、サラダ、ご飯など",
+  "lunchLabel": "昼食",
+  "macroDistributionLabel": "PFCバランス：",
+  "magnesiumLabel": "マグネシウム",
+  "mealBrandsLabel": "ブランド",
+  "mealCarbsLabel": "炭水化物",
+  "mealDetailCurrentSelectionLabel": "（選択中の分：+{kcal} kcal）",
+  "@mealDetailCurrentSelectionLabel": {
+    "placeholders": {
+      "kcal": {
+        "type": "String"
+      }
+    }
+  },
+  "mealDetailDayTotalLabel": "1日の合計：{consumed} / {goal}",
+  "@mealDetailDayTotalLabel": {
+    "placeholders": {
+      "consumed": {
+        "type": "String"
+      },
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "mealEnergyLabel": "エネルギー",
+  "mealFatLabel": "脂質",
+  "mealImageLabel": "写真を追加",
+  "mealImagePickFromGallery": "ギャラリーから選択",
+  "mealImageRemove": "写真を削除",
+  "mealImageReplace": "写真を変更",
+  "mealImageTakePhoto": "写真を撮る",
+  "mealKcalLabel": "kcal",
+  "mealNameLabel": "食事名",
+  "mealNameValidationError": "食事名には数字や記号以外の文字を1文字以上含めてください。",
+  "mealNutrientsPerQtyLabel": "{qty} {unit}あたり",
+  "@mealNutrientsPerQtyLabel": {
+    "placeholders": {
+      "qty": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "mealNutrientsTotalLabel": "合計量",
+  "mealPatternFiveSmall": "1日5食（少量ずつ）",
+  "mealPatternMediterranean": "地中海式",
+  "mealPatternOmad": "1日1食（OMAD）",
+  "mealPatternPresetsLabel": "かんたん設定",
+  "mealPatternStandard": "標準",
+  "mealPatternTwoMeal": "1日2食",
+  "mealProteinLabel": "たんぱく質",
+  "mealSizeLabel": "内容量",
+  "mealSizeLabelImperial": "内容量（oz/fl oz）",
+  "mealUnitLabel": "食事の単位",
+  "micronutrientsLabel": "微量栄養素",
+  "milliliterUnit": "ml",
+  "missingProductInfo": "この商品は、カロリー（kcal）または三大栄養素の情報が不足しています。",
+  "missingProductInfoFields": "不足している項目：{fields}",
+  "@missingProductInfoFields": {
+    "description": "Under the missing-information warning on the food detail screen; names the required values the food lacks. {fields} is a comma-separated list of the nutrient labels, e.g. 'Missing: fat, protein'.",
+    "placeholders": {
+      "fields": {
+        "type": "String",
+        "example": "fat, protein"
+      }
+    }
+  },
+  "monounsaturatedFatLabel": "一価不飽和脂肪酸",
+  "newCustomMealLabel": "カスタム食品の新規登録",
+  "niacinLabel": "ナイアシン（B3）",
+  "noActivityRecentlyAddedLabel": "最近追加した運動はありません。",
+  "noMealsRecentlyAddedLabel": "最近追加した食事はありません。",
+  "noResultsFound": "見つかりませんでした",
+  "noResultsSubtitle": "該当する食品がありません。別の名前で検索するか、バーコードをスキャンしてください。食品を自分で登録することもできます。",
+  "noResultsScanBarcode": "バーコードをスキャン",
+  "noResultsCreateCustomFood": "カスタム食品を登録",
+  "noResultsSearchAll": "すべてを検索",
+  "partialResultsNotice": "食品データベースの1つから応答がないため、検索結果が一部表示されていない可能性があります。",
+  "partialResultsAllSourcesDownNotice": "オンラインの食品データベースから応答がないため、保存済みの食品のみを表示しています。",
+  "notAvailableLabel": "データなし",
+  "nothingAddedLabel": "まだ何も追加されていません",
+  "notificationsDailyReminderBody": "今日の食事を記録しましょう！",
+  "notificationsDailyReminderChannelName": "毎日のリマインダー",
+  "notificationsDailyReminderChannelDescription": "毎日、食事の記録を促す通知を送ります。",
+  "notificationsDailyReminderTitle": "OpenNutriTracker",
+  "notificationsPermissionDeniedSnack": "通知が許可されていません。",
+  "nutrientPanelAllHiddenLabel": "栄養素がすべて非表示になっています。「設定」→「栄養素」で表示する項目を選んでください。",
+  "nutrientPanelLimitLabel": "上限",
+  "nutrientPanelDayLabel": "日",
+  "nutrientPanelWeekLabel": "週",
+  "nutritionInfoLabel": "栄養成分表示",
+  "nutritionalStatusNormalWeight": "普通体重",
+  "nutritionalStatusObeseClassI": "肥満（クラスI）",
+  "nutritionalStatusObeseClassII": "肥満（クラスII）",
+  "nutritionalStatusObeseClassIII": "肥満（クラスIII）",
+  "nutritionalStatusPreObesity": "肥満前段階",
+  "nutritionalStatusRiskAverage": "平均的",
+  "nutritionalStatusRiskIncreased": "やや高い",
+  "nutritionalStatusRiskLabel": "合併症のリスク：{riskValue}",
+  "@nutritionalStatusRiskLabel": {
+    "placeholders": {
+      "riskValue": {
+        "type": "String"
+      }
+    }
+  },
+  "nutritionalStatusRiskLow": "低い\n（ただし、他の健康上の問題が\n生じるリスクは高くなります）",
+  "nutritionalStatusRiskModerate": "中程度",
+  "nutritionalStatusRiskSevere": "高い",
+  "nutritionalStatusRiskVerySevere": "非常に高い",
+  "nutritionalStatusUnderweight": "低体重",
+  "offDisclaimer": "このアプリは、Open Food Factsのデータベースから取得した情報を提供しています。情報の正確性、完全性、信頼性は保証されていません。データは現状のまま提供され、その利用によって生じたいかなる損害についても、データ提供元のOpen Food Factsは責任を負いません。",
+  "onboardingActivityQuestionSubtitle": "運動を除くと、普段どのくらい体を動かしますか？",
+  "onboardingAdultEquationNotice": "目標摂取カロリーは成人向けの計算式で算出します。19歳未満の方は、算出結果が適切かどうかを医師または栄養士に確認してください。",
+  "onboardingBirthdayHint": "日付を入力",
+  "onboardingBirthdayQuestionSubtitle": "生年月日はいつですか？",
+  "onboardingBlockedActivitySnack": "身体活動レベルを選択してください。",
+  "onboardingBlockedBodySnack": "身長と体重を正しく入力してください。",
+  "onboardingBlockedDemoPolicySnack": "デモを試すには、プライバシーポリシーに同意してください。",
+  "onboardingBlockedGoalSnack": "体重管理の目標を選択してください。",
+  "onboardingBlockedOverviewSnack": "未入力の項目があります。前の画面に戻って入力を完了してください。",
+  "onboardingBlockedPolicySnack": "次に進むには、プライバシーポリシーに同意してください。",
+  "onboardingBlockedProfileSnack": "性別を選択し、生年月日を入力してください。",
+  "onboardingEnterBirthdayLabel": "生年月日",
+  "onboardingGenderQuestionSubtitle": "性別を選択してください。",
+  "onboardingGoalQuestionSubtitle": "体重をどうしたいですか？",
+  "onboardingFoodSourcesEnabledCount": "全{total}件中{enabled}件が有効",
+  "@onboardingFoodSourcesEnabledCount": {
+    "placeholders": {
+      "enabled": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingGoalSuggestedBadge": "おすすめ",
+  "onboardingGoalSuggestionBmi": "BMIは{bmi}で、WHOの分類では「{status}」に該当します。",
+  "@onboardingGoalSuggestionBmi": {
+    "placeholders": {
+      "bmi": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingGoalSuggestionTarget": "入力した目標体重に基づく提案です。",
+  "onboardingHeightExampleHintCm": "例：170",
+  "onboardingHeightExampleHintFt": "例：5.8",
+  "onboardingHeightQuestionSubtitle": "身長を教えてください",
+  "onboardingHealthyRangeApply": "{weight}に設定",
+  "@onboardingHealthyRangeApply": {
+    "placeholders": {
+      "weight": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingHealthyRangeLabel": "身長{height}の方の適正体重：{range}",
+  "@onboardingHealthyRangeLabel": {
+    "placeholders": {
+      "height": {
+        "type": "String"
+      },
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingHealthyRangeSource": "WHO基準、BMI 18.5–24.9",
+  "onboardingImplausibleChange": "変更",
+  "onboardingImplausibleHeightBody": "入力した身長（{value}）は通常の範囲を外れています。このまま進みますか？",
+  "@onboardingImplausibleHeightBody": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingImplausibleKeep": "このまま進む",
+  "onboardingImplausibleTitle": "入力した値をご確認ください",
+  "onboardingImplausibleWeightBody": "入力した体重（{value}）は通常の範囲を外れています。このまま進みますか？",
+  "@onboardingImplausibleWeightBody": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingIntroDescription": "1日の目標摂取カロリーを計算するため、まずはいくつかの質問にお答えください。\n個人情報はすべて、お使いの端末に安全に保存されます。",
+  "onboardingIntroSourcesLinkLabel": "計算の根拠となる医学文献を見る",
+  "onboardingKcalPerDayLabel": "kcal/日",
+  "onboardingKjPerDayLabel": "kJ/日",
+  "onboardingNonBinaryDisclaimer": "ノンバイナリーの方を対象としたカロリーの基準値は公表されていないため、初期設定では男性用と女性用の計算式で求めた値の平均を使います。あくまで最初の目安です。「設定」→「計算方法」でいつでも微調整できます。",
+  "onboardingOverviewLabel": "設定内容の確認",
+  "onboardingSaveUserError": "入力内容を確認し、もう一度お試しください。",
+  "onboardingTargetWeightHintOptional": "任意",
+  "onboardingTargetWeightSubtitle": "目標体重があれば入力してください。空欄のままでも、後から「プロフィール」で設定できます。",
+  "onboardingTryDemoLabel": "デモを試す",
+  "onboardingTryDemoSubtitle": "初期設定をスキップして、サンプルデータでアプリを試せます。先にプライバシーポリシーに同意してください。",
+  "onboardingTryDemoDisclaimer": "デモでは架空のサンプルデータのみを使います。クラッシュレポートは、送信をオンにするまで送られません。サンプル写真の表示や食品の検索には、通信が発生する場合があります。",
+  "onboardingTryDemoError": "デモを開始できませんでした。もう一度お試しください。",
+  "onboardingWeightExampleHintKg": "例：60",
+  "onboardingWeightExampleHintLbs": "例：132",
+  "onboardingWeightQuestionSubtitle": "現在の体重を教えてください",
+  "onboardingFoodUnitsSubtitle": "食べ物や飲み物の記録に使う単位",
+  "onboardingWelcomeLabel": "ようこそ",
+  "onboardingWrongHeightLabel": "身長を正しく入力してください。",
+  "onboardingWrongWeightLabel": "体重を正しく入力してください。",
+  "onboardingYourGoalLabel": "目標摂取カロリー：",
+  "onboardingYourMacrosGoalLabel": "三大栄養素の目標摂取量：",
+  "onboardingPageProgressSemantic": "全{total}ページ中{current}ページ目",
+  "@onboardingPageProgressSemantic": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingMacrosChangeLaterHint": "後から「設定」→「{category}」→「{item}」で変更できます。",
+  "@onboardingMacrosChangeLaterHint": {
+    "description": "Under the macro gram targets on the onboarding overview. Says the values are not edited here and where they can be changed. {category} is the Settings group name and {item} the row name, both filled in from their own strings.",
+    "placeholders": {
+      "category": {
+        "type": "String",
+        "example": "Goals & nutrition"
+      },
+      "item": {
+        "type": "String",
+        "example": "Macro split"
+      }
+    }
+  },
+  "ozUnit": "oz",
+  "paActiveVideoGames": "体を動かすゲーム",
+  "paActiveVideoGamesDesc": "Wii Sports、Dance Dance Revolutionなど",
+  "paAmericanFootballGeneral": "アメリカンフットボール",
+  "paAmericanFootballGeneralDesc": "タッチフットボール、フラッグフットボールなど",
+  "paArcheryGeneral": "アーチェリー",
+  "paArcheryGeneralDesc": "狩猟を除く",
+  "paAutoRacing": "自動車レース",
+  "paAutoRacingDesc": "オープンホイールカー",
+  "paBackpackingGeneral": "バックパッキング",
+  "paBackpackingGeneralDesc": "一般",
+  "paBadmintonGeneral": "バドミントン",
+  "paBadmintonGeneralDesc": "レクリエーション（シングルス・ダブルス）",
+  "paBasketballGeneral": "バスケットボール",
+  "paBasketballGeneralDesc": "一般",
+  "paBicyclingGeneral": "サイクリング",
+  "paBicyclingGeneralDesc": "一般",
+  "paBicyclingMountainGeneral": "マウンテンバイク",
+  "paBicyclingMountainGeneralDesc": "一般",
+  "paBicyclingStationaryGeneral": "フィットネスバイク",
+  "paBicyclingStationaryGeneralDesc": "一般",
+  "paBilliardsGeneral": "ビリヤード",
+  "paBilliardsGeneralDesc": "一般",
+  "paBowlingGeneral": "ボウリング",
+  "paBowlingGeneralDesc": "一般",
+  "paBoxingBag": "ボクシング（サンドバッグ）",
+  "paBoxingBagDesc": "サンドバッグ打ち",
+  "paBoxingGeneral": "ボクシング",
+  "paBoxingGeneralDesc": "リング上でのボクシング",
+  "paBroomball": "ブルームボール",
+  "paBroomballDesc": "一般",
+  "paCalisthenicsGeneral": "自重トレーニング",
+  "paCalisthenicsGeneralDesc": "背筋運動など、軽めから中程度の運動",
+  "paCalisthenicsVigorous": "自重トレーニング（高強度）",
+  "paCalisthenicsVigorousDesc": "腕立て伏せ、腹筋運動、懸垂、ジャンピングジャック、バーピーなど、負荷の高い運動",
+  "paCanoeingGeneral": "カヌー",
+  "paCanoeingGeneralDesc": "レジャーでのカヌー",
+  "paCatch": "アメリカンフットボール・野球",
+  "paCatchDesc": "キャッチボール",
+  "paCheerleading": "チアリーディング",
+  "paCheerleadingDesc": "体操の動きを取り入れた競技",
+  "paChildrenGame": "子どもの遊び",
+  "paChildrenGameDesc": "けんけんぱ、4スクエア、ドッジボール、遊具遊び、ティーボール、テザーボール、ビー玉遊び、アーケードゲームなど（中程度の負荷）",
+  "paCircuitTraining": "サーキットトレーニング",
+  "paCircuitTrainingDesc": "ケトルベルや有酸素運動を取り入れ、休憩を最小限に抑えた高強度のトレーニング",
+  "paClimbingHillsNoLoadGeneral": "坂道を上る（荷物なし）",
+  "paClimbingHillsNoLoadGeneralDesc": "荷物なし",
+  "paCricket": "クリケット",
+  "paCricketDesc": "バッティング、投球、守備",
+  "paCroquet": "クロッケー",
+  "paCroquetDesc": "一般",
+  "paCrossCountrySkiing": "クロスカントリースキー",
+  "paCrossCountrySkiingDesc": "クロスカントリー全般",
+  "paCurling": "カーリング",
+  "paCurlingDesc": "一般",
+  "paDancingAerobicGeneral": "エアロビクス",
+  "paDancingAerobicGeneralDesc": "一般",
+  "paDancingGeneral": "ダンス全般",
+  "paDancingGeneralDesc": "ディスコ、フォークダンス、アイリッシュステップダンス、ラインダンス、ポルカ、コントラダンス、カントリーダンスなど",
+  "paDartsWall": "ダーツ",
+  "paDartsWallDesc": "壁掛け式のダーツ、ローンダーツ",
+  "paDivingGeneral": "ダイビング",
+  "paDivingGeneralDesc": "スキンダイビング、スキューバダイビングなど",
+  "paDivingSpringboardPlatform": "飛び板飛び込み・高飛び込み",
+  "paDivingSpringboardPlatformDesc": "飛び板または飛び込み台を使用",
+  "paEllipticalTrainer": "クロストレーナー",
+  "paFencing": "フェンシング",
+  "paFencingDesc": "一般",
+  "paFrisbee": "フリスビー",
+  "paFrisbeeDesc": "一般",
+  "paGeneralDesc": "一般",
+  "paGolfGeneral": "ゴルフ",
+  "paGolfGeneralDesc": "一般",
+  "paGymnasticsGeneral": "体操",
+  "paGymnasticsGeneralDesc": "一般",
+  "paHackySack": "ハッキーサック",
+  "paHackySackDesc": "一般",
+  "paHandballGeneral": "ハンドボール",
+  "paHandballGeneralDesc": "一般",
+  "paHangGliding": "ハンググライダー",
+  "paHangGlidingDesc": "一般",
+  "paHeadingBicycling": "サイクリング",
+  "paHeadingConditionalExercise": "フィットネス",
+  "paHeadingDancing": "ダンス",
+  "paHeadingRunning": "ランニング",
+  "paHeadingSports": "スポーツ",
+  "paHeadingWalking": "ウォーキング",
+  "paHeadingWaterActivities": "ウォータースポーツ",
+  "paHeadingWinterActivities": "ウィンタースポーツ",
+  "paHighIntensityIntervalExercise": "高強度インターバルトレーニング（HIIT）",
+  "paHighIntensityIntervalExerciseDesc": "中程度の負荷",
+  "paHighIntensityIntervalExerciseVigorous": "高強度インターバルトレーニング（高負荷）",
+  "paHighIntensityIntervalExerciseVigorousDesc": "バーピー、マウンテンクライマー、スクワットジャンプ、タバタ式トレーニングなど、負荷の高い運動",
+  "paHikingCrossCountry": "ハイキング",
+  "paHikingCrossCountryDesc": "野山を歩く",
+  "paHockeyField": "フィールドホッケー",
+  "paHockeyFieldDesc": "一般",
+  "paHorseRidingGeneral": "乗馬",
+  "paHorseRidingGeneralDesc": "一般",
+  "paIceHockeyGeneral": "アイスホッケー",
+  "paIceHockeyGeneralDesc": "一般",
+  "paIceSkatingGeneral": "アイススケート",
+  "paIceSkatingGeneralDesc": "一般",
+  "paJaiAlai": "ハイアライ",
+  "paJaiAlaiDesc": "一般",
+  "paJoggingGeneral": "ジョギング",
+  "paJoggingGeneralDesc": "一般",
+  "paJuggling": "ジャグリング",
+  "paJugglingDesc": "一般",
+  "paKayakingModerate": "カヤック",
+  "paKayakingModerateDesc": "中程度の負荷",
+  "paKickball": "キックベース",
+  "paKickballDesc": "一般",
+  "paLacrosse": "ラクロス",
+  "paLacrosseDesc": "一般",
+  "paLawnBowling": "ローンボウルズ",
+  "paLawnBowlingDesc": "屋外でのボッチェ",
+  "paMartialArtsModerate": "武道・格闘技",
+  "paMartialArtsModerateDesc": "中程度のペース（柔道、柔術、空手、キックボクシング、テコンドー、タエボー、ムエタイなど）",
+  "paMartialArtsSlower": "武道・格闘技（ゆっくり）",
+  "paMartialArtsSlowerDesc": "初心者の練習など、ゆっくりしたペース",
+  "paMotoCross": "モトクロス",
+  "paMotoCrossDesc": "全地形対応車などを使うオフロードのモータースポーツ全般",
+  "paMountainClimbing": "クライミング",
+  "paMountainClimbingDesc": "ロッククライミング、登山",
+  "paNordicWalking": "ノルディックウォーキング",
+  "paOrienteering": "オリエンテーリング",
+  "paOrienteeringDesc": "一般",
+  "paPaddleBoarding": "パドルボード",
+  "paPaddleBoardingDesc": "立って漕ぐパドルボード（SUP）",
+  "paPaddleBoat": "足こぎボート",
+  "paPaddleBoatDesc": "一般",
+  "paPaddleball": "パドルボール",
+  "paPaddleballDesc": "レクリエーション",
+  "paPickleball": "ピックルボール",
+  "paPilates": "ピラティス",
+  "paPoloHorse": "ポロ",
+  "paPoloHorseDesc": "馬に乗って行う競技",
+  "paRacquetball": "ラケットボール",
+  "paRacquetballDesc": "一般",
+  "paResistanceTraining": "筋力トレーニング",
+  "paResistanceTrainingDesc": "ウエイトリフティング、フリーウエイト、マシン（ノーチラス、ユニバーサル）など",
+  "paResistanceTrainingVigorous": "筋力トレーニング（高強度）",
+  "paResistanceTrainingVigorousDesc": "パワーリフティングやボディビルなど、負荷の高い運動",
+  "paRodeoSportGeneralModerate": "ロデオ",
+  "paRodeoSportGeneralModerateDesc": "中程度の負荷",
+  "paRollerbladingLight": "ローラーブレード",
+  "paRollerbladingLightDesc": "インラインスケート",
+  "paRopeJumpingGeneral": "縄跳び（両足跳び）",
+  "paRopeJumpingGeneralDesc": "両足をそろえて中程度のペースで跳ぶ（100-120 skips/min）",
+  "paRopeSkippingGeneral": "縄跳び",
+  "paRopeSkippingGeneralDesc": "一般",
+  "paRowingMachine": "ローイングマシン",
+  "paRugbyCompetitive": "ラグビー",
+  "paRugbyCompetitiveDesc": "ラグビーユニオンの試合",
+  "paRugbyNonCompetitive": "タッチラグビー",
+  "paRugbyNonCompetitiveDesc": "レクリエーションでのタッチラグビー",
+  "paRunningGeneral": "ランニング",
+  "paRunningGeneralDesc": "一般",
+  "paSailingGeneral": "セーリング",
+  "paSailingGeneralDesc": "ヨット、ボードセーリング、ウインドサーフィン、アイスセーリングなど",
+  "paShuffleboard": "シャッフルボード",
+  "paShuffleboardDesc": "一般",
+  "paSkateboardingGeneral": "スケートボード",
+  "paSkateboardingGeneralDesc": "中程度の負荷",
+  "paSkatingRoller": "ローラースケート",
+  "paSkatingRollerDesc": "一般",
+  "paSkiingGeneral": "スキー",
+  "paSkiingGeneralDesc": "一般",
+  "paSkiingWaterWakeboarding": "水上スキー",
+  "paSkiingWaterWakeboardingDesc": "水上スキー、ウェイクボード",
+  "paSkydiving": "スカイダイビング",
+  "paSkydivingDesc": "スカイダイビング、ベースジャンプ、バンジージャンプ",
+  "paSnorkeling": "シュノーケリング",
+  "paSnorkelingDesc": "一般",
+  "paSnowShovingModerate": "雪かき",
+  "paSnowShovingModerateDesc": "手作業での雪かき（中程度の負荷）",
+  "paSnowshoeing": "スノーシュー",
+  "paSoccerGeneral": "サッカー",
+  "paSoccerGeneralDesc": "レクリエーション",
+  "paSoftballBaseballGeneral": "ソフトボール・野球",
+  "paSoftballBaseballGeneralDesc": "ファストピッチ、スローピッチなど",
+  "paSquashGeneral": "スカッシュ",
+  "paSquashGeneralDesc": "一般",
+  "paStairTreadmillErgometer": "階段昇降マシン",
+  "paStretching": "ストレッチ",
+  "paStretchingDesc": "軽めのストレッチ",
+  "paSurfing": "サーフィン",
+  "paSurfingDesc": "ボディサーフィン、ボードを使うサーフィンなど",
+  "paSwimmingGeneral": "水泳",
+  "paSwimmingGeneralDesc": "立ち泳ぎなど、中程度の負荷",
+  "paTableTennisGeneral": "卓球",
+  "paTableTennisGeneralDesc": "卓球、ピンポン",
+  "paTaiChiQiGongGeneral": "太極拳・気功",
+  "paTaiChiQiGongGeneralDesc": "一般",
+  "paTennisGeneral": "テニス",
+  "paTennisGeneralDesc": "一般",
+  "paTrackField1": "陸上競技（投てき）",
+  "paTrackField1Desc": "砲丸投げ、円盤投げ、ハンマー投げなど",
+  "paTrackField2": "陸上競技（跳躍・やり投げ）",
+  "paTrackField2Desc": "走り高跳び、走り幅跳び、三段跳び、やり投げ、棒高跳びなど",
+  "paTrackField3": "陸上競技（ハードル）",
+  "paTrackField3Desc": "障害物競走、ハードル走など",
+  "paTrampolineLight": "トランポリン",
+  "paTrampolineLightDesc": "レクリエーション",
+  "paTreadmillRunning": "トレッドミル走",
+  "paTreadmillRunningDesc": "ランニングマシンを使用",
+  "paUnicyclingGeneral": "一輪車",
+  "paUnicyclingGeneralDesc": "一般",
+  "paVolleyballGeneral": "バレーボール",
+  "paVolleyballGeneralDesc": "レクリエーション（1チーム6〜9人）",
+  "paWalkingForPleasure": "ウォーキング",
+  "paWalkingForPleasureDesc": "気分転換の散歩",
+  "paWalkingTheDog": "犬の散歩",
+  "paWalkingTheDogDesc": "一般",
+  "paWallyball": "ウォーリーボール",
+  "paWallyballDesc": "一般",
+  "paWaterAerobics": "水中運動",
+  "paWaterAerobicsDesc": "アクアビクス、水中体操",
+  "paWaterPolo": "水球",
+  "paWaterPoloDesc": "一般",
+  "paWaterVolleyball": "水中バレーボール",
+  "paWaterVolleyballDesc": "一般",
+  "paWateraerobicsCalisthenics": "アクアビクス",
+  "paWateraerobicsCalisthenicsDesc": "アクアビクス、水中体操",
+  "paWrestling": "レスリング",
+  "paWrestlingDesc": "一般",
+  "paYoga": "ヨガ",
+  "paYogaDesc": "ハタヨガなど",
+  "palActiveDescriptionLabel": "仕事中は立ったり歩いたりすることが多く、余暇にもよく体を動かす",
+  "palActiveLabel": "活動量が多い",
+  "palLowActiveDescriptionLabel": "例：仕事は座り作業や立ち作業が中心で、余暇に軽い運動をする",
+  "palLowLActiveLabel": "活動量が少ない",
+  "palSedentaryDescriptionLabel": "例：デスクワークが中心で、余暇もほとんど座って過ごす",
+  "palSedentaryLabel": "座って過ごすことが多い",
+  "palVeryActiveDescriptionLabel": "仕事で歩いたり、走ったり、重い物を運んだりすることが多く、余暇にもよく体を動かす",
+  "palVeryActiveLabel": "活動量が非常に多い",
+  "pasteCodeHint": "ここに食事の共有コードを貼り付けてください",
+  "pasteCodeLabel": "コードを貼り付け",
+  "per100gmlLabel": "100g/mlあたり",
+  "perServingLabel": "1食あたり",
+  "phosphorusLabel": "リン",
+  "polyunsaturatedFatLabel": "多価不飽和脂肪酸",
+  "potassiumLabel": "カリウム",
+  "privacyPolicyLabel": "プライバシーポリシー",
+  "profileLabel": "プロフィール",
+  "profileTargetWeightClearAction": "クリア",
+  "profileTargetWeightLabel": "目標体重",
+  "profileTargetWeightNotSetLabel": "未設定",
+  "profileTargetWeightReached": "目標体重に到達しました",
+  "profileTargetWeightToGo": "目標まであと{value}",
+  "@profileTargetWeightToGo": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "profileWeightHistoryTitle": "体重の推移",
+  "proteinLabel": "たんぱく質",
+  "proteinLabelShort": "P",
+  "quantityLabel": "数量",
+  "quickAddAddedSnack": "{mealType}に追加しました",
+  "@quickAddAddedSnack": {
+    "placeholders": {
+      "mealType": {
+        "type": "String"
+      }
+    }
+  },
+  "quickAddBottomSheetTitle": "クイック追加",
+  "quickAddCardLabel": "クイック追加",
+  "quickAddCarbsHint": "炭水化物（g、任意）",
+  "quickAddDefaultName": "クイック追加",
+  "quickAddEnergyLabelKcal": "エネルギー（kcal）",
+  "quickAddEnergyLabelKj": "エネルギー（kJ）",
+  "quickAddFatHint": "脂質（g、任意）",
+  "quickAddProteinHint": "たんぱく質（g、任意）",
+  "quickAddSubmitLabel": "追加",
+  "quickAddTitleHint": "タイトル",
+  "readLabel": "プライバシーポリシーを読み、内容に同意します。",
+  "recentlyAddedLabel": "最近追加したもの",
+  "recipeAddIngredientLabel": "材料を追加",
+  "recipeDeleteConfirmContent": "このレシピを使って食事日記に記録した内容は残ります。",
+  "recipeDeleteConfirmTitle": "レシピを削除しますか？",
+  "recipeDescriptionLabel": "説明（任意）",
+  "recipeImageLabel": "写真を追加",
+  "recipeImagePickFromGallery": "ギャラリーから選択",
+  "recipeImageRemove": "写真を削除",
+  "recipeImageReplace": "写真を変更",
+  "recipeImageTakePhoto": "写真を撮る",
+  "recipeIngredientAmountLabel": "分量",
+  "recipeIngredientCountLabel": "材料{count}品",
+  "@recipeIngredientCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recipeIngredientUnitLabel": "単位",
+  "recipeIngredientsLabel": "材料",
+  "recipeInvalidTotalWeightLabel": "合計重量が0を超えるように分量を入力してください。",
+  "recipeLogCtaLabel": "このレシピを記録",
+  "recipeNameLabel": "レシピ名",
+  "recipeNameRequiredLabel": "レシピ名を入力してください。",
+  "recipeNeedsIngredientsLabel": "材料を1つ以上追加してください。",
+  "recipeNoIngredientsLabel": "まだ材料がありません",
+  "recipeNutritionPer100Label": "100 gあたり",
+  "recipeNutritionPreviewLabel": "栄養成分の合計",
+  "recipeSaveErrorLabel": "レシピを保存できませんでした。",
+  "recipeSaveForLaterDescription": "オンにすると、この食事が保存済みの一覧に加わり、次回も使えます。今回だけ記録する場合はオフのままにしてください。",
+  "recipeSaveForLaterLabel": "次回のために保存",
+  "recipeSaveLabel": "レシピを保存",
+  "recipeServingsCountHelper": "レシピが何人分かを設定すると、食べた量をグラム数の代わりに「何人分」で記録できます。",
+  "recipeServingsCountLabel": "人数（任意）",
+  "recipeTagsHelper": "カンマで区切って入力してください（例：朝食, ビーガン）",
+  "recipeTagsLabel": "タグ",
+  "recipeTotalWeightCalculatedHelper": "材料の分量を合計します。液体は1 ml ≈ 1 gとして計算します。",
+  "recipeTotalWeightManualHelper": "重量を手入力したため、材料を変更してもこの値は変わりません。",
+  "recipeTotalWeightLabel": "合計重量（g）",
+  "recipeTotalWeightUseIngredientTotalButton": "材料の合計重量を使う",
+  "recipesEmptyHint": "複数の材料を組み合わせてレシピを作ると、他の食品と同じように繰り返し記録できます。",
+  "recipesEmptyLabel": "まだレシピがありません",
+  "recipesFilterAllLabel": "すべて",
+  "recipesLabel": "レシピ",
+  "recipesLoadErrorLabel": "レシピを読み込めませんでした。しばらくしてからもう一度お試しください。",
+  "reportErrorDialogText": "このエラーを開発者に報告しますか？",
+  "retryLabel": "再試行",
+  "saturatedFatLabel": "飽和脂肪酸",
+  "scanProductLabel": "商品をスキャン",
+  "scannerManualEntryButton": "バーコードを手入力",
+  "scannerManualEntryCancel": "キャンセル",
+  "scannerManualEntryDialogTitle": "バーコードを入力",
+  "scannerManualEntryFieldHint": "8〜14桁の数字",
+  "scannerManualEntryInvalid": "バーコードが正しくありません。数字を確認して、もう一度入力してください。",
+  "scannerManualEntrySubmit": "検索",
+  "searchDefaultLabel": "検索キーワードを入力してください",
+  "searchFoodPage": "食品",
+  "searchLabel": "検索",
+  "searchProductsPage": "商品",
+  "searchResultsLabel": "検索結果",
+  "selectGenderDialogLabel": "性別を選択",
+  "selectHeightDialogLabel": "身長を選択",
+  "selectPalCategoryLabel": "身体活動レベルを選択",
+  "selectWeightDialogLabel": "体重を選択",
+  "selectionCountLabel": "{count}件選択中",
+  "@selectionCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sendCrashReports": "クラッシュレポートを送信",
+  "servingLabel": "1食分",
+  "servingSizeLabelImperial": "1食分（oz/fl oz）",
+  "servingSizeLabelMetric": "1食分",
+  "settingAboutLabel": "このアプリについて",
+  "settingFeedbackLabel": "フィードバック",
+  "settingsCalciumGoalDescription": "1日あたりのカルシウムの摂取目標をミリグラム単位で設定します。初期値は1000mgです。",
+  "settingsCalciumGoalLabel": "カルシウムの摂取目標",
+  "settingsCaloriesTaperDescription": "残り数kgの減量が負担にならないよう、1日のカロリー制限を少しずつ緩めます。",
+  "settingsCaloriesTaperLabel": "目標体重に近づいたら摂取カロリーの目標を調整",
+  "settingsCustomMealsLabel": "カスタム食品",
+  "settingsDayStartDescription": "1日の区切りとなる時刻を設定します。この時刻より前に記録した食事や運動は前日分に含まれます。夜勤の方や、夜遅くに食事をする方に便利です。",
+  "settingsDayStartHourLabel": "{hour}:00",
+  "@settingsDayStartHourLabel": {
+    "placeholders": {
+      "hour": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsDayStartHoursPickerLabel": "時",
+  "settingsDayStartLabel": "1日の開始時刻",
+  "settingsDayStartMinutesPickerLabel": "分",
+  "settingsDayStartTimeLabel": "{hour}:{minute}",
+  "@settingsDayStartTimeLabel": {
+    "placeholders": {
+      "hour": {
+        "type": "int"
+      },
+      "minute": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDisclaimerLabel": "免責事項",
+  "settingsDistanceLabel": "距離",
+  "settingsEnergyUnitLabel": "エネルギーの単位",
+  "settingsFibreGoalDescription": "1日あたりの食物繊維の摂取目標をグラム単位で設定します。初期値は年齢と性別によって異なります（21g〜38g）。",
+  "settingsFibreGoalLabel": "食物繊維の摂取目標",
+  "settingsImperialLabel": "ヤード・ポンド法（lbs、ft、oz）",
+  "settingsKcalAdjustmentLabel": "1日の調整量（kcal）",
+  "settingsKjAdjustmentLabel": "1日の調整量（kJ）",
+  "settingsKcalGoalInfoLabel": "目標摂取カロリーの計算方法",
+  "settingsIronGoalDescription": "鉄の1日の摂取目標をミリグラム単位で設定します。初期値は性別によって異なります（男性8mg、女性18mg、その他14mg）。",
+  "settingsIronGoalLabel": "鉄の摂取目標",
+  "settingsCategoryAbout": "このアプリについて",
+  "settingsCategoryAppearance": "外観",
+  "settingsCategoryData": "データ",
+  "settingsCategoryDisplay": "表示",
+  "settingsCategoryGoals": "目標と栄養",
+  "settingsCategoryUnits": "単位とエネルギー",
+  "settingsLabel": "設定",
+  "settingsLanguageLabel": "言語",
+  "settingsMaterialYouTitle": "システムの色を使用",
+  "settingsMaterialYouSubtitle": "Android 12以降では、壁紙に合わせたアクセントカラーを使います。",
+  "settingsAccentColourTitle": "アクセントカラー",
+  "settingsAccentSubtitleMaterialYou": "Material You",
+  "settingsAccentSubtitleCustom": "カスタム",
+  "settingsAccentSubtitleDefault": "デフォルト",
+  "settingsAccentPresetsHeader": "色を選択",
+  "settingsAccentCustomColour": "色を指定…",
+  "settingsAccentCustomSubtitle": "色相を細かく調整して選べます。",
+  "settingsAccentHexLabel": "カラーコード（16進数）",
+  "settingsAccentHexInvalid": "カラーコードは0〜9とA〜Fを使って6桁で入力してください。",
+  "settingsAccentHueTitle": "アクセントカラー",
+  "settingsAccentHueDisabledHint": "アクセントカラーを自分で選ぶには、「システムの色を使用」をオフにしてください。",
+  "settingsAccentHueReset": "リセット",
+  "settingsMacroSplitLabel": "PFCバランス",
+  "settingsLicensesLabel": "ライセンス",
+  "settingsMagnesiumGoalDescription": "1日あたりのマグネシウムの摂取目標をミリグラム単位で設定します。初期値は性別によって異なります（男性400mg、女性310mg、その他355mg）。",
+  "settingsMagnesiumGoalLabel": "マグネシウムの摂取目標",
+  "settingsMassLabel": "重さ",
+  "settingsMetricLabel": "メートル法（kg、cm、ml）",
+  "settingsNotificationsLabel": "毎日のリマインダー",
+  "settingsNotificationsTimeLabel": "通知時刻：{time}",
+  "@settingsNotificationsTimeLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsNutrientGoalsHint": "食事日記に表示する栄養素ごとに、1日の摂取目標を設定できます。設定した項目には、標準の基準値に代わって目標値が表示されます。",
+  "settingsNutrientGoalsLabel": "栄養素の摂取目標",
+  "settingsNutrientsHelp": "食事日記に表示する栄養素を選びます。非表示にした栄養素も、いつでも再表示できます。",
+  "settingsNutrientsLabel": "栄養素",
+  "settingsNutrientsSubtitle": "食事日記に表示する栄養素を選べます。",
+  "settingsPerMealKcalShareBreakfast": "朝食",
+  "settingsPerMealKcalShareDescription": "1日の目標摂取カロリー（kcal）を朝食、昼食、夕食、間食に配分します。合計が100%になるように設定してください。",
+  "settingsPerMealKcalShareDinner": "夕食",
+  "settingsPerMealKcalShareLabel": "食事ごとのカロリー配分（kcal）",
+  "settingsPerMealKcalShareLunch": "昼食",
+  "settingsPerMealKcalShareSnack": "間食",
+  "settingsPotassiumGoalDescription": "1日あたりのカリウムの摂取目標をミリグラム単位で設定します。初期値は3500mgです。",
+  "settingsPotassiumGoalLabel": "カリウムの摂取目標",
+  "settingsPrivacySettings": "プライバシー設定",
+  "settingsDemoPrivacyNote": "サンプルデータの表示中はクラッシュレポートを送信できません。先にプロフィールを設定してください。",
+  "settingsReportErrorLabel": "エラーを報告",
+  "settingsSaturatedFatGoalDescription": "1日あたりの飽和脂肪酸の摂取上限をグラム単位で設定します。初期値は20gです。",
+  "settingsSaturatedFatGoalLabel": "飽和脂肪酸の摂取上限",
+  "settingsShowActivityTracking": "運動の記録を表示",
+  "settingsShowMealMacros": "食事ごとの三大栄養素を表示",
+  "settingsShowMicronutrientsLabel": "微量栄養素を表示",
+  "settingsShowAiFeaturesLabel": "AI機能を表示",
+  "@settingsShowAiFeaturesLabel": {
+    "description": "Settings switch (#1518). Off hides Snap meal, the AI badges and AI meal assistance, and stops anything being sent to an AI model."
+  },
+  "settingsShowAiFeaturesSubtitle": "「写真で記録」と「AI食事記録サポート」を表示します。オフの間は、AIモデルにデータを一切送信しません。",
+  "settingsDefaultToRawFoodUnitsLabel": "重さ・容量での記録を優先",
+  "settingsDefaultToRawFoodUnitsSubtitle": "1食分の量が設定されている食品も、重さや容量で記録します。単位のメニューで食数に切り替えることもできます。",
+  "settingsSodiumGoalDescription": "1日あたりのナトリウムの摂取上限をミリグラム単位で設定します。初期値は2300mgです。",
+  "settingsSodiumGoalLabel": "ナトリウムの摂取上限",
+  "settingsSourceCodeLabel": "ソースコード",
+  "settingsSourcesLabel": "出典・参考文献",
+  "settingsSugarsGoalDescription": "1日あたりの糖類の摂取上限をグラム単位で設定します。初期値は50gです。",
+  "settingsSugarsGoalLabel": "糖類の摂取上限",
+  "settingsSystemLabel": "システム",
+  "settingsThemeDarkLabel": "ダーク",
+  "settingsThemeLabel": "テーマ",
+  "settingsThemeLightLabel": "ライト",
+  "settingsThemeSystemDefaultLabel": "システム設定に合わせる",
+  "settingsUnitsLabel": "単位",
+  "settingsFoodUnitsLabel": "食品の単位",
+  "settingsHeightUnitsLabel": "身長の単位",
+  "settingsBodyWeightUnitLabel": "体重の単位",
+  "settingsFoodUnitsMetric": "メートル法（g、kg、ml、l）",
+  "settingsFoodUnitsImperial": "ヤード・ポンド法（lbs、oz、fl oz）",
+  "settingsHeightUnitsMetric": "メートル法（mm、cm、m）",
+  "settingsHeightUnitsImperial": "ヤード・ポンド法（ft、in）",
+  "settingsVitaminB12GoalDescription": "1日あたりのビタミンB12の摂取目標をマイクログラム単位で設定します。初期値は2.4µgです。",
+  "settingsVitaminB12GoalLabel": "ビタミンB12の摂取目標",
+  "settingsVitaminDGoalDescription": "1日あたりのビタミンDの摂取目標をマイクログラム単位で設定します。初期値は15µgです。",
+  "settingsVitaminDGoalLabel": "ビタミンDの摂取目標",
+  "settingsVolumeLabel": "容量",
+  "shareActivityLabel": "運動を共有",
+  "shareCodeErrorLabel": "コードを共有できませんでした。もう一度試すか、コードをコピーしてください。",
+  "shareCodeLabel": "コードを共有",
+  "shareFoodLabel": "食品を共有",
+  "shareMealLabel": "食事を共有",
+  "shareQrTooLargeLabel": "データ量が多すぎるため、QRコードに変換できません。コードをテキストとしてコピーまたは共有してください。",
+  "shareQrUnavailableLabel": "QRコードを作成できませんでした。コードをテキストとしてコピーまたは共有してください。",
+  "shareRecipeLabel": "レシピを共有",
+  "snackExample": "例：りんご、アイスクリーム、チョコレートなど",
+  "snackLabel": "間食",
+  "sodiumLabel": "ナトリウム",
+  "sourcesActivityDescription": "運動による消費カロリーは、『Adult Compendium of Physical Activities』のMET値を使い、「MET値 × 体重（kg）× 運動時間（時間）」で推定します。",
+  "sourcesActivityTitle": "運動による消費カロリー（MET値）",
+  "sourcesBmiDescription": "BMIは、体重（kg）を身長の2乗（m²）で割って求めます。判定区分（低体重、普通体重、肥満前段階、肥満クラスI〜III）は、世界保健機関（WHO）の成人向けBMI分類に基づいています。",
+  "sourcesBmiTitle": "体格指数（BMI）",
+  "sourcesEnergyDescription": "1日の目標摂取カロリー、基礎代謝量、身体活動係数の算出には、米国医学研究所の計算式を使っています。出典：Institute of Medicine（2005）『Dietary Reference Intakes for Energy, Carbohydrate, Fiber, Fat, Fatty Acids, Cholesterol, Protein, and Amino Acids』第5章、表5-5。",
+  "sourcesEnergyTitle": "必要エネルギー量（TDEE、BMR、身体活動レベル）",
+  "sourcesIconTooltip": "出典を表示",
+  "sourcesMacrosDescription": "初期設定の配分（炭水化物60%、脂質25%、たんぱく質15%）は、WHOが公表している集団向けの栄養素摂取目標の範囲内です。「設定」→「計算方法」で変更できます。出典：WHO Technical Report Series 916（2003）『Diet, Nutrition and the Prevention of Chronic Diseases』。",
+  "sourcesMacrosTitle": "三大栄養素の配分",
+  "sourcesNonBinaryDescription": "エネルギー消費量の研究では、これまで主に男女の2区分が使われてきました。そのため、ノンバイナリーの方に共通して使えると確認されたTDEEの計算式はありません。OpenNutriTrackerでは、「設定」→「計算方法」で、男女の平均値、エストロゲン優位の基準値、テストステロン優位の基準値から選べます。治療などで正確な数値が必要な場合は、ご自身のホルモンの状態を把握している医師などにご相談ください。",
+  "sourcesNutrientReferenceTitle": "栄養素の摂取基準",
+  "sourcesNutrientReferenceDescription": "食事日記の栄養素パネルに表示する1日あたりの基準値は、米国医学研究所の『食事摂取基準』の概要に基づいています。この資料には、成人の摂取目標が栄養素ごとに示されています。",
+  "sourcesNonBinaryTitle": "ノンバイナリーの方の消費カロリーの推定",
+  "sourcesOpenSourceLabel": "出典を見る",
+  "sourcesScreenIntro": "OpenNutriTrackerでは、すべての計算に査読を経て広く認められた手法を使っています。各数値の根拠は、以下のリンクから原典で確認できます。",
+  "sugarLabel": "糖類",
+  "suggestedLabel": "おすすめ",
+  "suppliedLabel": "摂取",
+  "transFatLabel": "トランス脂肪酸",
+  "unitLabel": "単位",
+  "vitaminALabel": "ビタミンA",
+  "vitaminB12Label": "ビタミンB12",
+  "vitaminB6Label": "ビタミンB6",
+  "vitaminCLabel": "ビタミンC",
+  "vitaminDLabel": "ビタミンD",
+  "warningLabel": "注意",
+  "weeklyWeightGoalKgPerWeek": "{rate} kg/week",
+  "@weeklyWeightGoalKgPerWeek": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "weeklyWeightGoalLabel": "1週間の体重増減目標",
+  "weeklyWeightGoalLbsPerWeek": "{rate} lbs/week",
+  "@weeklyWeightGoalLbsPerWeek": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "weeklyWeightGoalNoneLabel": "未設定",
+  "weightHistoryAddEntry": "記録を追加",
+  "weightHistoryChartEmptyState": "2日分以上の体重を記録すると、推移が表示されます。",
+  "weightHistoryDateLabel": "日付",
+  "weightHistoryNoEntries": "体重の記録はまだありません。体重を記録して、変化を確認しましょう。",
+  "weightHistoryNoteLabel": "メモ（任意）",
+  "weightHistoryWeightLabel": "体重",
+  "weightLabel": "体重",
+  "yearsLabel": "{age}歳",
+  "@yearsLabel": {
+    "placeholders": {
+      "age": {
+        "type": "int"
+      }
+    }
+  },
+  "logWaterAmountLabel": "{amount} mlを追加",
+  "@logWaterAmountLabel": {
+    "placeholders": {
+      "amount": {
+        "type": "int"
+      }
+    }
+  },
+  "logWaterAmountLabelFlOz": "{amount} fl.ozを追加",
+  "@logWaterAmountLabelFlOz": {
+    "placeholders": {
+      "amount": {
+        "type": "int"
+      }
+    }
+  },
+  "logWaterDialogTitle": "水分摂取量を記録",
+  "logWaterNothingToUndoLabel": "取り消せる記録はありません。",
+  "logWaterUndoLabel": "直前の記録を取り消す",
+  "mlLabel": "ml",
+  "settingsWaterGoalDescription": "ホーム画面の水分摂取量の表示に使います。",
+  "settingsWaterGoalLabel": "1日の水分摂取目標",
+  "waterChipLabel": "{current} / {goal} ml",
+  "@waterChipLabel": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "goal": {
+        "type": "int"
+      }
+    }
+  },
+  "waterChipLabelFlOz": "{current} / {goal} fl.oz",
+  "@waterChipLabelFlOz": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "goal": {
+        "type": "int"
+      }
+    }
+  },
+  "zincLabel": "亜鉛",
+  "profileFastingEntry": "断食タイマー",
+  "fastingTitle": "断食タイマー",
+  "fastingSubtitle": "食事と食事の間隔を測るシンプルなタイマーです。連続日数や目標にとらわれず、時間だけを確認できます。",
+  "fastingWarningTitle": "始める前に",
+  "fastingWarningBody": "断食時間の記録が役に立つ方もいれば、つらく感じる方もいます。特に、これまでに食べ方や食事の量で悩んだことがある方は、ご自身の心と体を最優先にしてください。BEAT（英国）やNEDA（米国）では支援を受けられます。",
+  "fastingWarningDecline": "利用しない",
+  "fastingWarningAccept": "内容を理解してタイマーを有効にする",
+  "fastingPresetCustom": "カスタム",
+  "fastingStart": "タイマーを開始",
+  "fastingCancel": "断食を終了",
+  "fastingCancelConfirmTitle": "今すぐ断食を終了しますか？",
+  "fastingCancelConfirmBody": "今回の計測を終了します。",
+  "fastingComplete": "計測が終了しました",
+  "fastingLinkBeat": "BEAT（英国）",
+  "fastingLinkNeda": "NEDA（米国）",
+  "fastingElapsedLabel": "経過時間",
+  "fastingRemainingValue": "残り{value}",
+  "@fastingRemainingValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingTargetValue": "目標：{value}",
+  "@fastingTargetValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "hoursLabel": "時間",
+  "dialogCloseLabel": "閉じる",
+  "customMealsRowMoreTooltip": "その他の操作",
+  "customMealsMergeAction": "別のカスタム食品と統合",
+  "customMealsMergePickerTitle": "統合するカスタム食品を選択",
+  "customMealsMergeChooseSurvivorTitle": "どちらを残しますか？",
+  "customMealsMergeContinueAction": "続ける",
+  "customMealsMergeConfirmTitle": "カスタム食品を統合しますか？",
+  "customMealsMergeConfirmContent": "すべての記録で「{loser}」を「{winner}」に置き換え、カスタム食品の一覧から「{loser}」を削除します。この操作は元に戻せません。",
+  "@customMealsMergeConfirmContent": {
+    "placeholders": {
+      "loser": {
+        "type": "String"
+      },
+      "winner": {
+        "type": "String"
+      }
+    }
+  },
+  "customMealsMergeConfirmAction": "統合",
+  "customMealsMergeSuccessSnackbarOne": "統合しました。「{winner}」の記録は合計1件です。",
+  "@customMealsMergeSuccessSnackbarOne": {
+    "placeholders": {
+      "winner": {
+        "type": "String"
+      }
+    }
+  },
+  "customMealsMergeSuccessSnackbarOther": "統合しました。「{winner}」の記録は合計{count}件です。",
+  "@customMealsMergeSuccessSnackbarOther": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "winner": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingHomeChipBody": "断食中（残り{remaining}）",
+  "@fastingHomeChipBody": {
+    "placeholders": {
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingNotificationChannelName": "断食タイマー",
+  "fastingNotificationChannelDescription": "断食の目標時間に達したときに1回だけ通知します。",
+  "fastingNotificationCompleteTitle": "断食が終了しました",
+  "fastingNotificationCompleteBody": "目標時間に達しました。",
+  "profileImageLabel": "写真を追加",
+  "profileImageReplace": "写真を変更",
+  "profileImageRemove": "写真を削除",
+  "switchProfileLabel": "プロフィールを切り替え",
+  "addProfileLabel": "プロフィールを追加",
+  "manageProfilesLabel": "プロフィールを管理",
+  "editProfileTitle": "プロフィールを編集",
+  "profileNameLabel": "名前",
+  "profileNameHint": "プロフィール名",
+  "defaultProfileName": "プロフィール1",
+  "profileActiveLabel": "使用中",
+  "deleteProfileConfirmTitle": "プロフィールを削除しますか？",
+  "deleteProfileConfirmContent": "このプロフィールと関連するすべてのデータを完全に削除します。この操作は元に戻せません。",
+  "copyToProfileLabel": "別のプロフィールにコピー",
+  "copiedToProfileSnackbar": "食事を別のプロフィールにコピーしました",
+  "copyActionLabel": "コピー",
+  "quickAddActivityTitleLabel": "運動をクイック追加",
+  "quickAddActivityDurationLabel": "運動時間（min、任意）",
+  "quickAddActivityEnergyLabelKcal": "消費エネルギー（kcal）",
+  "quickAddActivityEnergyLabelKj": "消費エネルギー（kJ）",
+  "quickAddActivityAddedSnack": "運動を追加しました",
+  "quickAddActivityNameLabel": "運動名（任意）",
+  "scannerLockOrientationTooltip": "画面を縦向きに固定",
+  "scannerUnlockOrientationTooltip": "画面の回転を許可",
+  "bulkAddTitle": "まとめて追加",
+  "bulkAddInputHint": "卵2個、トースト100g、ブラックコーヒー",
+  "bulkAddParseLabel": "食品を検索",
+  "voiceInputStartTooltip": "食事内容を音声で入力",
+  "voiceInputStopTooltip": "音声入力を停止",
+  "voiceInputLanguageTooltip": "音声入力の言語：{language}。タップすると切り替えられます。",
+  "@voiceInputLanguageTooltip": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceInputPermissionDenied": "食事内容を音声で入力するには、マイクと音声認識の使用を許可してください。",
+  "voiceInputUnavailable": "この端末では音声認識を利用できません。",
+  "bulkAddSubmitLabel": "{count, plural, =1{1品を記録} other{{count}品を記録}}",
+  "@bulkAddSubmitLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkAddNoMatchLabel": "該当する食品が見つかりませんでした。",
+  "bulkAddUncertainLabel": "この食品で合っているか確認してください。",
+  "bulkAddSkipLabel": "スキップ",
+  "bulkAddIncludeLabel": "記録に含める",
+  "bulkAddChooseFoodLabel": "別の食品を選択",
+  "bulkAddNothingToLogLabel": "記録する食品がありません。",
+  "bulkAddSearchFailedLabel": "食品を検索できませんでした。",
+  "bulkAddCheckAmountLabel": "分量の単位を確認してください。",
+  "bulkAddDefaultAmountLabel": "分量の記載なし",
+  "bulkAddErrorInvalidName": "{number}品目：食品名を正しく入力してください。",
+  "@bulkAddErrorInvalidName": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkAddErrorQuantityTooSmall": "{number}品目：分量は0より大きい値を入力してください。",
+  "@bulkAddErrorQuantityTooSmall": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkAddErrorQuantityTooLarge": "{number}品目：分量は{bound}以下で入力してください。",
+  "@bulkAddErrorQuantityTooLarge": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "bound": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkAddRowQuantityInvalid": "数値を入力してください。小数点以下は2桁までです。",
+  "bulkAddRowQuantityTooSmall": "分量は0より大きい値を入力してください。",
+  "bulkAddRowQuantityTooLarge": "分量は{bound}以下で入力してください。",
+  "@bulkAddRowQuantityTooLarge": {
+    "placeholders": {
+      "bound": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAiAssistLabel": "AI食事記録サポート",
+  "settingsAiAssistNotConfiguredLabel": "オフ（APIキー未保存）",
+  "settingsAiAssistOnLabel": "オン",
+  "settingsAiAssistPausedLabel": "一時停止中（APIキー保存済み）",
+  "settingsAiAssistEnabledLabel": "AIサポートを使う",
+  "aiAssistExperimentalLabel": "試験運用中",
+  "aiAssistExperimentalNote": "この機能は変更または廃止される場合があります。利用できるプロバイダーやモデルも変わることがあります。",
+  "aiConsentTitle": "有効にする前に",
+  "bulkAddModelHintLabel": "AIで食事内容を読み取れます",
+  "bulkAddModelHintKeyLabel": "ご自身のAPIキーが必要です",
+  "aiConsentChangeProviderNote": "プロバイダーは後から変更できます。各プロバイダーの利用規約は設定で確認できます。この機能を使うまで、入力した内容や撮影した写真が送信されることはありません。",
+  "aiConsentOwnServerCheckNote": "サーバーのアドレスを保存すると、利用可能なモデルをサーバーに問い合わせ、設定を一度確認します。確認にはアプリが用意した定型の例文とサンプル写真だけを使い、ご自身のデータは一切使いません。",
+  "aiConsentAgreeLabel": "理解しました",
+  "aiAssistDisclosureCommon": "食事日記やプロフィールは一切送信されません。栄養成分値には常に食品データベースの値を使い、AIモデルが生成した値は使いません。APIキーはこの端末にのみ保存されます。OpenNutriTrackerの運営側にキーが伝わることはなく、運営側がAPIの利用料を負担することもありません。",
+  "aiAssistDisclosureAnthropic": "APIキーを保存してこの機能を使うと、「まとめて追加」画面で入力したテキストや、読み取り用に選んだ写真がAnthropicに送信されます。写真はそのリクエストのためだけに送信され、保存されません。",
+  "aiAssistDisclosureOpenRouter": "APIキーを保存してこの機能を使うと、「まとめて追加」画面で入力したテキストや、読み取り用に選んだ写真がOpenRouterに送信されます。OpenRouterは、選択したモデルの提供元にその内容を転送します。リクエストのたびにアカウントの識別情報も提供元に転送されます。この転送は無効にできません。OpenRouterは、不正利用の検出、セキュリティの確保、請求、法令遵守に必要な場合を除き、転送後に送信内容を保持しません。モデルの提供元は、受け取った内容を独自のポリシーに基づいて保持します。",
+  "aiAssistDisclosureOpenAI": "APIキーを保存してこの機能を使うと、「まとめて追加」画面で入力したテキストや、読み取り用に選んだ写真がOpenAIに送信されます。OpenAIは、不正利用の監視のために送信内容を最長30日間保持します。法令で求められる場合や、自社のサービスや第三者を被害から守るために合理的に必要な場合は、さらに長く保持します。",
+  "aiAssistProviderOwnServerLabel": "自分のサーバー",
+  "aiAssistEndpointFieldLabel": "サーバーのアドレス",
+  "aiAssistModelFieldLabel": "モデル名",
+  "aiAssistDisclosureOwnServerSecure": "アドレスを保存してこの機能を使うと、「まとめて追加」画面で入力したテキストや、読み取り用に選んだ写真が、ご自身で管理するサーバー（{host}）に送信されます。第三者には送信されません。OpenNutriTrackerはこのサーバーの運用に関与していないため、どのデータが保持されるかについては保証できません。通信は暗号化されます。",
+  "@aiAssistDisclosureOwnServerSecure": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistDisclosureOwnServerPlaintext": "アドレスを保存してこの機能を使うと、「まとめて追加」画面で入力したテキストや、読み取り用に選んだ写真が、ご自身で管理するサーバー（{host}）に送信されます。第三者には送信されません。OpenNutriTrackerはこのサーバーの運用に関与していないため、どのデータが保持されるかについては保証できません。このアドレスはHTTPを使うため、通信は暗号化されません。この端末とサーバーの間の通信経路上で、送信内容を誰でも読み取れる状態になります。",
+  "@aiAssistDisclosureOwnServerPlaintext": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistDisclosureOwnServerGemini": "アドレスを保存してこの機能を使うと、「まとめて追加」画面で入力したテキストや、読み取り用に選んだ写真がGoogleのGemini API（{host}）に送信されます。送信先はご自身で管理するサーバーではなく、Googleです。OpenNutriTrackerとGoogleに提携関係はありません。Gemini APIを無料で利用する場合、Googleが送信内容を製品の改善や機械学習に利用したり、担当者が内容を確認したりすることがあります。有料で利用する場合や、欧州経済領域（EEA）、スイス、英国で利用する場合（無料利用を含む）、Googleは送信内容を製品の改善に利用しませんが、不正利用の検出のために一定期間記録します。",
+  "@aiAssistDisclosureOwnServerGemini": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistEndpointInvalidLabel": "http:// または https:// で始まるアドレスを入力してください。",
+  "aiAssistModelRequiredLabel": "このサーバーで使うモデル名を入力してください。",
+  "aiAssistEndpointPublicPlaintextLabel": "暗号化されていない公開アドレスにはリクエストを送信できません。httpsかプライベートアドレスを使ってください。",
+  "aiAssistProbeSectionLabel": "設定の確認",
+  "aiAssistProbeRunningLabel": "サーバーを確認中です。2つのテストを順に実行するため、最長で{minutes, plural, one{1分} other{{minutes}分}}かかります。画面を閉じても、後からここで結果を確認できます。",
+  "@aiAssistProbeRunningLabel": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "aiAssistProbeCheckLabel": "サーバーを確認",
+  "aiAssistProbeTextLabel": "食事内容のテキスト",
+  "aiAssistProbePhotoLabel": "写真",
+  "aiAssistProbePassedLabel": "確認できました。サーバーから食品のリストが返されました。",
+  "aiAssistProbeUnknownLabel": "まだ確認していません。",
+  "aiAssistProbeNoAnswerLabel": "サーバーから応答がなく、確認できませんでした。サーバーが起動し、接続できる状態でもう一度お試しください。",
+  "aiAssistProbeTextFailedLabel": "確認の結果、このモデルは食品を特定できませんでした。入力した食事内容は引き続きオフラインで解析できます。このモデルでの読み取りも試せます。",
+  "aiAssistProbePhotoFailedLabel": "確認の結果、このモデルは写真から食品を特定できませんでした。このサーバーでは写真の読み取りを利用できません。",
+  "aiAssistLoadModelsLabel": "モデル一覧を読み込む",
+  "aiAssistPickModelLabel": "モデルを選択",
+  "aiAssistModelsUnreachableLabel": "{host}に接続できませんでした。サーバーがスリープ中か、別のネットワークにある可能性があります。VPN接続が必要な場合もあります。モデル名を直接入力してください。",
+  "@aiAssistModelsUnreachableLabel": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistModelsEmptyLabel": "{host}から応答がありましたが、モデル一覧が空です。モデル名を直接入力してください。",
+  "@aiAssistModelsEmptyLabel": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistModelsRejectedLabel": "{host}から応答がありましたが、モデル一覧を取得できませんでした。アドレスを確認するか、モデル名を直接入力してください。",
+  "@aiAssistModelsRejectedLabel": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistModelsInsecureLabel": "暗号化されていない公開アドレスのため、何も送信していません。httpsを使うか、モデル名を直接入力してください。",
+  "aiAssistProviderLabel": "プロバイダー",
+  "aiAssistModelLabel": "モデル",
+  "aiAssistServedByLabel": "提供元：{provider}",
+  "@aiAssistServedByLabel": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistModelRecommendedLabel": "おすすめ",
+  "aiAssistModelCheaperLabel": "低料金ですが、画質の低い写真では読み取り精度が下がります。",
+  "aiAssistModelMoreItemsLabel": "写真からより多くの食品を識別できます。",
+  "aiAssistModelCheapestLabel": "この中で最も低料金",
+  "aiAssistModelCheaperThanRecommendedLabel": "おすすめのモデルより低料金",
+  "@aiAssistModelCheaperThanRecommendedLabel": {
+    "description": "Note under a model in the AI settings: it costs less than the first (recommended) model. A price fact only, no claim about quality."
+  },
+  "aiAssistNoKeyForProviderLabel": "このプロバイダーのAPIキーは保存されていません。",
+  "aiAssistKeyFieldLabel": "{provider}のAPIキー",
+  "@aiAssistKeyFieldLabel": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistKeySavedLabel": "APIキーを保存しました。",
+  "aiAssistRemoveKeyLabel": "APIキーを削除",
+  "bulkAddReadByModelLabel": "AIで読み取りました。各行の内容を確認してください。",
+  "bulkAddModelKeyRejectedLabel": "APIキーが拒否されたため、AIで読み取れませんでした。",
+  "bulkAddModelUnsupportedLabel": "選択したモデルが利用できないため、AIで読み取れませんでした。",
+  "bulkAddModelNoCreditLabel": "プロバイダーのアカウントにクレジット残高がないため、AIで読み取れませんでした。",
+  "bulkAddModelInsecureServerLabel": "暗号化されていない公開アドレスのため、AIで読み取れませんでした。",
+  "bulkAddModelTimedOutLabel": "サーバーが時間内に応答しなかったため、AIで読み取れませんでした。",
+  "bulkAddWaitElapsedLabel": "サーバーの応答待ち · {seconds} s",
+  "@bulkAddWaitElapsedLabel": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkAddWaitModelLoadingLabel": "サーバーがモデルを読み込んでいる可能性があります。しばらく使っていないときは、最初の応答に1〜2分かかることがあります。",
+  "bulkAddWaitCancelLabel": "キャンセル",
+  "bulkAddPhotoLabel": "写真を読み取る",
+  "bulkAddPhotoDisclosureCommon": "OpenNutriTrackerは写真のコピーを保存しません。エクスポートしたデータにも写真は含まれません。",
+  "bulkAddPhotoDisclosureAnthropic": "写っている食品を特定するため、写真をAnthropicに送信します。",
+  "bulkAddPhotoDisclosureOpenRouter": "写っている食品を特定するため、写真をOpenRouterに送信します。OpenRouterはその写真を{provider}に転送します。",
+  "@bulkAddPhotoDisclosureOpenRouter": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "bulkAddPhotoDisclosureOpenAI": "写っている食品を特定するため、写真をOpenAIに送信します。OpenAIは、不正利用の監視のために写真を最長30日間保持します。法令で求められる場合や、自社のサービスや第三者を被害から守るために合理的に必要な場合は、さらに長く保持します。",
+  "bulkAddPhotoDisclosureOwnServer": "写っている食品を特定するため、写真を{host}に送信します。",
+  "@bulkAddPhotoDisclosureOwnServer": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "bulkAddReadFromPhotoLabel": "写真から読み取りました。食品ごとに名前と分量を確認してください。",
+  "bulkAddPhotoUnavailableLabel": "写真を読み取るには、設定で「AI食事記録サポート」をオンにしてください。",
+  "bulkAddPhotoKeyRejectedLabel": "APIキーが拒否されました。設定でキーを確認してください。",
+  "bulkAddPhotoCameraFailedLabel": "カメラを起動できませんでした。カメラの使用が許可されているか確認し、もう一度お試しください。",
+  "bulkAddPhotoFailedLabel": "写真を読み取れませんでした。通信状況を確認し、もう一度お試しください。",
+  "bulkAddPhotoUnreadableLabel": "この画像は使えません。別の写真をお試しください。",
+  "bulkAddPhotoUnsupportedLabel": "このモデルは写真を読み取れません。設定で別のモデルを選ぶか、食事内容を入力してください。",
+  "bulkAddPhotoNoCreditLabel": "プロバイダーのアカウントに十分なクレジットがありません。クレジットを追加購入するか、食事内容を入力してください。",
+  "bulkAddPhotoNoFoodLabel": "写真に食品が見つかりませんでした。別の写真を試すか、食事内容を入力してください。",
+  "addMealSnapMealLabel": "写真で記録",
+  "addMealDescribeLabel": "文章で入力",
+  "bulkAddReviewTitle": "食品を確認",
+  "bulkAddUpdateMatchesLabel": "候補を更新",
+  "bulkAddYourPhotoLabel": "選択した写真",
+  "bulkAddRetakeLabel": "撮り直す",
+  "addToListLabel": "リストに追加",
+  "bulkAddToListLabel": "{count, plural, =1{1品を追加} other{{count}品を追加}}",
+  "@bulkAddToListLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "logTrayTitle": "記録する食品（{count}品）",
+  "@logTrayTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "logTrayRemoveLabel": "リストから外す",
+  "logTrayEditAmountLabel": "分量を変更",
+  "logTrayAddedLabel": "リストに追加しました。",
+  "logTrayLogFailedLabel": "食品を記録できませんでした。もう一度お試しください。",
+  "settingsHealthSyncSubtitle": "ワークアウトを取り込む",
+  "healthSyncAutoImportLabel": "{platform}からワークアウトを自動で取り込む",
+  "@healthSyncAutoImportLabel": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncKcalMultiplierLabel": "運動で消費したカロリーの加算率",
+  "healthSyncKcalMultiplierSubtitle": "運動後は、その日の残りの時間に消費するカロリーが少なくなる傾向があります。加算率を100%にすると、運動で消費したカロリーをすべてその日の目標摂取カロリーに加算します。",
+  "healthSyncKcalMultiplierValueLabel": "{percent}%",
+  "@healthSyncKcalMultiplierValueLabel": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "healthSyncSuggestedLabel": "おすすめの加算率：{percent}%",
+  "@healthSyncSuggestedLabel": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "healthSyncImportNowLabel": "今すぐ取り込む",
+  "healthSyncLastImportLabel": "前回の取り込み：{time}",
+  "@healthSyncLastImportLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncNeverImportedLabel": "まだワークアウトを取り込んでいません。",
+  "healthSyncImportedCountLabel": "{count, plural, =0{新しいワークアウトはありません。} one{ワークアウトを1件取り込みました。} other{ワークアウトを{count}件取り込みました。}}",
+  "@healthSyncImportedCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "healthSyncPermissionDeniedLabel": "{platform}へのアクセスが許可されていません。ワークアウトを取り込むには、OpenNutriTrackerにワークアウトの読み取りを許可してください。",
+  "@healthSyncPermissionDeniedLabel": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncDisclosureTitle": "{platform}からワークアウトを取り込みますか？",
+  "@healthSyncDisclosureTitle": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncDisclosureBody": "OpenNutriTrackerは、{platform}に記録された完了済みのワークアウトについて、種類、実施日時、所要時間、消費エネルギーを読み取ります。\n\nワークアウトは食事日記に運動として記録され、後から編集や削除ができます。消費エネルギーのうち、指定した割合をその日の目標摂取カロリーに加算します。",
+  "@healthSyncDisclosureBody": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncDisclosureBodyFatAddendum": "OpenNutriTrackerは、{platform}に記録された最新の体脂肪率も読み取ります。この値をもとに、おすすめの加算率を提案します。",
+  "@healthSyncDisclosureBodyFatAddendum": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncDisclosureFooter": "{platform}への書き込みや外部への送信は行いません。データはこの端末にのみ保存されます。\n\nこの機能はいつでもオフにできます。オフにすると、それ以降はデータを読み取りません。",
+  "@healthSyncDisclosureFooter": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncDisclosureContinueAction": "続ける",
+  "healthSyncUnavailableLabel": "この端末ではヘルスケアデータを利用できません。ワークアウトを取り込むには、Androidではヘルスコネクト（Health Connect）、iOSではヘルスケア（Apple Health）が必要です。",
+  "sourcesEnergyCompensationTitle": "運動で消費したカロリーの加算率",
+  "sourcesEnergyCompensationDescription": "取り込んだワークアウトでは、端末が記録した消費エネルギーの一部だけを目標摂取カロリーに加算します。運動後はその日の残りの時間に消費するエネルギーが減り、運動による消費分の平均約28%が相殺されます。体脂肪率が高いほど、この割合は大きくなります。おすすめの加算率はこの研究結果に基づいており、「設定」→「ヘルスケア連携」で変更できます。消費エネルギーの値には、ワークアウトを記録したアプリや端末の数値を使います。OpenNutriTracker側でMETに基づく再計算は行いません。",
+  "settingsSupportLabel": "OpenNutriTrackerを応援",
+  "settingsSupportSubtitle": "チップ、翻訳、開発、アプリの評価",
+  "supportHeader": "OpenNutriTrackerは、ボランティアが開発する無料・広告なしのオープンソースアプリです。お役に立てたら、ぜひお好きな方法で応援してください。",
+  "supportGroupSpreadWord": "アプリを広める",
+  "supportGroupSkills": "得意なことを生かす",
+  "supportGroupMoney": "開発資金を支援する",
+  "supportRateTitle": "アプリを評価",
+  "supportRateSubtitle": "評価が増えると、より多くの人にOpenNutriTrackerを見つけてもらえます。",
+  "supportShareTitle": "友だちに紹介",
+  "supportShareSubtitle": "お好きなアプリでリンクを送れます。",
+  "supportStarTitle": "GitHubでスターを付ける",
+  "supportStarSubtitle": "GitHubで応援すると、開発者の目にも留まりやすくなります。",
+  "supportTranslateTitle": "翻訳に協力",
+  "supportTranslateSubtitle": "ブラウザでWeblateを開いて翻訳できます。プログラミングの知識は不要です。",
+  "supportReportTitle": "不具合の報告・アイデアの提案",
+  "supportReportSubtitle": "GitHubでIssueを作成します。他の人も内容を確認して投票できます。",
+  "supportCodeTitle": "開発に参加",
+  "supportCodeSubtitle": "FlutterとDartを使っています。まずは開発参加ガイドをご覧ください。",
+  "supportTipTitle": "チップを贈る",
+  "supportTipSubtitle": "ストアを通じて、その都度チップを贈れます。特典はありませんが、開発の支えになります。",
+  "supportTipSmall": "チップ（小）",
+  "supportTipMedium": "チップ（中）",
+  "supportTipLarge": "チップ（大）",
+  "supportTipThanksTitle": "ありがとうございます！",
+  "supportTipThanksBody": "いただいた{tipName}（{price}）が、OpenNutriTrackerを無料で提供し続けるための支えになります。",
+  "@supportTipThanksBody": {
+    "placeholders": {
+      "tipName": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "supportTipLeft": "チップをいただき、ありがとうございます！",
+  "supportTipLoadFailed": "チップの情報を読み込めませんでした。チップはApp Store版とGoogle Play版でご利用いただけます。",
+  "supportTipPending": "チップの決済を処理中です。",
+  "supportTipFailed": "チップの決済が完了しませんでした。",
+  "supportShareLinks": "App Store：{appStoreUrl}\nGoogle Play：{playStoreUrl}",
+  "@supportShareLinks": {
+    "placeholders": {
+      "appStoreUrl": {
+        "type": "String"
+      },
+      "playStoreUrl": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarPreviousMonthLabel": "前の月",
+  "@calendarPreviousMonthLabel": {
+    "description": "Screen reader label of the Diary calendar's left arrow."
+  },
+  "calendarNextMonthLabel": "次の月",
+  "@calendarNextMonthLabel": {
+    "description": "Screen reader label of the Diary calendar's right arrow."
+  },
+  "removeIngredientLabel": "材料を削除",
+  "@removeIngredientLabel": {
+    "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
+  }
+}
