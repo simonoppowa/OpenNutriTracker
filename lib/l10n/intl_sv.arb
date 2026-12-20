@@ -1067,7 +1067,7 @@
   "settingsDisclaimerLabel": "Ansvarsfriskrivning",
   "settingsDistanceLabel": "Avstånd",
   "settingsEnergyUnitLabel": "Energienhet",
-  "settingsFibreGoalDescription": "Dagligt mål för fiber i gram. Standardvärdet är 30 g.",
+  "settingsFibreGoalDescription": "Dagligt fibermål i gram. Standardvärdet varierar med ålder och kön (21g till 38g).",
   "settingsFibreGoalLabel": "Fibermål",
   "settingsImperialLabel": "Brittiska måttenheter (lbs, ft, oz)",
   "settingsKcalAdjustmentLabel": "Daglig justering i kcal",
@@ -1360,7 +1360,7 @@
   "bulkAddTitle": "Lägg till flera livsmedel",
   "bulkAddInputHint": "2 ägg, 100 g rostat bröd, svart kaffe",
   "bulkAddParseLabel": "Hitta livsmedel",
-  "bulkAddSubmitLabel": "Registrera {count} livsmedel",
+  "bulkAddSubmitLabel": "{count, plural, =1{Logga 1 post} other{Logga {count} poster}}",
   "@bulkAddSubmitLabel": {
     "placeholders": {
       "count": {
@@ -1757,5 +1757,156 @@
   "paCalisthenicsVigorous": "Kroppsviktsövningar (hög intensitet)",
   "paCircuitTraining": "Cirkelträning",
   "paEllipticalTrainer": "Crosstrainer (elliptisk maskin)",
-  "paRowingMachine": "roddmaskin"
+  "paRowingMachine": "roddmaskin",
+  "recipeTotalWeightCalculatedHelper": "Beräknas från ingredienserna. Vätskor uppskattas till 1 ml ≈ 1 g.",
+  "recipeTotalWeightManualHelper": "Anges manuellt och ändras därför inte när ingredienserna ändras.",
+  "recipeTotalWeightUseIngredientTotalButton": "Använd ingrediensernas sammanlagda vikt",
+  "paStairTreadmillErgometer": "trappbandsergometer",
+  "paTrackField1": "friidrott (kast)",
+  "paTrackField2": "friidrott (hopp och spjut)",
+  "paTrackField3": "friidrott (häcklöpning)",
+  "paYoga": "yoga",
+  "paYogaDesc": "allmän, hatha",
+  "settingsKjAdjustmentLabel": "Daglig justering i kJ",
+  "addMealSnapMealLabel": "Fotografera måltid",
+  "addMealDescribeLabel": "Beskriv",
+  "bulkAddReviewTitle": "Granska poster",
+  "bulkAddUpdateMatchesLabel": "Uppdatera matchningar",
+  "bulkAddYourPhotoLabel": "Ditt foto",
+  "bulkAddRetakeLabel": "Ta om",
+  "addToListLabel": "Lägg till i listan",
+  "bulkAddToListLabel": "{count, plural, =1{Lägg till 1 post} other{Lägg till {count} poster}}",
+  "@bulkAddToListLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "logTrayTitle": "Att logga · {count}",
+  "@logTrayTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "logTrayRemoveLabel": "Ta bort från listan",
+  "logTrayAddedLabel": "Tillagd i listan",
+  "logTrayLogFailedLabel": "Kunde inte logga posterna. Försök igen.",
+  "settingsShowAiFeaturesLabel": "Visa AI-funktioner",
+  "@settingsShowAiFeaturesLabel": {
+    "description": "Settings switch (#1518). Off hides Snap meal, the AI badges and AI meal assistance, and stops anything being sent to an AI model."
+  },
+  "settingsShowAiFeaturesSubtitle": "Fotografera måltider och få AI-hjälp med måltider. När detta är avstängt skickas inget till en AI-modell.",
+  "settingsSupportLabel": "Stöd OpenNutriTracker",
+  "settingsSupportSubtitle": "Ge en slant, översätt, programmera, betygsätt",
+  "supportHeader": "OpenNutriTracker är gratis, reklamfritt och har öppen källkod. Det utvecklas av frivilliga. Om det hjälper dig finns här några sätt att hjälpa tillbaka.",
+  "supportGroupSpreadWord": "Sprid ordet",
+  "supportGroupSkills": "Bidra med dina kunskaper",
+  "supportGroupMoney": "Ge ett ekonomiskt bidrag",
+  "supportRateTitle": "Betygsätt appen",
+  "supportRateSubtitle": "Ett betyg hjälper andra att hitta OpenNutriTracker.",
+  "supportShareTitle": "Dela med en vän",
+  "supportShareSubtitle": "Skicka en länk via valfri app.",
+  "supportStarTitle": "Stjärnmarkera på GitHub",
+  "supportStarSubtitle": "Visa ditt stöd där utvecklarna letar efter projekt.",
+  "supportTranslateTitle": "Hjälp till att översätta",
+  "supportTranslateSubtitle": "Översätt i webbläsaren på Weblate. Du behöver inte kunna programmera.",
+  "supportReportTitle": "Rapportera ett fel eller en idé",
+  "supportReportSubtitle": "Öppna ett ärende på GitHub. Andra kan se och rösta på det.",
+  "supportCodeTitle": "Bidra med kod",
+  "supportCodeSubtitle": "Flutter och Dart. Börja med bidragsguiden.",
+  "supportTipTitle": "Ge en slant",
+  "supportTipSubtitle": "En engångsgåva via appbutiken. Den låser inte upp något, utan stöder bara projektet.",
+  "supportTipSmall": "Liten gåva",
+  "supportTipMedium": "Medelstor gåva",
+  "supportTipLarge": "Stor gåva",
+  "supportTipThanksTitle": "Tack!",
+  "supportTipThanksBody": "Ditt bidrag {tipName} ({price}) hjälper till att hålla OpenNutriTracker gratis.",
+  "@supportTipThanksBody": {
+    "placeholders": {
+      "tipName": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "supportTipLeft": "Du gav en slant – tack!",
+  "supportTipLoadFailed": "Kunde inte läsa in gåvorna. De fungerar i versionerna från App Store och Google Play.",
+  "supportTipPending": "Din gåva väntar på att betalningen ska gå igenom.",
+  "supportTipFailed": "Betalningen för gåvan gick inte igenom.",
+  "supportShareLinks": "App Store: {appStoreUrl}\nGoogle Play: {playStoreUrl}",
+  "@supportShareLinks": {
+    "placeholders": {
+      "appStoreUrl": {
+        "type": "String"
+      },
+      "playStoreUrl": {
+        "type": "String"
+      }
+    }
+  },
+  "shareCodeErrorLabel": "Kunde inte dela koden. Försök igen eller kopiera den i stället.",
+  "shareFoodLabel": "Dela livsmedel",
+  "shareQrTooLargeLabel": "Koden är för stor för en QR-bild. Kopiera eller dela den som text i stället.",
+  "shareQrUnavailableLabel": "Kunde inte skapa en QR-bild. Kopiera eller dela koden som text i stället.",
+  "logWaterAmountLabelFlOz": "Lägg till {amount} fl.oz",
+  "@logWaterAmountLabelFlOz": {
+    "placeholders": {
+      "amount": {
+        "type": "int"
+      }
+    }
+  },
+  "waterChipLabelFlOz": "{current} / {goal} fl.oz",
+  "@waterChipLabelFlOz": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "goal": {
+        "type": "int"
+      }
+    }
+  },
+  "aiAssistModelCheaperThanRecommendedLabel": "Billigare än den rekommenderade modellen",
+  "@aiAssistModelCheaperThanRecommendedLabel": {
+    "description": "Note under a model in the AI settings: it costs less than the first (recommended) model. A price fact only, no claim about quality."
+  },
+  "aiAssistDisclosureOwnServerGemini": "När en adress har sparats skickas texten du skriver i vyn för att lägga till flera poster och eventuella foton du väljer att läsa in där till Googles Gemini-API på {host}. Du driver inte den här servern. Google tar emot uppgifterna och projektet har ingen relation till Google. Vid obetald användning av Gemini-API kan Google använda det du skickar för att förbättra sina produkter och sin maskininlärning, och mänskliga granskare kan läsa det. Vid betald användning, och vid all användning inom EES, Schweiz och Storbritannien, använder Google inte uppgifterna för att förbättra sina produkter, men loggar dem under en begränsad tid för att upptäcka missbruk.",
+  "@aiAssistDisclosureOwnServerGemini": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarPreviousMonthLabel": "Föregående månad",
+  "@calendarPreviousMonthLabel": {
+    "description": "Screen reader label of the Diary calendar's left arrow."
+  },
+  "calendarNextMonthLabel": "Nästa månad",
+  "@calendarNextMonthLabel": {
+    "description": "Screen reader label of the Diary calendar's right arrow."
+  },
+  "removeIngredientLabel": "Ta bort ingrediens",
+  "@removeIngredientLabel": {
+    "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
+  },
+  "voiceInputStartTooltip": "Säg vad du åt",
+  "voiceInputStopTooltip": "Sluta lyssna",
+  "voiceInputLanguageTooltip": "Dikteringsspråk: {language}. Tryck för att byta.",
+  "@voiceInputLanguageTooltip": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceInputPermissionDenied": "Tillåt åtkomst till mikrofonen och taligenkänning för att diktera en måltid.",
+  "voiceInputUnavailable": "Taligenkänning är inte tillgänglig på den här enheten.",
+  "logTrayEditAmountLabel": "Ändra mängd"
 }
