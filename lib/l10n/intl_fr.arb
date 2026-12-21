@@ -1738,5 +1738,13 @@
   "bulkAddYourPhotoLabel": "Votre photo",
   "bulkAddRetakeLabel": "Reprendre",
   "addToListLabel": "Ajouter à la liste",
-  "logTrayAddedLabel": "Ajouté à la liste"
+  "logTrayAddedLabel": "Ajouté à la liste",
+  "logTrayTitle": "À enregistrer · {count}",
+  "@logTrayTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }
