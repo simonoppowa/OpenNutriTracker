@@ -249,11 +249,12 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
   /// the profile the backup came from. Both are recomputed here, before
   /// the screens reload. Past days keep the goals they were logged with.
   ///
-  /// "Today" is `DateTime.now()`, as in the dialogs. It should become the
-  /// logical day once `SettingsBloc.getCurrentLogicalDay` (#1382) lands.
+  /// "Today" is the logical day under the configured "Day starts at"
+  /// boundary (#1394), matching Home and the goal dialogs (#1360).
   Future<void> _syncTodayGoals() async {
     try {
-      await _settingsBloc.updateTrackedDay(DateTime.now());
+      final today = await _settingsBloc.getCurrentLogicalDay();
+      await _settingsBloc.updateTrackedDay(today);
     } catch (e, stackTrace) {
       // The data is already imported. A stale goal on today's row is not
       // worth reporting the whole import as failed.

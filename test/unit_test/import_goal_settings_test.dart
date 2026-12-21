@@ -47,6 +47,7 @@ import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart'
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
@@ -693,6 +694,55 @@ void main() {
       expect(await runImport(), isA<ExportImportError>());
 
       expect(trackedDayBox.get(today.toParsedDay())!.calorieGoal, 2744);
+    });
+
+    test('before a moved day boundary, an import refreshes the logical day '
+        'rather than the calendar date (#1394)', () async {
+      DayBoundaryCalc.clock = () => DateTime(2026, 10, 11, 2, 0);
+      addTearDown(() => DayBoundaryCalc.clock = DateTime.now);
+      await config.setConfigDayStartOffset(4, 0);
+
+      final logicalDay = DateTime(2026, 10, 10);
+      final calendarDay = DateTime(2026, 10, 11);
+      await trackedDayBox.put(
+        logicalDay.toParsedDay(),
+        TrackedDayDBO(
+          day: logicalDay,
+          calorieGoal: 3500,
+          caloriesTracked: 640,
+          carbsGoal: 343,
+          fatGoal: 91,
+          proteinGoal: 137,
+        ),
+      );
+      await trackedDayBox.put(
+        calendarDay.toParsedDay(),
+        TrackedDayDBO(
+          day: calendarDay,
+          calorieGoal: 3500,
+          caloriesTracked: 120,
+          carbsGoal: 343,
+          fatGoal: 91,
+          proteinGoal: 137,
+        ),
+      );
+      writeZip({
+        ExportImportBloc.goalSettingsJsonFileName: jsonEncode(_goalsJson()),
+      });
+
+      expect(await runImport(), isA<ExportImportSuccess>());
+
+      final kcal = await kcalGoal.getKcalGoal();
+      final logicalRow = trackedDayBox.get(logicalDay.toParsedDay())!;
+      expect(logicalRow.calorieGoal, kcal);
+      expect(logicalRow.carbsGoal, await macroGoal.getCarbsGoal(kcal));
+      expect(logicalRow.fatGoal, await macroGoal.getFatsGoal(kcal));
+      expect(logicalRow.proteinGoal, await macroGoal.getProteinsGoal(kcal));
+      expect(logicalRow.caloriesTracked, 640);
+
+      final calendarRow = trackedDayBox.get(calendarDay.toParsedDay())!;
+      expect(calendarRow.calorieGoal, 3500);
+      expect(calendarRow.caloriesTracked, 120);
     });
   });
 
