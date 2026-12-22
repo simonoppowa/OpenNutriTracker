@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
@@ -16,14 +17,17 @@ import '../../../../helpers/test_l10n.dart';
 
 class _FakeSettingsBloc extends Fake implements SettingsBloc {
   final List<String> calls;
+  double? savedKcalAdjustment;
 
   _FakeSettingsBloc(this.calls);
 
   @override
-  Future<double> getKcalAdjustment() async => 0;
+  Future<double> getKcalAdjustment() async => 100;
 
   @override
-  Future<void> setKcalAdjustment(double kcalAdjustment) async {}
+  Future<void> setKcalAdjustment(double kcalAdjustment) async {
+    savedKcalAdjustment = kcalAdjustment;
+  }
 
   @override
   Future<DateTime> getCurrentLogicalDay() async => DateTime(2026, 10, 10);
@@ -58,6 +62,81 @@ void main() {
   });
 
   tearDown(() async => locator.reset());
+
+  testWidgets('displays the kcal adjustment in Wh when Wh is selected', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ChangeNotifierProvider<EnergyUnitProvider>(
+        create: (_) => EnergyUnitProvider(energyUnit: EnergyUnit.wh),
+        child: MaterialApp(
+          localizationsDelegates: const [S.delegate],
+          supportedLocales: S.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => KcalAdjustmentDialog(
+                    settingsBloc: _FakeSettingsBloc(recorder.log),
+                    profileBloc: _FakeProfileBloc(),
+                    homeBloc: _FakeHomeBloc(),
+                  ),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10nEn.dailyWhAdjustmentLabel), findsOneWidget);
+    expect(find.text('Wh'), findsOneWidget);
+    final textField = tester.widget<TextField>(find.byType(TextField));
+    expect(textField.controller!.text, '116');
+  });
+
+  testWidgets('converts entered Wh back to kcal when saving', (tester) async {
+    final settingsBloc = _FakeSettingsBloc(recorder.log);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<EnergyUnitProvider>(
+        create: (_) => EnergyUnitProvider(energyUnit: EnergyUnit.wh),
+        child: MaterialApp(
+          localizationsDelegates: const [S.delegate],
+          supportedLocales: S.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => KcalAdjustmentDialog(
+                    settingsBloc: settingsBloc,
+                    profileBloc: _FakeProfileBloc(),
+                    homeBloc: _FakeHomeBloc(),
+                  ),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), '116');
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pumpAndSettle();
+
+    expect(settingsBloc.savedKcalAdjustment, 100);
+  });
 
   testWidgets(
     'saving reloads the Diary, the open day and Trends after today\'s '

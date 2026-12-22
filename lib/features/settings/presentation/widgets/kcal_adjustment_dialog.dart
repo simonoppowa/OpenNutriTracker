@@ -12,6 +12,7 @@ import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 
 /// Daily kcal/kJ adjustment slider, paired with the TDEE reference and
 /// (for non-binary users) the calorie-profile picker that decides which
@@ -78,10 +79,20 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
   Future<void> _load() async {
     final kcal = await widget.settingsBloc.getKcalAdjustment();
     final user = await widget.profileBloc.getUser();
+
     if (!mounted) return;
-    final usesKj =
-        Provider.of<EnergyUnitProvider>(context, listen: false).usesKilojoules;
-    final display = usesKj ? UnitCalc.kcalToKj(kcal) : kcal;
+
+    final energyUnit = Provider.of<EnergyUnitProvider>(
+      context,
+      listen: false,
+    ).energyUnit;
+
+    final display = switch (energyUnit) {
+      EnergyUnit.kcal => kcal,
+      EnergyUnit.kJ => UnitCalc.kcalToKj(kcal),
+      EnergyUnit.wh => UnitCalc.kcalToWh(kcal),
+    };
+
     setState(() {
       _kcalAdjustment = kcal;
       _user = user;
@@ -93,23 +104,38 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
   void _applyKcalInput() {
     if (!_kcalTextEdited) return;
     _kcalTextEdited = false;
-    // The text field always reads in whichever unit the user is
-    // seeing; convert back to kcal once for storage so the persisted
-    // value stays consistent across unit toggles.
-    final usesKj =
-        Provider.of<EnergyUnitProvider>(context, listen: false).usesKilojoules;
+
+    final energyUnit = Provider.of<EnergyUnitProvider>(
+      context,
+      listen: false,
+    ).energyUnit;
+
     final parsed = int.tryParse(_kcalController.text);
+
     if (parsed == null) {
-      // Bad input — snap the field back to the last good value.
-      final display =
-          usesKj ? UnitCalc.kcalToKj(_kcalAdjustment) : _kcalAdjustment;
+      final display = switch (energyUnit) {
+        EnergyUnit.kcal => _kcalAdjustment,
+        EnergyUnit.kJ => UnitCalc.kcalToKj(_kcalAdjustment),
+        EnergyUnit.wh => UnitCalc.kcalToWh(_kcalAdjustment),
+      };
       _kcalController.text = display.round().toString();
       return;
     }
-    final asKcal =
-        usesKj ? UnitCalc.kjToKcal(parsed.toDouble()) : parsed.toDouble();
+
+    final asKcal = switch (energyUnit) {
+      EnergyUnit.kcal => parsed.toDouble(),
+      EnergyUnit.kJ => UnitCalc.kjToKcal(parsed.toDouble()),
+      EnergyUnit.wh => UnitCalc.whToKcal(parsed.toDouble()),
+    };
+
     final clamped = asKcal.clamp(_minKcalAdjustment, _maxKcalAdjustment);
-    final clampedDisplay = usesKj ? UnitCalc.kcalToKj(clamped) : clamped;
+
+    final clampedDisplay = switch (energyUnit) {
+      EnergyUnit.kcal => clamped,
+      EnergyUnit.kJ => UnitCalc.kcalToKj(clamped),
+      EnergyUnit.wh => UnitCalc.kcalToWh(clamped),
+    };
+
     setState(() => _kcalAdjustment = clamped);
     _kcalController.text = clampedDisplay.round().toString();
   }
@@ -120,8 +146,7 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
     final selected = await showDialog<CaloriesProfileEntity>(
       context: context,
       builder: (ctx) => CaloriesProfileInfoDialog(
-        initialProfile:
-            user.caloriesProfile ?? CaloriesProfileEntity.averaged,
+        initialProfile: user.caloriesProfile ?? CaloriesProfileEntity.averaged,
       ),
     );
     if (selected == null) return;
@@ -163,9 +188,11 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
         children: [
           Expanded(
             child: Text(
-              context.watch<EnergyUnitProvider>().usesKilojoules
-                  ? s.settingsKjAdjustmentLabel
-                  : s.settingsKcalAdjustmentLabel,
+              switch (context.watch<EnergyUnitProvider>().energyUnit) {
+                EnergyUnit.kcal => s.settingsKcalAdjustmentLabel,
+                EnergyUnit.kJ => s.settingsKjAdjustmentLabel,
+                EnergyUnit.wh => s.settingsKcalAdjustmentLabel,
+              },
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -234,92 +261,115 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
                     ),
                   ],
                   const SizedBox(height: 24),
-                  Builder(builder: (context) {
-                    final usesKj =
-                        context.watch<EnergyUnitProvider>().usesKilojoules;
-                    final unitLabel =
-                        usesKj ? s.kjLabel : s.kcalLabel;
-                    final headingLabel = usesKj
-                        ? s.dailyKjAdjustmentLabel
-                        : s.dailyKcalAdjustmentLabel;
-                    final display = usesKj
-                        ? UnitCalc.kcalToKj(_kcalAdjustment)
-                        : _kcalAdjustment;
-                    final displayMin = usesKj
-                        ? UnitCalc.kcalToKj(_minKcalAdjustment)
-                        : _minKcalAdjustment;
-                    final displayMax = usesKj
-                        ? UnitCalc.kcalToKj(_maxKcalAdjustment)
-                        : _maxKcalAdjustment;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                headingLabel,
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                            ),
-                            SizedBox(
-                              // Scale with the user's text setting so the value
-                              // and unit suffix stay readable at large fonts.
-                              width:
-                                  MediaQuery.textScalerOf(context).scale(128),
-                              child: Semantics(
-                                identifier: 'kcal-adjustment-input',
-                                child: TextField(
-                                  controller: _kcalController,
-                                  focusNode: _kcalFocusNode,
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                    signed: true,
-                                    decimal: false,
-                                  ),
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.allow(
-                                      RegExp(r'^-?\d*'),
-                                    ),
-                                  ],
-                                  textAlign: TextAlign.right,
-                                  decoration: InputDecoration(
-                                    suffixText: unitLabel,
-                                    isDense: true,
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 12,
-                                    ),
-                                  ),
-                                  onChanged: (_) => _kcalTextEdited = true,
-                                  onSubmitted: (_) => _applyKcalInput(),
-                                  onEditingComplete: _applyKcalInput,
+
+                  Builder(
+                    builder: (context) {
+                      final energyUnit = context
+                          .watch<EnergyUnitProvider>()
+                          .energyUnit;
+
+                      final unitLabel = switch (energyUnit) {
+                        EnergyUnit.kcal => s.kcalLabel,
+                        EnergyUnit.kJ => s.kjLabel,
+                        EnergyUnit.wh => s.whLabel,
+                      };
+
+                      final headingLabel = switch (energyUnit) {
+                        EnergyUnit.kcal => s.dailyKcalAdjustmentLabel,
+                        EnergyUnit.kJ => s.dailyKjAdjustmentLabel,
+                        EnergyUnit.wh => s.dailyWhAdjustmentLabel,
+                      };
+
+                      double toDisplay(double kcal) {
+                        return switch (energyUnit) {
+                          EnergyUnit.kcal => kcal,
+                          EnergyUnit.kJ => UnitCalc.kcalToKj(kcal),
+                          EnergyUnit.wh => UnitCalc.kcalToWh(kcal),
+                        };
+                      }
+
+                      double toKcal(double value) {
+                        return switch (energyUnit) {
+                          EnergyUnit.kcal => value,
+                          EnergyUnit.kJ => UnitCalc.kjToKcal(value),
+                          EnergyUnit.wh => UnitCalc.whToKcal(value),
+                        };
+                      }
+
+                      final display = toDisplay(_kcalAdjustment);
+                      final displayMin = toDisplay(_minKcalAdjustment);
+                      final displayMax = toDisplay(_maxKcalAdjustment);
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  headingLabel,
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.titleMedium,
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                        Semantics(
-                          identifier: 'kcal-adjustment-slider',
-                          child: Slider(
-                            min: displayMin,
-                            max: displayMax,
-                            divisions: _kcalDivisions,
-                            value: display.clamp(displayMin, displayMax),
-                            label: '${display.round()} $unitLabel',
-                            onChanged: (value) {
-                              final asKcal = usesKj
-                                  ? UnitCalc.kjToKcal(value)
-                                  : value;
-                              setState(() => _kcalAdjustment = asKcal);
-                              _kcalController.text = value.round().toString();
-                              _kcalTextEdited = false;
-                            },
+                              SizedBox(
+                                width: MediaQuery.textScalerOf(
+                                  context,
+                                ).scale(128),
+                                child: Semantics(
+                                  identifier: 'kcal-adjustment-input',
+                                  child: TextField(
+                                    controller: _kcalController,
+                                    focusNode: _kcalFocusNode,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                          signed: true,
+                                          decimal: false,
+                                        ),
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.allow(
+                                        RegExp(r'^-?\d*'),
+                                      ),
+                                    ],
+                                    textAlign: TextAlign.right,
+                                    decoration: InputDecoration(
+                                      suffixText: unitLabel,
+                                      isDense: true,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 12,
+                                          ),
+                                    ),
+                                    onChanged: (_) => _kcalTextEdited = true,
+                                    onSubmitted: (_) => _applyKcalInput(),
+                                    onEditingComplete: _applyKcalInput,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
-                    );
-                  }),
+                          Semantics(
+                            identifier: 'kcal-adjustment-slider',
+                            child: Slider(
+                              min: displayMin,
+                              max: displayMax,
+                              divisions: _kcalDivisions,
+                              value: display.clamp(displayMin, displayMax),
+                              label: '${display.round()} $unitLabel',
+                              onChanged: (value) {
+                                final asKcal = toKcal(value);
+                                setState(() => _kcalAdjustment = asKcal);
+                                _kcalController.text = value.round().toString();
+                                _kcalTextEdited = false;
+                              },
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
                 ],
               ),
             ),

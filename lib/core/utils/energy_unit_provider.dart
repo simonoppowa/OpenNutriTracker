@@ -1,21 +1,29 @@
 import 'package:flutter/foundation.dart';
+import 'energy_unit.dart';
 
-/// Tracks whether the user wants energy values shown in kilojoules
-/// rather than the default kilocalories. Storage is always in kcal —
-/// this preference only affects rendering.
-///
-/// Mirrors [LocaleProvider] / [ThemeModeProvider]: seeded from the
-/// persisted config at app start and updated from Settings when the
-/// user picks a different unit, so widgets that listen to it rebuild
-/// without having to thread the flag through every Bloc state.
+/// Tracks the user's preferred energy display unit.
+/// Stored energy values remain in kcal; this preference only affects rendering.
 class EnergyUnitProvider extends ChangeNotifier {
-  bool usesKilojoules;
+  EnergyUnit energyUnit;
 
-  EnergyUnitProvider({this.usesKilojoules = false});
+  EnergyUnitProvider({
+    EnergyUnit energyUnit = EnergyUnit.kcal,
+    bool? usesKilojoules,
+  }) : energyUnit = usesKilojoules == null
+           ? energyUnit
+           : (usesKilojoules ? EnergyUnit.kJ : EnergyUnit.kcal);
+
+  void updateEnergyUnit(EnergyUnit energyUnit) {
+    if (this.energyUnit == energyUnit) return;
+
+    this.energyUnit = energyUnit;
+    notifyListeners();
+  }
+
+  // Legacy compatibility while existing consumers are migrated.
+  bool get usesKilojoules => energyUnit == EnergyUnit.kJ;
 
   void updateUsesKilojoules(bool usesKilojoules) {
-    if (this.usesKilojoules == usesKilojoules) return;
-    this.usesKilojoules = usesKilojoules;
-    notifyListeners();
+    updateEnergyUnit(usesKilojoules ? EnergyUnit.kJ : EnergyUnit.kcal);
   }
 }

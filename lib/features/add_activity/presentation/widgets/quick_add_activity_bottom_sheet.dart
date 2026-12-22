@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.d
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -21,10 +22,10 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 
 /// Fast path for logging an activity by typing the time spent and the
 /// calories burned directly, for people whose tracker (a step counter,
-/// a watch) already gives them a kcal figure that the MET-based presets
+/// a watch) already gives them a energy figure that the MET-based presets
 /// don't match (#472). Mirrors the food Quick Add sheet: the burned
 /// energy is required, the duration is an optional note, and the activity
-/// is stored as a Custom one so the entered kcal is used verbatim rather
+/// is stored as a Custom one so the entered energy is used verbatim rather
 /// than recomputed.
 class QuickAddActivityBottomSheet extends StatefulWidget {
   final DateTime day;
@@ -80,9 +81,14 @@ class _QuickAddActivityBottomSheetState
     if (!_canSubmit) return;
     setState(() => _saving = true);
 
-    final usesKj = context.read<EnergyUnitProvider>().usesKilojoules;
+    final energyUnit = context.read<EnergyUnitProvider>().energyUnit;
     final enteredEnergy = _parsed(_energyController)!;
-    final kcal = usesKj ? UnitCalc.kjToKcal(enteredEnergy) : enteredEnergy;
+
+    final kcal = switch (energyUnit) {
+      EnergyUnit.kcal => enteredEnergy,
+      EnergyUnit.kJ => UnitCalc.kjToKcal(enteredEnergy),
+      EnergyUnit.wh => UnitCalc.whToKcal(enteredEnergy),
+    };
     final duration = _parsed(_durationController) ?? 0;
     final name = _nameController.text.trim();
 
@@ -111,10 +117,10 @@ class _QuickAddActivityBottomSheetState
       // Resolve the message before navigating: the push below tears down
       // this sheet, so reading from context afterwards is unsafe.
       final addedMessage = S.of(context).quickAddActivityAddedSnack;
-      Navigator.of(context, rootNavigator: true).pushNamedAndRemoveUntil(
-        NavigationOptions.mainRoute,
-        (route) => false,
-      );
+      Navigator.of(
+        context,
+        rootNavigator: true,
+      ).pushNamedAndRemoveUntil(NavigationOptions.mainRoute, (route) => false);
       scaffoldMessenger.showSnackBar(SnackBar(content: Text(addedMessage)));
     } catch (e, st) {
       _log.severe('Quick Add activity save failed', e, st);
@@ -126,7 +132,7 @@ class _QuickAddActivityBottomSheetState
 
   @override
   Widget build(BuildContext context) {
-    final usesKj = context.watch<EnergyUnitProvider>().usesKilojoules;
+    final energyUnit = context.watch<EnergyUnitProvider>().energyUnit;
     final s = S.of(context);
 
     return Padding(
@@ -146,9 +152,9 @@ class _QuickAddActivityBottomSheetState
               padding: const EdgeInsets.only(bottom: Dimens.spacing16),
               child: Text(
                 s.quickAddActivityTitleLabel,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -163,9 +169,11 @@ class _QuickAddActivityBottomSheetState
             _field(
               controller: _energyController,
               identifier: 'quick-add-activity-energy',
-              label: usesKj
-                  ? s.quickAddActivityEnergyLabelKj
-                  : s.quickAddActivityEnergyLabelKcal,
+              label: switch (energyUnit) {
+                EnergyUnit.kcal => s.quickAddActivityEnergyLabelKcal,
+                EnergyUnit.kJ => s.quickAddActivityEnergyLabelKj,
+                EnergyUnit.wh => s.quickAddActivityEnergyLabelWh,
+              },
               isRequired: true,
             ),
             _field(
@@ -180,7 +188,9 @@ class _QuickAddActivityBottomSheetState
               child: FilledButton(
                 style: FilledButton.styleFrom(
                   shape: Dimens.shapeM,
-                  padding: const EdgeInsets.symmetric(vertical: Dimens.spacing16),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: Dimens.spacing16,
+                  ),
                 ),
                 onPressed: _canSubmit ? _onSubmit : null,
                 child: _saving
@@ -216,8 +226,9 @@ class _QuickAddActivityBottomSheetState
         child: TextField(
           controller: controller,
           autofocus: autofocus,
-          textCapitalization:
-              numeric ? TextCapitalization.none : TextCapitalization.sentences,
+          textCapitalization: numeric
+              ? TextCapitalization.none
+              : TextCapitalization.sentences,
           keyboardType: numeric
               ? const TextInputType.numberWithOptions(decimal: true)
               : TextInputType.text,
@@ -230,11 +241,17 @@ class _QuickAddActivityBottomSheetState
             fillColor: palette.surfaceMuted,
             border: OutlineInputBorder(
               borderRadius: Dimens.borderRadiusM,
-              borderSide: BorderSide(color: palette.border, width: Dimens.hairline),
+              borderSide: BorderSide(
+                color: palette.border,
+                width: Dimens.hairline,
+              ),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: Dimens.borderRadiusM,
-              borderSide: BorderSide(color: palette.border, width: Dimens.hairline),
+              borderSide: BorderSide(
+                color: palette.border,
+                width: Dimens.hairline,
+              ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: Dimens.borderRadiusM,

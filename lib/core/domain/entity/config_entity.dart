@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
@@ -48,6 +49,7 @@ class ConfigEntity extends Equatable {
   final String? selectedLocale;
   final bool showMicronutrients; // #237
   final bool usesKilojoules; // #177
+  final EnergyUnit energyUnit;
   final Map<String, int> mealKcalSharesPct; // #150
   final Map<String, int>? diarySortPreferences;
   // #160 follow-up: per-nutrient show/hide overrides for the daily panel.
@@ -251,6 +253,7 @@ class ConfigEntity extends Equatable {
     this.selectedLocale,
     this.showMicronutrients = false,
     this.usesKilojoules = false,
+    this.energyUnit = EnergyUnit.kcal,
     this.mealKcalSharesPct = defaultMealKcalSharesPct,
     this.diarySortPreferences,
     this.nutrientPanelVisibility = const <String, bool>{},
@@ -363,6 +366,12 @@ class ConfigEntity extends Equatable {
     selectedLocale: dbo.selectedLocale,
     showMicronutrients: dbo.showMicronutrients ?? false,
     usesKilojoules: dbo.usesKilojoules ?? false,
+    energyUnit:
+        dbo.energyUnitIndex != null &&
+            dbo.energyUnitIndex! >= 0 &&
+            dbo.energyUnitIndex! < EnergyUnit.values.length
+        ? EnergyUnit.values[dbo.energyUnitIndex!]
+        : (dbo.usesKilojoules == true ? EnergyUnit.kJ : EnergyUnit.kcal),
     mealKcalSharesPct:
         _sanitiseShares(dbo.mealKcalSharesPct) ?? defaultMealKcalSharesPct,
     diarySortPreferences: dbo.diarySortPreferences,
@@ -478,6 +487,7 @@ class ConfigEntity extends Equatable {
     selectedLocale,
     showMicronutrients,
     usesKilojoules,
+    energyUnit,
     mealKcalSharesPct,
     diarySortPreferences,
     nutrientPanelVisibility,

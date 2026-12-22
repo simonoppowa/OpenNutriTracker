@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -34,25 +36,26 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final usesKj = context.watch<EnergyUnitProvider>().usesKilojoules;
-    // For Custom activities the dialog respects the user's Energy unit
-    // setting (#177): the displayed value, suffix, and the parsed
-    // result handed back to the caller all stay in the unit the user
-    // is reading. The caller continues to receive a kcal figure
-    // (everything on disk is kcal), so the conversion is local here.
+    final energyUnit = context.watch<EnergyUnitProvider>().energyUnit;
+    // Custom activity energy is displayed in the user's selected unit.
+    // Stored energy values remain in kcal, so the input is converted
+    // back to kcal before returning the result to the caller.
     if (!_didSeed) {
       _didSeed = true;
+
       final storedKcal = _isCustom
           ? (widget.activityEntity.userKcal ?? widget.activityEntity.burnedKcal)
           : widget.activityEntity.duration;
-      final displayValue = (_isCustom && usesKj)
-          ? UnitCalc.kcalToKj(storedKcal)
+
+      final displayValue = _isCustom
+          ? EnergyDisplay.convert(context, storedKcal)
           : storedKcal;
+
       _quantityController.text = displayValue.toInt().toString();
     }
 
     final suffix = _isCustom
-        ? (usesKj ? S.of(context).kjLabel : S.of(context).kcalLabel)
+        ? EnergyDisplay.unitLabel(context)
         : S.of(context).minuteShortLabel;
 
     return AlertDialog(
@@ -67,9 +70,9 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
               keyboardType: TextInputType.number,
               decoration: InputDecoration(
                 labelText: _isCustom
-                    ? (usesKj
-                        ? S.of(context).mealEnergyLabel
-                        : S.of(context).customActivityKcalLabel)
+                    ? (energyUnit == EnergyUnit.kcal
+                          ? S.of(context).customActivityKcalLabel
+                          : S.of(context).mealEnergyLabel)
                     : S.of(context).quantityLabel,
                 suffixText: suffix,
               ),
@@ -82,9 +85,13 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
           onPressed: () {
             final parsed = double.tryParse(_quantityController.text);
             if (parsed != null && parsed > 0) {
-              final result = (_isCustom && usesKj)
-                  ? UnitCalc.kjToKcal(parsed)
-                  : parsed;
+              final result = !_isCustom
+                  ? parsed
+                  : switch (energyUnit) {
+                      EnergyUnit.kcal => parsed,
+                      EnergyUnit.kJ => UnitCalc.kjToKcal(parsed),
+                      EnergyUnit.wh => UnitCalc.whToKcal(parsed),
+                    };
               Navigator.of(context).pop(result);
             }
           },

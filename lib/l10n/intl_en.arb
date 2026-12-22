@@ -386,6 +386,7 @@
   "customMealsEmptyLabel": "No custom meals saved yet.",
   "dailyKcalAdjustmentLabel": "Daily Kcal adjustment:",
   "dailyKjAdjustmentLabel": "Daily kJ adjustment:",
+  "dailyWhAdjustmentLabel": "Daily Wh adjustment:",
   "dataCollectionLabel": "Send crash reports to help fix bugs. No food log or weight data is included.",
   "deleteAllLabel": "Delete all",
   "settingsDeleteAllDataLabel": "Reset profile data",
@@ -573,6 +574,7 @@
   "kcalTooMuchLabel": "kcal too much",
   "kgLabel": "kg",
   "kjLabel": "kJ",
+  "whLabel": "Wh",
   "hourShortLabel": "h",
   "@hourShortLabel": {
     "description": "Short unit after a number of hours, e.g. '4 h', read by a screen reader on the day boundary slider."
@@ -1000,6 +1002,7 @@
   "quickAddDefaultName": "Quick add",
   "quickAddEnergyLabelKcal": "Energy (kcal)",
   "quickAddEnergyLabelKj": "Energy (kJ)",
+  "quickAddEnergyLabelWh": "Energy (Wh)",
   "quickAddFatHint": "Fat (g, optional)",
   "quickAddProteinHint": "Protein (g, optional)",
   "quickAddSubmitLabel": "Add",
@@ -1324,6 +1327,7 @@
   "quickAddActivityDurationLabel": "Duration (min, optional)",
   "quickAddActivityEnergyLabelKcal": "Energy burned (kcal)",
   "quickAddActivityEnergyLabelKj": "Energy burned (kJ)",
+  "quickAddActivityEnergyLabelWh": "Energy (Wh)",
   "quickAddActivityAddedSnack": "Activity added",
   "quickAddActivityNameLabel": "Name (optional)",
   "scannerLockOrientationTooltip": "Lock to portrait",

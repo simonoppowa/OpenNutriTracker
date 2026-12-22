@@ -32,6 +32,7 @@ class SettingsLoadedState extends SettingsState {
   final int offCacheSizeBytes;
   final bool showMicronutrients; // #237
   final bool usesKilojoules; // #177
+  final EnergyUnit energyUnit; //#1716
   final int dayStartOffsetHours; // #139
   final int dayStartOffsetMinutes; // #139 follow-up
   final bool useMaterialYou; // #415
@@ -69,6 +70,7 @@ class SettingsLoadedState extends SettingsState {
     this.offCacheSizeBytes = 0,
     this.showMicronutrients = false,
     this.usesKilojoules = false,
+    this.energyUnit = EnergyUnit.kcal,
     this.dayStartOffsetHours = 0,
     this.dayStartOffsetMinutes = 0,
     this.useMaterialYou = true,
@@ -81,30 +83,31 @@ class SettingsLoadedState extends SettingsState {
 
   @override
   List<Object?> get props => [
-        versionNumber,
-        sendAnonymousData,
-        appTheme,
-        usesImperialUnits,
-        usesImperialFoodUnits,
-        usesImperialHeightUnits,
-        bodyWeightUnit,
-        showActivityTracking,
-        showMealMacros,
-        notificationsEnabled,
-        notificationHour,
-        notificationMinute,
-        selectedLocale,
-        offCacheCount,
-        offCacheSizeBytes,
-        showMicronutrients,
-        usesKilojoules,
-        dayStartOffsetHours,
-        dayStartOffsetMinutes,
-        useMaterialYou,
-        accentColor,
-        isDemoData,
-        healthImportEnabled,
-        healthWorkoutKcalMultiplier,
-        defaultToRawFoodUnits,
-      ];
+    versionNumber,
+    sendAnonymousData,
+    appTheme,
+    usesImperialUnits,
+    usesImperialFoodUnits,
+    usesImperialHeightUnits,
+    bodyWeightUnit,
+    showActivityTracking,
+    showMealMacros,
+    notificationsEnabled,
+    notificationHour,
+    notificationMinute,
+    selectedLocale,
+    offCacheCount,
+    offCacheSizeBytes,
+    showMicronutrients,
+    usesKilojoules,
+    energyUnit,
+    dayStartOffsetHours,
+    dayStartOffsetMinutes,
+    useMaterialYou,
+    accentColor,
+    isDemoData,
+    healthImportEnabled,
+    healthWorkoutKcalMultiplier,
+    defaultToRawFoodUnits,
+  ];
 }
