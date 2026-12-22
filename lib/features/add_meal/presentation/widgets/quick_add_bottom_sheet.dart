@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -116,9 +117,14 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     if (!_canSubmit) return;
     setState(() => _saving = true);
 
-    final usesKj = context.read<EnergyUnitProvider>().usesKilojoules;
+    final energyUnit = context.read<EnergyUnitProvider>().energyUnit;
     final enteredEnergy = _parsed(_energyController)!;
-    final kcal = usesKj ? UnitCalc.kjToKcal(enteredEnergy) : enteredEnergy;
+
+    final kcal = switch (energyUnit) {
+      EnergyUnit.kcal => enteredEnergy,
+      EnergyUnit.kJ => UnitCalc.kjToKcal(enteredEnergy),
+      EnergyUnit.wh => UnitCalc.whToKcal(enteredEnergy),
+    };
     final carbs = _parsed(_carbsController);
     final fat = _parsed(_fatController);
     final protein = _parsed(_proteinController);
@@ -170,15 +176,11 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       // removes every route (including this sheet's), so reading from
       // context afterwards would be looking up a deactivated widget.
       final addedMessage = S.of(context).quickAddAddedSnack(mealTypeLabel);
-      Navigator.of(context, rootNavigator: true).pushNamedAndRemoveUntil(
-        NavigationOptions.mainRoute,
-        (route) => false,
-      );
-      scaffoldMessenger.showSnackBar(
-        SnackBar(
-          content: Text(addedMessage),
-        ),
-      );
+      Navigator.of(
+        context,
+        rootNavigator: true,
+      ).pushNamedAndRemoveUntil(NavigationOptions.mainRoute, (route) => false);
+      scaffoldMessenger.showSnackBar(SnackBar(content: Text(addedMessage)));
     } catch (e, st) {
       _log.severe('Quick Add save failed', e, st);
       Sentry.captureException(e, stackTrace: st);
@@ -265,13 +267,11 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final usesKj = context.watch<EnergyUnitProvider>().usesKilojoules;
+    final energyUnit = context.watch<EnergyUnitProvider>().energyUnit;
     final s = S.of(context);
 
     return Padding(
-      padding: EdgeInsets.only(
-        bottom: sheetBottomInset(context),
-      ),
+      padding: EdgeInsets.only(bottom: sheetBottomInset(context)),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
         child: Column(
@@ -297,7 +297,11 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
             _field(
               controller: _energyController,
               identifier: 'quick-add-energy',
-              label: usesKj ? s.quickAddEnergyLabelKj : s.quickAddEnergyLabelKcal,
+              label: switch (energyUnit) {
+                EnergyUnit.kcal => s.quickAddEnergyLabelKcal,
+                EnergyUnit.kJ => s.quickAddEnergyLabelKj,
+                EnergyUnit.wh => s.quickAddEnergyLabelWh,
+              },
               isRequired: true,
               numeric: true,
             ),
@@ -374,7 +378,9 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
           keyboardType: numeric
               ? const TextInputType.numberWithOptions(decimal: true)
               : TextInputType.text,
-          inputFormatters: numeric ? CustomTextInputFormatter.doubleOnly() : null,
+          inputFormatters: numeric
+              ? CustomTextInputFormatter.doubleOnly()
+              : null,
           decoration: InputDecoration(
             labelText: isRequired ? '$label *' : label,
             border: const OutlineInputBorder(),

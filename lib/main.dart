@@ -20,6 +20,7 @@ import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/utils/app_locale_service.dart';
 import 'package:opennutritracker/core/utils/app_locale_sync.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/core/utils/env.dart';
 import 'package:opennutritracker/core/utils/hive_storage_integrity_exception.dart';
@@ -142,7 +143,7 @@ Future<void> _bootstrapApp() async {
   final hasAcceptedAnonymousData = await configRepo
       .getConfigHasAcceptedAnonymousData();
   final savedAppTheme = await configRepo.getConfigAppTheme();
-  final savedUsesKilojoules = config.usesKilojoules;
+  final savedEnergyUnit = config.energyUnit;
   final savedUseMaterialYou = config.useMaterialYou;
   final savedAccentColor = config.accentColor;
 
@@ -154,7 +155,7 @@ Future<void> _bootstrapApp() async {
       isUserInitialized,
       savedAppTheme,
       savedLocale,
-      savedUsesKilojoules,
+      savedEnergyUnit,
       savedUseMaterialYou,
       savedAccentColor,
     );
@@ -164,7 +165,7 @@ Future<void> _bootstrapApp() async {
       isUserInitialized,
       savedAppTheme,
       savedLocale,
-      savedUsesKilojoules,
+      savedEnergyUnit,
       savedUseMaterialYou,
       savedAccentColor,
     );
@@ -175,7 +176,7 @@ void _runAppWithSentryReporting(
   bool isUserInitialized,
   AppThemeEntity savedAppTheme,
   Locale? savedLocale,
-  bool savedUsesKilojoules,
+  EnergyUnit savedEnergyUnit,
   bool savedUseMaterialYou,
   int? savedAccentColor,
 ) async {
@@ -185,7 +186,7 @@ void _runAppWithSentryReporting(
       isUserInitialized,
       savedAppTheme,
       savedLocale,
-      savedUsesKilojoules,
+      savedEnergyUnit,
       savedUseMaterialYou,
       savedAccentColor,
     ),
@@ -196,7 +197,7 @@ void runAppWithChangeNotifiers(
   bool userInitialized,
   AppThemeEntity savedAppTheme,
   Locale? savedLocale,
-  bool savedUsesKilojoules,
+  EnergyUnit savedEnergyUnit,
   bool savedUseMaterialYou,
   int? savedAccentColor,
 ) => runApp(
@@ -218,7 +219,7 @@ void runAppWithChangeNotifiers(
         ),
       ),
       ChangeNotifierProvider(
-        create: (_) => EnergyUnitProvider(usesKilojoules: savedUsesKilojoules),
+        create: (_) => EnergyUnitProvider(energyUnit: savedEnergyUnit),
       ),
     ],
     child: OpenNutriTrackerApp(userInitialized: userInitialized),
@@ -390,7 +391,8 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
         NavigationOptions.settingsRoute: (context) => const SettingsScreen(),
         NavigationOptions.accentColourRoute: (context) =>
             const AccentColourScreen(),
-        NavigationOptions.healthSyncRoute: (context) => const HealthSyncScreen(),
+        NavigationOptions.healthSyncRoute: (context) =>
+            const HealthSyncScreen(),
         NavigationOptions.addMealRoute: (context) => const AddMealScreen(),
         NavigationOptions.bulkAddRoute: (context) => const BulkAddScreen(),
         NavigationOptions.scannerRoute: (context) => const ScannerScreen(),

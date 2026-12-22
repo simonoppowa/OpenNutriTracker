@@ -62,7 +62,7 @@ Future<void> main() async {
     true,
     savedAppTheme,
     savedLocale,
-    config.usesKilojoules,
+    config.energyUnit,
     config.useMaterialYou,
     config.accentColor,
   );

@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_goal_breakdown_entity.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/low_kcal_warning_card.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -40,14 +40,19 @@ class OnboardingOverviewPageBody extends StatelessWidget {
   Widget build(BuildContext context) {
     // #177: Stored calorie goal is always in kcal; only the displayed
     // number and unit-suffix change when the user prefers kJ.
-    final usesKilojoules = context.watch<EnergyUnitProvider>().usesKilojoules;
+    final energyUnit = context.watch<EnergyUnitProvider>().energyUnit;
     final parsedKcalGoal = double.tryParse(calorieGoalDayString) ?? 0;
-    final displayGoalString = usesKilojoules
-        ? UnitCalc.kcalToKj(parsedKcalGoal).round().toString()
-        : calorieGoalDayString;
-    final perDayLabel = usesKilojoules
-        ? S.of(context).onboardingKjPerDayLabel
-        : S.of(context).onboardingKcalPerDayLabel;
+
+    final displayGoalString = EnergyDisplay.displayValue(
+      context,
+      parsedKcalGoal,
+    ).toString();
+
+    final perDayLabel = switch (energyUnit) {
+      EnergyUnit.kcal => S.of(context).onboardingKcalPerDayLabel,
+      EnergyUnit.kJ => S.of(context).onboardingKjPerDayLabel,
+      EnergyUnit.wh => '${S.of(context).whLabel} / day',
+    };
     return SizedBox(
       width: double.infinity,
       child: Column(
@@ -72,16 +77,16 @@ class OnboardingOverviewPageBody extends StatelessWidget {
                 Text(
                   displayGoalString,
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                 ),
                 Text(
                   perDayLabel,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.6),
-                      ),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.6),
+                  ),
                 ),
               ],
             ),
@@ -107,9 +112,9 @@ class OnboardingOverviewPageBody extends StatelessWidget {
           const SizedBox(height: 24.0),
           Center(
             child: TextButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const SourcesScreen()),
-              ),
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const SourcesScreen())),
               icon: const Icon(Icons.menu_book_outlined),
               label: Text(S.of(context).settingsSourcesLabel),
             ),
@@ -148,10 +153,10 @@ class OnboardingOverviewPageBody extends StatelessWidget {
               s.settingsMacroSplitLabel,
             ),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurface.withValues(alpha: 0.6),
-                ),
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurface.withValues(alpha: 0.6),
+            ),
           ),
         ],
       ),
@@ -173,9 +178,9 @@ class OnboardingOverviewPageBody extends StatelessWidget {
           const SizedBox(width: 8.0),
           Text(
             '$grams g',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -249,9 +254,9 @@ class OnboardingOverviewPageBody extends StatelessWidget {
     bool emphasised = false,
   }) {
     final style = emphasised
-        ? Theme.of(context).textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          )
+        ? Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)
         : Theme.of(context).textTheme.bodySmall;
     return Row(
       children: [

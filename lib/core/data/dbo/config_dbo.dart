@@ -220,6 +220,10 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // #1716: selected energy display unit.
+  // Null means this installation predates the three-unit preference.
+  @HiveField(43)
+  int? energyUnitIndex;
 
   ConfigDBO(
     this.hasAcceptedDisclaimer,
@@ -262,6 +266,7 @@ class ConfigDBO extends HiveObject {
     this.trackedDaysOffsetMinutes,
     this.localeSyncSeeded,
     this.hasLeftTip,
+    this.energyUnitIndex,
   });
 
   factory ConfigDBO.empty() =>
@@ -276,6 +281,7 @@ class ConfigDBO extends HiveObject {
     usesImperialFoodUnits: entity.usesImperialFoodUnits,
     usesImperialHeightUnits: entity.usesImperialHeightUnits,
     bodyWeightUnitIndex: entity.bodyWeightUnit.index,
+    energyUnitIndex: entity.energyUnit.index,
   );
 
   factory ConfigDBO.fromJson(Map<String, dynamic> json) =>

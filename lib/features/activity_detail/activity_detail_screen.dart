@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -227,9 +228,17 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
   /// later just re-renders the same underlying energy.
   double _convertTypedToKcal(double typed) {
     if (!activityEntity.isCustom) return typed;
-    final usesKj =
-        Provider.of<EnergyUnitProvider>(context, listen: false).usesKilojoules;
-    return usesKj ? UnitCalc.kjToKcal(typed) : typed;
+
+    final energyUnit = Provider.of<EnergyUnitProvider>(
+      context,
+      listen: false,
+    ).energyUnit;
+
+    return switch (energyUnit) {
+      EnergyUnit.kcal => typed,
+      EnergyUnit.kJ => UnitCalc.kjToKcal(typed),
+      EnergyUnit.wh => UnitCalc.whToKcal(typed),
+    };
   }
 
   void _onQuantityChanged() {

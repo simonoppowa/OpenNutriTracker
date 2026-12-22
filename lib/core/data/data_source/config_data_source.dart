@@ -1,4 +1,5 @@
 import 'package:hive_ce_flutter/hive_flutter.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/dbo/app_theme_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
@@ -286,7 +287,21 @@ class ConfigDataSource {
   }
 
   Future<void> setConfigUsesKilojoules(bool usesKilojoules) async {
-    await _update((c) => c.usesKilojoules = usesKilojoules);
+    await _update((c) {
+      c.usesKilojoules = usesKilojoules;
+      c.energyUnitIndex = usesKilojoules
+          ? EnergyUnit.kJ.index
+          : EnergyUnit.kcal.index;
+    });
+  }
+
+  Future<void> setConfigEnergyUnit(EnergyUnit energyUnit) async {
+    await _update((c) {
+      c.energyUnitIndex = energyUnit.index;
+
+      // Keep the legacy preference coherent for older app versions.
+      c.usesKilojoules = energyUnit == EnergyUnit.kJ;
+    });
   }
 
   Future<void> setConfigDefaultToRawFoodUnits(bool value) async {

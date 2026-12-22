@@ -4,7 +4,8 @@ import 'package:opennutritracker/core/domain/entity/custom_activity_template_ent
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -76,8 +77,8 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
   }
 
   Future<void> _openTemplatePicker() async {
-    final templates =
-        await widget.activityDetailBloc.loadCustomActivityTemplates();
+    final templates = await widget.activityDetailBloc
+        .loadCustomActivityTemplates();
     if (!mounted) return;
 
     final picked = await showModalBottomSheet<CustomActivityTemplateEntity>(
@@ -101,22 +102,16 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
                     itemCount: templates.length,
                     itemBuilder: (listContext, index) {
                       final template = templates[index];
-                      final tileUsesKj = Provider.of<EnergyUnitProvider>(
+                      final tileValue = EnergyDisplay.convert(
                         listContext,
-                        listen: false,
-                      ).usesKilojoules;
-                      final tileValue = tileUsesKj
-                          ? UnitCalc.kcalToKj(template.typicalKcal)
-                          : template.typicalKcal;
-                      final tileUnit = tileUsesKj
-                          ? S.of(listContext).kjLabel
-                          : S.of(listContext).kcalLabel;
+                        template.typicalKcal,
+                      );
+                      final tileUnit = EnergyDisplay.unitLabel(listContext);
                       return ListTile(
                         leading: const Icon(Icons.bookmark_rounded),
                         title: Text(template.name),
                         subtitle: Text('${tileValue.toInt()} $tileUnit'),
-                        onTap: () =>
-                            Navigator.of(listContext).pop(template),
+                        onTap: () => Navigator.of(listContext).pop(template),
                       );
                     },
                   ),
@@ -126,14 +121,11 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
     );
 
     if (picked != null && mounted) {
-      final usesKj =
-          Provider.of<EnergyUnitProvider>(context, listen: false)
-              .usesKilojoules;
-      final displayValue =
-          usesKj ? UnitCalc.kcalToKj(picked.typicalKcal) : picked.typicalKcal;
+      final displayValue = EnergyDisplay.convert(context, picked.typicalKcal);
+
       setState(() {
         _nameController.text = picked.name;
-        widget.quantityTextController.text = displayValue.toInt().toString();
+        widget.quantityTextController.text = displayValue.round().toString();
       });
     }
   }
@@ -176,9 +168,8 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
     // app is showing, with conversion back to the stored kcal handled
     // at save time. For compendium activities the field stays in
     // minutes regardless of the energy unit.
-    final usesKj = context.watch<EnergyUnitProvider>().usesKilojoules;
-    final customUnitSuffix =
-        usesKj ? S.of(context).kjLabel : S.of(context).kcalLabel;
+    final energyUnit = context.watch<EnergyUnitProvider>().energyUnit;
+    final customUnitSuffix = EnergyDisplay.unitLabel(context);
     return BottomSheet(
       elevation: 0,
       backgroundColor: Colors.transparent,
@@ -194,7 +185,11 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
               topRight: Radius.circular(Dimens.radiusXL),
             ),
             boxShadow: [
-              BoxShadow(color: palette.shadow, blurRadius: 18, offset: const Offset(0, -6)),
+              BoxShadow(
+                color: palette.shadow,
+                blurRadius: 18,
+                offset: const Offset(0, -6),
+              ),
             ],
           ),
           // SafeArea(top: false) — keeps the sticky bottom Add button above
@@ -218,7 +213,8 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
                           children: [
                             Expanded(
                               child: Semantics(
-                                identifier: 'activity-detail-template-name-input',
+                                identifier:
+                                    'activity-detail-template-name-input',
                                 container: true,
                                 child: TextFormField(
                                   controller: _nameController,
@@ -271,11 +267,11 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
                                 decoration: _fieldDecoration(
                                   context,
                                   labelText: isCustom
-                                      ? (usesKj
-                                          ? S.of(context).mealEnergyLabel
-                                          : S
-                                              .of(context)
-                                              .customActivityKcalLabel)
+                                      ? (energyUnit == EnergyUnit.kcal
+                                            ? S
+                                                  .of(context)
+                                                  .customActivityKcalLabel
+                                            : S.of(context).mealEnergyLabel)
                                       : S.of(context).quantityLabel,
                                   hintText: isCustom
                                       ? S.of(context).customActivityKcalHint
@@ -331,20 +327,21 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
                           identifier: 'activity-detail-add-button',
                           child: ElevatedButton.icon(
                             onPressed: _saving ? null : _onAddPressed,
-                            style: ElevatedButton.styleFrom(
-                              foregroundColor: Theme.of(context)
-                                  .colorScheme
-                                  .onPrimaryContainer,
-                              backgroundColor: Theme.of(context)
-                                  .colorScheme
-                                  .primaryContainer,
-                              shape: Dimens.shapeM,
-                              padding: const EdgeInsets.symmetric(
-                                vertical: Dimens.spacing16,
-                              ),
-                            ).copyWith(
-                              elevation: ButtonStyleButton.allOrNull(0.0),
-                            ),
+                            style:
+                                ElevatedButton.styleFrom(
+                                  foregroundColor: Theme.of(
+                                    context,
+                                  ).colorScheme.onPrimaryContainer,
+                                  backgroundColor: Theme.of(
+                                    context,
+                                  ).colorScheme.primaryContainer,
+                                  shape: Dimens.shapeM,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: Dimens.spacing16,
+                                  ),
+                                ).copyWith(
+                                  elevation: ButtonStyleButton.allOrNull(0.0),
+                                ),
                             icon: const Icon(Icons.add_rounded),
                             label: Text(S.of(context).addLabel),
                           ),

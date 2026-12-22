@@ -2,6 +2,7 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/utils/energy_unit.dart';
 
 class AddConfigUsecase {
   final ConfigRepository _configRepository;
@@ -86,6 +87,10 @@ class AddConfigUsecase {
 
   Future<void> setConfigUsesKilojoules(bool usesKilojoules) async {
     await _configRepository.setConfigUsesKilojoules(usesKilojoules);
+  }
+
+  Future<void> setConfigEnergyUnit(EnergyUnit energyUnit) async {
+    await _configRepository.setConfigEnergyUnit(energyUnit);
   }
 
   Future<void> setConfigDefaultToRawFoodUnits(bool value) async {

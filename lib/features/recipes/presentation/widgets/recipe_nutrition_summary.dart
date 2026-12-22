@@ -2,11 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
-import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/generated/l10n.dart';
-import 'package:provider/provider.dart';
 
 class RecipeNutritionSummary extends StatelessWidget {
   final MealNutrimentsEntity nutrimentsPer100;
@@ -29,17 +27,19 @@ class RecipeNutritionSummary extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final accent = theme.colorScheme.primary;
-    // #177: energy values are stored as kcal; only the rendering layer
-    // applies the kJ conversion when the user has selected that unit.
-    final usesKilojoules = context.watch<EnergyUnitProvider>().usesKilojoules;
-    final energyLabel = usesKilojoules ? s.kjLabel : s.kcalLabel;
+
+    // Energy is stored in kcal; EnergyDisplay handles the selected unit.
+    final energyLabel = EnergyDisplay.unitLabel(context);
+
     final energyTotalKcal = _total(nutrimentsPer100.energyKcal100);
-    final energyTotalDisplay =
-        usesKilojoules ? UnitCalc.kcalToKj(energyTotalKcal) : energyTotalKcal;
+    final energyTotalDisplay = EnergyDisplay.convert(context, energyTotalKcal);
+
     final energyPer100Kcal = nutrimentsPer100.energyKcal100 ?? 0;
-    final energyPer100Display = usesKilojoules
-        ? UnitCalc.kcalToKj(energyPer100Kcal)
-        : energyPer100Kcal;
+    final energyPer100Display = EnergyDisplay.convert(
+      context,
+      energyPer100Kcal,
+    );
+
     return AppCard(
       padding: const EdgeInsets.all(Dimens.spacing16),
       child: Column(
@@ -47,7 +47,9 @@ class RecipeNutritionSummary extends StatelessWidget {
         children: [
           Text(
             s.recipeNutritionPreviewLabel,
-            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: Dimens.spacing16),
           Row(
@@ -61,6 +63,7 @@ class RecipeNutritionSummary extends StatelessWidget {
                   palette: palette,
                 ),
               ),
+
               Expanded(
                 child: _NutrientCell(
                   value: _total(nutrimentsPer100.carbohydrates100),
@@ -87,14 +90,19 @@ class RecipeNutritionSummary extends StatelessWidget {
               ),
             ],
           ),
-          Divider(height: Dimens.spacing24 + Dimens.spacing8, color: palette.border),
+          Divider(
+            height: Dimens.spacing24 + Dimens.spacing8,
+            color: palette.border,
+          ),
           Text(
             '${s.recipeNutritionPer100Label} · '
             '${energyPer100Display.toStringAsFixed(0)} $energyLabel · '
             '${s.carbsLabelShort.toUpperCase()} ${(nutrimentsPer100.carbohydrates100 ?? 0).toStringAsFixed(1)}g · '
             '${s.fatLabelShort.toUpperCase()} ${(nutrimentsPer100.fat100 ?? 0).toStringAsFixed(1)}g · '
             '${s.proteinLabelShort.toUpperCase()} ${(nutrimentsPer100.proteins100 ?? 0).toStringAsFixed(1)}g',
-            style: theme.textTheme.bodySmall?.copyWith(color: palette.textMuted),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: palette.textMuted,
+            ),
           ),
         ],
       ),
@@ -124,7 +132,10 @@ class _NutrientCell extends StatelessWidget {
           value.toStringAsFixed(0),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: textTheme.titleLarge?.copyWith(color: color, fontWeight: FontWeight.w800),
+          style: textTheme.titleLarge?.copyWith(
+            color: color,
+            fontWeight: FontWeight.w800,
+          ),
         ),
         const SizedBox(height: 2),
         // A word too wide for its cell at a large font shrinks rather than
