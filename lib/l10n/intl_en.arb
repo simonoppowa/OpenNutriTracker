@@ -586,6 +586,16 @@
   "lunchExample": "e.g. pizza, salad, rice ...",
   "lunchLabel": "Lunch",
   "macroDistributionLabel": "Macronutrient Distribution:",
+  "macroGoalMetLabel": "Goal met!",
+  "macroRemainingLabel": "{grams} g left",
+  "@macroRemainingLabel": {
+    "description": "Remaining grams of a macronutrient on the dashboard",
+    "placeholders": {
+      "grams": {
+        "type": "int"
+      }
+    }
+  },
   "magnesiumLabel": "magnesium",
   "mealBrandsLabel": "Brands",
   "mealCarbsLabel": "Carbohydrates",
