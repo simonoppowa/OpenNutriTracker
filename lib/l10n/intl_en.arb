@@ -586,6 +586,16 @@
   "lunchExample": "e.g. pizza, salad, rice ...",
   "lunchLabel": "Lunch",
   "macroDistributionLabel": "Macronutrient Distribution:",
+  "macroGoalMetLabel": "Goal met!",
+  "macroRemainingLabel": "{grams} g left",
+  "@macroRemainingLabel": {
+    "description": "Remaining grams of a macronutrient on the dashboard",
+    "placeholders": {
+      "grams": {
+        "type": "int"
+      }
+    }
+  },
   "magnesiumLabel": "magnesium",
   "mealBrandsLabel": "Brands",
   "mealCarbsLabel": "Carbohydrates",
@@ -1496,6 +1506,7 @@
   "logTrayTitle": "To log · {count}",
   "@logTrayTitle": {"placeholders": {"count": {"type": "int"}}},
   "logTrayRemoveLabel": "Remove from list",
+  "logTrayEditAmountLabel": "Change amount",
   "logTrayAddedLabel": "Added to list",
   "logTrayLogFailedLabel": "Couldn't log these items. Try again.",
   "settingsHealthSyncSubtitle": "Import workouts",

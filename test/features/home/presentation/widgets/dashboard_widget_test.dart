@@ -15,7 +15,8 @@ import 'package:provider/provider.dart';
 
 import '../../../../fixture/user_entity_fixtures.dart';
 
-class _FakeBreakdownUsecase extends Fake implements GetKcalGoalBreakdownUsecase {
+class _FakeBreakdownUsecase extends Fake
+    implements GetKcalGoalBreakdownUsecase {
   final KcalGoalBreakdownEntity breakdown;
 
   _FakeBreakdownUsecase(this.breakdown);
@@ -45,10 +46,12 @@ void main() {
     // The gauge navigates to KcalGoalInfoScreen, which pulls its usecase
     // from the locator when none is injected.
     locator.registerSingleton<GetKcalGoalBreakdownUsecase>(
-      _FakeBreakdownUsecase(KcalGoalBreakdownEntity.compute(
-        user: UserEntityFixtures.youngSedentaryMaleWantingToMaintainWeight,
-        totalKcalActivities: 0,
-      )),
+      _FakeBreakdownUsecase(
+        KcalGoalBreakdownEntity.compute(
+          user: UserEntityFixtures.youngSedentaryMaleWantingToMaintainWeight,
+          totalKcalActivities: 0,
+        ),
+      ),
     );
   });
 
@@ -56,15 +59,19 @@ void main() {
     GetIt.instance.reset();
   });
 
-  DashboardWidget dashboardWidget({required double totalKcalLeft}) {
+  DashboardWidget dashboardWidget({
+    required double totalKcalLeft,
+    double fatIntake = 30,
+    double proteinIntake = 60,
+  }) {
     return DashboardWidget(
       totalKcalSupplied: 2800,
       totalKcalBurned: 200,
       totalKcalDaily: 2500,
       totalKcalLeft: totalKcalLeft,
       totalCarbsIntake: 100,
-      totalFatsIntake: 30,
-      totalProteinsIntake: 60,
+      totalFatsIntake: fatIntake,
+      totalProteinsIntake: proteinIntake,
       totalCarbsGoal: 375,
       totalFatsGoal: 69,
       totalProteinsGoal: 93,
@@ -113,7 +120,8 @@ void main() {
       expect(
         node.getSemanticsData().hasAction(SemanticsAction.tap),
         isTrue,
-        reason: 'excludeSemantics drops the GestureDetector\'s tap action, '
+        reason:
+            'excludeSemantics drops the GestureDetector\'s tap action, '
             'so the Semantics node must register its own onTap',
       );
 
@@ -127,4 +135,40 @@ void main() {
       semanticsHandle.dispose();
     },
   );
+
+  testWidgets(
+    'dashboard displays remaining grams alongside each macro intake and goal',
+    (tester) async {
+      await tester.pumpWidget(_wrap(dashboardWidget(totalKcalLeft: 1900)));
+
+      await tester.pumpAndSettle();
+
+      // Existing intake and goal values.
+      expect(find.text('100/375 g'), findsOneWidget);
+      expect(find.text('30/69 g'), findsOneWidget);
+      expect(find.text('60/93 g'), findsOneWidget);
+
+      // Remaining macronutrients.
+      expect(find.text('275 g left'), findsOneWidget);
+      expect(find.text('39 g left'), findsOneWidget);
+      expect(find.text('33 g left'), findsOneWidget);
+    },
+  );
+
+  testWidgets('dashboard shows goal met for macros at or above their goals', (
+    tester,
+  ) async {
+    final dashboard = dashboardWidget(
+      totalKcalLeft: 1900,
+      fatIntake: 69,
+      proteinIntake: 110,
+    );
+    await tester.pumpWidget(_wrap(dashboard));
+    await tester.pumpAndSettle();
+
+    expect(find.text('275 g left'), findsOneWidget);
+    expect(find.text('Goal met!'), findsNWidgets(2));
+    expect(find.text('0 g left'), findsNothing);
+    expect(find.text('-17 g left'), findsNothing);
+  });
 }
