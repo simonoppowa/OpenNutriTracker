@@ -77,7 +77,6 @@ class MealPhotoEncoder {
     'jpg': 'image/jpeg',
     'jpeg': 'image/jpeg',
     'png': 'image/png',
-    'gif': 'image/gif',
   };
 
   /// Encodes the file at [sourcePath] and then deletes it.
@@ -123,6 +122,8 @@ class MealPhotoEncoder {
     String sourcePath, {
     required MealPhotoFormat format,
   }) async {
+    if (sourcePath.toLowerCase().endsWith('.gif')) return null;
+
     final compressed = await _compress(sourcePath, format);
     if (compressed != null) {
       return _fitting(compressed, format.mediaType);
@@ -131,8 +132,7 @@ class MealPhotoEncoder {
     // The encoder failed. Send the original if the destination takes that
     // format, rather than failing over an encoder the user has no way to
     // install. Far rarer on the JPEG path — JPEG encoders are universal
-    // where WebP's are not — which is why Ollama's refusal of a GIF here
-    // stops being a problem worth its own rule (#747).
+    // where WebP's are not. GIFs are rejected before reaching this fallback.
     final mediaType = mediaTypeForPath(sourcePath);
     if (mediaType == null) return null;
     final raw = await _rawBytes(sourcePath);
