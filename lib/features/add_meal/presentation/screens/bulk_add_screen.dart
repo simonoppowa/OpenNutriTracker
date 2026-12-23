@@ -1617,7 +1617,8 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
     final ImageSource? source = await showModalBottomSheet<ImageSource?>(
       context: context,
       builder: (sheetContext) => SafeArea(
-        child: Wrap(
+        child: ListView(
+          shrinkWrap: true,
           children: [
             // The disclosure sits here rather than in a dialog the user has
             // to dismiss: this is the moment a photograph would leave the
