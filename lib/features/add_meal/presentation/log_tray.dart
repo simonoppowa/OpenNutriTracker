@@ -110,7 +110,8 @@ class LogTray extends ChangeNotifier {
 /// detail screen put the same thing on the list.
 ///
 /// One serving where the food has one the app can scale, unless the user
-/// prefers raw units (#1126); otherwise 100 g/ml, or 1 oz/fl oz in imperial.
+/// prefers raw units (#1126); otherwise 100 g/ml, or 1 oz/fl oz in imperial
+/// for a food that has those units.
 /// Null when the food lacks the values the detail screen requires before it
 /// lets anything be added — the caller opens that screen instead, so the
 /// user sees why.
@@ -139,7 +140,11 @@ LogTrayItem? defaultLogTrayItem(
     } else {
       unit = UnitDropdownItem.gml.toString();
     }
-    quantity = usesImperialUnits ? 1 : 100;
+    // 1 means an ounce. A food with neither unit, such as a Quick Add
+    // entry, is in g/ml either way, where 1 is a hundredth of it.
+    quantity = usesImperialUnits && unit != UnitDropdownItem.gml.toString()
+        ? 1
+        : 100;
   }
   return LogTrayItem(
     meal: meal,

@@ -559,6 +559,17 @@ void main() {
       expect(item.kcal, 350);
     });
 
+    // 1 is the imperial default for an ounce; a Quick Add entry has no such
+    // unit, and 1 g of it is a hundredth of what was entered.
+    testWidgets('a Quick Add entry goes on as entered in imperial too', (
+      tester,
+    ) async {
+      final item = await resolve(tester, _quickAdded('Cake'), imperial: true);
+      expect(item!.unit, 'g/ml');
+      expect(item.amount, 100);
+      expect(item.kcal, 350);
+    });
+
     testWidgets('a Quick Add entry with some macros goes on as entered', (
       tester,
     ) async {

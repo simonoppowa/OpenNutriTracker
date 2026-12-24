@@ -206,7 +206,10 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
         if (preferServing) {
           _initialQuantity = "1";
           quantityTextController.text = "1";
-        } else if (_usesImperialUnits) {
+        } else if (_usesImperialUnits &&
+            _initialUnit != UnitDropdownItem.gml.toString()) {
+          // 1 means an ounce; in g/ml it would be a hundredth of a Quick Add
+          // entry (#1295).
           _initialQuantity = _initialQuantityImperial;
           quantityTextController.text = _initialQuantityImperial;
         } else {

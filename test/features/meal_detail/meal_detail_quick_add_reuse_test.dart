@@ -102,7 +102,11 @@ void main() {
     await getIt.reset();
   });
 
-  Future<void> pumpMealDetail(WidgetTester tester, MealEntity meal) async {
+  Future<void> pumpMealDetail(
+    WidgetTester tester,
+    MealEntity meal, {
+    bool imperial = false,
+  }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -127,7 +131,7 @@ void main() {
                   meal,
                   IntakeTypeEntity.lunch,
                   DateTime(2026, 11, 9),
-                  false,
+                  imperial,
                 ),
               ),
             ),
@@ -190,6 +194,18 @@ void main() {
     // The day's totals get what the first Quick Add gave them.
     expect(trackedDay.calories, [350]);
     expect(trackedDay.macros, [(carbs: 0.0, fat: 0.0, protein: 0.0)]);
+  });
+
+  // The imperial default amount is 1, meant as an ounce. This entry opens in
+  // g/ml, where 1 would log a hundredth of what was entered.
+  testWidgets('with imperial units, it logs what was entered', (tester) async {
+    await pumpMealDetail(tester, _quickAdded(), imperial: true);
+    expect(find.text('350 kcal'), findsWidgets);
+
+    await tapAdd(tester);
+
+    expect(addIntake.stored.single.amount, 100);
+    expect(addIntake.stored.single.totalKcal, 350);
   });
 
   testWidgets('with some macros, the known ones count and the rest stay '
