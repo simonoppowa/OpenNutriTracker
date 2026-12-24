@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
@@ -164,6 +165,35 @@ void main() {
     expect(sheet, findsOneWidget);
     expect(find.text('Cake'), findsOneWidget);
   });
+
+  // A screen reader scroll reaches every vertical drag that publishes its
+  // semantics. The one that closes the form must not be among them.
+  for (final keyboard in [0.0, 480.0]) {
+    testWidgets('a screen reader scroll does not ask about a filled form '
+        '(keyboard $keyboard)', (tester) async {
+      await openSheet(tester);
+      tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+      await type(tester, 'quick-add-title', 'Cake');
+
+      var scrolls = 0;
+      for (final action in [
+        SemanticsAction.scrollUp,
+        SemanticsAction.scrollDown,
+      ]) {
+        final nodes = find.semantics.byAction(action).evaluate().toList();
+        for (final node in nodes) {
+          node.owner!.performAction(node.id, action);
+          scrolls++;
+          await tester.pumpAndSettle();
+          expect(prompt, findsNothing, reason: '$action');
+        }
+      }
+      // Above the keyboard the fields do not fit, and scroll both ways.
+      expect(scrolls, keyboard > 0 ? 2 : 0);
+      expect(sheet, findsOneWidget);
+      expect(find.text('Cake'), findsOneWidget);
+    });
+  }
 
   testWidgets('a form cleared again closes at once', (tester) async {
     await openSheet(tester);

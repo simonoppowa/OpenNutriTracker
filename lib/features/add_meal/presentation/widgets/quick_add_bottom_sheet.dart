@@ -343,6 +343,9 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        // Published, the drag is a scroll action to a screen reader, and one
+        // scroll is long enough to close the form.
+        excludeFromSemantics: true,
         onVerticalDragStart: hasTypedInput ? (_) => _dragged = 0 : null,
         onVerticalDragUpdate: hasTypedInput
             ? (details) => _dragged += details.primaryDelta ?? 0
