@@ -1,15 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
-import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
-import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
-import 'package:opennutritracker/generated/l10n.dart';
-import 'package:provider/provider.dart';
 
 import '../../helpers/seeded_trends_bloc.dart';
 import '../../helpers/test_l10n.dart';
@@ -49,27 +44,7 @@ Future<SeededTrendsBloc> _pump(
   WidgetTester tester,
   List<TrackedDayEntity> days, {
   TrackedDayEntity? dayBefore,
-}) async {
-  final bloc = SeededTrendsBloc(_loaded(days, dayBefore: dayBefore));
-  locator.registerSingleton<TrendsBloc>(bloc);
-  await tester.pumpWidget(
-    ChangeNotifierProvider(
-      create: (_) => EnergyUnitProvider(usesKilojoules: false),
-      child: const MaterialApp(
-        localizationsDelegates: [
-          S.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: S.supportedLocales,
-        home: Scaffold(body: TrendsPage()),
-      ),
-    ),
-  );
-  await tester.pump();
-  return bloc;
-}
+}) => pumpSeededTrends(tester, _loaded(days, dayBefore: dayBefore));
 
 /// The streak card's number sits right above its "day streak" caption.
 Text _streakNumber(WidgetTester tester) {

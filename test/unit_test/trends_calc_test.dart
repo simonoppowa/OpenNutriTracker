@@ -37,6 +37,7 @@ void main() {
     test('empty set → zeros', () {
       final s = streakStats(<DateTime>{}, start, today);
       expect(s.current, 0);
+      expect(s.todayOpen, isFalse); // there is nothing for today to join
       expect(s.longest, 0);
     });
   });
@@ -51,10 +52,12 @@ void main() {
       final s = streakStats(onTrack, DateTime(2026, 5, 4), today);
       expect(s.current, 7); // the 3rd..9th, as last night showed it
       expect(s.longest, 7);
+      expect(s.todayOpen, isTrue);
 
       final met = streakStats({...onTrack, today}, DateTime(2026, 5, 4), today);
       expect(met.current, 7); // the 4th..10th
       expect(met.longest, 7);
+      expect(met.todayOpen, isFalse);
     });
 
     test('keeps a longer run from earlier as the longest', () {

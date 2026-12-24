@@ -170,9 +170,7 @@ class _StreakCard extends StatelessWidget {
       if (before != null && onTrack(before))
         DateTime(before.day.year, before.day.month, before.day.day),
     }, windowStart, today);
-    // The streak runs up to yesterday and today can still join it (#549).
-    final todayOpen = stats.current > 0 && !onTrackDays.contains(today);
-    final streakColor = todayOpen ? palette.textMuted : accent;
+    final streakColor = stats.todayOpen ? palette.textMuted : accent;
 
     // Week-over-week on-track delta (this week vs the prior week).
     // Suppress the chip when the prior week is empty — a new user with
@@ -206,10 +204,10 @@ class _StreakCard extends StatelessWidget {
               children: [
                 Text('${stats.current}',
                     style: text.headlineSmall?.copyWith(
-                        color: todayOpen ? palette.textMuted : null)),
+                        color: stats.todayOpen ? palette.textMuted : null)),
                 Text(S.of(context).trendsDayStreakLabel,
                     // The grey alone says nothing to a screen reader.
-                    semanticsLabel: todayOpen
+                    semanticsLabel: stats.todayOpen
                         ? '${S.of(context).trendsDayStreakLabel}, '
                             '${S.of(context).trendsStreakTodayOpenLabel}'
                         : null,

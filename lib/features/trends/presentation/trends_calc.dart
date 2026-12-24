@@ -10,7 +10,8 @@ import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 /// ending at [today]; while today isn't on track, which it can still become,
 /// the run ending the day before (#549). That run may start on the day before
 /// [windowStart], so a run as long as the window doesn't lose a day overnight.
-({int current, int longest}) streakStats(
+/// [todayOpen] says that [current] is such a run, which today can still join.
+({int current, int longest, bool todayOpen}) streakStats(
   Set<DateTime> onTrackDays,
   DateTime windowStart,
   DateTime today,
@@ -18,7 +19,7 @@ import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
   // Calendar days, not a 24-hour span: across a spring-forward the span is an
   // hour short and `.inDays` would drop today from the window (#1224).
   final total = CalendarDayCalc.daysBetween(windowStart, today);
-  if (total < 0) return (current: 0, longest: 0);
+  if (total < 0) return (current: 0, longest: 0, todayOpen: false);
 
   var longest = 0;
   var run = 0;
@@ -33,8 +34,8 @@ import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
   }
 
   var current = 0;
-  final open = onTrackDays.contains(today) ? 0 : 1;
-  for (var i = open; i <= total + open; i++) {
+  final end = onTrackDays.contains(today) ? 0 : 1;
+  for (var i = end; i <= total + end; i++) {
     final day = DateTime(today.year, today.month, today.day - i);
     if (onTrackDays.contains(day)) {
       current++;
@@ -45,7 +46,11 @@ import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 
   if (current > longest) longest = current;
 
-  return (current: current, longest: longest);
+  return (
+    current: current,
+    longest: longest,
+    todayOpen: end > 0 && current > 0,
+  );
 }
 
 /// Linear trend through weight [points] (sorted ascending by date), returning
