@@ -145,19 +145,24 @@ judgement had suppressed.
 
 That refusal is transient, and so is a body that will not decode, an `items` that is not an array,
 and arguments that are not JSON: nothing about one garbled reply says the next one will be. A
-reply with no tool call in it at all is the exception and lands on `unsupported` instead, because
-a model that answers in prose will answer in prose again. On the typed path a transient failure
+finished reply with no tool call in it at all is the exception and lands on `unsupported` instead,
+because a model that answers in prose will answer in prose again. On the typed path a transient failure
 means the parser's rows, with no notice and not even the read-by-AI banner — the screen the user
 would have had with the feature switched off. On the photo path there is nothing underneath, so
 it becomes the one line the screen has for it: *Couldn't read the photo. Check your connection and
 try again.* Right for the common cause of a transient failure, and wrong for this one.
 
-**Being cut off is not a case the app recognises.** The answer is capped at 1024 tokens, which is
-roomy for a short list of short strings and short enough that a runaway is stopped early, and no
-client reads the flag a provider sets when that cap is reached. A truncated reply is therefore
-judged only on whether what arrived still parses: losing a closing brace makes it malformed and
-lands it with everything above, while a partial list that parses is believed as though it were the
-whole answer.
+**Being cut off is recognised in one place.** The answer is capped at 1024 tokens, which is roomy
+for a short list of short strings and short enough that a runaway is stopped early. A model that
+thinks first spends the cap on thinking, so two requests get more: 4096 for an OpenRouter model
+that is not forced to call the tool, and 8192 for Mistral's hosted API reached as your own server
+(#1723). Other servers of yours keep 1024, because vLLM refuses a request whose prompt plus cap is
+past the context it was started with. When the chat-completions client gets a reply that stopped at
+the cap with no tool call in it, it reports an unfinished answer — `timeout` for your own server,
+transient for OpenRouter — and not a model that will not call the tool. Everything else about a
+truncated reply is judged only on whether what arrived still parses: losing a closing brace makes
+it malformed and lands it with everything above, while a partial list that parses is believed as
+though it were the whole answer.
 
 **None of the three clients puts what you typed, or your photograph, into a log or an error
 string.** A socket error can carry the request URL and, on some platforms, part of the payload,
@@ -433,7 +438,7 @@ stateDiagram-v2
     [*] --> unknown: never probed
     unknown --> passed: a parseable tool call with at least one item
     unknown --> failed: answered, but unusable
-    unknown --> unknown: timeout, auth, billing, transient, refused plaintext
+    unknown --> unknown: timeout, cut off, auth, billing, transient, refused plaintext
     passed --> failed: a photo came back unsupported
     passed --> unknown: endpoint or model changed
 
@@ -448,6 +453,13 @@ enough to close a capability: `unsupported` (nothing on the other end can serve 
 request) and `rejected` (the provider refused the request itself — on the photo leg that means the
 picture, which will be refused again tomorrow). A refusal by the app's own plaintext guard is not
 one of these: nothing was sent, so nothing was learned, and it lands on `unknown` like a timeout.
+So does a reply that ran into the token cap before the tool call: the model was still working, and
+calling that `failed` told people whose model takes photographs that it reads only text (#1723).
+
+`failed` does not say which of its causes it was. A model that takes no images, an image the
+provider refused and a photo answered with no items all read the same in Settings, and the wording
+there names all of them. The text row is the clue: a request the provider refuses for its shape
+fails both rows, and a model without eyes fails only the photo.
 
 A stored `passed` is a fact about one `(endpoint, model)` pair, and it can stop being true without
 the user touching anything — pull a different model under the same tag and the camera is still

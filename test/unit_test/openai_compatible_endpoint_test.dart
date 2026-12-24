@@ -287,6 +287,74 @@ void main() {
     });
   });
 
+  group('a reply cut off before the tool call (#1723)', () {
+    String cutOff(String finishReason, {Object? toolCalls}) => jsonEncode({
+      'choices': [
+        {
+          'finish_reason': finishReason,
+          'message': {'content': 'Let me look', 'tool_calls': ?toolCalls},
+        },
+      ],
+    });
+
+    Matcher failsAs(MealInterpreterFailure failure) => throwsA(
+      isA<MealInterpreterException>().having(
+        (e) => e.failure,
+        'failure',
+        failure,
+      ),
+    );
+
+    test('ran out of budget, which is not refusing the tool', () async {
+      for (final reason in ['length', 'model_length']) {
+        for (final toolCalls in [null, <Object>[]]) {
+          await expectLater(
+            send(
+              apiFor(
+                FakeClient(body: cutOff(reason, toolCalls: toolCalls)),
+                timeoutFailure: MealInterpreterFailure.timeout,
+              ),
+            ),
+            failsAs(MealInterpreterFailure.timeout),
+            reason: '$reason, $toolCalls',
+          );
+        }
+      }
+    });
+
+    test('and is transient where running out of time is', () async {
+      await expectLater(
+        send(apiFor(FakeClient(body: cutOff('length')))),
+        failsAs(MealInterpreterFailure.transient),
+      );
+    });
+
+    test('a finished reply in prose is still a refusal of the tool', () async {
+      await expectLater(
+        send(
+          apiFor(
+            FakeClient(body: cutOff('stop')),
+            timeoutFailure: MealInterpreterFailure.timeout,
+          ),
+        ),
+        failsAs(MealInterpreterFailure.unsupported),
+      );
+    });
+
+    test('a tool call that made it out whole is used', () async {
+      final reply = jsonDecode(replyWith('egg')) as Map<String, dynamic>;
+      (reply['choices'] as List).first['finish_reason'] = 'length';
+
+      final result = await apiFor(FakeClient(body: jsonEncode(reply)))
+          .requestItems(
+            content: const MealTextContent('two eggs'),
+            system: 'system',
+          );
+
+      expect(result.items.single.query, 'egg');
+    });
+  });
+
   test('a refused plaintext destination is not a network problem', () async {
     // #758. The guard raises before anything is sent, and folding that into
     // the catch-all would report it as `transient` — telling the user to

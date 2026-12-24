@@ -55,6 +55,10 @@ enum MealInterpreterFailure {
   /// should be retried, so those clients keep reporting [transient]. A
   /// machine in the user's house that misses a 120s budget has told them
   /// something durable about that machine (#774).
+  ///
+  /// The budget is usually time. On the OpenAI-compatible client it is also
+  /// tokens: a reply cut off before the tool call is just as unfinished, and
+  /// says as little about what the model can do (#1723).
   timeout,
 
   /// The request was **not sent**: it was plaintext, and the address it

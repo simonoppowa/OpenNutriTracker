@@ -76,6 +76,27 @@ ToolChoiceMode ownServerToolChoice(Uri endpoint) =>
     ? ToolChoiceMode.namedFunction
     : ToolChoiceMode.anyTool;
 
+/// Mistral's hosted API, which people reach through "your own server" (#1723).
+/// The only host its API reference names.
+const _mistralHost = 'api.mistral.ai';
+
+/// How much a model behind the user's address may generate, or null for the
+/// client's own default.
+///
+/// Several of the models Mistral hosts think first, some of them always, and
+/// `max_tokens` covers the thinking: the reasoning example in its own
+/// documentation is a 1114-token completion, past the default. A model cut off
+/// while thinking about the photograph was reported as text only. 8192 is what
+/// about 70 tokens a second produces inside [ownServerTimeout], and it is a
+/// ceiling: a short answer costs the same. Chosen, not measured.
+///
+/// By host, and not for every server: vLLM refuses a request whose prompt plus
+/// `max_tokens` is past the context it was started with, so a larger number
+/// everywhere would break servers that work today. Mistral's models hold far
+/// more than this.
+int? ownServerMaxTokens(Uri endpoint) =>
+    canonicalHost(endpoint) == _mistralHost ? 8192 : null;
+
 /// What a Gemini error body says that its status does not.
 ///
 /// Google answers a mistyped key with **HTTP 400** and `API_KEY_INVALID` in
@@ -148,6 +169,7 @@ MealItemsApi mealItemsApiFor(
       model: modelId,
       endpoint: Uri.parse(selection.endpoint!),
       toolChoice: ownServerToolChoice(Uri.parse(selection.endpoint!)),
+      maxTokens: ownServerMaxTokens(Uri.parse(selection.endpoint!)),
       failureFromBody: isGeminiEndpoint(Uri.parse(selection.endpoint!))
           ? geminiFailureFromBody
           : null,

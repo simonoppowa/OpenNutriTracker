@@ -143,7 +143,17 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
   ///
   /// Defaults to [MealInterpreterFailure.transient] so the hosted three keep
   /// the behaviour that was deliberate for them.
+  ///
+  /// Also what running out of [maxTokens] means, for a reply cut off before
+  /// the tool call — see [_noToolCall].
   final MealInterpreterFailure timeoutFailure;
+
+  /// The most the model may generate, or null for the default.
+  ///
+  /// A parameter because no one number fits every destination: thinking counts
+  /// against it, and vLLM refuses a request whose prompt plus this is past the
+  /// context it was started with.
+  final int? maxTokens;
 
   OpenAiCompatibleMealItemsApi(
     this._client,
@@ -157,6 +167,7 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
     this.timeout = defaultTimeout,
     this.timeoutFailure = MealInterpreterFailure.transient,
     this.reasoningOff = false,
+    this.maxTokens,
   });
 
   /// The OpenRouter configuration, named so call sites read as intent rather
@@ -190,9 +201,11 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
       'model': model,
       // An unforced model may think first, which the budget has to hold;
       // one that must not think is told so.
-      'max_tokens': toolChoice == ToolChoiceMode.unforced && broker != null
-          ? 4 * _maxTokens
-          : _maxTokens,
+      'max_tokens':
+          maxTokens ??
+          (toolChoice == ToolChoiceMode.unforced && broker != null
+              ? 4 * _maxTokens
+              : _maxTokens),
       if (reasoningOff) 'reasoning': {'enabled': false},
       // No top-level `system` field here: the OpenAI-compatible shape wants
       // it as the first message.
@@ -433,17 +446,7 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
     final message = choice['message'];
     final toolCalls = message is Map ? message['tool_calls'] : null;
     if (toolCalls is! List) {
-      throw MealInterpreterException(
-        'response has no tool call',
-        // Not the default `transient`, which would send the user to check a
-        // connection that just delivered a 200. A model that will not call the
-        // tool will not call it next time either, and `unsupported` already
-        // names exactly this: "no provider of it honours a forced tool call".
-        // Ollama has no `tool_choice` field at all (#733), so on the most
-        // popular local runtime this is the expected failure rather than a
-        // rare one, and #779's probe has to be able to tell it from a blip.
-        failure: MealInterpreterFailure.unsupported,
-      );
+      throw _noToolCall(choice);
     }
 
     for (final call in toolCalls) {
@@ -455,18 +458,38 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
       return mealItemsFromJson(_argumentsFrom(function['arguments']));
     }
 
-    throw MealInterpreterException(
-      'response has no tool call',
-      // Not the default `transient`, which would send the user to check a
-      // connection that just delivered a 200. A model that will not call the
-      // tool will not call it next time either, and `unsupported` already
-      // names exactly this: "no provider of it honours a forced tool call".
-      // Ollama has no `tool_choice` field at all (#733), so on the most
-      // popular local runtime this is the expected failure rather than a
-      // rare one, and #779's probe has to be able to tell it from a blip.
-      failure: MealInterpreterFailure.unsupported,
-    );
+    throw _noToolCall(choice);
   }
+
+  /// What a reply without the tool call says, which depends on whether the
+  /// model had finished.
+  ///
+  /// **Cut off at the token budget, it says nothing about the model.** One
+  /// that thinks first spends [maxTokens] before it answers, and reading that
+  /// as a refusal told the user of a model that takes photographs that it
+  /// takes only text (#1723). It is [timeoutFailure] rather than a kind of its
+  /// own because it is the same fact: the answer was not finished inside the
+  /// budget the app allowed. `model_length` is listed beside `length` in
+  /// Mistral's reference and reads as the same thing for the context window.
+  ///
+  /// **Finished, it is a refusal.** Not the default `transient`, which would
+  /// send the user to check a connection that just delivered a 200. A model
+  /// that will not call the tool will not call it next time either, and
+  /// `unsupported` already names exactly this: "no provider of it honours a
+  /// forced tool call". Ollama has no `tool_choice` field at all (#733), so on
+  /// the most popular local runtime this is the expected failure rather than a
+  /// rare one, and #779's probe has to be able to tell it from a blip.
+  MealInterpreterException _noToolCall(Map<dynamic, dynamic> choice) =>
+      switch (choice['finish_reason']) {
+        'length' || 'model_length' => MealInterpreterException(
+          'reply cut off before the tool call',
+          failure: timeoutFailure,
+        ),
+        _ => const MealInterpreterException(
+          'response has no tool call',
+          failure: MealInterpreterFailure.unsupported,
+        ),
+      };
 
   /// A 200 that is not a success.
   ///
