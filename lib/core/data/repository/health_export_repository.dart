@@ -13,6 +13,8 @@ class HealthExportRepository {
   Future<bool> requestPermissions() =>
       _healthService.requestExportPermissions();
 
+  Future<bool> hasPermissions() => _healthService.hasExportPermissions();
+
   Future<void> replaceDay({
     required DateTime from,
     required DateTime to,

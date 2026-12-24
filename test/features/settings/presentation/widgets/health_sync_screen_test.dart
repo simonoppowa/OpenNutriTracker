@@ -2,6 +2,7 @@ import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:opennutritracker/core/data/data_source/health/health_service.dart';
 import 'package:opennutritracker/core/data/repository/health_export_repository.dart';
 import 'package:opennutritracker/core/data/repository/health_import_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
@@ -89,10 +90,12 @@ class _FakeHealthExportRepository extends Fake
 class _FakeExportDiaryToHealthUsecase extends Fake
     implements ExportDiaryToHealthUsecase {
   int exportNowCalls = 0;
+  Object? error;
 
   @override
   Future<int> exportNow() async {
     exportNowCalls++;
+    if (error case final error?) throw error;
     return 0;
   }
 }
@@ -179,6 +182,7 @@ void main() {
   void storeConfig({
     required bool healthImportEnabled,
     double? healthWorkoutKcalMultiplier,
+    bool healthExportEnabled = false,
   }) {
     getConfigUsecase.config = ConfigEntity(
       true,
@@ -187,6 +191,7 @@ void main() {
       AppThemeEntity.system,
       healthImportEnabled: healthImportEnabled,
       healthWorkoutKcalMultiplier: healthWorkoutKcalMultiplier,
+      healthExportEnabled: healthExportEnabled,
     );
   }
 
@@ -604,6 +609,33 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('Export now tells a missing grant from any other failure', (
+      tester,
+    ) async {
+      final denied = l10nEn.healthSyncExportPermissionDeniedLabel(
+        healthPlatformName,
+      );
+      final failed = l10nEn.healthSyncExportFailedLabel(healthPlatformName);
+      storeConfig(healthImportEnabled: false, healthExportEnabled: true);
+      await pumpScreen(tester);
+
+      exportUsecase.error = const HealthExportPermissionException();
+      await tester.tap(_byIdentifier('health-sync-export-now'));
+      await tester.pumpAndSettle();
+      expect(find.text(denied), findsOneWidget);
+      expect(find.text(failed), findsNothing);
+      ScaffoldMessenger.of(
+        tester.element(find.byType(ListView)),
+      ).removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+
+      exportUsecase.error = StateError('rate limited');
+      await tester.tap(_byIdentifier('health-sync-export-now'));
+      await tester.pumpAndSettle();
+      expect(find.text(failed), findsOneWidget);
+      expect(find.text(denied), findsNothing);
     });
   });
 }

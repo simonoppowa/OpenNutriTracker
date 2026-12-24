@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:logging/logging.dart';
 import 'package:meta/meta.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_export_records.dart';
+import 'package:opennutritracker/core/data/data_source/health/health_service.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/health_export_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
@@ -75,6 +76,10 @@ class ExportDiaryToHealthUsecase {
   Future<int> exportIfDue() async {
     try {
       return await exportNow();
+    } on HealthExportPermissionException catch (error) {
+      // Nothing is broken: the user took the access back in the health app.
+      _log.warning('Skipping the health export: $error');
+      return 0;
     } catch (error, stackTrace) {
       _log.severe('Background health export failed', error, stackTrace);
       return 0;
@@ -83,7 +88,8 @@ class ExportDiaryToHealthUsecase {
 
   /// Writes every day that is out of step and returns how many. Returns 0
   /// without touching the platform when the user has not opted in; throws
-  /// what the health store throws.
+  /// [HealthExportPermissionException], with nothing deleted, when a write
+  /// grant is missing, and otherwise what the health store throws.
   Future<int> exportNow() {
     if (_queued case final queued?) return queued;
     final running = _running;
@@ -128,6 +134,20 @@ class ExportDiaryToHealthUsecase {
       (waterByDay[day] ??= []).add(entry);
     }
 
+    // A day is cleared before it is rewritten, so a grant that has gone
+    // missing would cost the day what it held: with water refused and meals
+    // still allowed, the meals would be deleted and nothing written. Asked
+    // once there is something to write, and again after a refusal, which may
+    // be a grant taken back during the pass.
+    var permitted = false;
+    Future<void> requirePermissions() async {
+      if (permitted) return;
+      if (!await _healthExportRepository.hasPermissions()) {
+        throw const HealthExportPermissionException();
+      }
+      permitted = true;
+    }
+
     // Each record names the absolute window it was written in. A boundary
     // change, or a move to another time zone, gives a day a different one,
     // so records written in the old window are cleared first. A cleared
@@ -149,6 +169,7 @@ class ExportDiaryToHealthUsecase {
         continue;
       }
       if (!await _mayContinue(profileId)) return 0;
+      await requirePermissions();
       // Marked first, as the main loop does: a pass cut short after this
       // clear must still rewrite the day, even back in the old window, and
       // every day the clear reaches into, however old. A neighbour whose own
@@ -233,6 +254,7 @@ class ExportDiaryToHealthUsecase {
       }
       if (stored == fingerprint && !overlapsCleared.contains(day)) continue;
       if (!await _mayContinue(profileId)) return written;
+      await requirePermissions();
       // Marked before the store is touched: a replacement clears the day
       // first, so one that fails or is cut short leaves the store matching
       // no fingerprint, and the day must be rewritten even if the diary
@@ -248,6 +270,7 @@ class ExportDiaryToHealthUsecase {
       } catch (error, stackTrace) {
         _log.warning('The health store refused $day', error, stackTrace);
         refusal ??= (error, stackTrace);
+        permitted = false;
         continue;
       }
       // Recorded even if the pass is abandoned next: the store now holds

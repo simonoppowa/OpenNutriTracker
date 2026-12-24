@@ -1,6 +1,15 @@
 import 'package:opennutritracker/core/data/data_source/health/external_workout.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_export_records.dart';
 
+/// The health store no longer lets this app write meals and water. Told apart
+/// from every other failure because the user's lever is a different one.
+class HealthExportPermissionException implements Exception {
+  const HealthExportPermissionException();
+
+  @override
+  String toString() => 'Write access to meals and water is not granted';
+}
+
 /// The app's whole surface onto the platform health store — Health Connect
 /// on Android, Apple Health on iOS.
 ///
@@ -33,6 +42,10 @@ abstract class HealthService {
   /// Asks the user for write access to meals and water. Returns whether the
   /// request came back granted.
   Future<bool> requestExportPermissions();
+
+  /// Whether every write grant the export needs is held now, without asking
+  /// the user. Throws when the health store does not answer.
+  Future<bool> hasExportPermissions();
 
   /// Replaces this app's own meal and water records starting in `[from, to)`
   /// with [meals] and [water]. Throws if the platform refuses any step.

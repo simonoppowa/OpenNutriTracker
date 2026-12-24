@@ -552,6 +552,26 @@ void main() {
       expect(await service.requestExportPermissions(), isTrue);
     });
 
+    test('the grants can be checked without asking the user', () async {
+      final reader = _FakeWorkoutReader()..exportWritesHeld = false;
+      final android = HealthPackageService(
+        health,
+        workoutReader: reader,
+        platform: HealthTargetPlatform.android,
+      );
+      expect(await android.hasExportPermissions(), isFalse);
+      expect(health.recheckedTypes, isNull);
+
+      health.workoutPermissions = false;
+      final ios = serviceOn(HealthTargetPlatform.ios);
+      expect(await ios.hasExportPermissions(), isFalse);
+      expect(health.recheckedTypes, contains(HealthDataType.WATER));
+      health.workoutPermissions = true;
+      expect(await ios.hasExportPermissions(), isTrue);
+
+      expect(health.requestedTypes, isNull);
+    });
+
     test('on iOS a day is cleared per sample type, then rewritten', () async {
       await serviceOn(
         HealthTargetPlatform.ios,

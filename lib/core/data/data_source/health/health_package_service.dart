@@ -105,6 +105,9 @@ class HealthPackageService implements HealthService {
     HealthDataType.WATER,
   ];
 
+  List<HealthDataAccess> get _exportWrites =>
+      List.filled(_exportTypes.length, HealthDataAccess.WRITE);
+
   static final _log = Logger('HealthPackageService');
   final Health _health;
   final HealthConnectWorkoutReader _workoutReader;
@@ -331,22 +334,30 @@ class HealthPackageService implements HealthService {
 
   @override
   Future<bool> requestExportPermissions() async {
-    final write = List.filled(_exportTypes.length, HealthDataAccess.WRITE);
     final granted = await _health.requestAuthorization(
       _exportTypes,
-      permissions: write,
+      permissions: _exportWrites,
     );
     if (!granted) return false;
     // Health Connect answers "was anything granted", so nutrition alone or
     // hydration alone reads as success, and every day would then fail on the
-    // type left out. Both are re-checked through the app's own channel: the
-    // plugin's check takes the process down when Health Connect refuses the
-    // call (see HealthConnectWorkoutReader.hasWorkoutReadPermissions).
+    // type left out.
+    return await hasExportPermissions();
+  }
+
+  @override
+  Future<bool> hasExportPermissions() async {
+    // Through the app's own channel on Android: the plugin's check takes the
+    // process down when Health Connect refuses the call (see
+    // HealthConnectWorkoutReader.hasWorkoutReadPermissions).
     if (_platform == HealthTargetPlatform.android) {
       return await _workoutReader.hasExportWritePermissions();
     }
     // iOS reports write grants, unlike read grants.
-    return await _health.hasPermissions(_exportTypes, permissions: write) !=
+    return await _health.hasPermissions(
+          _exportTypes,
+          permissions: _exportWrites,
+        ) !=
         false;
   }
 

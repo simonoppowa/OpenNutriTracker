@@ -35,6 +35,16 @@ class _FakeHealthService extends Fake implements HealthService {
   final replaced = <_Replaced>[];
   bool refuse = false;
 
+  /// Whether both write grants are held, and how often that was asked.
+  bool permitted = true;
+  int permissionChecks = 0;
+
+  @override
+  Future<bool> hasExportPermissions() async {
+    permissionChecks++;
+    return permitted;
+  }
+
   /// Refuses only the day whose window starts here.
   DateTime? refuseFrom;
 
@@ -254,6 +264,48 @@ void main() {
 
     expect(await usecase.exportNow(), 0);
     expect(healthService.replaced, hasLength(1));
+    expect(healthService.permissionChecks, 1);
+  });
+
+  test('a missing grant stops the pass before anything is deleted', () async {
+    await intakeRepository.addIntake(_intake(id: 'a', at: now));
+    await usecase.exportNow();
+    final recorded = (await configDataSource.getConfig()).healthExportedDays;
+
+    healthService.permitted = false;
+    await intakeRepository.addIntake(_intake(id: 'b', at: now));
+    await expectLater(
+      usecase.exportNow(),
+      throwsA(isA<HealthExportPermissionException>()),
+    );
+    expect(await usecase.exportIfDue(), 0);
+
+    // The day keeps what it held, and is not marked as half written.
+    expect(healthService.held, hasLength(1));
+    expect(healthService.replaced, hasLength(1));
+    expect((await configDataSource.getConfig()).healthExportedDays, recorded);
+
+    healthService.permitted = true;
+    expect(await usecase.exportNow(), 1);
+    expect(healthService.held, hasLength(2));
+  });
+
+  test('a grant taken back mid-pass costs no further day', () async {
+    await intakeRepository.addIntake(_intake(id: 'c', at: yesterdayMorning));
+    await intakeRepository.addIntake(_intake(id: 'a', at: now));
+    await usecase.exportNow();
+    await intakeRepository.updateIntake('c', {'amount': 80.0});
+    await intakeRepository.updateIntake('a', {'amount': 80.0});
+
+    healthService.onReplace = () async {
+      healthService.permitted = false;
+      throw StateError('refused');
+    };
+    await expectLater(
+      usecase.exportNow(),
+      throwsA(isA<HealthExportPermissionException>()),
+    );
+    expect(healthService.heldTimes, [now]);
   });
 
   test('an edit rewrites only its day', () async {

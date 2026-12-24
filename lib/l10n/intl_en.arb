@@ -1535,6 +1535,8 @@
   "@healthSyncExportedCountLabel": {"placeholders": {"count": {"type": "num"}}},
   "healthSyncExportPermissionDeniedLabel": "{platform} access was not granted. Allow OpenNutriTracker to write nutrition and water to export them.",
   "@healthSyncExportPermissionDeniedLabel": {"placeholders": {"platform": {"type": "String"}}},
+  "healthSyncExportFailedLabel": "The export to {platform} didn't finish. Your diary is not affected. Try again in a few minutes.",
+  "@healthSyncExportFailedLabel": {"placeholders": {"platform": {"type": "String"}}},
   "healthSyncExportDisclosureTitle": "Export to {platform}?",
   "@healthSyncExportDisclosureTitle": {"placeholders": {"platform": {"type": "String"}}},
   "healthSyncExportDisclosureBody": "OpenNutriTracker will write the meals and water you log to {platform}: for each meal its name, meal type, time, energy, carbohydrates, protein, fat, fibre, sugar, saturated fat and sodium; for water the amount and time.\n\nThe last 30 days are written first. From then on every change in your diary is mirrored, and only entries this app wrote are ever changed or removed.",

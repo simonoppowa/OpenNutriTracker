@@ -4,6 +4,7 @@ import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/data/data_source/health/health_service.dart';
 import 'package:opennutritracker/core/data/repository/health_export_repository.dart';
 import 'package:opennutritracker/core/data/repository/health_import_repository.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
@@ -265,7 +266,7 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
       _log.warning('Enabling health export failed', error, stackTrace);
       if (!mounted) return;
       setState(() => _exportEnabled = false);
-      _showExportDenied();
+      _showExportFailed();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -280,9 +281,11 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
       if (reportCount) {
         _showMessage(S.of(context).healthSyncExportedCountLabel(written));
       }
+    } on HealthExportPermissionException {
+      if (mounted) _showExportDenied();
     } catch (error, stackTrace) {
       _log.warning('Health export failed', error, stackTrace);
-      if (mounted) _showExportDenied();
+      if (mounted) _showExportFailed();
     }
   }
 
@@ -297,6 +300,13 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
 
   void _showExportDenied() => _showMessage(
     S.of(context).healthSyncExportPermissionDeniedLabel(healthPlatformName),
+  );
+
+  /// Anything but a missing grant: a store that is busy or unreachable, or
+  /// one day it would not take. Sending the user to the permission settings
+  /// for those would send them to the wrong place.
+  void _showExportFailed() => _showMessage(
+    S.of(context).healthSyncExportFailedLabel(healthPlatformName),
   );
 
   /// Re-reads the watermark the importer just wrote, so the "last import"
