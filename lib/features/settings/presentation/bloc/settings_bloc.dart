@@ -280,11 +280,17 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     final stored = await getUserNutrientGoals();
     if (stored != null) return stored;
 
+    // Compared as calendar dates, not moments: a day created from the Diary
+    // holds a UTC midnight, which west of UTC falls on the evening before,
+    // so tomorrow's would count as today.
+    DateTime dateOf(DateTime d) => DateTime.utc(d.year, d.month, d.day);
     final days = await _getTrackedDayUsecase.getTrackedDaysByRange(
       DateTime(0),
       DateTime(day.year, day.month, day.day, 23, 59, 59, 999),
     );
-    days.sort((a, b) => b.day.compareTo(a.day));
+    days
+      ..removeWhere((d) => dateOf(d.day).isAfter(dateOf(day)))
+      ..sort((a, b) => dateOf(b.day).compareTo(dateOf(a.day)));
     for (final trackedDay in days) {
       final goals = trackedDay.nutrientGoals;
       if (goals.isNotEmpty) return goals;

@@ -19,6 +19,7 @@ import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart'
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 
@@ -342,6 +343,61 @@ void main() {
     expect(onA.ironGoal, 30);
   });
 
+  // Ten different amounts, so no two nutrients can trade places unseen.
+  test('every nutrient keeps its own amount, on the day, in the settings '
+      'and on a new day', () async {
+    await profileA.bloc.updateTrackedDay(monday);
+    await profileA.bloc.setTodayNutrientGoals(
+      monday,
+      fibreGoal: 1,
+      satFatGoal: 2,
+      sugarsGoal: 3,
+      sodiumGoal: 4,
+      calciumGoal: 5,
+      ironGoal: 6,
+      potassiumGoal: 7,
+      vitaminDGoal: 8,
+      vitaminB12Goal: 9,
+      magnesiumGoal: 10,
+      clearAll: true,
+    );
+    const expected = {
+      'fibre': 1.0,
+      'satFat': 2.0,
+      'sugars': 3.0,
+      'sodium': 4.0,
+      'calcium': 5.0,
+      'iron': 6.0,
+      'potassium': 7.0,
+      'vitaminD': 8.0,
+      'vitaminB12': 9.0,
+      'magnesium': 10.0,
+    };
+    await profileA.logOn(tuesday);
+
+    expect(await profileA.bloc.getUserNutrientGoals(), expected);
+    for (final day in [monday, tuesday]) {
+      final row = trackedDayBoxA.get(day.toParsedDay())!;
+      expect({
+        'fibre': row.fibreGoal,
+        'satFat': row.satFatGoal,
+        'sugars': row.sugarsGoal,
+        'sodium': row.sodiumGoal,
+        'calcium': row.calciumGoal,
+        'iron': row.ironGoal,
+        'potassium': row.potassiumGoal,
+        'vitaminD': row.vitaminDGoal,
+        'vitaminB12': row.vitaminB12Goal,
+        'magnesium': row.magnesiumGoal,
+      }, expected);
+    }
+
+    // What an upgraded profile, with goals on its days only, is offered.
+    await configBoxA.clear();
+    expect(await profileA.bloc.getUserNutrientGoals(), isNull);
+    expect(await profileA.bloc.getNutrientGoalsToEdit(tuesday), expected);
+  });
+
   test('the goal survives an app restart', () async {
     await profileA.saveGoals(monday, ironGoal: 30, sugarsGoal: 0);
     await profileA.bloc.close();
@@ -450,6 +506,40 @@ void main() {
       await putDay(trackedDayBoxA, wednesday, ironGoal: 40);
 
       expect(await profileA.bloc.getNutrientGoalsToEdit(tuesday), {
+        NutrientGoalKeys.iron: 30,
+      });
+    });
+
+    // The Diary stamps a day it creates with its calendar cell, a UTC
+    // midnight, which west of UTC falls on the evening before. Dart only
+    // knows the process zone, so `just test_dst` reruns this file under one
+    // zone on either side of UTC; elsewhere these two pass either way.
+    test('never come from a later day the Diary created', () async {
+      await putDay(trackedDayBoxA, DateTime.utc(2026, 11, 2), ironGoal: 20);
+      await putDay(trackedDayBoxA, DateTime.utc(2026, 11, 4), ironGoal: 40);
+      expect(await profileA.bloc.getNutrientGoalsToEdit(tuesday), {
+        NutrientGoalKeys.iron: 20,
+      });
+
+      // The day itself still counts, whichever midnight it holds.
+      await putDay(trackedDayBoxA, DateTime.utc(2026, 11, 3), ironGoal: 30);
+      expect(await profileA.bloc.getNutrientGoalsToEdit(tuesday), {
+        NutrientGoalKeys.iron: 30,
+      });
+    });
+
+    test('stop at the logical day before the day boundary', () async {
+      // 02:00 on Wednesday with days starting at 04:00: still Tuesday.
+      DayBoundaryCalc.clock = () => DateTime(2026, 11, 4, 2);
+      addTearDown(() => DayBoundaryCalc.clock = DateTime.now);
+      await ConfigDataSource(providerA()).setConfigDayStartOffset(4, 0);
+      await putDay(trackedDayBoxA, DateTime.utc(2026, 11, 3), ironGoal: 30);
+      await putDay(trackedDayBoxA, DateTime.utc(2026, 11, 4), ironGoal: 40);
+
+      final today = await profileA.bloc.getCurrentLogicalDay();
+
+      expect(today, tuesday);
+      expect(await profileA.bloc.getNutrientGoalsToEdit(today), {
         NutrientGoalKeys.iron: 30,
       });
     });

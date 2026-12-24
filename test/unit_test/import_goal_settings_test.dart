@@ -47,6 +47,7 @@ import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart'
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
@@ -775,6 +776,66 @@ void main() {
 
         expect(row.ironGoal, 12);
         expect(row.fibreGoal, 35);
+      });
+
+      test('before the day boundary they go to the logical day, each to its '
+          'own nutrient', () async {
+        // 02:00 with days starting at 04:00: today is still the 3rd.
+        DayBoundaryCalc.clock = () => DateTime(2026, 11, 4, 2);
+        addTearDown(() => DayBoundaryCalc.clock = DateTime.now);
+        await config.setConfigDayStartOffset(4, 0);
+        final logicalDay = DateTime(2026, 11, 3);
+        final calendarDay = DateTime(2026, 11, 4);
+        for (final day in [logicalDay, calendarDay]) {
+          await trackedDayBox.put(
+            day.toParsedDay(),
+            staleToday()
+              ..day = day
+              ..ironGoal = 12,
+          );
+        }
+        // Ten different amounts, so no two can trade places unseen.
+        writeZip({
+          ExportImportBloc.goalSettingsJsonFileName: jsonEncode({
+            ..._goalsJson(),
+            'nutrientGoals': {
+              'fibre': 1,
+              'satFat': 2,
+              'sugars': 3,
+              'sodium': 4,
+              'calcium': 5,
+              'iron': 6,
+              'potassium': 7,
+              'vitaminD': 8,
+              'vitaminB12': 9,
+              'magnesium': 10,
+            },
+          }),
+        });
+
+        expect(await runImport(), isA<ExportImportSuccess>());
+
+        final row = trackedDayBox.get(logicalDay.toParsedDay())!;
+        expect(
+          [
+            row.fibreGoal,
+            row.satFatGoal,
+            row.sugarsGoal,
+            row.sodiumGoal,
+            row.calciumGoal,
+            row.ironGoal,
+            row.potassiumGoal,
+            row.vitaminDGoal,
+            row.vitaminB12Goal,
+            row.magnesiumGoal,
+          ],
+          [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        );
+        expect(row.calorieGoal, await kcalGoal.getKcalGoal());
+        final calendarRow = trackedDayBox.get(calendarDay.toParsedDay())!;
+        expect(calendarRow.ironGoal, 12);
+        expect(calendarRow.fibreGoal, isNull);
+        expect(calendarRow.calorieGoal, 2744);
       });
 
       test('a row for another day keeps its own', () async {

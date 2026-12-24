@@ -206,6 +206,36 @@ void main() {
       expect(settingsBloc.savedIron, 12.5);
     });
 
+    testWidgets('every nutrient opens in its own field and saves as itself', (
+      tester,
+    ) async {
+      final goals = {
+        'fibre': 1.0,
+        'satFat': 2.0,
+        'sugars': 3.0,
+        'sodium': 4.0,
+        'calcium': 5.0,
+        'iron': 6.0,
+        'potassium': 7.0,
+        'magnesium': 8.0,
+        'vitaminD': 9.0,
+        'vitaminB12': 10.0,
+      };
+      final settingsBloc = _FakeSettingsBloc()..goals = goals;
+      await openScreen(tester, settingsBloc);
+
+      // The fields in the order the screen lists them, as in the map.
+      expect(
+        tester
+            .widgetList<TextField>(find.byType(TextField))
+            .map((field) => field.controller!.text),
+        ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
+      );
+      await tapSave(tester);
+
+      expect(settingsBloc.savedGoals, goals);
+    });
+
     testWidgets('a goal of 0 opens and saves as 0, not as the default', (
       tester,
     ) async {
