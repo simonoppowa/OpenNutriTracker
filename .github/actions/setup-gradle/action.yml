@@ -17,8 +17,10 @@ runs:
     #
     # The distribution zip is dropped: once unpacked, the wrapper only checks
     # for the unpacked dir and its `.ok` marker, so the ~220 MB zip is dead
-    # weight. Transforms stay in: they hold the dexed and jetified libraries,
-    # and rebuilding those on every PR costs minutes.
+    # weight. actions/cache doesn't look inside a directory it is given, so
+    # the `!` line only works because the line above it lists what sits next
+    # to the zip (actions/toolkit#713). Transforms stay in: they hold the dexed
+    # and jetified libraries, and rebuilding those on every PR costs minutes.
     #
     # The key covers everything that decides what Gradle downloads: the build
     # files, the plugins in pubspec.lock and the Flutter version. An entry
@@ -30,8 +32,8 @@ runs:
       with:
         path: |
           ~/.gradle/caches
-          ~/.gradle/wrapper
-          !~/.gradle/wrapper/dists/**/*.zip
+          ~/.gradle/wrapper/dists/*/*/*
+          !~/.gradle/wrapper/dists/*/*/*.zip
         key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle-wrapper.properties', 'pubspec.lock', '.fvmrc') }}
         restore-keys: |
           ${{ runner.os }}-gradle-
