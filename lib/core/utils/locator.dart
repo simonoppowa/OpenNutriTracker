@@ -231,7 +231,7 @@ Future<void> initLocator() async {
       locator<ConfigRepository>(),
       locator<NotificationService>(),
       hasFoodOn: (day, dayStartMinutes) =>
-          locator<IntakeDataSource>().hasIntakeOn(day, dayStartMinutes),
+          locator<IntakeRepository>().hasIntakeOn(day, dayStartMinutes),
     ),
   );
 
