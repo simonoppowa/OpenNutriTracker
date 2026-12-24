@@ -312,6 +312,176 @@ void main() {
       expect(energy(calorieRecords: [record, record]), closeTo(400, 0.001));
     });
 
+    // One app that keeps hourly or 15-minute records next to the workout's
+    // own. Which of them counts must not hang on a second's difference.
+    group('the workout\'s own record next to background ones', () {
+      final from = DateTime(2026, 8, 13, 17, 10);
+      final to = DateTime(2026, 8, 13, 17, 40);
+
+      CalorieRecord record(DateTime start, DateTime end, double kcal) =>
+          CalorieRecord(
+            start: start,
+            end: end,
+            kcal: kcal,
+            sourceName: 'com.hevy.app',
+          );
+
+      double? session(
+        List<CalorieRecord> records, {
+        DateTime? start,
+        DateTime? end,
+      }) {
+        final kcal = HealthPackageService.androidWorkoutEnergyKcal(
+          start: start ?? from,
+          end: end ?? to,
+          sourceName: 'com.hevy.app',
+          calorieRecords: records,
+        );
+        // The order Health Connect returns them in decides nothing.
+        expect(
+          HealthPackageService.androidWorkoutEnergyKcal(
+            start: start ?? from,
+            end: end ?? to,
+            sourceName: 'com.hevy.app',
+            calorieRecords: records.reversed.toList(),
+          ),
+          closeTo(kcal ?? 0, 0.001),
+        );
+        return kcal;
+      }
+
+      final hourly = record(
+        DateTime(2026, 8, 13, 17),
+        DateTime(2026, 8, 13, 18),
+        80,
+      );
+      final quarters = [
+        for (var i = 0; i < 4; i++)
+          record(
+            DateTime(2026, 8, 13, 17, 15 * i),
+            DateTime(2026, 8, 13, 17, 15 * i + 15),
+            20,
+          ),
+      ];
+
+      test('a record that matches the session wins over an hourly one', () {
+        expect(session([hourly, record(from, to, 400)]), closeTo(400, 0.001));
+      });
+
+      test('a record that starts a second late still wins', () {
+        final late = record(from.add(const Duration(seconds: 1)), to, 400);
+
+        expect(session([hourly, late]), closeTo(400, 0.1));
+        expect(session([...quarters, late]), closeTo(400, 0.1));
+        expect(session([hourly, ...quarters, late]), closeTo(400, 0.1));
+      });
+
+      test('a record shifted by a few minutes still wins', () {
+        for (final minutes in [-4, -1, 1, 4]) {
+          final shift = Duration(minutes: minutes);
+          final kcal = session([
+            hourly,
+            ...quarters,
+            record(from.add(shift), to.add(shift), 400),
+          ]);
+          // Its own share, and a background record for the open minutes.
+          final own = 400 * (30 - minutes.abs()) / 30;
+          expect(kcal, inInclusiveRange(own, own + 6), reason: '$minutes min');
+        }
+      });
+
+      test('a workout written in parts is not lost to an hourly record', () {
+        // Each part matches the session less well than the hour does.
+        final parts = [
+          for (var i = 0; i < 3; i++)
+            record(
+              from.add(Duration(minutes: 10 * i)),
+              from.add(Duration(minutes: 10 * i + 10)),
+              133,
+            ),
+        ];
+
+        expect(session([hourly, ...parts]), closeTo(399, 0.001));
+        expect(session([hourly, ...quarters, ...parts]), closeTo(399, 0.001));
+      });
+
+      test('parts that overlap by a second all count', () {
+        final parts = [
+          record(from, from.add(const Duration(minutes: 15, seconds: 1)), 200),
+          record(from.add(const Duration(minutes: 15)), to, 200),
+        ];
+
+        expect(session([hourly, ...parts]), closeTo(400, 0.5));
+        expect(session([hourly, ...quarters, ...parts]), closeTo(400, 0.5));
+      });
+
+      test('a record shifted too far to be inside still beats an hourly one '
+          'that matches the session less well', () {
+        const shift = Duration(minutes: 8);
+
+        expect(
+          session([hourly, record(from.add(shift), to.add(shift), 400)]),
+          closeTo(400 * 22 / 30 + 80 * 8 / 60, 0.001),
+        );
+      });
+
+      test('time left open goes to the workout\'s other part, not to a '
+          'background record', () {
+        final parts = [
+          record(from, from.add(const Duration(minutes: 18)), 240),
+          record(from.add(const Duration(minutes: 15)), to, 200),
+        ];
+
+        expect(
+          session([record(from, to, 40), ...parts]),
+          closeTo(240 + 200 * 12 / 15, 0.001),
+        );
+      });
+
+      test('an hour-long session keeps its own record next to an hourly one '
+          'with the same bounds', () {
+        final start = DateTime(2026, 8, 13, 17);
+        final end = DateTime(2026, 8, 13, 18);
+        final late = record(start.add(const Duration(seconds: 1)), end, 600);
+
+        expect(
+          session([hourly, late], start: start, end: end),
+          closeTo(600, 0.1),
+        );
+        expect(
+          session([hourly, record(start, end, 600)], start: start, end: end),
+          closeTo(600, 0.001),
+        );
+      });
+
+      test('an hourly record that holds another workout does not raise a '
+          'walk', () {
+        // 500 kcal in the hour, most of them from a run before the walk.
+        final hour = record(hourly.start, hourly.end, 500);
+        final walk = record(from.add(const Duration(seconds: 1)), to, 90);
+
+        expect(session([hour, walk]), closeTo(90, 0.5));
+      });
+
+      test('one description of the session counts, never the best parts of '
+          'two', () {
+        // Half-minute-by-half-minute records that swing around the same 400.
+        final swinging = [
+          for (var i = 0; i < 30; i++)
+            record(
+              from.add(Duration(minutes: i)),
+              from.add(Duration(minutes: i + 1)),
+              i.isEven ? 20 : 400 / 15 - 20,
+            ),
+        ];
+
+        expect(
+          session([record(from, to, 400), ...swinging]),
+          closeTo(400, 0.001),
+        );
+      });
+    });
+
     group('a record far longer than the session', () {
       CalorieRecord daily({
         String source = 'com.hevy.app',
@@ -422,6 +592,58 @@ void main() {
               0.001,
             ),
             reason: '$hours h',
+          );
+        }
+      });
+
+      test('a day is ignored even next to a workout that nearly fills it', () {
+        final from = DateTime(2026, 8, 13, 1);
+
+        expect(
+          over(const Duration(hours: 21), from: from, records: [daily()]),
+          isNull,
+        );
+      });
+
+      test('today\'s total so far is ignored after an early workout', () {
+        // 03:00 to 08:00, with the day's total written as it ended.
+        final from = DateTime(2026, 8, 13, 3);
+        final soFar = CalorieRecord(
+          start: DateTime(2026, 8, 13),
+          end: DateTime(2026, 8, 13, 8),
+          kcal: 700,
+          sourceName: 'com.hevy.app',
+        );
+
+        expect(
+          over(const Duration(hours: 5), from: from, records: [soFar]),
+          isNull,
+        );
+      });
+
+      test('a record up to an hour counts whatever the session\'s length, a '
+          'longer one does not', () {
+        final from = DateTime(2026, 8, 13, 18, 20);
+        CalorieRecord lasting(Duration length) => CalorieRecord(
+          start: DateTime(2026, 8, 13, 18),
+          end: DateTime(2026, 8, 13, 18).add(length),
+          kcal: 4.0 * length.inMinutes,
+          sourceName: 'com.hevy.app',
+        );
+
+        for (final (length, kcal) in [
+          (const Duration(minutes: 60), 40.0),
+          (const Duration(minutes: 61), null),
+          (const Duration(minutes: 120), null),
+        ]) {
+          expect(
+            over(
+              const Duration(minutes: 10),
+              from: from,
+              records: [lasting(length)],
+            ),
+            kcal == null ? isNull : closeTo(kcal, 0.001),
+            reason: '$length',
           );
         }
       });

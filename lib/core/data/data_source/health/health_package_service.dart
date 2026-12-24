@@ -26,6 +26,39 @@ enum HealthTargetPlatform {
   }
 }
 
+/// The part of a calorie record that lies inside a session.
+class _RecordShare {
+  final DateTime from;
+  final DateTime to;
+
+  /// How much of the record lies outside the session.
+  final Duration overhang;
+  final double kcalPerMicrosecond;
+
+  _RecordShare(
+    CalorieRecord record, {
+    required DateTime start,
+    required DateTime end,
+  }) : this._(
+         record,
+         record.start.isAfter(start) ? record.start : start,
+         record.end.isBefore(end) ? record.end : end,
+       );
+
+  _RecordShare._(CalorieRecord record, this.from, this.to)
+    : overhang = record.end.difference(record.start) - to.difference(from),
+      kcalPerMicrosecond =
+          record.kcal / record.end.difference(record.start).inMicroseconds;
+
+  double get kcal => kcalPerMicrosecond * to.difference(from).inMicroseconds;
+
+  /// How well the record's own bounds match those of the session: the time
+  /// both hold over the time either holds, 1 when they are the same.
+  double matchWith(DateTime start, DateTime end) =>
+      to.difference(from).inMicroseconds /
+      (end.difference(start) + overhang).inMicroseconds;
+}
+
 /// [HealthService] backed by the `health` plugin — Health Connect on
 /// Android, HealthKit on iOS.
 ///
@@ -103,7 +136,16 @@ class HealthPackageService implements HealthService {
 
   /// How much longer than a session a record may be and still describe it.
   /// See [_describesSession].
-  static const _maxRecordSlack = Duration(hours: 3);
+  static const _maxRecordSlack = Duration(hours: 1);
+
+  /// How far a record may stick out of a session, both ends together, and
+  /// still be about nothing but the session. A tenth of a longer session.
+  /// See [_sessionKcal].
+  static const _maxRecordOverhang = Duration(minutes: 5);
+
+  /// How far two records of one description may run into each other, up to a
+  /// tenth of the later one. Writers round the bounds of a workout's parts.
+  static const _maxPartOverlap = Duration(minutes: 1);
 
   static final _log = Logger('HealthPackageService');
   final Health _health;
@@ -320,7 +362,9 @@ class HealthPackageService implements HealthService {
   /// stretching; next to a real workout record it would only distort that
   /// one. So a record longer than [_bucketLength] is ignored when it is more
   /// than twice as long as the session, or more than [_maxRecordSlack] longer
-  /// than it. The second limit is what keeps a day out of a 13-hour workout.
+  /// than it. The second limit is what keeps a day out of a 21-hour workout,
+  /// and the total so far out of one that ended at 08:00. A total that passes
+  /// both has at most an hour in it that was not the workout.
   static bool _describesSession(
     CalorieRecord record, {
     required DateTime start,
@@ -340,9 +384,21 @@ class HealthPackageService implements HealthService {
   /// One source's energy inside `[start, end)`.
   ///
   /// A person burns the energy of a given minute once, so where [records]
-  /// overlap each other only one of them counts for it: the one covering
-  /// more of the session, or the shorter one when they cover the same. That
-  /// is the workout's own record rather than the buckets kept alongside it.
+  /// overlap each other only one of them counts for it. A writer may keep
+  /// hourly or 15-minute records next to the workout's own, so the choice
+  /// goes by what a record is about, not by how much of the session it covers:
+  ///
+  ///  1. Records that lie inside the session ([_maxRecordOverhang] aside) are
+  ///     about nothing else. They may describe it more than once, as a whole,
+  ///     in parts, or as a background stream that knows nothing of the
+  ///     workout. The description that adds up to the most is the one that
+  ///     holds the workout ([_largestDescription]).
+  ///  2. The time it leaves open is filled from the other records inside.
+  ///  3. What is still open is filled from records that stick out, the one
+  ///     whose bounds match the session best first. Such a record is also
+  ///     about the time around the session, so it never displaces one that is
+  ///     not.
+  ///
   /// A zero-length record has no interval to compare and counts in full.
   static double _sessionKcal(
     List<CalorieRecord> records, {
@@ -350,42 +406,83 @@ class HealthPackageService implements HealthService {
     required DateTime end,
   }) {
     var kcal = 0.0;
-    final spans = <({DateTime from, DateTime to, CalorieRecord record})>[];
+    final inside = <_RecordShare>[];
+    final stickingOut = <_RecordShare>[];
+    final tenth = end.difference(start) ~/ 10;
+    final overhang = tenth > _maxRecordOverhang ? tenth : _maxRecordOverhang;
     for (final record in records) {
       if (!record.end.isAfter(record.start)) {
         kcal += record.kcal;
         continue;
       }
-      spans.add((
-        from: record.start.isAfter(start) ? record.start : start,
-        to: record.end.isBefore(end) ? record.end : end,
-        record: record,
-      ));
+      final share = _RecordShare(record, start: start, end: end);
+      (share.overhang > overhang ? stickingOut : inside).add(share);
     }
-    spans.sort((a, b) {
-      final byCoverage = b.to
-          .difference(b.from)
-          .compareTo(a.to.difference(a.from));
-      if (byCoverage != 0) return byCoverage;
-      return a.record.end
-          .difference(a.record.start)
-          .compareTo(b.record.end.difference(b.record.start));
-    });
+    final description = _largestDescription(inside);
+    final ranked = [
+      ...description,
+      ...inside.where((share) => !description.contains(share)).toList()
+        ..sort((a, b) => b.kcalPerMicrosecond.compareTo(a.kcalPerMicrosecond)),
+      ...stickingOut..sort((a, b) {
+        final byMatch = b
+            .matchWith(start, end)
+            .compareTo(a.matchWith(start, end));
+        return byMatch != 0
+            ? byMatch
+            : b.kcalPerMicrosecond.compareTo(a.kcalPerMicrosecond);
+      }),
+    ];
     final cuts = {
-      for (final span in spans) ...[span.from, span.to],
+      for (final share in ranked) ...[share.from, share.to],
     }.toList()..sort();
     for (var i = 0; i + 1 < cuts.length; i++) {
-      for (final span in spans) {
-        if (span.from.isAfter(cuts[i]) || !span.to.isAfter(cuts[i])) continue;
-        final record = span.record;
+      for (final share in ranked) {
+        if (share.from.isAfter(cuts[i]) || !share.to.isAfter(cuts[i])) continue;
         kcal +=
-            record.kcal *
-            cuts[i + 1].difference(cuts[i]).inMicroseconds /
-            record.end.difference(record.start).inMicroseconds;
+            share.kcalPerMicrosecond *
+            cuts[i + 1].difference(cuts[i]).inMicroseconds;
         break;
       }
     }
     return kcal;
+  }
+
+  /// The records out of [shares] that add up to the most energy without any
+  /// two of them overlapping by more than [_maxPartOverlap] (weighted
+  /// interval scheduling).
+  ///
+  /// Picking whole records rather than the higher figure minute by minute
+  /// keeps the peaks of one description from being added to the average of
+  /// another.
+  static Set<_RecordShare> _largestDescription(List<_RecordShare> shares) {
+    final byEnd = [...shares]..sort((a, b) => a.to.compareTo(b.to));
+    // most[n] is the most the first n records can add up to; before[n] is how
+    // many of them end by the time the n-th record begins.
+    final most = List.filled(byEnd.length + 1, 0.0);
+    final before = List.filled(byEnd.length + 1, 0);
+    for (var n = 1; n <= byEnd.length; n++) {
+      final share = byEnd[n - 1];
+      final tenth = share.to.difference(share.from) ~/ 10;
+      final earliest = share.from.add(
+        tenth < _maxPartOverlap ? tenth : _maxPartOverlap,
+      );
+      var fits = n - 1;
+      while (fits > 0 && byEnd[fits - 1].to.isAfter(earliest)) {
+        fits--;
+      }
+      before[n] = fits;
+      most[n] = max(most[n - 1], most[fits] + share.kcal);
+    }
+    final picked = <_RecordShare>{};
+    for (var n = byEnd.length; n > 0;) {
+      if (most[n] == most[n - 1]) {
+        n--;
+        continue;
+      }
+      picked.add(byEnd[n - 1]);
+      n = before[n];
+    }
+    return picked;
   }
 
   /// How much of [record] lies inside `[start, end)`; negative when they are
