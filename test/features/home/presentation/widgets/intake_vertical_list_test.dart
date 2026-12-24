@@ -335,6 +335,9 @@ void main() {
   group('the time a food added from a section is logged with (#1218)', () {
     final builtAt = DateTime(2026, 1, 1, 8);
 
+    /// When the widget had been built and the tap was about to happen.
+    late DateTime beforeTap;
+
     Future<Object?> argumentsAfter(
       WidgetTester tester,
       DateTime day,
@@ -368,6 +371,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      beforeTap = DateTime.now();
       await act();
       await tester.pumpAndSettle();
       return arguments;
@@ -384,17 +388,16 @@ void main() {
     testWidgets('is the moment of the tap, not when Home was last built', (
       tester,
     ) async {
-      final before = DateTime.now();
       final add = await argumentsAfter(
         tester,
         builtAt,
         () => tester.tap(find.byType(PlaceholderCard)),
       );
-      expect((add! as AddMealScreenArguments).day.isBefore(before), isFalse);
+      expect((add! as AddMealScreenArguments).day.isBefore(beforeTap), isFalse);
 
       final scan = await argumentsAfter(tester, builtAt, () => import(tester));
       expect(
-        (scan! as ImportMealScannerArguments).day.isBefore(before),
+        (scan! as ImportMealScannerArguments).day.isBefore(beforeTap),
         isFalse,
       );
     });

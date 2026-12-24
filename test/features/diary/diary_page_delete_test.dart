@@ -46,6 +46,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/day_info_widget.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/home/presentation/widgets/intake_vertical_list.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -305,6 +306,27 @@ void main() {
   }
 
   TrackedDayDBO? rowOf(DateTime day) => trackedDayBox.get(day.toParsedDay());
+
+  // A local midnight reads as 7 am after a flight from Berlin to Tokyo, and
+  // is 1 am where the clocks skip midnight, as in Cairo on this 24 April.
+  // The card would show that as the time of the food (#1218).
+  testWidgets('today and a day swiped to are UTC day labels for a food added '
+      'there', (tester) async {
+    DayBoundaryCalc.clock = () => DateTime(2026, 4, 25, 12);
+    addTearDown(() => DayBoundaryCalc.clock = DateTime.now);
+    await setUpDiary(yesterdayHasRow: false);
+    await pumpDiary(tester);
+
+    Set<DateTime> sectionDays() => tester
+        .widgetList<IntakeVerticalList>(find.byType(IntakeVerticalList))
+        .map((section) => section.day)
+        .toSet();
+    expect(sectionDays(), {DateTime.utc(2026, 4, 25)});
+
+    await tester.fling(find.byType(DayInfoWidget), const Offset(400, 0), 1500);
+    await settle(tester);
+    expect(sectionDays(), {DateTime.utc(2026, 4, 24)});
+  });
 
   testWidgets('deleting a past day\'s entries changes only that day\'s row', (
     tester,

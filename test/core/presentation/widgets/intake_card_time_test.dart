@@ -100,6 +100,15 @@ Widget _card(
   ),
 );
 
+/// 10:20 UTC on a phone in Tokyo. CI runs in UTC, where a real UTC time and
+/// its local one read the same.
+class _UtcSeenInTokyo extends DateTime {
+  _UtcSeenInTokyo() : super.utc(2026, 5, 13, 10, 20);
+
+  @override
+  DateTime toLocal() => DateTime(2026, 5, 13, 19, 20);
+}
+
 /// Every text on the row that reads like a clock time.
 final _anyTime = find.textContaining(RegExp(r'\d{1,2}:\d{2}'));
 
@@ -166,12 +175,9 @@ void main() {
     testWidgets('an imported UTC time is shown on this device\'s clock', (
       tester,
     ) async {
-      final utc = DateTime.utc(2026, 5, 13, 10, 20);
-      final local = utc.toLocal();
-      await tester.pumpWidget(_card(_intake(utc), use24Hour: true));
+      await tester.pumpWidget(_card(_intake(_UtcSeenInTokyo())));
       await tester.pump();
-      String two(int n) => '$n'.padLeft(2, '0');
-      expect(_shownTime(tester), '${two(local.hour)}:${two(local.minute)}');
+      expect(_shownTime(tester), '7:20 PM');
     });
   });
 
