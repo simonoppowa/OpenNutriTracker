@@ -96,7 +96,7 @@ class _TrendsView extends StatelessWidget {
               entries: state.weight,
               bodyWeightUnit: state.bodyWeightUnit,
               targetWeightKg: state.targetWeightKg,
-              rangeDays: state.windowDays,
+              rangeDays: state.weightWindowDays,
               palette: palette,
             ),
           ],

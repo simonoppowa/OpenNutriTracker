@@ -49,6 +49,18 @@ class TrendsLoaded extends TrendsState {
   DateTime get logicalToday =>
       DayBoundaryCalc.currentLogicalDayMinutes(dayStartMinutes);
 
+  /// The days the weight chart plots over. Weigh-ins are dated by the wall
+  /// clock, so that chart ends on its date, a day past [logicalToday] until
+  /// the day starts. "All" reaches back that much further, or it would drop
+  /// the first weigh-in.
+  int get weightWindowDays => rangeDays == 0
+      ? windowDays +
+            CalendarDayCalc.daysBetween(
+              logicalToday,
+              DayBoundaryCalc.currentLogicalDayMinutes(0),
+            )
+      : windowDays;
+
   @override
   List<Object?> get props => [
         rangeDays,

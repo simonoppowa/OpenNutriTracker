@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
+import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
@@ -12,6 +13,7 @@ import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/weight_trend_chart.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -59,6 +61,9 @@ Future<void> _pump(
   WidgetTester tester, {
   List<TrackedDayEntity> days = const [],
   Map<DateTime, int> water = const {},
+  List<WeightLogEntity> weight = const [],
+  int rangeDays = 7,
+  int windowDays = 7,
 }) async {
   // The Trends list is lazy; a tall surface builds every card.
   tester.view.physicalSize = const Size(1080, 6000);
@@ -67,11 +72,11 @@ Future<void> _pump(
   locator.registerSingleton<TrendsBloc>(
     _SeededTrendsBloc(
       TrendsLoaded(
-        rangeDays: 7,
-        windowDays: 7,
+        rangeDays: rangeDays,
+        windowDays: windowDays,
         days: days,
         priorWeek: const [],
-        weight: const [],
+        weight: weight,
         bodyWeightUnit: BodyWeightUnit.kg,
         targetWeightKg: null,
         waterByDay: water,
@@ -103,10 +108,34 @@ Iterable<double> _lastSpots(WidgetTester tester) => tester
     .widgetList<LineChart>(find.byType(LineChart))
     .map((c) => c.data.lineBarsData.first.spots.last.y);
 
+/// The days the weight chart plots a reading on, counted from its left edge.
+List<double> _weightDays(WidgetTester tester) => tester
+    .widget<LineChart>(
+      find.descendant(
+        of: find.byType(WeightTrendChart),
+        matching: find.byType(LineChart),
+      ),
+    )
+    .data
+    .lineBarsData
+    .first
+    .spots
+    .map((s) => s.x)
+    .toList();
+
+WeightLogEntity _weighed(int day) =>
+    WeightLogEntity(date: DateTime(2026, 9, day), weightKg: 80);
+
 void main() {
-  setUp(() => DayBoundaryCalc.clock = () => _wallClock);
+  void setClock(DateTime now) {
+    DayBoundaryCalc.clock = () => now;
+    WeightTrendChart.clock = () => now;
+  }
+
+  setUp(() => setClock(_wallClock));
   tearDown(() async {
     DayBoundaryCalc.clock = DateTime.now;
+    WeightTrendChart.clock = DateTime.now;
     await locator.reset();
   });
 
@@ -139,5 +168,40 @@ void main() {
       ],
     );
     expect(find.text('2'), findsOneWidget);
+  });
+
+  // Weigh-ins are dated by the wall clock, so their chart ends on the 15th
+  // while the other cards still end on the 14th.
+  group('the weight chart under "All"', () {
+    // The bloc counts the 9th to the logical today, the 14th: six days.
+    testWidgets('keeps the first weigh-in before the day start', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        weight: [_weighed(9), _weighed(12), _weighed(15)],
+        rangeDays: 0,
+        windowDays: 6,
+      );
+      expect(_weightDays(tester), [0, 3, 6]);
+    });
+
+    testWidgets('is not widened once the day has started', (tester) async {
+      setClock(DateTime(2026, 9, 14, 4));
+      await _pump(
+        tester,
+        weight: [_weighed(9), _weighed(12)],
+        rangeDays: 0,
+        windowDays: 6,
+      );
+      expect(_weightDays(tester), [0, 3]);
+    });
+  });
+
+  testWidgets('a fixed range keeps its length on the weight chart', (
+    tester,
+  ) async {
+    await _pump(tester, weight: [_weighed(8), _weighed(9), _weighed(15)]);
+    expect(_weightDays(tester), [0, 6]);
   });
 }
