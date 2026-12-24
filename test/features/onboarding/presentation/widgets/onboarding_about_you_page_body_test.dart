@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/features/onboarding/domain/entity/user_gender_selection_entity.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_about_you_page_body.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -11,14 +12,21 @@ import '../../../../helpers/test_l10n.dart';
 void main() {
   final noticeText = l10nEn.onboardingAdultEquationNotice;
 
-  Future<void> pumpFirstPage(WidgetTester tester, {DateTime? birthday}) async {
+  Future<void> pumpFirstPage(
+    WidgetTester tester, {
+    DateTime? birthday,
+    UserGenderSelectionEntity? gender,
+    void Function(bool active, DateTime? birthday)? onChanged,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
-        localizationsDelegates: const [S.delegate],
+        localizationsDelegates: S.localizationsDelegates,
         supportedLocales: S.supportedLocales,
         home: Scaffold(
           body: OnboardingAboutYouPageBody(
-            setPageContent: (_, _, _, _) {},
+            setPageContent: (active, _, _, birthday) =>
+                onChanged?.call(active, birthday),
+            initialGender: gender,
             initialBirthday: birthday,
           ),
         ),
@@ -65,9 +73,83 @@ void main() {
     expect(find.text(noticeText), findsOneWidget);
   });
 
-  testWidgets('exactly 19 does not', (tester) async {
+  // Someone born 19 years ago may still be 18, and the year alone does not
+  // say, so the notice errs towards showing (#1313).
+  testWidgets('a year whose youngest are 18 still shows the notice', (
+    tester,
+  ) async {
     await pumpFirstPage(tester, birthday: yearsAgo(19));
 
+    expect(find.text(noticeText), findsOneWidget);
+  });
+
+  testWidgets('a year whose youngest are 19 does not', (tester) async {
+    await pumpFirstPage(tester, birthday: yearsAgo(20));
+
     expect(find.text(noticeText), findsNothing);
+  });
+
+  group('year of birth (#1313)', () {
+    Finder field() => find.bySemanticsIdentifier('onboarding-birthday-field');
+    String shown(WidgetTester tester) => tester
+        .widget<TextFormField>(find.byType(TextFormField))
+        .controller!
+        .text;
+
+    testWidgets('a picked year is all that is shown and kept', (tester) async {
+      final reports = <(bool, DateTime?)>[];
+      await pumpFirstPage(
+        tester,
+        gender: UserGenderSelectionEntity.genderFemale,
+        onChanged: (active, birthday) => reports.add((active, birthday)),
+      );
+      final year = DateTime.now().year - 32;
+
+      await tester.tap(field());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('$year'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+
+      expect(shown(tester), '$year');
+      expect(reports, [(true, DateTime(year, 7, 1))]);
+    });
+
+    testWidgets('cancelling leaves the field empty and the page blocked', (
+      tester,
+    ) async {
+      final reports = <(bool, DateTime?)>[];
+      await pumpFirstPage(
+        tester,
+        gender: UserGenderSelectionEntity.genderFemale,
+        onChanged: (active, birthday) => reports.add((active, birthday)),
+      );
+
+      await tester.tap(field());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.dialogCancelLabel));
+      await tester.pumpAndSettle();
+
+      expect(shown(tester), isEmpty);
+      expect(reports, isEmpty);
+    });
+
+    testWidgets('a year without a gender does not unlock the page', (
+      tester,
+    ) async {
+      final reports = <(bool, DateTime?)>[];
+      await pumpFirstPage(
+        tester,
+        onChanged: (active, birthday) => reports.add((active, birthday)),
+      );
+
+      await tester.tap(field());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+
+      expect(reports, [(false, null)]);
+    });
   });
 }

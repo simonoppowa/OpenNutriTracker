@@ -111,41 +111,97 @@ void main() {
     });
   });
 
-  group('getInitialBirthdayDate', () {
-    test('is 30 years back and inside the accepted range', () {
-      final now = DateTime(2026, 8, 1);
-      final initial = ValueValidator.getInitialBirthdayDate(now: now);
+  group('birthdayFromYear', () {
+    test('is the middle of the year', () {
+      expect(ValueValidator.birthdayFromYear(1990), DateTime(1990, 7, 1));
+    });
 
-      expect(initial, DateTime(1996, 8, 1));
-      expect(initial.isAfter(ValueValidator.getFirstDate(now: now)), isTrue);
-      expect(initial.isBefore(ValueValidator.getLastDate(now: now)), isTrue);
+    test('the age is never more than a year off, in either direction, and '
+        'right for three birthdays in four', () {
+      var same = 0;
+      var total = 0;
+      for (var month = 1; month <= 12; month++) {
+        for (var day = 1; day <= 28; day++) {
+          final real = DateTime(1990, month, day);
+          for (var nowMonth = 1; nowMonth <= 12; nowMonth++) {
+            final now = DateTime(2026, nowMonth, 15);
+            final error =
+                ValueValidator.ageInYears(
+                  ValueValidator.birthdayFromYear(1990),
+                  now: now,
+                ) -
+                ValueValidator.ageInYears(real, now: now);
+            expect(error.abs(), lessThanOrEqualTo(1), reason: '$real, $now');
+            if (error == 0) same++;
+            total++;
+          }
+        }
+      }
+      expect(same / total, closeTo(0.75, 0.02));
     });
   });
 
-  group('clampBirthday', () {
+  group('getLastBirthYear', () {
+    test('lets nobody under 13 through, on any day of the year', () {
+      for (var i = 0; i < 366; i++) {
+        final now = DateTime(2028, 1, 1 + i);
+        final youngest = DateTime(
+          ValueValidator.getLastBirthYear(now: now),
+          12,
+          31,
+        );
+        expect(
+          ValueValidator.ageInYears(youngest, now: now),
+          greaterThanOrEqualTo(Ranges.minAgeYears),
+          reason: '$now',
+        );
+      }
+    });
+
+    test('is the latest such year: on 1 January its youngest are just 13', () {
+      final now = DateTime(2027, 1, 1);
+      expect(ValueValidator.getLastBirthYear(now: now), 2013);
+      expect(ValueValidator.ageInYears(DateTime(2013, 12, 31), now: now), 13);
+      expect(ValueValidator.ageInYears(DateTime(2014, 12, 31), now: now), 12);
+    });
+  });
+
+  group('getFirstBirthYear', () {
+    test('covers every date that was accepted in full', () {
+      for (final now in [DateTime(2026, 1, 1), DateTime(2026, 12, 31)]) {
+        expect(
+          ValueValidator.getFirstBirthYear(now: now),
+          ValueValidator.getFirstDate(now: now).year,
+        );
+      }
+    });
+  });
+
+  group('getInitialBirthYear', () {
+    test('is 30 years back and on offer', () {
+      final now = DateTime(2026, 8, 1);
+      final initial = ValueValidator.getInitialBirthYear(now: now);
+
+      expect(initial, 1996);
+      expect(
+        initial,
+        inInclusiveRange(
+          ValueValidator.getFirstBirthYear(now: now),
+          ValueValidator.getLastBirthYear(now: now),
+        ),
+      );
+    });
+  });
+
+  group('mayBeUnderAdultAge', () {
     final now = DateTime(2026, 8, 1);
 
-    test('leaves an in-range birthday untouched', () {
-      final birthday = DateTime(1990, 3, 4);
-      expect(ValueValidator.clampBirthday(birthday, now: now), birthday);
+    test('covers a year whose youngest are still 18', () {
+      expect(ValueValidator.mayBeUnderAdultAge(2007, now: now), isTrue);
     });
 
-    test('pulls a too-young birthday back to the boundary', () {
-      // Reachable from an older build, whose profile picker accepted
-      // anything up to the year 2100.
-      final clamped = ValueValidator.clampBirthday(
-        DateTime(2099, 1, 1),
-        now: now,
-      );
-      expect(clamped, ValueValidator.getLastDate(now: now));
-    });
-
-    test('pushes an implausibly old birthday up to the first date', () {
-      final clamped = ValueValidator.clampBirthday(
-        DateTime(1800, 1, 1),
-        now: now,
-      );
-      expect(clamped, ValueValidator.getFirstDate(now: now));
+    test('stops at the year before', () {
+      expect(ValueValidator.mayBeUnderAdultAge(2006, now: now), isFalse);
     });
   });
 }

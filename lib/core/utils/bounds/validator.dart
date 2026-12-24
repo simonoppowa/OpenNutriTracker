@@ -108,16 +108,39 @@ class ValueValidator {
     return DateTime(year, date.month, day);
   }
 
-  /// Latest birthday the app accepts, [Ranges.minAgeYears] before today.
-  /// Walks the calendar so leap years can't drift the boundary.
+  /// Latest full birthday the app accepts, [Ranges.minAgeYears] before today.
+  /// Only profiles from before #1313 have one; new ones give a year, see
+  /// [getLastBirthYear]. Walks the calendar so leap years can't drift the
+  /// boundary.
   static DateTime getLastDate({DateTime? now}) =>
       _yearsBefore(now ?? DateTime.now(), Ranges.minAgeYears);
 
-  /// Where the birthday picker opens when the user hasn't chosen yet.
-  /// A birthday is picked year-first, and 30 years back sits near the middle
-  /// of the plausible range, the shortest average travel to a real answer.
-  static DateTime getInitialBirthdayDate({DateTime? now}) =>
-      _yearsBefore(now ?? DateTime.now(), 30);
+  /// The date stored for someone who gives only their year of birth (#1313):
+  /// the middle of it.
+  ///
+  /// The age then differs from the real one on a quarter of all days, by one
+  /// year, as often too old as too young. From 1 January it would be half of
+  /// all days and always too old. A date in July also keeps its year when the
+  /// phone moves to another time zone; midnight on 1 January does not.
+  static DateTime birthdayFromYear(int year) =>
+      DateTime(year, DateTime.july, 1);
+
+  /// Earliest year of birth on offer: every date [getFirstDate] accepts is in
+  /// it or after it.
+  static int getFirstBirthYear({DateTime? now}) => getFirstDate(now: now).year;
+
+  /// Latest year of birth on offer. Everyone born in it has turned
+  /// [Ranges.minAgeYears], whatever their month. People born the year after
+  /// are a mix of 12 and 13 until New Year, and the year alone cannot tell
+  /// them apart, so that year is not offered.
+  static int getLastBirthYear({DateTime? now}) =>
+      (now ?? DateTime.now()).year - Ranges.minAgeYears - 1;
+
+  /// Where the year picker opens when the user hasn't chosen yet. 30 years
+  /// back sits near the middle of the plausible range, the shortest average
+  /// travel to a real answer.
+  static int getInitialBirthYear({DateTime? now}) =>
+      (now ?? DateTime.now()).year - 30;
 
   /// Completed years between [birthday] and today, counted on the calendar
   /// (a birthday that hasn't come round yet this year doesn't count).
@@ -137,15 +160,8 @@ class ValueValidator {
   static bool isUnderAdultAge(DateTime birthday, {DateTime? now}) =>
       ageInYears(birthday, now: now) < Ranges.adultEquationAgeYears;
 
-  /// Clamps a stored birthday into the accepted range so it can be handed to
-  /// `showDatePicker` as `initialDate`. The picker asserts when that falls
-  /// outside first/last, and older builds allowed dates today's bounds
-  /// reject.
-  static DateTime clampBirthday(DateTime birthday, {DateTime? now}) {
-    final first = getFirstDate(now: now);
-    final last = getLastDate(now: now);
-    if (birthday.isBefore(first)) return first;
-    if (birthday.isAfter(last)) return last;
-    return birthday;
-  }
+  /// [isUnderAdultAge] for a year of birth: true when anyone born in it still
+  /// is, so the notice reaches every 18-year-old and some who are 19.
+  static bool mayBeUnderAdultAge(int birthYear, {DateTime? now}) =>
+      isUnderAdultAge(DateTime(birthYear, DateTime.december, 31), now: now);
 }
