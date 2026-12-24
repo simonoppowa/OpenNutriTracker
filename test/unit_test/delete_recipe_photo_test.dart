@@ -235,10 +235,7 @@ void main() {
   });
 
   test('a photo that cannot be removed does not fail the delete', () async {
-    File('${root.path}/$_slug').deleteSync();
-    // A non-empty directory in its place: deleting it as a file throws.
-    File('${root.path}/$_slug.credit.json/x').createSync(recursive: true);
-    File('${root.path}/$_slug').writeAsBytesSync([1]);
+    // Nothing can be removed from a directory that cannot be written to.
     await Process.run('chmod', ['500', '${root.path}/recipe_images']);
     addTearDown(
       () => Process.run('chmod', ['700', '${root.path}/recipe_images']),
@@ -248,5 +245,6 @@ void main() {
     await delete.delete('r1');
 
     expect(db.recipeBox.isEmpty, isTrue);
+    expect(exists(), isTrue, reason: 'or the removal never failed');
   });
 }

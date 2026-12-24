@@ -633,11 +633,7 @@ Future<void> initLocator() async {
   locator.registerLazySingleton(() => GetAllRecipesUseCase(locator()));
   locator.registerLazySingleton(() => GetRecipeByIdUseCase(locator()));
   locator.registerLazySingleton(
-    () => DeleteRecipeUseCase(
-      locator(),
-      locator(),
-      MealPhotoUsageDataSource(locator()),
-    ),
+    () => DeleteRecipeUseCase(locator(), locator(), locator()),
   );
   locator.registerLazySingleton(
     () => MergeCustomMealsUseCase(locator(), locator(), locator(), locator()),
@@ -710,6 +706,9 @@ Future<void> initLocator() async {
   locator.registerLazySingleton(() => TrackedDayDataSource(hiveDBProvider));
   locator.registerLazySingleton<WeightLogDataSource>(
     () => WeightLogDataSource(hiveDBProvider),
+  );
+  locator.registerLazySingleton<MealPhotoUsageDataSource>(
+    () => MealPhotoUsageDataSource(hiveDBProvider),
   );
   locator.registerLazySingleton<FavouriteMealDataSource>(
     () => FavouriteMealDataSource(hiveDBProvider),

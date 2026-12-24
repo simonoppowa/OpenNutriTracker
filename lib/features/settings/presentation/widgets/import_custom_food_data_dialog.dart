@@ -72,8 +72,7 @@ class _ImportCustomFoodDataDialogState
         overflow: TextOverflow.ellipsis,
         maxLines: 2,
       ),
-      // The result can list a reason for every recipe in the file. Not
-      // `scrollable: true`, whose layout the SegmentedButton cannot take.
+      // The result can list a reason for every recipe in the file.
       content: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
