@@ -189,6 +189,8 @@ class _EditMealScreenState extends State<EditMealScreen> {
   ) {
     final unitUnchanged = !usesImperialUnits || selectedUnit == _seededUnit;
     if (_isUntouched(controller) && unitUnchanged) return stored;
+    // Blank is "not set", which the conversion below would turn into 0.
+    if (controller.text.trim().isEmpty) return '';
     return usesImperialUnits
         ? _convertToMetric(controller.text, unitForConversion)
         : controller.text;
@@ -384,6 +386,10 @@ class _EditMealScreenState extends State<EditMealScreen> {
       _lastRenderedUsesKj = usesKj;
       return;
     }
+    // An edited field stays edited: its text in the new unit can equal the
+    // one it was filled with in the old unit (23.9 kcal and a stored
+    // 100 kcal both read 100.0).
+    _seededText.remove(_kcalTextController);
     final current = double.tryParse(_kcalTextController.text);
     if (current != null) {
       final converted = usesKj
@@ -416,9 +422,12 @@ class _EditMealScreenState extends State<EditMealScreen> {
     // selector (now the first Advanced field) so the labels and the per-100
     // helper all track the user's choice (#495).
     final unitSuffix = _massUnitSuffix(context);
+    // Only the sizes are converted from imperial. The amount the nutrition
+    // is per is read as g or ml, so it is labelled that way too.
+    final baseUnitSuffix = _massUnitSuffix(context, metric: true);
     final String advancedHelper = _isTotal
         ? S.of(context).mealNutrientsTotalLabel
-        : S.of(context).mealNutrientsPerQtyLabel(_getDisplayQuantity(), unitSuffix);
+        : S.of(context).mealNutrientsPerQtyLabel(_getDisplayQuantity(), baseUnitSuffix);
     final String energyHelper = isSimple
         ? S.of(context).customMealFormSimpleFieldHelper(energyUnitSuffix)
         : advancedHelper;
@@ -577,7 +586,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
             controller: _baseQuantityTextController,
             inputFormatters: CustomTextInputFormatter.doubleOnly(),
             decoration: InputDecoration(
-                labelText: '${S.of(context).baseQuantityLabel} ($unitSuffix)',
+                labelText: '${S.of(context).baseQuantityLabel} ($baseUnitSuffix)',
                 // The values are stored per 100, so a new base reads every
                 // value below per that amount and rescales the ones left as
                 // they were. Kept, and said here (#1466).
@@ -594,7 +603,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
                 ButtonSegment(
                   value: false,
                   label: Text(S.of(context).mealNutrientsPerQtyLabel(
-                      _getDisplayQuantity(), unitSuffix)),
+                      _getDisplayQuantity(), baseUnitSuffix)),
                 ),
                 ButtonSegment(
                   value: true,
@@ -729,10 +738,11 @@ class _EditMealScreenState extends State<EditMealScreen> {
   /// helper. It follows the unit selector (the first Advanced field) and the
   /// user's metric/imperial setting, built from the existing localized unit
   /// tokens so locales like uk/zh keep their own notation (#495).
-  String _massUnitSuffix(BuildContext context) {
+  /// [metric] ignores the imperial setting, for the base quantity.
+  String _massUnitSuffix(BuildContext context, {bool metric = false}) {
     final s = S.of(context);
     final unit = selectedUnit ?? _units[2];
-    if (_usesImperialUnits) {
+    if (_usesImperialUnits && !metric) {
       switch (unit) {
         case 'g':
           return s.ozUnit;
@@ -875,7 +885,9 @@ class _EditMealScreenState extends State<EditMealScreen> {
           'Fat': enteredFat,
           'Protein': enteredProtein,
         }.entries) {
-          if (entry.value != null && entry.value! > baseQty) {
+          // The slack is for the scaling to per 100, which can store 11 g of
+          // fat per 11 g as 100.00000000000001.
+          if (entry.value != null && entry.value! > baseQty + 1e-6) {
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                 content: Text(
                     '${entry.key} cannot exceed base quantity (${baseQty}g/ml)')));
@@ -895,7 +907,10 @@ class _EditMealScreenState extends State<EditMealScreen> {
           }
         }
 
-        if (enteredKcal != null && enteredKcal > baseQty * 9) {
+        // An untouched field gives back the stored value, which the scaling
+        // to per 100 can leave just above the limit (900.0000000000001 for
+        // a pure fat). The slack is half the one decimal the field shows.
+        if (enteredKcal != null && enteredKcal > baseQty * 9 + 0.05) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
               content: Text(
                   'Kcal value seems too high for ${baseQty.toStringAsFixed(0)}g/ml')));
@@ -1203,6 +1218,8 @@ class _EditMealScreenState extends State<EditMealScreen> {
   }
 
   String _convertToImperial(String value, String unit) {
+    // A size that is not set shows blank, not 0.00.
+    if (value.isEmpty) return value;
     final double quantityValue = double.tryParse(value) ?? 0.0;
     switch (unit) {
       case 'g':

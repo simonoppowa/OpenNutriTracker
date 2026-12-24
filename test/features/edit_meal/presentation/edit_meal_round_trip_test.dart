@@ -82,6 +82,17 @@ void main() {
     source: MealSourceEntity.custom,
   );
 
+  /// A meal the Simple form can hold: sized 100 g/ml, which is what that
+  /// form saves. The editor may open any other meal in Advanced, whatever
+  /// the saved form mode is.
+  MealEntity simpleMeal({MealNutrimentsEntity nutriments = thirds}) =>
+      customMeal(
+        nutriments: nutriments,
+        mealQuantity: '100',
+        servingQuantity: 100,
+        unit: 'g/ml',
+      );
+
   Future<EnergyUnitProvider> pumpEditor(
     WidgetTester tester,
     MealEntity meal, {
@@ -194,7 +205,9 @@ void main() {
     });
 
     testWidgets('kcal, Simple', (tester) async {
-      await pumpEditor(tester, customMeal(), mode: CustomMealFormMode.simple);
+      await pumpEditor(tester, simpleMeal(), mode: CustomMealFormMode.simple);
+      // Only the Advanced form shows micronutrients.
+      expect(field(l10nEn.sugarLabel), findsNothing);
 
       final saved = await save(tester);
 
@@ -204,10 +217,11 @@ void main() {
     testWidgets('kJ, Simple', (tester) async {
       await pumpEditor(
         tester,
-        customMeal(),
+        simpleMeal(),
         mode: CustomMealFormMode.simple,
         kJ: true,
       );
+      expect(field(l10nEn.sugarLabel), findsNothing);
 
       final saved = await save(tester);
 
@@ -311,6 +325,69 @@ void main() {
       expect(saved.mealQuantity, '123456.789');
       expect(saved.servingQuantity, 98765.4321);
     });
+
+    testWidgets('a pure fat stored a rounding error above 900 kcal', (
+      tester,
+    ) async {
+      // 108 kcal and 12 g of fat per 12 g, as the editor stores it.
+      const oil = MealNutrimentsEntity(
+        energyKcal100: 108 * (100 / 12),
+        carbohydrates100: 0,
+        fat100: 12 * (100 / 12),
+        proteins100: 0,
+        sugars100: null,
+        saturatedFat100: null,
+        fiber100: null,
+      );
+      expect(oil.energyKcal100, greaterThan(900));
+      await pumpEditor(tester, customMeal(nutriments: oil));
+
+      final saved = await save(tester);
+
+      expect(nutrimentsOf(saved), oil);
+    });
+
+    testWidgets('a pure fat stored a rounding error above 100 g', (
+      tester,
+    ) async {
+      // 99 kcal and 11 g of fat per 11 g.
+      const oil = MealNutrimentsEntity(
+        energyKcal100: 99 * (100 / 11),
+        carbohydrates100: 0,
+        fat100: 11 * (100 / 11),
+        proteins100: 0,
+        sugars100: null,
+        saturatedFat100: null,
+        fiber100: null,
+      );
+      expect(oil.fat100, greaterThan(100));
+      await pumpEditor(tester, customMeal(nutriments: oil));
+
+      final saved = await save(tester);
+
+      expect(nutrimentsOf(saved), oil);
+    });
+
+    testWidgets('an energy that shows as 900.0 but is stored above it', (
+      tester,
+    ) async {
+      const fat = MealNutrimentsEntity(
+        energyKcal100: 900.04,
+        carbohydrates100: 0,
+        fat100: 100,
+        proteins100: 0,
+        sugars100: null,
+        saturatedFat100: null,
+        fiber100: null,
+      );
+      await pumpEditor(tester, customMeal(nutriments: fat));
+      expect(find.text('900.0'), findsOneWidget);
+
+      final saved = await save(tester);
+
+      expect(nutrimentsOf(saved), fat);
+    });
+
     testWidgets('a size stored with a decimal comma keeps its value', (
       tester,
     ) async {
@@ -387,6 +464,131 @@ void main() {
       expect(nutrimentsOf(saved), thirds);
     });
 
+    testWidgets('an energy above 9 kcal per gram is still refused', (
+      tester,
+    ) async {
+      await pumpEditor(tester, customMeal());
+
+      await tester.enterText(energyField(), '900.1');
+      await tester.tap(
+        find.widgetWithText(FilledButton, l10nEn.buttonSaveLabel),
+      );
+      await tester.pumpAndSettle();
+
+      expect(dataSource.saves, isEmpty);
+      expect(find.byType(SnackBar), findsOneWidget);
+    });
+
+    // The converted number equals the text the field opened with, in the
+    // other unit: 23.9 kcal is 100.0 kJ, and 418.4 kJ is 100.0 kcal.
+    const hundredKcal = MealNutrimentsEntity(
+      energyKcal100: 100,
+      carbohydrates100: null,
+      fat100: null,
+      proteins100: null,
+      sugars100: null,
+      saturatedFat100: null,
+      fiber100: null,
+    );
+    for (final mode in CustomMealFormMode.values) {
+      testWidgets('energy, then switching kcal to kJ, ${mode.name}', (
+        tester,
+      ) async {
+        final energyUnit = await pumpEditor(
+          tester,
+          simpleMeal(nutriments: hundredKcal),
+          mode: mode,
+        );
+
+        await tester.enterText(energyField(), '23.9');
+        energyUnit.updateUsesKilojoules(true);
+        await tester.pumpAndSettle();
+        final energy = tester.widget<TextFormField>(energyField(kJ: true));
+        expect(energy.controller!.text, '100.0');
+        final saved = await save(tester);
+
+        expect(saved.nutriments.energyKcal100, 23.9);
+      });
+    }
+
+    testWidgets('energy, then switching kJ to kcal', (tester) async {
+      final energyUnit = await pumpEditor(
+        tester,
+        customMeal(nutriments: hundredKcal),
+        kJ: true,
+      );
+      expect(find.text('418.4'), findsOneWidget);
+
+      await tester.enterText(energyField(kJ: true), '1750.6');
+      energyUnit.updateUsesKilojoules(false);
+      await tester.pumpAndSettle();
+      expect(find.text('418.4'), findsOneWidget);
+      final saved = await save(tester);
+
+      expect(saved.nutriments.energyKcal100, 418.4);
+    });
+
+    testWidgets('energy cleared, then typed after switching to kJ', (
+      tester,
+    ) async {
+      final energyUnit = await pumpEditor(
+        tester,
+        customMeal(nutriments: hundredKcal),
+      );
+
+      await tester.enterText(energyField(), '');
+      energyUnit.updateUsesKilojoules(true);
+      await tester.pumpAndSettle();
+      await tester.enterText(energyField(kJ: true), '100.0');
+      final saved = await save(tester);
+
+      expect(saved.nutriments.energyKcal100, 23.9);
+    });
+
+    for (final (unit, label) in [
+      ('g', l10nEn.ozUnit),
+      ('ml', l10nEn.flOzUnit),
+    ]) {
+      testWidgets('both sizes cleared in imperial become unset, $unit', (
+        tester,
+      ) async {
+        await pumpEditor(
+          tester,
+          customMeal(mealQuantity: '100', servingQuantity: 100, unit: unit),
+          imperial: true,
+        );
+
+        await tester.enterText(field('${l10nEn.mealSizeLabel} ($label)'), '');
+        await tester.enterText(
+          field('${l10nEn.servingSizeLabelMetric} ($label)'),
+          '',
+        );
+        final saved = await save(tester);
+
+        expect(saved.mealQuantity, isNull);
+        expect(saved.servingQuantity, isNull);
+      });
+    }
+
+    testWidgets('an unset size stays unset after an imperial unit change', (
+      tester,
+    ) async {
+      await pumpEditor(
+        tester,
+        customMeal(mealQuantity: null, servingQuantity: null),
+        imperial: true,
+      );
+      expect(find.text('0.00'), findsNothing);
+
+      await tester.tap(find.text(l10nEn.flOzUnit));
+      await tester.pumpAndSettle();
+      final saved = await save(tester);
+
+      expect(saved.mealUnit, 'ml');
+      expect(saved.mealQuantity, isNull);
+      expect(saved.servingQuantity, isNull);
+    });
+
     testWidgets('the unit in imperial reconverts the shown size', (
       tester,
     ) async {
@@ -413,6 +615,44 @@ void main() {
       await pumpEditor(tester, customMeal());
 
       expect(find.text(l10nEn.baseQuantityRescaleHelper), findsOneWidget);
+    });
+
+    testWidgets('is labelled and read in metric with imperial units', (
+      tester,
+    ) async {
+      await pumpEditor(tester, customMeal(), imperial: true);
+
+      // The sizes are in oz; the amount the nutrition is per is not.
+      expect(
+        field('${l10nEn.mealSizeLabel} (${l10nEn.ozUnit})'),
+        findsOneWidget,
+      );
+      expect(baseField(), findsOneWidget);
+      expect(
+        find.text(l10nEn.mealNutrientsPerQtyLabel('100', l10nEn.gramUnit)),
+        findsWidgets,
+      );
+      expect(
+        find.text(l10nEn.mealNutrientsPerQtyLabel('100', l10nEn.ozUnit)),
+        findsNothing,
+      );
+
+      await tester.enterText(baseField(), '50');
+      final saved = await save(tester);
+
+      // "Per 50 g" doubles to per 100 g.
+      expect(saved.nutriments.energyKcal100, (7 / 30 * 100) * 2);
+    });
+
+    testWidgets('follows the unit selector to ml with imperial units', (
+      tester,
+    ) async {
+      await pumpEditor(tester, customMeal(unit: 'ml'), imperial: true);
+
+      expect(
+        field('${l10nEn.baseQuantityLabel} (${l10nEn.milliliterUnit})'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('rescales the untouched values from their stored precision', (
@@ -487,7 +727,9 @@ void main() {
     testWidgets('Simple mode keeps saving a cleared macro as 0', (
       tester,
     ) async {
-      await pumpEditor(tester, customMeal(), mode: CustomMealFormMode.simple);
+      await pumpEditor(tester, simpleMeal(), mode: CustomMealFormMode.simple);
+      // Only the Advanced form shows micronutrients.
+      expect(field(l10nEn.sugarLabel), findsNothing);
 
       await tester.enterText(field(l10nEn.mealFatLabel), '');
       final saved = await save(tester);
