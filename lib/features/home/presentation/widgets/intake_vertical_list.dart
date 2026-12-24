@@ -28,6 +28,8 @@ import 'package:opennutritracker/features/home/presentation/screens/import_meal_
 import 'package:opennutritracker/features/home/presentation/widgets/shared_meal_import_dialogs.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/shared_meal_importer.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
+import 'package:opennutritracker/features/recipes/presentation/screens/recipe_builder_screen.dart';
+import 'package:opennutritracker/features/recipes/util/recipe_ingredient_from_intake.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class IntakeVerticalList extends StatefulWidget {
@@ -258,6 +260,17 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                               fileBaseName: 'meal_qr',
                             );
                           }
+                        case VerticalListPopupMenuSelections.onCreateRecipe:
+                          if (context.mounted) {
+                            Navigator.of(context).pushNamed(
+                              NavigationOptions.recipeBuilderRoute,
+                              arguments: RecipeBuilderArguments(
+                                ingredients: intakes
+                                    .map(recipeIngredientFromIntake)
+                                    .toList(),
+                              ),
+                            );
+                          }
                         case VerticalListPopupMenuSelections.onImport:
                           if (context.mounted) {
                             Navigator.of(context).pushNamed(
@@ -308,6 +321,15 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                             PopupMenuItem<VerticalListPopupMenuSelections>(
                                 value: VerticalListPopupMenuSelections.onShare,
                                 child: Text(S.of(context).shareMealLabel)),
+                          if (widget.intakeList.isNotEmpty)
+                            PopupMenuItem<VerticalListPopupMenuSelections>(
+                              value: VerticalListPopupMenuSelections
+                                  .onCreateRecipe,
+                              child: Semantics(
+                                identifier: 'intake-create-recipe',
+                                child: Text(S.of(context).createRecipeTitle),
+                              ),
+                            ),
                           PopupMenuItem<VerticalListPopupMenuSelections>(
                               value: VerticalListPopupMenuSelections.onImport,
                               child: Text(S.of(context).importMealLabel)),

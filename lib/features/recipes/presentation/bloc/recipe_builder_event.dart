@@ -9,10 +9,13 @@ sealed class RecipeBuilderEvent extends Equatable {
 
 class InitializeBuilderEvent extends RecipeBuilderEvent {
   final RecipeEntity? existing;
-  const InitializeBuilderEvent({this.existing});
+
+  /// What a new recipe starts with (#843). Not used with [existing].
+  final List<RecipeIngredientEntity> ingredients;
+  const InitializeBuilderEvent({this.existing, this.ingredients = const []});
 
   @override
-  List<Object?> get props => [existing];
+  List<Object?> get props => [existing, ingredients];
 }
 
 class UpdateNameEvent extends RecipeBuilderEvent {
