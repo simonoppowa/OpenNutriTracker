@@ -1243,6 +1243,8 @@
   "fastingWarningDecline": "Not for me",
   "fastingWarningAccept": "I understand, enable timer",
   "fastingPresetCustom": "Custom",
+  "fastingEndTimeLabel": "End time",
+  "fastingEndTimePassed": "This time has passed. Choose another one.",
   "fastingStart": "Start timer",
   "fastingCancel": "End fast",
   "fastingCancelConfirmTitle": "End fast now?",

@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/notification_service.dart';
+import 'package:opennutritracker/features/fasting/domain/fasting_end_time.dart';
 import 'package:opennutritracker/features/fasting/presentation/bloc/fasting_bloc.dart';
 import 'package:opennutritracker/features/fasting/presentation/widgets/fasting_warning_dialog.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -15,7 +19,10 @@ import 'package:opennutritracker/generated/l10n.dart';
 const List<int> _presetHours = [13, 16, 18, 20, 36];
 
 class FastingScreen extends StatefulWidget {
-  const FastingScreen({super.key});
+  /// The clock the end time is worked out from; replaced in tests.
+  final DateTime Function() now;
+
+  const FastingScreen({super.key, this.now = DateTime.now});
 
   @override
   State<FastingScreen> createState() => _FastingScreenState();
@@ -25,6 +32,11 @@ class _FastingScreenState extends State<FastingScreen> {
   late FastingBloc _bloc;
   int _selectedHours = 16;
   int? _customHours;
+
+  /// Set when the fast is chosen by the time it ends; the hours above are
+  /// ignored until one of their chips is picked again.
+  DateTime? _endTime;
+  Timer? _clockRefresh;
   bool _warningHandled = false;
 
   @override
@@ -32,10 +44,15 @@ class _FastingScreenState extends State<FastingScreen> {
     super.initState();
     _bloc = locator<FastingBloc>();
     _bloc.add(const FastingLoadRequested());
+    // The end time and duration on the idle view move with the clock.
+    _clockRefresh = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (_bloc.state is FastingIdle) setState(() {});
+    });
   }
 
   @override
   void dispose() {
+    _clockRefresh?.cancel();
     _bloc.close();
     super.dispose();
   }
@@ -109,11 +126,21 @@ class _FastingScreenState extends State<FastingScreen> {
     );
   }
 
+  int _selectedMinutes(DateTime now) {
+    final endTime = _endTime;
+    return endTime == null
+        ? (_customHours ?? _selectedHours) * 60
+        : FastingEndTime.minutesUntil(endTime, now: now);
+  }
+
   Widget _buildIdle(BuildContext context, S l10n) {
+    final now = widget.now();
+    final minutes = _selectedMinutes(now);
+    final endTime = _endTime ?? now.add(Duration(minutes: minutes));
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final textTheme = Theme.of(context).textTheme;
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(Dimens.spacing20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -124,6 +151,7 @@ class _FastingScreenState extends State<FastingScreen> {
           ),
           const SizedBox(height: Dimens.spacing24),
           AppCard(
+            width: double.infinity,
             padding: const EdgeInsets.all(Dimens.spacing20),
             child: Wrap(
               spacing: Dimens.spacing8,
@@ -134,11 +162,15 @@ class _FastingScreenState extends State<FastingScreen> {
                     identifier: 'fasting-preset-${h}h',
                     child: ChoiceChip(
                       label: Text('${h}h'),
-                      selected: _selectedHours == h && _customHours == null,
+                      selected:
+                          _selectedHours == h &&
+                          _customHours == null &&
+                          _endTime == null,
                       onSelected: (_) {
                         setState(() {
                           _selectedHours = h;
                           _customHours = null;
+                          _endTime = null;
                         });
                       },
                     ),
@@ -151,11 +183,34 @@ class _FastingScreenState extends State<FastingScreen> {
                           ? l10n.fastingPresetCustom
                           : '${_customHours}h',
                     ),
-                    selected: _customHours != null,
+                    selected: _customHours != null && _endTime == null,
                     onSelected: (_) => _pickCustomHours(context),
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: Dimens.spacing12),
+          AppCard(
+            child: Semantics(
+              identifier: 'fasting-end-time',
+              child: ListTile(
+                leading: const Icon(Icons.schedule_rounded),
+                title: Text(
+                  l10n.fastingEndTimeLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  minutes > 0
+                      ? '${_formatEndTime(context, endTime)} · '
+                            '${_formatHoursMinutes(minutes)}'
+                      : l10n.fastingEndTimePassed,
+                ),
+                trailing: const Icon(Icons.edit_rounded, size: 18),
+                selected: _endTime != null,
+                onTap: () => _pickEndTime(context, endTime),
+              ),
             ),
           ),
           const SizedBox(height: Dimens.spacing32),
@@ -172,16 +227,52 @@ class _FastingScreenState extends State<FastingScreen> {
                 ),
                 icon: const Icon(Icons.play_arrow_rounded),
                 label: Text(l10n.fastingStart),
-                onPressed: () {
-                  final hours = _customHours ?? _selectedHours;
-                  _bloc.add(FastingStartRequested(hours * 60));
-                },
+                onPressed: minutes > 0 ? _start : null,
               ),
             ),
           ),
         ],
       ),
     );
+  }
+
+  void _start() {
+    // Read the clock again: the view can be up to one refresh old.
+    final minutes = _selectedMinutes(widget.now());
+    if (minutes > 0) {
+      _bloc.add(FastingStartRequested(minutes));
+    } else {
+      setState(() {});
+    }
+  }
+
+  Future<void> _pickEndTime(BuildContext context, DateTime current) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(current),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _endTime = FastingEndTime.next(widget.now(), picked.hour, picked.minute);
+    });
+  }
+
+  /// Names the weekday too, since a fast can end up to four days ahead.
+  String _formatEndTime(BuildContext context, DateTime endTime) {
+    final weekday = DateFormat.EEEE(
+      Localizations.localeOf(context).toString(),
+    ).format(endTime);
+    final time = TimeOfDay.fromDateTime(endTime).format(context);
+    return '$weekday, $time';
+  }
+
+  /// Same form as the preset chips and the Home chip.
+  String _formatHoursMinutes(int minutes) {
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    if (h == 0) return '${m}m';
+    if (m == 0) return '${h}h';
+    return '${h}h ${m}m';
   }
 
   Future<void> _pickCustomHours(BuildContext context) async {
@@ -224,6 +315,7 @@ class _FastingScreenState extends State<FastingScreen> {
     if (result != null) {
       setState(() {
         _customHours = result;
+        _endTime = null;
       });
     }
   }
