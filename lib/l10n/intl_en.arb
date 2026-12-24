@@ -416,7 +416,7 @@
       }
     }
   },
-  "customMealsPartlyDeletedSnackbar": "Deleted {deleted} of {selected} custom meals. The others are still selected. Please try again.",
+  "customMealsPartlyDeletedSnackbar": "Deleted {deleted} of {selected} custom meals. What is left is still selected. Please try again.",
   "@customMealsPartlyDeletedSnackbar": {
     "placeholders": {
       "deleted": {

@@ -13,10 +13,10 @@ class DeleteCustomMealEvent extends CustomMealsEvent {
 /// Drops the meals known by [mealKeys] (`meal.code ?? meal.name`) from the
 /// saved-meals list. Unlike [DeleteCustomMealEvent], the diary entries logged
 /// with them stay (#1138).
-class DeleteCustomMealsEvent extends CustomMealsEvent {
+class RemoveCustomMealsFromLibraryEvent extends CustomMealsEvent {
   final Set<String> mealKeys;
 
-  DeleteCustomMealsEvent(this.mealKeys);
+  RemoveCustomMealsFromLibraryEvent(this.mealKeys);
 }
 
 /// Folds [loserKey]'s diary entries into [winnerKey] and drops the loser

@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
@@ -85,9 +86,15 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
       }
     });
 
-    on<DeleteCustomMealsEvent>((event, emit) async {
+    on<RemoveCustomMealsFromLibraryEvent>((event, emit) async {
       emit(CustomMealsLoadingState());
+      int selectedIn(Iterable<MealDBO> meals) => meals
+          .where((m) => event.mealKeys.contains(m.code ?? m.name ?? ''))
+          .length;
       try {
+        final selectedCount = selectedIn(
+          _customMealDataSource.getAllCustomMeals(),
+        );
         // The library and the favourites rewritten below belong to every
         // profile, so a profile switch in between changes nothing here.
         await withTrackedDayLock(() async {
@@ -105,21 +112,16 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
             }
           }
         });
-        final meals = _customMealDataSource
-            .getAllCustomMeals()
-            .map(MealEntity.fromMealDBO)
-            .toList();
-        final left = meals
-            .map((meal) => meal.code ?? meal.name ?? '')
-            .toSet()
-            .intersection(event.mealKeys);
+        final library = _customMealDataSource.getAllCustomMeals();
+        final meals = library.map(MealEntity.fromMealDBO).toList();
+        final leftCount = selectedIn(library);
         emit(
-          left.isEmpty
+          leftCount == 0
               ? CustomMealsLoadedState(meals: meals)
               : CustomMealsPartlyDeletedState(
                   meals: meals,
-                  deletedCount: event.mealKeys.length - left.length,
-                  selectedCount: event.mealKeys.length,
+                  deletedCount: selectedCount - leftCount,
+                  selectedCount: selectedCount,
                 ),
         );
       } catch (error) {

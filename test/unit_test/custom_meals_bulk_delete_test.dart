@@ -102,7 +102,7 @@ void main() {
 
   Future<CustomMealsState> delete(Set<String> keys) {
     final done = bloc.stream.firstWhere((s) => s is! CustomMealsLoadingState);
-    bloc.add(DeleteCustomMealsEvent(keys));
+    bloc.add(RemoveCustomMealsFromLibraryEvent(keys));
     return done;
   }
 

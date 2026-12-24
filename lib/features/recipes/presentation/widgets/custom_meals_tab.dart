@@ -26,17 +26,12 @@ class CustomMealsTab extends StatefulWidget {
   State<CustomMealsTab> createState() => _CustomMealsTabState();
 }
 
-class _CustomMealsTabState extends State<CustomMealsTab>
-    with AutomaticKeepAliveClientMixin {
+class _CustomMealsTabState extends State<CustomMealsTab> {
   final _searchController = TextEditingController();
 
   /// Keys ([_keyFor]) of the selected meals. Empty set = normal mode.
   final Set<String> _selectedKeys = {};
   bool get _selectionMode => _selectedKeys.isNotEmpty;
-
-  /// Keeps the search and the selection while the Recipes tab is shown.
-  @override
-  bool get wantKeepAlive => true;
 
   static String _keyFor(MealEntity meal) => meal.code ?? meal.name ?? '';
 
@@ -62,7 +57,6 @@ class _CustomMealsTabState extends State<CustomMealsTab>
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     return BlocConsumer<CustomMealsBloc, CustomMealsState>(
       listenWhen: (prev, curr) => curr is CustomMealsLoadedState,
       listener: (context, state) {
@@ -178,8 +172,10 @@ class _CustomMealsTabState extends State<CustomMealsTab>
                               ],
                             ),
                           ),
-                          if (_selectionMode)
+                          if (_selectionMode) ...[
+                            const SizedBox(width: Dimens.spacing8),
                             _SelectionMark(isSelected: isSelected),
+                          ],
                           if (canMerge && !_selectionMode)
                             Semantics(
                               identifier: 'custom-foods-merge-open',
@@ -220,7 +216,8 @@ class _CustomMealsTabState extends State<CustomMealsTab>
           return Column(
             children: [
               _buildSearchField(context, palette),
-              if (_selectionMode) _buildSelectionBar(context),
+              if (_selectionMode)
+                _buildSelectionBar(context, state.meals, filtered),
               Expanded(
                 child: filtered.isEmpty
                     ? Center(
@@ -258,6 +255,9 @@ class _CustomMealsTabState extends State<CustomMealsTab>
         child: TextField(
           controller: _searchController,
           onChanged: (_) => setState(() {}),
+          // A focused field keeps its tab alive, and would take what is typed
+          // while the other tab is shown.
+          onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
           decoration: InputDecoration(
             isDense: true,
             filled: true,
@@ -286,8 +286,14 @@ class _CustomMealsTabState extends State<CustomMealsTab>
 
   /// Stays above the list while a search hides selected meals, so the count
   /// always covers what the delete button removes.
-  Widget _buildSelectionBar(BuildContext context) {
+  Widget _buildSelectionBar(
+    BuildContext context,
+    List<MealEntity> meals,
+    List<MealEntity> shown,
+  ) {
     final s = S.of(context);
+    // Not the number of keys: meals saved by older versions can share one.
+    final count = meals.where((m) => _selectedKeys.contains(_keyFor(m))).length;
     final accent = Theme.of(context).colorScheme.primary;
     return Container(
       margin: const EdgeInsets.symmetric(
@@ -314,7 +320,7 @@ class _CustomMealsTabState extends State<CustomMealsTab>
           ),
           Expanded(
             child: Text(
-              s.selectionCountLabel(_selectedKeys.length),
+              s.selectionCountLabel(count),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -324,11 +330,20 @@ class _CustomMealsTabState extends State<CustomMealsTab>
             ),
           ),
           Semantics(
+            identifier: 'custom-foods-selection-all',
+            child: IconButton(
+              tooltip: MaterialLocalizations.of(context).selectAllButtonLabel,
+              icon: Icon(Icons.select_all_rounded, color: accent),
+              onPressed: () =>
+                  setState(() => _selectedKeys.addAll(shown.map(_keyFor))),
+            ),
+          ),
+          Semantics(
             identifier: 'custom-foods-selection-delete',
             child: IconButton(
               tooltip: s.dialogDeleteLabel,
               icon: Icon(Icons.delete_outline_rounded, color: accent),
-              onPressed: () => _confirmBulkDelete(context),
+              onPressed: () => _confirmBulkDelete(context, count),
             ),
           ),
         ],
@@ -336,14 +351,14 @@ class _CustomMealsTabState extends State<CustomMealsTab>
     );
   }
 
-  Future<void> _confirmBulkDelete(BuildContext context) async {
+  Future<void> _confirmBulkDelete(BuildContext context, int count) async {
     final s = S.of(context);
     final bloc = context.read<CustomMealsBloc>();
     final keys = Set.of(_selectedKeys);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(s.deleteSelectedCustomMealsConfirmTitle(keys.length)),
+        title: Text(s.deleteSelectedCustomMealsConfirmTitle(count)),
         content: Text(s.deleteSelectedCustomMealsConfirmContent),
         actions: [
           Semantics(
@@ -363,7 +378,7 @@ class _CustomMealsTabState extends State<CustomMealsTab>
         ],
       ),
     );
-    if (confirmed == true) bloc.add(DeleteCustomMealsEvent(keys));
+    if (confirmed == true) bloc.add(RemoveCustomMealsFromLibraryEvent(keys));
   }
 
   Future<void> _openEditMeal(BuildContext context, MealEntity meal) async {

@@ -27,7 +27,11 @@ void main() {
     ]);
   });
 
-  Future<void> pump(WidgetTester tester, {double textScale = 1}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    double textScale = 1,
+    bool tabs = false,
+  }) async {
     // Built here, so its handlers run on the tester's clock.
     final unused = _Unused();
     final bloc = CustomMealsBloc(
@@ -49,10 +53,26 @@ void main() {
         home: MediaQuery.withClampedTextScaling(
           minScaleFactor: textScale,
           maxScaleFactor: textScale,
-          child: Scaffold(
-            body: BlocProvider.value(
-              value: bloc,
-              child: const CustomMealsTab(usesImperialUnits: false),
+          child: DefaultTabController(
+            length: tabs ? 2 : 1,
+            child: Scaffold(
+              appBar: AppBar(
+                bottom: TabBar(
+                  tabs: [
+                    const Tab(text: 'Meals'),
+                    if (tabs) const Tab(text: 'Other'),
+                  ],
+                ),
+              ),
+              body: BlocProvider.value(
+                value: bloc,
+                child: TabBarView(
+                  children: [
+                    const CustomMealsTab(usesImperialUnits: false),
+                    if (tabs) const SizedBox(),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -143,6 +163,57 @@ void main() {
     expect(library.names, ['Tomatensuppe']);
     expect(find.byType(SnackBar), findsNothing);
     expect(byId('custom-foods-selection-delete'), findsNothing);
+  });
+
+  testWidgets('"Select all" takes every meal the search shows', (tester) async {
+    await pump(tester);
+    await tester.longPress(find.text('Obstsalat'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'tomate');
+    await tester.pumpAndSettle();
+    await tester.tap(byId('custom-foods-selection-all'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 selected'), findsOneWidget);
+
+    await tester.tap(byId('custom-foods-selection-cancel'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('Tomatensuppe'));
+    await tester.pumpAndSettle();
+    await tester.tap(byId('custom-foods-selection-all'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 selected'), findsOneWidget);
+
+    await confirm(tester);
+    expect(library.names, ['Obstsalat']);
+  });
+
+  testWidgets('two old meals known by the same name count as two, for both '
+      'are deleted', (tester) async {
+    library.meals
+      ..add(_meal(null, 'Suppe'))
+      ..add(_meal(null, 'Suppe'));
+    await pump(tester);
+    await tester.longPress(find.text('Suppe').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 selected'), findsOneWidget);
+    await tester.tap(byId('custom-foods-selection-delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete 2 custom meals?'), findsOneWidget);
+  });
+
+  testWidgets('leaving the tab closes the keyboard of its search', (
+    tester,
+  ) async {
+    await pump(tester, tabs: true);
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue);
+
+    await tester.tap(find.text('Other'));
+    await tester.pumpAndSettle();
+
+    expect(tester.testTextInput.isVisible, isFalse);
   });
 
   testWidgets('cancelling, in the dialog or the bar, deletes nothing', (
@@ -250,7 +321,7 @@ class _Unused
       throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }
 
-MealDBO _meal(String code, String name, {String? brands}) =>
+MealDBO _meal(String? code, String name, {String? brands}) =>
     MealDBO.fromMealEntity(
       MealEntity(
         code: code,
