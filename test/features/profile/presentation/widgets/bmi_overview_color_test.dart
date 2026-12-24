@@ -16,13 +16,13 @@ double _contrast(Color a, Color b) {
   return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
 }
 
-/// BMI value -> category, expected ring in light and dark, and the label that
-/// has to stand next to the colour. Values sit on each limit and just below.
 const _blue = (Color(0xFF2F6FB0), Color(0xFF7FB6F0));
 const _green = (Color(0xFF0E7A4D), Color(0xFF34D08A));
 const _amber = (Color(0xFFB87410), Color(0xFFF2B45A));
 const _red = (Color(0xFFC4453A), Color(0xFFFFB4AB));
 
+/// BMI value -> category, expected ring in light and dark, and the label that
+/// has to stand next to the colour. Values sit on each limit and just below.
 const _cases = <(double, (Color, Color), String)>[
   (12.0, _blue, 'Underweight'),
   (18.49, _blue, 'Underweight'),
