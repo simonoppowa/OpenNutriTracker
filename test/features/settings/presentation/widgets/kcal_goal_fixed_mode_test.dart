@@ -241,19 +241,83 @@ void main() {
     expect(settingsBloc.savedFixedGoals, [Ranges.maxFixedDailyKcalGoal]);
   });
 
-  // PR #1553 review: digitsOnly stripped the dot, so a pasted 1660.0
-  // became 16600 and was saved as the 10000 kcal maximum.
-  testWidgets('a pasted decimal is rejected rather than changing the '
-      'magnitude', (tester) async {
-    settingsBloc.storedFixedGoal = 1800;
-    await openDialog(tester);
+  /// Types [text] one key at a time into an emptied field, so an edit the
+  /// field rejects does not take the following keys with it.
+  Future<void> typeKeys(WidgetTester tester, String text) async {
+    await tester.enterText(find.byType(TextField), '');
+    for (final key in text.split('')) {
+      await tester.enterText(find.byType(TextField), fieldText(tester) + key);
+    }
+  }
 
-    await tester.enterText(find.byType(TextField), '1660.0');
-    expect(fieldText(tester), '1800');
-    await tapOk(tester);
+  // PR #1553 review: dropping the point turned 1660.5 into 16605, which was
+  // saved as the 10000 kcal maximum.
+  for (final (usesKj, unit) in [(false, 'kcal'), (true, 'kJ')]) {
+    for (final (typed, whole) in [
+      ('6660.5', 6661),
+      ('6660,5', 6661),
+      ('6660.4', 6660),
+      ('6660.0', 6660),
+      ('6660,0', 6660),
+      ('6660.', 6660),
+      ('6,660', 6660),
+      ('6.660', 6660),
+      ('6660 $unit', 6660),
+    ]) {
+      for (final (how, enter)
+          in <(String, Future<void> Function(WidgetTester))>[
+            ('pasted', (t) => t.enterText(find.byType(TextField), typed)),
+            ('typed key by key', (t) => typeKeys(t, typed)),
+          ]) {
+        testWidgets('"$typed" $how in $unit saves $whole $unit', (
+          tester,
+        ) async {
+          settingsBloc.storedFixedGoal = 1800;
+          await openDialog(tester, usesKilojoules: usesKj);
 
-    expect(settingsBloc.savedFixedGoals, [1800]);
-  });
+          await enter(tester);
+          FocusManager.instance.primaryFocus?.unfocus();
+          await tester.pump();
+          expect(fieldText(tester), '$whole');
+
+          await tapOk(tester);
+          expect(
+            settingsBloc.savedFixedGoals.single,
+            closeTo(usesKj ? whole / 4.184 : whole, 1e-9),
+          );
+        });
+      }
+    }
+
+    // The last one is the number already shown, retyped.
+    for (final text in [
+      '',
+      '.',
+      ',',
+      '-',
+      '1.2.3',
+      '1,660.5',
+      usesKj ? '8364' : '1999',
+    ]) {
+      for (final keyByKey in [false, true]) {
+        testWidgets('"$text" ${keyByKey ? 'typed key by key' : 'pasted'} in '
+            '$unit keeps the stored goal exactly', (tester) async {
+          // 1999 kcal shows as 8364 kJ, which converts back to 1999.04 kcal.
+          settingsBloc.storedFixedGoal = 1999;
+          await openDialog(tester, usesKilojoules: usesKj);
+
+          if (keyByKey) {
+            await typeKeys(tester, text);
+          } else {
+            await tester.enterText(find.byType(TextField), text);
+          }
+          await tapOk(tester);
+
+          expect(settingsBloc.savedFixedGoals, [1999]);
+        });
+      }
+    }
+  }
 
   testWidgets('a screen reader hears what the field is for', (tester) async {
     settingsBloc.storedFixedGoal = 1800;

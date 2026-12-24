@@ -50,14 +50,26 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
 
   static const double _fallbackFixedKcalGoal = 2000;
 
-  /// Keeps the fixed-goal field to whole numbers by rejecting any edit
-  /// that is not one, instead of stripping the offending characters: with
-  /// stripping, a pasted "1660.0" became 16600 and was saved as the
-  /// maximum. A rejected edit leaves the previous text in place.
-  static final _wholeNumberOnly = TextInputFormatter.withFunction(
-    (oldValue, newValue) =>
-        RegExp(r'^\d*$').hasMatch(newValue.text) ? newValue : oldValue,
+  /// The fixed-goal field keeps a typed separator: dropping it turned
+  /// 1660.5 into 16605. [_parseFixedGoal] decides what it means.
+  static final _fixedGoalInput = FilteringTextInputFormatter.allow(
+    RegExp('[0-9.,]'),
   );
+
+  static final _decimal = RegExp(r'^\d*[.,]?\d*$');
+
+  /// 1,660 or 1.660. As a decimal that is far below the smallest goal, so
+  /// the separator can only be grouping thousands.
+  static final _groupedThousands = RegExp(r'^\d{1,2}[.,]\d{3}$');
+
+  /// [text] as a whole number, or null when it is not clearly one number.
+  static double? _parseFixedGoal(String text) {
+    if (_groupedThousands.hasMatch(text)) {
+      return double.parse(text.replaceAll(RegExp('[.,]'), ''));
+    }
+    if (!_decimal.hasMatch(text)) return null;
+    return double.tryParse(text.replaceAll(',', '.'))?.roundToDouble();
+  }
 
   double _kcalAdjustment = 0;
   UserEntity? _user;
@@ -179,20 +191,21 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
   }
 
   /// Applies the typed fixed goal. Text that is not a number snaps back to
-  /// the last good value; a number outside the range is moved to its
-  /// nearest end, like the adjustment field does.
+  /// the last good value, and so does the number already shown: in kJ that
+  /// is rounded, so converting it back would shift the stored goal. A number
+  /// outside the range is moved to its nearest end, like the adjustment
+  /// field does.
   void _applyFixedInput() {
     if (!_fixedTextEdited) return;
     _fixedTextEdited = false;
     final last = _fixedKcalGoal ?? _calculatedKcalGoal();
-    final parsed = int.tryParse(_fixedController.text);
-    if (parsed == null) {
-      _fixedController.text = _toDisplay(last).round().toString();
+    final shown = _toDisplay(last).round();
+    final parsed = _parseFixedGoal(_fixedController.text);
+    if (parsed == null || parsed == shown) {
+      _fixedController.text = shown.toString();
       return;
     }
-    final asKcal = _usesKj
-        ? UnitCalc.kjToKcal(parsed.toDouble())
-        : parsed.toDouble();
+    final asKcal = _usesKj ? UnitCalc.kjToKcal(parsed) : parsed;
     final clamped = asKcal.clamp(
       Ranges.minFixedDailyKcalGoal,
       Ranges.maxFixedDailyKcalGoal,
@@ -507,7 +520,7 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
             controller: _fixedController,
             focusNode: _fixedFocusNode,
             keyboardType: TextInputType.number,
-            inputFormatters: [_wholeNumberOnly],
+            inputFormatters: [_fixedGoalInput],
             decoration: InputDecoration(
               labelText: s.fixedKcalGoalLabel,
               suffixText: usesKj ? s.kjLabel : s.kcalLabel,
