@@ -148,54 +148,25 @@ class ExportDiaryToHealthUsecase {
       permitted = true;
     }
 
+    final records = {...config.healthExportedDays};
+    Future<void> record(String day, String value) async {
+      records[day] = value;
+      await _configRepository.setConfigHealthExportedDay(day, value);
+    }
+
     // Each record names the absolute window it was written in. A boundary
     // change, or a move to another time zone, gives a day a different one,
-    // so records written in the old window are cleared first. A cleared
-    // window can hold records an earlier pass already rewrote in the new one
-    // (one that failed partway), and entries that now file under a day older
-    // than the backfill, so every day whose new window overlaps it is
-    // rewritten or put on record below, whatever its fingerprint or age.
-    final overlapsCleared = <String>{};
-    final records = {...config.healthExportedDays};
-    for (final entry in config.healthExportedDays.entries) {
-      final (start, end) = _window(entry.key, offset);
-      final (from, to) = _recordedWindow(entry.key, entry.value, offset);
-      if (from.isAtSameMomentAs(start) && to.isAtSameMomentAs(end)) continue;
-      final overlaps = _daysOverlapping(from, to, offset);
-      // A day cleared in its old window holds nothing to clear, but the
-      // days it overlaps now may hold another profile's entries.
-      if (entry.value.startsWith('$_empty@')) {
-        overlapsCleared.addAll(overlaps);
-        continue;
+    // and what was written in the old window has to be cleared. That has to
+    // happen before the day itself is rewritten, and before any other day the
+    // old window reaches into is, or the clear would take that day's fresh
+    // records with it. So each day lists the moved days to clear before it.
+    final movedOnto = <String, List<String>>{};
+    for (final MapEntry(key: day, :value) in records.entries) {
+      if (_namesCurrentWindow(day, value, offset)) continue;
+      final (from, to) = _recordedWindow(day, value, offset);
+      for (final reached in {day, ..._daysOverlapping(from, to, offset)}) {
+        (movedOnto[reached] ??= []).add(day);
       }
-      if (!await _mayContinue(profileId)) return 0;
-      await requirePermissions();
-      // Marked first, as the main loop does: a pass cut short after this
-      // clear must still rewrite the day, even back in the old window, and
-      // every day the clear reaches into, however old. A neighbour whose own
-      // record names an old window is left as it is: that record already
-      // brings it back, and has its own old window cleared.
-      final marks = {
-        entry.key: (from, to),
-        for (final day in overlaps)
-          if (day != entry.key &&
-              (records[day] == null ||
-                  _namesCurrentWindow(day, records[day]!, offset)))
-            day: _window(day, offset),
-      };
-      for (final MapEntry(key: day, value: (markFrom, markTo))
-          in marks.entries) {
-        final record = '$_pending@${_tag(markFrom, markTo)}';
-        records[day] = record;
-        await _configRepository.setConfigHealthExportedDay(day, record);
-      }
-      await _healthExportRepository.replaceDay(
-        from: from,
-        to: to,
-        meals: const [],
-        water: const [],
-      );
-      overlapsCleared.addAll(overlaps);
     }
 
     // Recent days, plus any day the store may still hold something for.
@@ -207,8 +178,8 @@ class ExportDiaryToHealthUsecase {
     final days = {
       for (final day in {...intakesByDay.keys, ...waterByDay.keys})
         if (!DateTime.parse(day).isBefore(cutoff)) day,
-      ...config.healthExportedDays.keys,
-      ...overlapsCleared,
+      ...records.keys,
+      ...movedOnto.keys,
     }.toList()..sort();
 
     var written = 0;
@@ -219,6 +190,30 @@ class ExportDiaryToHealthUsecase {
     // still throws at the end so "Export now" reports it.
     (Object, StackTrace)? refusal;
     for (final day in days) {
+      // Cleared here, a day at a time and with each clear on record, rather
+      // than all up front: a pass that is cut short or refused partway goes
+      // on from there next time, and only the days in hand are missing from
+      // the store meanwhile.
+      try {
+        for (final moved in movedOnto[day] ?? const <String>[]) {
+          // Cleared already, for an earlier day it reached into.
+          if (_namesCurrentWindow(moved, records[moved]!, offset)) continue;
+          if (!await _mayContinue(profileId)) return written;
+          if (!_isEmpty(records[moved]!)) await requirePermissions();
+          await _clearOldWindow(moved, offset, records, record);
+        }
+      } on HealthExportPermissionException {
+        rethrow;
+      } catch (error, stackTrace) {
+        _log.warning(
+          'The health store refused to move $day',
+          error,
+          stackTrace,
+        );
+        refusal ??= (error, stackTrace);
+        permitted = false;
+        continue;
+      }
       final (from, to) = _window(day, offset);
       // Health Connect refuses a record from the future, so an entry filed
       // for later today waits: left out of the fingerprint as well, it brings
@@ -240,26 +235,16 @@ class ExportDiaryToHealthUsecase {
       final fingerprint = empty
           ? '$_empty@$tag'
           : '${_fingerprint(profileId, meals, water)}@$tag';
-      final stored = config.healthExportedDays[day];
-      if (empty && (stored == null || stored.startsWith('$_empty@'))) {
-        // Nothing to write, and nothing this day wrote left to clear. A day
-        // a cleared window reached into is still put on record, as is one
-        // whose record names an old window: another profile may have
-        // entries there, and has to find the day however old it is.
-        if (stored != fingerprint &&
-            (stored != null || overlapsCleared.contains(day))) {
-          await _configRepository.setConfigHealthExportedDay(day, fingerprint);
-        }
-        continue;
-      }
-      if (stored == fingerprint && !overlapsCleared.contains(day)) continue;
+      final stored = records[day];
+      // Up to date, or nothing to write and nothing ever written.
+      if (stored == fingerprint || (empty && stored == null)) continue;
       if (!await _mayContinue(profileId)) return written;
       await requirePermissions();
       // Marked before the store is touched: a replacement clears the day
       // first, so one that fails or is cut short leaves the store matching
       // no fingerprint, and the day must be rewritten even if the diary
       // goes back to what was last written in full.
-      await _configRepository.setConfigHealthExportedDay(day, '$_pending@$tag');
+      await record(day, '$_pending@$tag');
       try {
         await _healthExportRepository.replaceDay(
           from: from,
@@ -276,7 +261,7 @@ class ExportDiaryToHealthUsecase {
       // Recorded even if the pass is abandoned next: the store now holds
       // this write, and the record is device-wide, so the profile switched
       // to must see it to know the day is no longer its own.
-      await _configRepository.setConfigHealthExportedDay(day, fingerprint);
+      await record(day, fingerprint);
       written++;
       if (!await _mayContinue(profileId)) return written;
     }
@@ -289,6 +274,52 @@ class ExportDiaryToHealthUsecase {
     }
     return written;
   }
+
+  /// Clears what [day] wrote in the window its record names, and moves the
+  /// record to the window the day has now, so that no later pass clears the
+  /// old one again.
+  ///
+  /// The days the old window reaches into go on record first. One that was
+  /// written there loses records to the clear, so it is marked to be written
+  /// again. One that was never written may be where an entry files now,
+  /// here or in another profile's diary, and nothing but its record brings
+  /// back a day older than the backfill.
+  Future<void> _clearOldWindow(
+    String day,
+    int offset,
+    Map<String, String> records,
+    Future<void> Function(String day, String value) record,
+  ) async {
+    final old = records[day]!;
+    final (from, to) = _recordedWindow(day, old, offset);
+    for (final reached in _daysOverlapping(from, to, offset)) {
+      if (reached == day) continue;
+      final known = records[reached];
+      if (known == null) {
+        await record(reached, '$_empty@${_currentTag(reached, offset)}');
+      } else if (!_isEmpty(old) &&
+          !_isEmpty(known) &&
+          _namesCurrentWindow(reached, known, offset)) {
+        await record(reached, '$_pending@${_currentTag(reached, offset)}');
+      }
+    }
+    if (_isEmpty(old)) {
+      await record(day, '$_empty@${_currentTag(day, offset)}');
+      return;
+    }
+    // Before the clear, so that one cut short is done again.
+    await record(day, '$_pending@${_tag(from, to)}');
+    await _healthExportRepository.replaceDay(
+      from: from,
+      to: to,
+      meals: const [],
+      water: const [],
+    );
+    await record(day, '$_pending@${_currentTag(day, offset)}');
+  }
+
+  /// Whether [record] says the store holds nothing for its day.
+  static bool _isEmpty(String record) => record.startsWith('$_empty@');
 
   /// Whether the run that started under [profileId] may still write: the
   /// profile is unchanged and the user has not switched the export off.
@@ -310,6 +341,12 @@ class ExportDiaryToHealthUsecase {
   /// How a record names the absolute window it was written in.
   static String _tag(DateTime from, DateTime to) =>
       '${from.millisecondsSinceEpoch}-${to.millisecondsSinceEpoch}';
+
+  /// [_tag] of the window [day] has now.
+  static String _currentTag(String day, int offsetMinutes) {
+    final (from, to) = _window(day, offsetMinutes);
+    return _tag(from, to);
+  }
 
   /// The absolute window a stored `kind@from-to` record for [day] was
   /// written in. A record that names a day boundary in minutes instead, as

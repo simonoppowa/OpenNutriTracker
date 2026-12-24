@@ -1,3 +1,6 @@
+import 'dart:math' show min;
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
@@ -48,6 +51,10 @@ class _FakeHealthService extends Fake implements HealthService {
   /// Refuses only the day whose window starts here.
   DateTime? refuseFrom;
 
+  /// How many more calls the store takes before it refuses, as one does once
+  /// its request quota is spent.
+  int? budget;
+
   /// The meals the store holds, kept as the real service does: the window
   /// is cleared first and the meals are written after it.
   final held = <ExportedMeal>[];
@@ -63,6 +70,10 @@ class _FakeHealthService extends Fake implements HealthService {
     required List<ExportedWater> water,
   }) async {
     if (refuse || from == refuseFrom) throw StateError('refused');
+    if (budget case final left?) {
+      if (left == 0) throw StateError('quota spent');
+      budget = left - 1;
+    }
     replaced.add(_Replaced(from, to, meals, water));
     held.removeWhere(
       (meal) => !meal.time.isBefore(from) && meal.time.isBefore(to),
@@ -156,9 +167,20 @@ void main() {
 
   setUp(() async {
     Hive.init('.');
-    configBox = await Hive.openBox<ConfigDBO>('health_export_config_test');
-    intakeBox = await Hive.openBox<IntakeDBO>('health_export_intake_test');
-    waterBox = await Hive.openBox<WaterIntakeDBO>('health_export_water_test');
+    // In memory: a pass records each step it takes, and flushing every one
+    // of them to disk takes the interruption tests past their time limit.
+    configBox = await Hive.openBox<ConfigDBO>(
+      'health_export_config_test',
+      bytes: Uint8List(0),
+    );
+    intakeBox = await Hive.openBox<IntakeDBO>(
+      'health_export_intake_test',
+      bytes: Uint8List(0),
+    );
+    waterBox = await Hive.openBox<WaterIntakeDBO>(
+      'health_export_water_test',
+      bytes: Uint8List(0),
+    );
     await configBox.clear();
     await intakeBox.clear();
     await waterBox.clear();
@@ -625,6 +647,80 @@ void main() {
     await configDataSource.setConfigDayStartOffset(0, 0);
     await usecase.exportNow();
     expect(healthService.heldTimes, [yesterdayMorning]);
+  });
+
+  test('a move of many days goes on where the last pass stopped', () async {
+    final times = [for (var i = 0; i < 20; i++) DateTime(2026, 5, 23 - i, 9)];
+    for (final (index, time) in times.indexed) {
+      await intakeRepository.addIntake(_intake(id: '$index', at: time));
+    }
+    await usecase.exportNow();
+    expect(healthService.held, hasLength(20));
+
+    // Fewer calls a pass than there are days to clear, let alone rewrite.
+    await configDataSource.setConfigDayStartOffset(4, 0);
+    var passes = 0;
+    var fewestHeld = 20;
+    while (true) {
+      healthService.budget = 10;
+      passes++;
+      try {
+        await usecase.exportNow();
+        break;
+      } on StateError {
+        fewestHeld = min(fewestHeld, healthService.held.length);
+        expect(passes, lessThan(10), reason: 'the move makes no progress');
+      }
+    }
+
+    // Two calls a day, one to clear and one to write.
+    expect(passes, 4);
+    // Only the days in hand are missing meanwhile, not the whole history.
+    expect(fewestHeld, greaterThanOrEqualTo(18));
+    expect(healthService.heldTimes, times.reversed);
+    healthService.budget = null;
+    expect(await usecase.exportNow(), 0);
+  });
+
+  test('a move cut short at any call ends up complete', () async {
+    // One entry either side of the new boundary each day, so every old
+    // window reaches into two new ones.
+    final times = [
+      for (var day = 18; day <= 22; day++) ...[
+        DateTime(2026, 5, day, 1),
+        DateTime(2026, 5, day, 9),
+      ],
+    ];
+    for (final (index, time) in times.indexed) {
+      await intakeRepository.addIntake(_intake(id: '$index', at: time));
+    }
+    await usecase.exportNow();
+
+    // Each round moves the boundary and cuts the move short one call later,
+    // then the boundary goes back before the export is on again.
+    // Odd steps end after the call, even ones between its clear and writes,
+    // as an app that is killed there does.
+    for (var step = 2; step <= 21; step++) {
+      final cut = step ~/ 2;
+      await configDataSource.setConfigDayStartOffset(4, 0);
+      var calls = 0;
+      healthService.onReplace = () async {
+        if (++calls == cut) {
+          await configDataSource.setConfigHealthExportEnabled(false);
+          if (step.isEven) throw StateError('killed');
+        }
+      };
+      await usecase.exportIfDue();
+      healthService.onReplace = null;
+      await configDataSource.setConfigHealthExportEnabled(true);
+
+      if (step % 3 == 0) await configDataSource.setConfigDayStartOffset(0, 0);
+      await usecase.exportNow();
+      expect(healthService.heldTimes, times, reason: 'step $step');
+      await configDataSource.setConfigDayStartOffset(0, 0);
+      await usecase.exportNow();
+      expect(healthService.heldTimes, times, reason: 'back, step $step');
+    }
   });
 
   test(
