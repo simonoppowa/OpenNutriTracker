@@ -172,8 +172,9 @@ void main() {
     // Backend siblings are shown by their full description and score the
     // same on the one-word query for their family, so the order among them
     // is what the auto-select logs. The keys are the decision's as revised
-    // in #1170: the shortest description, then the most labelled portions,
-    // then the input order.
+    // in #1170 and #1231: the shortest description, where two characters
+    // make no difference, then the record marked NFS, then the most
+    // labelled portions, the exact length, and the input order.
     test('the record with the shortest description comes first', () {
       final rows = [
         meal('Apple, dried', source: MealSourceEntity.fdc, portions: 2),

@@ -197,15 +197,15 @@ class ResolveParsedMealsUseCase {
   /// which only ever said "2". A product whose full record has no serving
   /// either stays uncountable, and its row is held back exactly as before.
   ///
-  /// Only hits that could overtake the current first candidate are looked
-  /// up. A full record that declares a serving sorts at its text score
-  /// plus [detailedBonus], capped at 1.0 ([_scoreOnceDetailed]), so a hit
-  /// that does not beat the first candidate's sort score even then cannot
-  /// move it. Without the bonus the bound skipped a winner: a detailed
-  /// "Apple" with no serving sorts at 0.85 on `apple`, and thin "Apples"
-  /// at 0.833 is 0.863 once detailed. None when the first candidate is
-  /// the user's own, which no remote record outranks. A lookup that fails
-  /// leaves the thin hit where it was.
+  /// Only hits that could overtake the best sort score in the list are
+  /// looked up. A full record that declares a serving sorts at its text
+  /// score plus [detailedBonus], capped at 1.0 ([_scoreOnceDetailed]), so a
+  /// hit that does not beat that score even then cannot lead. Without the
+  /// bonus the bound skipped a winner: a detailed "Apple" with no serving
+  /// sorts at 0.85 on `apple`, and thin "Apples" at 0.833 is 0.863 once
+  /// detailed. None when the first candidate is the user's own, which no
+  /// remote record outranks. A lookup that fails leaves the thin hit where
+  /// it was.
   Future<List<MealEntity>> _withFullOffRecords(
     List<MealEntity> ranked,
     String query,
