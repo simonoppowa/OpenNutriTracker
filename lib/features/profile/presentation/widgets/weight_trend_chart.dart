@@ -106,9 +106,12 @@ class WeightTrendChart extends StatelessWidget {
       return Padding(
         key: const Key('weightHistoryChartEmptyState'),
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-        child: SizedBox(
-          height: chartHeight,
+        // At least the chart's height, so the card keeps its size, but taller
+        // when a long translation or large text needs it.
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: chartHeight),
           child: Center(
+            heightFactor: 1,
             child: Text(
               hasTrendOutsideWindow
                   ? S.of(context).weightHistoryChartRangeEmptyState

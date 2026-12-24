@@ -269,6 +269,18 @@ void main() {
       expectMessage(l10nEn.weightHistoryChartRangeEmptyState);
     });
 
+    testWidgets('keeps the height of the chart it stands in for', (
+      tester,
+    ) async {
+      await _pump(tester, entries: sparse, windowDays: 90);
+      final chart = tester.getSize(find.byKey(const Key('weightHistoryChart')));
+      await _pump(tester, entries: sparse, windowDays: 7);
+      final empty = tester.getSize(
+        find.byKey(const Key('weightHistoryChartEmptyState')),
+      );
+      expect(empty.height, closeTo(chart.height, 8));
+    });
+
     testWidgets('a single reading asks for more, in the window or before it', (
       tester,
     ) async {
@@ -286,6 +298,33 @@ void main() {
       await _pump(tester, entries: entries, windowDays: 7);
       expectMessage(l10nEn.weightHistoryChartEmptyState);
     });
+  });
+
+  testWidgets('the empty-state text is not cut off at large text on a narrow '
+      'screen (#1749)', (tester) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    WeightTrendChart.clock = () => DateTime(2026, 6, 15, 9);
+
+    await _pump(
+      tester,
+      entries: [
+        _entry(DateTime(2026, 5, 16), 82),
+        _entry(DateTime(2026, 5, 26), 81),
+      ],
+      windowDays: 7,
+    );
+
+    final text = tester.renderObject<RenderBox>(
+      find.text(l10nEn.weightHistoryChartRangeEmptyState),
+    );
+    expect(
+      text.size.height,
+      greaterThanOrEqualTo(text.getMinIntrinsicHeight(text.size.width)),
+    );
   });
 
   group(
