@@ -1320,6 +1320,12 @@
   "deleteProfileConfirmContent": "This permanently deletes the profile and all of its data and cannot be undone.",
   "copyToProfileLabel": "Copy to profile",
   "copiedToProfileSnackbar": "Meal copied to profile",
+  "copyToProfileSkippedSnackbar": "Nothing was copied to {profiles}.",
+  "@copyToProfileSkippedSnackbar": {
+    "placeholders": {
+      "profiles": { "type": "String" }
+    }
+  },
   "copyActionLabel": "Copy",
   "quickAddActivityTitleLabel": "Quick add activity",
   "quickAddActivityDurationLabel": "Duration (min, optional)",

@@ -35,16 +35,21 @@ class SendIntakeToProfilesUsecase {
 
   SendIntakeToProfilesUsecase(this._hiveDBProvider);
 
-  Future<void> copyToProfiles(
+  /// Returns the targets that were skipped and got nothing: one that has not
+  /// finished onboarding, or that a profile switch made active meanwhile.
+  Future<List<ProfileEntity>> copyToProfiles(
     List<IntakeEntity> intakes,
     List<ProfileEntity> targetProfiles,
   ) async {
+    final skipped = <ProfileEntity>[];
     for (final target in targetProfiles) {
-      await _copyToProfile(intakes, target);
+      if (!await _copyToProfile(intakes, target)) skipped.add(target);
     }
+    return skipped;
   }
 
-  Future<void> _copyToProfile(
+  /// Returns whether [target] got the copies.
+  Future<bool> _copyToProfile(
     List<IntakeEntity> intakes,
     ProfileEntity target,
   ) async {
@@ -55,13 +60,13 @@ class SendIntakeToProfilesUsecase {
     // the box that is already open, so a custom-meal delete or merge working
     // on the same profile would otherwise close it under this copy, or this
     // copy close it under them.
-    await withTrackedDayLock(() async {
+    return withTrackedDayLock(() async {
       // Guard against copying into the active profile — its boxes are live
       // and open. Closing them in the finally-block would tear down the
       // app's working set. The sheet already filters the active profile out,
       // but a profile switch can make the target active while the copy waits
       // for the lock, so this is only certain once the lock is held.
-      if (target.id == _hiveDBProvider.activeProfileId) return;
+      if (target.id == _hiveDBProvider.activeProfileId) return false;
 
       // From the first open on, so that a box that cannot be opened does not
       // leave the ones before it open.
@@ -94,7 +99,7 @@ class SendIntakeToProfilesUsecase {
         final userRepository = UserRepository(UserDataSource(scoped));
         // A profile that hasn't finished onboarding has no user data and no
         // goals to seed a tracked day with — skip it rather than guess.
-        if (!await userRepository.hasUserData()) return;
+        if (!await userRepository.hasUserData()) return false;
 
         final intakeRepository = IntakeRepository(IntakeDataSource(scoped));
         final addTrackedDay = AddTrackedDayUsecase(
@@ -123,6 +128,7 @@ class SendIntakeToProfilesUsecase {
           getKcalGoal,
           getMacroGoal,
         );
+        return true;
       } finally {
         // These boxes were opened solely for this copy — close them so they
         // don't stay resident (memory/file handles) for the rest of the app's

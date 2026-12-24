@@ -148,8 +148,9 @@ void main() {
       boxSuffix: 'target',
     );
 
-    await sut.copyToProfiles([intake], [target]);
+    final skipped = await sut.copyToProfiles([intake], [target]);
 
+    expect(skipped, isEmpty);
     expect(intakeBox.length, 1);
     final copied = intakeBox.values.first;
     expect(copied.meal.name, 'Test Meal');
@@ -177,7 +178,7 @@ void main() {
   test('skips a target profile that has no user data', () async {
     await userBox.delete('UserKey');
 
-    await sut.copyToProfiles(
+    final skipped = await sut.copyToProfiles(
       [buildIntake()],
       [
         ProfileEntity(
@@ -189,6 +190,7 @@ void main() {
       ],
     );
 
+    expect(skipped.map((profile) => profile.id), ['target']);
     expect(intakeBox.isEmpty, isTrue);
     expect(trackedDayBox.isEmpty, isTrue);
   });
@@ -297,8 +299,8 @@ void main() {
     await pumpEventQueue();
     release.complete();
     await profileSwitch;
-    await copy;
 
+    expect(await copy, [target], reason: 'the caller has to know');
     expect(provider.openedBoxes, isEmpty);
     expect(provider.closedBoxes, isEmpty);
   });

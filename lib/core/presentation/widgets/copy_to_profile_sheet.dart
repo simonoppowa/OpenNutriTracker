@@ -10,7 +10,8 @@ import 'package:opennutritracker/generated/l10n.dart';
 
 /// Bottom sheet that lets the user pick one or more *other* profiles and
 /// copy the given intakes into each. Only profiles other than the active
-/// one are listed. Shows a confirmation snackbar on the calling screen.
+/// one are listed. A snackbar on the calling screen confirms the copy, or
+/// names the profiles that got nothing.
 Future<void> showCopyToProfileSheet(
   BuildContext context,
   List<IntakeEntity> intakes,
@@ -22,8 +23,7 @@ Future<void> showCopyToProfileSheet(
   if (otherProfiles.isEmpty) return;
 
   final messenger = ScaffoldMessenger.of(context);
-  final copiedSnackbar = S.of(context).copiedToProfileSnackbar;
-  final copied = await showModalBottomSheet<bool>(
+  final outcome = await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
@@ -31,8 +31,8 @@ Future<void> showCopyToProfileSheet(
         _CopyToProfileSheet(intakes: intakes, otherProfiles: otherProfiles),
   );
 
-  if (copied == true) {
-    messenger.showSnackBar(SnackBar(content: Text(copiedSnackbar)));
+  if (outcome != null) {
+    messenger.showSnackBar(SnackBar(content: Text(outcome)));
   }
 }
 
@@ -120,9 +120,16 @@ class _CopyToProfileSheetState extends State<_CopyToProfileSheet> {
     final targets = widget.otherProfiles
         .where((p) => _selectedIds.contains(p.id))
         .toList();
-    await locator<SendIntakeToProfilesUsecase>()
+    final skipped = await locator<SendIntakeToProfilesUsecase>()
         .copyToProfiles(widget.intakes, targets);
     if (!mounted) return;
-    Navigator.of(context).pop(true);
+    final s = S.of(context);
+    Navigator.of(context).pop(
+      skipped.isEmpty
+          ? s.copiedToProfileSnackbar
+          : s.copyToProfileSkippedSnackbar(
+              skipped.map((p) => profileDisplayName(context, p)).join(', '),
+            ),
+    );
   }
 }
