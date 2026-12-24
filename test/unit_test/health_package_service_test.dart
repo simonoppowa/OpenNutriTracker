@@ -94,9 +94,22 @@ class _FakeWorkoutReader extends Fake implements HealthConnectWorkoutReader {
     if (error != null) throw error;
     return calorieRecords;
   }
+
+  List<CalorieRecord> activeCalorieRecords = const [];
+  Object? activeCalorieError;
+
+  @override
+  Future<List<CalorieRecord>> readActiveCaloriesBurned({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final error = activeCalorieError;
+    if (error != null) throw error;
+    return activeCalorieRecords;
+  }
 }
 
-/// A TOTAL_CALORIES_BURNED record as the app's channel reports it.
+/// A calorie record as the app's channel reports it.
 CalorieRecord _calories({
   required String source,
   required DateTime start,
@@ -117,11 +130,13 @@ void main() {
   double? energy({
     String sourceName = 'com.hevy.app',
     required List<CalorieRecord> calorieRecords,
+    List<CalorieRecord> active = const [],
   }) => HealthPackageService.androidWorkoutEnergyKcal(
     start: start,
     end: end,
     sourceName: sourceName,
-    calorieRecords: calorieRecords,
+    totalRecords: calorieRecords,
+    activeRecords: active,
   );
 
   group('HealthPackageService.androidWorkoutEnergyKcal', () {
@@ -326,6 +341,121 @@ void main() {
       });
     });
 
+    // Zepp, from a user's Health Connect: ACTIVE_CALORIES_BURNED records with
+    // exactly the sessions' times, and TOTAL_CALORIES_BURNED in chunks that
+    // do not line up with them. Reading TOTAL by start time gave the second
+    // session nothing and the first a fraction of its energy.
+    group('Zepp sessions', () {
+      const zepp = 'com.huami.midong';
+      DateTime at(int hour, int minute) => DateTime(2026, 11, 27, hour, minute);
+      CalorieRecord record(DateTime from, DateTime to, double kcal) =>
+          CalorieRecord(start: from, end: to, kcal: kcal, sourceName: zepp);
+
+      final totals = [
+        record(at(14, 40), at(15, 16), 30),
+        record(at(15, 28), at(15, 46), 7),
+        record(at(16, 15), at(16, 20), 41),
+        record(at(17, 2), at(17, 32), 107),
+        record(at(17, 43), at(18, 1), 28),
+        record(at(18, 13), at(18, 31), 3),
+      ];
+
+      double? zeppEnergy(
+        DateTime from,
+        DateTime to, {
+        List<CalorieRecord> active = const [],
+      }) => HealthPackageService.androidWorkoutEnergyKcal(
+        start: from,
+        end: to,
+        sourceName: zepp,
+        totalRecords: totals,
+        activeRecords: active,
+      );
+
+      test('each session gets its active calories', () {
+        final active = [
+          record(at(15, 48), at(16, 47), 332),
+          record(at(17, 3), at(17, 29), 93),
+        ];
+
+        expect(
+          zeppEnergy(at(15, 48), at(16, 47), active: active),
+          closeTo(332, 0.001),
+        );
+        expect(
+          zeppEnergy(at(17, 3), at(17, 29), active: active),
+          closeTo(93, 0.001),
+        );
+      });
+
+      test('without active records the overlapping total is prorated', () {
+        expect(
+          zeppEnergy(at(17, 3), at(17, 29)),
+          closeTo(107 * 26 / 30, 0.001),
+        );
+      });
+    });
+
+    test('the session writer\'s total beats another source\'s active '
+        'calories', () {
+      // A wrist tracker logging active energy all day would otherwise credit
+      // a strength session with its own window instead of the writer's total.
+      expect(
+        energy(
+          calorieRecords: [
+            _calories(
+              source: 'com.hevy.app',
+              start: start,
+              duration: const Duration(hours: 1),
+              kcal: 400,
+            ),
+          ],
+          active: [
+            _calories(
+              source: 'com.fitbit.FitbitMobile',
+              start: start,
+              kcal: 250,
+            ),
+          ],
+        ),
+        closeTo(400, 0.001),
+      );
+    });
+
+    test('another source\'s active calories beat another source\'s total', () {
+      expect(
+        energy(
+          calorieRecords: [
+            _calories(
+              source: 'com.google.android.apps.fitness',
+              start: start,
+              kcal: 400,
+            ),
+          ],
+          active: [
+            _calories(
+              source: 'com.fitbit.FitbitMobile',
+              start: start,
+              kcal: 250,
+            ),
+          ],
+        ),
+        closeTo(250, 0.001),
+      );
+    });
+
+    test('zero active energy falls back to the total', () {
+      expect(
+        energy(
+          calorieRecords: [
+            _calories(source: 'com.hevy.app', start: start, kcal: 400),
+          ],
+          active: [_calories(source: 'com.hevy.app', start: start, kcal: 0)],
+        ),
+        closeTo(400, 0.001),
+      );
+    });
+
     test('overlapping records from one source count the time once', () {
       // The writer kept a 15-minute stream next to the session's own record.
       // Both describe the same hour, so adding them credits it twice.
@@ -406,7 +536,7 @@ void main() {
           start: start ?? from,
           end: end ?? to,
           sourceName: 'com.hevy.app',
-          calorieRecords: records,
+          totalRecords: records,
         );
         // The order Health Connect returns them in decides nothing.
         expect(
@@ -414,7 +544,7 @@ void main() {
             start: start ?? from,
             end: end ?? to,
             sourceName: 'com.hevy.app',
-            calorieRecords: records.reversed.toList(),
+            totalRecords: records.reversed.toList(),
           ),
           closeTo(kcal ?? 0, 0.001),
         );
@@ -572,7 +702,7 @@ void main() {
         start: from,
         end: from.add(session),
         sourceName: 'com.hevy.app',
-        calorieRecords: records,
+        totalRecords: records,
       );
 
       test('gives the workout nothing on its own', () {
@@ -841,7 +971,8 @@ void main() {
   // Play's Health Connect permissions policy refused this app READ_BODY_FAT,
   // READ_DISTANCE and READ_STEPS as excessive for the features it offers
   // (enforced 8 Sept 2026). The app may ask for nothing beyond exercise and
-  // total calories on Android, and these are the tests that say so.
+  // total and active calories on Android, and these are the tests that say
+  // so.
   group('Android asks for no more than the policy allows', () {
     late _FakeHealth health;
     late HealthPackageService service;
@@ -862,6 +993,7 @@ void main() {
       expect(health.requestedTypes, [
         HealthDataType.WORKOUT,
         HealthDataType.TOTAL_CALORIES_BURNED,
+        HealthDataType.ACTIVE_ENERGY_BURNED,
       ]);
     });
 

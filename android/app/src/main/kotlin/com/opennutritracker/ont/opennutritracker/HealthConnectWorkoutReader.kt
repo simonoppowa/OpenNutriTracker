@@ -28,7 +28,7 @@ import kotlin.reflect.KClass
  *
  * Nothing is lost by reading the session directly: the app already ignored the
  * plugin's totals on Android and attributes energy itself from raw
- * TOTAL_CALORIES_BURNED records (see `androidWorkoutEnergyKcal`), so distance
+ * active and total calorie records (see `androidWorkoutEnergyKcal`), so distance
  * and steps were read and thrown away. Everything the import actually consumes
  * — id, start, end, activity type, writing app — is on the session record.
  *
