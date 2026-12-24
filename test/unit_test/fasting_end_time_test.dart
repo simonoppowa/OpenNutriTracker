@@ -1,21 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/features/fasting/domain/fasting_end_time.dart';
 
+import '../helpers/dst.dart';
+
 // #1286: a fast can be set by the time it ends. The daylight-saving groups
 // need a zone with a transition, so they skip under `just test` in UTC and
 // run under `just test_dst` (TZ=Europe/Berlin), like the #1207 tests.
-
-String? _skipUnlessDayHas(int hours, DateTime day) {
-  final actual = DateTime(
-    day.year,
-    day.month,
-    day.day + 1,
-  ).difference(day).inHours;
-  return actual == hours
-      ? null
-      : '$day has $actual hours in zone ${day.timeZoneName}; '
-            'run `just test_dst` (TZ=Europe/Berlin)';
-}
 
 void main() {
   group('FastingEndTime.next', () {
@@ -105,24 +95,57 @@ void main() {
         expect(FastingEndTime.minutesUntil(end, now: now), greaterThan(0));
       });
     },
-    skip: _skipUnlessDayHas(23, DateTime(2026, 3, 29)),
+    skip: skipUnlessDayHas(DateTime(2026, 3, 29), 23, 'spring-forward'),
   );
 
-  group('the night the clocks go back', () {
-    test('08:00 after 20:00 is 13 hours away, not 12', () {
-      final now = DateTime(2026, 10, 24, 20);
-      final end = FastingEndTime.next(now, 8, 0);
+  group(
+    'the night the clocks go back',
+    () {
+      test('08:00 after 20:00 is 13 hours away, not 12', () {
+        final now = DateTime(2026, 10, 24, 20);
+        final end = FastingEndTime.next(now, 8, 0);
 
-      expect(end, DateTime(2026, 10, 25, 8));
-      expect(FastingEndTime.minutesUntil(end, now: now), 13 * 60);
-    });
+        expect(end, DateTime(2026, 10, 25, 8));
+        expect(FastingEndTime.minutesUntil(end, now: now), 13 * 60);
+      });
 
-    test('a time equal to now is 25 hours away', () {
-      final now = DateTime(2026, 10, 24, 20);
-      final end = FastingEndTime.next(now, 20, 0);
+      test('a time equal to now is 25 hours away', () {
+        final now = DateTime(2026, 10, 24, 20);
+        final end = FastingEndTime.next(now, 20, 0);
 
-      expect(end, DateTime(2026, 10, 25, 20));
-      expect(FastingEndTime.minutesUntil(end, now: now), 25 * 60);
-    });
-  }, skip: _skipUnlessDayHas(25, DateTime(2026, 10, 25)));
+        expect(end, DateTime(2026, 10, 25, 20));
+        expect(FastingEndTime.minutesUntil(end, now: now), 25 * 60);
+      });
+
+      // 02:00 to 03:00 comes twice: from 00:00 and again from 01:00 UTC.
+      test(
+        'a time that comes twice can be picked again in its second hour',
+        () {
+          final now = DateTime.utc(2026, 10, 25, 1, 10).toLocal();
+          final end = FastingEndTime.next(now, 2, 30);
+
+          expect(end.toUtc(), DateTime.utc(2026, 10, 25, 1, 30));
+          expect(FastingEndTime.minutesUntil(end, now: now), 20);
+        },
+      );
+
+      test(
+        'a time just missed in the first hour comes again an hour later',
+        () {
+          final now = DateTime.utc(2026, 10, 25, 0, 40).toLocal();
+          final end = FastingEndTime.next(now, 2, 30);
+
+          expect(end.toUtc(), DateTime.utc(2026, 10, 25, 1, 30));
+          expect(FastingEndTime.minutesUntil(end, now: now), 50);
+        },
+      );
+
+      test('a time missed in both hours is tomorrow', () {
+        final now = DateTime.utc(2026, 10, 25, 1, 40).toLocal();
+
+        expect(FastingEndTime.next(now, 2, 30), DateTime(2026, 10, 26, 2, 30));
+      });
+    },
+    skip: skipUnlessDayHas(DateTime(2026, 10, 25), 25, 'autumn fall-back'),
+  );
 }

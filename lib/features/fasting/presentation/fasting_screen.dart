@@ -37,6 +37,7 @@ class _FastingScreenState extends State<FastingScreen> {
   /// ignored until one of their chips is picked again.
   DateTime? _endTime;
   Timer? _clockRefresh;
+  late final AppLifecycleListener _resumeListener;
   bool _warningHandled = false;
 
   @override
@@ -45,14 +46,21 @@ class _FastingScreenState extends State<FastingScreen> {
     _bloc = locator<FastingBloc>();
     _bloc.add(const FastingLoadRequested());
     // The end time and duration on the idle view move with the clock.
-    _clockRefresh = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (_bloc.state is FastingIdle) setState(() {});
-    });
+    _clockRefresh = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _refreshIdleView(),
+    );
+    _resumeListener = AppLifecycleListener(onResume: _refreshIdleView);
+  }
+
+  void _refreshIdleView() {
+    if (_bloc.state is FastingIdle) setState(() {});
   }
 
   @override
   void dispose() {
     _clockRefresh?.cancel();
+    _resumeListener.dispose();
     _bloc.close();
     super.dispose();
   }
@@ -247,10 +255,12 @@ class _FastingScreenState extends State<FastingScreen> {
   }
 
   Future<void> _pickEndTime(BuildContext context, DateTime current) async {
+    // The time is meant as seen when the picker opened. One that passes before
+    // it is confirmed has passed, and does not become a fast of a day.
+    final now = widget.now();
     final shown = TimeOfDay.fromDateTime(current);
     final picked = await showTimePicker(context: context, initialTime: shown);
     if (picked == null || !mounted) return;
-    final now = widget.now();
     // The minute the row shows; subtracting keeps it exact in an hour that a
     // daylight-saving change repeats.
     final shownEnd = current.subtract(
@@ -278,7 +288,7 @@ class _FastingScreenState extends State<FastingScreen> {
     return '$weekday, $time';
   }
 
-  /// Same form as the preset chips and the Home chip.
+  /// Same form as the preset chips: "16h", not "16h 0m".
   String _formatHoursMinutes(int minutes) {
     final h = minutes ~/ 60;
     final m = minutes % 60;

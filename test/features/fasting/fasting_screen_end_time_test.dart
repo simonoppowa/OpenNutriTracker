@@ -290,6 +290,45 @@ void main() {
     expect(find.text('Tuesday, 21:00 · 23h 55m'), findsOneWidget);
   });
 
+  testWidgets('an end that passes while the picker is open has passed', (
+    tester,
+  ) async {
+    await pumpScreen(tester);
+    await enterTime(tester, 20, 31);
+    now = DateTime(2026, 6, 15, 20, 31, 5);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10nEn.fastingEndTimePassed), findsOneWidget);
+    expect(tester.widget<FilledButton>(_startButton).onPressed, isNull);
+  });
+
+  testWidgets('the duration is current as soon as the app is resumed', (
+    tester,
+  ) async {
+    await pumpScreen(tester);
+    await pickEndTime(tester, 23, 0);
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+
+    now = DateTime(2026, 6, 15, 21);
+    for (final state in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+
+    expect(find.text('Monday, 23:00 · 2h'), findsOneWidget);
+  });
+
   testWidgets('cancelling the picker keeps the selection', (tester) async {
     await pumpScreen(tester);
     await enterTime(tester, 23, 0);
