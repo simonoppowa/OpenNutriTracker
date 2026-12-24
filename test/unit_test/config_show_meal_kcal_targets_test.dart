@@ -8,8 +8,13 @@ import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import '../helpers/fake_hive_db_provider.dart';
 import '../helpers/hive_test_setup.dart';
 
-/// Writes a config the way a build from before #1642 did: without field 49.
-class _OlderConfigAdapter extends TypeAdapter<ConfigDBO> {
+/// Writes a config the way a build without the switch does: no field 55.
+/// With [field49], also a map in the slot another open change uses for one.
+class _OtherBuildAdapter extends TypeAdapter<ConfigDBO> {
+  const _OtherBuildAdapter({this.field49});
+
+  final Map<String, bool>? field49;
+
   @override
   int get typeId => 13;
 
@@ -19,7 +24,7 @@ class _OlderConfigAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(5)
+      ..writeByte(field49 == null ? 5 : 6)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -30,6 +35,11 @@ class _OlderConfigAdapter extends TypeAdapter<ConfigDBO> {
       ..write(obj.selectedAppTheme)
       ..writeByte(17)
       ..write(obj.mealKcalSharesPct);
+    if (field49 != null) {
+      writer
+        ..writeByte(49)
+        ..write(field49);
+    }
   }
 }
 
@@ -58,9 +68,10 @@ void main() {
   Future<ConfigEntity> read(ConfigDataSource source) async =>
       ConfigEntity.fromConfigDBO(await source.getConfig());
 
-  test('a config stored before the field existed shows the targets', () async {
+  /// A config written to disk by [adapter] and read back by this build.
+  Future<ConfigDBO> storedBy(_OtherBuildAdapter adapter) async {
     final name = 'meal_targets_old_${DateTime.now().microsecondsSinceEpoch}';
-    Hive.registerAdapter<ConfigDBO>(_OlderConfigAdapter(), override: true);
+    Hive.registerAdapter<ConfigDBO>(adapter, override: true);
     addTearDown(
       () => Hive.registerAdapter<ConfigDBO>(ConfigDBOAdapter(), override: true),
     );
@@ -79,13 +90,44 @@ void main() {
     Hive.registerAdapter<ConfigDBO>(ConfigDBOAdapter(), override: true);
 
     final reopened = await Hive.openBox<ConfigDBO>(name);
-    final stored = reopened.get('ConfigKey')!;
-    expect(stored.showMealKcalTargets, isNull);
+    return reopened.get('ConfigKey')!;
+  }
 
-    final config = ConfigEntity.fromConfigDBO(stored);
-    expect(config.showMealKcalTargets, isTrue);
-    expect(config.targetKcalForMeal(ConfigEntity.mealKeyBreakfast, 2000), 500);
-  });
+  for (final (build, adapter) in [
+    ('from before the field existed', _OtherBuildAdapter()),
+    (
+      'by a build that keeps a map in field 49',
+      _OtherBuildAdapter(field49: {'weight': false}),
+    ),
+  ]) {
+    test('a config stored $build shows the targets', () async {
+      final stored = await storedBy(adapter);
+      expect(stored.showMealKcalTargets, isNull);
+
+      final config = ConfigEntity.fromConfigDBO(stored);
+      expect(config.showMealKcalTargets, isTrue);
+      expect(
+        config.targetKcalForMeal(ConfigEntity.mealKeyBreakfast, 2000),
+        500,
+      );
+    });
+  }
+
+  for (final shown in [true, false]) {
+    test('a stored $shown is still $shown after closing and reopening the '
+        'box', () async {
+      final name = 'meal_targets_rt_${DateTime.now().microsecondsSinceEpoch}';
+      final box = await Hive.openBox<ConfigDBO>(name);
+      await box.put(
+        'ConfigKey',
+        ConfigDBO.empty()..showMealKcalTargets = shown,
+      );
+      await box.close();
+
+      final reopened = await Hive.openBox<ConfigDBO>(name);
+      expect(reopened.get('ConfigKey')!.showMealKcalTargets, shown);
+    });
+  }
 
   test('off survives a restart, hides every target and keeps the '
       'shares', () async {

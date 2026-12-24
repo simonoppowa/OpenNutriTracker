@@ -224,9 +224,9 @@ class ConfigDBO extends HiveObject {
   // to what was eaten. Null means shown, as before the field existed.
   // Device-wide like the other view toggles, so it is absent from the
   // personal-field overlay in `ConfigDataSource._readMerged` and from the
-  // backup's `goal_settings.json`. Field 49 because open changes claim
-  // 43-48.
-  @HiveField(49)
+  // backup's `goal_settings.json`. Field 55 because open changes claim
+  // 43-54.
+  @HiveField(55)
   bool? showMealKcalTargets;
 
   ConfigDBO(

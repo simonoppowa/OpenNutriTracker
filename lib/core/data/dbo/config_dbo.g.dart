@@ -57,7 +57,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         trackedDaysOffsetMinutes: (fields[40] as num?)?.toInt(),
         localeSyncSeeded: fields[41] as bool?,
         hasLeftTip: fields[42] as bool?,
-        showMealKcalTargets: fields[49] as bool?,
+        showMealKcalTargets: fields[55] as bool?,
       )
       ..userCarbGoalPct = (fields[6] as num?)?.toDouble()
       ..userProteinGoalPct = (fields[7] as num?)?.toDouble()
@@ -154,7 +154,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..write(obj.localeSyncSeeded)
       ..writeByte(42)
       ..write(obj.hasLeftTip)
-      ..writeByte(49)
+      ..writeByte(55)
       ..write(obj.showMealKcalTargets);
   }
 
