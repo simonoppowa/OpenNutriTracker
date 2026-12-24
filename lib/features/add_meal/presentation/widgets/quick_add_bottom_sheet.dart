@@ -1,3 +1,4 @@
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
@@ -19,6 +20,7 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dar
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:opennutritracker/features/edit_meal/util/extra_nutrient.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -63,6 +65,13 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   final _fatController = TextEditingController();
   final _proteinController = TextEditingController();
 
+  /// The optional fields under "More nutrients" (#818). Held here and not in
+  /// the section, so closing it keeps what was typed.
+  final _extraControllers = {
+    for (final nutrient in ExtraNutrient.values)
+      nutrient: TextEditingController(),
+  };
+
   bool _saving = false;
 
   @override
@@ -85,6 +94,9 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     _carbsController.dispose();
     _fatController.dispose();
     _proteinController.dispose();
+    for (final controller in _extraControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -98,6 +110,14 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     final value = double.tryParse(raw);
     if (value == null || value < 0) return null;
     return value;
+  }
+
+  /// The total typed for [nutrient], or null when it is not known: left empty
+  /// or not usable as an amount, the same rule as the macros. Never 0 unless
+  /// 0 was typed.
+  double? _extra(ExtraNutrient nutrient) {
+    final value = _parsed(_extraControllers[nutrient]!);
+    return value != null && value.isFinite ? value : null;
   }
 
   bool get _canSubmit {
@@ -201,9 +221,16 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       carbohydrates100: carbs,
       fat100: fat,
       proteins100: protein,
-      sugars100: null,
-      saturatedFat100: null,
-      fiber100: null,
+      sugars100: _extra(ExtraNutrient.sugars),
+      saturatedFat100: _extra(ExtraNutrient.saturatedFat),
+      fiber100: _extra(ExtraNutrient.fiber),
+      sodium100: _extra(ExtraNutrient.sodium),
+      calcium100: _extra(ExtraNutrient.calcium),
+      iron100: _extra(ExtraNutrient.iron),
+      potassium100: _extra(ExtraNutrient.potassium),
+      magnesium100: _extra(ExtraNutrient.magnesium),
+      vitaminD100: _extra(ExtraNutrient.vitaminD),
+      vitaminB12100: _extra(ExtraNutrient.vitaminB12),
     );
     final meal = MealEntity(
       code: IdGenerator.getUniqueID(),
@@ -322,6 +349,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
               isRequired: false,
               numeric: true,
             ),
+            _moreNutrients(context, s),
             const SizedBox(height: 16),
             Semantics(
               identifier: 'quick-add-submit',
@@ -353,6 +381,38 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Closed until asked for, so the sheet stays the short form it was.
+  Widget _moreNutrients(BuildContext context, S s) {
+    return ExpansionTile(
+      shape: const Border(),
+      collapsedShape: const Border(),
+      tilePadding: EdgeInsets.zero,
+      // Room for the first field's floating label, which the section clips.
+      childrenPadding: const EdgeInsets.only(top: 8),
+      title: Semantics(
+        identifier: 'quick-add-more-nutrients',
+        child: AutoSizeText(
+          s.quickAddMoreNutrientsLabel,
+          maxLines: 1,
+          minFontSize: 12,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
+      ),
+      children: [
+        for (final MapEntry(key: nutrient, value: controller)
+            in _extraControllers.entries)
+          _field(
+            controller: controller,
+            identifier: 'quick-add-${nutrient.identifier}',
+            label: '${nutrient.label(s)} (${nutrient.unit})',
+            isRequired: false,
+            numeric: true,
+          ),
+      ],
     );
   }
 

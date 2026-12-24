@@ -1001,6 +1001,7 @@
   "quickAddEnergyLabelKcal": "Energy (kcal)",
   "quickAddEnergyLabelKj": "Energy (kJ)",
   "quickAddFatHint": "Fat (g, optional)",
+  "quickAddMoreNutrientsLabel": "More nutrients",
   "quickAddProteinHint": "Protein (g, optional)",
   "quickAddSubmitLabel": "Add",
   "quickAddTitleHint": "Title",
