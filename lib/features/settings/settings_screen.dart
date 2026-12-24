@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/l10n/shipped_locales.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_banner_version.dart';
@@ -46,6 +47,7 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/diary_day_boundary_dialog.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/energy_equation_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_adjustment_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/macro_split_dialog.dart';
@@ -343,7 +345,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     title: state.usesKilojoules
                         ? S.of(context).settingsKjAdjustmentLabel
                         : S.of(context).settingsKcalAdjustmentLabel,
-                    onTap: () => _showKcalAdjustmentDialog(context),
+                    onTap: () => _showKcalAdjustmentDialog(
+                      context,
+                      state.energyEquation,
+                    ),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-energy-equation',
+                    palette: palette,
+                    icon: Icons.science_rounded,
+                    title: S.of(context).calculationsTDEELabel,
+                    subtitle: state.energyEquation.getName(context),
+                    onTap: () =>
+                        _showEnergyEquationDialog(context, state.energyEquation),
                   ),
                   SettingsTile(
                     identifier: 'settings-macro-split',
@@ -1030,13 +1044,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  void _showKcalAdjustmentDialog(BuildContext context) {
+  void _showEnergyEquationDialog(
+    BuildContext context,
+    EnergyEquationEntity equation,
+  ) {
+    showDialog(
+      context: context,
+      builder: (context) => EnergyEquationDialog(
+        initialEquation: equation,
+        settingsBloc: _settingsBloc,
+        profileBloc: _profileBloc,
+        homeBloc: _homeBloc,
+      ),
+    );
+  }
+
+  void _showKcalAdjustmentDialog(
+    BuildContext context,
+    EnergyEquationEntity equation,
+  ) {
     showDialog(
       context: context,
       builder: (context) => KcalAdjustmentDialog(
         settingsBloc: _settingsBloc,
         profileBloc: _profileBloc,
         homeBloc: _homeBloc,
+        energyEquation: equation,
       ),
     );
   }

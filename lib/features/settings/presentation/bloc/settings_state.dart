@@ -51,6 +51,9 @@ class SettingsLoadedState extends SettingsState {
   /// behaviour.
   final bool defaultToRawFoodUnits;
 
+  /// #1311: the equation the calorie goal is calculated with.
+  final EnergyEquationEntity energyEquation;
+
   const SettingsLoadedState(
     this.versionNumber,
     this.sendAnonymousData,
@@ -77,6 +80,7 @@ class SettingsLoadedState extends SettingsState {
     this.healthImportEnabled = false,
     this.healthWorkoutKcalMultiplier,
     this.defaultToRawFoodUnits = false,
+    this.energyEquation = EnergyEquationEntity.defaultEquation,
   });
 
   @override
@@ -106,5 +110,6 @@ class SettingsLoadedState extends SettingsState {
         healthImportEnabled,
         healthWorkoutKcalMultiplier,
         defaultToRawFoodUnits,
+        energyEquation,
       ];
 }

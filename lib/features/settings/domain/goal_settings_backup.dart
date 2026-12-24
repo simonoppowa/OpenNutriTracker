@@ -1,11 +1,12 @@
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 
 /// The active profile's goal settings as they travel in a JSON backup, as
 /// `goal_settings.json` (#1363).
 ///
 /// Only the goals the config keeps per profile (see `ConfigDataSource`):
-/// the kcal adjustment, the macro split, the per-meal kcal shares and the
+/// the kcal adjustment, the energy equation, the macro split, the per-meal kcal shares and the
 /// daily water goal. Device-wide preferences (theme, language, units,
 /// notifications, consents) and the health-import state are left out; see
 /// `docs/export-format.md` for why. Per-nutrient goals are not here either:
@@ -37,6 +38,12 @@ class GoalSettingsBackup {
   ];
 
   final double? kcalAdjustment;
+
+  /// The equation behind the calculated goal (#1311), or null for the
+  /// default. Added without a [formatVersion] bump: an older reader ignores
+  /// the key and calculates with IOM 2005, the only equation it has. A bump
+  /// would make it skip every goal in the file.
+  final EnergyEquationEntity? energyEquation;
   final double? carbGoalPct;
   final double? proteinGoalPct;
   final double? fatGoalPct;
@@ -45,6 +52,7 @@ class GoalSettingsBackup {
 
   const GoalSettingsBackup({
     this.kcalAdjustment,
+    this.energyEquation,
     this.carbGoalPct,
     this.proteinGoalPct,
     this.fatGoalPct,
@@ -69,6 +77,7 @@ class GoalSettingsBackup {
       kcalAdjustment: _kcalAdjustmentError(config.userKcalAdjustment) == null
           ? config.userKcalAdjustment
           : null,
+      energyEquation: EnergyEquationEntity.fromKey(config.energyEquation),
       carbGoalPct: macrosValid ? macros[0] : null,
       proteinGoalPct: macrosValid ? macros[1] : null,
       fatGoalPct: macrosValid ? macros[2] : null,
@@ -97,6 +106,7 @@ class GoalSettingsBackup {
     if (version > formatVersion) return null;
 
     final kcal = _optionalDouble(json, 'kcalAdjustment');
+    final equation = _optionalEquation(json, 'energyEquation');
     final macros = [
       _optionalDouble(json, 'carbGoalPct'),
       _optionalDouble(json, 'proteinGoalPct'),
@@ -114,6 +124,7 @@ class GoalSettingsBackup {
 
     return GoalSettingsBackup(
       kcalAdjustment: kcal,
+      energyEquation: equation,
       carbGoalPct: macros[0],
       proteinGoalPct: macros[1],
       fatGoalPct: macros[2],
@@ -127,6 +138,7 @@ class GoalSettingsBackup {
   Map<String, dynamic> toJson() => {
     'version': formatVersion,
     'kcalAdjustment': kcalAdjustment,
+    'energyEquation': energyEquation?.key,
     'carbGoalPct': carbGoalPct,
     'proteinGoalPct': proteinGoalPct,
     'fatGoalPct': fatGoalPct,
@@ -141,6 +153,21 @@ class GoalSettingsBackup {
       throw FormatException('$key must be a number, got $value');
     }
     return value.toDouble();
+  }
+
+  static EnergyEquationEntity? _optionalEquation(
+    Map<String, dynamic> json,
+    String key,
+  ) {
+    final value = json[key];
+    if (value == null) return null;
+    final equation = value is String
+        ? EnergyEquationEntity.fromKey(value)
+        : null;
+    if (equation == null) {
+      throw FormatException('$key is not a known equation: $value');
+    }
+    return equation;
   }
 
   static int? _optionalInt(Map<String, dynamic> json, String key) {

@@ -1,0 +1,160 @@
+import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
+import 'package:opennutritracker/core/presentation/sources_screen.dart';
+import 'package:opennutritracker/core/utils/bounds/validator.dart';
+import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
+import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
+import 'package:opennutritracker/generated/l10n.dart';
+
+/// Picks the equation the calorie goal is calculated with (#1311), with the
+/// citation of each.
+///
+/// Saving works like the other goal settings: today's stored goal is worked
+/// out again, past days keep the goal they were logged with.
+class EnergyEquationDialog extends StatefulWidget {
+  final EnergyEquationEntity initialEquation;
+  final SettingsBloc settingsBloc;
+  final ProfileBloc profileBloc;
+  final HomeBloc homeBloc;
+
+  const EnergyEquationDialog({
+    super.key,
+    required this.initialEquation,
+    required this.settingsBloc,
+    required this.profileBloc,
+    required this.homeBloc,
+  });
+
+  @override
+  State<EnergyEquationDialog> createState() => _EnergyEquationDialogState();
+}
+
+class _EnergyEquationDialogState extends State<EnergyEquationDialog> {
+  late EnergyEquationEntity _selected = widget.initialEquation;
+  bool _saving = false;
+
+  /// Both equations are published for adults, so the notice from onboarding
+  /// holds whichever is picked.
+  bool _showAdultNotice = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUser();
+  }
+
+  Future<void> _loadUser() async {
+    final user = await widget.profileBloc.getUser();
+    if (!mounted) return;
+    setState(
+      () => _showAdultNotice = ValueValidator.isUnderAdultAge(user.birthday),
+    );
+  }
+
+  Future<void> _save() async {
+    if (_selected == widget.initialEquation) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await widget.settingsBloc.setEnergyEquation(_selected);
+      widget.settingsBloc.add(LoadSettingsEvent());
+      widget.homeBloc.add(const LoadItemsEvent());
+      await widget.settingsBloc.updateTrackedDay(
+        await widget.settingsBloc.getCurrentLogicalDay(),
+      );
+      reloadDiaryAndTrends();
+      if (mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    return AlertDialog(
+      title: Text(s.calculationsTDEELabel),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(s.energyEquationDialogIntro, style: textTheme.bodyMedium),
+            const SizedBox(height: 8),
+            for (final equation in EnergyEquationEntity.values)
+              Semantics(
+                identifier: 'energy-equation-${equation.identifier}',
+                // Per-tile groupValue/onChanged, not a RadioGroup, for the
+                // reason given in [CaloriesProfileInfoDialog].
+                // ignore: deprecated_member_use
+                child: RadioListTile<EnergyEquationEntity>(
+                  value: equation,
+                  // ignore: deprecated_member_use
+                  groupValue: _selected,
+                  // ignore: deprecated_member_use
+                  onChanged: (value) {
+                    if (value != null) setState(() => _selected = value);
+                  },
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(equation.getName(context)),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(equation.getDescription(context)),
+                      for (final citation in equation.citations)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            citation,
+                            style: textTheme.bodySmall?.copyWith(
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            if (_showAdultNotice) ...[
+              const SizedBox(height: 8),
+              Text(
+                s.onboardingAdultEquationNotice,
+                style: textTheme.bodySmall,
+              ),
+            ],
+            Semantics(
+              identifier: 'energy-equation-sources',
+              child: TextButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SourcesScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.menu_book_rounded, size: 18),
+                label: Text(s.settingsSourcesLabel),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(s.dialogCancelLabel),
+        ),
+        Semantics(
+          identifier: 'energy-equation-save',
+          child: TextButton(
+            onPressed: _saving ? null : _save,
+            child: Text(s.dialogOKLabel),
+          ),
+        ),
+      ],
+    );
+  }
+}

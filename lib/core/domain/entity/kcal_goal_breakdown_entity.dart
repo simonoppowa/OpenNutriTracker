@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_pal_entity.dart';
@@ -34,6 +35,10 @@ class KcalGoalBreakdownEntity extends Equatable {
   // formula does not participate in the user's TDEE (e.g. [paMaleFormula]
   // is null for a binary female profile). For the non-binary averaged
   // profile both sides are set and [tdeeKcal] is their midpoint.
+  //
+  // [palValue] is the one [energyEquation] uses. The PA coefficients belong
+  // to the IOM equation, so both are null with Mifflin-St Jeor.
+  final EnergyEquationEntity energyEquation;
   final double palValue;
   final double? paMaleFormula;
   final double? paFemaleFormula;
@@ -81,6 +86,7 @@ class KcalGoalBreakdownEntity extends Equatable {
     required this.weeklyWeightGoalKg,
     required this.targetWeightKg,
     required this.taperEnabled,
+    required this.energyEquation,
     required this.palValue,
     required this.paMaleFormula,
     required this.paFemaleFormula,
@@ -111,15 +117,19 @@ class KcalGoalBreakdownEntity extends Equatable {
   factory KcalGoalBreakdownEntity.compute({
     required UserEntity user,
     double? userKcalAdjustment,
+    EnergyEquationEntity energyEquation = EnergyEquationEntity.defaultEquation,
     required double totalKcalActivities,
     double? userCarbsGoalPct,
     double? userFatsGoalPct,
     double? userProteinsGoalPct,
   }) {
-    final palValue = PalCalc.getPALValueFromActivityCategory(user);
+    final usesIom = energyEquation == EnergyEquationEntity.iom2005;
+    final palValue = usesIom
+        ? PalCalc.getPALValueFromActivityCategory(user)
+        : PalCalc.getRestingEnergyMultiplier(user.pal);
 
     // Resolve which reference formula sides participate, mirroring
-    // TDEECalc.getTDEEKcalIOM2005 exactly.
+    // TDEECalc exactly.
     bool usesMaleSide;
     bool usesFemaleSide;
     switch (user.gender) {
@@ -148,19 +158,23 @@ class KcalGoalBreakdownEntity extends Equatable {
         }
     }
 
-    final paMale = usesMaleSide
+    final paMale = usesIom && usesMaleSide
         ? PalCalc.getPAValueForFormula(palValue: palValue, isMaleFormula: true)
         : null;
-    final paFemale = usesFemaleSide
+    final paFemale = usesIom && usesFemaleSide
         ? PalCalc.getPAValueForFormula(palValue: palValue, isMaleFormula: false)
         : null;
     final tdeeMale = usesMaleSide
-        ? TDEECalc.iom2005MaleReferenceKcal(user, palValue)
+        ? (usesIom
+              ? TDEECalc.iom2005MaleReferenceKcal(user, palValue)
+              : TDEECalc.mifflinMaleReferenceKcal(user))
         : null;
     final tdeeFemale = usesFemaleSide
-        ? TDEECalc.iom2005FemaleReferenceKcal(user, palValue)
+        ? (usesIom
+              ? TDEECalc.iom2005FemaleReferenceKcal(user, palValue)
+              : TDEECalc.mifflinFemaleReferenceKcal(user))
         : null;
-    final tdee = TDEECalc.getTDEEKcalIOM2005(user);
+    final tdee = TDEECalc.getTDEEKcal(user, equation: energyEquation);
 
     final baseAdjustment = CalorieGoalCalc.getKcalGoalAdjustment(
       user.goal,
@@ -179,6 +193,7 @@ class KcalGoalBreakdownEntity extends Equatable {
       totalKcalActivities,
       kcalUserAdjustment: userKcalAdjustment,
       caloriesTaperEnabled: user.caloriesTaperEnabled,
+      energyEquation: energyEquation,
     );
 
     final carbsGrams = MacroCalc.getTotalCarbsGoal(
@@ -205,6 +220,7 @@ class KcalGoalBreakdownEntity extends Equatable {
       weeklyWeightGoalKg: user.weeklyWeightGoalKg,
       targetWeightKg: user.targetWeightKg,
       taperEnabled: user.caloriesTaperEnabled,
+      energyEquation: energyEquation,
       palValue: palValue,
       paMaleFormula: paMale,
       paFemaleFormula: paFemale,
@@ -238,6 +254,7 @@ class KcalGoalBreakdownEntity extends Equatable {
     weeklyWeightGoalKg,
     targetWeightKg,
     taperEnabled,
+    energyEquation,
     palValue,
     paMaleFormula,
     paFemaleFormula,

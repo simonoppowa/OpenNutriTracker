@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/calories_profile_info_dialog.dart';
@@ -23,11 +24,15 @@ class KcalAdjustmentDialog extends StatefulWidget {
   final ProfileBloc profileBloc;
   final HomeBloc homeBloc;
 
+  /// The equation the goal is calculated with, shown for reference.
+  final EnergyEquationEntity energyEquation;
+
   const KcalAdjustmentDialog({
     super.key,
     required this.settingsBloc,
     required this.profileBloc,
     required this.homeBloc,
+    this.energyEquation = EnergyEquationEntity.defaultEquation,
   });
 
   @override
@@ -193,10 +198,9 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // The TDEE equation is fixed (IOM 2005 is what every
-                  // build currently ships) but kept visible here as a
-                  // read-only reference so the source of the kcal target
-                  // doesn't feel hidden.
+                  // The TDEE equation has its own Settings entry (#1311)
+                  // but is kept visible here as a read-only reference so
+                  // the source of the kcal target doesn't feel hidden.
                   DropdownButtonFormField(
                     isExpanded: true,
                     itemHeight: null,
@@ -208,7 +212,7 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
                     items: [
                       DropdownMenuItem(
                         child: Text(
-                          '${s.calculationsTDEEIOM2006Label} ${s.calculationsRecommendedLabel}',
+                          widget.energyEquation.getName(context),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),

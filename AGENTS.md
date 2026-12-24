@@ -329,7 +329,7 @@ The app makes no requests to USDA. `SearchProductsUseCase.searchFDCFoodByString`
 
 Calculation utilities live in `lib/core/utils/calc/`:
 
-- **TDEE** — `TDEECalc.getTDEEKcalIOM2005()` (IOM 2005 gender-specific equation). A WHO 2001 formula exists but is unused.
+- **TDEE** — `TDEECalc.getTDEEKcal()`: IOM 2005 gender-specific equation by default, or Mifflin-St Jeor 1990 × an EFSA activity level when chosen in Settings (`ConfigDBO.energyEquation`; see [`docs/tdee-mifflin-st-jeor-verification.md`](docs/tdee-mifflin-st-jeor-verification.md)). A WHO 2001 formula exists but is unused.
 - **Calorie goal** — TDEE + weight-goal adjustment (±500 kcal) + optional user kcal offset + today's burned activity kcal.
 - **Macro defaults** — 60% carbs / 25% fat / 15% protein of total kcal goal. Per-macro overrides stored in `ConfigEntity`.
 - **MET** — `MetCalc` converts MET × weight × hours to burned kcal for activities.

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_goal_breakdown_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_breakdown_usecase.dart';
@@ -7,6 +8,7 @@ import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
+import 'package:opennutritracker/core/utils/calc/tdee_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
@@ -188,7 +190,8 @@ class _InputsCard extends StatelessWidget {
   }
 }
 
-/// Step 1 — the IOM 2005 TDEE with the user's numbers substituted in.
+/// Step 1 — the TDEE by the chosen equation (IOM 2005 unless the user picked
+/// Mifflin-St Jeor, #1311) with the user's numbers substituted in.
 class _TdeeCard extends StatelessWidget {
   final KcalGoalBreakdownEntity breakdown;
 
@@ -197,11 +200,14 @@ class _TdeeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = S.of(context);
+    final usesIom = breakdown.energyEquation == EnergyEquationEntity.iom2005;
     return _SectionCard(
       title: l10n.kcalGoalInfoTdeeSection,
       children: [
         Text(
-          l10n.kcalGoalInfoTdeeExplanation,
+          usesIom
+              ? l10n.kcalGoalInfoTdeeExplanation
+              : l10n.kcalGoalInfoTdeeExplanationMifflin,
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: Dimens.spacing12),
@@ -228,7 +234,9 @@ class _TdeeCard extends StatelessWidget {
           if (breakdown.usesAveragedReference)
             _FormulaSideLabel(text: l10n.kcalGoalInfoMaleReferenceLabel),
           _FormulaText(
-            formula: _maleFormulaText(breakdown),
+            formula: usesIom
+                ? _maleFormulaText(breakdown)
+                : _mifflinText(breakdown, TDEECalc.mifflinMaleConstant),
             resultKcal: breakdown.tdeeMaleReferenceKcal!,
           ),
         ],
@@ -237,7 +245,9 @@ class _TdeeCard extends StatelessWidget {
           if (breakdown.usesAveragedReference)
             _FormulaSideLabel(text: l10n.kcalGoalInfoFemaleReferenceLabel),
           _FormulaText(
-            formula: _femaleFormulaText(breakdown),
+            formula: usesIom
+                ? _femaleFormulaText(breakdown)
+                : _mifflinText(breakdown, TDEECalc.mifflinFemaleConstant),
             resultKcal: breakdown.tdeeFemaleReferenceKcal!,
           ),
         ],
@@ -272,6 +282,14 @@ class _TdeeCard extends StatelessWidget {
       '+ ${b.paFemaleFormula!.toStringAsFixed(2)} × '
       '(10.9 × ${b.weightKG.toStringAsFixed(1)} '
       '+ 660.7 × ${(b.heightCM / 100).toStringAsFixed(2)})';
+
+  // Resting energy in the brackets, then the activity level.
+  String _mifflinText(KcalGoalBreakdownEntity b, int constant) =>
+      '(10 × ${b.weightKG.toStringAsFixed(1)} '
+      '+ 6.25 × ${b.heightCM.toStringAsFixed(1)} '
+      '− 5 × ${b.age} '
+      '${constant < 0 ? '−' : '+'} ${constant.abs()}) '
+      '× ${b.palValue.toStringAsFixed(2)}';
 }
 
 /// Step 2 — deficit / surplus for the weight goal, including the taper.
@@ -555,7 +573,7 @@ class _FormulaSideLabel extends StatelessWidget {
 }
 
 /// The substituted equation, rendered monospace. Formula constants are
-/// defined in kcal by the IOM source, so the equation line always reads
+/// defined in kcal by their sources, so the equation line always reads
 /// kcal even when the display unit is kJ — the converted result appears in
 /// the summary rows instead.
 class _FormulaText extends StatelessWidget {
