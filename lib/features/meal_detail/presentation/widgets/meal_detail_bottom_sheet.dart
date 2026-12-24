@@ -236,9 +236,8 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                               // The 4 pt padding keeps it as tall as the
                               // quantity field at the default size.
                               isDense: false,
-                              // The bloc catches up a frame after a new food
-                              // or its full record, so its unit can be one
-                              // this food does not list.
+                              // The bloc follows a frame after the food, so
+                              // its unit can be one this food does not list.
                               initialValue:
                                   offersUnit(
                                     widget.product,

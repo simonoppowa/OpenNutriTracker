@@ -156,14 +156,11 @@ LogTrayItem? defaultLogTrayItem(
 
   final String unit;
   final double quantity;
-  final preferPackage = !defaultToRawFoodUnits && opensOnPackage(meal);
-  if (meal.scalableServingQuantity != null &&
-      !defaultToRawFoodUnits &&
-      !preferPackage) {
-    unit = UnitDropdownItem.serving.toString();
-    quantity = 1;
-  } else if (preferPackage) {
+  if (opensOnPackage(meal) && !defaultToRawFoodUnits) {
     unit = packageUnitFor(meal);
+    quantity = 1;
+  } else if (meal.scalableServingQuantity != null && !defaultToRawFoodUnits) {
+    unit = UnitDropdownItem.serving.toString();
     quantity = 1;
   } else {
     if (meal.isLiquid) {

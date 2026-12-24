@@ -226,12 +226,11 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     // becomes the very first render's default. `hasScalableServing`
     // stays the classifier — a record with no parseable serving still
     // falls through to weight/volume the same way it always did.
-    // A small package comes next (#1755), under the same preference.
-    final preferPackage = !_defaultToRawFoodUnits && opensOnPackage(meal);
     final preferServing =
-        meal.scalableServingQuantity != null &&
-        !_defaultToRawFoodUnits &&
-        !preferPackage;
+        meal.scalableServingQuantity != null && !_defaultToRawFoodUnits;
+    // A small package stands in for a serving size that is missing or zero
+    // (#1755), under the same preference.
+    final preferPackage = !_defaultToRawFoodUnits && opensOnPackage(meal);
 
     _applyingInitialSelection = true;
     try {
@@ -239,10 +238,10 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
         // `scalableServingQuantity`, not `hasServingValues` (#629): the latter
         // is true for a record whose serving is unparseable text, and nothing
         // can scale those — they defaulted to "1 serving" and logged 1 g.
-        if (preferServing) {
-          _initialUnit = UnitDropdownItem.serving.toString();
-        } else if (preferPackage) {
+        if (preferPackage) {
           _initialUnit = packageUnitFor(meal);
+        } else if (preferServing) {
+          _initialUnit = UnitDropdownItem.serving.toString();
         } else if (meal.isLiquid) {
           _initialUnit = _usesImperialUnits
               ? UnitDropdownItem.flOz.toString()

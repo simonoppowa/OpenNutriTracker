@@ -299,6 +299,12 @@ void main() {
       expect(chip('one-package'), findsOneWidget);
     });
 
+    testWidgets('stands in for a serving size of zero', (tester) async {
+      await pumpMealDetail(tester, _packaged(serving: 0));
+      expect(bloc!.state.selectedUnit, 'g#package');
+      expect(bloc!.state.totalQuantityConverted, '42.0');
+    });
+
     testWidgets('one that equals the serving is not offered twice', (
       tester,
     ) async {
