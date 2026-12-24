@@ -43,6 +43,10 @@ class OtherProfileDiariesUsecase {
   /// profile. A profile without an entry of the meal has no more than its
   /// intake and favourites boxes opened.
   ///
+  /// Each profile's rows, the active one's included, are brought in line
+  /// with its entries before they are changed, so running a delete or merge
+  /// again after it failed part-way leaves the totals right.
+  ///
   /// Runs under the tracked-day lock, which excludes a profile switch, so
   /// the active profile stays the same throughout.
   Future<void> forEachLoggingCustomMeal(
@@ -61,6 +65,10 @@ class OtherProfileDiariesUsecase {
           if (profile.id != _db.activeProfileId)
             await _open(profile.boxSuffix, mealKey, opened),
       ];
+      // An earlier try may have changed an entry and failed before its day's
+      // total followed. The entry no longer names the meal, so only summing
+      // the day again corrects it.
+      await ensureTrackedDaysMatchEntries(_db, ConfigDataSource(_db));
       await onActive();
       for (final diary in diaries.nonNulls) {
         await ensureTrackedDaysMatchEntries(diary, ConfigDataSource(diary));

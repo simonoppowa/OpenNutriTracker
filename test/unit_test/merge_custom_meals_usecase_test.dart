@@ -5,6 +5,8 @@ import 'package:opennutritracker/core/data/data_source/favourite_meal_data_sourc
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
@@ -75,6 +77,8 @@ void main() {
     late Box<TrackedDayDBO> trackedDayBox;
     late Box<FavouriteMealDBO> favouriteBox;
     late Box<ProfileDBO> profileBox;
+    late Box<UserActivityDBO> userActivityBox;
+    late Box<ConfigDBO> configBox;
     late MergeCustomMealsUseCase usecase;
 
     setUpAll(() {
@@ -96,9 +100,17 @@ void main() {
       favouriteBox =
           await Hive.openBox<FavouriteMealDBO>('merge_favourites_$stamp');
       profileBox = await Hive.openBox<ProfileDBO>('merge_profiles_$stamp');
+      userActivityBox = await Hive.openBox<UserActivityDBO>(
+        'merge_activity_$stamp',
+      );
+      configBox = await Hive.openBox<ConfigDBO>('merge_config_$stamp');
       final favouriteProvider = FakeHiveDBProvider(
         favouriteMealBox: favouriteBox,
         profileBox: profileBox,
+        intakeBox: intakeBox,
+        trackedDayBox: trackedDayBox,
+        userActivityBox: userActivityBox,
+        configBox: configBox,
       );
       usecase = MergeCustomMealsUseCase(
         customDs,
@@ -119,6 +131,8 @@ void main() {
       await trackedDayBox.deleteFromDisk();
       await favouriteBox.deleteFromDisk();
       await profileBox.deleteFromDisk();
+      await userActivityBox.deleteFromDisk();
+      await configBox.deleteFromDisk();
     });
 
     // #1307: a merge leaves no favourite on a meal it removed.

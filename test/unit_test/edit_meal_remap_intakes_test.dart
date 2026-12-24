@@ -6,6 +6,8 @@ import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.d
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
@@ -86,6 +88,10 @@ void main() {
       customMealBox: customMealBox,
       intakeBox: intakeBox,
       trackedDayBox: trackedDayBox,
+      userActivityBox: await Hive.openBox<UserActivityDBO>(
+        'remap_activity_$stamp',
+      ),
+      configBox: await Hive.openBox<ConfigDBO>('remap_config_$stamp'),
     );
     favourites = _RecordingFavouriteMealRepository();
     bloc = EditMealBloc(
@@ -427,6 +433,8 @@ class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
     super.customMealBox,
     super.intakeBox,
     super.trackedDayBox,
+    super.userActivityBox,
+    super.configBox,
   }) : _profiles = profiles,
        scopedIntakeBoxes = Map.of(scopedIntakeBoxes),
        super(activeProfileId: 'me');

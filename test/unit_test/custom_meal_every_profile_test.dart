@@ -45,6 +45,7 @@ void main() {
   late Map<String, Box<dynamic>> guestBoxes;
   late _ProfilesHiveDBProvider db;
   late _NoFavourites favourites;
+  late _FlakyTrackedDays activeTrackedDays;
 
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -110,10 +111,16 @@ void main() {
       customMealBox: customMealBox,
       intakeBox: intakeBox,
       trackedDayBox: trackedDayBox,
+      userActivityBox: await Hive.openBox<UserActivityDBO>(
+        'every_activity_$stamp',
+      ),
       configBox: configBox,
       appConfigBox: appConfigBox,
     );
     favourites = _NoFavourites();
+    activeTrackedDays = _FlakyTrackedDays(
+      TrackedDayRepository(TrackedDayDataSource(db)),
+    );
   });
 
   tearDown(() async {
@@ -189,13 +196,10 @@ void main() {
     }
   }
 
-  AddTrackedDayUsecase activeTrackedDays() =>
-      AddTrackedDayUsecase(TrackedDayRepository(TrackedDayDataSource(db)));
-
   MergeCustomMealsUseCase mergeUsecase() => MergeCustomMealsUseCase(
     CustomMealDataSource(db),
     IntakeRepository(IntakeDataSource(db)),
-    activeTrackedDays(),
+    activeTrackedDays,
     favourites,
     OtherProfileDiariesUsecase(db),
   );
@@ -209,7 +213,7 @@ void main() {
         RecipeRepository(RecipeDataSource(db)),
       ),
       DeleteIntakeUsecase(intakeRepository),
-      activeTrackedDays(),
+      activeTrackedDays,
       mergeUsecase(),
       favourites,
       OtherProfileDiariesUsecase(db),
@@ -357,10 +361,41 @@ void main() {
     expect(db.closedScopedBoxes.toSet(), db.openedScopedBoxes.toSet());
   });
 
-  for (final (name, event) in [
-    ('delete', DeleteCustomMealEvent('oats')),
-    ('merge', MergeCustomMealsEvent(loserKey: 'oats', winnerKey: 'rice')),
+  for (final (name, event, kcalAfter) in [
+    ('delete', DeleteCustomMealEvent('oats'), 130),
+    ('merge', MergeCustomMealsEvent(loserKey: 'oats', winnerKey: 'rice'), 390),
   ]) {
+    test("a $name retried after it failed between an entry and its day's "
+        'total leaves every total right', () async {
+      await logOatsAndRiceInEveryProfile();
+      final bloc = customMealsBloc();
+
+      activeTrackedDays.failNext = true;
+      expect(await run(bloc, event), isA<CustomMealsFailedState>());
+      // The entry changed and its day did not follow; the meal is still
+      // there to try again with.
+      expect(customMealBox.values.map((meal) => meal.code), ['oats', 'rice']);
+      expect(trackedDayBox.values.single.caloriesTracked, 330);
+
+      expect(await run(bloc, event), isA<CustomMealsLoadedState>());
+
+      expect(customMealBox.values.map((meal) => meal.code), ['rice']);
+      for (final (intakes, trackedDays) in [
+        (intakeBox, trackedDayBox),
+        (intakesOf(partnerBoxes), trackedDaysOf(partnerBoxes)),
+        (intakesOf(guestBoxes), trackedDaysOf(guestBoxes)),
+      ]) {
+        expect(intakes.values.map((intake) => intake.meal.code).toSet(), {
+          'rice',
+        });
+        final tracked = trackedDays.values.single;
+        expect(tracked.caloriesTracked, closeTo(kcalAfter, 1e-6));
+        expect(tracked.carbsTracked, closeTo(kcalAfter / 10, 1e-6));
+        expect(tracked.fatTracked, closeTo(kcalAfter / 50, 1e-6));
+        expect(tracked.proteinTracked, closeTo(kcalAfter / 20, 1e-6));
+      }
+    });
+
     // The guest comes last, so without opening every box up front the other
     // two diaries would be changed by the time its box fails.
     for (final baseName in [
@@ -404,6 +439,7 @@ class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
     super.customMealBox,
     super.intakeBox,
     super.trackedDayBox,
+    super.userActivityBox,
     super.configBox,
     super.appConfigBox,
   }) : _profiles = profiles,
@@ -426,6 +462,32 @@ class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
   @override
   Future<void> closeScopedBox<E>(String baseName, String boxSuffix) async {
     closedScopedBoxes.add((baseName, boxSuffix));
+  }
+}
+
+/// The active profile's day totals; one write can be made to fail, as when
+/// the app is killed after an entry was written and before its day was.
+class _FlakyTrackedDays extends AddTrackedDayUsecase {
+  _FlakyTrackedDays(super.trackedDayRepository);
+
+  bool failNext = false;
+
+  void _failIfAsked() {
+    if (!failNext) return;
+    failNext = false;
+    throw StateError('cannot write the tracked day');
+  }
+
+  @override
+  Future<void> addDayCaloriesTracked(DateTime day, double caloriesTracked) {
+    _failIfAsked();
+    return super.addDayCaloriesTracked(day, caloriesTracked);
+  }
+
+  @override
+  Future<void> removeDayCaloriesTracked(DateTime day, double caloriesTracked) {
+    _failIfAsked();
+    return super.removeDayCaloriesTracked(day, caloriesTracked);
   }
 }
 
