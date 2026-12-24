@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/presentation/widgets/placeholder_card.dart
 import 'package:opennutritracker/core/presentation/widgets/share_qr_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -107,6 +108,13 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
     _homeBloc = locator<HomeBloc>();
     super.initState();
   }
+
+  /// What a food added from this section is logged with. Home passes the
+  /// moment it was last built as [IntakeVerticalList.day], which can be long
+  /// ago by the time a food is added, and the row shows the time (#1218). The
+  /// Diary passes a day without a time, which stays one.
+  DateTime get _logDateTime =>
+      DayBoundaryCalc.isDayLabel(widget.day) ? widget.day : DateTime.now();
 
   double get totalKcal {
     return widget.intakeList
@@ -265,7 +273,7 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                               arguments: ImportMealScannerArguments(
                                 widget.addMealType.getIntakeType(),
                                 widget.addMealType,
-                                widget.day,
+                                _logDateTime,
                               ),
                             );
                           }
@@ -279,7 +287,7 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                               context,
                               widget.addMealType.getIntakeType(),
                               widget.addMealType,
-                              widget.day,
+                              _logDateTime,
                             ).importPayload(payload);
                             if (imported && context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
@@ -467,7 +475,7 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
 
   void _onPlaceholderCardTapped(BuildContext context) {
     Navigator.pushNamed(context, NavigationOptions.addMealRoute,
-        arguments: AddMealScreenArguments(widget.addMealType, widget.day));
+        arguments: AddMealScreenArguments(widget.addMealType, _logDateTime));
   }
 
   Future<void> _onItemDropped(IntakeEntity entity) async {

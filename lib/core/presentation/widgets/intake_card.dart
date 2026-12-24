@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
@@ -60,6 +61,7 @@ class IntakeCard extends StatelessWidget {
             locale: Localizations.localeOf(context).toString(),
             decimalDigits: 1,
           ).format(macro.$1);
+    final time = _timeLabel(context);
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: Dimens.spacing16,
@@ -136,6 +138,24 @@ class IntakeCard extends StatelessWidget {
                                 color: palette.textMuted,
                               ),
                       ),
+                      if (time != null)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: _timeMaxWidth(context),
+                          ),
+                          // Shrinks to fit: cut off, a time would read as a
+                          // different one.
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              time,
+                              maxLines: 1,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: palette.textMuted,
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -167,6 +187,26 @@ class IntakeCard extends StatelessWidget {
       ),
     );
   }
+
+  /// The time the entry was logged at (#1218), on the device's 12- or
+  /// 24-hour clock. Null for one that only names a day, such as a food added
+  /// from the Diary or imported without a time: its midnight is not a time.
+  String? _timeLabel(BuildContext context) {
+    final moment = intake.dateTime;
+    if (DayBoundaryCalc.isDayLabel(moment)) return null;
+    // Only an import that names a zone is stored as UTC with a time.
+    return TimeOfDay.fromDateTime(moment.toLocal()).format(context);
+  }
+
+  /// About the width of a short energy such as "90 kcal" at the current text
+  /// size, so that at a large one the time takes no room from the name and
+  /// amount, which have little left on a small phone. Never less than a
+  /// 12-hour time needs at the normal text size.
+  double _timeMaxWidth(BuildContext context) =>
+      (MediaQuery.textScalerOf(context).scale(10) * 4.3).clamp(
+        56,
+        double.infinity,
+      );
 
   void onLongPressedItem(BuildContext context) {
     onItemLongPressed?.call(context, intake);
