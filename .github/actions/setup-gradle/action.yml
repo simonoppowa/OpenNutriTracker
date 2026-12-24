@@ -18,6 +18,11 @@ runs:
     # for the unpacked dir and its `.ok` marker, so the ~220 MB zip is dead
     # weight. Transforms stay in: they hold the dexed and jetified libraries,
     # and rebuilding those on every PR costs minutes.
+    #
+    # The key covers everything that decides what Gradle downloads: the build
+    # files, the plugins in pubspec.lock and the Flutter version. An entry
+    # can't be changed once saved and pull requests save none, so a change the
+    # key misses would be downloaded again by every pull request.
     - name: Cache Gradle
       id: cache
       uses: ./.github/actions/pr-read-only-cache
@@ -26,7 +31,7 @@ runs:
           ~/.gradle/caches
           ~/.gradle/wrapper
           !~/.gradle/wrapper/dists/**/*.zip
-        key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle-wrapper.properties') }}
+        key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle-wrapper.properties', 'pubspec.lock', '.fvmrc') }}
         restore-keys: |
           ${{ runner.os }}-gradle-
 
