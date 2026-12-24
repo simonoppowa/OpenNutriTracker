@@ -108,6 +108,7 @@ Array of intake records:
     "amount": 120.0,                 // numeric amount in `unit`
     "type": "breakfast",             // breakfast | lunch | dinner | snack
     "dateTime": "2026-05-13T08:15:00.000",
+    "loggedUtcOffsetMinutes": 120,   // see "Entry times" below
     "meal": {
       "code": "1234567890123",       // barcode or null
       "name": "Whole Milk",
@@ -188,6 +189,7 @@ Array of logged physical-activity records:
     "duration": 45.0,                // minutes
     "burnedKcal": 320.0,
     "date": "2026-05-13T18:00:00.000",
+    "loggedUtcOffsetMinutes": 120,   // see "Entry times" below
     "physicalActivityDBO": {
       "code": "01010",               // 2024 Adult Compendium code
       "specificActivity": "Running, 8 km/h",
@@ -209,10 +211,17 @@ activities, and all three round-trip on import/export.
 
 <a id="entry-times"></a>**Entry times.** An intake's `dateTime` and an activity's
 `date` are written as the clock showed where the entry was logged, without an
-offset, and an import reads them in the device's time zone at the time of the
-import. An offset in the file (`2026-05-13T08:15:00.000-03:00`) wins over the
-device's zone. Midnight with a `Z` is an entry with a day but no time. The CSV
-columns `date_time` and `date` follow the same rule.
+offset. `loggedUtcOffsetMinutes` beside it is that place's UTC offset in minutes
+(`-180` for UTC−3), so an import restores both the clock and the exact moment. It
+is `null` for an entry with a day but no time, whose time is midnight with a `Z`.
+An import reads a time without a usable offset, like every one written by a build
+up to 2.7.0, in the device's time zone at the time of the import. An offset in
+the time itself (`2026-05-13T08:15:00.000-03:00`) wins over both. The CSV columns
+`date_time` and `date`, with `logged_utc_offset_minutes`, follow the same rule.
+
+Builds up to 2.7.0 ignore the offset and read the clock in the device's zone, as
+they always did. Tooling that writes files for them should keep the offset out of
+the time itself: they read such a time as UTC and list the entry by UTC's date.
 
 ### `user_tracked_day.json`
 
@@ -419,6 +428,7 @@ Header lookup is case-insensitive.
 | `vitamin_b12_per_100g`          | number | no       | µg.                                            |
 | `niacin_per_100g`               | number | no       | mg (B3).                                       |
 | `meal_data_version`             | number | no       | See [Micronutrient units](#micronutrient-units-on-open-food-facts-rows). |
+| `logged_utc_offset_minutes`     | number | no       | UTC offset of `date_time`, see [Entry times](#entry-times). |
 
 ### `user_activity.csv`
 
@@ -437,6 +447,7 @@ Header lookup is case-insensitive.
 | `user_kcal`            | number | no       | Set when the kcal figure is the user's own or a device's rather than the MET formula's. |
 | `external_id`          | string | no       | Health Connect / Apple Health record id for an imported workout; empty for a manually logged one. |
 | `source_reported_kcal` | number | no       | What the device reported for an imported workout, before the calorie-credit multiplier. |
+| `logged_utc_offset_minutes` | number | no  | UTC offset of `date`, see [Entry times](#entry-times).                 |
 
 ### `user_tracked_day.csv`
 

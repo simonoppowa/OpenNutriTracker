@@ -23,15 +23,15 @@ class IntakeDBO extends HiveObject {
   MealDBO meal;
 
   @HiveField(5)
-  @JsonKey(fromJson: LoggedTime.momentOfText)
+  @JsonKey(readValue: _loggedAtText, fromJson: LoggedTime.momentOfText)
   DateTime dateTime;
 
   /// The UTC offset, in minutes, of the zone [dateTime] was logged in
   /// (#1309); see [LoggedTime]. Null for entries stored before it was
   /// recorded, and for a UTC day label.
   ///
-  /// Not exported: [toJson] writes [dateTime] as that zone's clock
-  /// instead, and a restore records the zone it reads that clock in.
+  /// [toJson] writes it beside [dateTime], which it writes as that zone's
+  /// clock; a file without it is read in the zone it is restored in.
   @HiveField(6)
   @JsonKey(
     readValue: _loggedAtText,
@@ -72,11 +72,18 @@ class IntakeDBO extends HiveObject {
   }
 
   static Object? _loggedAtText(Map<dynamic, dynamic> json, String _) =>
-      json['dateTime'];
+      LoggedTime.withOffset(
+        json['dateTime'] as String,
+        json['loggedUtcOffsetMinutes'],
+      );
 
   factory IntakeDBO.fromJson(Map<String, dynamic> json) =>
       _$IntakeDBOFromJson(json);
 
-  Map<String, dynamic> toJson() =>
-      _$IntakeDBOToJson(this)..['dateTime'] = loggedDateTime.toIso8601String();
+  Map<String, dynamic> toJson() => _$IntakeDBOToJson(this)
+    ..['dateTime'] = LoggedTime.exportText(dateTime, loggedUtcOffsetMinutes)
+    ..['loggedUtcOffsetMinutes'] = LoggedTime.exportOffset(
+      dateTime,
+      loggedUtcOffsetMinutes,
+    );
 }

@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/meal_nutriments_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/physical_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
@@ -26,6 +27,7 @@ import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.da
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
+import 'package:opennutritracker/core/utils/off_micronutrient_repair.dart';
 import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
 import 'package:opennutritracker/core/utils/tracked_day_total_repair.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -102,6 +104,32 @@ final _toast = MealEntity(
     fiber100: null,
   ),
   source: MealSourceEntity.custom,
+);
+
+/// As a build up to 2.3.0 stored it: micronutrients in grams, no version.
+final _offMeal = MealDBO(
+  code: '3017620422003',
+  name: 'Spread',
+  brands: null,
+  thumbnailImageUrl: null,
+  mainImageUrl: null,
+  url: null,
+  mealQuantity: '100',
+  mealUnit: 'g',
+  servingQuantity: null,
+  servingUnit: 'g',
+  servingSize: null,
+  nutriments: MealNutrimentsDBO(
+    energyKcal100: 200,
+    carbohydrates100: 40,
+    fat100: 2,
+    proteins100: 6,
+    sugars100: null,
+    saturatedFat100: null,
+    fiber100: null,
+    sodium100: 0.12,
+  ),
+  source: MealSourceDBO.off,
 );
 
 final _running = PhysicalActivityDBO(
@@ -614,6 +642,46 @@ void main() {
       expect(trackedDayBox.get('2026-04-08')!.caloriesTracked, 200);
     });
 
+    test('a blank-id entry gets the same id from a backup with an offset and '
+        'from one without', () async {
+      // The id names the clock the entry was logged on. Taken from the
+      // instant, a second backup of the same entry would add it again.
+      final at = _loggedAt(_brazil, 2026, 4, 8, 22, 30);
+      final clock = DateTime(2026, 4, 8, 22, 30);
+      await intakes.upsertAllIntakes([_intake('', 100, at)]);
+      await intakes.upsertAllIntakes([
+        _intake('', 100, clock, loggedOffset: clock.timeZoneOffset.inMinutes),
+      ]);
+      expect(intakeBox.length, 1);
+      await activities.upsertAllUserActivities([_activity('', 100, at)]);
+      await activities.upsertAllUserActivities([
+        _activity('', 100, clock, loggedOffset: clock.timeZoneOffset.inMinutes),
+      ]);
+      expect(activityBox.length, 1);
+    });
+
+    test('the Open Food Facts repair keeps the recorded offset', () {
+      final old = _intake('off', 100, _loggedAt(_brazil, 2026, 4, 8, 22, 30))
+        ..meal = _offMeal;
+      final repaired = OffMicronutrientRepair.repairIntake(old);
+      expect(repaired, isNot(same(old)));
+      expect(repaired.meal.dataVersion, 1);
+      expect(repaired.loggedUtcOffsetMinutes, _brazil);
+      expect(repaired.dateTime, old.dateTime);
+    });
+
+    test('rewriting a custom meal keeps the recorded offset', () async {
+      final at = _loggedAt(_brazil, 2026, 4, 8, 22, 30);
+      await intakeBox.add(_intake('a', 100, at));
+      final rewrites = await intakes.remapCustomMealOnIntakes(
+        fromMealKey: 'Toast',
+        toMeal: MealDBO.fromMealEntity(_toast),
+      );
+      expect(rewrites, hasLength(1));
+      expect(intakeBox.values.single.loggedUtcOffsetMinutes, _brazil);
+      expect(intakeBox.values.single.dateTime, at);
+    });
+
     test('the recorded offset survives the box being reopened', () async {
       final name = intakeBox.name;
       await intakeBox.put(
@@ -692,8 +760,10 @@ void main() {
     test('a JSON export writes the logged clock, and restores to its day', () {
       final at = _loggedAt(_brazil, 2026, 4, 8, 22, 30);
       final json = _intake('a', 100, at).toJson();
+      // The clock alone, as builds up to 2.7.0 read it; an offset in this
+      // text would move the entry to another day there.
       expect(json['dateTime'], '2026-04-08T22:30:00.000');
-      expect(json.containsKey('loggedUtcOffsetMinutes'), isFalse);
+      expect(json['loggedUtcOffsetMinutes'], _brazil);
       final restored = IntakeDBO.fromJson(jsonDecode(jsonEncode(json)));
       expect(
         _key(restored.dateTime, restored.loggedUtcOffsetMinutes),
@@ -702,11 +772,122 @@ void main() {
 
       final run = _activity('r', 100, at).toJson();
       expect(run['date'], '2026-04-08T22:30:00.000');
+      expect(run['loggedUtcOffsetMinutes'], _brazil);
       final restoredRun = UserActivityDBO.fromJson(jsonDecode(jsonEncode(run)));
       expect(
         _key(restoredRun.date, restoredRun.loggedUtcOffsetMinutes),
         '2026-04-08',
       );
+    });
+
+    /// [food] and [run] exported and read back, from JSON and from CSV:
+    /// each one's instant and the offset recorded with it.
+    List<(DateTime, int?)> roundTrip(IntakeDBO food, UserActivityDBO run) => [
+      for (final f in [
+        IntakeDBO.fromJson(jsonDecode(jsonEncode(food.toJson()))),
+        ...CsvDataExporter.parseIntakesFromCsv(
+          CsvDataExporter.intakesToCsv([food]),
+        ),
+      ])
+        (f.dateTime, f.loggedUtcOffsetMinutes),
+      for (final r in [
+        UserActivityDBO.fromJson(jsonDecode(jsonEncode(run.toJson()))),
+        ...CsvDataExporter.parseUserActivitiesFromCsv(
+          CsvDataExporter.userActivitiesToCsv([run]),
+        ),
+      ])
+        (r.date, r.loggedUtcOffsetMinutes),
+    ];
+
+    test('a restore keeps the moment an entry was logged at, not only its '
+        'clock', () {
+      for (final (offset, at) in [
+        (_brazil, _loggedAt(_brazil, 2026, 4, 8, 22, 30)),
+        (_kiribati, _loggedAt(_kiribati, 2026, 4, 8, 0, 30)),
+        (345, _loggedAt(345, 2026, 4, 8, 22, 30)),
+        (-150, _loggedAt(-150, 2026, 4, 8, 22, 30, 15, 250)),
+        // The clock Berlin skips, and both of the ones it repeats.
+        (_brazil, _loggedAt(_brazil, 2026, 3, 29, 2, 30)),
+        (_berlinSummer, _loggedAt(_berlinSummer, 2026, 10, 25, 2, 30)),
+        (_berlinWinter, _loggedAt(_berlinWinter, 2026, 10, 25, 2, 30)),
+      ]) {
+        final restored = roundTrip(
+          _intake('a', 100, at, loggedOffset: offset),
+          _activity('r', 100, at, loggedOffset: offset),
+        );
+        expect(restored, hasLength(4));
+        for (final (moment, recorded) in restored) {
+          expect(moment, at, reason: 'offset $offset');
+          expect(moment.isUtc, isFalse);
+          expect(recorded, offset);
+        }
+      }
+    });
+
+    test('an entry with no recorded offset is exported with the one of the '
+        'zone it is read in', () {
+      // It is listed by this zone's clock, so that is the clock written.
+      final at = DateTime(2026, 4, 8, 22, 30);
+      final food = _intake('a', 100, at, loggedOffset: null);
+      expect(food.toJson()['dateTime'], '2026-04-08T22:30:00.000');
+      expect(
+        food.toJson()['loggedUtcOffsetMinutes'],
+        at.timeZoneOffset.inMinutes,
+      );
+      for (final (moment, recorded) in roundTrip(
+        food,
+        _activity('r', 100, at, loggedOffset: null),
+      )) {
+        expect(moment, at);
+        expect(recorded, at.timeZoneOffset.inMinutes);
+      }
+      // The export does not touch what is stored.
+      expect(food.loggedUtcOffsetMinutes, isNull);
+    });
+
+    test('a day label is exported without an offset', () {
+      final label = DateTime.utc(2026, 4, 8);
+      final food = _intake('a', 100, label, loggedOffset: null);
+      expect(food.toJson()['loggedUtcOffsetMinutes'], isNull);
+      for (final (moment, recorded) in roundTrip(
+        food,
+        _activity('r', 100, label, loggedOffset: null),
+      )) {
+        expect(moment, label);
+        expect(recorded, isNull);
+      }
+    });
+
+    test('an offset the import cannot use is read as a missing one', () {
+      final clock = DateTime(2026, 4, 8, 22, 30);
+      final json = _intake('a', 100, clock, loggedOffset: null).toJson();
+      for (final bad in [null, 'abc', '', 100000, -100000, 1e300, true]) {
+        final read = IntakeDBO.fromJson(
+          jsonDecode(jsonEncode({...json, 'loggedUtcOffsetMinutes': bad})),
+        );
+        expect(read.loggedWallClock.hour, 22, reason: '$bad');
+        expect(
+          read.loggedUtcOffsetMinutes,
+          read.dateTime.timeZoneOffset.inMinutes,
+          reason: '$bad',
+        );
+      }
+      for (final bad in ['', 'abc', '100000', '-1440', '1e300']) {
+        final read = CsvDataExporter.parseIntakesFromCsv(
+          'id,date_time,logged_utc_offset_minutes\n'
+          'a,2026-04-08T22:30:00.000,$bad',
+        ).single;
+        expect(read.dateTime, clock, reason: bad);
+      }
+    });
+
+    test('an offset in the time itself wins over the separate one', () {
+      final read = CsvDataExporter.parseUserActivitiesFromCsv(
+        'id,date,logged_utc_offset_minutes\n'
+        'r,2026-04-08T22:30:00.000-03:00,840',
+      ).single;
+      expect(read.loggedUtcOffsetMinutes, _brazil);
+      expect(read.date, _loggedAt(_brazil, 2026, 4, 8, 22, 30));
     });
 
     // One entry of each kind, read from JSON and from CSV with [text] as
@@ -722,12 +903,19 @@ void main() {
       String withText(String csv, DateTime clock) {
         final changed = csv.replaceFirst(clock.toIso8601String(), text);
         expect(changed, contains(text));
-        return changed;
+        // As a file from before the offset had a column of its own.
+        return changed.replaceFirst('logged_utc_offset_minutes', 'unused');
       }
 
       final foods = [
         IntakeDBO.fromJson(
-          jsonDecode(jsonEncode(food.toJson()..['dateTime'] = text)),
+          jsonDecode(
+            jsonEncode(
+              food.toJson()
+                ..['dateTime'] = text
+                ..remove('loggedUtcOffsetMinutes'),
+            ),
+          ),
         ),
         csvFood(
           withText(CsvDataExporter.intakesToCsv([food]), food.loggedDateTime),
@@ -735,7 +923,13 @@ void main() {
       ];
       final runs = [
         UserActivityDBO.fromJson(
-          jsonDecode(jsonEncode(run.toJson()..['date'] = text)),
+          jsonDecode(
+            jsonEncode(
+              run.toJson()
+                ..['date'] = text
+                ..remove('loggedUtcOffsetMinutes'),
+            ),
+          ),
         ),
         csvRun(
           withText(CsvDataExporter.userActivitiesToCsv([run]), run.loggedDate),

@@ -3,6 +3,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/box_upsert.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 
 class UserActivityDataSource {
@@ -57,7 +58,7 @@ class UserActivityDataSource {
   /// derived id, and re-importing an old backup would then duplicate its
   /// blank-id rows.
   static List<String?> _contentOf(UserActivityDBO dbo) => [
-    dbo.loggedDate.toIso8601String(),
+    LoggedTime.exportText(dbo.date, dbo.loggedUtcOffsetMinutes),
     dbo.physicalActivityDBO.code,
     dbo.physicalActivityDBO.specificActivity,
     contentNumber(dbo.duration),

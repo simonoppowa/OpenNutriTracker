@@ -73,7 +73,9 @@ UserActivityDBO _$UserActivityDBOFromJson(Map<String, dynamic> json) =>
       json['id'] as String,
       (json['duration'] as num).toDouble(),
       (json['burnedKcal'] as num).toDouble(),
-      LoggedTime.momentOfText(json['date'] as String),
+      LoggedTime.momentOfText(
+        UserActivityDBO._loggedAtText(json, 'date') as String,
+      ),
       PhysicalActivityDBO.fromJson(
         json['physicalActivityDBO'] as Map<String, dynamic>,
       ),

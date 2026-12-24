@@ -30,11 +30,41 @@ abstract final class LoggedTime {
   }
 
   /// The offset to record for an entry restored from [text]: the one it
-  /// carries, or else the current zone's, as an export writes the logged
+  /// carries, or else the current zone's, as builds up to 2.7.0 wrote the
   /// clock without one. Null for a day label. Without it, a restored entry
   /// would move with the next change of zone (#1309).
   static int? offsetOfText(String text) =>
       _offsetInText(text) ?? offsetOf(DateTime.parse(text));
+
+  /// The time an export writes for an entry: the clock it was logged on,
+  /// or a day label with its `Z`. The offset is left out and written beside
+  /// it ([exportOffset]), because builds up to 2.7.0 read a time with an
+  /// offset as UTC and would list the entry by UTC's date.
+  static String exportText(DateTime stored, int? loggedOffsetMinutes) {
+    if (stored.isUtc || loggedOffsetMinutes == null) {
+      return stored.toIso8601String();
+    }
+    final clock = wallClock(stored, loggedOffsetMinutes).toIso8601String();
+    return clock.substring(0, clock.length - 1); // Without the `Z`.
+  }
+
+  /// The offset [exportText]'s clock was read in. An entry with none
+  /// recorded is read, and written, in the current zone. Null for a day
+  /// label.
+  static int? exportOffset(DateTime stored, int? loggedOffsetMinutes) =>
+      stored.isUtc ? null : loggedOffsetMinutes ?? offsetOf(stored);
+
+  /// An export's [text] and [offsetMinutes] as one time for [momentOfText]
+  /// and [offsetOfText]. [text] alone when it names a zone itself or has no
+  /// time of day, or the offset is missing or not one a zone can have.
+  static String withOffset(String text, Object? offsetMinutes) {
+    if (offsetMinutes is! num || !(offsetMinutes.abs() < 24 * 60)) return text;
+    if (!text.contains(':') || DateTime.parse(text).isUtc) return text;
+    final minutes = offsetMinutes.toInt();
+    String pad(int value) => '$value'.padLeft(2, '0');
+    return '${text.trim()}${minutes < 0 ? '-' : '+'}'
+        '${pad(minutes.abs() ~/ 60)}:${pad(minutes.abs() % 60)}';
+  }
 
   static final _textOffset = RegExp(r'([+-])(\d\d):?(\d\d)?$');
 
