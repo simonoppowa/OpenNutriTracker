@@ -206,7 +206,10 @@ void main() {
       await _openSheet(tester, tray: tray);
 
       expect(_header, findsOneWidget);
-      expect(find.byType(TextField), findsNWidgets(5));
+      expect(_field('quick-add-protein'), findsOneWidget);
+      for (final nutrient in ExtraNutrient.values) {
+        expect(_extraField(nutrient), findsNothing);
+      }
 
       await _enterRequired(tester);
       await _submit(tester);
@@ -222,8 +225,12 @@ void main() {
       await _toggleSection(tester);
 
       final labels = tester
-          .widgetList<TextField>(find.byType(TextField))
-          .skip(5)
+          .widgetList<TextField>(
+            find.descendant(
+              of: find.byType(ExpansionTile),
+              matching: find.byType(TextField),
+            ),
+          )
           .map((field) => field.decoration!.labelText);
       expect(labels, [
         'fiber (g)',

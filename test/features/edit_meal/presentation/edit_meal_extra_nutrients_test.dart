@@ -15,6 +15,7 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dar
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_bloc.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/edit_meal_screen.dart';
+import 'package:opennutritracker/features/edit_meal/util/extra_nutrient.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
@@ -108,16 +109,17 @@ void main() {
   ) async {
     await pumpEditor(tester, CustomMealFormMode.advanced);
 
-    final fields = tester
-        .widgetList<TextField>(find.byType(TextField))
-        .toList();
+    final labels = {
+      for (final nutrient in ExtraNutrient.values) nutrient.label(l10nEn),
+    };
     final shown = [
-      for (final field in fields.skip(fields.length - 10))
-        (
-          field.decoration!.labelText,
-          field.decoration!.suffixText,
-          field.controller!.text,
-        ),
+      for (final field in tester.widgetList<TextField>(find.byType(TextField)))
+        if (labels.contains(field.decoration!.labelText))
+          (
+            field.decoration!.labelText,
+            field.decoration!.suffixText,
+            field.controller!.text,
+          ),
     ];
     expect(shown, [
       ('fiber', 'g', '1.5'),
