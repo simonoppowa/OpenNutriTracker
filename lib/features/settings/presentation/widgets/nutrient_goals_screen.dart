@@ -184,27 +184,24 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
 
   Future<void> _load() async {
     final user = await widget.profileBloc.getUser();
-    final today = await widget.settingsBloc.getTodayTrackedDay(
+    // Not today's row: it can hold goals the user has changed since it was
+    // created, and Save would write them over the newer ones (#1316).
+    final goals = await widget.settingsBloc.getNutrientGoalsToEdit(
       await widget.settingsBloc.getCurrentLogicalDay(),
     );
-    // Today's row wins; where it has no goal, or there is no row yet, the
-    // stored goal fills in. Otherwise a fresh day opens at the defaults,
-    // and Save writes them over the user's goals (#1316).
-    final stored = await widget.settingsBloc.getUserNutrientGoals();
     if (!mounted) return;
     setState(() {
       _user = user;
-      _fibre = today?.fibreGoal ?? stored[NutrientGoalKeys.fibre];
-      _satFat = today?.satFatGoal ?? stored[NutrientGoalKeys.satFat];
-      _sugars = today?.sugarsGoal ?? stored[NutrientGoalKeys.sugars];
-      _sodium = today?.sodiumGoal ?? stored[NutrientGoalKeys.sodium];
-      _calcium = today?.calciumGoal ?? stored[NutrientGoalKeys.calcium];
-      _iron = today?.ironGoal ?? stored[NutrientGoalKeys.iron];
-      _potassium = today?.potassiumGoal ?? stored[NutrientGoalKeys.potassium];
-      _magnesium = today?.magnesiumGoal ?? stored[NutrientGoalKeys.magnesium];
-      _vitaminD = today?.vitaminDGoal ?? stored[NutrientGoalKeys.vitaminD];
-      _vitaminB12 =
-          today?.vitaminB12Goal ?? stored[NutrientGoalKeys.vitaminB12];
+      _fibre = goals[NutrientGoalKeys.fibre];
+      _satFat = goals[NutrientGoalKeys.satFat];
+      _sugars = goals[NutrientGoalKeys.sugars];
+      _sodium = goals[NutrientGoalKeys.sodium];
+      _calcium = goals[NutrientGoalKeys.calcium];
+      _iron = goals[NutrientGoalKeys.iron];
+      _potassium = goals[NutrientGoalKeys.potassium];
+      _magnesium = goals[NutrientGoalKeys.magnesium];
+      _vitaminD = goals[NutrientGoalKeys.vitaminD];
+      _vitaminB12 = goals[NutrientGoalKeys.vitaminB12];
       _loaded = true;
     });
     _syncControllers();

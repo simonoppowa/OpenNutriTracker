@@ -65,8 +65,9 @@ class ConfigEntity extends Equatable {
   // setting, their override is persisted and survives a profile edit.
   final int? dailyWaterGoalMl;
   // #1316: the user's own per-nutrient goals, keyed by [NutrientGoalKeys].
-  // Only valid amounts; a nutrient that is absent uses its default.
-  final Map<String, double> userNutrientGoals;
+  // Only valid amounts; a nutrient that is absent uses its default. Null
+  // means never saved, an empty map that the user cleared them.
+  final Map<String, double>? userNutrientGoals;
   // #84: whether the user has acknowledged the one-time content warning
   // shown before the fasting timer becomes usable. Defaults to false; the
   // warning is shown until the user explicitly taps "I understand, enable
@@ -261,7 +262,7 @@ class ConfigEntity extends Equatable {
     this.dayStartOffsetHours = 0,
     this.dayStartOffsetMinutes = 0,
     this.dailyWaterGoalMl,
-    this.userNutrientGoals = const <String, double>{},
+    this.userNutrientGoals,
     this.fastingWarningAcknowledged = false,
     this.useMaterialYou = true,
     this.accentColor,
@@ -376,7 +377,9 @@ class ConfigEntity extends Equatable {
     dayStartOffsetHours: _normaliseOffsetHours(dbo.dayStartOffsetHours),
     dayStartOffsetMinutes: _normaliseOffsetMinutes(dbo.dayStartOffsetMinutes),
     dailyWaterGoalMl: _normaliseWaterGoal(dbo.dailyWaterGoalMl),
-    userNutrientGoals: NutrientGoalKeys.sanitise(dbo.userNutrientGoals),
+    userNutrientGoals: dbo.userNutrientGoals == null
+        ? null
+        : NutrientGoalKeys.sanitise(dbo.userNutrientGoals),
     fastingWarningAcknowledged: dbo.fastingWarningAcknowledged ?? false,
     useMaterialYou: dbo.useMaterialYou ?? true,
     accentColor: _normaliseAccentColor(dbo.accentColor),

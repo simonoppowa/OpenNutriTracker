@@ -500,6 +500,17 @@ void main() {
       );
     });
 
+    test('cleared goals come back as cleared, not as never saved', () async {
+      await setCustomGoals();
+      await config.setConfigUserNutrientGoals({});
+      final exported = GoalSettingsBackup.fromConfigDBO(
+        await config.getConfig(),
+      ).toJson();
+      expect(exported['nutrientGoals'], isEmpty);
+
+      expect(await importNutrientGoals(exported), isEmpty);
+    });
+
     test('an export of no goals writes null', () async {
       expect(
         GoalSettingsBackup.fromConfigDBO(
@@ -717,6 +728,69 @@ void main() {
       fatGoal: 91,
       proteinGoal: 137,
     );
+
+    group('nutrient goals', () {
+      Future<TrackedDayDBO> importOverIron12(Object? nutrientGoals) async {
+        await config.setConfigUserNutrientGoals({'iron': 12, 'fibre': 35});
+        await trackedDayBox.put(
+          today.toParsedDay(),
+          staleToday()
+            ..ironGoal = 12
+            ..fibreGoal = 35,
+        );
+        writeZip({
+          ExportImportBloc.goalSettingsJsonFileName: jsonEncode({
+            ..._goalsJson(),
+            'nutrientGoals': nutrientGoals,
+          }),
+        });
+        expect(await runImport(), isA<ExportImportSuccess>());
+        return trackedDayBox.get(today.toParsedDay())!;
+      }
+
+      test('the restored ones replace those on the row, 0 included', () async {
+        final row = await importOverIron12({'iron': 30, 'sugars': 0});
+
+        expect(row.ironGoal, 30);
+        expect(row.sugarsGoal, 0);
+        expect(row.fibreGoal, isNull);
+        expect(row.caloriesTracked, 640);
+        await expectTodayMatchesHome();
+        expect(await settingsBloc.getNutrientGoalsToEdit(today), {
+          'iron': 30,
+          'sugars': 0,
+        });
+      });
+
+      test('cleared ones clear the row', () async {
+        final row = await importOverIron12(<String, double>{});
+
+        expect(row.ironGoal, isNull);
+        expect(row.fibreGoal, isNull);
+        expect(await settingsBloc.getNutrientGoalsToEdit(today), isEmpty);
+      });
+
+      test('a backup that never had any leaves the row alone', () async {
+        final row = await importOverIron12(null);
+
+        expect(row.ironGoal, 12);
+        expect(row.fibreGoal, 35);
+      });
+
+      test('a row for another day keeps its own', () async {
+        final yesterday = DateTime(today.year, today.month, today.day - 1);
+        await trackedDayBox.put(
+          yesterday.toParsedDay(),
+          staleToday()
+            ..day = yesterday
+            ..ironGoal = 9,
+        );
+
+        await importOverIron12({'iron': 30});
+
+        expect(trackedDayBox.get(yesterday.toParsedDay())!.ironGoal, 9);
+      });
+    });
 
     test('a device row for today is recomputed once the goal settings are '
         'restored', () async {

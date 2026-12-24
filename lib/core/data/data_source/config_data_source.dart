@@ -370,13 +370,10 @@ class ConfigDataSource {
   }
 
   /// Replaces the active profile's nutrient goals (#1316). An empty map is
-  /// stored as null: no goal of the user's own for any nutrient.
+  /// kept as one: the user saved with no goal of their own for any
+  /// nutrient, which differs from null, never saved.
   Future<void> setConfigUserNutrientGoals(Map<String, double> goals) async {
-    await _update(
-      (c) => c.userNutrientGoals = goals.isEmpty
-          ? null
-          : Map<String, double>.from(goals),
-    );
+    await _update((c) => c.userNutrientGoals = Map<String, double>.from(goals));
   }
 
   /// Replaces every per-profile goal at once, as a restore from a backup
@@ -400,7 +397,8 @@ class ConfigDataSource {
           ? null
           : Map<String, int>.from(mealKcalSharesPct);
       c.dailyWaterGoalMl = dailyWaterGoalMl;
-      c.userNutrientGoals = nutrientGoals == null || nutrientGoals.isEmpty
+      // An empty map stays one: cleared, not never set (#1316).
+      c.userNutrientGoals = nutrientGoals == null
           ? null
           : Map<String, double>.from(nutrientGoals);
     });

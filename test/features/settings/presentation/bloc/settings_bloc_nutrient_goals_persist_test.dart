@@ -19,6 +19,7 @@ import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart'
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
+import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 
 import '../../../../helpers/fake_hive_db_provider.dart';
@@ -93,6 +94,18 @@ class _Profile {
       sugarsGoal: sugarsGoal,
       ironGoal: ironGoal,
       clearAll: true,
+    );
+  }
+
+  /// Opens the Nutrient goals screen on [day] and saves it, with fibre
+  /// changed to [fibreGoal] when given and everything else left alone.
+  Future<void> openAndSave(DateTime day, {double? fibreGoal}) async {
+    final goals = await bloc.getNutrientGoalsToEdit(day);
+    await saveGoals(
+      day,
+      fibreGoal: fibreGoal ?? goals[NutrientGoalKeys.fibre],
+      sugarsGoal: goals[NutrientGoalKeys.sugars],
+      ironGoal: goals[NutrientGoalKeys.iron],
     );
   }
 
@@ -322,7 +335,7 @@ void main() {
 
     final onB = await profileB.logOn(tuesday);
     expect(onB.ironGoal, isNull);
-    expect(await profileB.bloc.getUserNutrientGoals(), isEmpty);
+    expect(await profileB.bloc.getUserNutrientGoals(), isNull);
 
     await profileB.saveGoals(tuesday, ironGoal: 12);
     final onA = await profileA.logOn(wednesday);
@@ -345,5 +358,131 @@ void main() {
     final next = await profileA.logOn(tuesday);
     expect(next.ironGoal, 30);
     expect(next.sugarsGoal, 0);
+  });
+
+  group('the goals the screen opens at', () {
+    /// A row as builds before #1316 left it: goals on the day only.
+    Future<void> putDay(
+      Box<TrackedDayDBO> box,
+      DateTime day, {
+      double? ironGoal,
+      double? fibreGoal,
+      double? sugarsGoal,
+    }) => box.put(
+      day.toParsedDay(),
+      TrackedDayDBO(
+        day: day,
+        calorieGoal: 2000,
+        caloriesTracked: 0,
+        ironGoal: ironGoal,
+        fibreGoal: fibreGoal,
+        sugarsGoal: sugarsGoal,
+      ),
+    );
+
+    test('are the stored ones, not those of a row created earlier', () async {
+      await profileA.saveGoals(monday, ironGoal: 30);
+      // Tuesday is pre-logged on Monday, then iron is lowered.
+      await profileA.logOn(tuesday);
+      await profileA.saveGoals(monday, ironGoal: 12);
+
+      await profileA.openAndSave(tuesday, fibreGoal: 40);
+
+      expect(await profileA.bloc.getUserNutrientGoals(), {
+        NutrientGoalKeys.iron: 12,
+        NutrientGoalKeys.fibre: 40,
+      });
+      expect((await profileA.logOn(wednesday)).ironGoal, 12);
+    });
+
+    test('stay cleared after a Reset, whatever older rows hold', () async {
+      await profileA.saveGoals(monday, ironGoal: 30);
+      await profileA.logOn(tuesday);
+      await profileA.saveGoals(monday);
+
+      // Cleared is stored as such, not as never saved.
+      expect(await profileA.bloc.getUserNutrientGoals(), isEmpty);
+      expect(await profileA.bloc.getNutrientGoalsToEdit(tuesday), isEmpty);
+      await profileA.openAndSave(tuesday, fibreGoal: 40);
+
+      expect(await profileA.bloc.getUserNutrientGoals(), {
+        NutrientGoalKeys.fibre: 40,
+      });
+      final next = await profileA.logOn(wednesday);
+      expect(next.ironGoal, isNull);
+      expect(next.fibreGoal, 40);
+    });
+
+    test('stay cleared across an app restart', () async {
+      await profileA.saveGoals(monday, ironGoal: 30);
+      await profileA.saveGoals(tuesday);
+      await profileA.bloc.close();
+      await Hive.close();
+      Hive.init(dir.path);
+      await openBoxes();
+      profileA = _Profile(providerA());
+
+      expect(await profileA.bloc.getUserNutrientGoals(), isEmpty);
+      expect(await profileA.bloc.getNutrientGoalsToEdit(wednesday), isEmpty);
+    });
+
+    test('come from the latest day that has one when none were ever saved, '
+        'and one Save keeps them', () async {
+      await putDay(trackedDayBoxA, DateTime(2026, 10, 30), ironGoal: 20);
+      await putDay(trackedDayBoxA, monday, ironGoal: 30, sugarsGoal: 0);
+      await putDay(trackedDayBoxA, tuesday);
+      expect(await profileA.bloc.getUserNutrientGoals(), isNull);
+
+      await profileA.openAndSave(tuesday);
+
+      expect(await profileA.bloc.getUserNutrientGoals(), {
+        NutrientGoalKeys.iron: 30,
+        NutrientGoalKeys.sugars: 0,
+      });
+      final next = await profileA.logOn(wednesday);
+      expect(next.ironGoal, 30);
+      expect(next.sugarsGoal, 0);
+    });
+
+    test("include the day's own row, but no later day", () async {
+      await putDay(trackedDayBoxA, monday, ironGoal: 20);
+      await putDay(trackedDayBoxA, tuesday, ironGoal: 30);
+      await putDay(trackedDayBoxA, wednesday, ironGoal: 40);
+
+      expect(await profileA.bloc.getNutrientGoalsToEdit(tuesday), {
+        NutrientGoalKeys.iron: 30,
+      });
+    });
+
+    test('are empty for a profile with no goal anywhere', () async {
+      expect(await profileA.bloc.getNutrientGoalsToEdit(monday), isEmpty);
+      await putDay(trackedDayBoxA, monday);
+      expect(await profileA.bloc.getNutrientGoalsToEdit(tuesday), isEmpty);
+    });
+
+    test('are per profile, for the days and for a Reset', () async {
+      final configBoxB = await Hive.openBox<ConfigDBO>('config_b');
+      final trackedDayBoxB = await Hive.openBox<TrackedDayDBO>('tracked_day_b');
+      final profileB = _Profile(
+        FakeHiveDBProvider(
+          activeProfileId: 'b',
+          configBox: configBoxB,
+          appConfigBox: appConfigBox,
+          trackedDayBox: trackedDayBoxB,
+        ),
+      );
+      addTearDown(profileB.bloc.close);
+      await putDay(trackedDayBoxA, monday, ironGoal: 30);
+      await putDay(trackedDayBoxB, monday, ironGoal: 12);
+
+      // A clears its goals; B has never saved any.
+      await profileA.saveGoals(tuesday);
+
+      expect(await profileA.bloc.getNutrientGoalsToEdit(wednesday), isEmpty);
+      expect(await profileB.bloc.getUserNutrientGoals(), isNull);
+      expect(await profileB.bloc.getNutrientGoalsToEdit(wednesday), {
+        NutrientGoalKeys.iron: 12,
+      });
+    });
   });
 }

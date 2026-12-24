@@ -44,7 +44,8 @@ class GoalSettingsBackup {
   final Map<String, int>? mealKcalSharesPct;
   final int? dailyWaterGoalMl;
 
-  /// Keyed by [NutrientGoalKeys]; null when the user has set none.
+  /// Keyed by [NutrientGoalKeys]; null when never saved, empty when the
+  /// user cleared them.
   final Map<String, double>? nutrientGoals;
 
   const GoalSettingsBackup({
@@ -70,7 +71,7 @@ class GoalSettingsBackup {
     final macrosValid = _macroSplitError(macros) == null;
     final shares = config.mealKcalSharesPct;
     final water = config.dailyWaterGoalMl;
-    final nutrients = NutrientGoalKeys.sanitise(config.userNutrientGoals);
+    final nutrients = config.userNutrientGoals;
     return GoalSettingsBackup(
       kcalAdjustment: _kcalAdjustmentError(config.userKcalAdjustment) == null
           ? config.userKcalAdjustment
@@ -82,7 +83,9 @@ class GoalSettingsBackup {
           ? {for (final k in _mealKeys) k: shares[k]!}
           : null,
       dailyWaterGoalMl: _waterGoalError(water) == null ? water : null,
-      nutrientGoals: nutrients.isEmpty ? null : nutrients,
+      nutrientGoals: nutrients == null
+          ? null
+          : NutrientGoalKeys.sanitise(nutrients),
     );
   }
 
@@ -129,7 +132,7 @@ class GoalSettingsBackup {
           ? null
           : {for (final k in _mealKeys) k: shares[k]!},
       dailyWaterGoalMl: water,
-      nutrientGoals: nutrients == null || nutrients.isEmpty ? null : nutrients,
+      nutrientGoals: nutrients,
     );
   }
 

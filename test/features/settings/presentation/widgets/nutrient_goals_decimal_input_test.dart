@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -19,10 +18,8 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   double? savedVitaminB12;
 
   @override
-  Future<TrackedDayEntity?> getTodayTrackedDay(DateTime day) async => null;
-
-  @override
-  Future<Map<String, double>> getUserNutrientGoals() async => const {};
+  Future<Map<String, double>> getNutrientGoalsToEdit(DateTime day) async =>
+      const {};
 
   @override
   Future<DateTime> getCurrentLogicalDay() async => DateTime(2026, 10, 10);

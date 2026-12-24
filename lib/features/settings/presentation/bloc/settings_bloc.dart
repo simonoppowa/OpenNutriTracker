@@ -5,7 +5,6 @@ import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
-import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
@@ -259,23 +258,63 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     );
   }
 
-  /// #173: read today's per-nutrient goal overrides from the stored
-  /// TrackedDayDBO row. The dialog uses these to pre-fill the sliders
-  /// so users see their previously-saved targets rather than defaults.
-  /// Returns nulls (and a null entity) when nothing has been logged
-  /// for the day yet.
-  Future<TrackedDayEntity?> getTodayTrackedDay(DateTime day) async {
-    return await _getTrackedDayUsecase.getTrackedDay(day);
-  }
-
-  /// The nutrient goals the user has set, keyed by [NutrientGoalKeys]
-  /// (#1316). The Nutrient goals screen falls back to these for a nutrient
-  /// today's row has no goal for, or when there is no row yet, so it does
-  /// not open at the defaults, and save them, on a fresh day.
-  Future<Map<String, double>> getUserNutrientGoals() async {
+  /// The nutrient goals the user has saved, keyed by [NutrientGoalKeys]
+  /// (#1316). Null when they never saved any on this profile; empty when
+  /// they cleared them.
+  Future<Map<String, double>?> getUserNutrientGoals() async {
     final config = await _getConfigUsecase.getConfig();
     return config.userNutrientGoals;
   }
+
+  /// The goals the Nutrient goals screen opens at on [day], and saves back
+  /// where the user leaves them alone (#1316).
+  ///
+  /// Once goals have been saved these are the stored ones only. [day]'s own
+  /// row may have been created earlier, with goals the user has changed or
+  /// cleared since, and saving those would bring them back.
+  ///
+  /// Builds before #1316 kept goals only on the day they were set on. A
+  /// profile that has not saved any since gets those of the latest day, up
+  /// to [day], that has one, so a single Save carries them over.
+  Future<Map<String, double>> getNutrientGoalsToEdit(DateTime day) async {
+    final stored = await getUserNutrientGoals();
+    if (stored != null) return stored;
+
+    final days = await _getTrackedDayUsecase.getTrackedDaysByRange(
+      DateTime(0),
+      DateTime(day.year, day.month, day.day, 23, 59, 59, 999),
+    );
+    days.sort((a, b) => b.day.compareTo(a.day));
+    for (final trackedDay in days) {
+      final goals = trackedDay.nutrientGoals;
+      if (goals.isNotEmpty) return goals;
+    }
+    return const {};
+  }
+
+  /// Puts the stored nutrient goals on [day]'s row, as [updateTrackedDay]
+  /// does with the kcal and macro goals (#1316). For after an import, which
+  /// can restore goals that a row already on the device does not have.
+  /// Leaves the row alone when no goals were ever saved.
+  Future<void> applyUserNutrientGoals(DateTime day) =>
+      withTrackedDayLockOnProfile(() async {
+        final goals = await getUserNutrientGoals();
+        if (goals == null) return;
+        await _addTrackedDayUsecase.updateDayNutrientGoals(
+          day,
+          fibreGoal: goals[NutrientGoalKeys.fibre],
+          satFatGoal: goals[NutrientGoalKeys.satFat],
+          sugarsGoal: goals[NutrientGoalKeys.sugars],
+          sodiumGoal: goals[NutrientGoalKeys.sodium],
+          calciumGoal: goals[NutrientGoalKeys.calcium],
+          ironGoal: goals[NutrientGoalKeys.iron],
+          potassiumGoal: goals[NutrientGoalKeys.potassium],
+          vitaminDGoal: goals[NutrientGoalKeys.vitaminD],
+          vitaminB12Goal: goals[NutrientGoalKeys.vitaminB12],
+          magnesiumGoal: goals[NutrientGoalKeys.magnesium],
+          clearAll: true,
+        );
+      });
 
   /// #173 (+follow-up): persist user-set per-nutrient goals to today's
   /// tracked-day row. Must be called after ensuring the row exists (the
@@ -317,7 +356,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     // switch cannot put the goals on one profile and the row on another.
     await withTrackedDayLockOnProfile(() async {
       final goals = {
-        if (!clearAll) ...await getUserNutrientGoals(),
+        if (!clearAll) ...?await getUserNutrientGoals(),
         for (final MapEntry(:key, :value) in entered.entries) key: ?value,
       };
       await _addConfigUsecase.setConfigUserNutrientGoals(

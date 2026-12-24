@@ -257,9 +257,10 @@ keeps its own goals. Those older builds ignore the file when they meet it.
 `null`, or a missing key, means the app default — no kcal adjustment, the
 60 / 15 / 25 carbs / protein / fat split, the 30 / 40 / 20 / 10 meal shares,
 the water goal seeded from the profile, the reference value for each
-nutrient — and importing it puts that goal back to the default. A file with a value outside the ranges above, or a number
-that is not finite, is rejected, and
-the whole zip with it, before anything on the device changes. The tolerances
+nutrient — and importing it puts that goal back to the default. A file with
+a value outside the ranges above, or a number that is not finite, is
+rejected, and the whole zip with it, before anything on the device changes.
+The tolerances
 allow for rounding in older builds. `version` goes up only for a change an
 older build would misread; a build that meets a newer version skips this file
 and imports the rest. Unknown keys are ignored.
@@ -274,9 +275,13 @@ Only goals that belong to a profile are in the file:
   `user_tracked_day.json`, so importing this file does not change past days.
   The keys are `fibre`, `satFat`, `sugars`, `sodium`, `calcium`, `iron`,
   `potassium`, `vitaminD`, `vitaminB12` and `magnesium`; one this build does
-  not know is ignored. Files from builds before #1316 have no
-  `nutrientGoals`, so, like any missing key, importing one puts the nutrient
-  goals back to the defaults.
+  not know is ignored. An empty object means the user cleared their goals;
+  `null` means they never saved any. New days get the defaults either way,
+  but after a `null` the Nutrient goals screen offers the goals of the
+  latest day that has one, for the user to save. Files from builds before
+  #1316 have no `nutrientGoals`, so, like any missing key, importing one
+  puts the nutrient goals back to the defaults, as a `null` does. After an
+  import, today's row takes the goals now stored, if any were ever saved.
 - **Device-wide preferences** — theme, accent colour, language, units, kJ /
   kcal, reminders, the diary day boundary, view toggles, food sources — are
   shared by every profile on the device, so a restore into one profile should
