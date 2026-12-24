@@ -147,10 +147,11 @@ class _LogTrayRow extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      showsEnergyAndMacros(context)
-                          ? '${item.amountLabel} · '
-                                '${logTrayKcalLabel(context, item.kcal)}'
-                          : item.amountLabel,
+                      [
+                        item.amountLabel,
+                        if (showsEnergyAndMacros(context))
+                          logTrayKcalLabel(context, item.kcal),
+                      ].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.bodyMedium?.copyWith(

@@ -4,8 +4,7 @@ import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart'
 
 void main() {
   group('CalorieWidgetSnapshot.fromHome', () {
-    test('hidden figures are not in what is written, and the key is only '
-        'there while they are hidden (#1312)', () {
+    test('hidden figures are not in what is written (#1312)', () {
       CalorieWidgetSnapshot snapshot({required bool hidden}) =>
           CalorieWidgetSnapshot.fromHome(
             consumedKcal: 777,
@@ -14,14 +13,9 @@ void main() {
             figuresHidden: hidden,
           );
 
-      expect(
-        snapshot(hidden: false).toJson().keys,
-        isNot(contains('figuresHidden')),
-      );
       expect(snapshot(hidden: false).toJson()['consumed'], 777);
 
       final json = snapshot(hidden: true).toJson();
-      expect(json['figuresHidden'], isTrue);
       expect(json['hasData'], isFalse);
       expect(json['consumed'], 0);
       expect(json['goal'], 0);

@@ -89,12 +89,13 @@ class HomeWidgetCalorieStore implements CalorieWidgetStore {
 
   Future<void> _relabel(S s) async {
     final group = await _enterAppGroup();
-    final stored = await _readSnapshot(group);
+    final stored = await _readJson(CalorieWidgetSnapshot.storageKey, group);
+    final language = await _readJson(CalorieWidgetLabels.storageKey, group);
     final labels = CalorieWidgetLabels.forFigures(
       s,
       consumedKcal: (stored?['consumed'] as int?) ?? 0,
       goalKcal: (stored?['goal'] as int?) ?? 0,
-      figuresHidden: stored?['figuresHidden'] == true,
+      figuresHidden: language?['figuresHidden'] == true,
     );
     await _save({
       CalorieWidgetLabels.storageKey: labels.encodeLanguage(),
@@ -116,9 +117,9 @@ class HomeWidgetCalorieStore implements CalorieWidgetStore {
     return group;
   }
 
-  Future<Map<String, Object?>?> _readSnapshot(String group) async {
+  Future<Map<String, Object?>?> _readJson(String key, String group) async {
     final value = await HomeWidget.getWidgetData<String>(
-      CalorieWidgetSnapshot.storageKey,
+      key,
       appGroupId: group,
     );
     if (value == null) return null;

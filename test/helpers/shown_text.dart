@@ -14,7 +14,6 @@ Widget appShowingEnergyAndMacros(
   required bool? shown,
   bool usesKilojoules = false,
   EnergyMacrosVisibilityProvider? visibility,
-  RouteFactory? onGenerateRoute,
 }) => MultiProvider(
   providers: [
     ChangeNotifierProvider(

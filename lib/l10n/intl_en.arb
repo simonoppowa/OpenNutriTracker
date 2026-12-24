@@ -324,6 +324,10 @@
   "@calorieWidgetOpenAppHint": {
     "description": "Calorie widget placeholder, shown until the app has written today's figures."
   },
+  "calorieWidgetHiddenHint": "Hidden in Settings",
+  "@calorieWidgetHiddenHint": {
+    "description": "Calorie widget text in place of the figures while 'Show calories and macros' is off in Settings."
+  },
   "caloriesProfileAveragedLabel": "Averaged reference (default)",
   "caloriesProfileEstrogenTypicalLabel": "Estrogen-typical reference",
   "caloriesProfileInfoBody": "There isn't a published non-binary calorie baseline — the reference equations are built around male and female samples. We use an average of the two by default, a neutral starting point that doesn't ask you to disclose more about your body. The kcal slider in Settings is always available to fine-tune; this is a starting point, not a precise estimate.",
@@ -406,9 +410,9 @@
       }
     }
   },
-  "lowKcalWarningBodyNoFigure": "It is below what most adults need, and most adults shouldn't eat this little for any length of time without medical guidance. Please consider speaking with a healthcare professional before sticking to this target.",
+  "lowKcalWarningBodyNoFigure": "Your daily calorie goal is below what most adults need. Most adults shouldn't eat this little for any length of time without medical guidance. Please consider speaking with a healthcare professional before sticking with a target this low.",
   "@lowKcalWarningBodyNoFigure": {
-    "description": "Shown under lowKcalWarningTitle instead of lowKcalWarningBody while calories are hidden, so it names no calorie figure."
+    "description": "Shown under lowKcalWarningTitle instead of lowKcalWarningBody while calories are hidden, so it names the calorie goal but no figure."
   },
   "lowKcalWarningViewDisclaimer": "View disclaimer",
   "deleteSelectedRecipesConfirmTitle": "Delete {count} recipe(s)?",

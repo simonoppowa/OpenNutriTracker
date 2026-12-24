@@ -86,7 +86,8 @@ class MealDetailNutrimentsTable extends StatelessWidget {
               ),
             ],
             _getNutrimentsTableRow(
-              '   ${S.of(context).saturatedFatLabel}',
+              // Indented under a parent row, which is not there when hidden.
+              '${showEnergyAndMacros ? '   ' : ''}${S.of(context).saturatedFatLabel}',
               _formatValue(n.saturatedFat100, 'g'),
               textStyleNormal,
             ),
@@ -97,7 +98,7 @@ class MealDetailNutrimentsTable extends StatelessWidget {
                 textStyleNormal,
               ),
             _getNutrimentsTableRow(
-              '    ${S.of(context).sugarLabel}',
+              '${showEnergyAndMacros ? '    ' : ''}${S.of(context).sugarLabel}',
               _formatValue(n.sugars100, 'g'),
               textStyleNormal,
             ),

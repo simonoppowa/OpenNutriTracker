@@ -200,7 +200,6 @@ class CalorieWidgetSnapshot {
     // Omitted rather than null, so older readers (the iOS extension
     // today) decode the same snapshot without knowing about it.
     if (macros != null) 'macros': macros!.toJson(),
-    if (figuresHidden) 'figuresHidden': true,
   };
 
   /// The value stored under [storageKey]: this snapshot with the figure

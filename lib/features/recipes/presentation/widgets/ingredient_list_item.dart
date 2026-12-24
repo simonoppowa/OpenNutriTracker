@@ -66,10 +66,11 @@ class IngredientListItem extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      showsEnergyAndMacros(context)
-                          ? '$amountStr ${ingredient.unit} · '
-                              '${EnergyDisplay.formatWithUnit(context, contributionKcal)}'
-                          : '$amountStr ${ingredient.unit}',
+                      [
+                        '$amountStr ${ingredient.unit}',
+                        if (showsEnergyAndMacros(context))
+                          EnergyDisplay.formatWithUnit(context, contributionKcal),
+                      ].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.bodySmall?.copyWith(color: palette.textMuted),

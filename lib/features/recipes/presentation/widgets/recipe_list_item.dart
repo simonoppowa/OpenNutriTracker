@@ -78,10 +78,11 @@ class RecipeListItem extends StatelessWidget {
                     ),
                     const SizedBox(height: Dimens.spacing4),
                     Text(
-                      showsEnergyAndMacros(context)
-                          ? '${S.of(context).recipeIngredientCountLabel(ingredientCount)} · '
-                              '${EnergyDisplay.formatWithUnit(context, totalKcal)}'
-                          : S.of(context).recipeIngredientCountLabel(ingredientCount),
+                      [
+                        S.of(context).recipeIngredientCountLabel(ingredientCount),
+                        if (showsEnergyAndMacros(context))
+                          EnergyDisplay.formatWithUnit(context, totalKcal),
+                      ].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.bodyMedium?.copyWith(color: palette.textMuted),

@@ -472,6 +472,8 @@ void main() {
     expect(find.text('Granola'), findsNWidgets(2));
     expect(find.text(l10nEn.lowKcalWarningTitle), findsOneWidget);
     expect(find.text(l10nEn.lowKcalWarningBodyNoFigure), findsOneWidget);
+    // The protein tile above has a goal too, so the card says which it means.
+    expect(l10nEn.lowKcalWarningBodyNoFigure, contains('calorie goal'));
   });
 
   testWidgets('the Diary sort menu offers no hidden value and leaves the '
@@ -500,6 +502,9 @@ void main() {
     ]) {
       expect(find.textContaining(label), findsWidgets, reason: label);
     }
+    // Not indented under the fat and carbohydrate rows that are gone.
+    expect(find.text(l10nEn.saturatedFatLabel), findsOneWidget);
+    expect(find.text(l10nEn.sugarLabel), findsOneWidget);
   });
 
   for (final shown in [true, false]) {

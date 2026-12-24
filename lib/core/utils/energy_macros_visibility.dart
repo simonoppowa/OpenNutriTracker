@@ -28,5 +28,8 @@ class EnergyMacrosVisibilityProvider extends ChangeNotifier {
 /// ask it too. Not asked by the forms the user fills in or by the goal
 /// settings, which would be unusable without the figures; the description of
 /// the setting says so.
+///
+/// Shown without a provider, which only happens in tests that pump a widget
+/// on its own: `main.dart` always supplies one, and has to be told the value.
 bool showsEnergyAndMacros(BuildContext context) =>
     context.watch<EnergyMacrosVisibilityProvider?>()?.shown ?? true;
