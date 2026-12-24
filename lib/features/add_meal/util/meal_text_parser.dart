@@ -34,17 +34,26 @@ class ParsedMealItem {
   /// number. #864.
   final String? portion;
 
+  /// True when [quantity] came out of a weight or volume the typed line does
+  /// not confirm, so it is not a count of anything. [unit] is null then.
+  ///
+  /// Only [validateParsedMealItems] sets it, and only for a typed line. The
+  /// review row holds such an item back until the user picks a unit: `two kg
+  /// potatoes` was logged as 2 servings. #1759.
+  final bool unitUnconfirmed;
+
   const ParsedMealItem({
     required this.query,
     this.quantity,
     this.unit,
     this.portion,
+    this.unitUnconfirmed = false,
   });
 
   @override
   String toString() =>
       'ParsedMealItem(query: $query, quantity: $quantity, unit: $unit, '
-      'portion: $portion)';
+      'portion: $portion, unitUnconfirmed: $unitUnconfirmed)';
 }
 
 /// One rejected segment, identified by its position in the input.
@@ -188,28 +197,9 @@ MealTextParseResult validateParsedMealItems(
   List<ParsedMealItem> candidates, {
   String? statedIn,
 }) {
-  // A unit nobody wrote is a guess, and is dropped before the kg/l
-  // normalization below can act on it — after it, `1 l` is already 1000 ml
-  // and the number cannot be put back. Dropping leaves a bare count, which
-  // the review row already resolves against the food's own portion: that is
-  // how openai's `unit: "Glas"` arrives at the right figure today, by being
-  // unrecognised rather than by being right. #977.
-  //
-  // Whole-input rather than per-item: a model's rows do not map onto text
-  // segments reliably enough to ask the question per row, and `100g Toast,
-  // 2 Eier` states a unit, so nothing there changes. It is a narrowing of
-  // today's behaviour, not a replacement for it.
-  if (statedIn != null && !textStatesAUnit(statedIn)) {
-    candidates = [
-      for (final c in candidates)
-        ParsedMealItem(
-          query: c.query,
-          quantity: c.quantity,
-          unit: null,
-          portion: c.portion,
-        ),
-    ];
-  }
+  // Before the kg/l normalization below: after it, `1 l` is already 1000 ml
+  // and the number cannot be put back. #977.
+  if (statedIn != null) candidates = _heldToLine(candidates, statedIn);
 
   final items = <ParsedMealItem>[];
   final errors = <MealTextParseError>[];
@@ -287,12 +277,200 @@ MealTextParseResult validateParsedMealItems(
         quantity: quantity,
         unit: keptUnit,
         portion: candidate.portion,
+        unitUnconfirmed: quantity != null && candidate.unitUnconfirmed,
       ),
     );
   }
 
   return MealTextParseResult(items: items, errors: errors);
 }
+
+/// Checks a model's reply against the typed [line] it was given.
+///
+/// A weight or volume is kept only if the line states that amount: a unit
+/// elsewhere in it says nothing about this one. `ein Glas Milch, 100g Toast`
+/// came back with `1 l` of milk, and the toast's grams let it through.
+///
+/// One that is not kept loses its unit but not its number, and the item is
+/// marked [ParsedMealItem.unitUnconfirmed]. So is a number the reply took out
+/// of a stated amount without its unit, `50` for `50 ml milk`. Neither is a
+/// count, and both were logged as one. #1759.
+///
+/// A unit that is no weight or volume counts things, so without one its
+/// number is the count it was: `Glas`, for `ein Glas Milch`.
+///
+/// Amounts in words (`two kg`, `half a litre`) are not read, so a right
+/// answer to one is held back as well. That costs a tap; a wrong one passed
+/// on would go unnoticed.
+List<ParsedMealItem> _heldToLine(List<ParsedMealItem> candidates, String line) {
+  final statesAUnit = textStatesAUnit(line);
+  final stated = _statedAmounts(line);
+  // Left out by a row with the right amount: in `2 eggs, 2 kg potatoes` the
+  // eggs are a count, as long as the potatoes came back as 2 kg.
+  final unreported = stated
+      .where((amount) => !candidates.any(amount.isAmountOf))
+      .toList();
+
+  ParsedMealItem check(ParsedMealItem item) {
+    final unit = item.unit;
+    final isMeasure = unit != null && _isMeasure(unit);
+    if (isMeasure && statesAUnit && stated.any((a) => a.isAmountOf(item))) {
+      return item;
+    }
+    final unconfirmed =
+        isMeasure ||
+        unreported.any((amount) => amount.numbers.contains(item.quantity));
+    if (!unconfirmed && statesAUnit) return item;
+    return ParsedMealItem(
+      query: item.query,
+      quantity: item.quantity,
+      portion: item.portion,
+      unitUnconfirmed: unconfirmed,
+    );
+  }
+
+  return candidates.map(check).toList();
+}
+
+/// A weight or volume written in digits, as [_statedAmounts] found it.
+class _StatedAmount {
+  /// What it adds up to, in [unit]. More than one where the digits can be
+  /// read two ways: `1.500 g` is 1.5 g, or 1500 g.
+  final Set<double> quantities;
+
+  /// Every number in it, [quantities] included: 3, 330 and 990 for
+  /// `3 x 330 ml`.
+  final Set<double> numbers;
+
+  final String unit;
+
+  const _StatedAmount({
+    required this.quantities,
+    required this.numbers,
+    required this.unit,
+  });
+
+  /// True when [item] is this amount, in this unit or converted: a model
+  /// may answer `2 kg` with 2000 g.
+  bool isAmountOf(ParsedMealItem item) {
+    final quantity = item.quantity;
+    final itemUnit = item.unit?.toLowerCase();
+    if (quantity == null || itemUnit == null) return false;
+    // A drink's fluid ounces are often written `oz`.
+    if (unit == 'oz' && itemUnit == 'fl.oz') {
+      return quantities.contains(quantity);
+    }
+    final reply = _baseAmount(quantity, itemUnit);
+    if (reply == null) return false;
+    // `1 lb` is 453.59 g, and a model may well say 450. Between metric units
+    // nothing needs rounding.
+    final tolerance = _imperial.contains(unit) == _imperial.contains(itemUnit)
+        ? 1e-6
+        : 0.015;
+    return quantities.any((statedQuantity) {
+      final (amount, base) = _baseAmount(statedQuantity, unit)!;
+      return (reply.$2 == base || reply.$2 == 'g/ml') &&
+          (reply.$1 - amount).abs() <= amount * tolerance;
+    });
+  }
+}
+
+const _imperial = {'lb', 'oz', 'fl.oz'};
+
+/// [quantity] in `g`, `ml` or `g/ml`, or null for a unit that is no weight
+/// or volume the app can convert.
+(double, String)? _baseAmount(double quantity, String unit) {
+  final (amount, base) = _normalizeUnitAndQuantity(quantity, unit);
+  return switch (base) {
+    'g' || 'ml' || 'g/ml' => (amount, base),
+    // As in `UnitCalc`, which would bring Flutter into this file.
+    'oz' => (amount * 28.3495, 'g'),
+    'fl.oz' => (amount * 29.5735, 'ml'),
+    _ => null,
+  };
+}
+
+/// True for a unit of weight or volume, whether or not the app can convert
+/// it. A reply is not bound to the schema's list, and `2 dl` is no more a
+/// count than `2 l`.
+bool _isMeasure(String unit) {
+  final name = unit.trim().toLowerCase();
+  return _baseAmount(1, name) != null || _otherMeasure.hasMatch(name);
+}
+
+/// Weights and volumes a model may spell outside the schema's list, in the
+/// languages the app ships. One missing here is taken for a count, as every
+/// unknown unit was before.
+final _otherMeasure = RegExp(
+  r'^(?:[mcd]?[gl]|d[ak]g|gr|gms?|mls|lbs|cc|fl.*oz|kilos?'
+  r'|[мсдк]?[гл]|гр|кіло|кило)\.?$'
+  r'|gram|lit(?:er|r)|ounce|pound|unze|pfund|грам|літр|литр',
+);
+
+/// The weights and volumes [line] writes in digits, wherever they stand.
+///
+/// Segment by segment, so the comma in `2 Eier,100g Toast` separates rather
+/// than belongs to a number.
+List<_StatedAmount> _statedAmounts(String line) => [
+  for (final segment in _segment(line))
+    for (final match in _statedAmount.allMatches(segment))
+      _amountFrom(match, segment),
+];
+
+_StatedAmount _amountFrom(RegExpMatch match, String segment) {
+  final before = match.group(1);
+  final after = match.group(4);
+  final factor = before ?? after;
+  final each = _readings(match.group(2)!);
+  final factors = factor == null ? {1.0} : _readings(factor);
+  // `drei x 330 ml` and `2 x 3 x 100 ml` are more than is read here, so
+  // they add up to nothing a reply could match.
+  final unread =
+      (before != null && after != null) ||
+      _factorBefore.hasMatch(segment.substring(0, match.start)) ||
+      _factorAfter.hasMatch(segment.substring(match.end));
+  final totals = {
+    if (!unread)
+      for (final f in factors)
+        for (final e in each) f * e,
+  };
+  final unit = match.group(3)!.toLowerCase();
+  return _StatedAmount(
+    quantities: totals,
+    numbers: {...totals, ...each, if (factor != null) ...factors},
+    unit: unit.startsWith('fl') ? 'fl.oz' : unit,
+  );
+}
+
+/// [raw] as a decimal, and as thousands where it can be either.
+Set<double> _readings(String raw) => {
+  _parseQuantity(raw),
+  if (RegExp(r'^[1-9]\d{0,2}[.,]\d{3}$').hasMatch(raw))
+    double.parse(raw.replaceAll(RegExp('[.,]'), '')),
+};
+
+/// `330 ml`, `3 x 330 ml` or `330 ml x 3`: factor, number, unit, factor.
+///
+/// Not after a letter, a digit or a separator, so neither `B12 g` nor the
+/// ends of `.5 l` and `1/2 l` are amounts. A Latin unit has to end its word,
+/// except before a script that puts no space there.
+final _statedAmount = RegExp(
+  '(?<![\\d.,/]|(?!$_unspacedScript)\\p{L})'
+  '(?:($_unsigned)\\s*[x×*]\\s*)?($_unsigned)\\s*'
+  '((?:kg|lb|ml|fl\\.?\\s*oz|oz|g|l)(?!(?!$_unspacedScript)[\\p{L}\\d])'
+  '|毫升|千克|克|升)'
+  '(?:\\s*[x×*]\\s*($_unsigned)(?![\\d.,/]))?',
+  caseSensitive: false,
+  unicode: true,
+);
+const _unsigned = r'\d+(?:[.,]\d+)?';
+
+final _factorAfter = RegExp(r'^\s*[x×*]\s*\d', caseSensitive: false);
+final _factorBefore = RegExp(
+  r'(?<!\p{L})[x×*]\s*$',
+  caseSensitive: false,
+  unicode: true,
+);
 
 /// A comma with a digit immediately before it *and* immediately after it
 /// is a decimal point; every other comma separates items. The lookarounds

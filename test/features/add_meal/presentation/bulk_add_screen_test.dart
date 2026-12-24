@@ -1858,6 +1858,32 @@ void main() {
     expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsOneWidget);
   });
 
+  testWidgets('a weight the line does not confirm is flagged', (tester) async {
+    // #1759. The potatoes have a serving, so the 2 of `two kg` was logged as
+    // two of them, with nothing on the row.
+    const line = 'two kg potatoes, 100g toast';
+    final interpreter = await _registerWithGatedReader({
+      'potatoes': [_meal('Potatoes', servingQuantity: 200)],
+      'toast': [_meal('Toast')],
+    }, _hostedStored);
+    await _startWaiting(tester, line);
+    interpreter.gate.complete(
+      validateParsedMealItems(const [
+        ParsedMealItem(query: 'potatoes', quantity: 2, unit: 'kg'),
+        ParsedMealItem(query: 'toast', quantity: 100, unit: 'g'),
+      ], statedIn: line),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
+
+    await tester.tap(_submitButton());
+    await tester.pumpAndSettle();
+
+    expect(_mealDetailBloc.writes.map((w) => w.mealName), ['Toast']);
+  });
+
   testWidgets('a flagged row is not written by Save all', (tester) async {
     // #973. The flag existed and the batch wrote the row anyway. A device
     // pass typed two eggs and three slices of bread against records with no

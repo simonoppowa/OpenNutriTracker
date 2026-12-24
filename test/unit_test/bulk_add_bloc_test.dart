@@ -872,6 +872,170 @@ void main() {
     expect(state.parseErrors, hasLength(1));
   });
 
+  group('a weight or volume the line does not confirm (#1759)', () {
+    // The reply goes through the same check the clients run it through.
+    Future<BulkAddLoadedState> read(
+      BulkAddBloc Function(List<ParsedMealItem>) bloc,
+      String line,
+      List<ParsedMealItem> reply,
+    ) =>
+        parse(bloc(validateParsedMealItems(reply, statedIn: line).items), line);
+
+    const otherFoods = ['coffee', 'eggs', 'apple', 'milk', 'toast', 'peanuts'];
+
+    BulkAddBloc Function(List<ParsedMealItem>) blocFor({double? serving}) =>
+        (items) => blocWithModelReply({
+          for (final name in [...otherFoods, 'food'])
+            name: [
+              meal(
+                name,
+                servingQuantity: serving,
+                servingUnit: serving == null ? null : 'g',
+              ),
+            ],
+        }, items);
+
+    for (final serving in [30.0, null]) {
+      final food = serving == null ? 'no serving' : 'a serving';
+
+      // Every row of the issue's table. The first three hold an amount in
+      // the middle of a phrase. `textStatesAUnit` decides whether that is
+      // read, so either answer is right here: the typed amount, or held back.
+      for (final (line, quantity, unit) in [
+        ('a cup of coffee with 50 ml milk', 50.0, 'ml'),
+        ('zwei Eier, 1 Apfel und 200 g Joghurt', 200.0, 'g'),
+        ('ein Glas Milch und 100g Toast', 100.0, 'g'),
+      ]) {
+        test('"$line" is never $quantity servings, food with $food', () async {
+          final state = await read(blocFor(serving: serving), line, [
+            ParsedMealItem(query: 'food', quantity: quantity, unit: unit),
+          ]);
+
+          final row = state.rows.single;
+          if (row.willBeLogged) {
+            expect(row.unit, unit);
+            expect(row.amountText, '${quantity.toInt()}');
+          } else {
+            expect(row.amountNeedsCheck, isTrue);
+          }
+        });
+      }
+
+      for (final (line, quantity, unit) in [
+        ('a pint of beer, 100g peanuts', 1.0, 'fl.oz'),
+        ('ein Glas Milch, 100g Toast', 1.0, 'l'),
+        ('two kg potatoes', 2.0, 'kg'),
+        ('3 x 330 ml beer', 3.0, 'ml'),
+      ]) {
+        test('"$line" holds $quantity $unit back, food with $food', () async {
+          final state = await read(blocFor(serving: serving), line, [
+            ParsedMealItem(query: 'food', quantity: quantity, unit: unit),
+          ]);
+
+          final row = state.rows.single;
+          expect(row.amountText, '${quantity.toInt()}');
+          expect(row.amountNeedsCheck, isTrue);
+          expect(row.willBeLogged, isFalse);
+          expect(state.loggableCount, 0);
+        });
+      }
+
+      test('a confirmed weight is logged, food with $food', () async {
+        final state = await read(
+          blocFor(serving: serving),
+          'ein Glas Milch, 100g Toast',
+          const [
+            ParsedMealItem(query: 'milk', quantity: 1, unit: 'l'),
+            ParsedMealItem(query: 'toast', quantity: 100, unit: 'g'),
+          ],
+        );
+
+        expect(state.rows[0].willBeLogged, isFalse);
+        expect(state.rows[1].unit, 'g');
+        expect(state.rows[1].amountText, '100');
+        expect(state.rows[1].amountNeedsCheck, isFalse);
+        expect(state.loggableCount, 1);
+      });
+    }
+
+    test('a plain count beside it is not held', () async {
+      final state = await read(blocFor(serving: 30), 'two kg food, 2 eggs', [
+        const ParsedMealItem(query: 'food', quantity: 2, unit: 'kg'),
+        const ParsedMealItem(query: 'eggs', quantity: 2),
+      ]);
+
+      expect(state.rows.map((r) => r.willBeLogged), [false, true]);
+    });
+
+    test('an amount alone does not settle it, a unit does', () async {
+      final bloc = blocFor(serving: 30)(
+        validateParsedMealItems(const [
+          ParsedMealItem(query: 'food', quantity: 2, unit: 'kg'),
+        ], statedIn: 'two kg food').items,
+      );
+      await parse(bloc, 'two kg food');
+
+      bloc.add(const ChangeRowAmountEvent(0, '2000'));
+      final edited = await bloc.stream.first as BulkAddLoadedState;
+      expect(edited.rows.single.willBeLogged, isFalse);
+
+      bloc.add(const ChangeRowUnitEvent(0, 'g'));
+      final settled = await bloc.stream.first as BulkAddLoadedState;
+      expect(settled.rows.single.amountNeedsCheck, isFalse);
+      expect(settled.rows.single.willBeLogged, isTrue);
+    });
+
+    test('another food does not settle it', () async {
+      final bloc = blocWithModelReply(
+        {
+          'potatoes': [
+            meal('Potatoes'),
+            meal('Potatoes baked', servingQuantity: 200),
+          ],
+        },
+        validateParsedMealItems(const [
+          ParsedMealItem(query: 'potatoes', quantity: 2, unit: 'kg'),
+        ], statedIn: 'two kg potatoes').items,
+      );
+      final before = await parse(bloc, 'two kg potatoes');
+      final other = 1 - before.rows.single.selectedIndex;
+
+      bloc.add(ChangeRowCandidateEvent(0, other));
+      final after = await bloc.stream.first as BulkAddLoadedState;
+
+      expect(after.rows.single.selectedIndex, other);
+      expect(after.rows.single.willBeLogged, isFalse);
+    });
+
+    test('a portion of the food does not settle it', () async {
+      const bag = MealPortionEntity(
+        label: '1 bag',
+        gramWeight: 500,
+        localized: false,
+      );
+      final bloc = blocWithModelReply(
+        {
+          'rice': [
+            meal('Rice', servingQuantity: 500, portions: [bag]),
+          ],
+        },
+        validateParsedMealItems(const [
+          ParsedMealItem(
+            query: 'rice',
+            quantity: 2,
+            unit: 'kg',
+            portion: 'bag',
+          ),
+        ], statedIn: 'two kg bag of rice').items,
+      );
+
+      final row = (await parse(bloc, 'two kg bag of rice')).rows.single;
+
+      expect(row.amountNeedsCheck, isTrue);
+      expect(row.willBeLogged, isFalse);
+    });
+  });
+
   group('reading a photo', () {
     Future<BulkAddState> readPhoto(
       Map<String, List<MealEntity>> results,
