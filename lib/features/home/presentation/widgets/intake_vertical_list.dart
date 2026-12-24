@@ -4,12 +4,14 @@ import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/split_recipe_intake_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/copy_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/copy_to_profile_sheet.dart';
 import 'package:opennutritracker/core/presentation/widgets/delete_all_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/intake_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/placeholder_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/share_qr_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/split_recipe_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
@@ -17,6 +19,7 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/vertical_list_popup_menu_selections.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
@@ -378,6 +381,9 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                         title: S.of(context).shareFoodLabel,
                         fileBaseName: 'food_qr',
                       ),
+                      onSplitRecipe: _canSplit(intakeEntity)
+                          ? () => _splitRecipe(intakeEntity)
+                          : null,
                       firstListElement: false,
                       usesImperialUnits: widget.usesImperialUnits,
                       sortType: widget.sortType,
@@ -420,6 +426,39 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
             : null,
       ),
     );
+  }
+
+  bool _canSplit(IntakeEntity intake) =>
+      intake.meal.source == MealSourceEntity.recipe &&
+      locator<SplitRecipeIntakeUsecase>().preview(intake) != null;
+
+  Future<void> _splitRecipe(IntakeEntity intake) async {
+    // The Diary replaces this list while it reloads, so nothing after the
+    // write may need its context.
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    void report(String message) =>
+        messenger.showSnackBar(SnackBar(content: Text(message)));
+
+    final usecase = locator<SplitRecipeIntakeUsecase>();
+    // Read again: the recipe can be gone since the menu was built.
+    final split = usecase.preview(intake);
+    if (split == null) return report(s.splitRecipeErrorLabel);
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => SplitRecipeDialog(split: split),
+    );
+    if (confirmed != true) return;
+
+    var done = false;
+    try {
+      done = await usecase.split(split);
+    } catch (_) {
+      // Undone and logged by the use case.
+    }
+    _refreshPages();
+    report(done ? s.itemUpdatedSnackbar : s.splitRecipeErrorLabel);
   }
 
   Widget _buildSortMenu(BuildContext context) {
@@ -483,6 +522,10 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
       await _homeBloc.deleteIntakeItem(entity);
     });
 
+    _refreshPages();
+  }
+
+  void _refreshPages() {
     // Refresh Home Page
     locator<HomeBloc>().add(const LoadItemsEvent());
 
