@@ -1,5 +1,6 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/data/repository/health_import_repository.dart';
@@ -52,6 +53,7 @@ class _FakeHealthImportRepository extends Fake
   bool granted = true;
   double? bodyFatPercent;
   int requestPermissionsCalls = 0;
+  Object? requestError;
 
   @override
   Future<bool> isAvailable() async => available;
@@ -59,6 +61,8 @@ class _FakeHealthImportRepository extends Fake
   @override
   Future<bool> requestPermissions() async {
     requestPermissionsCalls++;
+    final error = requestError;
+    if (error != null) throw error;
     return granted;
   }
 
@@ -69,6 +73,7 @@ class _FakeHealthImportRepository extends Fake
 class _FakeImportWorkoutsUsecase extends Fake implements ImportWorkoutsUsecase {
   int importedCount = 0;
   int importNowCalls = 0;
+  Object? importError;
 
   @override
   int energyUpdates = 0;
@@ -76,6 +81,8 @@ class _FakeImportWorkoutsUsecase extends Fake implements ImportWorkoutsUsecase {
   @override
   Future<int> importNow() async {
     importNowCalls++;
+    final error = importError;
+    if (error != null) throw error;
     return importedCount;
   }
 }
@@ -284,6 +291,64 @@ void main() {
     expect(importWorkoutsUsecase.importNowCalls, 1);
     expect(find.byType(SnackBar), findsOneWidget);
     expect(find.text(l10nEn.healthSyncImportedCountLabel(0)), findsOneWidget);
+  });
+
+  testWidgets('Import now asks for patience when Health Connect rate limits '
+      'the read', (tester) async {
+    storeConfig(healthImportEnabled: true);
+    importWorkoutsUsecase.importError = PlatformException(
+      code: 'health_connect_rate_limited',
+    );
+
+    await pumpScreen(tester);
+    await tester.tap(_byIdentifier('health-sync-import-now'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(
+      find.text(l10nEn.healthSyncRateLimitedLabel(healthPlatformName)),
+      findsOneWidget,
+    );
+    expect(
+      find.text(l10nEn.healthSyncPermissionDeniedLabel(healthPlatformName)),
+      findsNothing,
+    );
+  });
+
+  testWidgets('any other import failure still points at the access', (
+    tester,
+  ) async {
+    storeConfig(healthImportEnabled: true);
+    importWorkoutsUsecase.importError = PlatformException(
+      code: 'permission_denied',
+    );
+
+    await pumpScreen(tester);
+    await tester.tap(_byIdentifier('health-sync-import-now'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(
+      find.text(l10nEn.healthSyncPermissionDeniedLabel(healthPlatformName)),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a rate limit while opting in is not called a refusal', (
+    tester,
+  ) async {
+    healthImportRepository.requestError = PlatformException(
+      code: 'health_connect_rate_limited',
+    );
+
+    await pumpScreen(tester);
+    await optIn(tester);
+
+    expect(settingsBloc.importEnabledCalls, isEmpty);
+    expect(
+      find.text(l10nEn.healthSyncRateLimitedLabel(healthPlatformName)),
+      findsOneWidget,
+    );
   });
 
   testWidgets('every interactive widget carries an accessibility identifier', (
