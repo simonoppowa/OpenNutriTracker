@@ -436,7 +436,11 @@ void main() {
       expect(config.enabled, isTrue);
       expect(platform.pending, isNotEmpty);
 
-      await scheduler.refresh(locale: _en);
+      // Some days are gone. The next food brings them back, although it
+      // does not change which day to leave out.
+      platform.failCall = (_) => false;
+      await log(at(0, 10));
+      expect(platform.remindersOn(day(0)), isEmpty);
       expectEveryDay(from: 1);
     });
 

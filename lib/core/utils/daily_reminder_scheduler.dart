@@ -114,6 +114,10 @@ class DailyReminderScheduler {
           } else {
             await _configRepository.setNotificationsEnabled(false);
             cancelFailed = true;
+            // A skipped day takes several cancels. If one fails half-way and
+            // the switch goes back to on, some days are gone, so the next
+            // [foodChanged] must set them all again.
+            _scheduled = null;
             await _notificationService.cancelDailyReminder();
           }
         } catch (_) {
