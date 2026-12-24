@@ -207,6 +207,13 @@ duplicating it) and `sourceReportedKcal` (the energy the device reported before
 the workout calorie credit); the latter two are `null` on manually logged
 activities, and all three round-trip on import/export.
 
+<a id="entry-times"></a>**Entry times.** An intake's `dateTime` and an activity's
+`date` are written as the clock showed where the entry was logged, without an
+offset, and an import reads them in the device's time zone at the time of the
+import. An offset in the file (`2026-05-13T08:15:00.000-03:00`) wins over the
+device's zone. Midnight with a `Z` is an entry with a day but no time. The CSV
+columns `date_time` and `date` follow the same rule.
+
 ### `user_tracked_day.json`
 
 Array of per-day calorie/macro totals:
@@ -371,7 +378,7 @@ Header lookup is case-insensitive.
 | Column                          | Type   | Required | Notes                                          |
 | ------------------------------- | ------ | -------- | ---------------------------------------------- |
 | `id`                            | string | yes      | Intake UUID.                                   |
-| `date_time`                     | string | yes      | ISO-8601 timestamp.                            |
+| `date_time`                     | string | yes      | ISO-8601 timestamp, see [Entry times](#entry-times). |
 | `type`                          | enum   | yes      | `breakfast` / `lunch` / `dinner` / `snack`.    |
 | `amount`                        | number | yes      | Quantity logged.                               |
 | `unit`                          | string | yes      | e.g. `g`, `ml`, `serving`.                     |
@@ -418,7 +425,7 @@ Header lookup is case-insensitive.
 | Column              | Type   | Required | Notes                                                                  |
 | ------------------- | ------ | -------- | ---------------------------------------------------------------------- |
 | `id`                | string | yes      | UUID.                                                                  |
-| `date`              | string | yes      | ISO-8601 timestamp.                                                    |
+| `date`              | string | yes      | ISO-8601 timestamp, see [Entry times](#entry-times).                   |
 | `duration`          | number | yes      | Minutes.                                                               |
 | `burned_kcal`       | number | yes      |                                                                        |
 | `activity_code`     | string | yes      | 2024 Adult Compendium code.                                            |

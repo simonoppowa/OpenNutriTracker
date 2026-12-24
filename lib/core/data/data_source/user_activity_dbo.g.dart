@@ -73,13 +73,16 @@ UserActivityDBO _$UserActivityDBOFromJson(Map<String, dynamic> json) =>
       json['id'] as String,
       (json['duration'] as num).toDouble(),
       (json['burnedKcal'] as num).toDouble(),
-      DateTime.parse(json['date'] as String),
+      LoggedTime.momentOfText(json['date'] as String),
       PhysicalActivityDBO.fromJson(
         json['physicalActivityDBO'] as Map<String, dynamic>,
       ),
       userKcal: (json['userKcal'] as num?)?.toDouble(),
       externalId: json['externalId'] as String?,
       sourceReportedKcal: (json['sourceReportedKcal'] as num?)?.toDouble(),
+      loggedUtcOffsetMinutes: LoggedTime.offsetOfText(
+        UserActivityDBO._loggedAtText(json, 'loggedUtcOffsetMinutes') as String,
+      ),
     );
 
 Map<String, dynamic> _$UserActivityDBOToJson(UserActivityDBO instance) =>

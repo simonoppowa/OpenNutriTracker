@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_nutriments_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/physical_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/csv_row_parser.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/web_url.dart';
@@ -276,7 +277,10 @@ class CsvDataExporter {
           amount: _double(row['amount']) ?? 0,
           type: _parseIntakeType(row['type']),
           meal: meal,
-          dateTime: DateTime.parse(row['date_time'] ?? ''),
+          dateTime: LoggedTime.momentOfText(row['date_time'] ?? ''),
+          loggedUtcOffsetMinutes: LoggedTime.offsetOfText(
+            row['date_time'] ?? '',
+          ),
         ),
       );
     }
@@ -308,11 +312,12 @@ class CsvDataExporter {
           row['id'] ?? '',
           _double(row['duration']) ?? 0,
           _double(row['burned_kcal']) ?? 0,
-          DateTime.parse(row['date'] ?? ''),
+          LoggedTime.momentOfText(row['date'] ?? ''),
           pa,
           userKcal: _double(row['user_kcal']),
           externalId: _nullable(row['external_id']),
           sourceReportedKcal: _double(row['source_reported_kcal']),
+          loggedUtcOffsetMinutes: LoggedTime.offsetOfText(row['date'] ?? ''),
         ),
       );
     }

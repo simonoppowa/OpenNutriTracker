@@ -16,6 +16,7 @@ class UserActivityDBO extends HiveObject {
   @HiveField(2)
   final double burnedKcal;
   @HiveField(3)
+  @JsonKey(fromJson: LoggedTime.momentOfText)
   final DateTime date;
 
   @HiveField(4)
@@ -49,9 +50,13 @@ class UserActivityDBO extends HiveObject {
   /// recorded, and for a UTC day label.
   ///
   /// Not exported: [toJson] writes [date] as that zone's clock instead,
-  /// which a restore reads back on the same day anywhere.
+  /// and a restore records the zone it reads that clock in.
   @HiveField(8)
-  @JsonKey(includeFromJson: false, includeToJson: false)
+  @JsonKey(
+    readValue: _loggedAtText,
+    fromJson: LoggedTime.offsetOfText,
+    includeToJson: false,
+  )
   final int? loggedUtcOffsetMinutes;
 
   UserActivityDBO(
@@ -92,6 +97,9 @@ class UserActivityDBO extends HiveObject {
       loggedUtcOffsetMinutes: LoggedTime.offsetOf(userActivityEntity.date),
     );
   }
+
+  static Object? _loggedAtText(Map<dynamic, dynamic> json, String _) =>
+      json['date'];
 
   factory UserActivityDBO.fromJson(Map<String, dynamic> json) =>
       _$UserActivityDBOFromJson(json);

@@ -695,15 +695,121 @@ void main() {
       expect(json['dateTime'], '2026-04-08T22:30:00.000');
       expect(json.containsKey('loggedUtcOffsetMinutes'), isFalse);
       final restored = IntakeDBO.fromJson(jsonDecode(jsonEncode(json)));
-      expect(restored.loggedUtcOffsetMinutes, isNull);
-      expect(_key(restored.dateTime, null), '2026-04-08');
+      expect(
+        _key(restored.dateTime, restored.loggedUtcOffsetMinutes),
+        '2026-04-08',
+      );
 
       final run = _activity('r', 100, at).toJson();
       expect(run['date'], '2026-04-08T22:30:00.000');
+      final restoredRun = UserActivityDBO.fromJson(jsonDecode(jsonEncode(run)));
       expect(
-        _key(UserActivityDBO.fromJson(jsonDecode(jsonEncode(run))).date, null),
+        _key(restoredRun.date, restoredRun.loggedUtcOffsetMinutes),
         '2026-04-08',
       );
+    });
+
+    // One entry of each kind, read from JSON and from CSV with [text] as
+    // its time: the stored instant and the offset recorded with it.
+    List<(DateTime, int?)> imported(String text) {
+      final at = DateTime(2026, 4, 8, 22, 30);
+      final food = _intake('a', 100, at);
+      final run = _activity('r', 100, at);
+      IntakeDBO csvFood(String csv) =>
+          CsvDataExporter.parseIntakesFromCsv(csv).single;
+      UserActivityDBO csvRun(String csv) =>
+          CsvDataExporter.parseUserActivitiesFromCsv(csv).single;
+      String withText(String csv, DateTime clock) {
+        final changed = csv.replaceFirst(clock.toIso8601String(), text);
+        expect(changed, contains(text));
+        return changed;
+      }
+
+      final foods = [
+        IntakeDBO.fromJson(
+          jsonDecode(jsonEncode(food.toJson()..['dateTime'] = text)),
+        ),
+        csvFood(
+          withText(CsvDataExporter.intakesToCsv([food]), food.loggedDateTime),
+        ),
+      ];
+      final runs = [
+        UserActivityDBO.fromJson(
+          jsonDecode(jsonEncode(run.toJson()..['date'] = text)),
+        ),
+        csvRun(
+          withText(CsvDataExporter.userActivitiesToCsv([run]), run.loggedDate),
+        ),
+      ];
+      return [
+        for (final f in foods) (f.dateTime, f.loggedUtcOffsetMinutes),
+        for (final r in runs) (r.date, r.loggedUtcOffsetMinutes),
+      ];
+    }
+
+    test('an imported entry records the zone it is restored in, so a later '
+        'trip leaves it on its day', () {
+      // The text of every backup, old ones included: a clock, no offset.
+      final clock = DateTime(2026, 4, 8, 22, 30);
+      for (final (at, offset) in imported('2026-04-08T22:30:00.000')) {
+        expect(at, clock);
+        expect(offset, clock.timeZoneOffset.inMinutes);
+      }
+    });
+
+    test('an offset written in the file wins over the current zone', () {
+      for (final (text, minutes) in [
+        ('2026-04-08T22:30:00.000-03:00', _brazil),
+        ('2026-04-08T22:30:00-0300', _brazil),
+        ('2026-04-08T22:30:00+14', _kiribati),
+        ('2026-04-08T22:30:00.000+05:45', 345),
+        ('2026-04-08T22:30:00-02:30', -150),
+      ]) {
+        for (final (at, offset) in imported(text)) {
+          expect(offset, minutes, reason: text);
+          expect(at.isUtc, isFalse, reason: text);
+          expect(at.isAtSameMomentAs(DateTime.parse(text)), isTrue);
+          final clock = LoggedTime.wallClock(at, offset);
+          expect([clock.day, clock.hour, clock.minute], [8, 22, 30]);
+        }
+      }
+    });
+
+    test('a day label and a date without a time import as they did', () {
+      for (final (at, offset) in imported('2026-04-08T00:00:00.000Z')) {
+        expect(at, DateTime.utc(2026, 4, 8));
+        expect(offset, isNull);
+      }
+      // The day of a bare date must not be read as an offset.
+      for (final (at, offset) in imported('2026-04-08')) {
+        expect(at, DateTime(2026, 4, 8));
+        expect(offset, DateTime(2026, 4, 8).timeZoneOffset.inMinutes);
+      }
+    });
+
+    test('an unreadable or empty time still rejects the file', () {
+      for (final text in ['', 'yesterday', '2026-04-08T22:30:00+3']) {
+        final food = _intake('a', 100, DateTime(2026, 4, 8)).toJson();
+        final run = _activity('r', 100, DateTime(2026, 4, 8)).toJson();
+        food['dateTime'] = text;
+        run['date'] = text;
+        expect(
+          () => IntakeDBO.fromJson(jsonDecode(jsonEncode(food))),
+          throwsFormatException,
+        );
+        expect(
+          () => UserActivityDBO.fromJson(jsonDecode(jsonEncode(run))),
+          throwsFormatException,
+        );
+        expect(
+          () => CsvDataExporter.parseIntakesFromCsv('id,date_time\na,$text'),
+          throwsFormatException,
+        );
+        expect(
+          () => CsvDataExporter.parseUserActivitiesFromCsv('id,date\na,$text'),
+          throwsFormatException,
+        );
+      }
     });
 
     test('JSON of a day label or an unpinned entry is unchanged', () {

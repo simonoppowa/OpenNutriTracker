@@ -68,7 +68,10 @@ IntakeDBO _$IntakeDBOFromJson(Map<String, dynamic> json) => IntakeDBO(
   amount: (json['amount'] as num).toDouble(),
   type: $enumDecode(_$IntakeTypeDBOEnumMap, json['type']),
   meal: MealDBO.fromJson(json['meal'] as Map<String, dynamic>),
-  dateTime: DateTime.parse(json['dateTime'] as String),
+  dateTime: LoggedTime.momentOfText(json['dateTime'] as String),
+  loggedUtcOffsetMinutes: LoggedTime.offsetOfText(
+    IntakeDBO._loggedAtText(json, 'loggedUtcOffsetMinutes') as String,
+  ),
 );
 
 Map<String, dynamic> _$IntakeDBOToJson(IntakeDBO instance) => <String, dynamic>{

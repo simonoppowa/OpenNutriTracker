@@ -57,7 +57,7 @@ class UserActivityDataSource {
   /// derived id, and re-importing an old backup would then duplicate its
   /// blank-id rows.
   static List<String?> _contentOf(UserActivityDBO dbo) => [
-    dbo.date.toIso8601String(),
+    dbo.loggedDate.toIso8601String(),
     dbo.physicalActivityDBO.code,
     dbo.physicalActivityDBO.specificActivity,
     contentNumber(dbo.duration),

@@ -22,6 +22,33 @@ abstract final class LoggedTime {
   static int? offsetOf(DateTime moment) =>
       moment.isUtc ? null : moment.timeZoneOffset.inMinutes;
 
+  /// The moment an entry's ISO-8601 time in a backup names, as Hive hands
+  /// one back: local, or UTC for a day label (written with a `Z`).
+  static DateTime momentOfText(String text) {
+    final moment = DateTime.parse(text);
+    return _offsetInText(text) == null ? moment : moment.toLocal();
+  }
+
+  /// The offset to record for an entry restored from [text]: the one it
+  /// carries, or else the current zone's, as an export writes the logged
+  /// clock without one. Null for a day label. Without it, a restored entry
+  /// would move with the next change of zone (#1309).
+  static int? offsetOfText(String text) =>
+      _offsetInText(text) ?? offsetOf(DateTime.parse(text));
+
+  static final _textOffset = RegExp(r'([+-])(\d\d):?(\d\d)?$');
+
+  static int? _offsetInText(String text) {
+    // `DateTime.parse` returns UTC only for a time with a zone. Without this
+    // the day of a bare `2026-04-08` would read as an offset.
+    if (!DateTime.parse(text).isUtc) return null;
+    final match = _textOffset.firstMatch(text.trim());
+    if (match == null) return null;
+    final minutes =
+        int.parse(match.group(2)!) * 60 + int.parse(match.group(3) ?? '0');
+    return match.group(1) == '-' ? -minutes : minutes;
+  }
+
   /// [stored]'s wall clock in the zone [loggedOffsetMinutes] was recorded
   /// in, for day keys: a UTC `DateTime` whose fields are that clock, so
   /// no lookup of the current zone is needed. Unchanged when there is no

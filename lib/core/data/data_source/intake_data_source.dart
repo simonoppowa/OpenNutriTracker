@@ -56,7 +56,7 @@ class IntakeDataSource {
   /// any two equal rows do. Changing this list moves every derived id, and
   /// re-importing an old backup would then duplicate its blank-id rows.
   static List<String?> _contentOf(IntakeDBO dbo) => [
-    dbo.dateTime.toIso8601String(),
+    dbo.loggedDateTime.toIso8601String(),
     dbo.type.name,
     contentNumber(dbo.amount),
     dbo.unit,
