@@ -46,11 +46,15 @@ void main() {
     // moves this argument (#139).
     final today = DateTime(2026, 5, 10);
 
-    test('does not reach past the start of the window', () {
+    test('a run as long as the window keeps its length overnight', () {
       final onTrack = {for (var i = 1; i <= 20; i++) DateTime(2026, 5, 10 - i)};
       final s = streakStats(onTrack, DateTime(2026, 5, 4), today);
-      expect(s.current, 6);
-      expect(s.longest, 6);
+      expect(s.current, 7); // the 3rd..9th, as last night showed it
+      expect(s.longest, 7);
+
+      final met = streakStats({...onTrack, today}, DateTime(2026, 5, 4), today);
+      expect(met.current, 7); // the 4th..10th
+      expect(met.longest, 7);
     });
 
     test('keeps a longer run from earlier as the longest', () {
@@ -62,12 +66,6 @@ void main() {
       final s = streakStats(onTrack, DateTime(2026, 5, 1), today);
       expect(s.current, 2);
       expect(s.longest, 5);
-    });
-
-    test('a one-day window has no yesterday to fall back on', () {
-      final s = streakStats({DateTime(2026, 5, 9)}, today, today);
-      expect(s.current, 0);
-      expect(s.longest, 0);
     });
 
     // Europe/Berlin falls back on 2025-10-26 and springs forward on

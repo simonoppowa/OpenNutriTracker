@@ -8,7 +8,8 @@ import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 /// (both date-only, inclusive). A day not present in [onTrackDays] — whether
 /// off-track or simply untracked — breaks the run. [current] counts the run
 /// ending at [today]; while today isn't on track, which it can still become,
-/// the run ending the day before (#549).
+/// the run ending the day before (#549). That run may start on the day before
+/// [windowStart], so a run as long as the window doesn't lose a day overnight.
 ({int current, int longest}) streakStats(
   Set<DateTime> onTrackDays,
   DateTime windowStart,
@@ -32,7 +33,8 @@ import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
   }
 
   var current = 0;
-  for (var i = onTrackDays.contains(today) ? 0 : 1; i <= total; i++) {
+  final open = onTrackDays.contains(today) ? 0 : 1;
+  for (var i = open; i <= total + open; i++) {
     final day = DateTime(today.year, today.month, today.day - i);
     if (onTrackDays.contains(day)) {
       current++;
@@ -40,6 +42,8 @@ import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
       break;
     }
   }
+
+  if (current > longest) longest = current;
 
   return (current: current, longest: longest);
 }

@@ -67,6 +67,7 @@ class _TrendsView extends StatelessWidget {
             _StreakCard(
               days: state.days,
               priorWeek: state.priorWeek,
+              dayBeforeWindow: state.dayBeforeWindow,
               rangeDays: state.windowDays,
               palette: palette,
             ),
@@ -133,11 +134,13 @@ class _RangeSelector extends StatelessWidget {
 class _StreakCard extends StatelessWidget {
   final List<TrackedDayEntity> days;
   final List<TrackedDayEntity> priorWeek;
+  final TrackedDayEntity? dayBeforeWindow;
   final int rangeDays;
   final AppPalette palette;
   const _StreakCard({
     required this.days,
     required this.priorWeek,
+    required this.dayBeforeWindow,
     required this.rangeDays,
     required this.palette,
   });
@@ -161,7 +164,12 @@ class _StreakCard extends StatelessWidget {
       for (final d in days)
         if (onTrack(d)) DateTime(d.day.year, d.day.month, d.day.day),
     };
-    final stats = streakStats(onTrackDays, windowStart, today);
+    final before = dayBeforeWindow;
+    final stats = streakStats({
+      ...onTrackDays,
+      if (before != null && onTrack(before))
+        DateTime(before.day.year, before.day.month, before.day.day),
+    }, windowStart, today);
     // The streak runs up to yesterday and today can still join it (#549).
     final todayOpen = stats.current > 0 && !onTrackDays.contains(today);
     final streakColor = todayOpen ? palette.textMuted : accent;
