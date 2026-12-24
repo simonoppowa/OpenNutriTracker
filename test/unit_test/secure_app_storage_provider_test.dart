@@ -222,6 +222,18 @@ void main() {
       },
     );
 
+    // 10.3.4 cannot open what app 1.1.0 and older (plugin 9.2.3) stored: the
+    // legacy read fails on every launch. Nothing else in CI would notice.
+    test('the plugin stays on the version that can read 1.1.0 installs', () {
+      final lock = File('pubspec.lock').readAsStringSync();
+      final version = RegExp(
+        r'^  flutter_secure_storage:\n(?:    .*\n)*?    version: "([^"]+)"',
+        multiLine: true,
+      ).firstMatch(lock)?.group(1);
+
+      expect(version, '10.3.3');
+    });
+
     test('the shared static instance writes to the namespaced store', () async {
       await SecureAppStorageProvider.secureAppStorage.write(
         key: 'k',

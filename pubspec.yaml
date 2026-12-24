@@ -43,7 +43,10 @@ dependencies:
   json_annotation: ^4.12.0
   logging: ^1.3.0
   path_provider: ^2.1.6
-  flutter_secure_storage: ^10.3.3
+  # Pinned: 10.3.4 cannot read what app 1.1.0 and older (plugin 9.2.3) stored,
+  # so those installs would never open again. Do not raise it without testing
+  # that upgrade on a device; the v11 bump is #809.
+  flutter_secure_storage: 10.3.3
   cupertino_icons: ^2.0.0
   package_info_plus: ^10.2.2
   url_launcher: ^6.3.3
