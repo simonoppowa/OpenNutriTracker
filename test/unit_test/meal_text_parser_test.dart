@@ -567,6 +567,22 @@ void main() {
       'a 1.5l bottle of water',
       'a 0.5 L beer',
       '一碗200克米饭',
+      // Joined to the word it describes, as English and German write it.
+      'a 12-oz steak with salad',
+      'eine 330-ml-Dose Cola',
+      'eine 0,5-l-Flasche Wasser',
+      // A Latin symbol in a script that puts no space after it.
+      '一碗200g米饭',
+      '牛乳200mlとパン',
+      '우유 200ml랑 빵',
+      // `fl.oz` is a unit the model may answer with.
+      'a 12 fl oz can of coke',
+      'a 12 fl. oz. can of coke',
+      // Amounts under one.
+      'a ½ l bottle of water',
+      'a 1½ l bottle of water',
+      'a .5 l bottle of water',
+      '3x330ml beer',
     ]) {
       test(text, () => expect(textStatesAUnit(text), isTrue));
     }
@@ -576,6 +592,9 @@ void main() {
       '3 lemons and a glass of milk',
       'vitamin B12 tablet',
       'a bowl of borscht with sour cream',
+      '4 olives and 2 lychees',
+      '1 egg and 5 gummies',
+      '3x large eggs',
     ]) {
       test('but not $text', () => expect(textStatesAUnit(text), isFalse));
     }
@@ -590,6 +609,29 @@ void main() {
 
       expect(result.items.single.unit, 'ml');
       expect(result.items.single.quantity, 330);
+    });
+
+    // #1759: both models tried there answered `3 ml` to this line.
+    for (final text in ['3 x 330 ml beer', '3x330ml beer', '3 × 330 ml beer']) {
+      test('but not for the count in $text', () {
+        ParsedMealItem read(double quantity) => validateParsedMealItems([
+          ParsedMealItem(query: 'beer', quantity: quantity, unit: 'ml'),
+        ], statedIn: text).items.single;
+
+        expect(read(3).unit, isNull);
+        expect(read(3).quantity, 3);
+        expect(read(330).unit, 'ml');
+        expect(read(990).unit, 'ml');
+      });
+    }
+
+    test('unless the same number is an amount as well', () {
+      final result = validateParsedMealItems(const [
+        ParsedMealItem(query: 'pasta', quantity: 200, unit: 'g'),
+        ParsedMealItem(query: 'salt', quantity: 2, unit: 'g'),
+      ], statedIn: '2 x 100 g pasta and 2 g salt');
+
+      expect(result.items.map((item) => item.unit), ['g', 'g']);
     });
   });
 

@@ -192,22 +192,56 @@ bool textStatesAUnit(String input) => _segment(input).any(
       _unitInPhrase.hasMatch(segment),
 );
 
-/// A number with a unit symbol against it, anywhere in a segment.
+/// `½` and its like, one character each.
+const _fraction = '[¼-¾⅐-⅞]';
+
+/// A number with a unit symbol against it, anywhere in a segment. A hyphen
+/// may join the two, as in `a 12-oz steak` and `330-ml-Dose`.
 ///
 /// The Latin symbols must end the word, so `2 large eggs` states no `l` and
 /// `3 lemons` no `l`; the number must not follow a letter, so `B12 tablet`
-/// states nothing either, except in a script that puts no space between
-/// words (`一碗200克米饭`). The CJK symbols need no word boundary for the
-/// same reason.
+/// states nothing either. A letter of a script that puts no space between
+/// words ends neither of them (`一碗200g米饭`), and nor does the `x` of
+/// `3x330ml`. The CJK symbols need no word boundary for the same reason.
+const _amountInPhrase =
+    r'(?:(?<=\d\s*[x×])|(?<![\d.,]|(?!'
+    '$_unspacedScript'
+    r')\p{L}))'
+    '(?:[.,]?(?<amount>$_number)$_fraction?|$_fraction)'
+    r'(?:\s*|[-‐‑])'
+    r'(?:(?:kg|lb|ml|(?:fl\.?\s*)?oz|g|l)(?!(?!'
+    '$_unspacedScript'
+    r')[\p{L}\d])|毫升|千克|克|升)';
+
 final _unitInPhrase = RegExp(
-  r'(?<![\d.,]|(?!'
-  '$_unspacedScript'
-  r')\p{L})'
-  '$_number'
-  r'\s*(?:(?:kg|lb|ml|oz|g|l)(?![\p{L}\d])|毫升|千克|克|升)',
+  _amountInPhrase,
   unicode: true,
   caseSensitive: false,
 );
+
+/// The `3` of `3 x 330 ml`.
+final _countOfAmounts = RegExp(
+  '(?<![\\d.,])(?<count>$_number)\\s*[x×]\\s*(?=$_amountInPhrase)',
+  unicode: true,
+  caseSensitive: false,
+);
+
+/// The numbers [input] uses only to count an amount, as `3 x 330 ml` does.
+///
+/// The unit there belongs to the 330. A model asked for one number answered
+/// `3 ml` to that line (#1759), and a unit kept on it logs three millilitres
+/// of beer. A number that is an amount as well (`2 x 100 g pasta and 2 g
+/// salt`) is left out, because nothing says which of the two is meant.
+Set<double> _countsOfAmounts(String input) {
+  Set<double> read(RegExp pattern, String group) => {
+    for (final match in pattern.allMatches(input))
+      if (match.namedGroup(group) case final number?) _parseQuantity(number),
+  };
+  final counts = read(_countOfAmounts, 'count');
+  return counts.isEmpty
+      ? counts
+      : counts.difference(read(_unitInPhrase, 'amount'));
+}
 
 MealTextParseResult validateParsedMealItems(
   List<ParsedMealItem> candidates, {
@@ -224,15 +258,23 @@ MealTextParseResult validateParsedMealItems(
   // segments reliably enough to ask the question per row, and `100g Toast,
   // 2 Eier` states a unit, so nothing there changes. It is a narrowing of
   // today's behaviour, not a replacement for it.
-  if (statedIn != null && !textStatesAUnit(statedIn)) {
+  //
+  // The one number that is known not to carry the unit is the count in
+  // `3 x 330 ml` — see [_countsOfAmounts].
+  if (statedIn != null) {
+    final statesAUnit = textStatesAUnit(statedIn);
+    final counts = _countsOfAmounts(statedIn);
     candidates = [
       for (final c in candidates)
-        ParsedMealItem(
-          query: c.query,
-          quantity: c.quantity,
-          unit: null,
-          portion: c.portion,
-        ),
+        if (statesAUnit && !counts.contains(c.quantity))
+          c
+        else
+          ParsedMealItem(
+            query: c.query,
+            quantity: c.quantity,
+            unit: null,
+            portion: c.portion,
+          ),
     ];
   }
 
