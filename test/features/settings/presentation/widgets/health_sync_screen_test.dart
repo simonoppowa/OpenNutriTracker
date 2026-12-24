@@ -456,12 +456,19 @@ void main() {
         );
       });
 
-      test('$platform: says nothing is written back', () {
+      test('$platform: says what is read is not written back', () {
         expect(
           body.toLowerCase(),
           contains('written back'),
           reason: 'read-only access is a disclosure element, not a detail',
         );
+      });
+
+      test('$platform: does not deny the export its own switch offers', () {
+        // The app does write to the store once that is on, so the promise
+        // may only cover what the import reads.
+        expect(body.toLowerCase(), isNot(contains('nothing is written back')));
+        expect(body, contains('only if you turn on their export separately'));
       });
 
       test('$platform: says nothing leaves the device', () {
