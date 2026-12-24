@@ -199,13 +199,18 @@ void main() {
       // portions beats a longer one with more. Measured over the 39 survey
       // families with more than twenty members, the other order picked a
       // dish over its ingredient — FDC counts french fries in more ways
-      // than a potato.
+      // than a potato. (Within two characters they count as equally short,
+      // see `resolver_tie_break_test`.)
       final rows = [
-        meal('Apple, baked', source: MealSourceEntity.fdc, portions: 7),
-        meal('Apple, raw', source: MealSourceEntity.fdc, portions: 2),
+        meal(
+          'Potato, french fries, NFS',
+          source: MealSourceEntity.fdc,
+          portions: 7,
+        ),
+        meal('Potato, NFS', source: MealSourceEntity.fdc, portions: 4),
       ];
 
-      expect(names(rankForResolution(rows, 'apple')).first, 'Apple, raw');
+      expect(names(rankForResolution(rows, 'potato')).first, 'Potato, NFS');
     });
 
     test('the tie-break never overrides the score', () {

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/search_products_usecase.dart';
@@ -214,7 +216,12 @@ class ResolveParsedMealsUseCase {
         first.source == MealSourceEntity.recipe) {
       return ranked;
     }
-    final bar = rankScoreForResolution(first, query, counted: true);
+    // The best score, which is not the first candidate's where
+    // `rankForResolution` put a lower-scored record that can scale an
+    // amount first (#1231).
+    final bar = ranked
+        .map((meal) => rankScoreForResolution(meal, query, counted: true))
+        .reduce(math.max);
     final thin = ranked
         .where(
           (meal) =>

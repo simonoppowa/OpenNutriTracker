@@ -241,17 +241,15 @@ void main() {
       );
     });
 
-    test('rye over white: the shorter description beats more portions', () {
+    test('white over rye: two letters are no reason, the portions are', () {
       // "Bread, white" carries 7 deliverable portions to rye's 5 and is
-      // the everyday form; "Bread, rye" is two characters shorter. The
-      // only family in these fixtures where the two keys disagree, so the
-      // real-row proof that the length is consulted before the portions:
-      // the pool is listed rye first, but reversing it changes nothing.
-      // On the pool the app is handed rye leads the hundred and is the
-      // app's answer too; see the real-pool group below.
+      // the everyday form; "Bread, rye" is two characters shorter, which
+      // the resolver reads as equally short since #1231. Until then rye
+      // won here. The pool is listed rye first; reversing it changes
+      // nothing.
       expect(
         names(resolve('bread', backend: BackendSiblingFixtures.bread)).first,
-        'Bread, rye',
+        'Bread, white',
       );
       expect(
         names(
@@ -260,7 +258,7 @@ void main() {
             backend: BackendSiblingFixtures.bread.reversed.toList(),
           ),
         ).first,
-        'Bread, rye',
+        'Bread, white',
       );
       expect(
         scoreMealForResolution(BackendSiblingFixtures.breadRye, 'bread'),
@@ -800,20 +798,18 @@ void main() {
       );
     });
 
-    test('bread resolves to Bread, rye', () {
-      // The miss c78b5a38 pinned on two rows is the app's answer: the
-      // hundred are all titled "Bread", rye leads them at ten characters,
-      // and white, the everyday form, is twelve. Rye, soy and nut are ten
-      // each; rye carries 5 portions to nut's 2 and ties soy's 5, so the
-      // last key — the backend's order, which is id order — is what puts
-      // rye ahead of soy. Before Backend#10 rye was rank 157 and never
-      // arrived, and the app landed on "Bread, pita".
+    test('bread resolves to Bread, white', () {
+      // The hundred are all titled "Bread" and rye, soy and nut lead them
+      // at ten characters. White, the everyday form, is twelve, which
+      // counts as equally short (#1231), and has the most portions of the
+      // records that do: 7, to 6 for onion and 5 for rye and soy. Until
+      // #1231 rye won on its two letters.
       expectPick(
         'bread',
         BackendPoolFixtures.bread,
         BackendPoolFixtures.breadPortions,
-        name: 'Bread, rye',
-        id: BackendPoolFixtures.breadRye,
+        name: 'Bread, white',
+        id: BackendPoolFixtures.breadWhite,
       );
       final ranked = resolve(
         'bread',
@@ -827,14 +823,15 @@ void main() {
         ),
       );
       expect(names(ranked).take(4), [
+        'Bread, white',
+        'Bread, onion',
         'Bread, rye',
         'Bread, soy',
-        'Bread, nut',
-        'Bread, pita',
       ]);
-      expect(ranked[0].portions, hasLength(5));
-      expect(ranked[1].portions, hasLength(5));
-      expect(ranked[2].portions, hasLength(2));
+      expect(ranked[0].portions, hasLength(7));
+      expect(ranked[1].portions, hasLength(6));
+      expect(ranked[2].portions, hasLength(5));
+      expect(ranked[3].portions, hasLength(5));
     });
 
     test(
