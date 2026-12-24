@@ -12,12 +12,15 @@ final _serving = UnitDropdownItem.serving.toString();
 /// has one that scales, then its weight or volume.
 ///
 /// The weight follows the user's food units, as the diary row does. An entry
-/// logged in ounces by someone who otherwise uses grams offers both.
+/// logged in ounces by someone who otherwise uses grams offers both. A food
+/// imported in a unit of its own has only that one.
 List<String> unitsForLogged(
   IntakeEntity intake, {
   required bool usesImperialUnits,
 }) {
   final meal = intake.meal;
+  final imported = _importedUnit(meal);
+  if (imported != null) return [imported];
   final logged = storedUnit(intake.unit);
   final weight = _weightUnit(meal, usesImperialUnits);
   return [
@@ -38,6 +41,7 @@ String openingUnitForLogged(
   required bool usesImperialUnits,
 }) {
   final units = unitsForLogged(intake, usesImperialUnits: usesImperialUnits);
+  if (units.length == 1) return units.single;
   final logged = storedUnit(intake.unit);
   final weight = _weightUnit(intake.meal, usesImperialUnits);
   if (!units.contains(logged)) return weight;
@@ -47,10 +51,17 @@ String openingUnitForLogged(
   return (roundTrip - intake.amount).abs() < 0.005 ? _serving : weight;
 }
 
-/// [baseAmount], in grams or millilitres, counted in [unit]: the inverse of
-/// [convertQuantityToBaseUnit].
-double amountInUnit(double baseAmount, String unit, MealEntity meal) =>
-    baseAmount / convertQuantityToBaseUnit(1, unit, meal);
+/// [quantity] of [unit] as the diary stores it: in grams or millilitres, or in
+/// the unit [meal] was imported in.
+double storedAmount(double quantity, String unit, MealEntity meal) =>
+    unit == _importedUnit(meal)
+    ? quantity
+    : convertQuantityToBaseUnit(quantity, unit, meal);
+
+/// [stored], an amount as the diary stores it, counted in [unit]: the inverse
+/// of [storedAmount].
+double amountInUnit(double stored, String unit, MealEntity meal) =>
+    stored / storedAmount(1, unit, meal);
 
 /// Two decimals at most, the precision the amount fields accept, and none
 /// that say nothing: 2, 0.5, 2.96.
@@ -68,14 +79,18 @@ String loggedUnitLabel(
   String unit,
   MealEntity meal, {
   required bool usesImperialUnits,
-}) => switch (UnitDropdownItem.g.fromString(unit)) {
-  UnitDropdownItem.g => s.gramUnit,
-  UnitDropdownItem.ml => s.milliliterUnit,
-  UnitDropdownItem.gml => s.gramMilliliterUnit,
-  UnitDropdownItem.oz => s.ozUnit,
-  UnitDropdownItem.flOz => s.flOzUnit,
-  UnitDropdownItem.serving => _servingLabel(s, meal, usesImperialUnits),
-};
+}) {
+  // As pasted, and as the diary row shows it.
+  if (unit == _importedUnit(meal)) return unit;
+  return switch (UnitDropdownItem.g.fromString(unit)) {
+    UnitDropdownItem.g => s.gramUnit,
+    UnitDropdownItem.ml => s.milliliterUnit,
+    UnitDropdownItem.gml => s.gramMilliliterUnit,
+    UnitDropdownItem.oz => s.ozUnit,
+    UnitDropdownItem.flOz => s.flOzUnit,
+    UnitDropdownItem.serving => _servingLabel(s, meal, usesImperialUnits),
+  };
+}
 
 String _servingLabel(S s, MealEntity meal, bool usesImperialUnits) {
   final size = meal.servingSize?.trim() ?? '';
@@ -95,6 +110,23 @@ String _servingLabel(S s, MealEntity meal, bool usesImperialUnits) {
       : '${s.servingLabel} ($weight $unit)';
   return usesImperialUnits ? imperialServingLabel(s, label) : label;
 }
+
+/// The unit a food pasted as JSON came in when that is not grams or
+/// millilitres: "oz", "kg", "slice". Null for every other food.
+///
+/// The import stores the amount as pasted, 4 for 4 oz, and the nutrients per
+/// 100 of that unit, so neither may be converted. Such an entry is known by
+/// its custom food: the app's own form offers only [_formUnits], and a product
+/// from a database, whose unit may be "oz" too, is stored in grams.
+String? _importedUnit(MealEntity meal) {
+  final unit = meal.mealUnit;
+  if (meal.source != MealSourceEntity.custom || unit == null || unit.isEmpty) {
+    return null;
+  }
+  return _formUnits.contains(unit) ? null : unit;
+}
+
+const _formUnits = {'g', 'ml', 'g/ml', 'gml'};
 
 bool _scalesByServing(MealEntity meal) {
   if (meal.scalableServingQuantity == null) return false;

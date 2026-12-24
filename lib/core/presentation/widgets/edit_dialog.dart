@@ -3,11 +3,10 @@ import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/features/meal_detail/util/logged_amount_unit.dart';
-import 'package:opennutritracker/features/meal_detail/util/meal_quantity_converter.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
-/// What [EditDialog] hands back when it is confirmed: the entry's amount in
-/// grams or millilitres, as it is stored, and the unit it was entered in.
+/// What [EditDialog] hands back when it is confirmed: the entry's amount as it
+/// is stored, see [storedAmount], and the unit to store with it.
 class IntakeEdit {
   final double amount;
   final String unit;
@@ -51,9 +50,9 @@ class _EditDialogState extends State<EditDialog> {
   );
   late String _unit = _openedIn;
 
-  /// The amount in grams or millilitres that [_shownText] stands for. The
-  /// text is rounded and this is not, so an amount nobody retyped is saved
-  /// as it was however often the unit changes.
+  /// The amount, as stored, that [_shownText] stands for. The text is rounded
+  /// and this is not, so an amount nobody retyped is saved as it was however
+  /// often the unit changes.
   late double _amount = widget.intakeEntity.amount;
 
   /// What the dialog itself wrote in the field, or null when the field holds
@@ -81,18 +80,14 @@ class _EditDialogState extends State<EditDialog> {
     amountEditingController.text = text;
   }
 
-  /// The amount in the field in grams or millilitres, or null when it is
-  /// empty, not a number, or not above 0.
+  /// The amount in the field as it is stored, or null when it is empty, not a
+  /// number, or not above 0.
   double? _enteredAmount() {
     final text = amountEditingController.text;
     if (text == _shownText) return _amount > 0 ? _amount : null;
     final typed = double.tryParse(text.replaceAll(',', '.'));
     if (typed == null || !typed.isFinite || typed <= 0) return null;
-    final amount = convertQuantityToBaseUnit(
-      typed,
-      _unit,
-      widget.intakeEntity.meal,
-    );
+    final amount = storedAmount(typed, _unit, widget.intakeEntity.meal);
     return amount.isFinite ? amount : null;
   }
 

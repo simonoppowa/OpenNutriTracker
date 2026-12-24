@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/edit_dialog.dart';
+import 'package:opennutritracker/core/utils/json_meal_importer.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -39,6 +41,17 @@ IntakeEntity _logged(MealEntity meal, String unit, double amount) =>
       type: IntakeTypeEntity.snack,
       meal: meal,
       dateTime: DateTime.utc(2026, 11, 3),
+    );
+
+/// 400 kcal of a food pasted as JSON, as it comes back out of the diary box.
+IntakeEntity _imported(num amount, String unit, {num? servingSize}) =>
+    IntakeEntity.fromIntakeDBO(
+      IntakeDBO.fromIntakeEntity(
+        JsonMealImporter.parse(
+          '{"name": "Food", "kcal": 400, "protein": 8, "carbs": 40, "fat": 4, '
+          '"amount": $amount, "unit": "$unit", "serving_size": $servingSize}',
+        ).intakes.single,
+      ),
     );
 
 class _Opened {
@@ -305,6 +318,92 @@ void main() {
       await _ok(tester);
       expect(opened.edit!.amount, 120);
       expect(opened.edit!.unit, 'g');
+    });
+  });
+
+  // The JSON import stores an amount as pasted, 4 for 4 oz, and nutrients per
+  // 100 of that same unit. Nothing about it is in grams.
+  group('foods imported in a unit of their own', () {
+    for (final imperial in [false, true]) {
+      final setting = imperial ? 'imperial' : 'metric';
+      for (final (amount, unit, typed, kcal) in [
+        (4, 'oz', '5', 500),
+        (8, 'fl.oz', '10', 500),
+        (8, 'fl oz', '10', 500),
+        (0.5, 'kg', '0.6', 480),
+        (2, 'l', '3', 600),
+        (2, 'slice', '3', 600),
+        (2, 'serving', '3', 600),
+      ]) {
+        testWidgets('$amount $unit opens as such and keeps its calories in '
+            'proportion, $setting', (tester) async {
+          final intake = _imported(amount, unit);
+          expect(intake.totalKcal, closeTo(400, 0.001));
+          final opened = await _open(tester, intake, imperial: imperial);
+
+          expect(_amount(tester), '$amount');
+          expect(find.text(unit), findsOneWidget);
+          expect(_unitField, findsNothing);
+          await _type(tester, typed);
+          await _ok(tester);
+
+          final edit = opened.edit!;
+          expect(edit.amount, double.parse(typed));
+          expect(edit.unit, unit);
+          expect(
+            edit.amount * intake.meal.nutriments.energyPerUnit!,
+            closeTo(kcal, 0.001),
+          );
+        });
+      }
+
+      testWidgets('OK without a change keeps the entry, $setting', (
+        tester,
+      ) async {
+        final intake = _imported(4.125, 'oz');
+        final opened = await _open(tester, intake, imperial: imperial);
+        await _ok(tester);
+        expect(opened.edit!.fieldsFor(intake), {'amount': 4.125});
+      });
+    }
+
+    testWidgets('a serving size of the import does not add a second unit', (
+      tester,
+    ) async {
+      for (final unit in ['oz', 'slice', 'serving']) {
+        await _open(tester, _imported(4, unit, servingSize: 2));
+        expect(_unitField, findsNothing);
+        expect(_amount(tester), '4');
+        expect(find.text(unit), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text(l10nEn.dialogCancelLabel));
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets('an import in grams is in grams, so it follows the setting', (
+      tester,
+    ) async {
+      final opened = await _open(tester, _imported(100, 'g'), imperial: true);
+      expect(_amount(tester), '3.53');
+      await _type(tester, '4');
+      await _ok(tester);
+      expect(opened.edit!.amount, closeTo(113.398, 0.001));
+    });
+
+    testWidgets('a product whose package is in ounces is stored in grams, and '
+        'its ounces still convert', (tester) async {
+      for (final source in [MealSourceEntity.off, MealSourceEntity.fdc]) {
+        final opened = await _open(
+          tester,
+          _logged(_meal(mealUnit: 'oz', source: source), 'oz', 113.398),
+        );
+        expect(_amount(tester), '4');
+        await _type(tester, '5');
+        await _ok(tester);
+        expect(opened.edit!.amount, closeTo(141.7475, 0.001));
+        expect(opened.edit!.unit, 'oz');
+      }
     });
   });
 
