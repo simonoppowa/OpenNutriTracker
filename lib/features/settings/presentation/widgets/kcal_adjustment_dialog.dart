@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/utils/number_with_unit_formatter.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
@@ -49,12 +50,6 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
   static const int _kcalDivisions = 200;
 
   static const double _fallbackFixedKcalGoal = 2000;
-
-  /// The fixed-goal field keeps a typed separator: dropping it turned
-  /// 1660.5 into 16605. [_parseFixedGoal] decides what it means.
-  static final _fixedGoalInput = FilteringTextInputFormatter.allow(
-    RegExp('[0-9.,]'),
-  );
 
   static final _decimal = RegExp(r'^\d*[.,]?\d*$');
 
@@ -156,15 +151,18 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
 
   /// The calculated goal without today's activities, as the starting point
   /// for a fixed goal: the user edits the number they already know.
+  ///
+  /// Not rounded to whole kcal, which shows as another number in kJ than on
+  /// Home. The offset is rounded, as [_save] stores it.
   double _calculatedKcalGoal() {
     final user = _user;
     if (user == null) return _fallbackFixedKcalGoal;
     final kcal = CalorieGoalCalc.getTotalKcalGoal(
       user,
       0,
-      kcalUserAdjustment: _kcalAdjustment,
+      kcalUserAdjustment: _kcalAdjustment.round().toDouble(),
       caloriesTaperEnabled: user.caloriesTaperEnabled,
-    ).roundToDouble();
+    );
     return kcal.clamp(
       Ranges.minFixedDailyKcalGoal,
       Ranges.maxFixedDailyKcalGoal,
@@ -520,7 +518,13 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
             controller: _fixedController,
             focusNode: _fixedFocusNode,
             keyboardType: TextInputType.number,
-            inputFormatters: [_fixedGoalInput],
+            // Keeps a typed separator, since dropping it turned 1660.5 into
+            // 16605; [_parseFixedGoal] decides what it means.
+            inputFormatters: [
+              NumberWithUnitFormatter(
+                usesKj ? [s.kjLabel, 'kJ'] : [s.kcalLabel, 'kcal'],
+              ),
+            ],
             decoration: InputDecoration(
               labelText: s.fixedKcalGoalLabel,
               suffixText: usesKj ? s.kjLabel : s.kcalLabel,

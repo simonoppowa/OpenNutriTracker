@@ -319,6 +319,44 @@ void main() {
     }
   }
 
+  // PR #1553 review: stripping the characters between two numbers joined
+  // them, so "1600-1800 kcal" was saved as the 10000 kcal maximum.
+  for (final (usesKj, text) in [
+    for (final usesKj in [false, true])
+      for (final text in [
+        '1600-1800',
+        '1600-1800 kcal',
+        '1600 \u2013 1800 kJ',
+        '2000 kcal (8368 kJ)',
+        '8368 kJ (2000 kcal)',
+        '1660 kcal/d 3',
+        '1660/1800',
+        '1 660',
+        '-1660',
+        '1.6e3',
+        'about 1660',
+        'kcal',
+      ])
+        (usesKj, text),
+    // The right number in the wrong unit.
+    (false, '8368 kJ'),
+    (true, '2000 kcal'),
+  ]) {
+    testWidgets('"$text" pasted in ${usesKj ? 'kJ' : 'kcal'} is refused', (
+      tester,
+    ) async {
+      settingsBloc.storedFixedGoal = 1999;
+      await openDialog(tester, usesKilojoules: usesKj);
+      final before = fieldText(tester);
+
+      await tester.enterText(find.byType(TextField), text);
+      expect(fieldText(tester), before);
+
+      await tapOk(tester);
+      expect(settingsBloc.savedFixedGoals, [1999]);
+    });
+  }
+
   testWidgets('a screen reader hears what the field is for', (tester) async {
     settingsBloc.storedFixedGoal = 1800;
     await openDialog(tester);
@@ -396,6 +434,44 @@ void main() {
       await tapOk(tester);
 
       expect(settingsBloc.savedFixedGoals, [1999]);
+    });
+
+    // Rounded to whole kcal first, 7423 kJ became 7422.
+    for (final adjustment in [-100.0, -99.0, -98.0, -97.0, 0.0, 133.0]) {
+      testWidgets('switching to fixed with an offset of $adjustment keeps the '
+          'goal Home shows', (tester) async {
+        settingsBloc.storedAdjustment = adjustment;
+        final goal = CalorieGoalCalc.getTotalKcalGoal(
+          _user,
+          0,
+          kcalUserAdjustment: adjustment,
+        );
+        final onHome = UnitCalc.kcalToKj(goal).round();
+        await openDialog(tester, usesKilojoules: true);
+
+        await chooseFixed(tester);
+        expect(fieldText(tester), '$onHome');
+
+        await tapOk(tester);
+        final saved = settingsBloc.savedFixedGoals.single!;
+        expect(UnitCalc.kcalToKj(saved).round(), onHome);
+      });
+    }
+
+    testWidgets('an offset typed in kJ gives the same goal fixed as '
+        'calculated', (tester) async {
+      await openDialog(tester, usesKilojoules: true);
+      // 502 kJ is 119.98 kcal, 500 kJ is 119.5; offsets are kept in whole
+      // kcal.
+      await tester.enterText(find.byType(TextField), '500');
+      await chooseFixed(tester);
+      await tapOk(tester);
+
+      expect(settingsBloc.savedAdjustments, [120]);
+      expect(
+        settingsBloc.savedFixedGoals.single,
+        CalorieGoalCalc.getTotalKcalGoal(_user, 0, kcalUserAdjustment: 120),
+      );
     });
 
     testWidgets('clamps to the range in kJ', (tester) async {
