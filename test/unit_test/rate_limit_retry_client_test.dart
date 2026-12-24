@@ -21,6 +21,7 @@ void main() {
   RateLimitRetryClient retrying(List<http.Response> replies) =>
       RateLimitRetryClient(
         _replying(replies, sent),
+        budget: const Duration(seconds: 20),
         sleep: (wait) async => slept.add(wait),
       );
   Future<http.Response> post(RateLimitRetryClient client) => client.post(
@@ -83,6 +84,39 @@ void main() {
       expect([r.statusCode, sent.length, slept], [429, 1, []]);
     });
   }
+
+  // `double.tryParse` accepts the first three, and the fourth overflows a
+  // `Duration` into a negative wait, which retried at once.
+  for (final retryAfter in ['NaN', 'Infinity', '1e400', '1e18', '-1', 'soon']) {
+    test('a retry-after that is no wait ($retryAfter) is passed on', () async {
+      final r = await post(
+        retrying([
+          http.Response('busy', 429, headers: {'retry-after': retryAfter}),
+        ]),
+      );
+      expect([r.statusCode, r.body, sent.length, slept], [429, 'busy', 1, []]);
+    });
+  }
+
+  test('a wait that would outlast the budget is not begun', () async {
+    final r = await RateLimitRetryClient(
+      _replying([http.Response('busy', 429)], sent),
+      budget: RateLimitRetryClient.defaultWait,
+      sleep: (wait) async => slept.add(wait),
+    ).post(Uri.parse('https://openrouter.ai/api/v1/chat/completions'));
+    expect([r.statusCode, r.body, sent.length, slept], [429, 'busy', 1, []]);
+  });
+
+  test('nothing is sent when the wait ran past the budget', () async {
+    final r = await RateLimitRetryClient(
+      _replying([
+        http.Response('busy', 429, headers: {'retry-after': '0'}),
+      ], sent),
+      budget: const Duration(milliseconds: 50),
+      sleep: (_) => Future<void>.delayed(const Duration(milliseconds: 100)),
+    ).post(Uri.parse('https://openrouter.ai/api/v1/chat/completions'));
+    expect([r.statusCode, r.body, sent.length], [429, 'busy', 1]);
+  });
 
   group('through mealItemsApiFor', () {
     final toolReply = jsonEncode({
@@ -169,6 +203,78 @@ void main() {
         DateTime.now().difference(started),
         lessThan(RateLimitRetryClient.defaultWait),
       );
+    });
+
+    test('nothing is sent after the read gave up', () async {
+      final api = mealItemsApiFor(
+        MockClient((request) async {
+          sent.add(request);
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          return http.Response('', 429, headers: {'retry-after': '0'});
+        }),
+        const AiSelection(provider: AiProvider.openrouter, apiKey: 'sk-or'),
+        timeout: const Duration(milliseconds: 50),
+      );
+      await expectLater(
+        api.requestItems(
+          content: const MealTextContent('toast'),
+          system: 'system',
+        ),
+        throwsA(isA<MealInterpreterException>()),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(sent, hasLength(1));
+    });
+
+    test('nothing is sent again once the AI features are off, and the first '
+        'answer still counts', () async {
+      final quota = jsonEncode({
+        'error': {'code': 'insufficient_quota'},
+      });
+      final api = mealItemsApiFor(
+        _replying([
+          http.Response(quota, 429, headers: {'retry-after': '0'}),
+        ], sent),
+        const AiSelection(provider: AiProvider.openai, apiKey: 'sk'),
+        stillWanted: () async => false,
+      );
+      await expectLater(
+        api.requestItems(
+          content: const MealTextContent('toast'),
+          system: 'system',
+        ),
+        throwsA(
+          isA<MealInterpreterException>().having(
+            (e) => e.failure,
+            'failure',
+            MealInterpreterFailure.billing,
+          ),
+        ),
+      );
+      expect(sent, hasLength(1));
+    });
+
+    test('the retry to your own server follows no redirect either', () async {
+      final api = mealItemsApiFor(
+        _replying([
+          http.Response('', 429, headers: {'retry-after': '0'}),
+          http.Response(toolReply, 200),
+        ], sent),
+        const AiSelection(
+          provider: AiProvider.ownServer,
+          apiKey: 'fake',
+          endpoint: 'http://192.168.1.5:11434/v1/chat/completions',
+          modelId: 'llama3.1:8b',
+        ),
+      );
+      await api.requestItems(
+        content: const MealTextContent('toast'),
+        system: 'system',
+      );
+      expect(sent.map((s) => (s.url.host, s.followRedirects)), [
+        ('192.168.1.5', false),
+        ('192.168.1.5', false),
+      ]);
     });
 
     test('an exhausted OpenAI balance is still a billing failure', () async {

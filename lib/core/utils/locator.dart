@@ -173,15 +173,25 @@ Future<void> initLocator() async {
   locator.registerLazySingleton<ReadMealTextUseCase>(
     () => ReadMealTextUseCase(
       locator<AiCredentialStorage>(),
-      (selection) =>
-          ModelMealTextInterpreter(mealItemsApiFor(locator(), selection)),
+      (selection) => ModelMealTextInterpreter(
+        mealItemsApiFor(
+          locator(),
+          selection,
+          stillWanted: () => _aiStillWanted(selection),
+        ),
+      ),
     ),
   );
   locator.registerLazySingleton<ReadMealPhotoUseCase>(
     () => ReadMealPhotoUseCase(
       locator<AiCredentialStorage>(),
-      (selection) =>
-          ModelMealPhotoInterpreter(mealItemsApiFor(locator(), selection)),
+      (selection) => ModelMealPhotoInterpreter(
+        mealItemsApiFor(
+          locator(),
+          selection,
+          stillWanted: () => _aiStillWanted(selection),
+        ),
+      ),
     ),
   );
   // A singleton because it is the thing that outlives the settings dialog:
@@ -748,6 +758,13 @@ Future<void> initLocator() async {
     currentGoals: _currentTrackedDayGoals,
   );
 }
+
+/// Whether [selection]'s provider may still be sent to. False once the user
+/// hid or paused the AI features or removed the key, so that a read already
+/// under way sends nothing more (#1518).
+Future<bool> _aiStillWanted(AiSelection selection) async =>
+    await locator<AiCredentialStorage>().selectionFor(selection.provider) !=
+    null;
 
 /// The goals a tracked day starts from today, before activities — what
 /// `LogUserActivityUsecase` creates a row with. Only asked for when a
