@@ -37,6 +37,12 @@ class RecipeSplit {
       entries.fold(0, (total, entry) => total + entry.totalKcal);
 }
 
+/// Thrown when a split failed and what it had already written could not all
+/// be undone either, so the diary may hold too many entries.
+class RecipeSplitNotUndoneException implements Exception {
+  const RecipeSplitNotUndoneException();
+}
+
 /// Replaces a logged recipe by entries for its ingredients, so the amounts
 /// eaten can be adjusted one by one (#1264).
 ///
@@ -57,23 +63,20 @@ class SplitRecipeIntakeUsecase {
     this._getTrackedDayUsecase,
   );
 
+  /// Whether [preview] has something to offer for [intake]. Cheap enough to
+  /// ask for every entry while a list is built.
+  bool canSplit(IntakeEntity intake) =>
+      _wholeWeightOf(intake) != null && _ingredientsOf(intake) != null;
+
   /// The entries that would replace [intake], or null when it cannot be
   /// split: it is not a recipe, the recipe is no longer saved, or the share
   /// of it that was eaten is not known.
   RecipeSplit? preview(IntakeEntity intake) {
-    final code = intake.meal.code;
-    if (intake.meal.source != MealSourceEntity.recipe || code == null) {
-      return null;
-    }
-    // The weight the amount is a part of is the one the entry was logged
-    // with. A cooked weight corrected later does not change what was eaten.
-    final wholeG = double.tryParse(intake.meal.mealQuantity ?? '');
-    if (!_isPositive(wholeG) || !_isPositive(intake.amount)) return null;
+    final wholeG = _wholeWeightOf(intake);
+    final ingredients = _ingredientsOf(intake);
+    if (wholeG == null || ingredients == null) return null;
 
-    final ingredients = _recipeRepository.getRecipeById(code)?.ingredients;
-    if (ingredients == null || ingredients.isEmpty) return null;
-
-    final share = intake.amount / wholeG!;
+    final share = intake.amount / wholeG;
     return RecipeSplit(
       original: intake,
       entries: [
@@ -96,7 +99,8 @@ class SplitRecipeIntakeUsecase {
   /// was previewed or another profile has become active.
   ///
   /// All or nothing: the new entries are stored before the old one goes, and
-  /// a failure at any step puts back what was there and is rethrown.
+  /// a failure at any step puts back what was there and is rethrown, or
+  /// replaced by a [RecipeSplitNotUndoneException] when that failed too.
   Future<bool> split(RecipeSplit split) async {
     final original = split.original;
     // The entries and the day's row together (#1317).
@@ -114,7 +118,9 @@ class SplitRecipeIntakeUsecase {
         await _intakeRepository.deleteIntake(original);
         if (!split.keepsNutrition) await _moveDayTotals(split);
       } catch (e, st) {
-        await _rollBack(split, before, e, st);
+        if (!await _rollBack(split, before, e, st)) {
+          throw const RecipeSplitNotUndoneException();
+        }
         rethrow;
       }
       return true;
@@ -141,10 +147,10 @@ class SplitRecipeIntakeUsecase {
   }
 
   /// Puts the old entry back before the new ones go, so that a rollback that
-  /// fails as well leaves an entry too many rather than none. The totals are
-  /// written back whole, as `MealDetailBloc` does: a save that throws can
-  /// leave its change in the cached row.
-  Future<void> _rollBack(
+  /// fails as well leaves an entry too many rather than none. Every other step
+  /// is tried whatever became of the one before. Returns whether all of them
+  /// worked.
+  Future<bool> _rollBack(
     RecipeSplit split,
     TrackedDayEntity? before,
     Object error,
@@ -152,25 +158,52 @@ class SplitRecipeIntakeUsecase {
   ) async {
     _log.warning('Splitting a recipe failed; undoing it', error, stackTrace);
     final original = split.original;
-    try {
+    var undone = true;
+    Future<bool> attempt(Future<void> Function() step) async {
+      try {
+        await step();
+        return true;
+      } catch (e, st) {
+        _log.severe('Undoing a failed recipe split failed', e, st);
+        return undone = false;
+      }
+    }
+
+    final restored = await attempt(() async {
       if (await _intakeRepository.getIntakeById(original.id) == null) {
         await _intakeRepository.addIntake(original);
       }
+    });
+    if (restored) {
       for (final entry in split.entries) {
-        await _intakeRepository.deleteIntake(entry);
+        await attempt(() => _intakeRepository.deleteIntake(entry));
       }
-      if (before != null) {
-        await _addTrackedDayUsecase.reconcileDayTracked(
-          original.dateTime,
-          before.caloriesTracked,
-          before.carbsTracked ?? 0,
-          before.fatTracked ?? 0,
-          before.proteinTracked ?? 0,
-        );
-      }
-    } catch (e, st) {
-      _log.severe('Undoing a failed recipe split failed', e, st);
     }
+    if (before != null) {
+      await attempt(
+        () =>
+            _addTrackedDayUsecase.restoreDayTracked(original.dateTime, before),
+      );
+    }
+    return undone;
+  }
+
+  /// The weight of the whole recipe as [intake] was logged with it, or null
+  /// when the share that was eaten is not known. A cooked weight corrected
+  /// later does not change what was eaten.
+  static double? _wholeWeightOf(IntakeEntity intake) {
+    final wholeG = double.tryParse(intake.meal.mealQuantity ?? '');
+    return _isPositive(wholeG) && _isPositive(intake.amount) ? wholeG : null;
+  }
+
+  /// The ingredients the logged recipe has now, or null when there are none.
+  List<RecipeIngredientEntity>? _ingredientsOf(IntakeEntity intake) {
+    final code = intake.meal.code;
+    if (intake.meal.source != MealSourceEntity.recipe || code == null) {
+      return null;
+    }
+    final ingredients = _recipeRepository.getRecipeById(code)?.ingredients;
+    return ingredients == null || ingredients.isEmpty ? null : ingredients;
   }
 
   static bool _isPositive(double? value) =>

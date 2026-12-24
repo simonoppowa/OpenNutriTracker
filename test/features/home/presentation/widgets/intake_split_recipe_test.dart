@@ -33,6 +33,10 @@ class _FakeSplit extends Fake implements SplitRecipeIntakeUsecase {
   final done = <String>[];
 
   @override
+  bool canSplit(IntakeEntity intake) =>
+      available && intake.meal.source == MealSourceEntity.recipe;
+
+  @override
   RecipeSplit? preview(IntakeEntity intake) => !available
       ? null
       : RecipeSplit(
@@ -256,6 +260,16 @@ void main() {
 
     expect(find.text(l10nEn.splitRecipeErrorLabel), findsOneWidget);
     expect(find.text(l10nEn.itemUpdatedSnackbar), findsNothing);
+  });
+
+  testWidgets('reports a failure that could not be undone', (tester) async {
+    split.error = const RecipeSplitNotUndoneException();
+    await openDialog(tester);
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10nEn.splitRecipeNotUndoneLabel), findsOneWidget);
+    expect(find.text(l10nEn.splitRecipeErrorLabel), findsNothing);
   });
 
   testWidgets('reports an entry that has changed meanwhile', (tester) async {

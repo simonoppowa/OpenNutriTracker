@@ -1,4 +1,5 @@
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 
 class AddTrackedDayUsecase {
   final TrackedDayRepository _trackedDayRepository;
@@ -182,4 +183,16 @@ class AddTrackedDayUsecase {
       double calories, double carbs, double fat, double protein) async {
     await _trackedDayRepository.reconcileDayTracked(day, calories, carbs, fat, protein);
   }
+
+  /// Puts the totals of [day] back to what they were in [before], after a
+  /// write that failed half-way. Written back whole rather than subtracted: a
+  /// save that throws can leave its change in the cached row.
+  Future<void> restoreDayTracked(DateTime day, TrackedDayEntity before) =>
+      reconcileDayTracked(
+        day,
+        before.caloriesTracked,
+        before.carbsTracked ?? 0,
+        before.fatTracked ?? 0,
+        before.proteinTracked ?? 0,
+      );
 }

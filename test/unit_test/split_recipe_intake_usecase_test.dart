@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
@@ -95,12 +96,19 @@ class _Unwritable extends IntakeDBO {
   double get amount => throw const FileSystemException('disk full');
 }
 
-/// Fails the write or the delete of the entry the test names.
+/// Fails the writes, or the deletes of the entries, the test names.
 class _FailingIntakeRepository extends IntakeRepository {
   _FailingIntakeRepository(super.source);
 
   bool failAdd = false;
-  String? failDeleteOf;
+  bool failRestore = false;
+  final failDeleteOf = <String>{};
+
+  @override
+  Future<void> addIntake(IntakeEntity intakeEntity) async {
+    if (failRestore) throw const FileSystemException('disk full');
+    await super.addIntake(intakeEntity);
+  }
 
   @override
   Future<void> upsertAllIntakeDBOs(List<IntakeDBO> intakeDBOs) async {
@@ -113,7 +121,7 @@ class _FailingIntakeRepository extends IntakeRepository {
 
   @override
   Future<void> deleteIntake(IntakeEntity intakeEntity) async {
-    if (intakeEntity.id == failDeleteOf) {
+    if (failDeleteOf.contains(intakeEntity.id)) {
       throw const FileSystemException('disk full');
     }
     await super.deleteIntake(intakeEntity);
@@ -147,6 +155,7 @@ void main() {
   late Directory dir;
   late Box<IntakeDBO> intakeBox;
   late Box<TrackedDayDBO> trackedDayBox;
+  late FakeHiveDBProvider db;
   late _FailingIntakeRepository intakes;
   late RecipeRepository recipes;
   late _FailingTrackedDay addTrackedDay;
@@ -160,7 +169,7 @@ void main() {
     Hive.init(dir.path);
     intakeBox = await Hive.openBox<IntakeDBO>('intake');
     trackedDayBox = await Hive.openBox<TrackedDayDBO>('day');
-    final db = FakeHiveDBProvider(
+    db = FakeHiveDBProvider(
       intakeBox: intakeBox,
       trackedDayBox: trackedDayBox,
       recipeBox: await Hive.openBox<RecipeDBO>('recipe'),
@@ -208,20 +217,22 @@ void main() {
     double grams, {
     String unit = 'g',
     IntakeTypeEntity type = IntakeTypeEntity.lunch,
+    DateTime? at,
   }) async {
+    final day = at ?? when;
     final intake = IntakeEntity(
       id: 'logged',
       unit: unit,
       amount: grams,
       type: type,
       meal: recipe.toMealEntity(),
-      dateTime: when,
+      dateTime: day,
     );
     await intakes.addIntake(intake);
-    await addTrackedDay.addNewTrackedDay(when, 2000, 250, 70, 100);
-    await addTrackedDay.addDayCaloriesTracked(when, intake.totalKcal);
+    await addTrackedDay.addNewTrackedDay(day, 2000, 250, 70, 100);
+    await addTrackedDay.addDayCaloriesTracked(day, intake.totalKcal);
     await addTrackedDay.addDayMacrosTracked(
-      when,
+      day,
       carbsTracked: intake.totalCarbsGram,
       fatTracked: intake.totalFatsGram,
       proteinTracked: intake.totalProteinsGram,
@@ -501,6 +512,28 @@ void main() {
       );
     });
 
+    test('moves the total of the day the Diary lists the entry on', () async {
+      // Logged at 1:30, before the day starts at 4:00.
+      await ConfigDataSource(db).setConfigDayStartOffsetHours(4);
+      final night = DateTime(2026, 5, 5, 1, 30);
+      final logged = await log(
+        await saveRecipe([_ingredient(_oats, 100), _ingredient(_milk, 300)]),
+        400,
+        at: night,
+      );
+      await saveRecipe([_ingredient(_oats, 50), _ingredient(_milk, 300)]);
+
+      expect(await usecase.split(usecase.preview(logged)!), isTrue);
+
+      expect(stored().map((e) => e.dateTime).toSet(), {night});
+      final row = trackedDayBox.values.single;
+      expect(row.day, DateTime(2026, 5, 4));
+      expect(
+        row.caloriesTracked,
+        closeTo(sum(stored(), (e) => e.totalKcal), 1e-9),
+      );
+    });
+
     test('does nothing a second time', () async {
       final logged = await log(
         await saveRecipe([_ingredient(_oats, 100), _ingredient(_milk, 300)]),
@@ -571,13 +604,49 @@ void main() {
         await saveRecipe([_ingredient(_oats, 100), _ingredient(_milk, 300)]),
         200,
       );
-      intakes.failDeleteOf = 'logged';
+      intakes.failDeleteOf.add('logged');
 
       await expectLater(
         usecase.split(usecase.preview(logged)!),
         throwsA(isA<FileSystemException>()),
       );
       await expectUntouched(logged);
+    });
+
+    test('says so when it could not undo everything', () async {
+      final logged = await log(
+        await saveRecipe([_ingredient(_oats, 100), _ingredient(_milk, 300)]),
+        400,
+      );
+      await saveRecipe([_ingredient(_oats, 50), _ingredient(_milk, 300)]);
+      final split = usecase.preview(logged)!;
+      addTrackedDay.fail = true;
+      intakes.failDeleteOf.add(split.entries.first.id);
+
+      await expectLater(
+        usecase.split(split),
+        throwsA(isA<RecipeSplitNotUndoneException>()),
+      );
+      // The rest is put back all the same.
+      expect(stored().map((e) => e.meal.name).toSet(), {'Porridge', 'Oats'});
+      final row = trackedDayBox.values.single;
+      expect(row.caloriesTracked, closeTo(logged.totalKcal, 1e-9));
+    });
+
+    test('keeps the new entries when the old one cannot come back', () async {
+      final logged = await log(
+        await saveRecipe([_ingredient(_oats, 100), _ingredient(_milk, 300)]),
+        400,
+      );
+      await saveRecipe([_ingredient(_oats, 50), _ingredient(_milk, 300)]);
+      addTrackedDay.fail = true;
+      intakes.failRestore = true;
+
+      await expectLater(
+        usecase.split(usecase.preview(logged)!),
+        throwsA(isA<RecipeSplitNotUndoneException>()),
+      );
+      expect(stored().map((e) => e.meal.name), ['Oats', 'Milk']);
     });
 
     test('can be split again after storage failed to change it', () async {

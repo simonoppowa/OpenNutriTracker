@@ -430,7 +430,7 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
 
   bool _canSplit(IntakeEntity intake) =>
       intake.meal.source == MealSourceEntity.recipe &&
-      locator<SplitRecipeIntakeUsecase>().preview(intake) != null;
+      locator<SplitRecipeIntakeUsecase>().canSplit(intake);
 
   Future<void> _splitRecipe(IntakeEntity intake) async {
     // The Diary replaces this list while it reloads, so nothing after the
@@ -451,14 +451,19 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
     );
     if (confirmed != true) return;
 
-    var done = false;
+    String result;
     try {
-      done = await usecase.split(split);
+      result = await usecase.split(split)
+          ? s.itemUpdatedSnackbar
+          : s.splitRecipeErrorLabel;
+    } on RecipeSplitNotUndoneException {
+      result = s.splitRecipeNotUndoneLabel;
     } catch (_) {
       // Undone and logged by the use case.
+      result = s.splitRecipeErrorLabel;
     }
     _refreshPages();
-    report(done ? s.itemUpdatedSnackbar : s.splitRecipeErrorLabel);
+    report(result);
   }
 
   Widget _buildSortMenu(BuildContext context) {

@@ -66,18 +66,12 @@ class _FakeTrackedDay extends Fake implements AddTrackedDayUsecase {
   }
 
   @override
-  Future<void> reconcileDayTracked(
-    DateTime day,
-    double calories,
-    double carbs,
-    double fat,
-    double protein,
-  ) async {
+  Future<void> restoreDayTracked(DateTime day, TrackedDayEntity before) async {
     store
-      ..kcal = calories
-      ..carbs = carbs
-      ..fat = fat
-      ..protein = protein;
+      ..kcal = before.caloriesTracked
+      ..carbs = before.carbsTracked!
+      ..fat = before.fatTracked!
+      ..protein = before.proteinTracked!;
   }
 
   @override

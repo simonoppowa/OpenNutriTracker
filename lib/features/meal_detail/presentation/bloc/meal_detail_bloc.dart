@@ -283,13 +283,7 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
     );
     try {
       if (before != null) {
-        await _addTrackedDayUsecase.reconcileDayTracked(
-          day,
-          before.caloriesTracked,
-          before.carbsTracked ?? 0,
-          before.fatTracked ?? 0,
-          before.proteinTracked ?? 0,
-        );
+        await _addTrackedDayUsecase.restoreDayTracked(day, before);
       }
       await _deleteIntakeUsecase?.deleteIntake(intakeEntity);
     } catch (e, st) {

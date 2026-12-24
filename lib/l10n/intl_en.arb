@@ -1067,6 +1067,7 @@
     "description": "Warning in the split dialog when the energy is the same but another value, such as a vitamin, is not."
   },
   "splitRecipeErrorLabel": "Could not split the recipe. The entry was not changed.",
+  "splitRecipeNotUndoneLabel": "Could not split the recipe, and not everything could be put back. Check the entries of this meal.",
   "reportErrorDialogText": "Do you want to report an error to the developer?",
   "retryLabel": "Retry",
   "saturatedFatLabel": "saturated fat",

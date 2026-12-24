@@ -98,7 +98,7 @@ class _SingleProfileGetProfilesUsecase implements GetProfilesUsecase {
 /// Splitting a recipe has its own test (#1264).
 class _NoSplit extends Fake implements SplitRecipeIntakeUsecase {
   @override
-  RecipeSplit? preview(IntakeEntity intake) => null;
+  bool canSplit(IntakeEntity intake) => false;
 }
 
 class _RecipeDataSource extends Fake implements RecipeDataSource {
