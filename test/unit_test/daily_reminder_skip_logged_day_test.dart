@@ -505,8 +505,7 @@ void main() {
         scheduler.foodChanged();
       }
       await pumpEventQueue(times: 200);
-      // Once to decide, once more when the reminder is set.
-      expect(foodReads, 2);
+      expect(foodReads, 1);
 
       platform.calls.clear();
       await log(at(0, 13));

@@ -108,7 +108,12 @@ class DailyReminderScheduler {
         var cancelFailed = false;
         try {
           if (enabled) {
-            await _schedule(config, locale, null);
+            await _schedule(
+              config,
+              locale,
+              null,
+              skipped: await _dayToSkip(config),
+            );
             alarmSet = true;
             await _configRepository.setNotificationsEnabled(true);
           } else {
@@ -198,7 +203,12 @@ class DailyReminderScheduler {
             utcOffset: _clock().timeZoneOffset,
           );
           if (wanted == _scheduled) return;
-          await _schedule(config, _locale, _deviceLocales);
+          await _schedule(
+            config,
+            _locale,
+            _deviceLocales,
+            skipped: wanted.skipped,
+          );
         } catch (error, stackTrace) {
           _log.warning(
             'Could not fit the daily reminder to the food log',
@@ -249,14 +259,21 @@ class DailyReminderScheduler {
       await _notificationService.cancelDailyReminder();
       return;
     }
-    await _schedule(config, locale, deviceLocales);
+    await _schedule(
+      config,
+      locale,
+      deviceLocales,
+      skipped: await _dayToSkip(config),
+    );
   }
 
+  /// Hands the OS the reminder on every day but [skipped], if that is given.
   Future<void> _schedule(
     ConfigEntity config,
     Locale? locale,
-    List<Locale>? deviceLocales,
-  ) async {
+    List<Locale>? deviceLocales, {
+    required DateTime? skipped,
+  }) async {
     final s = lookupS(
       basicLocaleListResolution(
         locale != null
@@ -268,19 +285,21 @@ class DailyReminderScheduler {
     _locale = locale;
     _deviceLocales = deviceLocales;
     final utcOffset = _clock().timeZoneOffset;
-    final skipped = await _dayToSkip(config);
+    final reminder = (
+      hour: config.notificationHour,
+      minute: config.notificationMinute,
+      title: s.notificationsDailyReminderTitle,
+      body: s.notificationsDailyReminderBody,
+      channelName: s.notificationsDailyReminderChannelName,
+      channelDescription: s.notificationsDailyReminderChannelDescription,
+    );
     _scheduled = null;
     await _notificationService.initialize();
     if (skipped != null) {
       try {
         await _notificationService.scheduleDailyReminderWithout(
-          day: skipped,
-          hour: config.notificationHour,
-          minute: config.notificationMinute,
-          title: s.notificationsDailyReminderTitle,
-          body: s.notificationsDailyReminderBody,
-          channelName: s.notificationsDailyReminderChannelName,
-          channelDescription: s.notificationsDailyReminderChannelDescription,
+          skipped,
+          reminder,
         );
         _scheduled = (skipped: skipped, utcOffset: utcOffset);
         return;
@@ -290,14 +309,7 @@ class DailyReminderScheduler {
         _log.warning('Could not skip a reminder', error, stackTrace);
       }
     }
-    await _notificationService.scheduleDailyReminder(
-      hour: config.notificationHour,
-      minute: config.notificationMinute,
-      title: s.notificationsDailyReminderTitle,
-      body: s.notificationsDailyReminderBody,
-      channelName: s.notificationsDailyReminderChannelName,
-      channelDescription: s.notificationsDailyReminderChannelDescription,
-    );
+    await _notificationService.scheduleDailyReminder(reminder);
     _scheduled = (skipped: null, utcOffset: utcOffset);
   }
 

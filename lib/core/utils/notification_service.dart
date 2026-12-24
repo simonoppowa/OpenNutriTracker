@@ -4,6 +4,16 @@ import 'package:logging/logging.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
+/// When the daily reminder rings and what it says, already localized.
+typedef DailyReminder = ({
+  int hour,
+  int minute,
+  String title,
+  String body,
+  String channelName,
+  String channelDescription,
+});
+
 /// #312: Service for scheduling daily meal reminder notifications.
 class NotificationService {
   static const int _dailyReminderId = 0;
@@ -20,7 +30,8 @@ class NotificationService {
   /// Ids 21 to 28, by weeks after the skipped day.
   static int _laterWeekReminderId(int week) => 20 + week;
 
-  static bool _isWeekdayReminder(int id) =>
+  /// Whether [id] is one that [scheduleDailyReminderWithout] sets.
+  static bool _isSkipDayReminder(int id) =>
       (id >= _weekdayReminderId(DateTime.monday) &&
           id <= _weekdayReminderId(DateTime.sunday)) ||
       (id >= _laterWeekReminderId(1) &&
@@ -44,8 +55,7 @@ class NotificationService {
   Future<void> initialize() async {
     if (_initialized) return;
     tz.initializeTimeZones();
-    final timeZone = await FlutterTimezone.getLocalTimezone();
-    tz.setLocalLocation(tz.getLocation(timeZone.identifier));
+    await _readTimeZone();
 
     const androidSettings = AndroidInitializationSettings(
       '@mipmap/ic_launcher',
@@ -90,8 +100,7 @@ class NotificationService {
     return false;
   }
 
-  /// Schedules a daily recurring notification at [hour]:[minute], replacing
-  /// the one already pending.
+  /// Schedules [reminder] for every day, replacing the one already pending.
   ///
   /// Deliberately no cancel first (#1389): if `zonedSchedule` then failed,
   /// the user would be left with no reminder while the setting still read
@@ -102,29 +111,23 @@ class NotificationService {
   /// notifications only swaps the old entry for the new one once the alarm
   /// is set. On iOS the plugin adds a `UNNotificationRequest` whose
   /// identifier is the id, and a request matching a pending one replaces it.
-  Future<void> scheduleDailyReminder({
-    required int hour,
-    required int minute,
-    required String title,
-    required String body,
-    required String channelName,
-    required String channelDescription,
-  }) async {
+  Future<void> scheduleDailyReminder(DailyReminder reminder) async {
     await _ensureInitialized();
     await _followTimeZone();
     await _putReminder(
       id: _dailyReminderId,
-      at: computeNextOccurrence(tz.TZDateTime.now(tz.local), hour, minute),
+      at: computeNextOccurrence(
+        tz.TZDateTime.now(tz.local),
+        reminder.hour,
+        reminder.minute,
+      ),
       repeats: DateTimeComponents.time,
-      title: title,
-      body: body,
-      channelName: channelName,
-      channelDescription: channelDescription,
+      reminder: reminder,
     );
     // The reminder is set for every day now. Leftovers of a skipped day would
     // only double it, so failing to clear them is not a failed schedule.
     try {
-      await _cancelWeekdayReminders();
+      await _cancelSkipDayReminders();
     } catch (error, stackTrace) {
       _log.warning(
         'Could not clear the reminders of a skipped day',
@@ -132,7 +135,9 @@ class NotificationService {
         stackTrace,
       );
     }
-    _log.fine('Daily reminder scheduled at $hour:$minute');
+    _log.fine(
+      'Daily reminder scheduled at ${reminder.hour}:${reminder.minute}',
+    );
   }
 
   /// Replaces the daily reminder with one that leaves out [day], the day of
@@ -150,15 +155,10 @@ class NotificationService {
   /// The daily reminder goes last. If a call fails before that, days may be
   /// covered twice but none is lost; the caller then schedules the daily
   /// reminder, which clears these.
-  Future<void> scheduleDailyReminderWithout({
-    required DateTime day,
-    required int hour,
-    required int minute,
-    required String title,
-    required String body,
-    required String channelName,
-    required String channelDescription,
-  }) async {
+  Future<void> scheduleDailyReminderWithout(
+    DateTime day,
+    DailyReminder reminder,
+  ) async {
     await _ensureInitialized();
     await _followTimeZone();
 
@@ -170,14 +170,11 @@ class NotificationService {
             day.year,
             day.month,
             day.day + daysLater,
-            hour,
-            minute,
+            reminder.hour,
+            reminder.minute,
           ),
           repeats: repeats,
-          title: title,
-          body: body,
-          channelName: channelName,
-          channelDescription: channelDescription,
+          reminder: reminder,
         );
 
     for (var i = 1; i < DateTime.daysPerWeek; i++) {
@@ -193,27 +190,27 @@ class NotificationService {
     // Still set if an earlier day was the last one skipped.
     await _plugin.cancel(id: _weekdayReminderId(day.weekday));
     await _plugin.cancel(id: _dailyReminderId);
-    _log.fine('Daily reminder scheduled at $hour:$minute, without $day');
+    _log.fine(
+      'Daily reminder scheduled at ${reminder.hour}:${reminder.minute}, '
+      'without $day',
+    );
   }
 
   Future<void> _putReminder({
     required int id,
     required tz.TZDateTime at,
     required DateTimeComponents? repeats,
-    required String title,
-    required String body,
-    required String channelName,
-    required String channelDescription,
+    required DailyReminder reminder,
   }) => _plugin.zonedSchedule(
     id: id,
-    title: title,
-    body: body,
+    title: reminder.title,
+    body: reminder.body,
     scheduledDate: at,
     notificationDetails: NotificationDetails(
       android: AndroidNotificationDetails(
         _channelId,
-        channelName,
-        channelDescription: channelDescription,
+        reminder.channelName,
+        channelDescription: reminder.channelDescription,
         importance: Importance.defaultImportance,
         priority: Priority.defaultPriority,
         // The daily reminder replaces its own older one in the shade. Those
@@ -228,12 +225,16 @@ class NotificationService {
     matchDateTimeComponents: repeats,
   );
 
+  Future<void> _readTimeZone() async {
+    final timeZone = await FlutterTimezone.getLocalTimezone();
+    tz.setLocalLocation(tz.getLocation(timeZone.identifier));
+  }
+
   /// Reads the phone's time zone again, which may have changed since
   /// [initialize]. If it cannot be read the last known one stays.
   Future<void> _followTimeZone() async {
     try {
-      final timeZone = await FlutterTimezone.getLocalTimezone();
-      tz.setLocalLocation(tz.getLocation(timeZone.identifier));
+      await _readTimeZone();
     } catch (error, stackTrace) {
       _log.warning('Could not read the time zone', error, stackTrace);
     }
@@ -243,15 +244,15 @@ class NotificationService {
   Future<void> cancelDailyReminder() async {
     await _ensureInitialized();
     await _plugin.cancel(id: _dailyReminderId);
-    await _cancelWeekdayReminders();
+    await _cancelSkipDayReminders();
     _log.fine('Daily reminder cancelled');
   }
 
   /// Cancels what [scheduleDailyReminderWithout] set, if any of it is
   /// pending.
-  Future<void> _cancelWeekdayReminders() async {
+  Future<void> _cancelSkipDayReminders() async {
     for (final request in await _plugin.pendingNotificationRequests()) {
-      if (_isWeekdayReminder(request.id)) await _plugin.cancel(id: request.id);
+      if (_isSkipDayReminder(request.id)) await _plugin.cancel(id: request.id);
     }
   }
 
@@ -261,7 +262,7 @@ class NotificationService {
     final pending = await _plugin.pendingNotificationRequests();
     return pending.any(
       (request) =>
-          request.id == _dailyReminderId || _isWeekdayReminder(request.id),
+          request.id == _dailyReminderId || _isSkipDayReminder(request.id),
     );
   }
 
