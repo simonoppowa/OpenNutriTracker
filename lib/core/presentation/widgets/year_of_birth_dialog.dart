@@ -28,15 +28,14 @@ class _YearOfBirthDialogState extends State<YearOfBirthDialog> {
     final birthday = widget.birthday;
     _firstYear = ValueValidator.getFirstBirthYear();
     final lastYear = ValueValidator.getLastBirthYear();
-    // Someone who turned 13 this year and gave a full date before #1313 was
-    // accepted with it. Their year stays on the list, so opening the dialog
-    // and pressing OK does not make them a year older.
-    final isStoredDateAccepted =
-        birthday != null && !birthday.isAfter(ValueValidator.getLastDate());
-    _lastYear = isStoredDateAccepted
+    // A stored year is on the list even when it is too late for a new profile,
+    // such as that of someone who turned 13 this year. Opening the dialog and
+    // pressing OK must not make them older.
+    _lastYear = birthday != null && !birthday.isAfter(DateTime.now())
         ? math.max(lastYear, birthday.year)
         : lastYear;
-    // Clamped, because older builds stored dates outside today's bounds.
+    // Clamped, because older builds also stored impossible dates: in the
+    // future, or more than a lifetime ago.
     _year = (birthday?.year ?? ValueValidator.getInitialBirthYear()).clamp(
       _firstYear,
       _lastYear,
@@ -56,6 +55,8 @@ class _YearOfBirthDialogState extends State<YearOfBirthDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _YearGrid(
+              // Turning the phone centres the selected year again.
+              key: ValueKey(MediaQuery.sizeOf(context)),
               firstYear: _firstYear,
               lastYear: _lastYear,
               selectedYear: _year,
@@ -101,6 +102,7 @@ class _YearGrid extends StatefulWidget {
   final ValueChanged<int> onSelected;
 
   const _YearGrid({
+    super.key,
     required this.firstYear,
     required this.lastYear,
     required this.selectedYear,
@@ -143,45 +145,49 @@ class _YearGridState extends State<_YearGrid> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return SizedBox(
-      height: widget.height,
-      child: GridView.builder(
-        controller: _controller,
-        padding: EdgeInsets.zero,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: _columns,
-          mainAxisExtent: _rowHeight,
-        ),
-        itemCount: _count,
-        itemBuilder: (context, index) {
-          final year = widget.firstYear + index;
-          final isSelected = year == widget.selectedYear;
-          return MergeSemantics(
-            child: Semantics(
-              identifier: 'year-of-birth-$year',
-              selected: isSelected,
-              inMutuallyExclusiveGroup: true,
-              child: TextButton(
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  foregroundColor: isSelected
-                      ? colors.onPrimary
-                      : colors.onSurfaceVariant,
-                  backgroundColor: isSelected ? colors.primary : null,
-                ),
-                onPressed: () => widget.onSelected(year),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    MaterialLocalizations.of(
-                      context,
-                    ).formatYear(DateTime(year)),
+    return Semantics(
+      identifier: 'year-of-birth-grid',
+      container: true,
+      explicitChildNodes: true,
+      child: SizedBox(
+        height: widget.height,
+        child: GridView.builder(
+          controller: _controller,
+          padding: EdgeInsets.zero,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: _columns,
+            mainAxisExtent: _rowHeight,
+          ),
+          itemCount: _count,
+          itemBuilder: (context, index) {
+            final year = widget.firstYear + index;
+            final isSelected = year == widget.selectedYear;
+            return MergeSemantics(
+              child: Semantics(
+                selected: isSelected,
+                inMutuallyExclusiveGroup: true,
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    foregroundColor: isSelected
+                        ? colors.onPrimary
+                        : colors.onSurfaceVariant,
+                    backgroundColor: isSelected ? colors.primary : null,
+                  ),
+                  onPressed: () => widget.onSelected(year),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      MaterialLocalizations.of(
+                        context,
+                      ).formatYear(DateTime(year)),
+                    ),
                   ),
                 ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

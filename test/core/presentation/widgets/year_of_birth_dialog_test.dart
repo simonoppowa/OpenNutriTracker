@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/presentation/widgets/year_of_birth_dialog.dart';
+import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 import '../../../helpers/test_l10n.dart';
@@ -55,6 +56,7 @@ void main() {
     expect(find.byType(CalendarDatePicker), findsNothing);
     expect(find.textContaining('Mar'), findsNothing);
     expect(find.text(l10nEn.yearOfBirthHint), findsOneWidget);
+    expect(find.bySemanticsIdentifier('year-of-birth-grid'), findsOneWidget);
   });
 
   testWidgets('a tapped year waits for OK', (tester) async {
@@ -96,7 +98,7 @@ void main() {
   testWidgets('the first year on offer can be reached and picked', (
     tester,
   ) async {
-    final first = now.subtract(const Duration(days: 365 * 130)).year;
+    final first = now.subtract(Ranges.maxAge).year;
     await open(tester);
     await tester.drag(find.byType(GridView), const Offset(0, 9000));
     await tester.pumpAndSettle();
@@ -112,8 +114,7 @@ void main() {
     await tester.tap(find.text('1992'));
     await tester.pumpAndSettle();
 
-    SemanticsNode year(int year) =>
-        tester.getSemantics(find.bySemanticsIdentifier('year-of-birth-$year'));
+    SemanticsNode year(int year) => tester.getSemantics(find.text('$year'));
     expect(
       year(1992),
       isSemantics(
@@ -150,17 +151,32 @@ void main() {
     });
   }
 
-  testWidgets('someone who is 13 with a full date from before keeps their '
-      'year', (tester) async {
-    // 13 today, so born in a year that is not on offer to anyone else.
-    final birthday = DateTime(now.year - 13, now.month, now.day);
-    await open(tester, birthday: birthday);
+  for (final age in [13, 12, 0]) {
+    testWidgets('a stored year whose people are $age stays on the list', (
+      tester,
+    ) async {
+      await open(tester, birthday: DateTime(now.year - age, 1, 1));
 
-    await tapOk(tester);
-    expect(answer, birthday.year);
+      await tapOk(tester);
+      expect(answer, now.year - age);
+    });
+  }
+
+  testWidgets('turning the phone keeps the selected year in view', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await open(tester, birthday: DateTime(1990, 3, 4));
+
+    tester.view.physicalSize = const Size(844, 390);
+    await tester.pumpAndSettle();
+
+    expect(find.text('1990').hitTestable(), findsOneWidget);
   });
 
-  testWidgets('a stored date outside the bounds still opens the dialog', (
+  testWidgets('an impossible stored date still opens the dialog', (
     tester,
   ) async {
     // An older build accepted anything up to 2100.
@@ -172,7 +188,7 @@ void main() {
     await open(tester, birthday: DateTime(1800, 5, 6));
     expect(tester.takeException(), isNull);
     await tapOk(tester);
-    expect(answer, now.subtract(const Duration(days: 365 * 130)).year);
+    expect(answer, now.subtract(Ranges.maxAge).year);
   });
 
   for (final size in const [Size(320, 568), Size(568, 320)]) {

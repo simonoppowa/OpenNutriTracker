@@ -61,10 +61,10 @@ void main() {
   late _FakeProfileBloc bloc;
   late UserEntity user;
 
-  Future<void> openDialog(WidgetTester tester) async {
+  Future<void> openDialog(WidgetTester tester, {DateTime? birthday}) async {
     final base = UserEntityFixtures.youngSedentaryMaleWantingToMaintainWeight;
     user = UserEntity(
-      birthday: fullDate,
+      birthday: birthday ?? fullDate,
       heightCM: base.heightCM,
       weightKG: base.weightKG,
       gender: base.gender,
@@ -118,6 +118,29 @@ void main() {
     expect(bloc.savedBirthdays, isEmpty);
     expect(user.birthday, fullDate);
     expect(CalorieGoalCalc.getTotalKcalGoal(user, 0), goal);
+  });
+
+  testWidgets('OK without a change also keeps a date that is too late for a '
+      'new profile', (tester) async {
+    // An older build had no minimum age. They are 12 or, on the last day of
+    // the year, just 13.
+    final young = DateTime(DateTime.now().year - 13, 12, 31);
+    await openDialog(tester, birthday: young);
+
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pumpAndSettle();
+
+    expect(bloc.savedBirthdays, isEmpty);
+    expect(user.birthday, young);
+  });
+
+  testWidgets('OK replaces a date in the future', (tester) async {
+    await openDialog(tester, birthday: DateTime(2099, 5, 6));
+
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pumpAndSettle();
+
+    expect(bloc.savedBirthdays, [DateTime(DateTime.now().year - 14, 7, 1)]);
   });
 
   testWidgets('Cancel after tapping another year changes nothing', (

@@ -154,9 +154,9 @@ class ValueValidator {
     return age;
   }
 
-  /// Whether the goal for this birthday should carry the adult-equation
-  /// notice. Ages below [Ranges.minAgeYears] can't be picked, so in practice
-  /// this covers 13 to 18.
+  /// Whether someone with this exact birthday is too young for the adult
+  /// equations. The onboarding notice knows only the year and asks
+  /// [mayBeUnderAdultAge].
   static bool isUnderAdultAge(DateTime birthday, {DateTime? now}) =>
       ageInYears(birthday, now: now) < Ranges.adultEquationAgeYears;
 

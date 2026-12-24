@@ -1221,7 +1221,7 @@
   "weightHistoryNoteLabel": "Note (optional)",
   "weightHistoryWeightLabel": "Weight",
   "weightLabel": "Weight",
-  "yearOfBirthHint": "Only the year is needed. Your age is counted from the middle of it.",
+  "yearOfBirthHint": "Only the year is needed. Pick one and your age is counted from the middle of it.",
   "yearOfBirthLabel": "Year of birth",
   "yearsLabel": "{age} years",
   "@yearsLabel": {"placeholders": {"age": {"type": "int"}}},
