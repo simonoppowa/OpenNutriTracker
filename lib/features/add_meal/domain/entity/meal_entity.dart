@@ -401,11 +401,15 @@ class MealEntity extends Equatable {
     // Serving data beats the package because it describes how the product
     // is actually consumed — and package quantity is missing often enough
     // that deriving from it alone left the unit null ("N/A" in the meal
-    // detail's unit dropdown).
+    // detail's unit dropdown). A text without a unit ("1 can") says nothing,
+    // so grams are assumed only once neither text names one (#1755).
     final unit =
         _normalizeOffUnit(offProduct.serving_quantity_unit) ??
         _tryGetUnit(offProduct.serving_size) ??
-        _tryGetUnit(offProduct.quantity);
+        _tryGetUnit(offProduct.quantity) ??
+        (offProduct.serving_size != null || offProduct.quantity != null
+            ? 'g'
+            : null);
     return MealEntity(
       code: offProduct.code,
       name: offProduct.getLocaleName(
@@ -586,29 +590,18 @@ class MealEntity extends Equatable {
   /// or "1 fillet" all contain an "l" and would otherwise be misclassified
   /// as liquid. When several tokens are present (e.g. a household measure
   /// followed by its gram equivalent in parentheses) the last one wins, as
-  /// it's usually the precise weight/volume. Falls back to "g" when no unit
-  /// token is found, matching the previous default.
+  /// it's usually the precise weight/volume. Null when it names no unit.
   static String? _tryGetUnit(String? quantityString) {
     if (quantityString == null) return null;
 
     final matches = RegExp(
-      r'\b(?:mg|kg|ml|cl|dl|l|g)\b',
+      r'\b(?:mg|kg|ml|cl|dl|l|g|fl\.?\s*oz)\b',
       caseSensitive: false,
     ).allMatches(quantityString.replaceAll(RegExp(r'\d'), '')).toList();
 
-    final unitToken = matches.isEmpty
-        ? null
-        : matches.last.group(0)?.toLowerCase();
-
-    switch (unitToken) {
-      case 'ml':
-      case 'cl':
-      case 'dl':
-      case 'l':
-        return 'ml';
-      default:
-        return 'g';
-    }
+    if (matches.isEmpty) return null;
+    final unitToken = matches.last.group(0)!.toLowerCase();
+    return const {'mg', 'kg', 'g'}.contains(unitToken) ? 'g' : 'ml';
   }
 
   @override

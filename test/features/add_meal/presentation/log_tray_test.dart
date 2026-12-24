@@ -607,6 +607,12 @@ void main() {
         expect(serving.amount, 21);
         final large = await resolve(tester, bar(package: '500'));
         expect(large!.amount, 100);
+        final zero = await resolve(
+          tester,
+          bar(package: '500', servingQuantity: 0),
+        );
+        expect(zero!.unit, 'g');
+        expect(zero.amount, 100);
       });
     });
 

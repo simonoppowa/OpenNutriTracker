@@ -1,4 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
+import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/off/off_product_dto.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -141,6 +145,25 @@ void main() {
     expect(offersUnit(food(unit: 'ml'), packageUnitFor(food())), isFalse);
   });
 
+  test('a logged package comes back from the CSV export as its weight', () {
+    final entry = IntakeEntity(
+      id: 'intake',
+      unit: storedUnit(packageUnitFor(food())),
+      amount: convertQuantityToBaseUnit(2, packageUnitFor(food()), food()),
+      type: IntakeTypeEntity.lunch,
+      meal: food(),
+      dateTime: DateTime(2026, 12, 1, 12),
+    );
+    final restored = IntakeEntity.fromIntakeDBO(
+      CsvDataExporter.parseIntakesFromCsv(
+        CsvDataExporter.intakesToCsv([IntakeDBO.fromIntakeEntity(entry)]),
+      ).single,
+    );
+    expect(restored.unit, 'g');
+    expect(restored.amount, 84);
+    expect(packageAmountOf(restored.meal), 42);
+  });
+
   test('the chip row offers it between the servings and 100 g', () {
     List<String> ids(MealEntity meal) => [
       for (final option in quickServingOptionsFor(
@@ -161,6 +184,23 @@ void main() {
     expect(ids(food(package: '330', unit: 'ml')), ['one-package']);
     expect(ids(food(serving: 42)), isNot(contains('one-package')));
     expect(ids(food(package: null)), ['100g']);
+  });
+
+  test('a can whose serving is only "1 can" is read as a drink', () {
+    final can = MealEntity.fromOFFProduct(
+      OFFProductDTO.fromJson({
+        'code': '4000000000002',
+        'product_name': 'Lemonade',
+        'quantity': '330 ml',
+        'product_quantity': 330,
+        'serving_size': '1 can',
+      }),
+    );
+    expect(opensOnPackage(can), isTrue);
+    expect(
+      packageLabelFor(l10nEn, can, usesImperialUnits: false),
+      '1 package (330 ml)',
+    );
   });
 
   test('an Open Food Facts product is read with its package', () {

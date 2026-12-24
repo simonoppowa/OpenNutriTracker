@@ -227,7 +227,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     // stays the classifier — a record with no parseable serving still
     // falls through to weight/volume the same way it always did.
     final preferServing =
-        meal.scalableServingQuantity != null && !_defaultToRawFoodUnits;
+        (meal.scalableServingQuantity ?? 0) > 0 && !_defaultToRawFoodUnits;
     // A small package stands in for a serving size that is missing or zero
     // (#1755), under the same preference.
     final preferPackage = !_defaultToRawFoodUnits && opensOnPackage(meal);

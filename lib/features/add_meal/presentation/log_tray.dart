@@ -135,8 +135,9 @@ class LogTray extends ChangeNotifier {
 /// default the detail screen opens with, so a quick add and an untouched
 /// detail screen put the same thing on the list.
 ///
-/// One serving where the food has one the app can scale, unless the user
-/// prefers raw units (#1126); otherwise 100 g/ml, or 1 oz/fl oz in imperial.
+/// One serving where the food has one the app can scale, or one small package
+/// (#1755), unless the user prefers raw units (#1126); otherwise 100 g/ml, or
+/// 1 oz/fl oz in imperial.
 /// Null when the food lacks the values the detail screen requires before it
 /// lets anything be added — the caller opens that screen instead, so the
 /// user sees why.
@@ -159,7 +160,8 @@ LogTrayItem? defaultLogTrayItem(
   if (opensOnPackage(meal) && !defaultToRawFoodUnits) {
     unit = packageUnitFor(meal);
     quantity = 1;
-  } else if (meal.scalableServingQuantity != null && !defaultToRawFoodUnits) {
+  } else if ((meal.scalableServingQuantity ?? 0) > 0 &&
+      !defaultToRawFoodUnits) {
     unit = UnitDropdownItem.serving.toString();
     quantity = 1;
   } else {

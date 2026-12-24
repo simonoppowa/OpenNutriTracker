@@ -25,6 +25,7 @@ import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_t
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -130,6 +131,7 @@ void main() {
     WidgetTester tester,
     MealEntity meal, {
     bool imperial = false,
+    LogTrayItem? editing,
   }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
@@ -160,6 +162,8 @@ void main() {
                   IntakeTypeEntity.breakfast,
                   DateTime(2026, 9, 14),
                   imperial,
+                  logTray: editing == null ? null : (LogTray()..add(editing)),
+                  editingTrayItem: editing,
                 ),
               ),
             ),
@@ -269,12 +273,17 @@ void main() {
       expect(find.text('1 package (1.48 oz)'), findsNWidgets(2));
     });
 
-    testWidgets('a can opens on itself, a large bottle on 100 ml', (
-      tester,
-    ) async {
+    testWidgets('a can is what it opens on', (tester) async {
       await pumpMealDetail(tester, _packaged(package: '330', unit: 'ml'));
       expect(bloc!.state.selectedUnit, 'ml#package');
       expect(bloc!.state.totalQuantityConverted, '330.0');
+    });
+
+    testWidgets('a large bottle still opens on 100 ml', (tester) async {
+      await pumpMealDetail(tester, _packaged(package: '1500', unit: 'ml'));
+      expect(bloc!.state.selectedUnit, 'ml');
+      expect(bloc!.state.totalQuantityConverted, '100.0');
+      expect(chip('one-package'), findsOneWidget);
     });
 
     testWidgets('a large one is offered but not the default', (tester) async {
@@ -303,6 +312,55 @@ void main() {
       await pumpMealDetail(tester, _packaged(serving: 0));
       expect(bloc!.state.selectedUnit, 'g#package');
       expect(bloc!.state.totalQuantityConverted, '42.0');
+    });
+
+    testWidgets('a large one with a serving size of zero opens on 100 g', (
+      tester,
+    ) async {
+      await pumpMealDetail(tester, _packaged(package: '500', serving: 0));
+      expect(bloc!.state.selectedUnit, 'g');
+      expect(bloc!.state.totalQuantityConverted, '100.0');
+    });
+
+    testWidgets('a row on the "To log" list reopens on its packages', (
+      tester,
+    ) async {
+      await pumpMealDetail(
+        tester,
+        _packaged(),
+        editing: LogTrayItem(
+          meal: _packaged(),
+          unit: 'g',
+          amount: 84,
+          amountLabel: '2 packages',
+          quantity: 2,
+          selectedUnit: 'g#package',
+        ),
+      );
+      expect(bloc!.state.selectedUnit, 'g#package');
+      expect(quantity(tester), '2');
+      expect(bloc!.state.totalQuantityConverted, '84.0');
+    });
+
+    testWidgets('such a row opens as its weight when the package is gone', (
+      tester,
+    ) async {
+      final meal = _packaged(package: '');
+      await pumpMealDetail(
+        tester,
+        meal,
+        editing: LogTrayItem(
+          meal: meal,
+          unit: 'g',
+          amount: 84,
+          amountLabel: '2 packages',
+          quantity: 2,
+          selectedUnit: 'g#package',
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(bloc!.state.selectedUnit, 'g');
+      expect(quantity(tester), '84');
     });
 
     testWidgets('one that equals the serving is not offered twice', (
