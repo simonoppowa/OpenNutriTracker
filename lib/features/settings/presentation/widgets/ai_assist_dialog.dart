@@ -646,11 +646,15 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
     // (#1257).
     //
     // A typed key that cannot be sent goes nowhere rather than being swapped
-    // for the stored one: the user is mid-way through replacing it.
+    // for the stored one: the user is mid-way through replacing it. The field
+    // says so, because a server that wants a key refuses the request made
+    // without one, and that sentence can only blame the address.
     final typedKey = cleanApiKey(_apiKeyController.text);
     if (typedKey.isNotEmpty) _typedKeyServer ??= typed;
+    final malformed = typedKey.isNotEmpty && !isWellFormedApiKey(typedKey);
+    if (malformed) setState(() => _keyError = s.aiAssistKeyMalformedLabel);
     final apiKey = typedKey.isNotEmpty
-        ? (isWellFormedApiKey(typedKey) ? typedKey : null)
+        ? (malformed ? null : typedKey)
         : await widget.storage.apiKeyForServer(typed, provider: provider);
     // Checked before sending as well as after: a lookup superseded while the
     // key was being read would otherwise still carry it to an address the

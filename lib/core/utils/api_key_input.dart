@@ -1,12 +1,13 @@
 /// Characters that are invisible on screen and never part of a key.
 ///
-/// Zero-width space and joiners, the bidi marks, U+2060 WORD JOINER and its
-/// invisible-operator neighbours, the byte-order mark and the soft hyphen.
+/// Zero-width space and joiners, the bidi marks and isolates, U+2060 WORD
+/// JOINER and its invisible-operator neighbours, the byte-order mark and the
+/// soft hyphen.
 /// They ride along when a key is copied out of a notes app, a translator or
 /// a web page: the #1253 report has a WORD JOINER on either side of every
 /// "AQ...", and `String.trim` keeps all of them.
 final _invisible = RegExp(
-  '[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]',
+  '[\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]',
 );
 
 /// [raw] as typed or pasted, without what the paste added.

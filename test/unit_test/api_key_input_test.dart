@@ -31,6 +31,19 @@ void main() {
       expect(cleanApiKey('\uFEFF$_legacyKey\u00AD'), _legacyKey);
     });
 
+    test('drops the marks a right-to-left or chat app wraps text in', () {
+      // The bidi isolates are the pair Unicode recommends over the older
+      // embeddings, and the Arabic letter mark does the same job alone.
+      for (final (open, close) in [
+        ('\u2066', '\u2069'),
+        ('\u2067', '\u2069'),
+        ('\u2068', '\u2069'),
+        ('\u061C', ''),
+      ]) {
+        expect(cleanApiKey('$open$_authKey$close'), _authKey);
+      }
+    });
+
     test('an empty or blank key cleans to empty', () {
       expect(cleanApiKey(''), '');
       expect(cleanApiKey('   \n'), '');

@@ -4203,5 +4203,34 @@ void main() {
 
       expect(server.authorizations, ['Bearer AQ.FAKE-fake_key', null]);
     });
+
+    testWidgets('loading models with a malformed key says so on the key', (
+      tester,
+    ) async {
+      // A server that wants a key refuses the request made without one, and
+      // the sentence for that alone blames the address.
+      final server = _Server((url) => http.Response('', 401));
+      await tester.pumpWidget(_app(storage, modelList: server.api));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.aiAssistProviderOwnServerLabel));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.bySemanticsIdentifier('ai-assist-endpoint-field'),
+        gemini,
+      );
+      await tester.enterText(keyField(), 'AQ.FAKE broken');
+      await tester.pumpAndSettle();
+      server.authorizations.clear();
+      await tester.ensureVisible(find.text(l10nEn.aiAssistLoadModelsLabel));
+      await tester.tap(find.text(l10nEn.aiAssistLoadModelsLabel));
+      await tester.pumpAndSettle();
+
+      expect(keyTextField(tester).controller!.text, 'AQ.FAKE broken');
+      expect(server.authorizations, [null]);
+      expect(
+        keyTextField(tester).decoration!.errorText,
+        l10nEn.aiAssistKeyMalformedLabel,
+      );
+    });
   });
 }
