@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// The published equation the daily energy expenditure (TDEE) is estimated
-/// with (#1311). Chosen per profile under Settings → Calculations.
+/// with (#1311). Chosen per profile under Settings → Goals & nutrition.
 enum EnergyEquationEntity {
   /// IOM 2005, p. 204. The default: what every build used before the
   /// setting existed, and what a profile that never chose keeps.
@@ -61,6 +61,8 @@ enum EnergyEquationEntity {
       S.of(context).energyEquationMifflinDescription,
   };
 
+  /// The name for the UI. IOM 2005 carries the "(recommended)" mark the app
+  /// showed next to it before there was a choice.
   String getName(BuildContext context) {
     final s = S.of(context);
     switch (this) {

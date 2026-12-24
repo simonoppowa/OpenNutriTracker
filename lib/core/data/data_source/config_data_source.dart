@@ -13,9 +13,9 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   active;
 /// - the **per-profile** [HiveDBProvider.configBox] holds the personal
 ///   nutrition goals (kcal adjustment, energy equation, macro split, per-meal
-///   kcal shares and the daily water goal) plus the health-import settings (opt-in flag,
-///   calorie-credit multiplier, import watermark), which differ from one
-///   profile to the next. The health settings belong here because the
+///   kcal shares and the daily water goal) plus the health-import settings
+///   (opt-in flag, calorie-credit multiplier, import watermark), which differ
+///   from one profile to the next. The health settings belong here because the
 ///   activity box they write into is itself per-profile
 ///   ([HiveDBProvider.perProfileBoxNames]): each profile opts in for itself,
 ///   imports its own copy of a workout, and tracks its own watermark.

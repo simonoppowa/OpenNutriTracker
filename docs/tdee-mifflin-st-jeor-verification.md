@@ -59,6 +59,13 @@ that is 1.47 / 1.61 / 1.78 / 2.09, for a woman (30 y, 165 cm, 60 kg) 1.45 /
 1.63 / 1.80 / 2.04. The EFSA values sit next to both rows, which supports the
 one-to-one mapping.
 
+**They do not fall in IOM's bands of the same name.** IOM's bands are
+half-open: sedentary 1.0 to below 1.4, low active 1.4 to below 1.6, active 1.6
+to below 1.9, very active 1.9 to below 2.5. So EFSA's 1.4 is the first value of
+IOM's low active band and 1.6 the first of its active band; 1.8 and 2.0 fall in
+the band of the same name. The mapping goes by the order and wording of the
+levels and by the cross-check above, not by the bands.
+
 ### Why not 1.2 to 1.9
 
 Many calculators use 1.2 / 1.375 / 1.55 / 1.725 / 1.9, often credited to
@@ -128,5 +135,4 @@ either in the same way.
 - **Academy of Nutrition and Dietetics.** Search extracts of its adult weight
   management guideline describe multiplying Mifflin-St Jeor by an activity
   factor from IOM's four PAL bands (1.0–1.4, 1.4–1.6, 1.6–1.9, 1.9–2.5). The
-  document itself could not be read, so nothing here rests on it. By those
-  bands, EFSA's 1.4 and 1.6 sit on the upper edge of the first two.
+  document itself could not be read, so nothing here rests on it.
