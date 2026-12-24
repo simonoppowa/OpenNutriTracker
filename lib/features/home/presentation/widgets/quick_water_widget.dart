@@ -1,3 +1,4 @@
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -5,10 +6,10 @@ import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/log_water_dialog.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
-/// #32: hydration chip that sits next to the weight chip on the home
-/// screen. Reads `waterMlToday` and `waterGoalMl` from `HomeLoadedState`
-/// so it stays consistent with whatever logical day the rest of the
-/// home view is using.
+/// #32: hydration button that sits next to the weight chip on the home
+/// screen and fills the width it is given (#530). Reads `waterMlToday` and
+/// `waterGoalMl` from `HomeLoadedState` so it stays consistent with whatever
+/// logical day the rest of the home view is using.
 class QuickWaterWidget extends StatelessWidget {
   final int waterMlToday;
   final int waterGoalMl;
@@ -38,6 +39,8 @@ class QuickWaterWidget extends StatelessWidget {
 
     return Semantics(
       identifier: 'home-water-chip',
+      // The row stretches this widget; keep the node to its own bounds.
+      container: true,
       child: Material(
         color: Colors.transparent,
         borderRadius: Dimens.borderRadiusM,
@@ -45,6 +48,7 @@ class QuickWaterWidget extends StatelessWidget {
           borderRadius: Dimens.borderRadiusM,
           onTap: () => _showDialog(context),
           child: Container(
+            constraints: const BoxConstraints(minHeight: Dimens.minTouchTarget),
             padding: const EdgeInsets.symmetric(
               horizontal: Dimens.spacing12,
               vertical: Dimens.spacing8,
@@ -55,22 +59,30 @@ class QuickWaterWidget extends StatelessWidget {
               border: Border.all(color: palette.border, width: Dimens.hairline),
             ),
             child: Row(
-              mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.water_drop_rounded, size: 18, color: palette.protein),
+                Icon(
+                  Icons.water_drop_rounded,
+                  size: 24,
+                  color: palette.protein,
+                ),
                 const SizedBox(width: Dimens.spacing8),
-                Text(
-                  label,
-                  style: textTheme.labelLarge?.copyWith(
-                    color: palette.textStrong,
-                    fontWeight: FontWeight.w700,
+                Expanded(
+                  child: AutoSizeText(
+                    label,
+                    maxLines: 1,
+                    minFontSize: 10,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelLarge?.copyWith(
+                      color: palette.textStrong,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 const SizedBox(width: Dimens.spacing4),
                 Semantics(
                   identifier: 'home-water-edit',
                   container: true,
-                  child: Icon(Icons.add_rounded, size: 18, color: accent),
+                  child: Icon(Icons.add_rounded, size: 28, color: accent),
                 ),
               ],
             ),
