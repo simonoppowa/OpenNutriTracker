@@ -73,19 +73,24 @@ milk; `Glas` was dropped as unrecognised and came out right.
 **So a unit in a reply is now corroborated against the text the model was given.** A weight or
 volume is kept only if the line states that amount, in that unit or in one it converts to: 2000 g
 answers *"2 kg potatoes"*, and *"3 x 330 ml"* is 990 ml. A unit elsewhere in the line is not enough
-— the toast in *"ein Glas Milch, 100g Toast"* once let a litre of milk through (#1759). Whether a
-line is read for amounts at all is `textStatesAUnit`'s question, which runs the parser's own
-segmentation and extraction over it rather than looking for the symbols, because `l` occurs inside
-`Glas`.
+— the toast in *"ein Glas Milch, 100g Toast"* once let a litre of milk through (#1759). Nor does one
+stated amount answer for two rows: with a litre in both and once in the line, one of them is made
+up. And nothing is kept from a line in which `textStatesAUnit` sees no unit at all. That runs the
+parser's own segmentation and extraction rather than looking for the symbols, because `l` occurs
+inside `Glas`.
 
 A weight or volume that is not confirmed loses its unit — before the kg/l conversion, because after
 it `1 l` is already 1000 ml and the number cannot be put back. The number stays, but it is not a
 count, so the item is marked `unitUnconfirmed` and its row says *check the unit* and is held out of
-the batch until you pick one. The same goes for a number the reply took out of a stated amount
-without its unit. Amounts in words (*"two kg"*, *"half a litre"*) are not read, so a right answer to
-one is held back too: that costs a tap, where a wrong one would go unnoticed. A unit that is no
-weight or volume, like `Glas`, still leaves a plain count, which the review screen resolves against
-the food's own serving. Only the typed path corroborates: a photograph states nothing, and the photo
+the batch until you pick one. The same goes for a number that came back without the unit it had in
+the line, which is what the prompt asks for when a unit is not on the list: the 2 of *"2 dl milk"*.
+Right answers are held back too where the check cannot read the amount (*"two kg"*, *"half a
+litre"*): that costs a tap, where a wrong one would go unnoticed. Any other unit, like `Glas`, still
+leaves a plain count, which the review screen resolves against the food's own serving.
+
+The check knows unit names in the languages the app ships
+([`stated_amounts.dart`](../lib/features/add_meal/util/stated_amounts.dart)); the parser itself still
+has no word list. Only the typed path corroborates: a photograph states nothing, and the photo
 path's counts-only rule already drops every unit it gets.
 
 `portion` is a word, never a number — the schema says so in as many words: *"one English word
