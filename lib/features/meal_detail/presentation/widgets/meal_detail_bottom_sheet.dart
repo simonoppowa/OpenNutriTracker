@@ -19,6 +19,7 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/util/quick_serving_option.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class MealDetailBottomSheet extends StatefulWidget {
   final MealEntity product;
@@ -509,7 +510,9 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
         widget.day,
       );
     } catch (error, stackTrace) {
-      _log.warning('Adding the intake failed', error, stackTrace);
+      _log.severe('Adding the intake failed', error, stackTrace);
+      // Caught here, it no longer reaches crash reports on its own.
+      Sentry.captureException(error, stackTrace: stackTrace);
       _showNotAdded(messenger, s.infoIntakeNotSavedLabel);
       return;
     }

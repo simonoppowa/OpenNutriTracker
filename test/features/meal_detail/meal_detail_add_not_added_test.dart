@@ -19,6 +19,7 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_bottom_sheet.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 import '../../helpers/test_l10n.dart';
 
@@ -185,6 +186,31 @@ void main() {
       ),
     );
     expect(button.onPressed, isNotNull);
+  });
+
+  // The error used to go uncaught, which is how crash reports heard of it.
+  testWidgets('a failed write still reaches crash reports', (tester) async {
+    final reported = <Object?>[];
+    await tester.runAsync(
+      () => Sentry.init((options) {
+        options
+          ..dsn = 'https://key@example.invalid/1'
+          // Null drops the event: nothing leaves the test.
+          ..beforeSend = (event, hint) {
+            reported.add(event.throwable);
+            return null;
+          };
+      }),
+    );
+    addTearDown(() => tester.runAsync(Sentry.close));
+    final error = StateError('disk full');
+
+    await tapAdd(tester, _OutcomeMealDetailBloc(() async => throw error));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+
+    expect(reported, [error]);
   });
 
   testWidgets('a write a profile switch dropped says so and stays on the '
