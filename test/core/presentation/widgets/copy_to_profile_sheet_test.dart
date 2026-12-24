@@ -26,25 +26,35 @@ class _Profiles extends Fake implements GetProfilesUsecase {
 /// Copies to every target but the ones with an id in [skip].
 class _Copies extends Fake implements SendIntakeToProfilesUsecase {
   final Set<String> skip;
+  final bool fails;
 
-  _Copies(this.skip);
+  _Copies(this.skip, {this.fails = false});
 
   @override
   Future<List<ProfileEntity>> copyToProfiles(
     List<IntakeEntity> intakes,
     List<ProfileEntity> targetProfiles,
-  ) async => [
-    for (final target in targetProfiles)
-      if (skip.contains(target.id)) target,
-  ];
+  ) async {
+    if (fails) throw StateError('cannot open a box');
+    return [
+      for (final target in targetProfiles)
+        if (skip.contains(target.id)) target,
+    ];
+  }
 }
 
 void main() {
   tearDown(locator.reset);
 
-  Future<void> copyToBoth(WidgetTester tester, Set<String> skip) async {
+  Future<void> copyToBoth(
+    WidgetTester tester,
+    Set<String> skip, {
+    bool fails = false,
+  }) async {
     locator.registerSingleton<GetProfilesUsecase>(_Profiles());
-    locator.registerSingleton<SendIntakeToProfilesUsecase>(_Copies(skip));
+    locator.registerSingleton<SendIntakeToProfilesUsecase>(
+      _Copies(skip, fails: fails),
+    );
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: S.localizationsDelegates,
@@ -65,7 +75,10 @@ void main() {
     await tester.tap(find.text('Guest'));
     await tester.pump();
     await tester.tap(find.byType(FilledButton));
-    await tester.pumpAndSettle();
+    // Not pumpAndSettle: a spinner left running would never settle.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
   }
 
   testWidgets('says the meal was copied when every profile got it', (
@@ -81,6 +94,17 @@ void main() {
     await copyToBoth(tester, {'partner'});
 
     expect(find.text('Nothing was copied to Partner.'), findsOneWidget);
+    expect(find.text('Meal copied to profile'), findsNothing);
+  });
+
+  // The sheet closes, as copying again from it would give the profiles
+  // already copied to a second entry.
+  testWidgets('says that a copy failed and closes the sheet', (tester) async {
+    await copyToBoth(tester, {}, fails: true);
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(CheckboxListTile), findsNothing);
+    expect(find.textContaining("Couldn't finish copying."), findsOneWidget);
     expect(find.text('Meal copied to profile'), findsNothing);
   });
 

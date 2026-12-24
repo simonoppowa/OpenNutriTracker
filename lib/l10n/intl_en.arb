@@ -1327,6 +1327,7 @@
       "profiles": { "type": "String" }
     }
   },
+  "copyToProfileFailedSnackbar": "Couldn't finish copying. Some entries may already have been copied, so check before you try again.",
   "copyActionLabel": "Copy",
   "quickAddActivityTitleLabel": "Quick add activity",
   "quickAddActivityDurationLabel": "Duration (min, optional)",
