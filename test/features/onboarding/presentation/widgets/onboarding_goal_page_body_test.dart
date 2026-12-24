@@ -67,6 +67,25 @@ void main() {
     expect(find.textContaining('18.5–24.9'), findsOneWidget);
   });
 
+  // At 100 cm the weight is the BMI, so the edges are exact.
+  for (final (bmi, shown, goal) in [
+    (18.46, '18.4', l10nEn.goalGainWeight),
+    (18.5, '18.5', l10nEn.goalMaintainWeight),
+    (24.97, '24.9', l10nEn.goalMaintainWeight),
+    (25.0, '25.0', l10nEn.goalLoseWeight),
+  ]) {
+    testWidgets('a BMI of $bmi is quoted as $shown, on the side of the range '
+        'that fits the suggested goal', (tester) async {
+      await pumpPage(tester, heightCm: 100, weightKg: bmi);
+
+      expect(badgeBesideChip(goal), findsOneWidget);
+      expect(
+        find.text(l10nEn.onboardingGoalSuggestionBmiRange(shown)),
+        findsOneWidget,
+      );
+    });
+  }
+
   testWidgets('no category is named, whatever the BMI (#1753)', (tester) async {
     for (final weightKg in [55.0, 70.0, 88.0, 110.0, 125.0, 140.0]) {
       await pumpPage(tester, heightCm: 180, weightKg: weightKg);

@@ -149,11 +149,13 @@ class _OnboardingGoalPageBodyState extends State<OnboardingGoalPageBody> {
       case GoalSuggestionBasis.targetWeight:
         reason = S.of(context).onboardingGoalSuggestionTarget;
       case GoalSuggestionBasis.bmi:
+        // Cut off after one decimal, not rounded. Rounding would show 18.46
+        // as 18.5 and 24.97 as 25.0, on the other side of the range the
+        // sentence quotes than the goal it explains.
+        final bmi = (suggestion.bmi! * 10).floor() / 10;
         reason = S
             .of(context)
-            .onboardingGoalSuggestionBmiRange(
-              suggestion.bmi!.toStringAsFixed(1),
-            );
+            .onboardingGoalSuggestionBmiRange(bmi.toStringAsFixed(1));
     }
 
     return Container(
