@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/data/repository/user_activity_repository.d
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
@@ -164,5 +165,35 @@ void main() {
     expect(breakdown.weeklyWeightGoalKg, -0.25);
     expect(breakdown.targetWeightKg, 70.0);
     expect(breakdown.taperEnabled, isTrue);
+  });
+
+  test('both follow the energy equation in the config (#1311)', () async {
+    const mifflinConfig = ConfigEntity(
+      false,
+      false,
+      false,
+      AppThemeEntity.system,
+      energyEquation: EnergyEquationEntity.mifflinStJeor,
+    );
+    final userRepo = _FakeUserRepository(user);
+    final configRepo = _FakeConfigRepository(mifflinConfig);
+    final activityRepo = _FakeUserActivityRepository(const []);
+
+    final goal = await GetKcalGoalUsecase(
+      userRepo,
+      configRepo,
+      activityRepo,
+    ).getKcalGoal();
+    final breakdown = await GetKcalGoalBreakdownUsecase(
+      userRepo,
+      configRepo,
+      activityRepo,
+    ).getBreakdown();
+
+    // 10×74.5 + 6.25×172 − 5×42 − 161 = 1449 at rest, × 1.6 = 2318.4.
+    // −0.25 kg a week is −275, tapered at 4.5 of 5 kg to 3.5/4 of that.
+    expect(goal, closeTo(2318.4 - 275 * 3.5 / 4, 0.001));
+    expect(breakdown.totalKcalGoal, goal);
+    expect(breakdown.energyEquation, EnergyEquationEntity.mifflinStJeor);
   });
 }

@@ -122,10 +122,7 @@ class _EnergyEquationDialogState extends State<EnergyEquationDialog> {
               ),
             if (_showAdultNotice) ...[
               const SizedBox(height: 8),
-              Text(
-                s.onboardingAdultEquationNotice,
-                style: textTheme.bodySmall,
-              ),
+              Text(s.onboardingAdultEquationNotice, style: textTheme.bodySmall),
             ],
             Semantics(
               identifier: 'energy-equation-sources',

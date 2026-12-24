@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/probe_ai_endpoint_usecase.dart';
@@ -216,5 +217,36 @@ void main() {
 
     expect(find.text(l10nEn.settingsKjAdjustmentLabel), findsOneWidget);
     expect(find.text(l10nEn.settingsKcalAdjustmentLabel), findsNothing);
+  });
+
+  testWidgets('the equation row names the chosen equation (#1311)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        '${l10nEn.calculationsTDEEIOM2006Label} '
+        '${l10nEn.calculationsRecommendedLabel}',
+      ),
+      findsOneWidget,
+    );
+
+    settingsBloc.push(
+      const SettingsLoadedState(
+        '1.0.0',
+        false,
+        AppThemeEntity.system,
+        false,
+        energyEquation: EnergyEquationEntity.mifflinStJeor,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10nEn.calculationsTDEEMifflinLabel), findsOneWidget);
+    expect(
+      find.textContaining(l10nEn.calculationsTDEEIOM2006Label),
+      findsNothing,
+    );
   });
 }
