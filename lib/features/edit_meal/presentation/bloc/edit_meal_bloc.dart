@@ -164,6 +164,18 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
       magnesium100: fromTextOrOld(magnesiumText, oldMealEntity.nutriments.magnesium100),
       vitaminD100: fromTextOrOld(vitaminDText, oldMealEntity.nutriments.vitaminD100),
       vitaminB12100: fromTextOrOld(vitaminB12Text, oldMealEntity.nutriments.vitaminB12100),
+      // The form has no field for these, so nothing was typed for them: keep
+      // them as stored, per 100 whatever the base quantity (#1597).
+      monounsaturatedFat100: oldMealEntity.nutriments.monounsaturatedFat100,
+      polyunsaturatedFat100: oldMealEntity.nutriments.polyunsaturatedFat100,
+      transFat100: oldMealEntity.nutriments.transFat100,
+      cholesterol100: oldMealEntity.nutriments.cholesterol100,
+      zinc100: oldMealEntity.nutriments.zinc100,
+      phosphorus100: oldMealEntity.nutriments.phosphorus100,
+      vitaminA100: oldMealEntity.nutriments.vitaminA100,
+      vitaminC100: oldMealEntity.nutriments.vitaminC100,
+      vitaminB6100: oldMealEntity.nutriments.vitaminB6100,
+      niacin100: oldMealEntity.nutriments.niacin100,
     );
 
     return MealEntity(
