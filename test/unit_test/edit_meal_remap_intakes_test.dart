@@ -82,6 +82,9 @@ void main() {
     db = _ProfilesHiveDBProvider(
       profiles: profileBox,
       scopedIntakeBoxes: {'_partner': otherIntakeBox},
+      scopedTrackedDayBox: await Hive.openBox<TrackedDayDBO>(
+        'remap_other_tracked_$stamp',
+      ),
       scopedFavouriteBox: await Hive.openBox<FavouriteMealDBO>(
         'remap_other_favourites_$stamp',
       ),
@@ -420,6 +423,7 @@ class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
   final Box<ProfileDBO> _profiles;
   final Map<String, Box<IntakeDBO>> scopedIntakeBoxes;
   final Box<FavouriteMealDBO> scopedFavouriteBox;
+  final Box<TrackedDayDBO> scopedTrackedDayBox;
   final openedScopedBoxes = <(String, String)>[];
 
   /// Makes the next [openScopedBox] fail, as a disk error would.
@@ -430,6 +434,7 @@ class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
     required Box<ProfileDBO> profiles,
     required Map<String, Box<IntakeDBO>> scopedIntakeBoxes,
     required this.scopedFavouriteBox,
+    required this.scopedTrackedDayBox,
     super.customMealBox,
     super.intakeBox,
     super.trackedDayBox,
@@ -446,7 +451,11 @@ class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
   Future<Box<E>> openScopedBox<E>(String baseName, String boxSuffix) async {
     expect(
       baseName,
-      anyOf(HiveDBProvider.intakeBoxName, HiveDBProvider.favouriteMealBoxName),
+      anyOf(
+        HiveDBProvider.intakeBoxName,
+        HiveDBProvider.favouriteMealBoxName,
+        HiveDBProvider.trackedDayBoxName,
+      ),
     );
     if (failNextScopedOpen) {
       failNextScopedOpen = false;
@@ -455,6 +464,9 @@ class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
     openedScopedBoxes.add((baseName, boxSuffix));
     if (baseName == HiveDBProvider.favouriteMealBoxName) {
       return scopedFavouriteBox as Box<E>;
+    }
+    if (baseName == HiveDBProvider.trackedDayBoxName) {
+      return scopedTrackedDayBox as Box<E>;
     }
     return scopedIntakeBoxes[boxSuffix]! as Box<E>;
   }

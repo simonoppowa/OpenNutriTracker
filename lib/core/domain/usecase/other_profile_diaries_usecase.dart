@@ -34,14 +34,16 @@ class OtherProfileDiariesUsecase {
   /// Runs [onActive], which changes the active profile, then calls [action]
   /// with the intake repository and tracked-day usecase of every other
   /// profile that logged the custom meal known as [mealKey]
-  /// (`meal.code ?? meal.name`).
+  /// (`meal.code ?? meal.name`), or that has a day an earlier try may have
+  /// left with a wrong total.
   ///
   /// Every other profile's boxes are opened before [onActive] runs, so a
   /// profile that cannot be read stops the change before anything is
   /// written, as in `IntakeDataSource.moveCustomMealInEveryProfile`. That
   /// includes the favourites, which a delete or merge rewrites in every
-  /// profile. A profile without an entry of the meal has no more than its
-  /// intake and favourites boxes opened.
+  /// profile. A profile with neither an entry of the meal nor a tracked day
+  /// has nothing to change, and its settings may not exist yet, so the rest
+  /// of its boxes stay closed.
   ///
   /// Each profile's rows, the active one's included, are brought in line
   /// with its entries before they are changed, so running a delete or merge
@@ -86,7 +88,7 @@ class OtherProfileDiariesUsecase {
 
   /// Opens the boxes of the profile with [suffix] that a change to the meal
   /// known as [mealKey] writes, adding what closes each to [opened]. Returns
-  /// its diary, or null when it logged no entry of the meal.
+  /// its diary, or null when it has no entry of the meal and no tracked day.
   Future<HiveDBProvider?> _open(
     String suffix,
     String mealKey,
@@ -105,13 +107,16 @@ class OtherProfileDiariesUsecase {
           dbo.meal.source == MealSourceDBO.custom &&
           (dbo.meal.code ?? dbo.meal.name) == mealKey,
     );
-    if (!logged) return null;
+    final trackedDayBox = await open<TrackedDayDBO>(
+      HiveDBProvider.trackedDayBoxName,
+    );
+    // Not on [logged] alone: an earlier try may have changed the profile's
+    // only entry of the meal and failed before the day's total followed.
+    if (!logged && trackedDayBox.isEmpty) return null;
 
     return ScopedHiveDBProvider(
       intakeBox: intakeBox,
-      trackedDayBox: await open<TrackedDayDBO>(
-        HiveDBProvider.trackedDayBoxName,
-      ),
+      trackedDayBox: trackedDayBox,
       userBox: await open<UserDBO>(HiveDBProvider.userBoxName),
       configBox: await open<ConfigDBO>(HiveDBProvider.configBoxName),
       userActivityBox: await open<UserActivityDBO>(

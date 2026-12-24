@@ -304,7 +304,7 @@ void main() {
     expect(partnerDay.carbsTracked, closeTo(13, 1e-9));
     expect(partnerDay.fatTracked, closeTo(2.6, 1e-9));
     expect(partnerDay.proteinTracked, closeTo(6.5, 1e-9));
-    // The guest never logged oats: their diary is left as it was.
+    // The guest never logged oats: their diary reads as it did.
     expect(intakesOf(guestBoxes).values.map((intake) => intake.id), ['g1']);
     expect(trackedDaysOf(guestBoxes).values.single.caloriesTracked, 130);
     expect(db.openedScopedBoxes, [
@@ -316,6 +316,10 @@ void main() {
       (HiveDBProvider.userActivityBoxName, '_partner'),
       (HiveDBProvider.intakeBoxName, '_guest'),
       (HiveDBProvider.favouriteMealBoxName, '_guest'),
+      (HiveDBProvider.trackedDayBoxName, '_guest'),
+      (HiveDBProvider.userBoxName, '_guest'),
+      (HiveDBProvider.configBoxName, '_guest'),
+      (HiveDBProvider.userActivityBoxName, '_guest'),
     ]);
     expect(
       db.closedScopedBoxes.toSet(),
@@ -323,6 +327,29 @@ void main() {
       reason: 'every box opened for another profile is closed again',
     );
   });
+
+  // Its settings are not created until it is first activated, so nothing may
+  // write them before.
+  test(
+    'leaves the diary of a profile that has not logged a day unopened',
+    () async {
+      final oats = customMeal('oats');
+      await customMealBox.add(MealDBO.fromMealEntity(oats));
+      await log(intakeBox, trackedDayBox, configBox, [intakeOf('m1', oats)]);
+      await configOf(guestBoxes).clear();
+
+      await run(customMealsBloc(), DeleteCustomMealEvent('oats'));
+
+      expect(customMealBox.isEmpty, isTrue);
+      expect(configOf(guestBoxes).isEmpty, isTrue);
+      expect(db.openedScopedBoxes.where((box) => box.$2 == '_guest').toList(), [
+        (HiveDBProvider.intakeBoxName, '_guest'),
+        (HiveDBProvider.favouriteMealBoxName, '_guest'),
+        (HiveDBProvider.trackedDayBoxName, '_guest'),
+      ]);
+      expect(db.closedScopedBoxes.toSet(), db.openedScopedBoxes.toSet());
+    },
+  );
 
   test('merging a meal moves the entries every profile logged with it to '
       'the survivor, and corrects each day by the difference', () async {
@@ -400,6 +427,48 @@ void main() {
         expect(tracked.fatTracked, closeTo(kcalAfter / 50, 1e-6));
         expect(tracked.proteinTracked, closeTo(kcalAfter / 20, 1e-6));
       }
+    });
+
+    // The first try changed the partner's only entry of the meal and failed
+    // before the day's total followed, so no entry of theirs names the meal
+    // any more when it is run again.
+    test("a $name run again corrects the day of a profile whose only entry of "
+        'the meal had already changed', () async {
+      final oats = customMeal('oats');
+      final rice = customMeal('rice', kcal: 130);
+      await customMealBox.addAll([
+        MealDBO.fromMealEntity(oats),
+        MealDBO.fromMealEntity(rice),
+      ]);
+      await log(intakeBox, trackedDayBox, configBox, [intakeOf('m1', rice)]);
+      final partnerIntakes = intakesOf(partnerBoxes);
+      await log(
+        partnerIntakes,
+        trackedDaysOf(partnerBoxes),
+        configOf(partnerBoxes),
+        [intakeOf('p1', rice), intakeOf('p2', oats)],
+      );
+      if (event is MergeCustomMealsEvent) {
+        await partnerIntakes.putAt(1, intakeOf('p2', rice));
+      } else {
+        await partnerIntakes.deleteAt(1);
+      }
+      expect(
+        trackedDaysOf(partnerBoxes).values.single.caloriesTracked,
+        230,
+        reason: 'the total still counts the entry as it was',
+      );
+
+      await run(customMealsBloc(), event);
+
+      expect(customMealBox.values.map((meal) => meal.code), ['rice']);
+      final kcal = event is MergeCustomMealsEvent ? 260 : 130;
+      final partnerDay = trackedDaysOf(partnerBoxes).values.single;
+      expect(partnerDay.caloriesTracked, closeTo(kcal, 1e-6));
+      expect(partnerDay.carbsTracked, closeTo(kcal / 10, 1e-6));
+      expect(partnerDay.fatTracked, closeTo(kcal / 50, 1e-6));
+      expect(partnerDay.proteinTracked, closeTo(kcal / 20, 1e-6));
+      expect(db.closedScopedBoxes.toSet(), db.openedScopedBoxes.toSet());
     });
 
     // The guest comes last, so without opening every box up front the other
