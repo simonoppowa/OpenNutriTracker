@@ -169,7 +169,9 @@ class CustomMealsTab extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(S.of(context).customMealsDeleteConfirmTitle),
-        content: Text(S.of(context).customMealsDeleteConfirmContent),
+        content: Text(
+          S.of(context).customMealsDeleteConfirmEveryProfileContent,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),

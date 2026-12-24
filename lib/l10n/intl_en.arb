@@ -381,7 +381,7 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "All diary entries in this profile that use this meal will also be removed.",
+  "customMealsDeleteConfirmEveryProfileContent": "All diary entries that use this meal will also be removed, in every profile.",
   "customMealsDeleteConfirmTitle": "Delete custom meal?",
   "customMealsEmptyLabel": "No custom meals saved yet.",
   "dailyKcalAdjustmentLabel": "Daily Kcal adjustment:",
