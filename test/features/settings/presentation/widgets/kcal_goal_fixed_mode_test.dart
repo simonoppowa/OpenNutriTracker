@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
+import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
@@ -285,16 +286,41 @@ void main() {
       expect(find.text(l10nEn.settingsKjGoalLabel), findsOneWidget);
     });
 
-    testWidgets('stores a typed kJ goal in kcal', (tester) async {
+    testWidgets('stores a typed kJ goal in kcal without rounding it', (
+      tester,
+    ) async {
       settingsBloc.storedFixedGoal = 2000;
       await openDialog(tester, usesKilojoules: true);
 
       await tester.enterText(find.byType(TextField), '7000');
       await tapOk(tester);
 
-      // 7000 kJ / 4.184 = 1673.04 kcal, stored as a whole number.
-      expect(settingsBloc.savedFixedGoals, [1673]);
+      // 7000 kJ / 4.184 = 1673.04 kcal.
+      expect(settingsBloc.savedFixedGoals.single, closeTo(7000 / 4.184, 1e-9));
     });
+
+    // Stored as a whole number of kcal, 8500 kJ came back as 8502.
+    for (final kj in [6500, 7001, 8500, 9999]) {
+      testWidgets('$kj kJ still reads $kj after saving', (tester) async {
+        settingsBloc.storedFixedGoal = 2000;
+        await openDialog(tester, usesKilojoules: true);
+        await tester.enterText(find.byType(TextField), '$kj');
+        await tapOk(tester);
+
+        final saved = settingsBloc.savedFixedGoals.single!;
+        // What Home and the Diary show for the stored goal.
+        expect(UnitCalc.kcalToKj(saved).round(), kj);
+
+        settingsBloc.storedFixedGoal = saved;
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        expect(fieldText(tester), '$kj');
+
+        // An untouched field saves exactly what was stored.
+        await tapOk(tester);
+        expect(settingsBloc.savedFixedGoals.last, saved);
+      });
+    }
 
     testWidgets('keeps a stored goal when OK is tapped unedited', (
       tester,

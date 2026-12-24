@@ -256,9 +256,10 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
     );
     // The adjustment above is saved in either mode, so it is still there
     // when the user switches back to the calculated goal.
-    final fixed = _fixedKcalGoal;
+    // The fixed goal is saved unrounded: a goal typed in kJ is rarely a
+    // whole number of kcal, and rounding it brought 8500 kJ back as 8502.
     await widget.settingsBloc.setFixedKcalGoal(
-      _fixedMode && fixed != null ? fixed.roundToDouble() : null,
+      _fixedMode ? _fixedKcalGoal : null,
     );
     widget.settingsBloc.add(LoadSettingsEvent());
     widget.homeBloc.add(const LoadItemsEvent());
