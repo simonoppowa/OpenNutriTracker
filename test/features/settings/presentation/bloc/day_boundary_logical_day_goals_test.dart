@@ -9,6 +9,8 @@ import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_gender_dbo.dart';
@@ -21,6 +23,7 @@ import 'package:opennutritracker/core/data/repository/user_activity_repository.d
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
@@ -37,11 +40,15 @@ import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/get_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/refresh_today_goals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/secure_app_storage_provider.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
+import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
@@ -144,8 +151,23 @@ void main() {
     trackedDayBox = await open<TrackedDayDBO>('day');
     final activityBox = await open<UserActivityDBO>('activity');
     final userBox = await open<UserDBO>('user');
-    boxes = [configBox, intakeBox, trackedDayBox, activityBox, userBox];
-    db = FakeHiveDBProvider(
+    final customMealBox = await open<MealDBO>('custom');
+    final cachedMealBox = await open<MealDBO>('cached');
+    final recipeBox = await open<RecipeDBO>('recipe');
+    boxes = [
+      configBox,
+      intakeBox,
+      trackedDayBox,
+      activityBox,
+      userBox,
+      customMealBox,
+      cachedMealBox,
+      recipeBox,
+    ];
+    db = _SwitchableDBProvider(
+      customMealBox: customMealBox,
+      cachedOffMealBox: cachedMealBox,
+      recipeBox: recipeBox,
       configBox: configBox,
       intakeBox: intakeBox,
       trackedDayBox: trackedDayBox,
@@ -294,6 +316,27 @@ void main() {
     await saveSplit(45, 21, 34);
   }
 
+  /// Opens this profile from another one, as the profile picker does.
+  Future<void> openProfile() =>
+      SwitchProfileUsecase(
+        db,
+        _NoSecureStorage(),
+        config,
+        refreshTodayGoalsUsecase: RefreshTodayGoalsUsecase(
+          GetConfigUsecase(ConfigRepository(config)),
+          AddTrackedDayUsecase(TrackedDayRepository(TrackedDayDataSource(db))),
+          kcalGoal,
+          macroGoal,
+        ),
+      ).switchProfile(
+        ProfileEntity(
+          id: 'other',
+          name: 'Other',
+          createdAt: DateTime(2026),
+          boxSuffix: '_other',
+        ),
+      );
+
   void expectSame(_Targets actual, _Targets expected, {String? reason}) {
     expect(actual.kcal, closeTo(expected.kcal, 1e-9), reason: reason);
     expect(actual.carbs, closeTo(expected.carbs, 1e-9), reason: reason);
@@ -423,6 +466,60 @@ void main() {
     expectSame(await diaryTargets(DateTime(2026, 10, 21)), the21st);
   });
 
+  // The boundary is app-wide, but only the active profile's rows are moved
+  // and refreshed with it. The others are caught up when they are opened.
+  test('a profile that was not active during the move shows the same '
+      'targets on both screens once it is opened', () async {
+    await seedReleaseRun();
+    await config.setConfigTrackedDaysOffsetMinutes(0);
+    final the20th = await diaryTargets(DateTime(2026, 10, 20));
+    // Another profile moves the shared boundary: these rows stay put.
+    await config.setConfigDayStartOffset(23, 0);
+
+    await openProfile();
+
+    final logicalToday = await settings.getCurrentLogicalDay();
+    expect(logicalToday, DateTime(2026, 10, 21));
+    expectSame(await homeTargets(), await diaryTargets(logicalToday));
+    expectSame(await diaryTargets(DateTime(2026, 10, 20)), the20th);
+  });
+
+  test('a copy from another profile that already moved the rows does not '
+      'leave the targets stale', () async {
+    await seedReleaseRun();
+    await config.setConfigTrackedDaysOffsetMinutes(0);
+    await config.setConfigDayStartOffset(23, 0);
+    // What SendIntakeToProfilesUsecase does before it copies.
+    await ensureTrackedDaysMatchEntries(db, config);
+
+    await openProfile();
+
+    expectSame(await homeTargets(), await diaryTargets(DateTime(2026, 10, 21)));
+  });
+
+  test('opening a profile creates no row and keeps past goals', () async {
+    await settings.setMacroGoals(50, 19, 31);
+    await seedDay(DateTime(2026, 10, 21, 18));
+    final the21st = await diaryTargets(DateTime(2026, 10, 21));
+    await settings.setMacroGoals(45, 21, 34);
+    clockAt(DateTime(2026, 10, 22, 12));
+
+    await openProfile();
+
+    expect(trackedDayBox.keys, ['2026-10-21']);
+    expectSame(await diaryTargets(DateTime(2026, 10, 21)), the21st);
+  });
+
+  test('a goal that cannot be read does not stop the switch', () async {
+    await seedReleaseRun();
+    final the22nd = await diaryTargets(DateTime(2026, 10, 22));
+    await db.userBox.clear();
+
+    await openProfile();
+
+    expectSame(await diaryTargets(DateTime(2026, 10, 22)), the22nd);
+  });
+
   group('across a DST change (Europe/Berlin)', () {
     // 01:30, before the clocks go back: after it, DayBoundaryCalc subtracts
     // the offset as a Duration and lands an hour late on this 25-hour day.
@@ -476,6 +573,28 @@ class _SwitchProfileAfterMove extends SetDayBoundaryUsecase {
     await super.setDayBoundary(hours, minutes);
     await withProfileSwitchLock(() async {});
   }
+}
+
+/// The boxes already are those of the profile being opened.
+class _SwitchableDBProvider extends FakeHiveDBProvider {
+  _SwitchableDBProvider({
+    required super.configBox,
+    required super.intakeBox,
+    required super.trackedDayBox,
+    required super.userActivityBox,
+    required super.userBox,
+    required super.customMealBox,
+    required super.cachedOffMealBox,
+    required super.recipeBox,
+  });
+
+  @override
+  Future<void> switchProfile(String profileId, String boxSuffix) async {}
+}
+
+class _NoSecureStorage extends Fake implements SecureAppStorageProvider {
+  @override
+  Future<void> setActiveProfileId(String profileId) async {}
 }
 
 class _NoIntake extends Fake implements GetIntakeUsecase {
