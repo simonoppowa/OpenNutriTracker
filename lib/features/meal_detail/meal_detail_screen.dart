@@ -27,6 +27,7 @@ import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_placeholder.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_title_expanded.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/off_disclaimer.dart';
+import 'package:opennutritracker/features/meal_detail/util/package_portion.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class MealDetailScreen extends StatefulWidget {
@@ -225,8 +226,12 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     // becomes the very first render's default. `hasScalableServing`
     // stays the classifier — a record with no parseable serving still
     // falls through to weight/volume the same way it always did.
+    // A small package comes next (#1755), under the same preference.
+    final preferPackage = !_defaultToRawFoodUnits && opensOnPackage(meal);
     final preferServing =
-        meal.scalableServingQuantity != null && !_defaultToRawFoodUnits;
+        meal.scalableServingQuantity != null &&
+        !_defaultToRawFoodUnits &&
+        !preferPackage;
 
     _applyingInitialSelection = true;
     try {
@@ -236,6 +241,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
         // can scale those — they defaulted to "1 serving" and logged 1 g.
         if (preferServing) {
           _initialUnit = UnitDropdownItem.serving.toString();
+        } else if (preferPackage) {
+          _initialUnit = packageUnitFor(meal);
         } else if (meal.isLiquid) {
           _initialUnit = _usesImperialUnits
               ? UnitDropdownItem.flOz.toString()
@@ -255,7 +262,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       if (_initialQuantity == "") {
         // Gated the same way as the unit above, so a bare "1" can never end
         // up beside a weight unit.
-        if (preferServing) {
+        if (preferServing || preferPackage) {
           _initialQuantity = "1";
           quantityTextController.text = "1";
         } else if (_usesImperialUnits) {
@@ -522,6 +529,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                         displayUnit:
                             selectedUnit == UnitDropdownItem.serving.toString()
                                 ? meal.servingUnit
+                                : isPackageUnit(selectedUnit)
+                                ? null // its weight, in the user's units
                                 : selectedUnit,
                         usesImperialUnits: _usesImperialUnits,
                         textStyle: Theme.of(context).textTheme.bodyMedium,

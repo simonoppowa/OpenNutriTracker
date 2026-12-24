@@ -5,6 +5,7 @@ import 'package:opennutritracker/features/add_meal/util/portion_label.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/util/meal_quantity_converter.dart';
+import 'package:opennutritracker/features/meal_detail/util/package_portion.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// One food waiting on the add-food screen's "To log" list.
@@ -155,8 +156,14 @@ LogTrayItem? defaultLogTrayItem(
 
   final String unit;
   final double quantity;
-  if (meal.scalableServingQuantity != null && !defaultToRawFoodUnits) {
+  final preferPackage = !defaultToRawFoodUnits && opensOnPackage(meal);
+  if (meal.scalableServingQuantity != null &&
+      !defaultToRawFoodUnits &&
+      !preferPackage) {
     unit = UnitDropdownItem.serving.toString();
+    quantity = 1;
+  } else if (preferPackage) {
+    unit = packageUnitFor(meal);
     quantity = 1;
   } else {
     if (meal.isLiquid) {
@@ -188,7 +195,9 @@ String logTrayAmountLabel(
   double quantity,
   String unit,
   MealEntity meal,
-) => '${_formatQuantity(quantity)} ${logTrayUnitLabel(context, unit, meal)}';
+) => isPackageUnit(unit)
+    ? '${_formatQuantity(quantity)} ${S.of(context).measureUnitPackage(quantity)}'
+    : '${_formatQuantity(quantity)} ${logTrayUnitLabel(context, unit, meal)}';
 
 /// The word for [unit] on [meal]: a fixed unit, or the food's own name for
 /// its portion when that name is in the reader's language (#966).
