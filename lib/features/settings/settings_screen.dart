@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/presentation/widgets/app_banner_version.da
 import 'package:opennutritracker/core/presentation/ai_assist_summary.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/presentation/widgets/blocking_progress.dart';
 import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecase.dart';
 import 'package:opennutritracker/core/utils/app_const.dart';
@@ -18,6 +19,7 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/utils/app_locale_sync.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
 import 'package:opennutritracker/core/utils/notification_service.dart';
@@ -1203,12 +1205,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (confirmed != true) return;
-    final exportCleared = await locator<DeleteAllUserDataUsecase>().deleteAll();
-    if (!mounted) return;
-    navigator.pushNamedAndRemoveUntil(
-      NavigationOptions.onboardingRoute,
-      (_) => false,
+    final provider = locator<HiveDBProvider>();
+    final wiped = provider.activeProfileId;
+    final exportCleared = await runBehindProgress(
+      navigator,
+      locator<DeleteAllUserDataUsecase>().deleteAll,
     );
+    // Not "if mounted": the wiped profile must not stay on screen, whether
+    // or not Settings still is. A profile switched to meanwhile has its data.
+    if (navigator.mounted && provider.activeProfileId == wiped) {
+      navigator.pushNamedAndRemoveUntil(
+        NavigationOptions.onboardingRoute,
+        (_) => false,
+      );
+    }
     if (!exportCleared) showHealthEntriesRemain(messenger, l10n);
   }
 
