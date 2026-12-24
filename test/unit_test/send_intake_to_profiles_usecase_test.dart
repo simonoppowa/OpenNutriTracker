@@ -28,6 +28,10 @@ class _TestHiveDBProvider extends HiveDBProvider {
   final List<(String, String)> openedBoxes = [];
   final List<(String, String)> closedBoxes = [];
 
+  /// Moving this is a profile switch, as far as the usecase can tell.
+  @override
+  String activeProfileId = 'source';
+
   _TestHiveDBProvider(this._scoped);
 
   @override
@@ -264,5 +268,34 @@ void main() {
     await copy;
     expect(provider.openedBoxes, hasLength(5));
     expect(await closedBeforeNextWriter, 5);
+  });
+
+  // Opening the active profile's boxes hands back the live ones, and closing
+  // them afterwards leaves the app without a diary.
+  test('leaves the boxes of a target alone that became the active profile '
+      'while the copy waited for the lock', () async {
+    final target = ProfileEntity(
+      id: 'target',
+      name: 'Target',
+      createdAt: DateTime(2026, 1, 1),
+      boxSuffix: 'target',
+    );
+    final holding = Completer<void>();
+    final release = Completer<void>();
+    final profileSwitch = withTrackedDayLock(() async {
+      holding.complete();
+      await release.future;
+      provider.activeProfileId = 'target';
+    });
+    await holding.future;
+
+    final copy = sut.copyToProfiles([buildIntake()], [target]);
+    await pumpEventQueue();
+    release.complete();
+    await profileSwitch;
+    await copy;
+
+    expect(provider.openedBoxes, isEmpty);
+    expect(provider.closedBoxes, isEmpty);
   });
 }

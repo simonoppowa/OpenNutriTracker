@@ -50,18 +50,19 @@ class SendIntakeToProfilesUsecase {
   ) async {
     final suffix = target.boxSuffix;
 
-    // Guard against copying into the active profile — its boxes are live
-    // and open. Closing them in the finally-block would tear down the
-    // app's working set. The sheet already filters the active profile out
-    // today, but this keeps the usecase safe regardless of caller.
-    if (target.id == _hiveDBProvider.activeProfileId) return;
-
     // The boxes are opened, used and closed under the tracked-day lock, like
     // every other scoped use of a profile's boxes. openScopedBox hands back
     // the box that is already open, so a custom-meal delete or merge working
     // on the same profile would otherwise close it under this copy, or this
     // copy close it under them.
     await withTrackedDayLock(() async {
+      // Guard against copying into the active profile — its boxes are live
+      // and open. Closing them in the finally-block would tear down the
+      // app's working set. The sheet already filters the active profile out,
+      // but a profile switch can make the target active while the copy waits
+      // for the lock, so this is only certain once the lock is held.
+      if (target.id == _hiveDBProvider.activeProfileId) return;
+
       final scoped = ScopedHiveDBProvider(
         intakeBox: await _hiveDBProvider.openScopedBox<IntakeDBO>(
           HiveDBProvider.intakeBoxName,
