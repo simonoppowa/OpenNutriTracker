@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/activity_vertial_list.dart';
+import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/app_theme.dart';
@@ -93,9 +94,10 @@ HomeLoadedState _state({
   bool usesImperialUnits = false,
   double userWeightKg = 80,
   double macroIntake = 0,
+  bool showDisclaimerDialog = false,
   BodyWeightUnit bodyWeightUnit = BodyWeightUnit.kg,
 }) => HomeLoadedState(
-  showDisclaimerDialog: false,
+  showDisclaimerDialog: showDisclaimerDialog,
   totalKcalDaily: 2000,
   totalKcalLeft: 1500,
   totalKcalSupplied: 500,
@@ -547,6 +549,31 @@ void main() {
       }
     });
 
+    testWidgets('while Home reloads during a fast', (tester) async {
+      for (final size in [const Size(393, 852), const Size(360, 640)]) {
+        await pumpHome(tester, size: size, fasting: _fast);
+        final before = tester.getRect(_waterButton);
+        final under = isUnderDashboard(tester);
+
+        homeBloc.show(HomeLoadingState());
+        await tester.pump();
+        await tester.pump();
+        expect(_waterButton, findsNothing);
+        homeBloc.show(_state());
+        await tester.pump();
+        // From the first frame, before the fasting chip has loaded.
+        while (_waterButton.evaluate().isEmpty) {
+          await tester.pump();
+        }
+        expect(isUnderDashboard(tester), under);
+        while (tester.binding.hasScheduledFrame) {
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(isUnderDashboard(tester), under);
+        }
+        expect(tester.getRect(_waterButton), before);
+      }
+    });
+
     testWidgets('while the keyboard opens and closes', (tester) async {
       await pumpHome(tester, size: const Size(393, 852), bars: _notchIphone);
       final before = tester.getRect(_waterButton);
@@ -598,6 +625,54 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 1.5;
     await tester.pumpAndSettle();
     expect(isUnderDashboard(tester), isFalse);
+  });
+
+  // Home asks for the disclaimer each time its content is built.
+  group('a new height does not build Home again', () {
+    testWidgets('so rotating keeps one disclaimer', (tester) async {
+      await pumpHome(
+        tester,
+        size: const Size(393, 852),
+        state: _state(showDisclaimerDialog: true),
+      );
+      expect(find.byType(DisclaimerDialog), findsOneWidget);
+
+      setScreen(tester, const Size(852, 393), _noBars);
+      await tester.pumpAndSettle();
+      setScreen(tester, const Size(393, 852), _noBars);
+      await tester.pumpAndSettle();
+      expect(find.byType(DisclaimerDialog), findsOneWidget);
+    });
+
+    testWidgets('so a dismissed disclaimer stays away', (tester) async {
+      await pumpHome(
+        tester,
+        size: const Size(393, 852),
+        state: _state(showDisclaimerDialog: true),
+      );
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(find.byType(DisclaimerDialog), findsNothing);
+
+      for (final keyboard in [150.0, 336.0, 150.0, 0.0]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+        await tester.pumpAndSettle();
+      }
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      await tester.pumpAndSettle();
+      expect(find.byType(DisclaimerDialog), findsNothing);
+    });
+
+    testWidgets('while the keyboard opens and closes', (tester) async {
+      await pumpHome(tester, size: const Size(393, 852), bars: _notchIphone);
+      final dashboard = tester.widget(_dashboard);
+
+      for (final keyboard in [40.0, 150.0, 336.0, 150.0, 0.0]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+        await tester.pump();
+        expect(tester.widget(_dashboard), same(dashboard));
+      }
+    });
   });
 
   for (final (size, order) in [

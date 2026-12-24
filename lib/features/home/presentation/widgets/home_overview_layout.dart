@@ -3,6 +3,84 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/features/home/presentation/widgets/fasting_home_chip.dart';
+
+/// Tells the [HomeOverviewLayout] in [child] how high Home is.
+///
+/// Only that layout depends on the height. Home itself must not be built again
+/// for a new one: it asks for the disclaimer on each build.
+class HomeViewport extends StatefulWidget {
+  const HomeViewport({super.key, required this.child});
+
+  final Widget child;
+
+  /// How much of Home shows without scrolling and is not under the + button.
+  static double _reachableHeightOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_ReachableHeight>()!.height;
+
+  @override
+  State<HomeViewport> createState() => _HomeViewportState();
+}
+
+class _HomeViewportState extends State<HomeViewport>
+    with WidgetsBindingObserver {
+  /// The part of the centre + button that lies over the bottom of Home: half
+  /// of its 56 dp, because it is docked on the bar.
+  static const _addButtonOverlap = 28.0;
+
+  bool _isKeyboardOpen = false;
+
+  /// The height of Home when no keyboard was over it, so that the water button
+  /// does not change place while someone types.
+  double _fullHeight = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _isKeyboardOpen = View.of(context).viewInsets.bottom > 0;
+  }
+
+  @override
+  void didChangeMetrics() {
+    final isOpen = View.of(context).viewInsets.bottom > 0;
+    if (isOpen != _isKeyboardOpen) setState(() => _isKeyboardOpen = isOpen);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (!_isKeyboardOpen) _fullHeight = constraints.maxHeight;
+        return _ReachableHeight(
+          height: _fullHeight - _addButtonOverlap,
+          child: widget.child,
+        );
+      },
+    );
+  }
+}
+
+class _ReachableHeight extends InheritedWidget {
+  const _ReachableHeight({required this.height, required super.child});
+
+  final double height;
+
+  @override
+  bool updateShouldNotify(_ReachableHeight oldWidget) =>
+      height != oldWidget.height;
+}
 
 enum HomeOverviewSlot { fasting, dashboard, quickLog }
 
@@ -10,8 +88,8 @@ enum HomeOverviewSlot { fasting, dashboard, quickLog }
 /// with the water button.
 ///
 /// The row goes under the dashboard, where a thumb reaches it, as long as all
-/// of it fits in [reachableHeight]. Otherwise it stays above both, so that
-/// nobody has to scroll to log water (#530).
+/// of it shows without scrolling there. Otherwise it stays above both, so that
+/// nobody has to scroll to log water (#530). Needs a [HomeViewport] above it.
 ///
 /// A render object rather than a [Column], because the choice needs the
 /// height of the dashboard, which depends on the language and the text size.
@@ -19,19 +97,10 @@ class HomeOverviewLayout
     extends SlottedMultiChildRenderObjectWidget<HomeOverviewSlot, RenderBox> {
   const HomeOverviewLayout({
     super.key,
-    required this.reachableHeight,
-    required this.fastingHeight,
     required this.fasting,
     required this.dashboard,
     required this.quickLog,
   });
-
-  /// How much of Home shows without scrolling and is not under the + button.
-  final double reachableHeight;
-
-  /// The height to keep free for [fasting] while it is empty. The chip loads
-  /// after the first frame, and the row must not change place when it does.
-  final double fastingHeight;
 
   final Widget fasting;
   final Widget dashboard;
@@ -49,8 +118,10 @@ class HomeOverviewLayout
 
   @override
   SlottedContainerRenderObjectMixin<HomeOverviewSlot, RenderBox>
-  createRenderObject(BuildContext context) =>
-      RenderHomeOverview(reachableHeight, fastingHeight);
+  createRenderObject(BuildContext context) => RenderHomeOverview(
+    HomeViewport._reachableHeightOf(context),
+    FastingHomeChip.heightOf(context),
+  );
 
   @override
   void updateRenderObject(
@@ -58,8 +129,8 @@ class HomeOverviewLayout
     RenderHomeOverview renderObject,
   ) {
     renderObject
-      ..reachableHeight = reachableHeight
-      ..fastingHeight = fastingHeight;
+      ..reachableHeight = HomeViewport._reachableHeightOf(context)
+      ..fastingHeight = FastingHomeChip.heightOf(context);
   }
 }
 
@@ -74,6 +145,8 @@ class RenderHomeOverview extends RenderBox
     markNeedsLayout();
   }
 
+  /// The height to keep free for the fasting chip while there is none. It
+  /// loads after the first frame, and the row must not change place then.
   double _fastingHeight;
   set fastingHeight(double value) {
     if (value == _fastingHeight) return;

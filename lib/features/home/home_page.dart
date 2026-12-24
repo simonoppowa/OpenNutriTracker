@@ -43,20 +43,10 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final log = Logger('HomePage');
 
-  /// The part of the centre + button that lies over the bottom of Home: half
-  /// of its 56 dp, because it is docked on the bar.
-  static const _addButtonOverlap = 28.0;
-
   late HomeBloc _homeBloc;
   bool _isIntakeDragging = false;
   bool _isActivityDragging = false;
   bool get _isDragging => _isIntakeDragging || _isActivityDragging;
-
-  bool _isKeyboardOpen = false;
-
-  /// The height of Home when no keyboard was over it, so that the water button
-  /// does not change place while someone types.
-  double _fullHeight = 0;
 
   @override
   void initState() {
@@ -70,32 +60,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _isKeyboardOpen = View.of(context).viewInsets.bottom > 0;
-  }
-
-  @override
-  void didChangeMetrics() {
-    final isOpen = View.of(context).viewInsets.bottom > 0;
-    if (isOpen != _isKeyboardOpen) setState(() => _isKeyboardOpen = isOpen);
-  }
-
-  @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (!_isKeyboardOpen) _fullHeight = constraints.maxHeight;
-        return _getContent();
-      },
-    );
-  }
+  Widget build(BuildContext context) => HomeViewport(child: _getContent());
 
   Widget _getContent() {
     return BlocBuilder<HomeBloc, HomeState>(
@@ -208,8 +179,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ListView(
           children: [
             HomeOverviewLayout(
-              reachableHeight: _fullHeight - _addButtonOverlap,
-              fastingHeight: FastingHomeChip.heightOf(context),
               fasting: const FastingHomeChip(),
               dashboard: DashboardWidget(
                 totalKcalDaily: totalKcalDaily,
