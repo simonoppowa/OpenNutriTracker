@@ -75,9 +75,12 @@ volume is kept only if the line states that amount, in that unit or in one it co
 answers *"2 kg potatoes"*, and *"3 x 330 ml"* is 990 ml. A unit elsewhere in the line is not enough
 — the toast in *"ein Glas Milch, 100g Toast"* once let a litre of milk through (#1759). Nor does one
 stated amount answer for two rows: with a litre in both and once in the line, one of them is made
-up. And nothing is kept from a line in which `textStatesAUnit` sees no unit at all. That runs the
-parser's own segmentation and extraction rather than looking for the symbols, because `l` occurs
-inside `Glas`.
+up. Nor is a pack size the total: 330 ml for *"2 Dosen Cola 330 ml"* is one can, so a count beside
+the amount has to turn up in a row of its own. And an amount in the parser's own symbols is kept
+only if `textStatesAUnit` sees a unit in the line. That runs the parser's own segmentation and
+extraction rather than looking for the symbols, because `l` occurs inside `Glas`. What the parser
+cannot read, *"500 grams of rice"* or *"½ l"*, is kept where the parser would look for it, at the
+start or end of its part of the line.
 
 A weight or volume that is not confirmed loses its unit — before the kg/l conversion, because after
 it `1 l` is already 1000 ml and the number cannot be put back. The number stays, but it is not a
@@ -88,9 +91,12 @@ Right answers are held back too where the check cannot read the amount (*"two kg
 litre"*): that costs a tap, where a wrong one would go unnoticed. Any other unit, like `Glas`, still
 leaves a plain count, which the review screen resolves against the food's own serving.
 
-The check knows unit names in the languages the app ships
-([`stated_amounts.dart`](../lib/features/add_meal/util/stated_amounts.dart)); the parser itself still
-has no word list. Only the typed path corroborates: a photograph states nothing, and the photo
+One wrong answer still passes: a pack size beside a count in words, 330 ml for *"zwei Dosen Cola
+330 ml"*. Seeing that count would take a list of number words for every language.
+
+The check knows the usual unit names in the languages the app ships
+([`stated_amounts.dart`](../lib/features/add_meal/util/stated_amounts.dart)); a name it lacks is
+taken for a count. The parser itself still has no word list. Only the typed path corroborates: a photograph states nothing, and the photo
 path's counts-only rule already drops every unit it gets.
 
 `portion` is a word, never a number — the schema says so in as many words: *"one English word

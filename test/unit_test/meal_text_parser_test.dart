@@ -859,6 +859,12 @@ void main() {
           expect(item.unitUnconfirmed, isFalse);
         });
 
+    List<bool> marks(String line, List<(double, String?)> reply) =>
+        validateParsedMealItems([
+          for (final (quantity, unit) in reply)
+            ParsedMealItem(query: 'food', quantity: quantity, unit: unit),
+        ], statedIn: line).items.map((i) => i.unitUnconfirmed).toList();
+
     group('the stated amount, in the stated unit', () {
       kept('100g Toast', (100, 'g'), (100, 'g'));
       kept('Toast 100 g', (100, 'G'), (100, 'g'));
@@ -913,9 +919,6 @@ void main() {
       held('half a litre of milk', 500, 'ml');
       held('ein Glas Milch', 1, 'l');
       held('two kg potatoes, 100g toast', 2, 'kg');
-      held('500 grams of rice', 500, 'g');
-      held('200 г сиру', 200, 'g');
-      held('½ l Milch, 100g Toast', 0.5, 'l');
       // Not 2 l, and not 5 l.
       held('1/2 l Milch, 100g Toast', 2, 'l');
       held('.5 l milk, 100g toast', 5, 'l');
@@ -954,8 +957,16 @@ void main() {
         'cl',
         'dl', //
         'lbs', 'ounces', 'fl oz', ' kg ', 'г', 'мл', 'літр', 'литр', //
-        'funty', 'унции', 'фунта', 'libbre', 'etti', 'libras', 'onzas', //
-        'ons', 'lt', 'deka', 'font', 'uncia', '公斤', 'mg',
+        'centi', '公克', 'chili', 'kiló', 'kila', 'дл', 'decylitry', //
+        'fluid ounces',
+        'funty',
+        'унции',
+        'фунта',
+        'libbre',
+        'etti',
+        'libras',
+        'onzas', //
+        'ons', 'lt', 'deka', 'font', 'uncia', '公斤', 'mg', 'deci', 'dcl',
       ]) {
         held('two $unit of something', 2, unit);
       }
@@ -1008,6 +1019,8 @@ void main() {
       held('两升牛奶', 2, null);
       held('two kg potatoes', 2, null);
       held('zwei Pfund Kartoffeln', 2, null);
+      held('12 fluid ounces cola', 12, null);
+      held('2 chili patate', 2, null);
       held('1/2 l Milch', 0.5, null);
       held('½ l Milch', 0.5, null);
       held('2 kg potatoes', 2000, null);
@@ -1062,13 +1075,91 @@ void main() {
       held('2 Pfund Mehl, 100g Toast', 1000, 'g');
     });
 
-    group('one stated amount backs one row', () {
-      List<bool> marks(String line, List<(double, String?)> reply) =>
-          validateParsedMealItems([
-            for (final (quantity, unit) in reply)
-              ParsedMealItem(query: 'food', quantity: quantity, unit: unit),
-          ], statedIn: line).items.map((i) => i.unitUnconfirmed).toList();
+    group('an amount the parser cannot read, at the edge of its part', () {
+      kept('500 grams of rice', (500, 'g'), (500, 'g'));
+      kept('Reis 500 Gramm', (0.5, 'kg'), (500, 'g'));
+      kept('1 Liter Milch', (1, 'l'), (1000, 'ml'));
+      kept('200 г сиру', (200, 'g'), (200, 'g'));
+      kept('1公斤土豆', (1, 'kg'), (1000, 'g'));
+      kept('2 lbs mince', (2, 'lb'), (907.18474, 'g'));
+      kept('12 fl oz cola', (12, 'fl.oz'), (12, 'fl.oz'));
+      kept('12 fluid ounces cola', (12, 'fl.oz'), (12, 'fl.oz'));
+      kept('½ l Milch', (0.5, 'l'), (500, 'ml'));
+      kept('1/2 l Milch', (500, 'ml'), (500, 'ml'));
+      kept('1½ l Milch', (1.5, 'l'), (1500, 'ml'));
+      kept('1 1/2 l Milch', (1.5, 'l'), (1500, 'ml'));
+      kept('3 x 1/2 l Bier', (1.5, 'l'), (1500, 'ml'));
+      held('1 1/2 l Milch', 0.5, 'l');
+      held('1 ½ l Milch', 0.5, 'l');
+      held('1/0 l Milch', 1, 'l');
+      // In the middle, a number in words may multiply it.
+      held('two 500 grams packs of rice', 500, 'g');
+      // The reply's unit still has to be one the app converts.
+      held('500 grams of rice', 500, 'grams');
+    });
 
+    group('a pack size is not the total', () {
+      held('2 Dosen Cola 330 ml, 100g Chips', 330, 'ml');
+      held('Cola 330 ml, 2 Joghurt 150 g', 150, 'g');
+      held('2xBier 0,5 l', 0.5, 'l');
+      held('3xCola 330 ml', 330, 'ml');
+      held('100g chips, 3瓶330毫升啤酒', 330, 'ml');
+      held('1/2 Pizza 500 g', 500, 'g');
+      held('6 Dosen Bier 500 Milliliter', 500, 'ml');
+      // One of it is all of it, and these are no counts.
+      kept('ein Ei, Milch 1 Glas 200 ml', (200, 'ml'), (200, 'ml'));
+      kept('Joghurt 3,5% 200 g', (200, 'g'), (200, 'g'));
+      kept('2 % milk 200 ml, 100g toast', (200, 'ml'), (200, 'ml'));
+      kept('7up 330 ml', (330, 'ml'), (330, 'ml'));
+      kept('rice 100-150 g, 20g butter', (150, 'g'), (150, 'g'));
+
+      test('but a count another row reports is no pack', () {
+        expect(marks('200 g ham with 2 eggs', [(200, 'g'), (2, null)]), [
+          false,
+          false,
+        ]);
+      });
+    });
+
+    group('a Cyrillic multiplier', () {
+      kept('3 х 330 мл пива', (990, 'ml'), (990, 'ml'));
+      held('3 х 330 мл пива', 330, 'ml');
+      held('три х 330 мл пива, 100g хлеба', 330, 'ml');
+    });
+
+    group('another number does not excuse a dropped unit', () {
+      held('2 dl milk 2%', 2, null);
+      held('2 dl Rahm für 2 Personen', 2, null);
+      held('2-3 dl milk', 2, null);
+      held('2-3 dl milk', 2.5, null);
+
+      test('nor does a made-up unit of the other kind', () {
+        expect(
+          marks('two kg potatoes, ein Glas Milch', [(2, null), (1, 'l')]),
+          [true, true],
+        );
+      });
+
+      test('and nothing is missing where every amount is reported', () {
+        expect(
+          marks('100g toast, 200 g rice, two eggs', [
+            (100, 'g'),
+            (200, 'g'),
+            (2, null),
+          ]),
+          [false, false, false],
+        );
+      });
+    });
+
+    group('what one of a unit is', () {
+      kept('500 mg Salz', (0.5, 'g'), (0.5, 'g'));
+      kept('1,250 mg Salz', (1.25, 'g'), (1.25, 'g'));
+      kept('33 cl birra', (330, 'ml'), (330, 'ml'));
+      kept('2 etti di prosciutto', (200, 'g'), (200, 'g'));
+    });
+
+    group('one stated amount backs one row', () {
       test('two rows, one amount: neither is certain', () {
         expect(marks('1 l Cola, ein Glas Milch', [(1, 'l'), (1, 'l')]), [
           true,
