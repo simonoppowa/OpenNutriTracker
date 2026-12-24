@@ -768,6 +768,22 @@ void main() {
       expect(healthService.readWorkoutsCalls, equals(1));
     });
 
+    test('a background run that joins one hears of updated workouts', () async {
+      healthService.workouts = [
+        _workout(start: DateTime(2026, 5, 23, 7, 0), energyBurnedKcal: 100),
+      ];
+      await usecase.importNow();
+      healthService.workouts = [_workout(start: DateTime(2026, 5, 23, 7, 0))];
+      healthService.readGate = Completer<void>();
+
+      final manual = usecase.importNow();
+      final background = usecase.importIfDue();
+      healthService.readGate!.complete();
+
+      expect(await manual, 0);
+      expect(await background, 1);
+    });
+
     test('a failed run does not wedge the next one', () async {
       healthService.throwOnRead = true;
       await expectLater(usecase.importNow(), throwsStateError);

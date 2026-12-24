@@ -12,6 +12,9 @@ import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/workout_compensation_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
+import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/health_disclosure_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/health_sync_screen.dart';
@@ -94,6 +97,27 @@ class _FakeGetUserUsecase extends Fake implements GetUserUsecase {
 
   @override
   Future<UserEntity> getUserData() async => user;
+}
+
+class _RecordingHomeBloc extends Fake implements HomeBloc {
+  final events = <HomeEvent>[];
+
+  @override
+  void add(HomeEvent event) => events.add(event);
+}
+
+class _RecordingDiaryBloc extends Fake implements DiaryBloc {
+  final events = <DiaryEvent>[];
+
+  @override
+  void add(DiaryEvent event) => events.add(event);
+}
+
+class _RecordingCalendarDayBloc extends Fake implements CalendarDayBloc {
+  final events = <CalendarDayEvent>[];
+
+  @override
+  void add(CalendarDayEvent event) => events.add(event);
 }
 
 Widget _wrap(Widget child) {
@@ -291,6 +315,46 @@ void main() {
     expect(importWorkoutsUsecase.importNowCalls, 1);
     expect(find.byType(SnackBar), findsOneWidget);
     expect(find.text(l10nEn.healthSyncImportedCountLabel(0)), findsOneWidget);
+  });
+
+  group('the screens behind it reload after Import now', () {
+    late _RecordingHomeBloc homeBloc;
+    late _RecordingDiaryBloc diaryBloc;
+    late _RecordingCalendarDayBloc calendarDayBloc;
+
+    setUp(() {
+      homeBloc = _RecordingHomeBloc();
+      diaryBloc = _RecordingDiaryBloc();
+      calendarDayBloc = _RecordingCalendarDayBloc();
+      locator.registerSingleton<HomeBloc>(homeBloc);
+      locator.registerSingleton<DiaryBloc>(diaryBloc);
+      locator.registerSingleton<CalendarDayBloc>(calendarDayBloc);
+    });
+
+    Future<void> importNow(WidgetTester tester) async {
+      storeConfig(healthImportEnabled: true);
+      await pumpScreen(tester);
+      await tester.tap(_byIdentifier('health-sync-import-now'));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('when it only updated a workout', (tester) async {
+      importWorkoutsUsecase.energyUpdates = 1;
+      await importNow(tester);
+
+      expect(homeBloc.events, [isA<LoadItemsEvent>()]);
+      expect(diaryBloc.events, [isA<LoadDiaryYearEvent>()]);
+      expect(calendarDayBloc.events, [isA<RefreshCalendarDayEvent>()]);
+    });
+
+    testWidgets('but not when nothing changed', (tester) async {
+      await importNow(tester);
+
+      expect(homeBloc.events, isEmpty);
+      expect(diaryBloc.events, isEmpty);
+      expect(calendarDayBloc.events, isEmpty);
+    });
   });
 
   testWidgets('Import now asks for patience when Health Connect rate limits '
