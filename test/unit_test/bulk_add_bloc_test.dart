@@ -25,6 +25,7 @@ MealEntity meal(
   String? servingSize,
   String? mealUnit,
   List<MealPortionEntity> portions = const [],
+  bool detailed = true,
 }) => MealEntity(
   code: name,
   name: name,
@@ -35,6 +36,7 @@ MealEntity meal(
   servingUnit: servingUnit,
   servingSize: servingSize,
   portions: portions,
+  detailed: detailed,
   source: MealSourceEntity.off,
   nutriments: MealNutrimentsEntity.empty(),
 );
@@ -47,7 +49,15 @@ class _FakeSearch implements SearchProductsUseCase {
   /// unless a test is about that lookup (#1472).
   final Map<String, MealEntity> fullRecords;
 
-  _FakeSearch(this.results, {this.throws = false, this.fullRecords = const {}});
+  /// Holds [fetchFullOffRecord] back until it completes.
+  final Future<void>? fullRecordGate;
+
+  _FakeSearch(
+    this.results, {
+    this.throws = false,
+    this.fullRecords = const {},
+    this.fullRecordGate,
+  });
 
   @override
   Future<SearchProductsResult> searchOFFProductsByString(
@@ -69,8 +79,10 @@ class _FakeSearch implements SearchProductsUseCase {
   }) async => const SearchProductsResult(meals: [], remoteSourceEmpty: false);
 
   @override
-  Future<MealEntity?> fetchFullOffRecord(MealEntity meal) async =>
-      fullRecords[meal.code];
+  Future<MealEntity?> fetchFullOffRecord(MealEntity meal) async {
+    await fullRecordGate;
+    return fullRecords[meal.code];
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -392,6 +404,84 @@ void main() {
       // "3 servings" must not become 3 g; the count is held back instead.
       expect(row.amountText, '2');
       expect(row.willBeLogged, isFalse);
+    });
+
+    group('a searched Open Food Facts food gets its full record', () {
+      final hit = meal('Roti', mealUnit: 'g', detailed: false);
+      final full = meal('Roti', mealUnit: 'g', servingQuantity: 180);
+
+      Future<(BulkAddBloc, Completer<void>)> replaced({
+        Map<String, MealEntity>? records,
+      }) async {
+        final gate = Completer<void>();
+        final estimates = _FakeEstimates();
+        final bloc = BulkAddBloc(
+          ResolveParsedMealsUseCase(
+            _FakeSearch(
+              const {},
+              fullRecords: records ?? {'Roti': full},
+              fullRecordGate: gate.future,
+            ),
+          ),
+          readerReturning([_roti]),
+          photoReaderWithoutKey(),
+          estimateMissedMeals: estimates,
+        );
+        await estimatedRow(bloc, estimates);
+        await after(bloc, const UseRowEstimateEvent(0, _estimate));
+        await after(bloc, const ChangeRowAmountEvent(0, '3'));
+        final row = await after(bloc, ReplaceRowFoodEvent(0, hit));
+        expect(row.willBeLogged, isFalse);
+        return (bloc, gate);
+      }
+
+      Future<BulkAddRow> settled(BulkAddBloc bloc) async {
+        await pumpEventQueue();
+        return (bloc.state as BulkAddLoadedState).rows.single;
+      }
+
+      test('so a count can be logged in its servings', () async {
+        final (bloc, gate) = await replaced();
+        gate.complete();
+        final row = await settled(bloc);
+        expect(row.meal!.servingQuantity, 180);
+        expect((row.amountText, row.effectiveUnit), ('3', 'serving'));
+        expect(row.willBeLogged, isTrue);
+        expect(row.usesEstimate, isFalse);
+      });
+
+      test('without undoing what the user did meanwhile', () async {
+        final (bloc, gate) = await replaced();
+        await after(bloc, const ChangeRowUnitEvent(0, 'g'));
+        await after(bloc, const ChangeRowAmountEvent(0, '250'));
+        gate.complete();
+        final row = await settled(bloc);
+        expect(row.meal!.servingQuantity, 180);
+        expect((row.amountText, row.effectiveUnit), ('250', 'g'));
+      });
+
+      test('unless the row has another food by then', () async {
+        final (bloc, gate) = await replaced();
+        final other = meal('Naan', mealUnit: 'g', servingQuantity: 90);
+        await after(bloc, ReplaceRowFoodEvent(0, other));
+        gate.complete();
+        expect((await settled(bloc)).meal!.name, 'Naan');
+      });
+
+      test('unless another search has started', () async {
+        final (bloc, gate) = await replaced();
+        await parse(bloc, 'y');
+        gate.complete();
+        expect((await settled(bloc)).meal, isNull);
+      });
+
+      test('and keeps the hit when there is none', () async {
+        final (bloc, gate) = await replaced(records: const {});
+        gate.complete();
+        final row = await settled(bloc);
+        expect(row.meal, same(hit));
+        expect(row.willBeLogged, isFalse);
+      });
     });
 
     test('an amount the new food can hold is kept', () async {

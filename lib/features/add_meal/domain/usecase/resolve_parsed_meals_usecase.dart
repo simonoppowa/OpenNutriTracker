@@ -241,7 +241,7 @@ class ResolveParsedMealsUseCase {
         .toList();
     if (thin.isEmpty) return ranked;
 
-    final full = await Future.wait(thin.map(_fullOffRecord));
+    final full = await Future.wait(thin.map(fullOffRecord));
     final replacements = Map<MealEntity, MealEntity?>.identity();
     for (var i = 0; i < thin.length; i++) {
       replacements[thin[i]] = full[i];
@@ -254,7 +254,9 @@ class ResolveParsedMealsUseCase {
   static double _scoreOnceDetailed(MealEntity meal, String query) =>
       (scoreMealForResolution(meal, query) + detailedBonus).clamp(0.0, 1.0);
 
-  Future<MealEntity?> _fullOffRecord(MealEntity meal) async {
+  /// The full Open Food Facts record behind [meal], or null when it is not a
+  /// thin search hit or the lookup failed.
+  Future<MealEntity?> fullOffRecord(MealEntity meal) async {
     try {
       return await _searchProductsUseCase.fetchFullOffRecord(meal);
     } catch (e, stackTrace) {

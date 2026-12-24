@@ -37,7 +37,7 @@ class _EditEstimateDialog extends StatefulWidget {
 
 class _EditEstimateDialogState extends State<_EditEstimateDialog> {
   /// More than any single entry holds, and enough to stop a slipped digit
-  /// from reaching the diary.
+  /// from reaching the diary. Grams, or kcal whatever unit is on screen.
   static const _maxValue = 10000.0;
 
   late final bool _usesKj;
@@ -75,15 +75,21 @@ class _EditEstimateDialogState extends State<_EditEstimateDialog> {
       ? value.toStringAsFixed(0)
       : value.toString();
 
-  static double? _read(TextEditingController controller) {
+  static double? _read(
+    TextEditingController controller, [
+    double max = _maxValue,
+  ]) {
     final value = controller.text.toLenientDoubleOrNull();
-    return value != null && value >= 0 && value <= _maxValue ? value : null;
+    return value != null && value >= 0 && value <= max ? value : null;
   }
 
   /// Null while a field is empty or out of range. A macro may be 0; energy
   /// may not, and an empty field is never read as 0.
   MealEstimate? get _values {
-    final energy = _read(_energy);
+    final energy = _read(
+      _energy,
+      _usesKj ? UnitCalc.kcalToKj(_maxValue) : _maxValue,
+    );
     final carbs = _read(_carbs);
     final fat = _read(_fat);
     final protein = _read(_protein);

@@ -438,6 +438,8 @@ class BulkAddRow extends Equatable {
     fromPhoto,
     // The food, because replacing it can leave every field above as it was.
     meal,
+    // A thin search hit and its full record are equal as meals.
+    meal?.detailed,
     estimate,
     estimatePending,
   ];
@@ -852,32 +854,56 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
     });
   }
 
-  void _onReplaceFood(ReplaceRowFoodEvent event, Emitter<BulkAddState> emit) {
+  Future<void> _onReplaceFood(
+    ReplaceRowFoodEvent event,
+    Emitter<BulkAddState> emit,
+  ) async {
+    final attempt = _attempt;
     final current = state;
     final imperial = current is BulkAddLoadedState && current.usesImperialUnits;
-
+    BulkAddRow? before;
+    BulkAddRow? replaced;
     _updateRow(event.rowIndex, emit, (row) {
-      final parsed = row.resolved.parsed;
-      final replaced = row.withFood(
-        ResolvedMealItem(
-          parsed: parsed,
-          candidates: [event.meal],
-          selectedIndex: 0,
-          confidence: 1,
-        ),
-      );
-      // What the user typed stays, unless it was in a unit the new food does
-      // not have: "2 servings" must not turn into 2 g.
-      if (!row.isPristine && replaced.effectiveUnit == row.unit) {
-        return replaced;
-      }
-      return replaced.copyWith(
-        amountText: _initialAmount(parsed, event.meal, imperial),
-        unit: _initialUnit(parsed, event.meal, imperial),
-        unitChosenByUser: false,
-        amountEditedByUser: false,
-      );
+      before = row;
+      return replaced = _rowWithFood(row, event.meal, imperial);
     });
+    if (replaced == null) return;
+
+    // A search hit from Open Food Facts carries no serving, so "2 X" would be
+    // held back on a product that has one. The row shows the hit at once and
+    // takes the full record when it arrives, as meal detail does.
+    final full = await _resolveParsedMealsUseCase.fullOffRecord(event.meal);
+    if (full == null || emit.isDone || _superseded(attempt)) return;
+    _updateRow(event.rowIndex, emit, (row) {
+      if (!identical(row.meal, event.meal)) return row;
+      // Untouched since, it starts again from what the user had before, so
+      // "3 servings" survives when the full record has servings after all.
+      final from = row == replaced ? before! : row;
+      return _rowWithFood(from, full, imperial);
+    });
+  }
+
+  BulkAddRow _rowWithFood(BulkAddRow row, MealEntity meal, bool imperial) {
+    final parsed = row.resolved.parsed;
+    final replaced = row.withFood(
+      ResolvedMealItem(
+        parsed: parsed,
+        candidates: [meal],
+        selectedIndex: 0,
+        confidence: 1,
+      ),
+    );
+    // What the user typed stays, unless it was in a unit the new food does
+    // not have: "2 servings" must not turn into 2 g.
+    if (!row.isPristine && replaced.effectiveUnit == row.unit) {
+      return replaced;
+    }
+    return replaced.copyWith(
+      amountText: _initialAmount(parsed, meal, imperial),
+      unit: _initialUnit(parsed, meal, imperial),
+      unitChosenByUser: false,
+      amountEditedByUser: false,
+    );
   }
 
   void _onToggleSkipped(

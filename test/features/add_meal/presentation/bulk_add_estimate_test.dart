@@ -61,6 +61,9 @@ const _toast = ParsedMealItem(query: 'toast', quantity: 100, unit: 'g');
 /// Has toast and nothing else.
 class _Resolver extends Fake implements ResolveParsedMealsUseCase {
   @override
+  Future<MealEntity?> fullOffRecord(MealEntity meal) async => null;
+
+  @override
   Future<List<ResolvedMealItem>> resolve(List<ParsedMealItem> items) async => [
     for (final item in items)
       ResolvedMealItem(
@@ -367,6 +370,23 @@ void main() {
     await tester.tap(_submit());
     await tester.pumpAndSettle();
     expect(tray.items.single.kcal, closeTo(520, 1e-9));
+  });
+
+  testWidgets('in kJ, the largest estimate can be used', (tester) async {
+    final tray = await _open(
+      tester,
+      kilojoules: true,
+      answer: const {
+        0: MealEstimate(kcal: 5000, carbs: 500, fat: 200, protein: 300),
+      },
+    );
+    await tester.tap(_button('bulk-add-estimate-edit'));
+    await tester.pumpAndSettle();
+    await tester.tap(_button('edit-estimate-use'));
+    await tester.pumpAndSettle();
+    await tester.tap(_submit());
+    await tester.pumpAndSettle();
+    expect(tray.items.single.kcal, closeTo(5000, 1e-9));
   });
 
   testWidgets('fits a narrow phone at large text in German', (tester) async {
