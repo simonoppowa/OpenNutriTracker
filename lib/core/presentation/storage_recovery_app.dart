@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/utils/hive_box_recovery.dart';
+import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 
 class StorageRecoveryApp extends StatelessWidget {
   const StorageRecoveryApp({
     required this.errorCode,
     required this.onRetry,
+    this.damagedBoxes = const [],
     this.onRecover,
     super.key,
   });
@@ -11,9 +14,12 @@ class StorageRecoveryApp extends StatelessWidget {
   final String errorCode;
   final Future<void> Function() onRetry;
 
+  /// The boxes [onRecover] would cut, shown before the user confirms.
+  final List<DamagedHiveBox> damagedBoxes;
+
   /// Cuts boxes that lost their last writes back to their intact part. Only
   /// given for `hive_box_damaged_at_end`; never for a possible wrong key.
-  final Future<void> Function()? onRecover;
+  final Future<HiveRecoveryResult> Function()? onRecover;
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +28,7 @@ class StorageRecoveryApp extends StatelessWidget {
       home: _StorageRecoveryScreen(
         errorCode: errorCode,
         onRetry: onRetry,
+        damagedBoxes: damagedBoxes,
         onRecover: onRecover,
       ),
     );
@@ -32,12 +39,14 @@ class _StorageRecoveryScreen extends StatefulWidget {
   const _StorageRecoveryScreen({
     required this.errorCode,
     required this.onRetry,
+    required this.damagedBoxes,
     required this.onRecover,
   });
 
   final String errorCode;
   final Future<void> Function() onRetry;
-  final Future<void> Function()? onRecover;
+  final List<DamagedHiveBox> damagedBoxes;
+  final Future<HiveRecoveryResult> Function()? onRecover;
 
   @override
   State<_StorageRecoveryScreen> createState() => _StorageRecoveryScreenState();
@@ -47,6 +56,11 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
   bool _retrying = false;
   bool _recovering = false;
   String? _recoverError;
+
+  /// Folders holding the files as they were before a repair changed them.
+  /// Survives a Retry that ends here again: `runApp` then updates this same
+  /// screen instead of building a new one.
+  final _backupFolders = <String>[];
 
   Future<void> _retry() async {
     if (_retrying) return;
@@ -58,6 +72,51 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
     }
   }
 
+  Future<void> _confirmAndRecover() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Repair the damaged data?'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final box in widget.damagedBoxes)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(_describe(box)),
+                ),
+              const SizedBox(height: 8),
+              const Text(
+                'Everything saved after the damage is lost. Entries you '
+                'changed or deleted since then may return as they were. The '
+                'damaged files are copied on this device first.',
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          Semantics(
+            identifier: 'storage-recovery-cancel',
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+          ),
+          Semantics(
+            identifier: 'storage-recovery-confirm',
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Copy and repair'),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) await _recover();
+  }
+
   Future<void> _recover() async {
     if (_recovering || _retrying) return;
     setState(() {
@@ -65,8 +124,13 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
       _recoverError = null;
     });
     try {
-      await widget.onRecover!();
+      final result = await widget.onRecover!();
+      _backupFolders.add(_folderName(result.backupDirectory));
     } catch (error) {
+      // Any other error came before the first cut: nothing has changed.
+      if (error is HiveRecoveryInterruptedException) {
+        _backupFolders.add(_folderName(error.backupDirectory));
+      }
       if (mounted) {
         setState(() {
           _recovering = false;
@@ -78,6 +142,46 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
     if (mounted) setState(() => _recovering = false);
     await _retry();
   }
+
+  String get _fileState => _backupFolders.isEmpty
+      ? 'Your data files have not been changed.'
+      : 'A repair of your data files was started. A backup copy of the damaged '
+            'files was kept in ${_backupFolders.join(', ')}.';
+
+  static String _folderName(String path) => path.split('/').last;
+
+  static String _describe(DamagedHiveBox box) {
+    // Boxes of any profile but the first are named `<base>_<suffix>`.
+    final parts = box.name.split('_');
+    final label = _boxLabels[parts.first] ?? parts.first;
+    final profile = parts.length > 1 ? ' (additional profile)' : '';
+    final entries = box.keptEntries == 1
+        ? '1 entry'
+        : '${box.keptEntries} entries';
+    final percent = box.keptBytes * 100 ~/ box.totalBytes;
+    final share = percent == 0 ? 'less than 1%' : 'about $percent%';
+    return '$label$profile: keeps $entries, $share of the file';
+  }
+
+  /// What each box holds, by its name on disk (lower case).
+  static final _boxLabels = {
+    HiveDBProvider.configBoxName: 'Nutrition goals',
+    HiveDBProvider.intakeBoxName: 'Food diary',
+    HiveDBProvider.userActivityBoxName: 'Activities',
+    HiveDBProvider.userBoxName: 'Body data',
+    HiveDBProvider.trackedDayBoxName: 'Daily totals',
+    HiveDBProvider.customMealBoxName: 'Custom meals',
+    HiveDBProvider.recipeBoxName: 'Recipes',
+    HiveDBProvider.cachedOffMealBoxName: 'Saved search results',
+    HiveDBProvider.cachedOffMealTimestampsBoxName: 'Search result dates',
+    HiveDBProvider.customActivityTemplateBoxName: 'Activity templates',
+    HiveDBProvider.weightLogBoxName: 'Weight history',
+    HiveDBProvider.waterIntakeBoxName: 'Water log',
+    HiveDBProvider.fastingBoxName: 'Fasting sessions',
+    HiveDBProvider.favouriteMealBoxName: 'Favourites',
+    HiveDBProvider.profileBoxName: 'Profiles',
+    HiveDBProvider.appConfigBoxName: 'App settings',
+  }.map((name, label) => MapEntry(name.toLowerCase(), label));
 
   @override
   Widget build(BuildContext context) {
@@ -103,8 +207,9 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'Your data files have not been changed. Try again. If the problem persists, '
+                  Text(
+                    '$_fileState '
+                    'Try again. If the problem persists, '
                     'contact support before clearing the app data or reinstalling.',
                     textAlign: TextAlign.center,
                   ),
@@ -133,7 +238,9 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
                     Semantics(
                       identifier: 'storage-recovery-keep-intact',
                       child: OutlinedButton.icon(
-                        onPressed: _retrying || _recovering ? null : _recover,
+                        onPressed: _retrying || _recovering
+                            ? null
+                            : _confirmAndRecover,
                         icon: _recovering
                             ? const SizedBox.square(
                                 dimension: 18,
@@ -142,9 +249,7 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
                                 ),
                               )
                             : const Icon(Icons.healing_rounded),
-                        label: const Text(
-                          'Keep everything except the last few changes',
-                        ),
+                        label: const Text('Repair and keep the readable data'),
                       ),
                     ),
                     const SizedBox(height: 8),

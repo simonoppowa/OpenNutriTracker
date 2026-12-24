@@ -91,6 +91,7 @@ Future<void> _bootstrapApp() async {
       StorageRecoveryApp(
         errorCode: error.code,
         onRetry: _bootstrapApp,
+        damagedBoxes: error.damagedBoxes,
         onRecover: error.recover,
       ),
     );
