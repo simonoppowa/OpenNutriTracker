@@ -293,6 +293,14 @@ void main() {
     ('0.4', 0.0),
     ('1000.4', 1000.0),
     ('1000.5', MacroGramGoals.maxGrams),
+    // Grouped thousands, as in the calorie goal field: three decimals of a
+    // gram are no goal, and 1 g instead of 1000 g is far off.
+    ('1,000', 1000.0),
+    ('1.000', 1000.0),
+    ('1,000 g', 1000.0),
+    ('1,200', MacroGramGoals.maxGrams),
+    ('0.400', 0.0),
+    ('12.345', 12.0),
   ]) {
     testWidgets('$typed pasted as a goal saves ${saved.toInt()} g', (
       tester,
@@ -367,7 +375,90 @@ void main() {
 
       expect(bloc.savedGrams?.carbs, 20);
     });
+
+    // Each key is applied as it is typed, so "1.2.3" passes through 1 g.
+    testWidgets('"$pasted" typed key by key keeps the goal', (tester) async {
+      final bloc = _FakeSettingsBloc(
+        inGrams: true,
+        grams: (carbs: 20, protein: 120, fat: 140),
+      );
+      await open(tester, bloc);
+
+      await tester.enterText(gramField('macro-split-carbs-grams'), '');
+      for (final key in pasted.split('')) {
+        await tester.enterText(
+          gramField('macro-split-carbs-grams'),
+          text(tester, 'macro-split-carbs-grams') + key,
+        );
+      }
+      await save(tester);
+
+      expect(bloc.savedGrams?.carbs, 20);
+    });
   }
+
+  testWidgets('deleting a goal digit by digit and leaving the field brings '
+      'back the whole goal', (tester) async {
+    final bloc = _FakeSettingsBloc(
+      inGrams: true,
+      grams: (carbs: 20, protein: 120, fat: 140),
+    );
+    await open(tester, bloc);
+
+    for (final left in ['12', '1', '']) {
+      await tester.enterText(gramField('macro-split-protein-grams'), left);
+    }
+    await tester.pump();
+    // The energy line shows what a save would store.
+    expect(
+      find.text(l10nEn.macroGoalGramsEnergySum('1820', '2000', 'kcal')),
+      findsOneWidget,
+    );
+    await tester.tap(gramField('macro-split-fat-grams'));
+    await tester.pumpAndSettle();
+    expect(text(tester, 'macro-split-protein-grams'), '120');
+
+    await save(tester);
+    expect(bloc.savedGrams, (carbs: 20.0, protein: 120.0, fat: 140.0));
+  });
+
+  testWidgets('an emptied field goes back to the goal set before it, not the '
+      'one the dialog opened with', (tester) async {
+    final bloc = _FakeSettingsBloc(
+      inGrams: true,
+      grams: (carbs: 20, protein: 120, fat: 140),
+    );
+    await open(tester, bloc);
+
+    await tester.enterText(gramField('macro-split-protein-grams'), '150');
+    await tester.tap(gramField('macro-split-fat-grams'));
+    await tester.pumpAndSettle();
+    await tester.enterText(gramField('macro-split-protein-grams'), '15');
+    await tester.enterText(gramField('macro-split-protein-grams'), '');
+    await save(tester);
+
+    expect(bloc.savedGrams?.protein, 150);
+  });
+
+  testWidgets('the energy line counts a goal over the maximum as the '
+      'maximum', (tester) async {
+    await open(
+      tester,
+      _FakeSettingsBloc(
+        inGrams: true,
+        grams: (carbs: 20, protein: 120, fat: 140),
+      ),
+    );
+
+    await tester.enterText(gramField('macro-split-protein-grams'), '5000');
+    await tester.pump();
+
+    // 20 × 4 + 1000 × 4 + 140 × 9.
+    expect(
+      find.text(l10nEn.macroGoalGramsEnergySum('5340', '2000', 'kcal')),
+      findsOneWidget,
+    );
+  });
 
   // Stripping the characters between two numbers joined them: "20-30 g" was
   // saved as the 1000 g maximum.

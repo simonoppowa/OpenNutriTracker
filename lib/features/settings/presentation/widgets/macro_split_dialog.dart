@@ -86,10 +86,13 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
   bool _loaded = false;
   bool _syncingControllers = false;
 
-  // #642: gram goals. [_grams] is the last valid value of each field, which
-  // a cleared or non-numeric field snaps back to.
+  // #642: gram goals. [_grams] follows the text as it is typed.
+  // [_committedGrams] only changes when a field is left or saved, and is
+  // what a cleared or non-numeric field snaps back to: deleting 120 digit by
+  // digit passes through 12 and 1.
   bool _inGrams = false;
   MacroGrams? _grams;
+  MacroGrams? _committedGrams;
   double _kcalGoal = 0;
   late final Map<_MacroField, TextEditingController> _gramControllers;
   late final Map<_MacroField, FocusNode> _gramFocusNodes;
@@ -174,6 +177,7 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
       _grams = gramGoals.grams;
       _kcalGoal = kcalGoal.isFinite ? kcalGoal : 0;
       if (_inGrams) _grams ??= _gramsFromSplit();
+      _committedGrams = _grams;
       _loaded = true;
     });
     _syncControllers();
@@ -199,67 +203,69 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
     );
   }
 
-  double _gramsOf(_MacroField field) {
-    final grams = _grams!;
-    return switch (field) {
-      _MacroField.carbs => grams.carbs,
-      _MacroField.protein => grams.protein,
-      _MacroField.fat => grams.fat,
-    };
-  }
+  static double _gramsOf(MacroGrams grams, _MacroField field) =>
+      switch (field) {
+        _MacroField.carbs => grams.carbs,
+        _MacroField.protein => grams.protein,
+        _MacroField.fat => grams.fat,
+      };
 
-  MacroGrams _withGrams(_MacroField field, double value) {
-    final grams = _grams!;
-    return (
-      carbs: field == _MacroField.carbs ? value : grams.carbs,
-      protein: field == _MacroField.protein ? value : grams.protein,
-      fat: field == _MacroField.fat ? value : grams.fat,
-    );
-  }
+  static MacroGrams _withGrams(
+    MacroGrams grams,
+    _MacroField field,
+    double value,
+  ) => (
+    carbs: field == _MacroField.carbs ? value : grams.carbs,
+    protein: field == _MacroField.protein ? value : grams.protein,
+    fat: field == _MacroField.fat ? value : grams.fat,
+  );
 
   void _syncGramControllers() {
-    if (_grams == null) return;
+    final grams = _grams;
+    if (grams == null) return;
     for (final field in _MacroField.values) {
-      _gramControllers[field]!.text = _gramsOf(field).round().toString();
+      _gramControllers[field]!.text = _gramsOf(grams, field).round().toString();
     }
   }
 
-  /// Digits with at most one `.` or `,`. Dropping the separator instead
-  /// would turn 12.5 g into 125 g.
-  static List<TextInputFormatter> _gramInputFormatters(S s) => [
-    NumberWithUnitFormatter([s.gramUnit, 'g']),
-    TextInputFormatter.withFunction(
-      (oldValue, newValue) => _gramInput.hasMatch(newValue.text)
-          ? newValue
-          : oldValue,
-    ),
-  ];
-  static final _gramInput = RegExp(r'^\d*[.,]?\d*$');
+  static final _decimal = RegExp(r'^\d*[.,]?\d*$');
+
+  /// 1,000 or 1.000. Three decimals of a gram are no goal, so the separator
+  /// groups thousands.
+  static final _groupedThousands = RegExp(r'^[1-9][.,]\d{3}$');
 
   /// [text] in whole grams, which is what gram goals are kept in, or null
-  /// when it is no number.
-  static double? _parseGrams(String text) =>
-      double.tryParse(text.replaceAll(',', '.'))?.roundToDouble();
-
-  /// Applies a typed gram value as it is typed, so the energy line keeps
-  /// up. Out-of-range and unparsable text waits for [_commitGramInput].
-  void _onGramTextChanged(_MacroField field, String text) {
-    final parsed = _parseGrams(text);
-    if (!MacroGramGoals.isValidGrams(parsed)) return;
-    setState(() => _grams = _withGrams(field, parsed!));
+  /// when it is not clearly one number.
+  static double? _parseGrams(String text) {
+    if (_groupedThousands.hasMatch(text)) {
+      return double.parse(text.replaceAll(RegExp('[.,]'), ''));
+    }
+    if (!_decimal.hasMatch(text)) return null;
+    return double.tryParse(text.replaceAll(',', '.'))?.roundToDouble();
   }
 
-  /// When a field is left or submitted: an empty or non-numeric value snaps
-  /// back to the last valid one, and one above the maximum is clamped.
+  /// What the text in [field] stands for: the last committed goal when it is
+  /// empty or no number, and the maximum when it is above that.
+  double _typedGrams(_MacroField field) =>
+      (_parseGrams(_gramControllers[field]!.text) ??
+              _gramsOf(_committedGrams!, field))
+          .clamp(MacroGramGoals.minGrams, MacroGramGoals.maxGrams);
+
+  /// Applies a gram value as it is typed, so the energy line shows what a
+  /// save would store.
+  void _onGramTextChanged(_MacroField field) =>
+      setState(() => _grams = _withGrams(_grams!, field, _typedGrams(field)));
+
+  /// When a field is left or submitted: keeps its value and writes it back
+  /// as whole grams.
   void _commitGramInput(_MacroField field) {
     if (_grams == null) return;
-    final parsed = _parseGrams(_gramControllers[field]!.text);
-    if (parsed != null && parsed > MacroGramGoals.maxGrams) {
-      setState(() => _grams = _withGrams(field, MacroGramGoals.maxGrams));
-    } else if (MacroGramGoals.isValidGrams(parsed)) {
-      setState(() => _grams = _withGrams(field, parsed!));
-    }
-    _gramControllers[field]!.text = _gramsOf(field).round().toString();
+    final grams = _typedGrams(field);
+    setState(() {
+      _grams = _withGrams(_grams!, field, grams);
+      _committedGrams = _withGrams(_committedGrams!, field, grams);
+    });
+    _gramControllers[field]!.text = grams.round().toString();
   }
 
   void _setInGrams(bool inGrams) {
@@ -273,7 +279,7 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
     }
     setState(() {
       _inGrams = inGrams;
-      if (inGrams) _grams ??= _gramsFromSplit();
+      if (inGrams) _committedGrams = _grams ??= _gramsFromSplit();
     });
     _syncGramControllers();
   }
@@ -505,7 +511,11 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
                     controller: _gramControllers[field],
                     focusNode: _gramFocusNodes[field],
                     keyboardType: TextInputType.number,
-                    inputFormatters: _gramInputFormatters(s),
+                    // Keeps a typed separator, since dropping it turned
+                    // 12.5 g into 125 g; [_parseGrams] decides what it means.
+                    inputFormatters: [
+                      NumberWithUnitFormatter([s.gramUnit, 'g']),
+                    ],
                     textAlign: TextAlign.right,
                     decoration: InputDecoration(
                       suffixText: s.gramUnit,
@@ -515,7 +525,7 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
                         vertical: 12,
                       ),
                     ),
-                    onChanged: (text) => _onGramTextChanged(field, text),
+                    onChanged: (_) => _onGramTextChanged(field),
                     onSubmitted: (_) => _commitGramInput(field),
                   ),
                 ),
