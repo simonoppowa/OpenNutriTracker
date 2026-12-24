@@ -13,7 +13,13 @@ class CustomTextInputFormatter {
         // → ""), which is jarring. A withFunction gives us fine-grained
         // control: only the offending keystroke is dropped.
         TextInputFormatter.withFunction((oldValue, newValue) {
-          final text = newValue.text.replaceAll(',', '.');
+          // A deletion always goes through. Fields are filled with stored
+          // values that may not pass the checks below ("120-", "1e-7",
+          // "3.3333333333333335"), and Backspace has to work on those too.
+          if (_onlyRemoves(oldValue.text, newValue.text)) return newValue;
+
+          final trimmed = _trimmed(newValue);
+          final text = trimmed.text.replaceAll(',', '.');
           // Digits and one separator only: a minus or a second separator
           // from the number keyboard is dropped as typed. Let through,
           // "120-" parsed as no number and saved as an empty value.
@@ -22,7 +28,7 @@ class CustomTextInputFormatter {
           if (dotIdx >= 0 && text.length - dotIdx - 1 > maxDecimals) {
             return oldValue;
           }
-          return newValue;
+          return trimmed;
         }),
         // Normalize comma → period separator (kept for convenience).
         TextInputFormatter.withFunction(
@@ -30,4 +36,27 @@ class CustomTextInputFormatter {
               newValue.copyWith(text: newValue.text.replaceAll(',', '.')),
         ),
       ];
+
+  /// Whether [next] is [old] with one part taken out and nothing added.
+  static bool _onlyRemoves(String old, String next) {
+    if (next.length >= old.length) return false;
+    var same = 0;
+    while (same < next.length && next[same] == old[same]) {
+      same++;
+    }
+    return old.endsWith(next.substring(same));
+  }
+
+  /// [value] without the spaces or line break a pasted number often brings
+  /// along, the cursor kept at the same character.
+  static TextEditingValue _trimmed(TextEditingValue value) {
+    final text = value.text.trim();
+    if (text.length == value.text.length) return value;
+    final leading = value.text.length - value.text.trimLeft().length;
+    final offset = value.selection.extentOffset - leading;
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: offset.clamp(0, text.length)),
+    );
+  }
 }
