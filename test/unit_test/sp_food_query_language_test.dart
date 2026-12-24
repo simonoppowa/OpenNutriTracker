@@ -1,14 +1,34 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
 import 'package:http/http.dart' as http;
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
+import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/app_locale.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/features/add_meal/data/data_sources/off_data_source.dart';
 import 'package:opennutritracker/features/add_meal/data/data_sources/sp_food_data_source.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_const.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_food_dto.dart';
+import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/usecase/resolve_parsed_meals_usecase.dart';
+import 'package:opennutritracker/features/add_meal/domain/usecase/search_products_usecase.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_relevance_ranker.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../helpers/hive_test_setup.dart';
 
 class _Food {
   const _Food(this.id, this.en, [this.names = const {}, this.source = 'bls']);
@@ -54,14 +74,16 @@ class _Backend extends http.BaseClient {
   List<Map<String, dynamic>> _translations(String term, List<String> locales) =>
       [
         for (final food in foods)
-          for (final locale in locales.where(food.names.containsKey).take(1))
-            if (_matches(food.names[locale]!, term))
-              {
-                'food_id': food.id,
-                'description': food.names[locale],
-                'source': 'machine',
-                'has_portion': true,
-              },
+          for (final locale
+              in locales
+                  .where((loc) => _matches(food.names[loc] ?? '', term))
+                  .take(1))
+            {
+              'food_id': food.id,
+              'description': food.names[locale],
+              'source': 'machine',
+              'has_portion': true,
+            },
       ];
 
   Map<String, dynamic> _summary(_Food food) => {
@@ -134,6 +156,37 @@ class _Config extends Fake implements ConfigDataSource {
   Future<Map<String, bool>?> getFoodSourceToggles() async => toggles;
 }
 
+class _Off extends Fake implements OFFDataSource {}
+
+class _NoIntake extends Fake implements GetIntakeUsecase {
+  @override
+  Future<List<IntakeEntity>> getRecentIntake() async => const [];
+}
+
+class _NoCustomMeals extends Fake implements CustomMealDataSource {
+  @override
+  List<MealDBO> getAllCustomMeals() => const [];
+}
+
+class _NoRecipes extends Fake implements RecipeDataSource {
+  @override
+  List<RecipeDBO> getAllRecipes() => const [];
+}
+
+class _AppConfig extends Fake implements GetConfigUsecase {
+  @override
+  Future<ConfigEntity> getConfig() async =>
+      ConfigEntity(true, true, false, AppThemeEntity.system);
+}
+
+/// "Pasta" is Turkish for cake: fifteen cakes by their Turkish name, and
+/// forty foods that match by their English one.
+final _pasta = [
+  for (var i = 10; i < 25; i++)
+    _Food(i, 'Cake $i', {'tr': 'Pasta, kremalı $i'}),
+  for (var i = 50; i < 90; i++) _Food(i, 'Pasta, cooked $i'),
+];
+
 const _foods = [
   _Food(1, 'Egg, whole', {'zh': '鸡蛋', 'de': 'Ei, ganz', 'uk': 'Яйце, ціле'}),
   _Food(2, 'Egg, free range', {'zh': '土鸡蛋', 'de': 'Ei, Freiland'}),
@@ -161,9 +214,16 @@ void main() {
     await locator.unregister<ConfigDataSource>();
   });
 
-  Future<List<SpFoodDTO>> search(String app, String query) {
+  Future<List<SpFoodDTO>> search(
+    String app,
+    String query, {
+    bool forResolution = false,
+  }) {
     AppLocale.select(app);
-    return SpFoodDataSource().fetchSearchWordResults(query);
+    return SpFoodDataSource().fetchSearchWordResults(
+      query,
+      forResolution: forResolution,
+    );
   }
 
   List<String?> names(List<SpFoodDTO> foods) => [
@@ -293,7 +353,7 @@ void main() {
       ]);
     });
 
-    test('a better English match goes ahead of a translated one', () async {
+    test('a better English match stays behind a translated one', () async {
       serve(
         _Backend(const [
           _Food(1, 'Bread with toast', {'de': 'Brot Toast Mischung'}),
@@ -302,9 +362,66 @@ void main() {
       );
 
       expect(names(await search('de', 'toast')), [
-        'Toast',
         'Brot Toast Mischung',
+        'Toast',
       ]);
+    });
+
+    test('English fills a page and pushes no translated name off it', () async {
+      serve(_Backend(_pasta));
+
+      final found = names(await search('tr', 'pasta'));
+
+      expect(found, hasLength(SPConst.maxNumberOfItems));
+      expect(found.take(15), everyElement(startsWith('Pasta, kremalı')));
+      expect(found.skip(15), everyElement(startsWith('Pasta, cooked')));
+    });
+
+    test('the resolver gets no English beside a translated name', () async {
+      final backend = _Backend(_pasta);
+      serve(backend);
+
+      final found = names(await search('tr', 'pasta', forResolution: true));
+
+      expect(found, hasLength(15));
+      expect(found, everyElement(startsWith('Pasta, kremalı')));
+      expect(backend.functions, isNot(contains(SPConst.searchFoodSummaryFn)));
+    });
+
+    test(
+      'the resolver still gets English when nothing is translated',
+      () async {
+        serve(_Backend(_foods));
+
+        expect(
+          names(await search('de', 'potato', forResolution: true)),
+          unorderedEquals(['Potato, boiled', 'Chips, potato']),
+        );
+      },
+    );
+
+    group('when a switched-off source empties the translated page', () {
+      // "Tofu, b" is inside the twenty kept of the translated matches, the
+      // "sorte" rows are not, and the BLS rows are switched off.
+      List<_Food> tofu({required bool shortFdcName}) => [
+        if (shortFdcName)
+          const _Food(1, 'Tofu, plain', {'de': 'Tofu, b'}, 'fdc_survey'),
+        for (var i = 10; i < 40; i++) _Food(i, 'Tofu $i', {'de': 'Tofu, $i'}),
+        for (var i = 50; i < 60; i++)
+          _Food(i, 'Tofu $i', {'de': 'Tofu, sorte $i'}, 'fdc_survey'),
+      ];
+
+      test('no food with a German name is shown under its English', () async {
+        serve(_Backend(tofu(shortFdcName: true)), toggles: {'bls': false});
+
+        expect(names(await search('de', 'tofu')), ['Tofu, b']);
+      });
+
+      test('English still answers when no translated row is left', () async {
+        serve(_Backend(tofu(shortFdcName: false)), toggles: {'bls': false});
+
+        expect(await search('de', 'tofu'), hasLength(10));
+      });
     });
 
     test('a full translated page asks for nothing else', () async {
@@ -368,6 +485,118 @@ void main() {
     expect(names(await search('en', '土豆')), ['炒土豆']);
     expect(names(await search('en', 'Kartoffel')), ['Kartoffel']);
     expect(names(await search('de', 'potato')), ['Potato, NFS']);
+  });
+
+  group('through the search use case', () {
+    late Box<MealDBO> cacheBox;
+    late Box<int> timestampsBox;
+    late SearchProductsUseCase useCase;
+
+    setUpAll(() {
+      Hive.init('.');
+      registerHiveAdaptersOnce();
+    });
+
+    setUp(() async {
+      final stamp = DateTime.now().microsecondsSinceEpoch;
+      cacheBox = await Hive.openBox<MealDBO>('query_language_$stamp');
+      timestampsBox = await Hive.openBox<int>('query_language_ts_$stamp');
+      useCase = SearchProductsUseCase(
+        ProductsRepository(_Off(), SpFoodDataSource()),
+        _NoIntake(),
+        _NoCustomMeals(),
+        RemoteSearchCacheDataSource(cacheBox, timestampsBox),
+        _NoRecipes(),
+        _AppConfig(),
+      );
+    });
+
+    tearDown(() async {
+      await cacheBox.deleteFromDisk();
+      await timestampsBox.deleteFromDisk();
+    });
+
+    Future<List<MealEntity>> searchMeals(String query) async =>
+        (await useCase.searchFDCFoodByString(query)).meals;
+
+    List<String?> mealNames(Iterable<MealEntity> meals) => [
+      for (final meal in meals) meal.name,
+    ];
+
+    List<String?> cachedNames() => [
+      for (final meal in cacheBox.values) meal.name,
+    ];
+
+    test('the resolver picks the food in the app language', () async {
+      serve(_Backend(_pasta));
+      AppLocale.select('tr');
+
+      final resolved = await ResolveParsedMealsUseCase(
+        useCase,
+      ).resolve([ParsedMealItem(query: 'pasta')]);
+
+      expect(resolved.single.selected!.name, startsWith('Pasta, kremalı'));
+    });
+
+    test('the All tab lists the app language first and drops none', () async {
+      serve(_Backend(_pasta));
+      AppLocale.select('tr');
+
+      final merged = mealNames(
+        mergeAndRankMeals(const [], await searchMeals('pasta'), 'pasta'),
+      );
+
+      expect(merged, hasLength(SPConst.maxNumberOfItems));
+      expect(merged.take(15), everyElement(startsWith('Pasta, kremalı')));
+    });
+
+    test('a Chinese search does not rename a cached food', () async {
+      serve(
+        _Backend(const [
+          _Food(1, 'Rice, white, glutinous', {'zh': '糯米饭'}),
+          _Food(2, 'Rice, fried', {'zh': '炒米饭'}),
+        ]),
+      );
+      AppLocale.select('en');
+      await searchMeals('glutinous');
+      expect(cachedNames(), ['Rice, white, glutinous']);
+
+      // The page shows the names that match; the cache keeps the one it
+      // had, and takes a food it did not know.
+      expect(mealNames(await searchMeals('米饭')), ['糯米饭', '炒米饭']);
+      expect(cachedNames(), ['Rice, white, glutinous', '炒米饭']);
+
+      // An English search puts the English name back over a Chinese one.
+      await searchMeals('fried');
+      expect(cachedNames(), ['Rice, white, glutinous', 'Rice, fried']);
+    });
+
+    test('a cached food answers offline after a Chinese search', () async {
+      final backend = _Backend(const [
+        _Food(1, 'Rice, white, glutinous', {'zh': '糯米饭'}),
+      ]);
+      serve(backend);
+      AppLocale.select('en');
+      await searchMeals('rice');
+      await searchMeals('米饭');
+
+      backend.failing[SPConst.searchFoodSummaryFn] = 400;
+
+      expect(mealNames(await searchMeals('rice')), ['Rice, white, glutinous']);
+    });
+
+    test('an English match does not rename a translated food', () async {
+      serve(_Backend(_foods));
+      AppLocale.select('de');
+      await searchMeals('Kartoffelscheiben');
+      expect(cachedNames(), ['Kartoffelscheiben']);
+
+      expect(mealNames(await searchMeals('chips')), [
+        'Chips, Mais',
+        'Chips, potato',
+      ]);
+      expect(cachedNames(), ['Kartoffelscheiben', 'Chips, Mais']);
+    });
   });
 
   group('a failed call', () {

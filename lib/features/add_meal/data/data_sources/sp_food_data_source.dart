@@ -106,10 +106,11 @@ class SpFoodDataSource {
   ///
   /// 1. The app's language, [locale], unless the query's script rules it
   ///    out: `米饭` cannot match a German name.
-  /// 2. English, for a query that is not in Han or Cyrillic, when the app's
-  ///    language did not fill the page. Every food has an English name and
+  /// 2. English, for a query that is not in Han or Cyrillic, in the room the
+  ///    app's language left on the page. Every food has an English name and
   ///    not every food a translated one, so a few translated matches no
-  ///    longer hide the English ones.
+  ///    longer hide the English ones. Not for the resolver, which logs its
+  ///    first match unread: in Turkish `pasta` is a cake.
   /// 3. The other languages written in the query's script, when 1 and 2
   ///    found nothing: `Kartoffel` or `гречка` typed in an English app.
   ///
@@ -130,8 +131,9 @@ class SpFoodDataSource {
         script == QueryScript.latin || script == QueryScript.other;
 
     var localized = const <SpFoodDTO>[];
+    var cut = false;
     if (locale != null && (canBeEnglish || scriptLocales.contains(locale))) {
-      localized = await _searchByTranslation(
+      (foods: localized, :cut) = await _searchByTranslation(
         supaBaseClient,
         [locale],
         searchString,
@@ -141,7 +143,11 @@ class SpFoodDataSource {
       if (localized.isNotEmpty) {
         log.fine('Successful localized ($locale) response from Supabase');
       }
-      if (localized.length >= SPConst.maxNumberOfItems) return localized;
+      // A cut list is a full page even when the source filter shortened it:
+      // the foods it left out have a name in the app's language, and English
+      // would bring them back without it.
+      final full = cut || localized.length >= SPConst.maxNumberOfItems;
+      if (localized.isNotEmpty && (full || forResolution)) return localized;
     }
 
     if (canBeEnglish) {
@@ -150,6 +156,7 @@ class SpFoodDataSource {
         localized,
         searchString,
         enabledSources,
+        englishIsForeign: locale != null,
         forResolution: forResolution,
       );
       if (found.isNotEmpty) return found;
@@ -162,7 +169,7 @@ class SpFoodDataSource {
         if (other != locale) other,
     ];
     if (otherLocales.isEmpty) return const [];
-    final results = await _searchByTranslation(
+    final (foods: results, cut: _) = await _searchByTranslation(
       supaBaseClient,
       otherLocales,
       searchString,
@@ -170,12 +177,14 @@ class SpFoodDataSource {
       forResolution: forResolution,
     );
     log.fine('Searched $otherLocales: ${results.length} results');
+    for (final food in results) {
+      food.nameIsForeign = true;
+    }
     return results;
   }
 
-  /// [localized] with the foods that match by their English name only,
-  /// ranked together by the name each one shows. A food found both ways
-  /// keeps its translated name.
+  /// [localized] with the foods that match by their English name only behind
+  /// it, up to a full page. A food found both ways keeps its translated name.
   ///
   /// The translated rows are a complete answer without the English ones, so
   /// a failure here costs those and not the page. With no translated rows
@@ -185,6 +194,7 @@ class SpFoodDataSource {
     List<SpFoodDTO> localized,
     String searchString,
     List<String>? enabledSources, {
+    required bool englishIsForeign,
     required bool forResolution,
   }) async {
     final List<SpFoodDTO> english;
@@ -201,19 +211,16 @@ class SpFoodDataSource {
       return localized;
     }
     log.fine('Successful response from Supabase');
-    if (localized.isEmpty) return english;
+    for (final food in english) {
+      food.nameIsForeign = englishIsForeign;
+    }
 
     final localizedIds = {for (final food in localized) food.foodId};
-    return _rankAndTruncate(
-      [
-        ...localized,
-        for (final food in english)
-          if (!localizedIds.contains(food.foodId)) food,
-      ],
-      searchString,
-      describe: (food) => food.displayName,
-      hasPortion: forResolution ? (food) => food.hasPortion : (_) => null,
-    );
+    return [
+      ...localized,
+      for (final food in english)
+        if (!localizedIds.contains(food.foodId)) food,
+    ].take(SPConst.maxNumberOfItems).toList();
   }
 
   /// Source codes the user allows in search results (Settings → Food
@@ -428,7 +435,9 @@ class SpFoodDataSource {
   /// The name carried over is the one that matched, whichever of [locales]
   /// it is in. Everything that ranks a result after this compares its name
   /// with the query, so `米饭` under its English name would score nothing.
-  Future<List<SpFoodDTO>> _searchByTranslation(
+  ///
+  /// `cut` is whether more names matched than a page holds.
+  Future<({List<SpFoodDTO> foods, bool cut})> _searchByTranslation(
     SupabaseClient client,
     List<String> locales,
     String searchString,
@@ -437,7 +446,7 @@ class SpFoodDataSource {
   }) async {
     final unrankedRows = await _translationRows(client, locales, searchString);
 
-    if (unrankedRows.isEmpty) return const [];
+    if (unrankedRows.isEmpty) return (foods: const <SpFoodDTO>[], cut: false);
 
     // PostgREST's `order` query parameter only accepts column references,
     // not computed expressions — `.order(ts_rank(...))` is rejected outright
@@ -498,7 +507,7 @@ class SpFoodDataSource {
       compare: (a, b) => (rankByFoodId[a.foodId] ?? rankByFoodId.length)
           .compareTo(rankByFoodId[b.foodId] ?? rankByFoodId.length),
     );
-    return foods;
+    return (foods: foods, cut: unrankedRows.length > translationRows.length);
   }
 }
 

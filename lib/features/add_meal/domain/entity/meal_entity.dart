@@ -135,6 +135,15 @@ class MealEntity extends Equatable {
   /// comment already records.
   final bool portionsUnavailable;
 
+  /// True when [name] is a backend name in another language than the app's,
+  /// shown because the query matched it: `糯米饭` in an English app, or an
+  /// English name in a Turkish one (#1712).
+  ///
+  /// The search cache then keeps the name it already has for the food, and
+  /// `scoreMealRelevance` lets a name in the app's language go first. Never
+  /// persisted, as [portionsUnavailable] is not.
+  final bool nameIsForeign;
+
   /// Relative path (`meal_images/<code>.webp`) to a user-attached photo
   /// for a custom meal, or null if none is set. Resolved to an absolute
   /// path at render time via `MealImageStorage.absolutePath`. Always
@@ -237,6 +246,7 @@ class MealEntity extends Equatable {
     this.servingSizeIsLocalized = false,
     this.portions = const [],
     this.portionsUnavailable = false,
+    this.nameIsForeign = false,
     this.localImagePath,
     this.detailed = false,
   });
@@ -268,6 +278,7 @@ class MealEntity extends Equatable {
     servingSizeIsLocalized: true,
     portions: portions,
     portionsUnavailable: portionsUnavailable,
+    nameIsForeign: nameIsForeign,
     localImagePath: localImagePath,
     detailed: detailed,
   );
@@ -296,6 +307,7 @@ class MealEntity extends Equatable {
     servingSizeIsLocalized: servingSizeIsLocalized,
     portions: found,
     portionsUnavailable: portionsUnavailable,
+    nameIsForeign: nameIsForeign,
     localImagePath: localImagePath,
     detailed: detailed,
   );
@@ -324,6 +336,7 @@ class MealEntity extends Equatable {
     servingSizeIsLocalized: servingSizeIsLocalized,
     portions: portions,
     portionsUnavailable: true,
+    nameIsForeign: nameIsForeign,
     localImagePath: localImagePath,
     detailed: detailed,
   );
@@ -348,6 +361,7 @@ class MealEntity extends Equatable {
     servingSizeIsLocalized: servingSizeIsLocalized,
     portions: portions,
     portionsUnavailable: portionsUnavailable,
+    nameIsForeign: nameIsForeign,
     localImagePath: localImagePath,
     detailed: detailed,
   );
@@ -488,6 +502,7 @@ class MealEntity extends Equatable {
       source: MealSourceEntity.fdc,
       backendSource: foodItem.source,
       machineTranslatedName: foodItem.displayNameIsMachineTranslated,
+      nameIsForeign: foodItem.nameIsForeign,
     );
   }
 

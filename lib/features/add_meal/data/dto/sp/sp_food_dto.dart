@@ -145,6 +145,12 @@ class SpFoodDTO {
   @JsonKey(includeFromJson: false, includeToJson: false)
   bool localizedNameIsMachineTranslated = false;
 
+  /// True when [displayName] is not in the app's language: the food matched
+  /// a query written in another one (#1712). Set by SpFoodDataSource; see
+  /// `MealEntity.nameIsForeign` for what reads it.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  bool nameIsForeign = false;
+
   /// Name to display: the translation when there is one, else the full
   /// English description.
   ///
