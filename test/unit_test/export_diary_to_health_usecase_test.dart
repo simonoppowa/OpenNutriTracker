@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show sleep;
 import 'dart:math' show min;
 import 'dart:typed_data';
 
@@ -46,6 +47,9 @@ class _FakeHealthService extends Fake implements HealthService {
   /// once this ends.
   Future<void>? silentUntil;
 
+  /// Whether that is the clear before the writes, which then never follow.
+  bool silentInDelete = false;
+
   /// Refuses after the clear, before anything is written, as a store does
   /// that lost a grant, or an app that is killed there.
   bool failAfterClear = false;
@@ -84,11 +88,12 @@ class _FakeHealthService extends Fake implements HealthService {
   }) async {
     if (silentUntil case final answered?) {
       throw HealthStoreSilentException(
+        mayWrite: meals.isNotEmpty && !silentInDelete,
         answered.then((_) {
           held.removeWhere(
             (meal) => !meal.time.isBefore(from) && meal.time.isBefore(to),
           );
-          held.addAll(meals);
+          if (!silentInDelete) held.addAll(meals);
         }),
       );
     }
@@ -1040,6 +1045,25 @@ void main() {
       expect(healthService.held, isEmpty);
     });
 
+    test('an app suspended during a clear does not report it as '
+        'unfinished', () async {
+      await intakeRepository.addIntake(_intake(id: 'a', at: now));
+      await usecase.exportNow();
+      ExportDiaryToHealthUsecase.clearTimeout = const Duration(
+        milliseconds: 120,
+      );
+      final deleting = Completer<void>();
+      healthService.onReplace = () {
+        deleting.complete();
+        return Future.delayed(const Duration(milliseconds: 150));
+      };
+      final cleared = usecase.clearProfile('test-profile');
+      await deleting.future;
+      // Nothing runs until both the answer and the limit are overdue.
+      sleep(const Duration(milliseconds: 250));
+      expect(await cleared, isTrue);
+    });
+
     for (final killed in [false, true]) {
       test('a clear ${killed ? 'the app is killed in' : 'refused partway'} '
           'does not leave the day recorded as written', () async {
@@ -1245,6 +1269,20 @@ void main() {
 
       answer.complete();
       await pumpEventQueue();
+      expect(await usecase.clearProfile('test-profile'), isTrue);
+      expect(healthService.held, isEmpty);
+    });
+
+    test('while it was only clearing the day leaves nothing to warn '
+        'of', () async {
+      await intakeRepository.addIntake(_intake(id: 'a', at: now));
+      healthService
+        ..silentUntil = answer.future
+        ..silentInDelete = true;
+      await usecase.exportIfDue();
+      healthService.silentUntil = null;
+
+      // That call never ends, and nothing was asked to be written after it.
       expect(await usecase.clearProfile('test-profile'), isTrue);
       expect(healthService.held, isEmpty);
     });

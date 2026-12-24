@@ -14,6 +14,7 @@ import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/answer_within.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
@@ -157,7 +158,11 @@ class ExportDiaryToHealthUsecase {
           (await _configRepository.getConfig()).healthExportEnabled) {
         await _configRepository.setConfigHealthExportEnabled(false);
       }
-      final cleared = await _clearWhenFree(profileId).timeout(clearTimeout);
+      final cleared = await answerWithin(
+        clearTimeout,
+        _clearWhenFree(profileId),
+        onSilence: () => throw TimeoutException('Still clearing', clearTimeout),
+      );
       return cleared && !_unanswered.contains(profileId);
     } catch (error, stackTrace) {
       _log.warning('Could not clear the exported days', error, stackTrace);
@@ -259,11 +264,13 @@ class ExportDiaryToHealthUsecase {
     try {
       await call;
     } on HealthStoreSilentException catch (silence) {
-      if (day != null) _unanswered.add(profileId);
+      // One that was only clearing the day never came to write it.
+      final written = silence.mayWrite ? day : null;
+      if (written != null) _unanswered.add(profileId);
       unawaited(
         silence.outstanding.then((_) async {
-          await _distrustWhenFree(from, to, profileId, day);
-          if (day != null) _unanswered.remove(profileId);
+          await _distrustWhenFree(from, to, profileId, written);
+          if (written != null) _unanswered.remove(profileId);
         }),
       );
       rethrow;

@@ -18,7 +18,10 @@ class HealthStoreSilentException implements Exception {
   /// for good.
   final Future<void> outstanding;
 
-  const HealthStoreSilentException(this.outstanding);
+  /// Whether it may still add entries, rather than only remove some.
+  final bool mayWrite;
+
+  const HealthStoreSilentException(this.outstanding, {required this.mayWrite});
 
   @override
   String toString() => 'The health store did not answer';

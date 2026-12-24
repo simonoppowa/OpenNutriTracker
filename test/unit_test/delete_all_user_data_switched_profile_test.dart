@@ -132,7 +132,11 @@ void main() {
     });
     await started.future;
     final wiping = usecase((_) async => true).deleteAll();
-    await pumpEventQueue(times: 100);
+    // Real files, so no number of event-loop turns says it is waiting.
+    await expectLater(
+      wiping.timeout(const Duration(milliseconds: 500)),
+      throwsA(isA<TimeoutException>()),
+    );
     expect(provider.trackedDayBox.keys, ['a-day']);
 
     resume.complete();

@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/data/data_source/health/external_workout.d
 import 'package:opennutritracker/core/data/data_source/health/health_connect_workout_reader.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_export_records.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_service.dart';
+import 'package:opennutritracker/core/utils/answer_within.dart';
 
 /// Which platform's health store rules apply.
 ///
@@ -409,6 +410,7 @@ class HealthPackageService implements HealthService {
             sodium: meal.sodiumGram,
             recordingMethod: RecordingMethod.manual,
           ),
+          writes: true,
         ),
         'write a meal',
       );
@@ -426,6 +428,7 @@ class HealthPackageService implements HealthService {
             endTime: entry.time.add(span),
             recordingMethod: RecordingMethod.manual,
           ),
+          writes: true,
         ),
         'write water',
       );
@@ -461,36 +464,16 @@ class HealthPackageService implements HealthService {
   @visibleForTesting
   static Duration patience = const Duration(minutes: 2);
 
-  /// [patience] is waited in this many turns, each started when the one
-  /// before it ends. An app suspended during a call wakes to an overdue
-  /// timer and to the answer at once; the turns left give the answer time
-  /// to come in.
-  static const _turns = 6;
-
   /// What [call] answers, or a [HealthStoreSilentException] if nothing.
-  static Future<T> _answer<T>(Future<T> call) {
-    final answer = Completer<T>();
-    var turns = 0;
-    late Timer timer;
-    void wait() => timer = Timer(patience ~/ _turns, () {
-      if (++turns < _turns) return wait();
-      answer.completeError(
-        HealthStoreSilentException(call.then((_) {}, onError: (_) {})),
+  static Future<T> _answer<T>(Future<T> call, {bool writes = false}) =>
+      answerWithin(
+        patience,
+        call,
+        onSilence: () => throw HealthStoreSilentException(
+          call.then((_) {}, onError: (_) {}),
+          mayWrite: writes,
+        ),
       );
-    });
-    wait();
-    call.then(
-      (value) {
-        timer.cancel();
-        if (!answer.isCompleted) answer.complete(value);
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        timer.cancel();
-        if (!answer.isCompleted) answer.completeError(error, stackTrace);
-      },
-    );
-    return answer.future;
-  }
 
   static void _check(bool success, String step) {
     if (!success) throw StateError('The health store refused to $step');

@@ -687,6 +687,30 @@ void main() {
         expect(callsTo(#delete), hasLength(2));
       });
 
+      test('says whether it was asked to write', () async {
+        final service = serviceOn(HealthTargetPlatform.android);
+        for (final silentCall in [#delete, #writeMeal, #writeHealthData]) {
+          health.respond = (call) => call.memberName == silentCall
+              ? Completer<bool>().future
+              : Future.value(true);
+          await expectLater(
+            service.replaceExportedDay(
+              from: from,
+              to: to,
+              meals: [meal],
+              water: [water],
+            ),
+            throwsA(
+              isA<HealthStoreSilentException>().having(
+                (silence) => silence.mayWrite,
+                'mayWrite',
+                silentCall != #delete,
+              ),
+            ),
+          );
+        }
+      });
+
       test('is not taken for silent because the app was suspended', () async {
         health.respond = (_) =>
             Future.delayed(const Duration(milliseconds: 100), () => true);
