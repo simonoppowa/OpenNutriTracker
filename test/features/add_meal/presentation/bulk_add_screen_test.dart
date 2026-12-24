@@ -1902,12 +1902,129 @@ void main() {
 
   testWidgets('a countable food shows no warning', (tester) async {
     await _register({
-      'eggs': [_meal('Egg', servingQuantity: 50)],
+      'eggs': [_meal('Egg', servingQuantity: 50, servingSize: '1 egg (50 g)')],
     });
     await tester.pumpWidget(_app());
     await _parse(tester, '2 eggs');
 
     expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsNothing);
+  });
+
+  group('a count on a serving that is only a weight (#1596)', () {
+    testWidgets('is marked, still logged, and settled by a unit', (
+      tester,
+    ) async {
+      await _register({
+        'käse': [_meal('Käse', servingQuantity: 100, servingSize: '100 g')],
+      });
+      await tester.pumpWidget(_app());
+      await _parse(tester, '2 käse');
+
+      final warning = find.text(l10nEn.bulkAddCheckAmountLabel);
+      expect(warning, findsOneWidget);
+      expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
+
+      await tester.tap(find.byType(DropdownButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.gramUnit).last);
+      await tester.pumpAndSettle();
+      expect(warning, findsNothing);
+    });
+
+    testWidgets('is settled by an amount', (tester) async {
+      await _register({
+        'käse': [_meal('Käse', servingQuantity: 100, servingSize: '100 g')],
+      });
+      await tester.pumpWidget(_app());
+      await _parse(tester, '2 käse');
+
+      await tester.enterText(find.widgetWithText(TextField, '2'), '0.4');
+      await tester.pumpAndSettle();
+      expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsNothing);
+    });
+
+    testWidgets('is marked beside a doubtful match, not behind it', (
+      tester,
+    ) async {
+      // Agreeing with the match would otherwise leave 200 g unmentioned.
+      await _register({
+        'käse': [
+          _meal(
+            'Käse Sahne Torte Backmischung Zitrone Extra',
+            servingQuantity: 100,
+            servingSize: '100 g',
+          ),
+        ],
+      });
+      await tester.pumpWidget(_app());
+      await _parse(tester, '2 käse');
+
+      expect(find.text(l10nEn.bulkAddUncertainLabel), findsOneWidget);
+      expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsOneWidget);
+    });
+  });
+
+  group('the name says it can be changed (#1596)', () {
+    // By its label: the unit dropdown draws the same icon.
+    Finder arrow({S? l10n}) => find.byWidgetPredicate(
+      (widget) =>
+          widget is Icon &&
+          widget.icon == Icons.arrow_drop_down &&
+          widget.semanticLabel == (l10n ?? l10nEn).bulkAddChooseFoodLabel,
+    );
+
+    testWidgets('with an arrow that opens the other foods', (tester) async {
+      await _register({
+        'kaffee': [_meal('Kaffee'), _meal('Kaffee, gebrüht')],
+      });
+      await tester.pumpWidget(_app());
+      await _parse(tester, '200ml kaffee');
+
+      expect(arrow(), findsOneWidget);
+      await tester.tap(arrow());
+      await tester.pumpAndSettle();
+      expect(find.text('Kaffee, gebrüht'), findsOneWidget);
+    });
+
+    testWidgets('and without one when there is no other food', (tester) async {
+      await _register({
+        'kaffee': [_meal('Kaffee')],
+      });
+      await tester.pumpWidget(_app());
+      await _parse(tester, '200ml kaffee, 1 xyzzy');
+
+      expect(find.text(l10nEn.bulkAddNoMatchLabel), findsOneWidget);
+      expect(arrow(), findsNothing);
+    });
+
+    testWidgets('and a long name still fits at 2x on a narrow phone', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _register({
+        'käse': [
+          for (final kind in ['Bergkäse', 'Schnittkäse'])
+            _meal(
+              'Käse $kind in Scheiben aus der Käserei am Berg',
+              servingQuantity: 100,
+              servingSize: '100 g',
+            ),
+        ],
+      });
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+          child: _app(locale: const Locale('de')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _parse(tester, '2 käse');
+
+      expect(tester.takeException(), isNull);
+      expect(arrow(l10n: lookupS(const Locale('de'))), findsOneWidget);
+    });
   });
 
   testWidgets('a brand stays visible behind a unit warning', (tester) async {
@@ -1930,7 +2047,14 @@ void main() {
 
   testWidgets('a brand still shows on a row with no warning', (tester) async {
     await _register({
-      'butter': [_meal('Butter', brands: 'Gut Bio', servingQuantity: 10)],
+      'butter': [
+        _meal(
+          'Butter',
+          brands: 'Gut Bio',
+          servingQuantity: 10,
+          servingSize: '1 pat (10 g)',
+        ),
+      ],
     });
     await tester.pumpWidget(_app());
     await _parse(tester, '2 butter');
@@ -2024,7 +2148,10 @@ void main() {
 
   testWidgets('picking a different candidate updates the row', (tester) async {
     await _register({
-      'eggs': [_meal('Egg'), _meal('Egg, boxed', servingQuantity: 60)],
+      'eggs': [
+        _meal('Egg'),
+        _meal('Egg, boxed', servingQuantity: 60, servingSize: '1 egg (60 g)'),
+      ],
     });
     await tester.pumpWidget(_app());
     await _parse(tester, '2 eggs');

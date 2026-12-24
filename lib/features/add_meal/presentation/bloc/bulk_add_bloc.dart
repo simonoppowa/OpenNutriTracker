@@ -201,7 +201,9 @@ class BulkAddRow extends Equatable {
   /// German rows, almost every one a record with no portion rows at all —
   /// there the dropdown offers `g`, `oz`, `g/ml` and nothing that means *a
   /// slice*, so the warning would point at a control that cannot answer it,
-  /// the #973 anti-pattern; gated, 3 of 48. An unavailable lookup counts as
+  /// the #973 anti-pattern; gated, 3 of 48. Where such a record does declare
+  /// a serving, [servingIsAssumed] marks the row without holding it back
+  /// (#1596). An unavailable lookup counts as
   /// no portions too: a transient outage says nothing about the food and
   /// must not raise a flag the next search would clear. **A count was
   /// stated**: `_initialUnit` consults the word only under one, so without
@@ -223,6 +225,45 @@ class BulkAddRow extends Equatable {
     if (food.portionsUnavailable || food.portions.isEmpty) return false;
     return matchPortionToKey(key, food.portions) == null &&
         matchPortionToQuery(resolved.parsed.query, food.portions) == null;
+  }
+
+  /// True when a count was multiplied by a product's serving, and nothing in
+  /// the food's data says that one serving is one of what was counted.
+  ///
+  /// "Zwei Scheiben Käse" on a product that declares "100 g" became 200 g,
+  /// on a row that looked settled (#1596). The number is the label's, but
+  /// reading it as one slice was the app's guess. [servingNamesOne] tells
+  /// the two apart by the serving's own text.
+  ///
+  /// **Marked, never held back.** Unlike [amountNeedsCheck] this row still
+  /// joins the batch: the guess is often right — a "20 g" ham serving is
+  /// one slice — and a meal that cannot be logged until every row is
+  /// answered is a meal that is not logged at all.
+  ///
+  /// Quiet where the count has an answer: a food with [MealEntity.portions]
+  /// (a miss there is [portionKeyMissed]), a serving the user asked for by
+  /// that name, and the user's own foods and recipes, whose serving they set
+  /// themselves. Quiet too when the portions could not be looked up, for the
+  /// reason [portionKeyMissed] gives, and about the size word on a photo
+  /// row (#1159) — though not about a photo's count.
+  ///
+  /// Settled by a unit or an amount from the user; a different food is
+  /// judged afresh.
+  bool get servingIsAssumed {
+    final food = meal;
+    final parsed = resolved.parsed;
+    if (food == null || parsed.quantity == null || !isPristine) return false;
+    if (food.servingQuantity == null || !isPortionUnit(effectiveUnit)) {
+      return false;
+    }
+    if (food.portions.isNotEmpty || food.portionsUnavailable) return false;
+    if (food.source == MealSourceEntity.custom ||
+        food.source == MealSourceEntity.recipe) {
+      return false;
+    }
+    final key = fromPhoto ? null : parsed.portion;
+    if (parsed.unit != null && key == null) return false;
+    return !servingNamesOne(food.servingSize, key: key, query: parsed.query);
   }
 
   /// True when the amount on this row is the app's flat fallback — neither

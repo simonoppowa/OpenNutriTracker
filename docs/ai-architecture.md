@@ -92,8 +92,12 @@ English label the backend sends beside the translated one, so the gram weight st
 the database row. On the typed path a key that matches no row — neither it nor the user's own
 words — raises the row's existing *check the amount* flag when the food has rows to choose from:
 the word was discarded and a default took its place looking settled, and the dropdown holds the
-answer. On the photo path the key is only ever `small`, `medium` or `large` riding on a count, and
-a miss stays quiet — the batch banner is the marker there.
+answer. A food with no portion rows — every Open Food Facts product — can only count in the serving
+its label declares. When that serving names no such piece (*"100 g"* for two slices of cheese), the
+row carries the same *check the unit* line but stays in the batch, until you set an amount or a
+unit. On the photo path the key is only ever `small`, `medium` or `large` riding on a count, and
+a miss stays quiet — the batch banner is the marker there. A photo's count on a bare-weight serving
+is marked like a typed one.
 
 ## A typed meal, end to end
 

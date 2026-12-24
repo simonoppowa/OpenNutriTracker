@@ -1073,19 +1073,35 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // User content inside a Row: shrink to fit before
-                  // ellipsizing, never wrap (AGENTS.md).
-                  AutoSizeText(
-                    title,
-                    maxLines: 1,
-                    minFontSize: 12,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      decoration: row.skipped
-                          ? TextDecoration.lineThrough
-                          : null,
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // User content inside a Row: shrink to fit before
+                      // ellipsizing, never wrap (AGENTS.md).
+                      Flexible(
+                        child: AutoSizeText(
+                          title,
+                          maxLines: 1,
+                          minFontSize: 12,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            decoration: row.skipped
+                                ? TextDecoration.lineThrough
+                                : null,
+                          ),
+                        ),
+                      ),
+                      // The name opens the other matches, and nothing showed
+                      // it (#1596). The arrow the unit dropdown has, and
+                      // only when there is another food to choose.
+                      if (row.resolved.candidates.length > 1)
+                        Icon(
+                          Icons.arrow_drop_down,
+                          color: theme.colorScheme.onSurfaceVariant,
+                          semanticLabel: S.of(context).bulkAddChooseFoodLabel,
+                        ),
+                    ],
                   ),
                   // The brand names *which* food this is; a warning only
                   // qualifies it. They were alternatives, and that inverted
@@ -1136,6 +1152,16 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                       S.of(context).bulkAddDefaultAmountLabel,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  // Beside a doubtful match rather than behind it: agreeing
+                  // with the food would leave its amount looking settled.
+                  // Never together with the two amount lines above.
+                  if (row.servingIsAssumed)
+                    Text(
+                      S.of(context).bulkAddCheckAmountLabel,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.tertiary,
                       ),
                     ),
                 ],

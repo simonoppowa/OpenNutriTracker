@@ -379,4 +379,65 @@ void main() {
       expect(matchPortionToKey(null, bread), isNull);
     });
   });
+
+  group('whether a serving says what one of the count is (#1596)', () {
+    bool names(String? size, {String? key, String query = 'Käse'}) =>
+        servingNamesOne(size, key: key, query: query);
+
+    test('a bare weight, a bare serving or no text says nothing', () {
+      for (final size in [
+        null,
+        '',
+        '100 g',
+        '20g',
+        '16.6 g',
+        '1 g',
+        '1 fl oz (30 ml)',
+        '1 serving (100 ml)',
+        '1 Portion (25 g)',
+        '1 x 25 g',
+        'ca. 25 g',
+      ]) {
+        expect(names(size), isFalse, reason: '"$size"');
+      }
+    });
+
+    test('one of a named piece answers a bare count', () {
+      for (final size in [
+        '1 slice (38 g)',
+        '1 Scheibe (20 g)',
+        '30 g (1 slice)',
+        '1.0 egg (50 g)',
+        '1 medium or regular slice',
+        '1片（20g）',
+      ]) {
+        expect(names(size), isTrue, reason: '"$size"');
+      }
+    });
+
+    test('a serving of several, or of part of one, is not one', () {
+      for (final size in [
+        '2 slices (40 g)',
+        '11 crackers (30 g)',
+        '1/2 bagel (45 g)',
+        '0.1 pizza (35 g)',
+        '1,5 slices (30 g)',
+      ]) {
+        expect(names(size), isFalse, reason: '"$size"');
+      }
+    });
+
+    test('a named portion has to be the piece the serving names', () {
+      expect(names('1 slice (20 g)', key: 'slice'), isTrue);
+      expect(names('1 slice (20 g)', key: 'slices'), isTrue);
+      expect(names('1 cup (240 ml)', key: 'slice'), isFalse);
+      expect(names('100 g', key: 'slice'), isFalse);
+    });
+
+    test('the food itself can be the piece', () {
+      // "2 large eggs" on "1 egg (60 g)": the size is not in the text, and
+      // the serving is still one egg.
+      expect(names('1 egg (60 g)', key: 'large', query: 'eggs'), isTrue);
+    });
+  });
 }

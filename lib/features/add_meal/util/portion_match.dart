@@ -163,3 +163,50 @@ int? _middleRung(List<int> tied, List<MealPortionEntity> portions) {
   }
   return null;
 }
+
+/// "1 slice", "1.0 egg", "1片": a count of exactly one and the words after
+/// it. The lookbehind keeps the end of a longer number out — "11 crackers",
+/// "0.1 pizza".
+final _oneOf = RegExp(
+  r'(?<![\d.,/])1(?:[.,]0+)?\s*(\p{L}[^\d()（）]*)',
+  unicode: true,
+);
+
+/// What can follow a "1" in a serving text without naming a piece: a unit,
+/// or the words the databases write for a serving itself. A "portion" in a
+/// language not listed reads as a piece, and the count then stays unmarked,
+/// as it was before [servingNamesOne] existed.
+final _notAPiece = RegExp(
+  r'^(?:g|gr|gramm?|kg|oz|ounce|lb|x|ml|cl|dl|l|fl|millilit(?:er|re)'
+  r'|lit(?:er|re)|portion|serving)$',
+);
+
+/// True when [servingSize] says that one serving is one of what was counted,
+/// so that multiplying the serving by the count means what was typed.
+///
+/// "1 slice (20 g)" answers "2 slices"; "100 g" answers nothing — two of it
+/// is 200 g because the label had to state some weight, not because a slice
+/// weighs that (#1596). "2 slices (40 g)" does not either: one serving is
+/// already two.
+///
+/// With a [key] — the portion a model named — the piece has to be that one,
+/// or one the [query] names, which is how "1 egg" answers "2 large eggs".
+/// The key is English and the text is in whatever language the product is
+/// sold in, so "1 Scheibe" does not confirm "slice"; nothing here can tell
+/// that from a real mismatch. Without a key any piece will do.
+bool servingNamesOne(
+  String? servingSize, {
+  String? key,
+  required String query,
+}) {
+  final pieces = _oneOf
+      .allMatches(servingSize ?? '')
+      .map((match) => match.group(1)!.toLowerCase())
+      .where((piece) => !_notAPiece.hasMatch(piece.split(_nonLetter).first));
+  if (key == null) return pieces.isNotEmpty;
+
+  final tokens = {..._words(key), ..._words(query)};
+  return pieces
+      .expand(_words)
+      .any((term) => tokens.any((token) => _matches(token, term)));
+}
