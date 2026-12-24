@@ -6,6 +6,9 @@ import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
+import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/compute_recipe_nutrition_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/edit_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
@@ -17,7 +20,9 @@ import 'package:opennutritracker/features/home/domain/entity/shared_meal_payload
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_bottom_sheet.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_nutriments_table.dart';
 import 'package:opennutritracker/features/meal_detail/util/quick_serving_option.dart';
+import 'package:opennutritracker/features/recipes/domain/entity/shared_recipe_payload.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/ingredient_quantity_dialog.dart';
+import 'package:opennutritracker/features/recipes/presentation/widgets/recipe_nutrition_summary.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
@@ -257,6 +262,131 @@ void main() {
       expect(item.toMealEntity().isCountedInServings, isTrue);
       expect(item.amount, 200);
       expect(item.unit, 'serving');
+    });
+  });
+
+  group('a recipe with such an ingredient', () {
+    RecipeEntity recipe({
+      double totalWeightG = 250,
+      int? servingsCount = 2,
+      MealEntity? ingredient,
+    }) {
+      final ingredients = [
+        RecipeIngredientEntity(
+          snapshotMeal: ingredient ?? food(),
+          amount: 2,
+          unit: 'serving',
+          convertedAmountG: 200,
+        ),
+        RecipeIngredientEntity(
+          snapshotMeal: food(
+            mealUnit: 'g',
+            servingUnit: 'g',
+            servingQuantity: null,
+          ),
+          amount: 50,
+          unit: 'g',
+          convertedAmountG: 50,
+        ),
+      ];
+      final nutrition = ComputeRecipeNutritionUseCase().compute(
+        ingredients,
+        totalWeightOverride: totalWeightG,
+      );
+      return RecipeEntity(
+        id: 'recipe',
+        name: 'Stew with bread',
+        description: null,
+        ingredients: ingredients,
+        totalWeightG: totalWeightG,
+        aggregatedNutrimentsPer100: nutrition.perHundredG,
+        createdAt: DateTime(2026, 12, 1),
+        updatedAt: DateTime(2026, 12, 1),
+        servingsCount: servingsCount,
+      );
+    }
+
+    // 2 servings of 420 kcal and 50 g at 420 kcal per 100 g.
+    const totalKcal = 1050.0;
+
+    test('is logged in servings while nobody weighed it', () {
+      final meal = recipe().toMealEntity();
+      expect(meal.isCountedInServings, isTrue);
+      expect(meal.mealQuantity, isNull);
+      expect(offersUnit(meal, 'g'), isFalse);
+      final kcal = logged(1, meal: meal).totalKcal;
+      expect(kcal, closeTo(totalKcal / 2, 1e-6));
+
+      final whole = recipe(servingsCount: null).toMealEntity();
+      expect(logged(1, meal: whole).totalKcal, closeTo(totalKcal, 1e-6));
+    });
+
+    test('is logged by weight once it was weighed', () {
+      final weighed = recipe(totalWeightG: 134).toMealEntity();
+      expect(weighed.isCountedInServings, isFalse);
+      expect(weighed.mealQuantity, '134.0');
+      expect(offersUnit(weighed, 'g'), isTrue);
+      expect(weighed.servingQuantity, 67);
+    });
+
+    test('is left alone when every ingredient has a weight', () {
+      final meal = recipe(
+        ingredient: food(mealUnit: 'g', servingUnit: 'g'),
+      ).toMealEntity();
+      expect(meal.isCountedInServings, isFalse);
+      expect(meal.mealQuantity, '250.0');
+    });
+
+    testWidgets('has no values per 100 g until then', (tester) async {
+      Future<void> show(RecipeEntity recipe) => pump(
+        tester,
+        RecipeNutritionSummary(
+          nutrimentsPer100: recipe.aggregatedNutrimentsPer100,
+          totalWeightG: recipe.totalWeightG,
+          weightUnknown: recipe.isWeightUnknown,
+        ),
+      );
+      final per100 = find.textContaining(l10nEn.recipeNutritionPer100Label);
+      await show(recipe());
+      expect(per100, findsNothing);
+      await show(recipe(totalWeightG: 134));
+      expect(per100, findsOneWidget);
+    });
+
+    testWidgets('still knows it after a QR code', (tester) async {
+      final payload = SharedRecipePayload.fromRecipe(recipe());
+      final ingredients = [
+        for (final item in payload.ingredients)
+          SharedRecipeIngredient.fromArray(
+            jsonDecode(jsonEncode(item.toArray())) as List<dynamic>,
+          ).toIngredient(),
+      ];
+      expect(ingredients.map((i) => i.snapshotMeal.isCountedInServings), [
+        true,
+        false,
+      ]);
+      // Only the food that needs the mark carries it.
+      expect(payload.ingredients.map((i) => i.toArray().length), [14, 13]);
+
+      // Its amount opens on the unit it was shared with.
+      await pump(
+        tester,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showIngredientQuantityDialog(
+              context,
+              meal: ingredients.first.snapshotMeal,
+              initialAmount: ingredients.first.amount,
+              initialUnit: ingredients.first.unit,
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('serving'), findsOneWidget);
     });
   });
 

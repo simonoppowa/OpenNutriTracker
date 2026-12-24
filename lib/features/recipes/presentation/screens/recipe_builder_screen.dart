@@ -286,9 +286,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                   helperText: state.totalWeightOverridden
                       ? S.of(context).recipeTotalWeightManualHelper
                       // Such a food adds a placeholder, not a weight (#1751).
-                      : state.ingredients.any(
-                          (i) => i.snapshotMeal.isCountedInServings,
-                        )
+                      : state.isWeightUnknown
                       ? S.of(context).recipeTotalWeightUnknownHelper
                       : S.of(context).recipeTotalWeightCalculatedHelper,
                   helperMaxLines: 3,
@@ -324,6 +322,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
               RecipeNutritionSummary(
                 nutrimentsPer100: state.aggregatedNutrimentsPer100,
                 totalWeightG: state.totalWeightG,
+                weightUnknown: state.isWeightUnknown,
               ),
               const SizedBox(height: Dimens.spacing32),
             ],

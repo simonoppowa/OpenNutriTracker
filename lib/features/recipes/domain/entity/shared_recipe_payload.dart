@@ -27,7 +27,7 @@ double? _toDouble(dynamic v) => (v as num?)?.toDouble();
 /// Compact array form of one recipe ingredient. Field order:
 ///   [name, brands, amount, unit, convertedG,
 ///    kcal/100, carbs/100, fat/100, protein/100,
-///    sugars/100, satFat/100, fiber/100, thumbUrl]
+///    sugars/100, satFat/100, fiber/100, thumbUrl, counted?]
 ///
 /// Extended micros (vitamins/minerals) are intentionally excluded from the
 /// QR payload to keep the encoded size within QR capacity. Recipients
@@ -48,6 +48,9 @@ class SharedRecipeIngredient {
   final double? fiber100;
   final String? thumbnailImageUrl;
 
+  /// A food without the weight of a serving (`MealEntity.isCountedInServings`).
+  final bool countedInServings;
+
   const SharedRecipeIngredient({
     required this.name,
     required this.brands,
@@ -62,6 +65,7 @@ class SharedRecipeIngredient {
     required this.saturatedFat100,
     required this.fiber100,
     required this.thumbnailImageUrl,
+    this.countedInServings = false,
   });
 
   factory SharedRecipeIngredient.fromIngredient(RecipeIngredientEntity i) {
@@ -80,6 +84,7 @@ class SharedRecipeIngredient {
       saturatedFat100: n.saturatedFat100,
       fiber100: n.fiber100,
       thumbnailImageUrl: i.snapshotMeal.thumbnailImageUrl,
+      countedInServings: i.snapshotMeal.isCountedInServings,
     );
   }
 
@@ -100,6 +105,7 @@ class SharedRecipeIngredient {
       saturatedFat100: atNum(10)?.toDouble(),
       fiber100: atNum(11)?.toDouble(),
       thumbnailImageUrl: atStr(12),
+      countedInServings: a.length > 13 && a[13] == 1,
     );
   }
 
@@ -117,6 +123,8 @@ class SharedRecipeIngredient {
         _compact(saturatedFat100),
         _compact(fiber100),
         thumbnailImageUrl,
+        // Only for such a food; older versions ignore it (#1751).
+        if (countedInServings) 1,
       ];
 
   RecipeIngredientEntity toIngredient() {
@@ -129,9 +137,9 @@ class SharedRecipeIngredient {
         mainImageUrl: null,
         url: null,
         mealQuantity: null,
-        mealUnit: null,
-        servingQuantity: null,
-        servingUnit: null,
+        mealUnit: countedInServings ? 'gml' : null,
+        servingQuantity: countedInServings ? MealEntity.countedServing : null,
+        servingUnit: countedInServings ? MealEntity.countedServingUnit : null,
         servingSize: null,
         nutriments: MealNutrimentsEntity(
           energyKcal100: energyKcal100,

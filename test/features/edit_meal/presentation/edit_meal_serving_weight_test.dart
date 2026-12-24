@@ -59,6 +59,7 @@ void main() {
     double protein = 13,
     double? sodium,
     double? vitaminB12,
+    String? servingSize,
   }) => MealEntity(
     code: 'uuid-food',
     name: 'Oat bake',
@@ -67,7 +68,7 @@ void main() {
     mealUnit: mealUnit,
     servingQuantity: servingQuantity,
     servingUnit: servingUnit,
-    servingSize: null,
+    servingSize: servingSize,
     nutriments: MealNutrimentsEntity(
       energyKcal100: kcal,
       carbohydrates100: carbs,
@@ -97,6 +98,7 @@ void main() {
     MealEntity meal, {
     double width = 1080,
     double textScale = 1,
+    bool kilojoules = false,
   }) async {
     tester.view.physicalSize = Size(width, 3600);
     tester.view.devicePixelRatio = 1.0;
@@ -106,7 +108,7 @@ void main() {
 
     await tester.pumpWidget(
       ChangeNotifierProvider<EnergyUnitProvider>(
-        create: (_) => EnergyUnitProvider(),
+        create: (_) => EnergyUnitProvider(usesKilojoules: kilojoules),
         child: MaterialApp(
           localizationsDelegates: const [S.delegate],
           supportedLocales: S.supportedLocales,
@@ -329,6 +331,58 @@ void main() {
         expect(saved.servingUnit, 'ml');
       });
     }
+
+    for (final kilojoules in [false, true]) {
+      testWidgets('shows and keeps the calories typed for an odd weight '
+          '(kJ: $kilojoules)', (tester) async {
+        // 650 kcal for a serving of 350 g.
+        const kcal = 185.714285714;
+        await pumpEditor(
+          tester,
+          food(
+            mealQuantity: '350',
+            servingQuantity: 350,
+            mealUnit: 'g',
+            servingUnit: 'g',
+            kcal: kcal,
+          ),
+          kilojoules: kilojoules,
+        );
+        expect(
+          textIn(
+            tester,
+            kilojoules
+                ? field('${l10nEn.mealEnergyLabel} (${l10nEn.kjLabel})')
+                : field(energy),
+          ),
+          kilojoules ? '2719.6' : '650.0',
+        );
+
+        await save(tester);
+        expect(saves.single.nutriments.energyKcal100, closeTo(kcal, 1e-6));
+      });
+    }
+
+    testWidgets('reads the weight in a serving size that is only text', (
+      tester,
+    ) async {
+      final slice = food(
+        mealQuantity: '500',
+        servingQuantity: null,
+        mealUnit: 'g',
+        servingSize: '1 slice (30 g)',
+      );
+      await pumpEditor(tester, slice);
+      expect(textIn(tester, weightField()), '30');
+      expect(textIn(tester, field(energy)), '111.0');
+
+      await save(tester);
+      final saved = saves.single;
+      expectNutrients(saved, kcal: 370, carbs: 60, fat: 7, protein: 13);
+      expect(saved.servingSize, '1 slice (30 g)');
+      expect(saved.servingQuantity, isNull);
+      expect(saved.mealQuantity, '500');
+    });
 
     testWidgets('does not give a food without a serving size one', (
       tester,

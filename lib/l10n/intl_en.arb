@@ -1048,7 +1048,7 @@
   "recipeTotalWeightCalculatedHelper": "Calculated from ingredients. Liquids approximated as 1 ml ≈ 1 g.",
   "recipeTotalWeightManualHelper": "Entered manually, so changing ingredients won't change it.",
   "recipeTotalWeightLabel": "Total weight (g)",
-  "recipeTotalWeightUnknownHelper": "An ingredient has no weight, so 100 g per serving is counted for it. Weigh the dish and enter its weight here.",
+  "recipeTotalWeightUnknownHelper": "An ingredient has no weight, so 100 g per serving is counted for it and the recipe can only be logged in servings. Weigh the dish and enter its weight here to log it by weight.",
   "recipeTotalWeightUseIngredientTotalButton": "Use ingredient total",
   "recipesEmptyHint": "Build a meal from multiple ingredients and reuse it like any other food.",
   "recipesEmptyLabel": "No recipes yet",

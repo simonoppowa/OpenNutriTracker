@@ -192,10 +192,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
     // follow-up). Storage stays kcal — we only translate at the edges.
     final usesKjOnLoad =
         Provider.of<EnergyUnitProvider>(context, listen: false).usesKilojoules;
-    _kcalTextController.text = _formatStoredKcalForDisplay(
-      _mealEntity.nutriments.energyKcal100,
-      usesKjOnLoad,
-    );
+    _showKcal(_mealEntity.nutriments.energyKcal100, usesKjOnLoad);
     _lastRenderedUsesKj = usesKjOnLoad;
     _carbsTextController.text =
         _mealEntity.nutriments.carbohydrates100.toStringOrEmpty();
@@ -343,24 +340,34 @@ class _EditMealScreenState extends State<EditMealScreen> {
       _lastRenderedUsesKj = usesKj;
       return;
     }
-    final current = double.tryParse(_kcalTextController.text);
-    if (current != null) {
-      final converted = usesKj
-          ? UnitCalc.kcalToKj(current)
-          : UnitCalc.kjToKcal(current);
-      _kcalTextController.text =
-          double.parse(converted.toStringAsFixed(1)).toStringOrEmpty();
-    }
+    final current = _enteredKcal(!usesKj);
+    if (current != null) _showKcal(current, usesKj);
     _lastRenderedUsesKj = usesKj;
   }
 
-  /// Convert a stored kcal value into the string the user should see in
-  /// the energy field, given the active unit. One decimal place is
-  /// plenty for an input field; saving rounds back to kcal anyway.
-  String _formatStoredKcalForDisplay(double? storedKcal, bool usesKj) {
-    if (storedKcal == null) return "";
-    final display = usesKj ? UnitCalc.kcalToKj(storedKcal) : storedKcal;
-    return double.parse(display.toStringAsFixed(1)).toStringOrEmpty();
+  /// Show a kcal value in the energy field, in the active unit. One decimal
+  /// place is plenty for an input field; the exact value is kept behind it,
+  /// or saving a food untouched would change its energy.
+  void _showKcal(double? kcal, bool usesKj) {
+    _kcalTextController.text = "";
+    if (kcal == null) return;
+    final display = usesKj ? UnitCalc.kcalToKj(kcal) : kcal;
+    _kcalTextController.text =
+        double.parse(display.toStringAsFixed(1)).toStringOrEmpty();
+    _nutrientScaler.hold(_kcalTextController, display);
+  }
+
+  /// The energy field in kcal: exact while untouched, else as typed, where
+  /// kJ round to one decimal of a kcal.
+  double? _enteredKcal(bool usesKj) {
+    final text = _nutrientScaler.textOf(_kcalTextController);
+    final entered = double.tryParse(text);
+    if (entered == null || !usesKj) return entered;
+    final untouched = text != _kcalTextController.text;
+    final kcal = UnitCalc.kjToKcal(entered);
+    return double.parse(
+      untouched ? kcal.toStringAsPrecision(12) : kcal.toStringAsFixed(1),
+    );
   }
 
   /// The amount Advanced's nutrient fields are for, as text to save. Totals
@@ -426,6 +433,14 @@ class _EditMealScreenState extends State<EditMealScreen> {
       _servingWeightTextController.text.trim().isNotEmpty &&
       _servingWeight == null;
 
+  /// The weight in a serving size that is only text, such as "1 slice (30 g)".
+  double? get _servingWeightInText {
+    final weight = _mealEntity.servingQuantity == null
+        ? _mealEntity.scalableServingQuantity
+        : null;
+    return weight != null && weight > 0 ? weight : null;
+  }
+
   /// Fills Simple mode's fields from Advanced's: the weight of a serving, and
   /// the nutrients of that serving. A food without a serving size shows the
   /// amount its values are for, which is what they stay true for.
@@ -438,6 +453,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
     final weight = _advancedCountsServings
         ? null
         : _positive(_metricSizeText(_servingQuantityTextController)) ??
+              _servingWeightInText ??
               (hasNutrients ? base : null);
     _knownServingWeight = weight;
     _shownServingWeight = weight == null
@@ -945,11 +961,8 @@ class _EditMealScreenState extends State<EditMealScreen> {
         final usesKjOnSave =
             Provider.of<EnergyUnitProvider>(context, listen: false)
                 .usesKilojoules;
-        final energyText = _nutrientScaler.textOf(_kcalTextController);
-        final enteredEnergyRaw = double.tryParse(energyText);
-        final kcalTextForSimple = (enteredEnergyRaw != null && usesKjOnSave)
-            ? UnitCalc.kjToKcal(enteredEnergyRaw).toStringAsFixed(1)
-            : energyText;
+        final kcalTextForSimple =
+            _enteredKcal(usesKjOnSave)?.toString() ?? _kcalTextController.text;
         // Treat empty Simple-mode macro fields as an explicit zero rather
         // than null. A user filling out a custom meal in Simple mode is the
         // source of truth for that food — many real foods genuinely have
@@ -1004,13 +1017,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
         final usesKjOnSave =
             Provider.of<EnergyUnitProvider>(context, listen: false)
                 .usesKilojoules;
-        final enteredEnergyRaw = double.tryParse(_kcalTextController.text);
-        final enteredKcal = enteredEnergyRaw == null
-            ? null
-            : (usesKjOnSave
-                ? double.parse(
-                    UnitCalc.kjToKcal(enteredEnergyRaw).toStringAsFixed(1))
-                : enteredEnergyRaw);
+        final enteredKcal = _enteredKcal(usesKjOnSave);
         final enteredCarbs = double.tryParse(_carbsTextController.text);
         final enteredFat = double.tryParse(_fatTextController.text);
         final enteredProtein = double.tryParse(_proteinTextController.text);

@@ -17,12 +17,16 @@ class NutrientFieldScaler {
       // 12 digits drop the noise of binary fractions (0.1 * 3) and no more.
       final value = double.parse((current * factor).toStringAsPrecision(12));
       field.text = _shown(value);
-      _exact[field] = (text: field.text, value: value);
+      hold(field, value);
     }
   }
 
+  /// Keeps [value] as the exact number behind the text [field] shows now.
+  void hold(TextEditingController field, double value) =>
+      _exact[field] = (text: field.text, value: value);
+
   /// The number in [field] as text to save: the exact one while the field
-  /// still shows what [scale] wrote, else what the user typed.
+  /// still shows what stands for it, else what the user typed.
   String textOf(TextEditingController field) {
     final exact = _exact[field];
     return exact != null && exact.text == field.text

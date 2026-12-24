@@ -199,5 +199,84 @@ void main() {
       final rewrittenIds = intakeBox.values.map((i) => i.id).toSet();
       expect(rewrittenIds, equals({'i1', 'i2', 'i3'}));
     });
+
+    group('of a food counted in servings with a weighed one (#1751)', () {
+      // One serving of 200 kcal, and the same bar with its 42 g.
+      MealDBO counted({String code = 'C', double kcal = 200}) => MealDBO(
+        code: code,
+        name: 'Bar',
+        brands: null,
+        thumbnailImageUrl: null,
+        mainImageUrl: null,
+        url: null,
+        mealQuantity: null,
+        mealUnit: 'g/ml',
+        servingQuantity: 100,
+        servingUnit: 'serving',
+        servingSize: null,
+        nutriments: _nutriments(kcal: kcal),
+        source: MealSourceDBO.custom,
+      );
+      MealDBO weighed() => _customMeal(code: 'G', name: 'Bar 42', kcal: 476);
+
+      Future<void> mergeAndExpectSameCalories(
+        MealDBO Function() loserMeal,
+        MealDBO Function() winnerMeal,
+        double amount,
+      ) async {
+        final loser = loserMeal();
+        final winner = winnerMeal();
+        await customBox.add(loser);
+        await customBox.add(winner);
+        final day = DateTime(2026, 10, 1, 12);
+        await intakeBox.add(
+          IntakeDBO(
+            id: 'i1',
+            unit: 'g',
+            amount: amount,
+            type: IntakeTypeDBO.lunch,
+            meal: loserMeal(),
+            dateTime: day,
+          ),
+        );
+
+        final result = await usecase.merge(
+          loserKey: loser.code!,
+          winnerKey: winner.code!,
+        );
+
+        expect(result.rewrittenIntakeCount, 1);
+        expect(customBox.values.single.code, winner.code);
+        final entry = intakeBox.values.single;
+        expect(entry.meal.code, winner.code);
+        expect(entry.meal.name, winner.name);
+        // Its amount means what it meant when it was logged.
+        expect(entry.amount, amount);
+        expect(entry.meal.servingUnit, loser.servingUnit);
+        expect(
+          entry.meal.nutriments.energyKcal100,
+          loser.nutriments.energyKcal100,
+        );
+        expect(trackedDayBox.isEmpty, isTrue);
+      }
+
+      test('keeps the grams of an entry logged by weight', () async {
+        await mergeAndExpectSameCalories(weighed, counted, 42);
+      });
+
+      test('keeps the servings of an entry logged by serving', () async {
+        await mergeAndExpectSameCalories(counted, weighed, 100);
+      });
+
+      test('still takes the values over between two counted foods', () async {
+        await customBox.add(counted());
+        await customBox.add(counted(code: 'W', kcal: 210));
+        await intakeBox.add(_intake(id: 'i1', meal: counted()));
+
+        await usecase.merge(loserKey: 'C', winnerKey: 'W');
+
+        expect(intakeBox.values.single.meal.nutriments.energyKcal100, 210);
+      });
+    });
   });
 }
