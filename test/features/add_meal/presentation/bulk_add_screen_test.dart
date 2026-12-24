@@ -2393,7 +2393,7 @@ void main() {
       expect(
         find.descendant(
           of: hint,
-          matching: find.textContaining(l10nEn.aiAssistDisclosureCommon),
+          matching: find.textContaining(l10nEn.aiAssistDisclosureShared),
         ),
         findsNothing,
       );

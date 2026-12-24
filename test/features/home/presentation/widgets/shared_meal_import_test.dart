@@ -17,7 +17,10 @@ import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
+import 'package:opennutritracker/features/add_meal/util/estimated_meal.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/domain/entity/shared_meal_payload.dart';
@@ -402,6 +405,42 @@ void main() {
       expect(meals.saved.map((m) => m.mealUnit), ['g', 'ml']);
     });
   }
+
+  testWidgets('An AI estimate is marked, logged, and not kept as a custom food',
+      (tester) async {
+    final estimate = estimatedMeal(
+      const ParsedMealItem(query: 'kottu roti', quantity: 2, unit: null),
+      const MealEstimate(kcal: 520, carbs: 60, fat: 20, protein: 25),
+    );
+    await start(
+        tester,
+        SharedMealPayload(
+          version: 2,
+          offRefs: const [],
+          items: [
+            item('Bread'),
+            SharedMealItem.fromIntakeEntity(IntakeEntity(
+              id: 'e',
+              unit: 'serving',
+              amount: 200,
+              type: IntakeTypeEntity.dinner,
+              meal: estimate,
+              dateTime: DateTime(2026, 1, 1),
+            )),
+          ],
+          recipes: const [],
+        ));
+    // Only the estimate carries the mark.
+    expect(find.text(l10nEn.aiEstimateLabel), findsOneWidget);
+    expect(find.text('2 ${l10nEn.servingLabel}'), findsOneWidget);
+    expect(find.text('520 kcal'), findsOneWidget);
+
+    await tester.tap(find.text(l10nEn.importAction));
+    await tester.pumpAndSettle();
+    expect(intakes.meals.map((m) => m.source),
+        [MealSourceEntity.custom, MealSourceEntity.aiEstimate]);
+    expect(meals.saved.map((m) => m.name), ['Bread']);
+  });
 
   testWidgets('Cancelling preview saves no meals, recipes or intakes',
       (tester) async {

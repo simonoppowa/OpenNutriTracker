@@ -23,6 +23,15 @@ class MealValueUnitText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (meal.isCountedEstimate) {
+      return Text(
+        '$prefix${_formatValue(value / MealEntity.countedEstimateServing)} '
+        '${S.of(context).servingLabel}',
+        style: textStyle,
+        overflow: TextOverflow.ellipsis,
+        maxLines: 1,
+      );
+    }
     final mealUnit = meal.mealUnit ?? S.of(context).gramMilliliterUnit;
     final unitToDisplay = displayUnit ?? _convertUnit(context, mealUnit);
     final convertedValue = _convertValue(value, mealUnit, unitToDisplay);

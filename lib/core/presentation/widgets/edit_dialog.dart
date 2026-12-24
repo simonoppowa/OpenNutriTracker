@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class EditDialog extends StatefulWidget {
@@ -21,13 +22,18 @@ class EditDialog extends StatefulWidget {
 class _EditDialogState extends State<EditDialog> {
   late TextEditingController amountEditingController;
 
+  /// Edited in servings, the only amount a counted AI estimate has.
+  bool get _countsServings => widget.intakeEntity.meal.isCountedEstimate;
+
   @override
   void initState() {
     super.initState();
-    double initialAmount = _convertValue(
-      widget.intakeEntity.amount,
-      widget.intakeEntity.meal.mealUnit,
-    );
+    double initialAmount = _countsServings
+        ? widget.intakeEntity.amount / MealEntity.countedEstimateServing
+        : _convertValue(
+            widget.intakeEntity.amount,
+            widget.intakeEntity.meal.mealUnit,
+          );
     amountEditingController = TextEditingController(
       text: initialAmount.toStringAsFixed(2),
     );
@@ -46,7 +52,9 @@ class _EditDialogState extends State<EditDialog> {
             inputFormatters: CustomTextInputFormatter.doubleOnly(),
             decoration: InputDecoration(
               labelText: S.of(context).quantityLabel,
-              suffixText: _convertUnit(widget.intakeEntity.meal.mealUnit ?? ''),
+              suffixText: _countsServings
+                  ? S.of(context).servingLabel
+                  : _convertUnit(widget.intakeEntity.meal.mealUnit ?? ''),
             ),
           ),
         ],
@@ -59,10 +67,12 @@ class _EditDialogState extends State<EditDialog> {
             );
             if (newAmount == null) return;
             Navigator.of(context).pop(
-              _convertBackToMetricValue(
-                newAmount,
-                widget.intakeEntity.meal.mealUnit,
-              ),
+              _countsServings
+                  ? newAmount * MealEntity.countedEstimateServing
+                  : _convertBackToMetricValue(
+                      newAmount,
+                      widget.intakeEntity.meal.mealUnit,
+                    ),
             );
           },
           child: Text(S.of(context).dialogOKLabel),

@@ -1,4 +1,6 @@
+import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_interpreter_exception.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_tool.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 
 export 'package:opennutritracker/features/add_meal/domain/meal_interpreter_exception.dart';
@@ -41,6 +43,11 @@ const mealItemsToolDescription = 'Record the food items found.';
 
 /// The schema every provider is held to. **No nutrition fields, by
 /// construction.**
+///
+/// Still true now that a model may estimate a food no database has (#1640):
+/// that is a second tool with a schema of its own, `mealEstimatesToolSchema`,
+/// sent only for the foods that missed. A meal is always read with this one,
+/// so a food that matched is never asked for a number.
 ///
 /// `portion` is not one, and the distinction is the whole design rather than
 /// a technicality. It is a **lookup key** into the food's own portions — the
@@ -133,6 +140,12 @@ const mealItemsToolSchema = {
   'required': ['items'],
   'additionalProperties': false,
 };
+
+const mealItemsTool = MealTool(
+  name: mealItemsToolName,
+  description: mealItemsToolDescription,
+  schema: mealItemsToolSchema,
+);
 
 /// Reads the `items` array a forced tool call returned.
 ///
@@ -227,4 +240,13 @@ abstract interface class MealItemsApi {
     required MealContent content,
     required String system,
   });
+
+  /// Asks for energy and macros of [foods], none of which a database had.
+  ///
+  /// Keyed by index into [foods]. A food that is absent got no usable
+  /// estimate: the model left it out, or its numbers failed a check in
+  /// `mealEstimatesFromJson`. Sends the food names and amounts and nothing
+  /// else, so a photograph is never sent a second time. Raises as
+  /// [requestItems] does.
+  Future<Map<int, MealEstimate>> requestEstimates(List<ParsedMealItem> foods);
 }

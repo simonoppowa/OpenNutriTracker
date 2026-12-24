@@ -153,6 +153,18 @@ class MealEntity extends Equatable {
   /// hydration step in MealDetailBloc.
   final bool detailed;
 
+  /// The size one serving takes in a counted estimate, in the per-100 basis
+  /// everything is stored in. A placeholder, not a weight.
+  static const countedEstimateServing = 100.0;
+
+  /// An AI estimate of so many pieces or servings, whose weight nobody
+  /// stated (#1640). Its amounts are shown as servings, because the 100 per
+  /// serving underneath would read as a weight the app does not know.
+  bool get isCountedEstimate =>
+      source == MealSourceEntity.aiEstimate &&
+      servingQuantity == countedEstimateServing &&
+      mealUnit == 'gml';
+
   bool get isLiquid => liquidUnits.contains(mealUnit);
 
   bool get isSolid => solidUnits.contains(mealUnit);
@@ -620,7 +632,12 @@ enum MealSourceEntity {
   custom,
   off,
   fdc,
-  recipe;
+  recipe,
+
+  /// Energy and macros a model estimated, accepted by the user, for a food
+  /// no database had (#1640). The only source whose numbers come from a
+  /// model, so everything that shows or passes on such a food says so.
+  aiEstimate;
 
   factory MealSourceEntity.fromMealSourceDBO(MealSourceDBO mealSourceDBO) {
     MealSourceEntity mealSourceEntity;
@@ -639,6 +656,9 @@ enum MealSourceEntity {
         break;
       case MealSourceDBO.recipe:
         mealSourceEntity = MealSourceEntity.recipe;
+        break;
+      case MealSourceDBO.aiEstimate:
+        mealSourceEntity = MealSourceEntity.aiEstimate;
         break;
     }
     return mealSourceEntity;

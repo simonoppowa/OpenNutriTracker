@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/utils/ai_model_catalogue.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_items_api.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_tool.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 
 /// Asks Claude directly, over the Messages API, for a list of food items.
@@ -60,6 +62,32 @@ class AnthropicMealItemsApi implements MealItemsApi {
   Future<MealTextParseResult> requestItems({
     required MealContent content,
     required String system,
+  }) async => validateParsedMealItems(
+    mealItemsFromJson(
+      await _callTool(tool: mealItemsTool, content: content, system: system),
+    ),
+    // Only the typed path corroborates: a photograph states no units at
+    // all, and its own counts-only filter already drops them.
+    statedIn: content is MealTextContent ? content.text : null,
+  );
+
+  @override
+  Future<Map<int, MealEstimate>> requestEstimates(
+    List<ParsedMealItem> foods,
+  ) async => mealEstimatesFromJson(
+    await _callTool(
+      tool: mealEstimatesTool,
+      content: MealTextContent(mealEstimatesPrompt(foods)),
+      system: mealEstimatesSystemPrompt,
+    ),
+    foods,
+  );
+
+  /// Makes one forced call of [tool] and returns its raw `items`.
+  Future<Object?> _callTool({
+    required MealTool tool,
+    required MealContent content,
+    required String system,
   }) async {
     final body = jsonEncode({
       'model': model,
@@ -67,9 +95,9 @@ class AnthropicMealItemsApi implements MealItemsApi {
       'system': system,
       'tools': [
         {
-          'name': mealItemsToolName,
-          'description': mealItemsToolDescription,
-          'input_schema': mealItemsToolSchema,
+          'name': tool.name,
+          'description': tool.description,
+          'input_schema': tool.schema,
         },
       ],
       // Forcing the tool is what makes the reply parseable. Without it the
@@ -79,10 +107,10 @@ class AnthropicMealItemsApi implements MealItemsApi {
       // Sonnet 5.5 accepts with `auto`.
       ...switch (toolCall) {
         AiToolCall.forced => {
-          'tool_choice': {'type': 'tool', 'name': mealItemsToolName},
+          'tool_choice': {'type': 'tool', 'name': tool.name},
         },
         AiToolCall.forcedThinkingOff => {
-          'tool_choice': {'type': 'tool', 'name': mealItemsToolName},
+          'tool_choice': {'type': 'tool', 'name': tool.name},
           'thinking': {'type': 'disabled'},
         },
         AiToolCall.auto => {
@@ -124,12 +152,7 @@ class AnthropicMealItemsApi implements MealItemsApi {
       );
     }
 
-    return validateParsedMealItems(
-      _itemsFrom(response.body),
-      // Only the typed path corroborates: a photograph states no units at
-      // all, and its own counts-only filter already drops them.
-      statedIn: content is MealTextContent ? content.text : null,
-    );
+    return _itemsFrom(response.body, tool);
   }
 
   /// What Anthropic's status codes mean here.
@@ -184,7 +207,7 @@ class AnthropicMealItemsApi implements MealItemsApi {
   /// Pulls the tool input out of the reply. Every shape that is not the one
   /// expected raises rather than guessing, so a changed API surfaces as a
   /// handled failure instead of silent nonsense.
-  List<ParsedMealItem> _itemsFrom(String responseBody) {
+  Object? _itemsFrom(String responseBody, MealTool tool) {
     final Map<String, dynamic> decoded;
     try {
       decoded = jsonDecode(responseBody) as Map<String, dynamic>;
@@ -200,13 +223,13 @@ class AnthropicMealItemsApi implements MealItemsApi {
     for (final block in content) {
       if (block is! Map) continue;
       if (block['type'] != 'tool_use') continue;
-      if (block['name'] != mealItemsToolName) continue;
+      if (block['name'] != tool.name) continue;
 
       // Checked rather than cast: a provider returning something other than
       // an object here would otherwise throw a TypeError straight past the
       // exception surface the callers rely on.
       final input = block['input'];
-      return mealItemsFromJson(input is Map ? input['items'] : null);
+      return input is Map ? input['items'] : null;
     }
 
     throw MealInterpreterException(

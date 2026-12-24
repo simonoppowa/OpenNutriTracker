@@ -84,6 +84,7 @@ import 'package:opennutritracker/features/add_meal/data/meal_items_api_factory.d
 import 'package:opennutritracker/features/add_meal/data/model_meal_photo_interpreter.dart';
 import 'package:opennutritracker/features/add_meal/data/model_meal_text_interpreter.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/probe_ai_endpoint_usecase.dart';
+import 'package:opennutritracker/features/add_meal/domain/usecase/estimate_missed_meals_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_photo_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_text_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
@@ -175,6 +176,12 @@ Future<void> initLocator() async {
       locator<AiCredentialStorage>(),
       (selection) =>
           ModelMealTextInterpreter(mealItemsApiFor(locator(), selection)),
+    ),
+  );
+  locator.registerLazySingleton<EstimateMissedMealsUseCase>(
+    () => EstimateMissedMealsUseCase(
+      locator<AiCredentialStorage>(),
+      (selection) => mealItemsApiFor(locator(), selection),
     ),
   );
   locator.registerLazySingleton<ReadMealPhotoUseCase>(
@@ -381,7 +388,12 @@ Future<void> initLocator() async {
   );
   locator.registerFactory<AddMealBloc>(() => AddMealBloc(locator()));
   locator.registerFactory<BulkAddBloc>(
-    () => BulkAddBloc(locator(), locator(), locator()),
+    () => BulkAddBloc(
+      locator(),
+      locator(),
+      locator(),
+      estimateMissedMeals: locator<EstimateMissedMealsUseCase>(),
+    ),
   );
   locator.registerFactory<ProductsBloc>(
     () => ProductsBloc(locator(), locator()),
