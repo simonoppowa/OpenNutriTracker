@@ -449,19 +449,24 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
             Semantics(
               identifier: 'meal-detail-edit',
               child: IconButton(
-                onPressed: () {
-                  Navigator.of(context).pushNamed(
-                    NavigationOptions.editMealRoute,
-                    arguments: EditMealScreenArguments(
-                      _day,
-                      meal,
-                      intakeTypeEntity,
-                      _usesImperialUnits,
-                      logTray: _logTray,
-                      editingTrayItem: _editingTrayItem,
-                    ),
-                  );
-                },
+                // The editor saves what it is given as the full record, so it
+                // must not open on a search hit that is still being filled in
+                // (#1597). A failed load ends the wait too.
+                onPressed: isHydrating
+                    ? null
+                    : () {
+                        Navigator.of(context).pushNamed(
+                          NavigationOptions.editMealRoute,
+                          arguments: EditMealScreenArguments(
+                            _day,
+                            meal,
+                            intakeTypeEntity,
+                            _usesImperialUnits,
+                            logTray: _logTray,
+                            editingTrayItem: _editingTrayItem,
+                          ),
+                        );
+                      },
                 icon: const Icon(Icons.edit_rounded),
               ),
             ),

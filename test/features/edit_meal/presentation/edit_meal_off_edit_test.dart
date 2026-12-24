@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,14 +57,28 @@ MealEntity _scanned() => MealEntity.fromOFFProduct(_product(), detailed: true);
 
 MealEntity _searchHit() => MealEntity.fromOFFProduct(_product());
 
+/// The same product with what a search hit lacks.
+MealEntity _fullRecord() => MealEntity.fromOFFProduct(
+  OFFProductDTO.fromJson(const {
+    'code': '4061458245067',
+    'product_name': 'Speiseröhre',
+    'serving_size': '30 g',
+    'serving_quantity': 30,
+    'nutriments': <String, dynamic>{'vitamin-c_100g': 0.05},
+  }),
+  detailed: true,
+);
+
 void main() {
   final getIt = GetIt.instance;
   final logged = <IntakeEntity>[];
   late _FakeProductsRepository products;
+  late _FakeRemoteSearchCache cache;
 
   setUp(() {
     logged.clear();
     products = _FakeProductsRepository();
+    cache = _FakeRemoteSearchCache();
     getIt.registerFactory<MealDetailBloc>(
       () => MealDetailBloc(
         _FakeAddIntakeUsecase(logged),
@@ -71,7 +87,7 @@ void main() {
         _FakeGetMacroGoalUsecase(),
         _FakeGetTrackedDayUsecase(),
         products,
-        _FakeRemoteSearchCache(),
+        cache,
       ),
     );
     getIt.registerFactory<EditMealBloc>(
@@ -97,7 +113,13 @@ void main() {
 
   tearDown(() => getIt.reset());
 
-  Future<void> pumpDetail(WidgetTester tester, MealEntity meal) async {
+  /// [settle] is off while the full record is still loading: its progress
+  /// indicator never stops animating.
+  Future<void> pumpDetail(
+    WidgetTester tester,
+    MealEntity meal, {
+    bool settle = true,
+  }) async {
     tester.view.physicalSize = const Size(1080, 3200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -137,7 +159,12 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+      await tester.pump();
+    }
   }
 
   MealEntity shown(WidgetTester tester) => tester
@@ -213,6 +240,52 @@ void main() {
     expect(meal.nutriments.carbohydrates100, isNull);
     expect(meal.nutriments.energyKcal100, 250);
   });
+
+  // A search hit has no serving and few nutrients. An edit made before the
+  // full record arrived was saved as if it were that record, so nothing ever
+  // fetched the rest.
+  group('a search result whose full record is still loading', () {
+    Future<Completer<MealEntity>> open(WidgetTester tester) async {
+      final loading = Completer<MealEntity>();
+      products.pending = loading;
+      cache.empty = true;
+      await pumpDetail(tester, _searchHit(), settle: false);
+      return loading;
+    }
+
+    Future<void> tapPencil(WidgetTester tester) async {
+      await tester.tap(find.byIcon(Icons.edit_rounded), warnIfMissed: false);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets(
+      'can be edited once it has arrived, and keeps what it brought',
+      (tester) async {
+        final loading = await open(tester);
+        await tapPencil(tester);
+        expect(find.byType(EditMealScreen), findsNothing);
+
+        loading.complete(_fullRecord());
+        await tester.pumpAndSettle();
+        await correctAndSave(tester);
+
+        final meal = shown(tester);
+        expectTyped(meal);
+        expect(meal.servingQuantity, 30);
+        expect(meal.nutriments.vitaminC100, 50);
+      },
+    );
+
+    testWidgets('can be edited after the loading failed', (tester) async {
+      final loading = await open(tester);
+      loading.completeError(Exception('offline'));
+      await tester.pumpAndSettle();
+
+      await correctAndSave(tester);
+      expectTyped(shown(tester));
+    });
+  });
 }
 
 class _FakeGetConfigUsecase extends Fake implements GetConfigUsecase {
@@ -273,13 +346,16 @@ class _FakeGetTrackedDayUsecase extends Fake implements GetTrackedDayUsecase {
 class _FakeProductsRepository extends Fake implements ProductsRepository {
   int fetches = 0;
 
+  /// Holds the answer back until the test completes it.
+  Completer<MealEntity>? pending;
+
   @override
   Future<MealEntity> getOFFProductByBarcode(
     String barcode, {
     String? knownName,
   }) async {
     fetches++;
-    return _scanned();
+    return pending?.future ?? _scanned();
   }
 }
 
@@ -287,9 +363,11 @@ class _FakeProductsRepository extends Fake implements ProductsRepository {
 /// cache does by the time the editor saves.
 class _FakeRemoteSearchCache extends Fake
     implements RemoteSearchCacheDataSource {
+  bool empty = false;
+
   @override
   MealDBO? getDetailedByBarcode(String barcode) =>
-      MealDBO.fromMealEntity(_scanned());
+      empty ? null : MealDBO.fromMealEntity(_scanned());
 
   @override
   Future<void> cache(MealDBO meal) async {}
