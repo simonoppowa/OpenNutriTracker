@@ -56,6 +56,7 @@ Future<void> _pump(
   WidgetTester tester, {
   required List<WeightLogEntity> entries,
   required int windowDays,
+  VoidCallback? onShowAll,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -72,6 +73,7 @@ Future<void> _pump(
           bodyWeightUnit: BodyWeightUnit.kg,
           targetWeightKg: null,
           windowDays: windowDays,
+          onShowAll: onShowAll,
         ),
       ),
     ),
@@ -267,6 +269,32 @@ void main() {
     testWidgets('no reading in the window points at the range', (tester) async {
       await _pump(tester, entries: sparse, windowDays: 7);
       expectMessage(l10nEn.weightHistoryChartRangeEmptyState);
+    });
+
+    testWidgets('offers "All" only when that would bring readings back', (
+      tester,
+    ) async {
+      final button = find.bySemanticsIdentifier('weight-chart-show-all');
+      var taps = 0;
+      void onShowAll() => taps++;
+
+      await _pump(tester, entries: sparse, windowDays: 7, onShowAll: onShowAll);
+      expect(button, findsOneWidget);
+      await tester.tap(find.text(l10nEn.allItemsLabel));
+      expect(taps, 1);
+
+      // Nothing outside the window to show.
+      await _pump(
+        tester,
+        entries: [_entry(today, 80)],
+        windowDays: 7,
+        onShowAll: onShowAll,
+      );
+      expect(button, findsNothing);
+
+      // No longer range to go to.
+      await _pump(tester, entries: sparse, windowDays: 7);
+      expect(button, findsNothing);
     });
 
     testWidgets('keeps the height of the chart it stands in for', (

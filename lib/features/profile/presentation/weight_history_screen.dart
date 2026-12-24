@@ -220,6 +220,8 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
                         bodyWeightUnit: _bodyWeightUnit,
                         targetWeightKg: _targetWeightKg,
                         windowDays: _calculateWindowDays(),
+                        onShowAll: () =>
+                            setState(() => _selectedRange = _ChartRange.all),
                       ),
                     ],
                   );

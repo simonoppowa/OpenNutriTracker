@@ -28,6 +28,11 @@ class WeightTrendChart extends StatelessWidget {
   /// trend too far (#1119).
   final int? movingAverageWindowDays;
 
+  /// Switches the screen to its "All" range. When readings exist but the
+  /// window holds too few of them to draw, the empty state offers this as a
+  /// button (#1749). Null hides it, for a screen already showing everything.
+  final VoidCallback? onShowAll;
+
   /// The clock "today" is read from. The window's DST behaviour depends on
   /// which dates it spans, so a test that reads the real clock only proves
   /// something for a few weeks a year; tests pin this and restore it.
@@ -50,6 +55,7 @@ class WeightTrendChart extends StatelessWidget {
     this.windowDays = 30,
     this.chartHeight = 220,
     this.movingAverageWindowDays = 7,
+    this.onShowAll,
   });
 
   /// Converts a stored kg value to the chart's y-axis unit.
@@ -112,14 +118,27 @@ class WeightTrendChart extends StatelessWidget {
           constraints: BoxConstraints(minHeight: chartHeight),
           child: Center(
             heightFactor: 1,
-            child: Text(
-              hasTrendOutsideWindow
-                  ? S.of(context).weightHistoryChartRangeEmptyState
-                  : S.of(context).weightHistoryChartEmptyState,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  hasTrendOutsideWindow
+                      ? S.of(context).weightHistoryChartRangeEmptyState
+                      : S.of(context).weightHistoryChartEmptyState,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                if (hasTrendOutsideWindow && onShowAll != null)
+                  Semantics(
+                    identifier: 'weight-chart-show-all',
+                    child: TextButton(
+                      onPressed: onShowAll,
+                      child: Text(S.of(context).allItemsLabel),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),

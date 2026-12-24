@@ -93,6 +93,12 @@ class _TrendsView extends StatelessWidget {
               targetWeightKg: state.targetWeightKg,
               rangeDays: state.windowDays,
               palette: palette,
+              // 0 is the "All" chip, already the longest range.
+              onShowAll: state.rangeDays == 0
+                  ? null
+                  : () => context.read<TrendsBloc>().add(
+                      const LoadTrendsEvent(rangeDays: 0),
+                    ),
             ),
           ],
         );
@@ -539,12 +545,14 @@ class _WeightCard extends StatelessWidget {
   final double? targetWeightKg;
   final int rangeDays;
   final AppPalette palette;
+  final VoidCallback? onShowAll;
   const _WeightCard({
     required this.entries,
     required this.bodyWeightUnit,
     required this.targetWeightKg,
     required this.rangeDays,
     required this.palette,
+    required this.onShowAll,
   });
 
   @override
@@ -592,6 +600,7 @@ class _WeightCard extends StatelessWidget {
             bodyWeightUnit: bodyWeightUnit,
             targetWeightKg: targetWeightKg,
             windowDays: rangeDays,
+            onShowAll: onShowAll,
           ),
         ],
       ),
