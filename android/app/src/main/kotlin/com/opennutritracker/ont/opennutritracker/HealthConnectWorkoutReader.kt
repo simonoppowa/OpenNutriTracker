@@ -2,12 +2,17 @@ package com.opennutritracker.ont.opennutritracker
 
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
+import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
+import androidx.health.connect.client.units.Energy
 import android.content.Context
 import java.time.Instant
+import kotlin.reflect.KClass
 
 /**
  * Reads finished exercise sessions straight from Health Connect.
@@ -110,8 +115,58 @@ object HealthConnectWorkoutReader {
         context: Context,
         fromMillis: Long,
         toMillis: Long,
+    ): List<Map<String, Any?>> =
+        readCalories(
+            HealthConnectClient.getOrCreate(context),
+            TotalCaloriesBurnedRecord::class,
+            fromMillis,
+            toMillis,
+        ) { calorieMap(it.startTime, it.endTime, it.energy, it.metadata) }
+
+    /**
+     * Whether `READ_ACTIVE_CALORIES_BURNED` is held. Not part of
+     * [hasWorkoutReadPermissions]: it is optional, and users who granted
+     * before the app asked for it do not hold it.
+     */
+    suspend fun hasActiveCaloriesPermission(context: Context): Boolean =
+        holdsActiveCaloriesGrant(HealthConnectClient.getOrCreate(context))
+
+    /**
+     * ACTIVE_CALORIES_BURNED records for `[from, to)`, shaped like those of
+     * [readTotalCaloriesBurned].
+     *
+     * Without the grant there is nothing to read and the answer is an empty
+     * list, which leaves the import on total calories. Every other failure is
+     * thrown: an empty list there would file a workout with a worse figure
+     * than the store holds (#1459).
+     */
+    suspend fun readActiveCaloriesBurned(
+        context: Context,
+        fromMillis: Long,
+        toMillis: Long,
     ): List<Map<String, Any?>> {
         val client = HealthConnectClient.getOrCreate(context)
+        if (!holdsActiveCaloriesGrant(client)) return emptyList()
+        return readCalories(
+            client,
+            ActiveCaloriesBurnedRecord::class,
+            fromMillis,
+            toMillis,
+        ) { calorieMap(it.startTime, it.endTime, it.energy, it.metadata) }
+    }
+
+    private suspend fun holdsActiveCaloriesGrant(client: HealthConnectClient): Boolean =
+        client.permissionController.getGrantedPermissions().contains(
+            HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
+        )
+
+    private suspend fun <T : Record> readCalories(
+        client: HealthConnectClient,
+        recordType: KClass<T>,
+        fromMillis: Long,
+        toMillis: Long,
+        toMap: (T) -> Map<String, Any?>,
+    ): List<Map<String, Any?>> {
         val timeRange = TimeRangeFilter.between(
             Instant.ofEpochMilli(fromMillis),
             Instant.ofEpochMilli(toMillis),
@@ -122,26 +177,29 @@ object HealthConnectWorkoutReader {
         do {
             val response = client.readRecords(
                 ReadRecordsRequest(
-                    recordType = TotalCaloriesBurnedRecord::class,
+                    recordType = recordType,
                     timeRangeFilter = timeRange,
                     pageToken = pageToken,
                 ),
             )
-            for (record in response.records) {
-                calories.add(
-                    mapOf(
-                        "startMillis" to record.startTime.toEpochMilli(),
-                        "endMillis" to record.endTime.toEpochMilli(),
-                        "kcal" to record.energy.inKilocalories,
-                        "sourceName" to record.metadata.dataOrigin.packageName,
-                    ),
-                )
-            }
+            response.records.mapTo(calories, toMap)
             pageToken = response.pageToken
         } while (pageToken != null)
 
         return calories
     }
+
+    private fun calorieMap(
+        startTime: Instant,
+        endTime: Instant,
+        energy: Energy,
+        metadata: Metadata,
+    ): Map<String, Any?> = mapOf(
+        "startMillis" to startTime.toEpochMilli(),
+        "endMillis" to endTime.toEpochMilli(),
+        "kcal" to energy.inKilocalories,
+        "sourceName" to metadata.dataOrigin.packageName,
+    )
 
     /**
      * Health Connect's exercise type as the name the import's compendium
