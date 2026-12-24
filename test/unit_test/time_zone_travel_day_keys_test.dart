@@ -308,7 +308,11 @@ void main() {
       // 02:30 on 29 Mar 2026 does not exist in Berlin.
       final at = _loggedAt(_berlinSummer + 60, 2026, 3, 29, 2, 30);
       expect(_key(at, _berlinSummer + 60), '2026-03-29');
-      expect(LoggedTime.localWallClock(at, _berlinSummer + 60).day, 29);
+      final clock = LoggedTime.localWallClock(at, _berlinSummer + 60);
+      expect([clock.day, clock.hour, clock.minute], [29, 2, 30]);
+      expect(_key(clock, LoggedTime.offsetOf(clock)), '2026-03-29');
+      // The skipped hour holds a 03:00 boundary's last half hour.
+      expect(DayBoundaryCalc.dayKeyOf(clock, 3 * 60), '2026-03-28');
     });
   });
 
@@ -640,6 +644,45 @@ void main() {
       );
       expect(await ensureTrackedDayTotalsFinite(db, ConfigDataSource(db)), 1);
       expect(trackedDayBox.get('2026-04-08')!.caloriesTracked, 200);
+    });
+
+    test('deleting or merging the custom meal of an entry logged on a clock '
+        'this zone skipped changes its own day', () async {
+      // Berlin has no 02:30 on 29 March 2026. Beside a 03:00 boundary that
+      // entry is listed on the 28th, and read as 03:30 it was taken off the
+      // 29th. The steps are the ones merging, then deleting, a custom meal
+      // goes through.
+      final config = ConfigDataSource(db);
+      await config.setConfigDayStartOffset(3, 0);
+      final at = _loggedAt(_brazil, 2026, 3, 29, 2, 30);
+      await intakeBox.add(_intake('gap', 100, at));
+      for (final key in ['2026-03-28', '2026-03-29']) {
+        await trackedDayBox.put(
+          key,
+          TrackedDayDBO(
+            day: DateTime.parse(key),
+            calorieGoal: 2000,
+            caloriesTracked: 200,
+          ),
+        );
+      }
+      expect((await listed(DateTime(2026, 3, 28), hours: 3)).single.id, 'gap');
+
+      final repository = IntakeRepository(intakes);
+      final (_, merged) = (await repository.remapCustomMealOnIntakes(
+        fromMealKey: 'Toast',
+        toMeal: MealDBO.fromMealEntity(_toast),
+      )).single;
+      await rows.addDayCaloriesTracked(merged.dateTime, 50);
+      expect(trackedDayBox.get('2026-03-28')?.caloriesTracked, 250);
+      expect(trackedDayBox.get('2026-03-29')?.caloriesTracked, 200);
+
+      final entry = (await repository.getCustomMealIntakes()).single;
+      await repository.deleteIntake(entry);
+      await rows.decreaseDayCaloriesTracked(entry.dateTime, entry.totalKcal);
+
+      expect(trackedDayBox.get('2026-03-28')?.caloriesTracked, 50);
+      expect(trackedDayBox.get('2026-03-29')?.caloriesTracked, 200);
     });
 
     test('a blank-id entry gets the same id from a backup with an offset and '

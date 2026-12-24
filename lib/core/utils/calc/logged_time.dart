@@ -99,11 +99,15 @@ abstract final class LoggedTime {
   ///
   /// Saved again, it records the current zone's offset, which reads back
   /// to the same wall clock.
+  ///
+  /// A clock the current zone skips has no local `DateTime`: 02:30 on the
+  /// night Berlin springs forward turns into 03:30, which beside a 03:00
+  /// boundary is another day. That one is returned as [wallClock] has it.
   static DateTime localWallClock(DateTime stored, int? loggedOffsetMinutes) {
     if (stored.isUtc || loggedOffsetMinutes == null) return stored;
     if (stored.timeZoneOffset.inMinutes == loggedOffsetMinutes) return stored;
     final clock = wallClock(stored, loggedOffsetMinutes);
-    return DateTime(
+    final local = DateTime(
       clock.year,
       clock.month,
       clock.day,
@@ -113,5 +117,7 @@ abstract final class LoggedTime {
       clock.millisecond,
       clock.microsecond,
     );
+    final skipped = local.hour != clock.hour || local.minute != clock.minute;
+    return skipped ? clock : local;
   }
 }
