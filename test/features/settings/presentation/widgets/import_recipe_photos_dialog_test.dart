@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,14 +68,34 @@ class _RecipesJson extends Fake implements ImportRecipesJsonUsecase {
   final ImportRecipesJsonResult result;
   final answers = <bool?>[];
 
+  /// The downloads, while a test holds them up.
+  Completer<void>? downloads;
+
   @override
   Future<ImportRecipesJsonResult?> importFromPickedFile({
     AskAboutRecipePhotos? askAboutPhotos,
   }) async {
     final answer = await askAboutPhotos!(hosts);
     answers.add(answer);
+    await downloads?.future;
     return answer == null ? null : result;
   }
+}
+
+/// Opens the import dialog as Settings does, so that it can be closed.
+class _Opener extends StatelessWidget {
+  const _Opener();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: TextButton(
+      onPressed: () => showDialog<void>(
+        context: context,
+        builder: (_) => const ImportCustomFoodDataDialog(),
+      ),
+      child: const Text('open'),
+    ),
+  );
 }
 
 void main() {
@@ -121,9 +143,11 @@ void main() {
           GlobalCupertinoLocalizations.delegate,
         ],
         supportedLocales: [Locale('en')],
-        home: Scaffold(body: ImportCustomFoodDataDialog()),
+        home: _Opener(),
       ),
     );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('JSON'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.importRecipesJsonAction));
@@ -201,6 +225,88 @@ void main() {
       find.textContaining('Recipe '),
       findsNWidgets(RecipePhotoProblem.values.length),
     );
+  });
+
+  group('while photos are downloading', () {
+    final dialog = find.byType(ImportCustomFoodDataDialog);
+
+    Future<void> startDownload(
+      WidgetTester tester, {
+      List<MissingRecipePhoto> missingPhotos = const [],
+    }) async {
+      await openQuestion(tester, missingPhotos: missingPhotos);
+      usecase.downloads = Completer();
+      await tester.tap(find.text(l10n.importRecipePhotosDownloadAction));
+      // The progress bar never settles.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    Future<void> tryToClose(WidgetTester tester) async {
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('the dialog stays open to report what failed', (tester) async {
+      await startDownload(
+        tester,
+        missingPhotos: [
+          (recipeName: 'Soup', problem: RecipePhotoProblem.timedOut),
+        ],
+      );
+      await tryToClose(tester);
+      expect(dialog, findsOneWidget);
+
+      usecase.downloads!.complete();
+      await settle(tester);
+      expect(
+        find.text('Soup: ${l10n.importRecipePhotoTimedOutReason}'),
+        findsOneWidget,
+      );
+
+      await tester.tapAt(const Offset(2, 2));
+      await settle(tester);
+      expect(dialog, findsNothing);
+    });
+
+    testWidgets('nothing else can replace the report', (tester) async {
+      await startDownload(tester);
+      for (final label in [
+        l10n.downloadSampleJsonAction,
+        l10n.importMealsJsonAction,
+        l10n.downloadSampleRecipesJsonAction,
+        l10n.importRecipesJsonAction,
+      ]) {
+        final button = find.widgetWithText(TextButton, label);
+        expect(tester.widget<TextButton>(button).enabled, isFalse);
+      }
+      await tester.tap(find.text('CSV'), warnIfMissed: false);
+      await tester.pump();
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(find.text(l10n.importRecipesJsonAction), findsOneWidget);
+
+      usecase.downloads!.complete();
+      await settle(tester);
+      expect(find.text(l10n.csvImportSuccessLabel(2)), findsOneWidget);
+      final again = find.widgetWithText(
+        TextButton,
+        l10n.importRecipesJsonAction,
+      );
+      expect(tester.widget<TextButton>(again).enabled, isTrue);
+    });
+
+    testWidgets('an import that fails can be closed', (tester) async {
+      await startDownload(tester);
+      usecase.downloads!.completeError(StateError('box is full'));
+      await settle(tester);
+      expect(find.textContaining('box is full'), findsOneWidget);
+
+      await tester.tapAt(const Offset(2, 2));
+      await settle(tester);
+      expect(dialog, findsNothing);
+    });
   });
 
   testWidgets('a long result scrolls on a phone', (tester) async {

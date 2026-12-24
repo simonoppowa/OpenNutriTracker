@@ -44,8 +44,28 @@ class _ImportCustomFoodDataDialogState
 
   _ImportFormat _selectedFormat = _ImportFormat.csv;
 
+  /// From the user's yes to the photos until the import has finished. It can
+  /// take two minutes, and this dialog is the only place that says which
+  /// recipes got no photo, so until then it cannot be closed and nothing else
+  /// in it can be started.
+  bool _downloadingPhotos = false;
+
   @override
   Widget build(BuildContext context) {
+    return BlocListener<ExportImportBloc, ExportImportState>(
+      bloc: _exportImportBloc,
+      listenWhen: (_, state) => state is! ExportImportLoadingState,
+      listener: (_, _) {
+        if (_downloadingPhotos) setState(() => _downloadingPhotos = false);
+      },
+      child: PopScope(
+        canPop: !_downloadingPhotos,
+        child: _buildDialog(context),
+      ),
+    );
+  }
+
+  Widget _buildDialog(BuildContext context) {
     return AlertDialog(
       title: Text(
         S.of(context).importCustomFoodDataLabel,
@@ -72,7 +92,7 @@ class _ImportCustomFoodDataDialogState
                   ),
                 ],
                 selected: {_selectedFormat},
-                onSelectionChanged: (next) {
+                onSelectionChanged: _downloadingPhotos ? null : (next) {
                   setState(() {
                     _selectedFormat = next.first;
                   });
@@ -230,22 +250,29 @@ class _ImportCustomFoodDataDialogState
   List<Widget> _buildJsonActions(BuildContext context) {
     return <Widget>[
       TextButton(
-        onPressed: () => _exportImportBloc.add(DownloadSampleJsonEvent()),
+        onPressed: _downloadingPhotos
+            ? null
+            : () => _exportImportBloc.add(DownloadSampleJsonEvent()),
         child: Text(S.of(context).downloadSampleJsonAction),
       ),
       TextButton(
-        onPressed: () => _exportImportBloc.add(ImportMealsJsonEvent()),
+        onPressed: _downloadingPhotos
+            ? null
+            : () => _exportImportBloc.add(ImportMealsJsonEvent()),
         child: Text(S.of(context).importMealsJsonAction),
       ),
       TextButton(
-        onPressed: () =>
-            _exportImportBloc.add(DownloadSampleRecipesJsonEvent()),
+        onPressed: _downloadingPhotos
+            ? null
+            : () => _exportImportBloc.add(DownloadSampleRecipesJsonEvent()),
         child: Text(S.of(context).downloadSampleRecipesJsonAction),
       ),
       TextButton(
-        onPressed: () => _exportImportBloc.add(
-          ImportRecipesJsonEvent(askAboutPhotos: _askAboutPhotos),
-        ),
+        onPressed: _downloadingPhotos
+            ? null
+            : () => _exportImportBloc.add(
+                ImportRecipesJsonEvent(askAboutPhotos: _askAboutPhotos),
+              ),
         child: Text(S.of(context).importRecipesJsonAction),
       ),
     ];
@@ -415,10 +442,12 @@ class _ImportCustomFoodDataDialogState
   Future<bool?> _askAboutPhotos(List<String> hosts) async {
     // Closing this dialog while the file was being read cancels the import.
     if (!mounted) return null;
-    return showDialog<bool>(
+    final answer = await showDialog<bool>(
       context: context,
       builder: (_) => RecipePhotosDialog(hosts: hosts),
     );
+    if (answer == true && mounted) setState(() => _downloadingPhotos = true);
+    return answer;
   }
 
   void refreshScreens() {
