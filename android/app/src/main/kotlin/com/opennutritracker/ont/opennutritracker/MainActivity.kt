@@ -200,23 +200,29 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     /**
-     * Closes the keyboard as the app is left (#1325, #1673).
+     * Closes the keyboard as the app is left (#1325, #1673), and also when
+     * something like a permission prompt only covers it.
      *
-     * It does not survive the return anyway. This Flutter's `FlutterView`
-     * does not report itself as a text editor, so Android closes the keyboard
-     * when the window gets focus back, while the window itself still asks for
-     * it. It opens and closes again within a second, which moves the form
-     * under the user's finger, and Flutter can miss the second change: it
-     * then keeps the space for a keyboard that is no longer there. Closed on
-     * the way out, there is nothing to open, and the form is already in place
-     * on return.
+     * On Android 11 and later it does not survive the return anyway. This
+     * Flutter's `FlutterView` does not report itself as a text editor, so
+     * Android closes the keyboard when the window gets focus back, while the
+     * window itself still asks for it. It opens and closes again within a
+     * second, which moves the form under the user's finger, and Flutter can
+     * miss the second change: it then keeps the space for a keyboard that is
+     * no longer there. Closed on the way out, there is nothing to open, and
+     * the form is already in place on return.
+     *
+     * Older versions are left alone: the part of Flutter that misses the
+     * change only runs from Android 11 on.
      *
      * Remove this once the pinned Flutter contains flutter/flutter#193074,
      * which lets Android keep the keyboard open across the switch.
      */
     override fun onPause() {
-        WindowCompat.getInsetsController(window, window.decorView)
-            .hide(WindowInsetsCompat.Type.ime())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowCompat.getInsetsController(window, window.decorView)
+                .hide(WindowInsetsCompat.Type.ime())
+        }
         super.onPause()
     }
 
