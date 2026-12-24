@@ -138,10 +138,13 @@ class HealthConnectWorkoutReader {
 
   /// One channel entry as an [ExternalWorkout], or null when it is missing
   /// something the import cannot do without. A single unreadable record is
-  /// worth a log line, not a failed import of every other workout.
+  /// worth a log line, not a failed import of every other workout. Like
+  /// [_toCalorieRecord], that line names fields and never a value.
   ExternalWorkout? _toWorkout(dynamic session) {
     if (session is! Map) {
-      _log.warning('Skipping health session: expected a map, got $session');
+      _log.warning(
+        'Skipping health session: expected a map, got ${session.runtimeType}',
+      );
       return null;
     }
     final id = session['uuid'];
@@ -152,7 +155,15 @@ class HealthConnectWorkoutReader {
         start is! int ||
         end is! int ||
         activityTypeName is! String) {
-      _log.warning('Skipping malformed health session: $session');
+      final unusable = [
+        if (id is! String) 'uuid',
+        if (start is! int) 'startMillis',
+        if (end is! int) 'endMillis',
+        if (activityTypeName is! String) 'activityTypeName',
+      ];
+      _log.warning(
+        'Skipping health session without a usable ${unusable.join(', ')}',
+      );
       return null;
     }
     final sourceName = session['sourceName'];

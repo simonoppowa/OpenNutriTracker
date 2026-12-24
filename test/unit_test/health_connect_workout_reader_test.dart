@@ -194,6 +194,33 @@ void main() {
       ]);
     });
 
+    test(
+      'a session it cannot read is logged by its missing fields too',
+      () async {
+        final messages = <String>[];
+        final subscription = Logger.root.onRecord.listen(
+          (record) => messages.add(record.message),
+        );
+        addTearDown(subscription.cancel);
+        response = [
+          {
+            'uuid': 'record-1',
+            'startMillis': 1790000000123,
+            'endMillis': null,
+            'activityTypeName': 7,
+            'sourceName': 'com.hevy.app',
+          },
+          'RUNNING at 1790000000123',
+        ];
+
+        expect(await reader.readExerciseSessions(from: from, to: to), isEmpty);
+        expect(messages, [
+          'Skipping health session without a usable endMillis, activityTypeName',
+          'Skipping health session: expected a map, got String',
+        ]);
+      },
+    );
+
     test('nothing back means no records', () async {
       response = null;
 
