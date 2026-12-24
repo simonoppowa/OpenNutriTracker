@@ -79,6 +79,22 @@ final _milk = _food(
   unit: 'ml',
 );
 
+/// Makes Hive itself fail while it writes this entry.
+class _Unwritable extends IntakeDBO {
+  _Unwritable(IntakeDBO dbo)
+    : super(
+        id: dbo.id,
+        unit: dbo.unit,
+        amount: dbo.amount,
+        type: dbo.type,
+        meal: dbo.meal,
+        dateTime: dbo.dateTime,
+      );
+
+  @override
+  double get amount => throw const FileSystemException('disk full');
+}
+
 /// Fails the write or the delete of the entry the test names.
 class _FailingIntakeRepository extends IntakeRepository {
   _FailingIntakeRepository(super.source);
@@ -562,6 +578,24 @@ void main() {
         throwsA(isA<FileSystemException>()),
       );
       await expectUntouched(logged);
+    });
+
+    test('can be split again after storage failed to change it', () async {
+      final logged = await log(
+        await saveRecipe([_ingredient(_oats, 100), _ingredient(_milk, 300)]),
+        200,
+      );
+      // Hive undoes a failed write or delete, but the entry it puts back no
+      // longer knows its box.
+      final key = intakeBox.keys.single;
+      await expectLater(
+        intakeBox.put(key, _Unwritable(intakeBox.get(key)!)),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(intakeBox.get(key)!.isInBox, isFalse);
+
+      expect(await usecase.split(usecase.preview(logged)!), isTrue);
+      expect(stored().map((e) => e.meal.name), ['Oats', 'Milk']);
     });
 
     test('puts everything back when the day total cannot be saved', () async {

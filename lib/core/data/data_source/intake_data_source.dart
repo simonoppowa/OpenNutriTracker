@@ -67,11 +67,12 @@ class IntakeDataSource {
 
   Future<void> deleteIntakeFromId(String intakeId) async {
     log.fine('Deleting intake item from db');
-    final toDelete =
-        _intakeBox.values.where((dbo) => dbo.id == intakeId).toList();
-    for (final element in toDelete) {
-      await element.delete();
-    }
+    // By key, not through the entry: one that Hive put back after a failed
+    // write no longer knows its box, and its own delete throws.
+    await _intakeBox.deleteAll([
+      for (final MapEntry(:key, :value) in _intakeBox.toMap().entries)
+        if (value.id == intakeId) key,
+    ]);
   }
 
   /// Applies [fields] to every stored copy of [intakeId], so an install
