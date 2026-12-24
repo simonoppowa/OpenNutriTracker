@@ -16,6 +16,30 @@ class _NoUserRepository extends Fake implements UserRepository {}
 
 class _NoActivityRepository extends Fake implements UserActivityRepository {}
 
+/// Writes the record of an install that has no field 61 yet: fewer fields in
+/// the file, not a null in the new one.
+class _AdapterBeforeShowBmiCard extends TypeAdapter<ConfigDBO> {
+  @override
+  final int typeId = ConfigDBOAdapter().typeId;
+
+  @override
+  ConfigDBO read(BinaryReader reader) => throw UnimplementedError();
+
+  @override
+  void write(BinaryWriter writer, ConfigDBO obj) => writer
+    ..writeByte(5)
+    ..writeByte(0)
+    ..write(obj.hasAcceptedDisclaimer)
+    ..writeByte(1)
+    ..write(obj.hasAcceptedPolicy)
+    ..writeByte(2)
+    ..write(obj.hasAcceptedSendAnonymousData)
+    ..writeByte(3)
+    ..write(obj.selectedAppTheme)
+    ..writeByte(15)
+    ..write(obj.showMicronutrients);
+}
+
 /// The "Show BMI" switch (#1753) as it is stored: field 61 of [ConfigDBO].
 void main() {
   late Box<ConfigDBO> appBox;
@@ -47,10 +71,16 @@ void main() {
       ).showBmiCard;
 
   test('a config stored before the field existed shows the card', () async {
-    final old = ConfigDBO.empty().toJson()..remove('showBmiCard');
-    await appBox.put('ConfigKey', ConfigDBO.fromJson(old));
+    addTearDown(() => Hive.registerAdapter(ConfigDBOAdapter(), override: true));
+    Hive.registerAdapter(_AdapterBeforeShowBmiCard(), override: true);
+    await appBox.put('ConfigKey', ConfigDBO.empty()..showMicronutrients = true);
+    await appBox.close();
+    Hive.registerAdapter(ConfigDBOAdapter(), override: true);
+    appBox = await Hive.openBox<ConfigDBO>(appBox.name);
 
-    expect(appBox.get('ConfigKey')!.showBmiCard, isNull);
+    final stored = appBox.get('ConfigKey')!;
+    expect(stored.showMicronutrients, isTrue, reason: 'read from the old file');
+    expect(stored.showBmiCard, isNull);
     expect(await shownFor(firstProfileBox), isTrue);
   });
 

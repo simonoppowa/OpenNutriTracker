@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
-import 'package:opennutritracker/core/domain/entity/user_bmi_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_pal_entity.dart';
@@ -69,16 +68,7 @@ class _ProfilePageState extends State<ProfilePage> {
         } else if (state is ProfileLoadingState) {
           return _getLoadingContent();
         } else if (state is ProfileLoadedState) {
-          return _getLoadedContent(
-            context,
-            state.userBMI,
-            state.userEntity,
-            state.bodyWeightUnit,
-            state.usesImperialHeightUnits,
-            state.effectiveWaterGoalMl,
-            state.usesImperialFoodUnits,
-            state.showBmiCard,
-          );
+          return _getLoadedContent(context, state);
         } else {
           return _getLoadingContent();
         }
@@ -90,16 +80,13 @@ class _ProfilePageState extends State<ProfilePage> {
     return const Center(child: CircularProgressIndicator());
   }
 
-  Widget _getLoadedContent(
-    BuildContext context,
-    UserBMIEntity userBMIEntity,
-    UserEntity user,
-    BodyWeightUnit bodyWeightUnit,
-    bool usesImperialHeightUnits,
-    int effectiveWaterGoalMl,
-    bool usesImperialFoodUnits,
-    bool showBmiCard,
-  ) {
+  Widget _getLoadedContent(BuildContext context, ProfileLoadedState state) {
+    final userBMIEntity = state.userBMI;
+    final user = state.userEntity;
+    final bodyWeightUnit = state.bodyWeightUnit;
+    final usesImperialHeightUnits = state.usesImperialHeightUnits;
+    final effectiveWaterGoalMl = state.effectiveWaterGoalMl;
+    final usesImperialFoodUnits = state.usesImperialFoodUnits;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return ListView(
@@ -114,7 +101,7 @@ class _ProfilePageState extends State<ProfilePage> {
         const SizedBox(height: Dimens.spacing24),
         // One slot whether shown or not (#1753). The rows below keep their
         // index, so the inline Settings stays open while its switch is used.
-        if (showBmiCard)
+        if (state.showBmiCard)
           Padding(
             padding: const EdgeInsets.only(bottom: Dimens.spacing32),
             child: BMIOverview(

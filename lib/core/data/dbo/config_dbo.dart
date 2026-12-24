@@ -222,6 +222,7 @@ class ConfigDBO extends HiveObject {
   bool? hasLeftTip;
   // #1753: whether the You tab shows the BMI card. Device-wide like the other
   // display switches. Null means the user never touched it, which shows it.
+  // The gap after 42 is deliberate: open pull requests use the numbers between.
   @HiveField(61)
   bool? showBmiCard;
 

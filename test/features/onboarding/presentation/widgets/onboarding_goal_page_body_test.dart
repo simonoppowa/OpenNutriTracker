@@ -135,6 +135,14 @@ void main() {
     expect(find.text(l10nEn.onboardingGoalSuggestionTarget), findsNothing);
   });
 
+  testWidgets('a height of zero gives no suggestion either', (tester) async {
+    await pumpPage(tester, heightCm: 0, weightKg: 70);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(l10nEn.onboardingGoalSuggestedBadge), findsNothing);
+    expect(find.textContaining('18.5–24.9'), findsNothing);
+  });
+
   testWidgets('changing the weight behind the page moves the suggestion', (
     tester,
   ) async {

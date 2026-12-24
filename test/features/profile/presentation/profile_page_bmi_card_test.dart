@@ -109,22 +109,6 @@ class _FakeTrendsBloc extends Fake implements TrendsBloc {}
 
 class _FakeProber extends Fake implements AiEndpointProber {}
 
-class _EmptyStorage implements FlutterSecureStorage {
-  @override
-  Future<String?> read({
-    required String key,
-    AppleOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    AppleOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async => null;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 class _FakeGetProfilesUsecase implements GetProfilesUsecase {
   static final _profile = ProfileEntity(
     id: 'p1',
@@ -165,7 +149,8 @@ Future<void> _pump(WidgetTester tester, _Config config) async {
   locator.registerSingleton<DiaryBloc>(_FakeDiaryBloc());
   locator.registerSingleton<CalendarDayBloc>(_FakeCalendarDayBloc());
   locator.registerSingleton<TrendsBloc>(_FakeTrendsBloc());
-  final credentials = AiCredentialStorage(_EmptyStorage());
+  FlutterSecureStorage.setMockInitialValues({});
+  final credentials = AiCredentialStorage(const FlutterSecureStorage());
   locator.registerSingleton<AiCredentialStorage>(credentials);
   locator.registerSingleton<AiEndpointProbeRunner>(
     AiEndpointProbeRunner(credentials, _FakeProber()),

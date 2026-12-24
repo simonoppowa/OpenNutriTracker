@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/user_bmi_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
+import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/utils/calc/bmi_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/bmi_info_screen.dart';
@@ -132,6 +133,20 @@ void main() {
       handle.dispose();
     });
   }
+
+  testWidgets('the info icon leads to the category, the book to the sources', (
+    tester,
+  ) async {
+    await _pump(tester, _user(88));
+    await tester.tap(find.byIcon(Icons.info_outline_rounded));
+    await tester.pumpAndSettle();
+    expect(find.byType(BmiInfoScreen), findsOneWidget);
+
+    await _pump(tester, _user(88));
+    await tester.tap(find.byIcon(Icons.menu_book_rounded));
+    await tester.pumpAndSettle();
+    expect(find.byType(SourcesScreen), findsOneWidget);
+  });
 
   testWidgets('fits a small phone at 3x text', (tester) async {
     tester.view.physicalSize = const Size(320, 568);

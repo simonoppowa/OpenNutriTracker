@@ -63,31 +63,21 @@ class BMIOverview extends StatelessWidget {
           children: [
             // The only way to the WHO category since #1753, so it carries a
             // label: the ring's colour says nothing to a screen reader.
-            Semantics(
+            _CardLink(
               identifier: 'profile-bmi-details',
-              child: IconButton(
-                tooltip: S.of(context).bmiDetailsLabel,
-                icon: const Icon(Icons.help_outline_rounded, size: 22),
-                color: palette.textMuted,
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const BmiInfoScreen(),
-                  ),
-                ),
-              ),
+              tooltip: S.of(context).bmiDetailsLabel,
+              icon: Icons.info_outline_rounded,
+              color: palette.textMuted,
+              destination: const BmiInfoScreen(),
             ),
-            Semantics(
+            // The book, as for the sources elsewhere on this tab. A second
+            // round icon was hard to tell from the first.
+            _CardLink(
               identifier: 'profile-bmi-sources',
-              child: IconButton(
-                tooltip: S.of(context).sourcesIconTooltip,
-                icon: const Icon(Icons.info_outline_rounded, size: 22),
-                color: palette.textMuted,
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const SourcesScreen(),
-                  ),
-                ),
-              ),
+              tooltip: S.of(context).sourcesIconTooltip,
+              icon: Icons.menu_book_rounded,
+              color: palette.textMuted,
+              destination: const SourcesScreen(),
             ),
           ],
         ),
@@ -112,5 +102,36 @@ class BMIOverview extends StatelessWidget {
       case UserNutritionalStatus.obesityClassIII:
         return scheme.error;
     }
+  }
+}
+
+class _CardLink extends StatelessWidget {
+  final String identifier;
+  final String tooltip;
+  final IconData icon;
+  final Color color;
+  final Widget destination;
+
+  const _CardLink({
+    required this.identifier,
+    required this.tooltip,
+    required this.icon,
+    required this.color,
+    required this.destination,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      identifier: identifier,
+      child: IconButton(
+        tooltip: tooltip,
+        icon: Icon(icon, size: 22),
+        color: color,
+        onPressed: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => destination)),
+      ),
+    );
   }
 }
