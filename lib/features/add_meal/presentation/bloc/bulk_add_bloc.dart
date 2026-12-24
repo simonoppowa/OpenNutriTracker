@@ -624,6 +624,8 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
         ? UnitDropdownItem.oz.toString()
         : UnitDropdownItem.gml.toString();
     if (meal == null) return fallback;
+    // A weight that lost its unit counts neither portions nor servings.
+    if (parsed.unitUnconfirmed) return fallback;
 
     // The user named a portion, so their word decides which — "3 slices of
     // bread" is slices, not the cup that happens to sort first. Above the

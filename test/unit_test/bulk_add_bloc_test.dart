@@ -934,6 +934,9 @@ void main() {
 
           final row = state.rows.single;
           expect(row.amountText, '${quantity.toInt()}');
+          // Not `serving`: the number is no count, and whoever wants one
+          // could only pick what is already selected.
+          expect(row.unit, 'g/ml');
           expect(row.amountNeedsCheck, isTrue);
           expect(row.willBeLogged, isFalse);
           expect(state.loggableCount, 0);
@@ -1031,6 +1034,7 @@ void main() {
 
       final row = (await parse(bloc, 'two kg bag of rice')).rows.single;
 
+      expect(row.unit, 'g/ml');
       expect(row.amountNeedsCheck, isTrue);
       expect(row.willBeLogged, isFalse);
     });
