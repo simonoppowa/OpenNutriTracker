@@ -26,6 +26,7 @@ next to its CSV counterpart will not find one.
 | `user_activity.json`             | Canonical format the app re-imports from.                |
 | `user_tracked_day.json`          | Canonical format the app re-imports from.                |
 | `user_recipes.json`              | Recipes only. Nested-ingredient shape, no CSV counterpart. |
+| `user_custom_meals.json`         | The saved custom meals. See [below](#user_custom_mealsjson). |
 | `weight_log.json`                | Weight history.                                          |
 | `custom_activity_templates.json` | Saved custom activities — name and typical kcal.         |
 | `goal_settings.json`             | The profile's goal settings. See [below](#goal_settingsjson). |
@@ -61,8 +62,9 @@ and so are the **goal settings** you set under Settings → Calculations, as
 The user can re-import the same zip via **Settings → Import**, in either format.
 Import merges into what is on the device: an intake, activity or recipe whose
 `id` is already stored is replaced by the imported row, as is a Custom activity
-template with the same name, a favourite for the same food (see
-[`user_favourites.json`](#user_favouritesjson)), and tracked days and
+template with the same name, a saved custom meal with the same `code` (see
+[`user_custom_meals.json`](#user_custom_mealsjson)), a favourite for the same
+food (see [`user_favourites.json`](#user_favouritesjson)), and tracked days and
 weight-log points replace by day. Entries the zip does not carry are kept, and importing the same zip twice
 changes nothing. Where the zip holds one `id` (or template name) more than
 once — an install hit by #1357 exports two copies — the copy edited before
@@ -172,10 +174,9 @@ from every other source are never scaled. Tooling that writes `off` rows in
 app units should set the version to `1`, or the importer will scale them a
 second time. The same repair runs once over the on-device data on the first
 launch after the upgrade — the diary, the Open Food Facts cache, the saved
-custom meals and the recipe library. Saved custom meals are not part of the
-bundle, so they are repaired on the device only (the app itself never saves
-an `off` product for reuse, so that box is covered for completeness rather
-than for a known row).
+custom meals and the recipe library. The app itself never saves an `off`
+product for reuse, so the saved custom meals are covered, on the device and on
+import, for completeness rather than for a known row.
 
 ### `user_activity.json`
 
@@ -319,6 +320,19 @@ Array of recipe records, each holding an `ingredients` list referencing
 external food items by code. The nested-ingredient shape makes CSV a poor fit
 here, so recipes ship as JSON only. See `lib/core/data/dbo/recipe_dbo.dart`
 for the precise field list.
+
+### `user_custom_meals.json`
+
+Array of the saved custom meals, each the same `MealDBO` shape as an intake's
+`meal` ([#1752](https://github.com/simonoppowa/OpenNutriTracker/issues/1752)).
+The list is shared by every profile on the device, like the recipes, so an
+export from any profile carries all of it.
+
+The file is optional on import: zips from before it existed still restore, and
+older builds ignore it. A meal is known by its `code`, or by its `name` when it
+has none. An imported meal replaces the saved one it matches, so importing the
+same zip twice changes nothing; saved meals the zip does not carry stay. Like
+every other file, it is parsed in full before anything on the device changes.
 
 ### `user_favourites.json`
 
