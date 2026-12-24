@@ -477,6 +477,35 @@ void main() {
       expect(mealById(), {'listed': 'Supper', 'snack': null});
     });
 
+    for (final format in ExportFormat.values) {
+      test('a ${format.name} backup that went through an older build leaves '
+          'the entries in their meals', () async {
+        await intakeBox.addAll([
+          logged('supper', extraMeal: 'Supper'),
+          logged('snack'),
+        ]);
+        // An older build reads the rows without the name and exports them so.
+        final onOlderBuild = [logged('supper'), logged('snack')];
+        final onDevice = intakeBox.values.toList();
+        await intakeBox.clear();
+        await intakeBox.addAll(onOlderBuild);
+        writeArchive(await export(format));
+        await intakeBox.clear();
+        await intakeBox.addAll([
+          for (final intake in onDevice)
+            logged(intake.id, extraMeal: intake.extraMeal),
+        ]);
+
+        final imported = switch (format) {
+          ExportFormat.json => await importJson(),
+          ExportFormat.csv => await importer.importDataCsv(),
+        };
+
+        expect(imported, isTrue);
+        expect(mealById(), {'supper': 'Supper', 'snack': null});
+      });
+    }
+
     test('without extra meals the backup does not mention them', () async {
       await intakeBox.add(logged('snack'));
       final archive = await export(ExportFormat.json);

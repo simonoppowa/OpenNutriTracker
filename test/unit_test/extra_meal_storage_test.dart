@@ -274,6 +274,36 @@ void main() {
       expect(box.values.map((dbo) => dbo.extraMeal), ['Supper', null]);
     });
 
+    test('a nameless snack does not take a stored entry out of its extra '
+        'meal, as an older build exports it', () async {
+      await box.addAll([
+        _dbo('kept', extraMeal: 'Supper'),
+        _dbo('named', extraMeal: 'Supper'),
+        _dbo('lunch', extraMeal: 'Supper'),
+        _dbo('snack'),
+      ]);
+
+      await source.upsertAllIntakes([
+        _dbo('kept')..amount = 50,
+        _dbo('named', extraMeal: 'Brunch'),
+        _dbo('lunch', type: IntakeTypeDBO.lunch),
+        _dbo('snack'),
+        _dbo('new'),
+      ]);
+
+      expect(
+        {for (final dbo in box.values) dbo.id: (dbo.type, dbo.extraMeal)},
+        {
+          'kept': (IntakeTypeDBO.snack, 'Supper'),
+          'named': (IntakeTypeDBO.snack, 'Brunch'),
+          'lunch': (IntakeTypeDBO.lunch, null),
+          'snack': (IntakeTypeDBO.snack, null),
+          'new': (IntakeTypeDBO.snack, null),
+        },
+      );
+      expect(box.values.first.amount, 50, reason: 'the row is still imported');
+    });
+
     test('the JSON names the extra meal, and has no key for it otherwise', () {
       // Through text, as the export writes it.
       Map<String, dynamic> encode(IntakeDBO dbo) =>

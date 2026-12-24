@@ -163,7 +163,10 @@ the user added under Settings → Extra meals
 is left out for an entry in one of the four usual meals. `type` is `snack` on
 every such entry the app writes, so a build that predates extra meals ignores
 the name and lists the entry under Snack. Exporting from that older build loses
-the name; the entry stays.
+the name; the entry stays. Importing such an export does not move an entry that
+is still in its extra meal on the device: a `snack` row without a name keeps the
+name stored under the same `id`. A row with another `type`, or another name,
+replaces it as usual.
 
 The name is the meal's identity: it is compared without regard to case and
 repeated spaces, and a blank one is the same as none. An entry whose meal is not
