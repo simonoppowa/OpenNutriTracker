@@ -151,30 +151,6 @@ class MealTextParseResult {
   bool get hasErrors => errors.isNotEmpty;
 }
 
-/// Applies the bounds [parseMealText] enforces to items that were extracted
-/// somewhere else.
-///
-/// Exists so a non-deterministic source — a model, an import — can never
-/// reach the diary under looser rules than a regex does. Everything a
-/// caller supplies is treated as untrusted: the food name must satisfy
-/// [FoodNameValidator], a stated quantity must be `> 0` and `<= 10000`, and
-/// a stated unit must be one the app can actually convert. Anything else is
-/// rejected with the same item-indexed reason the parser produces, so the
-/// review screen renders both sources identically.
-///
-/// Unlike [parseMealText] this does no extraction — the caller is expected
-/// to have arrived at a quantity already — but it *does* apply the same
-/// kg/l normalization, so `1.5 l` becomes 1500 ml here exactly as it does
-/// there. A model can report a litre, and dropping it silently was worse
-/// than converting it.
-///
-/// A unit outside the set the app can convert is dropped while the number
-/// is kept, turning the item into a bare count for the review row's
-/// existing handling. That is deliberately not the same as mapping it to a
-/// near-miss: `2 tbsp` becoming `2 g` is a thirteenfold under-count nobody
-/// is shown, whereas a bare `2` is a number the row already knows how to
-/// question. With [statedIn], the line the user typed, a weight or volume is
-/// checked against it as well: see [_heldToLine].
 /// True when [input] actually carries a unit — a number with one of the
 /// [_unitSymbol] symbols against it, in any of its segments.
 ///
@@ -196,6 +172,30 @@ bool textStatesAUnit(String input) => _segment(
   input,
 ).any((segment) => _extractQuantityAndUnit(segment).unit != null);
 
+/// Applies the bounds [parseMealText] enforces to items that were extracted
+/// somewhere else.
+///
+/// Exists so a non-deterministic source — a model, an import — can never reach
+/// the diary under looser rules than a regex does. Everything a caller supplies
+/// is treated as untrusted: the food name must satisfy [FoodNameValidator], a
+/// stated quantity must be `> 0` and `<= 10000`, and a stated unit must be one
+/// the app can actually convert. Anything else is rejected with the same
+/// item-indexed reason the parser produces, so the review screen renders both
+/// sources identically.
+///
+/// Unlike [parseMealText] this does no extraction — the caller is expected to
+/// have arrived at a quantity already — but it *does* apply the same kg/l
+/// normalization, so `1.5 l` becomes 1500 ml here exactly as it does there. A
+/// model can report a litre, and dropping it silently was worse than converting
+/// it.
+///
+/// A unit outside the set the app can convert is dropped while the number is
+/// kept, turning the item into a bare count for the review row's existing
+/// handling. That is deliberately not the same as mapping it to a near-miss:
+/// `2 tbsp` becoming `2 g` is a thirteenfold under-count nobody is shown, whereas
+/// a bare `2` is a number the row already knows how to question. With
+/// [statedIn], the line the user typed, a weight or volume is checked against
+/// it as well: see [_heldToLine].
 MealTextParseResult validateParsedMealItems(
   List<ParsedMealItem> candidates, {
   String? statedIn,

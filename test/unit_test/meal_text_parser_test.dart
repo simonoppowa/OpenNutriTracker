@@ -1152,6 +1152,50 @@ void main() {
       });
     });
 
+    group('part of an amount in two units is not all of it', () {
+      held('1 kg 200 g potatoes, 100g toast', 1000, 'g');
+      held('1 kg 200 g potatoes, 100g toast', 200, 'g');
+      held('1kg 200g potatoes, 100g toast', 1, 'kg');
+      held('mince 1 lb 4 oz', 4, 'oz');
+
+      test('but both in rows of their own are', () {
+        expect(marks('Cola 1 l 330 ml, 100g toast', [(1, 'l'), (330, 'ml')]), [
+          false,
+          false,
+        ]);
+      });
+
+      // Two foods, or the same amount again.
+      kept('potatoes 1 kg (1000 g), 100g toast', (1000, 'g'), (1000, 'g'));
+      kept('protein bar 60 g 20 g protein, 100g toast', (60, 'g'), (60, 'g'));
+      kept('200 g rice with 50 ml milk, 100g toast', (200, 'g'), (200, 'g'));
+    });
+
+    group('a unit of one letter after a number in words', () {
+      held('two l milk', 2, null);
+      held('Milch zwei l', 2, null);
+      held('два л молока', 2, null);
+
+      test('but not in a name, nor beside a count that is stated', () {
+        expect(marks("l'olio, Menü L", [(1, null), (1, null)]), [false, false]);
+        expect(marks('2 cola l', [(2, null)]), [false]);
+      });
+    });
+
+    test('the same weight in two units is stated twice', () {
+      expect(marks('1 kg rice, 1000 g flour', [(1000, 'g'), (1000, null)]), [
+        false,
+        true,
+      ]);
+    });
+
+    test('a very long line is checked quickly', () {
+      final watch = Stopwatch()..start();
+      expect(marks('100g toast${' ' * 20000}with jam', [(100, 'g')]), [false]);
+      expect(marks('100g toast, ${'1' * 20000}', [(100, 'g')]), [false]);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    });
+
     group('what one of a unit is', () {
       kept('500 mg Salz', (0.5, 'g'), (0.5, 'g'));
       kept('1,250 mg Salz', (1.25, 'g'), (1.25, 'g'));

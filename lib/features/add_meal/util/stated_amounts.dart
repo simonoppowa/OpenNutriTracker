@@ -23,6 +23,12 @@ part of 'meal_text_parser.dart';
 /// What still passes is a pack size beside a count in words: 330 ml for
 /// `zwei Dosen Cola 330 ml`. In digits (`2 Dosen`) the count is seen.
 List<ParsedMealItem> _heldToLine(List<ParsedMealItem> candidates, String line) {
+  // The patterns try every space of a run anew: 20,000 of them, in a pasted
+  // text, took seconds. A line break still separates.
+  line = line.replaceAllMapped(
+    RegExp(r'\s{2,}'),
+    (run) => run[0]!.contains('\n') ? '\n' : ' ',
+  );
   final stated = _StatedAmounts.of(line);
   final statesAUnit = textStatesAUnit(line);
 
@@ -42,12 +48,19 @@ List<ParsedMealItem> _heldToLine(List<ParsedMealItem> candidates, String line) {
     (count) => !candidates.any((c) => !isMeasured(c) && c.quantity == count),
   );
 
+  // `1 kg 200 g` came back as 1000 g, with the 200 in no row.
+  bool isPartOfMore(_StatedAmount amount) =>
+      amount.otherParts.any((part) => claiming([part]).isEmpty);
+
   // One stated amount backs one row. With `1 l` in two rows and once in the
   // line, one of them is made up and nothing says which.
   bool isConfirmed(ParsedMealItem item) {
     final amounts = backing(item);
     return amounts.any(
-          (a) => (statesAUnit || a.isPastTheParser) && !isPackSize(a),
+          (a) =>
+              (statesAUnit || a.isPastTheParser) &&
+              !isPackSize(a) &&
+              !isPartOfMore(a),
         ) &&
         claiming(amounts).length <= amounts.length;
   }
@@ -125,6 +138,8 @@ class _StatedAmounts {
     for (final segment in _segment(line)) {
       // Filled below, once the amounts are out of the segment.
       final countsBeside = <double>[];
+      _StatedAmount? previous;
+      var previousEnd = 0;
       final rest = segment.replaceAllMapped(_amountPattern, (match) {
         final amount = _StatedAmount.from(
           match as RegExpMatch,
@@ -132,6 +147,15 @@ class _StatedAmounts {
           countsBeside,
         );
         if (amount == null) return match[0]!;
+        if (previous case final before?
+            when segment.substring(previousEnd, match.start).trim().isEmpty &&
+                before.unitWord != amount.unitWord &&
+                _baseOf(before.unit) == _baseOf(amount.unit)) {
+          before.otherParts.add(amount);
+          amount.otherParts.add(before);
+        }
+        previous = amount;
+        previousEnd = match.end;
         amounts.add(amount);
         return ' ; ';
       });
@@ -155,6 +179,9 @@ class _StatedAmount {
   final double? quantity;
   final String unit;
 
+  /// [unit] as the line spells it.
+  final String unitWord;
+
   /// The numbers a reply may take out of it: 3, 330 and 990 for `3 x 330 ml`.
   final Set<double> numbers;
 
@@ -162,15 +189,20 @@ class _StatedAmount {
   /// Cola 330 ml`.
   final List<double> countsBeside;
 
+  /// The amounts right against this one, of the same kind in another unit:
+  /// the 200 g of `1 kg 200 g`.
+  final List<_StatedAmount> otherParts = [];
+
   /// True for an amount at either end of its part of the line, where the
   /// parser looks for one, that is written in a way it does not read:
   /// `500 grams of rice`, `½ l Milch`. [textStatesAUnit] cannot vouch for it.
   final bool isPastTheParser;
 
-  const _StatedAmount(
+  _StatedAmount(
     this.quantity,
     this.unit,
     this.numbers, {
+    required this.unitWord,
     required this.countsBeside,
     required this.isPastTheParser,
   });
@@ -216,6 +248,7 @@ class _StatedAmount {
         ...factors,
         if (quantity != null) _baseAmount(quantity, unit)!.$1,
       },
+      unitWord: match[3]!.toLowerCase(),
       countsBeside: countsBeside,
       isPastTheParser:
           (before.trim().isEmpty || after.trim().isEmpty) &&
@@ -353,8 +386,8 @@ final _parserUnit = RegExp('^$_unitSymbol\$', caseSensitive: false);
 
 /// A number as [_anyNumber] matches it.
 double _readNumber(String raw) {
-  final mixed = RegExp(r'^(\d+)??\s*(?:([½¼¾])|(\d+)/(\d+))$').firstMatch(raw);
-  if (mixed == null) return _parseQuantity(raw);
+  if (!raw.contains(RegExp('[½¼¾/]'))) return _parseQuantity(raw);
+  final mixed = RegExp(r'^(\d+)??\s*(?:([½¼¾])|(\d+)/(\d+))$').firstMatch(raw)!;
   final whole = mixed[1] == null ? 0 : int.parse(mixed[1]!);
   return whole +
       (_fractions[mixed[2]] ?? int.parse(mixed[3]!) / int.parse(mixed[4]!));
@@ -383,11 +416,13 @@ final _looseFactor = RegExp(
 );
 
 /// A word that may be a unit without a number that was read. A single letter
-/// only after a numeral, `½ l` or `两升`: `l'olio` has one too, and `巧克力`
-/// holds the sign for a gram.
+/// only after a numeral, `½ l` or `两升`, or as a small letter on its own after
+/// a word, `two l`: `l'olio` and `Menü L` have one too, and `巧克力` holds the
+/// sign for a gram.
 final _unitWord = RegExp(
   '(?<!$_spacedLetter)(?:$_spacedLetter){2,}'
   '|(?<=[\\d½¼¾⅓⅔]\\s*)$_spacedLetter(?!$_spacedLetter)'
+  '|(?<=$_spacedLetter\\s+)[glгл](?=\\s|\$)'
   '|(?<=[\\d½¼¾⅓⅔半一二两三四五六七八九十百千]\\s*)(?:$_hanUnit)',
   unicode: true,
 );
