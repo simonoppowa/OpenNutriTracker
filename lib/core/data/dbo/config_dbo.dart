@@ -220,6 +220,12 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // #538: whether the daily reminder is left out on a day that already has
+  // food logged. Device-wide, like the reminder itself. Null means no, so an
+  // existing install keeps its reminder every day. Fields 43 to 61 are used
+  // or reserved by open PRs.
+  @HiveField(62)
+  bool? reminderSkipsLoggedDays;
 
   ConfigDBO(
     this.hasAcceptedDisclaimer,
@@ -262,6 +268,7 @@ class ConfigDBO extends HiveObject {
     this.trackedDaysOffsetMinutes,
     this.localeSyncSeeded,
     this.hasLeftTip,
+    this.reminderSkipsLoggedDays,
   });
 
   factory ConfigDBO.empty() =>

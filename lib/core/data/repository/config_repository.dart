@@ -124,6 +124,10 @@ class ConfigRepository {
     await _configDataSource.setNotificationTime(hour, minute);
   }
 
+  Future<void> setReminderSkipsLoggedDays(bool skips) async {
+    await _configDataSource.setReminderSkipsLoggedDays(skips);
+  }
+
   Future<String?> getSelectedLocale() async {
     return await _configDataSource.getSelectedLocale();
   }

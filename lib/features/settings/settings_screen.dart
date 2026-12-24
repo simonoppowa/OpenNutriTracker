@@ -547,6 +547,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                     ),
+                  if (state.notificationsEnabled)
+                    _SettingsSwitchTile(
+                      identifier: 'settings-reminder-skip-logged',
+                      palette: palette,
+                      icon: Icons.notifications_paused_rounded,
+                      title: S.of(context).settingsReminderSkipsLoggedDaysLabel,
+                      subtitle: S
+                          .of(context)
+                          .settingsReminderSkipsLoggedDaysSubtitle,
+                      value: state.reminderSkipsLoggedDays,
+                      onChanged: (value) =>
+                          _onReminderSkipToggled(context, value),
+                    ),
                 ],
               ),
               const SizedBox(height: Dimens.spacing20),
@@ -744,6 +757,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
       locale: locale,
     );
     _settingsBloc.add(LoadSettingsEvent());
+  }
+
+  Future<void> _onReminderSkipToggled(BuildContext context, bool skips) async {
+    try {
+      await locator<DailyReminderScheduler>().setSkipsLoggedDays(
+        skips,
+        locale: Localizations.localeOf(context),
+      );
+    } finally {
+      // Also after a failure: the switch shows what is saved.
+      _settingsBloc.add(LoadSettingsEvent());
+    }
   }
 
   Future<void> _pickNotificationTime(

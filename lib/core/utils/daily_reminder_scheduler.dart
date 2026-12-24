@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show Locale, PlatformDispatcher;
 
 import 'package:flutter/widgets.dart' show basicLocaleListResolution;
@@ -5,6 +6,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/l10n/app_locales.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/notification_service.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -23,13 +25,35 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// `BuildContext`: when the language changes, the tree around the caller is
 /// still the old language until the next frame.
 class DailyReminderScheduler {
-  DailyReminderScheduler(this._configRepository, this._notificationService);
+  DailyReminderScheduler(
+    this._configRepository,
+    this._notificationService, {
+    Future<bool> Function(DateTime day, int dayStartMinutes)? hasFoodOn,
+    DateTime Function() clock = DateTime.now,
+  }) : _hasFoodOn = hasFoodOn,
+       _clock = clock;
 
   final ConfigRepository _configRepository;
   final NotificationService _notificationService;
+
+  /// Whether the active profile has food logged on a day, given the day
+  /// start in minutes. Without it no day is skipped.
+  final Future<bool> Function(DateTime day, int dayStartMinutes)? _hasFoodOn;
+  final DateTime Function() _clock;
   final _log = Logger('DailyReminderScheduler');
 
   Future<void> _last = Future.value();
+
+  /// The language the reminder was last asked for in, so that [foodChanged]
+  /// keeps it.
+  Locale? _locale;
+  List<Locale>? _deviceLocales;
+
+  /// What the OS was last given: the day left out, if any, and the UTC
+  /// offset it was worked out in. Null while that is unknown.
+  ({DateTime? skipped, Duration utcOffset})? _scheduled;
+
+  bool _foodCheckQueued = false;
 
   /// Schedules the reminder at the saved time, with its text in the language
   /// of [locale] — or, for "System default" (null), the language
@@ -141,6 +165,47 @@ class DailyReminderScheduler {
         await _reschedule(locale, null);
       });
 
+  /// Saves whether the reminder is left out on a day that already has food
+  /// logged (#538) and reschedules accordingly.
+  Future<void> setSkipsLoggedDays(bool skips, {required Locale locale}) =>
+      _serialized(() async {
+        await _configRepository.setReminderSkipsLoggedDays(skips);
+        await _reschedule(locale, null);
+      });
+
+  /// To be called when the food log changed or another profile became active:
+  /// leaves today's reminder out once today has food logged, and brings it
+  /// back if that food is deleted (#538). It returns at once and never
+  /// throws. The log is read when it is this check's turn, so the many
+  /// changes of an import need only one, and the OS is only told when the
+  /// answer changed.
+  void foodChanged() {
+    if (_foodCheckQueued) return;
+    _foodCheckQueued = true;
+    unawaited(
+      _serialized(() async {
+        _foodCheckQueued = false;
+        try {
+          final config = await _configRepository.getConfig();
+          if (!config.notificationsEnabled) return;
+          if (!config.reminderSkipsLoggedDays) return;
+          final wanted = (
+            skipped: await _dayToSkip(config),
+            utcOffset: _clock().timeZoneOffset,
+          );
+          if (wanted == _scheduled) return;
+          await _schedule(config, _locale, _deviceLocales);
+        } catch (error, stackTrace) {
+          _log.warning(
+            'Could not fit the daily reminder to the food log',
+            error,
+            stackTrace,
+          );
+        }
+      }),
+    );
+  }
+
   /// Switches reminders off and cancels every notification the app has
   /// scheduled, fasting included — for delete-all, which must not race a
   /// refresh that already read "enabled". The cancel is attempted even if
@@ -196,7 +261,31 @@ class DailyReminderScheduler {
         appLocales(S.supportedLocales),
       ),
     );
+    _locale = locale;
+    _deviceLocales = deviceLocales;
+    final utcOffset = _clock().timeZoneOffset;
+    final skipped = await _dayToSkip(config);
+    _scheduled = null;
     await _notificationService.initialize();
+    if (skipped != null) {
+      try {
+        await _notificationService.scheduleDailyReminderWithout(
+          day: skipped,
+          hour: config.notificationHour,
+          minute: config.notificationMinute,
+          title: s.notificationsDailyReminderTitle,
+          body: s.notificationsDailyReminderBody,
+          channelName: s.notificationsDailyReminderChannelName,
+          channelDescription: s.notificationsDailyReminderChannelDescription,
+        );
+        _scheduled = (skipped: skipped, utcOffset: utcOffset);
+        return;
+      } catch (error, stackTrace) {
+        // One reminder too many is better than one too few: fall through to
+        // the reminder on every day.
+        _log.warning('Could not skip a reminder', error, stackTrace);
+      }
+    }
     await _notificationService.scheduleDailyReminder(
       hour: config.notificationHour,
       minute: config.notificationMinute,
@@ -205,5 +294,40 @@ class DailyReminderScheduler {
       channelName: s.notificationsDailyReminderChannelName,
       channelDescription: s.notificationsDailyReminderChannelDescription,
     );
+    _scheduled = (skipped: null, utcOffset: utcOffset);
+  }
+
+  /// The day whose reminder to leave out, or null to keep them all.
+  ///
+  /// That is only ever the day of the next reminder, and only while that
+  /// reminder still belongs to the user's current day (#139) and food is
+  /// logged on it. So food logged ahead for tomorrow, or after today's
+  /// reminder, skips nothing. If the log cannot be read the reminder stays.
+  Future<DateTime?> _dayToSkip(ConfigEntity config) async {
+    final hasFoodOn = _hasFoodOn;
+    if (hasFoodOn == null || !config.reminderSkipsLoggedDays) return null;
+    final now = _clock();
+    DateTime reminderOn(int day) => DateTime(
+      now.year,
+      now.month,
+      day,
+      config.notificationHour,
+      config.notificationMinute,
+    );
+    var next = reminderOn(now.day);
+    if (!next.isAfter(now)) next = reminderOn(now.day + 1);
+
+    final dayStart = config.dayStartOffsetTotalMinutes;
+    final today = DayBoundaryCalc.logicalDayOfMinutes(now, dayStart);
+    if (DayBoundaryCalc.logicalDayOfMinutes(next, dayStart) != today) {
+      return null;
+    }
+    try {
+      if (!await hasFoodOn(today, dayStart)) return null;
+    } catch (error, stackTrace) {
+      _log.warning('Could not read the food log', error, stackTrace);
+      return null;
+    }
+    return DateTime(next.year, next.month, next.day);
   }
 }

@@ -4,8 +4,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/timezone.dart' as tz;
 
-/// Stands in for the native side of flutter_local_notifications on Android,
-/// so a real `NotificationService` can run in a unit test.
+/// Stands in for the native side of flutter_local_notifications, so a real `NotificationService` can run in a unit test.
 ///
 /// It keeps pending notifications by id, the way the plugin does: a
 /// `zonedSchedule` with an id that is already pending replaces it (the
@@ -29,18 +28,56 @@ class FakeNotificationPlatform {
   /// When set, the next query for pending notifications fails.
   bool failNextPendingQuery = false;
 
+  /// Every call that sets, cancels or asks for notifications, in order.
+  final calls = <String>[];
+
+  /// Which of the coming [calls], counted from 0, fail.
+  bool Function(int call) failCall = (_) => false;
+
+  /// The zone the phone is in.
+  String timeZone = 'Europe/Berlin';
+
+  /// The times of day at which a daily reminder fires on [day], given only
+  /// what is pending. Repeating ones follow the plugin's native code, which
+  /// ignores the date they were scheduled with.
+  List<String> remindersOn(DateTime day) => [
+    for (final MapEntry(key: id, value: arguments) in pending.entries)
+      if (id != 1) // the fasting notification
+        if (_firesOn(arguments, day))
+          (arguments['scheduledDateTime']! as String).substring(11, 16),
+  ];
+
+  static bool _firesOn(Map<Object?, Object?> arguments, DateTime day) {
+    final at = DateTime.parse(
+      (arguments['scheduledDateTime']! as String).substring(0, 19),
+    );
+    final repeats = arguments['matchDateTimeComponents'] as int?;
+    if (repeats == DateTimeComponents.time.index) return true;
+    if (repeats == DateTimeComponents.dayOfWeekAndTime.index) {
+      return at.weekday == day.weekday;
+    }
+    return at.year == day.year && at.month == day.month && at.day == day.day;
+  }
+
   TestDefaultBinaryMessenger get _messenger =>
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
-  void install() {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    FlutterLocalNotificationsPlatform.instance =
-        AndroidFlutterLocalNotificationsPlugin();
+  void install({TargetPlatform platform = TargetPlatform.android}) {
+    debugDefaultTargetPlatformOverride = platform;
+    FlutterLocalNotificationsPlatform.instance = platform == TargetPlatform.iOS
+        ? IOSFlutterLocalNotificationsPlugin()
+        : AndroidFlutterLocalNotificationsPlugin();
     _messenger.setMockMethodCallHandler(
       _timezone,
-      (_) async => <String, Object>{'identifier': 'Europe/Berlin'},
+      (_) async => <String, Object>{'identifier': timeZone},
     );
     _messenger.setMockMethodCallHandler(_notifications, (call) async {
+      if (call.method != 'initialize') {
+        calls.add(call.method);
+        if (failCall(calls.length - 1)) {
+          throw PlatformException(code: 'unavailable');
+        }
+      }
       switch (call.method) {
         case 'zonedSchedule':
           if (failNextSchedule) {
@@ -54,8 +91,9 @@ class FakeNotificationPlatform {
             failNextCancel = false;
             throw PlatformException(code: 'cancel_failed');
           }
-          final arguments = call.arguments as Map<Object?, Object?>;
-          pending.remove(arguments['id']);
+          // Android sends a map, iOS the bare id.
+          final arguments = call.arguments;
+          pending.remove(arguments is Map ? arguments['id'] : arguments);
         case 'cancelAll':
           pending.clear();
         case 'pendingNotificationRequests':

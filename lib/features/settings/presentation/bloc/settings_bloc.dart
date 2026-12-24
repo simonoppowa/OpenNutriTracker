@@ -69,6 +69,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           notificationsEnabled: userConfig.notificationsEnabled,
           notificationHour: userConfig.notificationHour,
           notificationMinute: userConfig.notificationMinute,
+          reminderSkipsLoggedDays: userConfig.reminderSkipsLoggedDays,
           selectedLocale: userConfig.selectedLocale,
           offCacheCount: offCacheCount,
           offCacheSizeBytes: offCacheSizeBytes,
