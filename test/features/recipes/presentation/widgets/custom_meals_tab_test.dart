@@ -7,10 +7,15 @@ import 'package:opennutritracker/features/recipes/presentation/widgets/custom_me
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
-/// Holds the state it is given; no event reaches it.
+/// Holds the state it is given, and records the events it is sent.
 class _FakeCustomMealsBloc extends Cubit<CustomMealsState>
     implements CustomMealsBloc {
   _FakeCustomMealsBloc(super.initialState);
+
+  final events = <CustomMealsEvent>[];
+
+  @override
+  void add(CustomMealsEvent event) => events.add(event);
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
@@ -117,5 +122,18 @@ void main() {
       findsOneWidget,
     );
     expect(find.byIcon(Icons.delete_outline_rounded), findsOneWidget);
+  });
+
+  testWidgets('a list that cannot be loaded says so and can be tried again', (
+    tester,
+  ) async {
+    final bloc = await pumpTab(tester, []);
+
+    bloc.emit(CustomMealsFailedState());
+    await tester.pumpAndSettle();
+    expect(find.text('Error while loading custom meals'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsIdentifier('custom-foods-retry'));
+    expect(bloc.events.single, isA<LoadCustomMealsEvent>());
   });
 }

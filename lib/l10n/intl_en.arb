@@ -456,6 +456,7 @@
   "energyUnitKjLabel": "Kilojoules (kJ)",
   "errorFetchingProductData": "Error while fetching product data",
   "errorLoadingActivities": "Error while loading activities",
+  "errorLoadingCustomMeals": "Error while loading custom meals",
   "errorLoadingFavourites": "Error while loading favourites",
   "errorMealSave": "Error while saving meal. Did you input the correct meal information?",
   "errorOpeningBrowser": "Error while opening browser app",

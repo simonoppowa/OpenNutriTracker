@@ -84,7 +84,7 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
         add(LoadCustomMealsEvent());
       } catch (error) {
         log.severe(error);
-        emit(CustomMealsChangeFailedState(meals: _meals()));
+        emit(_changeFailed());
       }
     });
 
@@ -110,15 +110,25 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
         );
       } catch (error) {
         log.severe(error);
-        emit(CustomMealsChangeFailedState(meals: _meals()));
+        emit(_changeFailed());
       }
     });
   }
 
-  List<MealEntity> _meals() => _customMealDataSource
-      .getAllCustomMeals()
-      .map(MealEntity.fromMealDBO)
-      .toList();
+  /// The state after a failed delete or merge: the list to try again from,
+  /// unless that cannot be loaded either.
+  CustomMealsState _changeFailed() {
+    try {
+      final meals = _customMealDataSource
+          .getAllCustomMeals()
+          .map(MealEntity.fromMealDBO)
+          .toList();
+      return CustomMealsChangeFailedState(meals: meals);
+    } catch (error) {
+      log.severe(error);
+      return CustomMealsFailedState();
+    }
+  }
 
   /// Deletes the entries in [customIntakes] logged as [mealKey] and takes
   /// them off their days' totals.

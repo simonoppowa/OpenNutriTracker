@@ -212,10 +212,13 @@ void main() {
     OtherProfileDiariesUsecase(db),
   );
 
-  CustomMealsBloc customMealsBloc({FavouriteMealRepository? starred}) {
+  CustomMealsBloc customMealsBloc({
+    FavouriteMealRepository? starred,
+    CustomMealDataSource? library,
+  }) {
     final intakeRepository = IntakeRepository(IntakeDataSource(db));
     final bloc = CustomMealsBloc(
-      CustomMealDataSource(db),
+      library ?? CustomMealDataSource(db),
       GetIntakeUsecase(
         intakeRepository,
         RecipeRepository(RecipeDataSource(db)),
@@ -358,6 +361,24 @@ void main() {
       expect(db.closedScopedBoxes.toSet(), db.openedScopedBoxes.toSet());
     },
   );
+
+  for (final event in [
+    DeleteCustomMealEvent('oats'),
+    MergeCustomMealsEvent(loserKey: 'oats', winnerKey: 'rice'),
+  ]) {
+    test('a failed ${event.runtimeType} ends in the failed state when the '
+        'list cannot be loaded either', () async {
+      await logOatsAndRiceInEveryProfile();
+      activeTrackedDays.failNext = true;
+
+      final state = await run(
+        customMealsBloc(library: _UnreadableLibrary(db)),
+        event,
+      ).timeout(const Duration(seconds: 2));
+
+      expect(state, isA<CustomMealsFailedState>());
+    });
+  }
 
   // A star outlives the meal as the snapshot it holds, which an edit made
   // outside the edit form leaves behind.
@@ -613,6 +634,14 @@ class _FlakyTrackedDays extends AddTrackedDayUsecase {
     _failIfAsked();
     return super.removeDayCaloriesTracked(day, caloriesTracked);
   }
+}
+
+/// The library as it is when its box cannot be read.
+class _UnreadableLibrary extends CustomMealDataSource {
+  _UnreadableLibrary(super.db);
+
+  @override
+  List<MealDBO> getAllCustomMeals() => throw HiveError('cannot read');
 }
 
 /// No meal here is starred.
