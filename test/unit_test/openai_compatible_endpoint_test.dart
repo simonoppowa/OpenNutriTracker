@@ -331,6 +331,14 @@ void main() {
       );
     });
 
+    test('a blocked photo says nothing about the model', () async {
+      // `unsupported` would take the camera away over one picture.
+      await expectLater(
+        send(apiFor(FakeClient(body: cutOff('content_filter')))),
+        failsAs(MealInterpreterFailure.rejected),
+      );
+    });
+
     test('a finished reply in prose is still a refusal of the tool', () async {
       await expectLater(
         send(

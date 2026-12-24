@@ -489,16 +489,27 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
   /// forced tool call". Ollama has no `tool_choice` field at all (#733), so on
   /// the most popular local runtime this is the expected failure rather than a
   /// rare one, and #779's probe has to be able to tell it from a blip.
-  MealInterpreterException _noToolCall(Map<dynamic, dynamic> choice) =>
-      _hitTheCap(choice)
-      ? const MealInterpreterException(
-          'reply cut off before the tool call',
-          failure: MealInterpreterFailure.cutOff,
-        )
-      : const MealInterpreterException(
-          'response has no tool call',
-          failure: MealInterpreterFailure.unsupported,
-        );
+  ///
+  /// **Stopped by a content filter, it is this request that was refused**, as
+  /// a 403 from OpenRouter is: another photo may well be read.
+  MealInterpreterException _noToolCall(Map<dynamic, dynamic> choice) {
+    if (_hitTheCap(choice)) {
+      return const MealInterpreterException(
+        'reply cut off before the tool call',
+        failure: MealInterpreterFailure.cutOff,
+      );
+    }
+    if (choice['finish_reason'] == 'content_filter') {
+      return const MealInterpreterException(
+        'reply stopped by a content filter',
+        failure: MealInterpreterFailure.rejected,
+      );
+    }
+    return const MealInterpreterException(
+      'response has no tool call',
+      failure: MealInterpreterFailure.unsupported,
+    );
+  }
 
   /// A 200 that is not a success.
   ///

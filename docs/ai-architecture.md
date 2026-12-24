@@ -160,10 +160,14 @@ that is not forced to call the tool, and 8192 for Mistral's hosted API reached a
 vLLM refuses a cap larger than the context it was started with. When the chat-completions client gets
 a reply that stopped at the cap with no tool call in it, it reports `cutOff`, and not a model that
 will not call the tool. Half a tool call that does not parse is `cutOff` there too, while a partial
-list that parses is believed as though it were the whole answer. A cut-off reply is not transient either: the connection was fine and the cap is the same
-next time, so both paths say the reply was cut off and offer Settings, where another model can be
-picked. The direct Anthropic and OpenAI clients do not make the distinction: no tool call is
-`unsupported` there, and half of one is transient.
+list that parses is believed as though it were the whole answer. A cut-off reply is not transient
+either: the connection was fine and the cap is the same next time, so both paths say the reply was
+cut off and offer Settings, where another model can be picked. The direct Anthropic and OpenAI
+clients do not make the distinction: no tool call is `unsupported` there, and half of one is
+transient.
+
+A reply that a content filter stopped is a third thing. The chat-completions client reports it as
+`rejected`, a refusal of this request, so one blocked photo does not take the camera away.
 
 **None of the three clients puts what you typed, or your photograph, into a log or an error
 string.** A socket error can carry the request URL and, on some platforms, part of the payload,
