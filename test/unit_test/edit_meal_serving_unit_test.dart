@@ -97,6 +97,85 @@ void main() {
     });
   });
 
+  // The serving option on the detail page shows the record's own text and
+  // falls back to it for the amount, so text left over from before the edit
+  // hid a changed serving and undid a cleared one.
+  group('createNewMealEntity serving text (#1597)', () {
+    late EditMealBloc bloc;
+
+    setUp(() {
+      bloc = EditMealBloc(
+        _FakeGetConfigUsecase(),
+        _FakeCustomMealDataSource(),
+        _FakeConfigRepository(),
+        _FakeFavouriteMealRepository(),
+        _FakeIntakeRepository(),
+      );
+    });
+
+    tearDown(() => bloc.close());
+
+    MealEntity edit(
+      String serving, {
+      String unit = 'g',
+      double? oldServing = 30,
+      String? oldUnit = 'g',
+      String oldText = '1 slice (30 g)',
+    }) => bloc.createNewMealEntity(
+      MealEntity(
+        code: '4061458245067',
+        name: 'Bread',
+        url: null,
+        mealQuantity: '500',
+        mealUnit: oldUnit,
+        servingQuantity: oldServing,
+        servingUnit: oldUnit,
+        servingSize: oldText,
+        nutriments: MealNutrimentsEntity.empty(),
+        source: MealSourceEntity.off,
+        detailed: true,
+      ),
+      'Bread',
+      '',
+      '500',
+      serving,
+      '100',
+      unit,
+      '250',
+      '50',
+      '1',
+      '8',
+    );
+
+    test('an untouched serving keeps its text', () {
+      expect(edit('30.0').servingSize, '1 slice (30 g)');
+      // 30 g shown as 1.06 oz and read back.
+      expect(edit('30.05').servingSize, '1 slice (30 g)');
+    });
+
+    test('a changed serving drops it', () {
+      final meal = edit('40');
+      expect(meal.servingSize, isNull);
+      expect(meal.scalableServingQuantity, 40);
+      expect(edit('30', unit: 'ml').servingSize, isNull);
+    });
+
+    test('a cleared serving does not come back from it', () {
+      expect(edit('').scalableServingQuantity, isNull);
+    });
+
+    test('a serving known only as text stays when the field stays blank', () {
+      final meal = edit(
+        '',
+        oldServing: null,
+        oldUnit: null,
+        unit: 'g/ml',
+        oldText: '2 Tbsp (32 g)',
+      );
+      expect(meal.scalableServingQuantity, 32);
+    });
+  });
+
   // #1597: a scanned product with no nutrition data was edited, but the typed
   // values vanished on save. The edited meal came back with `detailed: false`,
   // so meal detail hydrated it from Open Food Facts and the empty record

@@ -202,7 +202,11 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
       // the meal-detail serving option read "Serving (50.0 50)" instead of
       // "Serving (50 g)" (#495).
       servingUnit: unitText,
-      servingSize: oldMealEntity.servingSize,
+      // The record's own text ("1 slice (30 g)") labels the serving option and
+      // stands in for a missing quantity, so it only stays while it is true.
+      servingSize: _servingUnchanged(oldMealEntity, servingQuantityText, unitText)
+          ? oldMealEntity.servingSize
+          : null,
       nutriments: newMealNutriments,
       source: oldMealEntity.source,
       // What the user typed replaces the OFF record, so meal detail must not
@@ -215,6 +219,24 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
           ? null
           : (localImagePathOverride ?? oldMealEntity.localImagePath),
     );
+  }
+
+  /// Whether the form still holds the serving [old] came with. Imperial shows
+  /// it to 0.01 oz, so an untouched one reads back up to 0.15 g/ml off.
+  static bool _servingUnchanged(
+    MealEntity old,
+    String servingQuantityText,
+    String? unitText,
+  ) {
+    // The unit selector shows anything but g and ml as g/ml.
+    final oldUnit = const {'g', 'ml'}.contains(old.mealUnit)
+        ? old.mealUnit
+        : 'g/ml';
+    if ((unitText ?? 'g/ml') != oldUnit) return false;
+    final before = old.servingQuantity;
+    final after = servingQuantityText.toDoubleOrNull();
+    if (before == null || after == null) return before == after;
+    return (after - before).abs() <= 0.15;
   }
 
   /// Persist custom meal template so it appears in Recent Meals before first log (#267)
