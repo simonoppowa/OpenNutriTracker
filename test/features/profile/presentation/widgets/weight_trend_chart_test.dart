@@ -8,6 +8,8 @@ import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/weight_trend_chart.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
+import '../../../../helpers/dst.dart';
+
 // #1207: the chart's window is `windowDays` calendar days ending today, and
 // one calendar day is one x unit. Entries are stored at local midnight, so
 // a window built from `Duration(days: N)` lands an hour off midnight when a
@@ -38,17 +40,6 @@ List<WeightLogEntity> _dailyEntries(DateTime first, DateTime last) {
   }
   return entries;
 }
-
-/// Hours in the local calendar day that starts at [day]'s midnight: 24
-/// normally, 25 on an autumn fall-back day, 23 on a spring-forward day.
-int _hoursIn(DateTime day) =>
-    DateTime(day.year, day.month, day.day + 1).difference(day).inHours;
-
-String? _skipUnless(DateTime day, int hours, String what) =>
-    _hoursIn(day) == hours
-    ? null
-    : 'no $what on $day in zone ${day.timeZoneName}; '
-          'run `just test_dst` (TZ=Europe/Berlin)';
 
 Future<LineChartData> _pumpChart(
   WidgetTester tester, {
@@ -263,7 +254,7 @@ void main() {
         },
       );
     },
-    skip: _skipUnless(DateTime(2025, 10, 26), 25, 'autumn fall-back'),
+    skip: skipUnlessDayHas(DateTime(2025, 10, 26), 25, 'autumn fall-back'),
   );
 
   group(
@@ -302,7 +293,7 @@ void main() {
         expect(_bottomLabel(data, 24), _mmmd(DateTime(2026, 4, 5)));
       });
     },
-    skip: _skipUnless(DateTime(2026, 3, 29), 23, 'spring-forward'),
+    skip: skipUnlessDayHas(DateTime(2026, 3, 29), 23, 'spring-forward'),
   );
 
   // #1445: for a narrow weight range the auto-ticks landed within one unit
@@ -323,11 +314,7 @@ void main() {
           _entry(start.add(const Duration(days: 21)), 62.8),
         ];
 
-        final data = await _pumpChart(
-          tester,
-          entries: entries,
-          windowDays: 30,
-        );
+        final data = await _pumpChart(tester, entries: entries, windowDays: 30);
 
         expect(data.titlesData.leftTitles.sideTitles.interval, 0.5);
         expect(_leftLabel(data, 62.0), '62.0');
@@ -348,11 +335,7 @@ void main() {
           _entry(start.add(const Duration(days: 21)), 66.0),
         ];
 
-        final data = await _pumpChart(
-          tester,
-          entries: entries,
-          windowDays: 30,
-        );
+        final data = await _pumpChart(tester, entries: entries, windowDays: 30);
 
         expect(data.titlesData.leftTitles.sideTitles.interval, 1.0);
         expect(_leftLabel(data, 62), '62');
@@ -400,11 +383,7 @@ void main() {
           _entry(start.add(const Duration(days: 21)), 100.0),
         ];
 
-        final data = await _pumpChart(
-          tester,
-          entries: entries,
-          windowDays: 30,
-        );
+        final data = await _pumpChart(tester, entries: entries, windowDays: 30);
 
         expect(data.titlesData.leftTitles.sideTitles.interval, 5.0);
         final labels = _renderedLeftLabels(tester);

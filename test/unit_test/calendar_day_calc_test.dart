@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 
+import '../helpers/dst.dart';
+
 // #1207: the weight-trend chart maps one calendar day to one x unit, so
 // day arithmetic must not depend on how many hours a day actually had.
 //
@@ -10,17 +12,6 @@ import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 // zone (UTC on CI), where the DST groups skip with a reason instead of
 // passing vacuously; `just test_dst` reruns this file under Europe/Berlin,
 // on CI too, so they execute.
-
-/// Hours in the local calendar day that starts at [day]'s midnight: 24
-/// normally, 25 on an autumn fall-back day, 23 on a spring-forward day.
-int _hoursIn(DateTime day) =>
-    DateTime(day.year, day.month, day.day + 1).difference(day).inHours;
-
-String? _skipUnless(DateTime day, int hours, String what) =>
-    _hoursIn(day) == hours
-    ? null
-    : 'no $what on $day in zone ${day.timeZoneName}; '
-          'run `just test_dst` (TZ=Europe/Berlin)';
 
 void main() {
   group('CalendarDayCalc.daysBetween', () {
@@ -70,7 +61,7 @@ void main() {
         });
       },
       // Europe/Berlin fell back on 2025-10-26.
-      skip: _skipUnless(DateTime(2025, 10, 26), 25, 'autumn fall-back'),
+      skip: skipUnlessDayHas(DateTime(2025, 10, 26), 25, 'autumn fall-back'),
     );
 
     group(
@@ -89,7 +80,7 @@ void main() {
         });
       },
       // Europe/Berlin springs forward on 2026-03-29.
-      skip: _skipUnless(DateTime(2026, 3, 29), 23, 'spring-forward'),
+      skip: skipUnlessDayHas(DateTime(2026, 3, 29), 23, 'spring-forward'),
     );
   });
 }
