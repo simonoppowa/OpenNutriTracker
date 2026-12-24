@@ -53,6 +53,10 @@ final _unspacedScript = RegExp(
   unicode: true,
 );
 
+/// Whether [text] holds a character from a script that does not separate
+/// words with spaces.
+bool isWrittenWithoutSpaces(String text) => _unspacedScript.hasMatch(text);
+
 /// The character pairs in [text], or the text itself when it is too short
 /// to have any.
 Set<String> _bigrams(String text) {
@@ -76,7 +80,7 @@ double tokenSimilarity(String a, String b) {
   // agree rather than disagree. It also makes a leading counter harmless —
   // `个鸡蛋` still matches `鸡蛋` — which is what removes any need for a
   // list of measure words.
-  if (_unspacedScript.hasMatch(a) || _unspacedScript.hasMatch(b)) {
+  if (isWrittenWithoutSpaces(a) || isWrittenWithoutSpaces(b)) {
     final aGrams = _bigrams(a);
     final bGrams = _bigrams(b);
     final shared = aGrams.intersection(bGrams).length;

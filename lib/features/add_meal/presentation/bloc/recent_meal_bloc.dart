@@ -6,6 +6,7 @@ import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_search_match.dart';
 
 part 'recent_meal_event.dart';
 
@@ -48,10 +49,11 @@ class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
     try {
       final snapshot = await (_snapshot ??= _loadSnapshot());
       if (emit.isDone) return;
-      final query = searchString.toLowerCase();
-      final matches = query.isEmpty
+      final matches = searchString.trim().isEmpty
           ? snapshot.intakes
-          : snapshot.intakes.where(matchesSearchString(query));
+          : snapshot.intakes.where(
+              (intake) => mealMatchesSearch(intake.meal, searchString),
+            );
       emit(
         RecentMealLoadedState(
           recentMeals: matches.map((intake) => intake.meal).toList(),
@@ -70,12 +72,6 @@ class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
     final config = await _getConfigUsecase.getConfig();
     final recentIntake = await _getIntakeUsecase.getRecentIntake();
     return _RecentSnapshot(recentIntake, config.usesImperialFoodUnits);
-  }
-
-  bool Function(IntakeEntity) matchesSearchString(String searchString) {
-    return (intake) =>
-        (intake.meal.name?.toLowerCase().contains(searchString) ?? false) ||
-        (intake.meal.brands?.toLowerCase().contains(searchString) ?? false);
   }
 }
 

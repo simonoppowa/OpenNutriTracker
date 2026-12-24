@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_search_match.dart';
 import 'package:opennutritracker/features/meal_detail/util/hydrate_off_meal.dart';
 
 /// Output of a product/food search. [meals] is the deduplicated list shown
@@ -188,21 +189,30 @@ class SearchProductsUseCase {
     final fromCustomMealBox = _customMealDataSource
         .getAllCustomMeals()
         .map(MealEntity.fromMealDBO)
-        .where((meal) => _mealMatchesSearch(meal, normalizedSearchString))
+        .where((meal) => mealMatchesSearch(meal, searchString))
         .toList();
 
     final fromRecipes = _recipeDataSource
         .getAllRecipes()
         .map((dbo) => RecipeEntity.fromDBO(dbo).toMealEntity())
-        .where((meal) => _mealMatchesSearch(meal, normalizedSearchString))
+        .where((meal) => mealMatchesSearch(meal, searchString))
         .toList();
 
     final recentIntake = await _getIntakeUsecase.getRecentIntake();
     final fromIntakeHistory = recentIntake
         .map((intake) => intake.meal)
         .where((meal) => meal.source == MealSourceEntity.custom)
-        .where((meal) => _mealMatchesSearch(meal, normalizedSearchString))
+        .where((meal) => mealMatchesSearch(meal, searchString))
         .toList();
+
+    // Foods that hold the typed text as one piece stay above those that only
+    // hold its words. Deduplicated first, so a saved meal is not replaced by
+    // an older logged copy of it whose name happened to match better.
+    final own = _deduplicateMeals([
+      ...fromCustomMealBox,
+      ...fromRecipes,
+      ...fromIntakeHistory,
+    ]);
 
     // Sorted with the most recently touched entries first.
     //
@@ -272,9 +282,8 @@ class SearchProductsUseCase {
 
     return SearchProductsResult(
       meals: _deduplicateMeals([
-        ...fromCustomMealBox,
-        ...fromRecipes,
-        ...fromIntakeHistory,
+        ...own.where((meal) => mealHasPhrase(meal, searchString)),
+        ...own.where((meal) => !mealHasPhrase(meal, searchString)),
         ...fromCache.where(logged),
         ...fromRemote.where(logged),
         ...fromRemote,

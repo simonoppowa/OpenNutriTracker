@@ -2,6 +2,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/search_products_usecase.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_relevance_ranker.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_search_match.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:opennutritracker/features/add_meal/util/resolver_relevance.dart';
@@ -138,7 +139,20 @@ class ResolveParsedMealsUseCase {
     // mergeAndRankMeals still does the work only it does: dedup across
     // sources, near-duplicate collapsing, and keeping the user's own
     // content in a tier above remote results.
-    final merged = mergeAndRankMeals(results[0], results[1], query);
+    //
+    // The top candidate is logged without the user picking it, and their own
+    // foods stand above every database result. So one that only holds the
+    // words of the query somewhere in its name, which is enough for a list
+    // they read (#1752), is left out here: "Milk chocolate" must not become
+    // their "Chocolate cake with milk".
+    final merged = mergeAndRankMeals(results[0], results[1], query)
+        .where(
+          (meal) =>
+              (meal.source != MealSourceEntity.custom &&
+                  meal.source != MealSourceEntity.recipe) ||
+              mealHasPhrase(meal, query),
+        )
+        .toList();
 
     // Then re-order within those tiers with the inflection-tolerant score.
     // The shared ranker scores `eggs` against `Egg` at exactly 0.0, and
