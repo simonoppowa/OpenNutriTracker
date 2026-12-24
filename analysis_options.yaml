@@ -14,6 +14,16 @@ analyzer:
   # TODO: inject `ignore_for_file` as described below.
   exclude:
     - lib/generated/intl/*.dart
+    - build/**
+    - android/**
+    - ios/**
+  errors:
+    # Flutter 3.50 deprecates package:flutter/material.dart and cupertino.dart
+    # for the separate material_ui / cupertino_ui packages. Every screen imports
+    # them, and fl_chart, table_calendar and introduction_screen still expose
+    # the old types, so the app stays on the bundled libraries for now. Remove
+    # this once it has moved; until then it hides other deprecations too.
+    deprecated_member_use: ignore
 
 linter:
   # The lint rules applied to this project can be customized in the
