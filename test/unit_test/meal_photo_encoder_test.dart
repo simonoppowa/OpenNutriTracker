@@ -68,7 +68,6 @@ void main() {
       expect(MealPhotoEncoder.mediaTypeForPath('/tmp/a.jpg'), 'image/jpeg');
       expect(MealPhotoEncoder.mediaTypeForPath('/tmp/a.jpeg'), 'image/jpeg');
       expect(MealPhotoEncoder.mediaTypeForPath('/tmp/a.png'), 'image/png');
-      expect(MealPhotoEncoder.mediaTypeForPath('/tmp/a.gif'), 'image/gif');
     });
 
     test('is case-insensitive, because cameras shout', () {
@@ -83,6 +82,7 @@ void main() {
       // another photo" than to send bytes the API will reject.
       expect(MealPhotoEncoder.mediaTypeForPath('/tmp/a.heic'), isNull);
       expect(MealPhotoEncoder.mediaTypeForPath('/tmp/a.bmp'), isNull);
+      expect(MealPhotoEncoder.mediaTypeForPath('/tmp/a.gif'), isNull);
     });
 
     test('rejects a path with no usable extension', () {
@@ -194,6 +194,16 @@ void main() {
       // "pick another photo" is a better answer than sending it blind.
       final file = File('${dir.path}/not_really.jpg')
         ..writeAsBytesSync(List.filled(2000, 0));
+
+      expect(
+        await MealPhotoEncoder.encode(file.path, format: MealPhotoFormat.jpeg),
+        isNull,
+      );
+    });
+
+    test('a GIF source is not sent', () async {
+      final file = File('${dir.path}/animated.gif')
+        ..writeAsBytesSync(gifWithComment());
 
       expect(
         await MealPhotoEncoder.encode(file.path, format: MealPhotoFormat.jpeg),
