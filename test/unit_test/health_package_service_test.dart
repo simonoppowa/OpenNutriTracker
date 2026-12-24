@@ -602,6 +602,27 @@ void main() {
         );
       });
 
+      test('do not displace a smaller total either', () {
+        // Five minutes of the watch's previous run, against a quiet hour.
+        expect(
+          energy(
+            sourceName: 'com.nike',
+            calorieRecords: [
+              _calories(
+                source: 'com.phone',
+                start: start,
+                duration: const Duration(hours: 1),
+                kcal: 50,
+              ),
+            ],
+            active: [
+              active(const Duration(minutes: 5), source: 'com.watch', kcal: 60),
+            ],
+          ),
+          closeTo(50, 0.001),
+        );
+      });
+
       test('still count when nothing else does', () {
         expect(
           energy(
@@ -731,6 +752,19 @@ void main() {
             active: [hourOf('com.watch', 370), hourOf('com.phone', 20)],
           ),
           closeTo(370, 0.001),
+        );
+        // Apps compare by their totals: resting energy left out of one must
+        // not hand the workout to the other.
+        expect(
+          energy(
+            sourceName: 'com.nike',
+            calorieRecords: [
+              hourOf('com.watch', 450),
+              hourOf('com.phone', 400),
+            ],
+            active: [hourOf('com.watch', 340)],
+          ),
+          closeTo(340, 0.001),
         );
         // An app with active calories only competes with them.
         expect(
