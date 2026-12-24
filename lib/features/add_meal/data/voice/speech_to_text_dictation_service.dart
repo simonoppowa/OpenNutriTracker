@@ -1,4 +1,3 @@
-import 'dart:io' show Platform;
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/services.dart';
@@ -43,10 +42,12 @@ class SpeechToTextDictationService implements DictationService {
   ]) : _speech = speech ?? SpeechToText(),
        _hasMicrophone = hasMicrophone ?? _platformHasMicrophone;
 
-  /// Asks Android's package manager. Every iPhone and iPad has a
-  /// microphone, and a failed lookup leaves dictation to try as before.
+  /// Asks Android's package manager. Only Android registers the other end of
+  /// this channel; on iOS the call raises [MissingPluginException], which like
+  /// any failed lookup leaves dictation to try as before. No platform check,
+  /// for the same reason as `AppLocaleService`: it would say the same thing
+  /// and make this untestable off a handset.
   static Future<bool> _platformHasMicrophone() async {
-    if (!Platform.isAndroid) return true;
     try {
       return await _deviceChannel.invokeMethod<bool>('hasMicrophone') ?? true;
     } catch (e) {

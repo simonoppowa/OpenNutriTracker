@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/features/add_meal/data/voice/speech_to_text_dictation_service.dart';
 import 'package:opennutritracker/features/add_meal/domain/voice/dictation_service.dart';
@@ -142,16 +144,80 @@ void main() {
         ),
       );
     });
+  });
 
-    // Off Android, or with the channel missing, the default lookup must not
-    // block dictation that worked before the check existed.
-    test('the default lookup lets the recognizer decide', () async {
+  // The real lookup, over the channel MainActivity answers. Only a plain
+  // "no" may block dictation: iOS has no native side, and a lookup that
+  // failed says nothing about the microphone.
+  group('the default microphone lookup', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('com.opennutritracker/device');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <String>[];
+
+    void answerWith(Object? Function() answer) =>
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          calls.add(call.method);
+          return answer();
+        });
+
+    setUp(calls.clear);
+    tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    test('a device without a microphone stops before the recognizer', () async {
+      answerWith(() => false);
       final speech = _FakeSpeech();
-      final service = SpeechToTextDictationService(speech);
 
-      await service.ensureReady();
+      await expectLater(
+        SpeechToTextDictationService(speech).ensureReady(),
+        throwsA(
+          isA<DictationUnavailableException>().having(
+            (e) => e.reason,
+            'reason',
+            DictationUnavailable.noRecognizer,
+          ),
+        ),
+      );
+      expect(calls, ['hasMicrophone']);
+      expect(speech.initializations, 0);
+    });
+
+    for (final (name, answer) in <(String, Object? Function())>[
+      ('a yes', () => true),
+      ('a null answer', () => null),
+      ('a platform error', () => throw PlatformException(code: 'error')),
+    ]) {
+      test('$name lets the recognizer decide', () async {
+        answerWith(answer);
+        final speech = _FakeSpeech();
+
+        await SpeechToTextDictationService(speech).ensureReady();
+
+        expect(calls, ['hasMicrophone']);
+        expect(speech.initializations, 1);
+      });
+    }
+
+    test('no native side, as on iOS, lets the recognizer decide', () async {
+      final speech = _FakeSpeech();
+
+      await SpeechToTextDictationService(speech).ensureReady();
 
       expect(speech.initializations, 1);
+    });
+
+    // A renamed channel or method would read as "no native side" above and
+    // quietly bring the silent failure back.
+    test('MainActivity answers the channel and method asked for', () {
+      final activity = File(
+        'android/app/src/main/kotlin/com/opennutritracker/ont/'
+        'opennutritracker/MainActivity.kt',
+      ).readAsStringSync();
+
+      expect(activity, contains('"${channel.name}"'));
+      expect(activity, contains('"hasMicrophone" ->'));
+      expect(activity, contains('PackageManager.FEATURE_MICROPHONE'));
     });
   });
 }
