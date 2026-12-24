@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -211,5 +212,48 @@ void main() {
     expect(find.text('Repair failed: Bad state: no space'), findsOneWidget);
     expect(find.textContaining(unchanged), findsNothing);
     expect(find.textContaining('was kept in damaged-1.'), findsOneWidget);
+  });
+
+  testWidgets('Retry clears the error of an earlier repair', (tester) async {
+    await tester.pumpWidget(
+      StorageRecoveryApp(
+        errorCode: 'hive_box_damaged_at_end',
+        onRetry: () async {},
+        damagedBoxes: const [diary],
+        onRecover: () async => throw StateError('broken'),
+      ),
+    );
+    await confirmRepair(tester);
+    expect(find.textContaining('Repair failed'), findsOneWidget);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Repair failed'), findsNothing);
+  });
+
+  testWidgets('a repair that ran out of space says so', (tester) async {
+    await tester.pumpWidget(
+      StorageRecoveryApp(
+        errorCode: 'hive_box_damaged_at_end',
+        onRetry: () async {},
+        damagedBoxes: const [diary],
+        onRecover: () async => throw const FileSystemException(
+          'Cannot copy file',
+          '/data/app/intakebox.hive',
+          OSError('No space left on device', 28),
+        ),
+      ),
+    );
+    await confirmRepair(tester);
+
+    expect(
+      find.text(
+        'Repair failed: there is not enough free space to copy the damaged '
+        'files. Free up some space on this device and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining(unchanged), findsOneWidget);
   });
 }

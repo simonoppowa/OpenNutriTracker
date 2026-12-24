@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/utils/hive_box_recovery.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
@@ -6,6 +8,7 @@ class StorageRecoveryApp extends StatelessWidget {
   const StorageRecoveryApp({
     required this.errorCode,
     required this.onRetry,
+    this.backupFolders = const [],
     this.damagedBoxes = const [],
     this.onRecover,
     super.key,
@@ -13,6 +16,10 @@ class StorageRecoveryApp extends StatelessWidget {
 
   final String errorCode;
   final Future<void> Function() onRetry;
+
+  /// Folders holding copies from repairs, including those before a restart:
+  /// with any, the data files may have been changed. Null when unknown.
+  final List<String>? backupFolders;
 
   /// The boxes [onRecover] would cut, shown before the user confirms.
   final List<DamagedHiveBox> damagedBoxes;
@@ -28,6 +35,7 @@ class StorageRecoveryApp extends StatelessWidget {
       home: _StorageRecoveryScreen(
         errorCode: errorCode,
         onRetry: onRetry,
+        backupFolders: backupFolders,
         damagedBoxes: damagedBoxes,
         onRecover: onRecover,
       ),
@@ -39,12 +47,14 @@ class _StorageRecoveryScreen extends StatefulWidget {
   const _StorageRecoveryScreen({
     required this.errorCode,
     required this.onRetry,
+    required this.backupFolders,
     required this.damagedBoxes,
     required this.onRecover,
   });
 
   final String errorCode;
   final Future<void> Function() onRetry;
+  final List<String>? backupFolders;
   final List<DamagedHiveBox> damagedBoxes;
   final Future<HiveRecoveryResult> Function()? onRecover;
 
@@ -57,14 +67,16 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
   bool _recovering = false;
   String? _recoverError;
 
-  /// Folders holding the files as they were before a repair changed them.
-  /// Survives a Retry that ends here again: `runApp` then updates this same
-  /// screen instead of building a new one.
-  final _backupFolders = <String>[];
+  /// Folders holding the files as they were before a repair started from
+  /// this screen changed them, on top of the ones it was opened with.
+  final _backupFolders = <String>{};
 
   Future<void> _retry() async {
     if (_retrying) return;
-    setState(() => _retrying = true);
+    setState(() {
+      _retrying = true;
+      _recoverError = null;
+    });
     try {
       await widget.onRetry();
     } finally {
@@ -134,7 +146,11 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
       if (mounted) {
         setState(() {
           _recovering = false;
-          _recoverError = 'Repair failed: $error';
+          _recoverError = _isDiskFull(error)
+              ? 'Repair failed: there is not enough free space to copy the '
+                    'damaged files. Free up some space on this device and try '
+                    'again.'
+              : 'Repair failed: $error';
         });
       }
       return;
@@ -143,10 +159,21 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
     await _retry();
   }
 
-  String get _fileState => _backupFolders.isEmpty
-      ? 'Your data files have not been changed.'
-      : 'A repair of your data files was started. A backup copy of the damaged '
-            'files was kept in ${_backupFolders.join(', ')}.';
+  /// What happened to the files so far, ending in a space unless empty.
+  String get _fileState {
+    final folders = {...?widget.backupFolders, ..._backupFolders};
+    if (folders.isNotEmpty) {
+      return 'A repair of your data files was started. A backup copy of the '
+          'damaged files was kept in ${folders.join(', ')}. ';
+    }
+    return widget.backupFolders == null
+        ? ''
+        : 'Your data files have not been changed. ';
+  }
+
+  /// ENOSPC, which has the same number on Android and iOS.
+  static bool _isDiskFull(Object error) =>
+      error is FileSystemException && error.osError?.errorCode == 28;
 
   static String _folderName(String path) => path.split('/').last;
 
@@ -208,8 +235,7 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    '$_fileState '
-                    'Try again. If the problem persists, '
+                    '${_fileState}Try again. If the problem persists, '
                     'contact support before clearing the app data or reinstalling.',
                     textAlign: TextAlign.center,
                   ),

@@ -326,6 +326,18 @@ class HiveDBProvider extends ChangeNotifier {
     return HiveStorageIntegrityException.wrongKeyOrCorrupted(error);
   }
 
+  /// The folders that repairs of damaged boxes, in this run or an earlier
+  /// one, put their copies in. Null when that cannot be told.
+  static Future<List<String>?> repairBackupFolders() async {
+    try {
+      return await HiveBoxRecovery.backupFolders(
+        (await getApplicationDocumentsDirectory()).path,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<Box<E>> openScopedBox<E>(String baseName, String boxSuffix) {
     return _openEncryptedBox<E>(boxNameFor(baseName, boxSuffix));
   }
