@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
+import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_display_format.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/body_weight_input.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/weight_trend_chart.dart';
@@ -284,8 +285,18 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
   }
 
   Future<void> _onDelete(WeightLogEntity entry) async {
+    final weightBefore = _profileWeightKg;
     await _deleteUsecase.deleteEntry(entry);
     await _load();
+    final user = await _getUserUsecase?.getUserData();
+    if (user != null && user.weightKG != weightBefore) {
+      // Deleting today's reading set the current weight back. As after a
+      // weight edit on Home, updateUser recalculates today's goal and
+      // reloads Profile and Home too. Profile must not keep the old user:
+      // its next edit would save the deleted weight again.
+      await locator<ProfileBloc>().updateUser(user);
+      return;
+    }
     reloadDiaryAndTrends();
   }
 }
