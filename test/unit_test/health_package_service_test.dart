@@ -298,6 +298,44 @@ void main() {
         );
       });
 
+      test('nor when they hold active calories too', () {
+        final previousActive = _calories(
+          source: 'com.hevy.app',
+          start: start.subtract(const Duration(minutes: 30)),
+          duration: const Duration(minutes: 31),
+          kcal: 290,
+        );
+
+        expect(
+          energy(
+            calorieRecords: [previous, other(450)],
+            active: [previousActive],
+          ),
+          closeTo(450, 0.001),
+        );
+      });
+
+      test('win when the writer\'s total does cover the session', () {
+        // Its active calories have synced for the first 25 minutes only.
+        final total = _calories(
+          source: 'com.hevy.app',
+          start: start,
+          duration: const Duration(hours: 1),
+          kcal: 70,
+        );
+        final active = _calories(
+          source: 'com.hevy.app',
+          start: start,
+          duration: const Duration(minutes: 25),
+          kcal: 200,
+        );
+
+        expect(
+          energy(calorieRecords: [total, other(450)], active: [active]),
+          closeTo(200, 0.001),
+        );
+      });
+
       test('still win over a smaller figure', () {
         // The first 20 minutes have synced; the other app only has an idle
         // hour.
@@ -427,13 +465,14 @@ void main() {
       );
     });
 
-    test('another source\'s active calories beat another source\'s total', () {
+    test('another source\'s active calories do not beat a larger total', () {
       expect(
         energy(
           calorieRecords: [
             _calories(
               source: 'com.google.android.apps.fitness',
               start: start,
+              duration: const Duration(hours: 1),
               kcal: 400,
             ),
           ],
@@ -441,12 +480,268 @@ void main() {
             _calories(
               source: 'com.fitbit.FitbitMobile',
               start: start,
+              duration: const Duration(hours: 1),
               kcal: 250,
             ),
           ],
         ),
-        closeTo(250, 0.001),
+        closeTo(400, 0.001),
       );
+    });
+
+    group('active calories that cover little of the session', () {
+      final total = _calories(
+        source: 'com.hevy.app',
+        start: start,
+        duration: const Duration(hours: 1),
+        kcal: 400,
+      );
+
+      CalorieRecord active(
+        Duration covered, {
+        String source = 'com.hevy.app',
+        double kcal = 300,
+      }) => _calories(
+        source: source,
+        start: start,
+        duration: covered,
+        kcal: kcal,
+      );
+
+      test('do not replace the writer\'s total', () {
+        // The neighbouring activity's record reaches one minute into this one.
+        final neighbour = CalorieRecord(
+          start: start.subtract(const Duration(hours: 1)),
+          end: start.add(const Duration(minutes: 1)),
+          kcal: 300,
+          sourceName: 'com.hevy.app',
+        );
+
+        expect(
+          energy(calorieRecords: [total], active: [neighbour]),
+          closeTo(400, 0.001),
+        );
+      });
+
+      test('a day\'s active calories do not replace it either', () {
+        final daily = CalorieRecord(
+          start: DateTime(2026, 8, 13),
+          end: DateTime(2026, 8, 14),
+          kcal: 600,
+          sourceName: 'com.hevy.app',
+        );
+
+        expect(
+          energy(calorieRecords: [total], active: [daily]),
+          closeTo(400, 0.001),
+        );
+        expect(energy(calorieRecords: const [], active: [daily]), isNull);
+      });
+
+      test('nor do they when they cover just over half of it', () {
+        // 34 of 60 minutes synced so far: the total is the whole workout.
+        for (final minutes in [30, 34, 45, 53]) {
+          expect(
+            energy(
+              calorieRecords: [total],
+              active: [active(Duration(minutes: minutes), kcal: 6.0 * minutes)],
+            ),
+            closeTo(400, 0.001),
+            reason: '$minutes min',
+          );
+        }
+      });
+
+      test('active calories a minute short of the session do replace it', () {
+        expect(
+          energy(
+            calorieRecords: [total],
+            active: [active(const Duration(minutes: 59), kcal: 330)],
+          ),
+          closeTo(330, 0.001),
+        );
+      });
+
+      test('overlapping records do not add up to coverage', () {
+        expect(
+          energy(
+            calorieRecords: [total],
+            active: [
+              active(const Duration(minutes: 20)),
+              active(const Duration(minutes: 20)),
+            ],
+          ),
+          closeTo(400, 0.001),
+        );
+      });
+
+      test('do not displace another app\'s total', () {
+        expect(
+          energy(
+            sourceName: 'com.nike',
+            calorieRecords: [total],
+            active: [
+              active(const Duration(minutes: 5), source: 'com.fitbit', kcal: 9),
+            ],
+          ),
+          closeTo(400, 0.001),
+        );
+        expect(
+          energy(
+            calorieRecords: [
+              CalorieRecord(
+                start: start,
+                end: end,
+                kcal: 450,
+                sourceName: 'com.strava',
+              ),
+            ],
+            active: [active(const Duration(minutes: 5), kcal: 9)],
+          ),
+          closeTo(450, 0.001),
+        );
+      });
+
+      test('still count when nothing else does', () {
+        expect(
+          energy(
+            calorieRecords: const [],
+            active: [active(const Duration(minutes: 5), kcal: 9)],
+          ),
+          closeTo(9, 0.001),
+        );
+      });
+
+      test('a single point of energy says nothing about coverage', () {
+        final point = active(Duration.zero, kcal: 280);
+
+        expect(
+          energy(calorieRecords: [total], active: [point]),
+          closeTo(400, 0.001),
+        );
+        expect(
+          energy(calorieRecords: const [], active: [point]),
+          closeTo(280, 0.001),
+        );
+      });
+
+      test('but it is still the writer\'s own, before another app\'s '
+          'total', () {
+        final point = active(Duration.zero, kcal: 400);
+        final phone = _calories(
+          source: 'com.google.android.apps.fitness',
+          start: start,
+          duration: const Duration(hours: 1),
+          kcal: 40,
+        );
+
+        expect(
+          energy(calorieRecords: [phone], active: [point]),
+          closeTo(400, 0.001),
+        );
+      });
+    });
+
+    group('active calories far below the total', () {
+      // A phone counting steps all day next to the watch's workout: 6 kcal in
+      // the hour cannot be what a 450 kcal workout burned.
+      CalorieRecord hourOf(String source, double kcal) => _calories(
+        source: source,
+        start: start,
+        duration: const Duration(hours: 1),
+        kcal: kcal,
+      );
+
+      test('do not stand in for another app\'s total', () {
+        expect(
+          energy(
+            sourceName: 'com.nike',
+            calorieRecords: [hourOf('com.watch', 450)],
+            active: [hourOf('com.phone', 6)],
+          ),
+          closeTo(450, 0.001),
+        );
+      });
+
+      test('do not stand in for the same app\'s total', () {
+        expect(
+          energy(
+            calorieRecords: [hourOf('com.hevy.app', 450)],
+            active: [hourOf('com.hevy.app', 6)],
+          ),
+          closeTo(450, 0.001),
+        );
+        expect(
+          energy(
+            sourceName: 'com.nike',
+            calorieRecords: [hourOf('com.watch', 450)],
+            active: [hourOf('com.watch', 6), hourOf('com.phone', 9)],
+          ),
+          closeTo(450, 0.001),
+        );
+      });
+
+      test('are used when the rest is no more than resting energy', () {
+        for (final (total, active, expected) in [
+          (450.0, 380.0, 380.0),
+          // Two kilocalories a minute is the most a body burns at rest.
+          (450.0, 330.0, 330.0),
+          (450.0, 329.0, 450.0),
+          // Yoga: most of an hour's total is resting energy.
+          (110.0, 40.0, 40.0),
+          // The total is a chunk that missed most of the workout.
+          (80.0, 380.0, 380.0),
+        ]) {
+          expect(
+            energy(
+              calorieRecords: [hourOf('com.hevy.app', total)],
+              active: [hourOf('com.hevy.app', active)],
+            ),
+            closeTo(expected, 0.001),
+            reason: '$active of $total',
+          );
+        }
+      });
+
+      test('and active calories above the total are, whatever they cover', () {
+        // The app's total is only its resting stream: it missed the workout.
+        final resting = hourOf('com.hevy.app', 70);
+        for (final covered in [Duration.zero, const Duration(minutes: 40)]) {
+          final workout = _calories(
+            source: 'com.hevy.app',
+            start: start,
+            duration: covered,
+            kcal: 400,
+          );
+          expect(
+            energy(calorieRecords: [resting], active: [workout]),
+            closeTo(400, 0.001),
+            reason: '$covered',
+          );
+        }
+      });
+
+      test('the app is chosen before the kind of calories', () {
+        // The watch has the larger total and its own active figure. The
+        // phone's active calories belong to neither.
+        expect(
+          energy(
+            sourceName: 'com.nike',
+            calorieRecords: [hourOf('com.watch', 450), hourOf('com.phone', 90)],
+            active: [hourOf('com.watch', 370), hourOf('com.phone', 20)],
+          ),
+          closeTo(370, 0.001),
+        );
+        // An app with active calories only competes with them.
+        expect(
+          energy(
+            sourceName: 'com.nike',
+            calorieRecords: [hourOf('com.phone', 90)],
+            active: [hourOf('com.watch', 370)],
+          ),
+          closeTo(370, 0.001),
+        );
+      });
     });
 
     test('zero active energy falls back to the total', () {

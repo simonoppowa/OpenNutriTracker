@@ -26,7 +26,7 @@ enum HealthTargetPlatform {
   }
 }
 
-/// What one app's calorie records say about a session: the energy, how much
+/// What one app's calorie records of one kind say about a session: the energy, how much
 /// of the session they cover, and whether part of it came from a record
 /// without a duration, which covers no time.
 typedef _SourceEnergy = ({double kcal, Duration covered, bool hasPoint});
@@ -164,6 +164,10 @@ class HealthPackageService implements HealthService {
   /// How far two records of one description may run into each other, up to a
   /// tenth of the later one. Writers round the bounds of a workout's parts.
   static const _maxPartOverlap = Duration(minutes: 1);
+
+  /// More than a body burns at rest: 2880 kcal a day. A total may exceed the
+  /// active energy next to it by this much. See [_isPlausibleActive].
+  static const _maxRestingKcalPerMinute = 2;
 
   static final _log = Logger('HealthPackageService');
   final Health _health;
@@ -340,9 +344,14 @@ class HealthPackageService implements HealthService {
   /// Energy attributable to one Android workout session.
   ///
   /// A Health Connect session record carries no calories of its own; apps
-  /// write separate active and total calorie records. The session writer's
-  /// own active energy is used when it comes to more than zero, then its own
-  /// total, then the largest other source's active, then its total.
+  /// write separate active and total calorie records. The app is chosen
+  /// first: the session's own writer when its records are about this session
+  /// ([_isAboutSession]), otherwise the app with the largest figure. Its
+  /// active energy is used when that is plausible next to its total
+  /// ([_isPlausibleActive]), or when it has no total. Active energy that covers
+  /// half the session or less, and has no total beside it, is the last resort:
+  /// a neighbouring record reaching a minute into the session would otherwise
+  /// stand in for the whole workout.
   ///
   /// The plugin fills a
   /// workout's total by summing every such record overlapping the session
@@ -376,26 +385,58 @@ class HealthPackageService implements HealthService {
   }) {
     final active = _energyBySource(activeRecords, start: start, end: end);
     final total = _energyBySource(totalRecords, start: start, end: end);
-    final ownTotal = total[sourceName];
-    // The writer's own records first, active before total; then the largest
-    // source, active before total.
-    for (final kcal in [
-      active[sourceName]?.kcal ?? 0,
-      if (ownTotal != null && _isAboutSession(ownTotal, end.difference(start)))
-        ownTotal.kcal,
-      _largestKcal(active),
-      _largestKcal(total),
-    ]) {
-      if (kcal > 0) return kcal;
+    final session = end.difference(start);
+
+    /// What [source] says the session burned, null when it only has active
+    /// energy of a neighbour.
+    _SourceEnergy? energyOf(String source) {
+      final ofActive = active[source];
+      final ofTotal = total[source];
+      if (ofActive == null) return ofTotal;
+      if (ofTotal == null) {
+        return _isAboutSession(ofActive, session) ? ofActive : null;
+      }
+      return _isPlausibleActive(ofActive, ofTotal) ? ofActive : ofTotal;
     }
-    return null;
+
+    final own = energyOf(sourceName);
+    final ownTotal = total[sourceName];
+    if (own != null &&
+        (_isAboutSession(own, session) ||
+            ownTotal != null && _isAboutSession(ownTotal, session))) {
+      return own.kcal;
+    }
+
+    double? kcal;
+    var largestFigure = 0.0;
+    for (final source in {...active.keys, ...total.keys}) {
+      final energy = energyOf(source);
+      if (energy == null) continue;
+      final figure = max(total[source]?.kcal ?? 0, energy.kcal);
+      if (figure > largestFigure) {
+        kcal = energy.kcal;
+        largestFigure = figure;
+      }
+    }
+    if (kcal != null) return kcal;
+
+    // Active energy that covers little of the session, with no total at all.
+    final little =
+        active[sourceName]?.kcal ??
+        active.values.fold<double>(0, (kcal, energy) => max(kcal, energy.kcal));
+    return little > 0 ? little : null;
   }
 
-  static double _largestKcal(Map<String, _SourceEnergy> energyBySource) =>
-      energyBySource.values.fold<double>(
-        0,
-        (kcal, energy) => max(kcal, energy.kcal),
-      );
+  /// Whether [active] can be what one app's [total] holds beyond resting
+  /// energy: it covers about the same time, and what it leaves of the total
+  /// is no more than a body burns at rest. Six active kilocalories next to a
+  /// total of 450 are a step count, not the workout. More active than total
+  /// energy means that the total missed the workout.
+  static bool _isPlausibleActive(_SourceEnergy active, _SourceEnergy total) =>
+      active.kcal >= total.kcal ||
+      active.covered >= total.covered * 0.9 &&
+          total.kcal - active.kcal <=
+              _maxRestingKcalPerMinute * total.covered.inSeconds / 60;
 
   /// Each source's energy over one calorie type.
   static Map<String, _SourceEnergy> _energyBySource(
