@@ -117,12 +117,12 @@ String _shownTime(WidgetTester tester) =>
     tester.widget<Text>(_anyTime).data!.replaceAll('\u202f', ' ');
 
 void main() {
-  tearDown(() => DayBoundaryCalc.clock = DateTime.now);
-
   group('entries with a time', () {
     testWidgets('a food logged now shows the time', (tester) async {
-      DayBoundaryCalc.clock = () => DateTime(2026, 5, 13, 14, 5, 9, 12, 345);
-      await tester.pumpWidget(_card(_intake(DayBoundaryCalc.clock())));
+      // As precise as the DateTime.now() a new entry is stamped with.
+      await tester.pumpWidget(
+        _card(_intake(DateTime(2026, 5, 13, 14, 5, 9, 12, 345))),
+      );
       await tester.pump();
       expect(_shownTime(tester), '2:05 PM');
       expect(find.text('300 kcal'), findsOneWidget);

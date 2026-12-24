@@ -23,6 +23,13 @@ import 'package:opennutritracker/generated/l10n.dart';
 class IntakeCard extends StatelessWidget {
   static const double thumbSize = 52;
 
+  /// What a 12-hour time needs at the normal text size.
+  static const double _minTimeWidth = 56;
+
+  /// About the width of a short energy such as "90 kcal" at the normal text
+  /// size.
+  static const double _shortEnergyWidth = 43;
+
   final IntakeEntity intake;
   final Function(BuildContext, IntakeEntity)? onItemLongPressed;
   final Function(BuildContext, IntakeEntity, bool)? onItemTapped;
@@ -198,15 +205,16 @@ class IntakeCard extends StatelessWidget {
     return TimeOfDay.fromDateTime(moment.toLocal()).format(context);
   }
 
-  /// About the width of a short energy such as "90 kcal" at the current text
-  /// size, so that at a large one the time takes no room from the name and
-  /// amount, which have little left on a small phone. Never less than a
-  /// 12-hour time needs at the normal text size.
-  double _timeMaxWidth(BuildContext context) =>
-      (MediaQuery.textScalerOf(context).scale(10) * 4.3).clamp(
-        56,
-        double.infinity,
-      );
+  /// Follows a short energy as the text grows, so that at a large size the
+  /// time takes no room from the name and amount, which have little left on a
+  /// small phone.
+  double _timeMaxWidth(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(10) / 10;
+    return (_shortEnergyWidth * textScale).clamp(
+      _minTimeWidth,
+      double.infinity,
+    );
+  }
 
   void onLongPressedItem(BuildContext context) {
     onItemLongPressed?.call(context, intake);
