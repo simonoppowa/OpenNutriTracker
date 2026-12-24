@@ -414,16 +414,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         activityEntity.burnedKcal,
       );
 
-      // Nothing while gram macro goals are set (#642).
-      final share = await _getMacroGoalUsecase.getActivityMacroShare(
-        activityEntity.burnedKcal,
-      );
-
-      await _addTrackedDayUseCase.reduceDayMacroGoals(
+      await _addTrackedDayUseCase.addDayActivityMacroGoals(
         dateTime,
-        carbsAmount: share.carbs,
-        fatAmount: share.fat,
-        proteinAmount: share.protein,
+        -activityEntity.burnedKcal,
       );
       return dateTime;
     });
@@ -447,28 +440,20 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       );
       assert(newActivity != null);
       final kcalDiff = newActivity!.burnedKcal - activityEntity.burnedKcal;
-      // Nothing while gram macro goals are set (#642).
-      final share = await _getMacroGoalUsecase.getActivityMacroShare(
-        kcalDiff.abs(),
-      );
       if (kcalDiff > 0) {
         await _addTrackedDayUseCase.increaseDayCalorieGoal(dateTime, kcalDiff);
-        await _addTrackedDayUseCase.increaseDayMacroGoals(
+        await _addTrackedDayUseCase.addDayActivityMacroGoals(
           dateTime,
-          carbsAmount: share.carbs,
-          fatAmount: share.fat,
-          proteinAmount: share.protein,
+          kcalDiff,
         );
       } else if (kcalDiff < 0) {
         await _addTrackedDayUseCase.reduceDayCalorieGoal(
           dateTime,
           kcalDiff.abs(),
         );
-        await _addTrackedDayUseCase.reduceDayMacroGoals(
+        await _addTrackedDayUseCase.addDayActivityMacroGoals(
           dateTime,
-          carbsAmount: share.carbs,
-          fatAmount: share.fat,
-          proteinAmount: share.protein,
+          kcalDiff,
         );
       }
       return dateTime;

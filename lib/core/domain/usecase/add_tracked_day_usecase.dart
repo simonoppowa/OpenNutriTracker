@@ -85,32 +85,11 @@ class AddTrackedDayUsecase {
     );
   }
 
-  Future<void> increaseDayMacroGoals(
-    DateTime day, {
-    double? carbsAmount,
-    double? fatAmount,
-    double? proteinAmount,
-  }) async {
-    await _trackedDayRepository.increaseDayMacroGoal(
-      day,
-      carbGoal: carbsAmount,
-      fatGoal: fatAmount,
-      proteinGoal: proteinAmount,
-    );
-  }
-
-  Future<void> reduceDayMacroGoals(
-    DateTime day, {
-    double? carbsAmount,
-    double? fatAmount,
-    double? proteinAmount,
-  }) async {
-    await _trackedDayRepository.reduceDayMacroGoal(
-      day,
-      carbGoal: carbsAmount,
-      fatGoal: fatAmount,
-      proteinGoal: proteinAmount,
-    );
+  /// Raises the macro goals of [day] by an activity's [burnedKcal], or
+  /// lowers them when it is negative. A day whose macro goals were set in
+  /// grams keeps them (#642).
+  Future<void> addDayActivityMacroGoals(DateTime day, double burnedKcal) async {
+    await _trackedDayRepository.addDayActivityMacroGoals(day, burnedKcal);
   }
 
   Future<void> addDayMacrosTracked(

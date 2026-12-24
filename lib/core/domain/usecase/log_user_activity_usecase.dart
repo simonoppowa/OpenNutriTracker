@@ -58,16 +58,7 @@ class LogUserActivityUsecase {
         await _getMacroGoalUsecase.getProteinsGoal(kcalGoal),
       );
     }
-    // Nothing while gram macro goals are set (#642).
-    final increase = await _getMacroGoalUsecase.getActivityMacroShare(
-      caloriesBurned,
-    );
     await _addTrackedDayUsecase.increaseDayCalorieGoal(day, caloriesBurned);
-    await _addTrackedDayUsecase.increaseDayMacroGoals(
-      day,
-      carbsAmount: increase.carbs,
-      fatAmount: increase.fat,
-      proteinAmount: increase.protein,
-    );
+    await _addTrackedDayUsecase.addDayActivityMacroGoals(day, caloriesBurned);
   }
 }

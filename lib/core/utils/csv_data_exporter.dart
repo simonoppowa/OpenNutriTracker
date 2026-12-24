@@ -103,6 +103,8 @@ class CsvDataExporter {
     'fat_tracked',
     'protein_goal',
     'protein_tracked',
+    // Appended for #642, so older readers still find their columns.
+    'macro_goals_in_grams',
   ];
 
   /// Build the intakes CSV string from a list of [IntakeDBO]. Each row
@@ -212,6 +214,7 @@ class CsvDataExporter {
         _num(d.fatTracked),
         _num(d.proteinGoal),
         _num(d.proteinTracked),
+        _flag(d.macroGoalsInGrams),
       ];
       buf.writeln(cells.join(','));
     }
@@ -338,6 +341,7 @@ class CsvDataExporter {
           fatTracked: _double(row['fat_tracked']),
           proteinGoal: _double(row['protein_goal']),
           proteinTracked: _double(row['protein_tracked']),
+          macroGoalsInGrams: _parseFlag(row['macro_goals_in_grams']),
         ),
       );
     }
@@ -402,6 +406,25 @@ class CsvDataExporter {
     }
     return value;
   }
+
+  /// A nullable flag as `1` or `0`: a spreadsheet rewrites `true` in its own
+  /// language (`WAHR`), but leaves a number alone.
+  static String _flag(bool? value) => switch (value) {
+    null => '',
+    true => '1',
+    false => '0',
+  };
+
+  /// Reads [_flag] back, and `true` or `false` from other tools. Null when
+  /// the column or its value is missing.
+  static bool? _parseFlag(String? raw) => switch (raw?.trim().toLowerCase()) {
+    'true' => true,
+    'false' => false,
+    final value => switch (_double(value)) {
+      null => null,
+      final number => number != 0,
+    },
+  };
 
   static String? _nullable(String? cell) {
     if (cell == null) return null;

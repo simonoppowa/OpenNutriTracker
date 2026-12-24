@@ -177,4 +177,20 @@ void main() {
 
     expectOnlyYesterdaysGoalsMoved(-75);
   });
+
+  // #642: yesterday was set in grams; the setting is on percentages again.
+  test('editing the ride leaves yesterday\'s gram goals alone', () async {
+    final yesterday = trackedDayBox.get('2026-10-04')!
+      ..macroGoalsInGrams = true;
+    await yesterday.save();
+
+    for (final minutes in [60.0, 15.0]) {
+      await bloc.updateUserActivityItem(_ride, minutes, _yesterday);
+
+      expect(yesterday.carbsGoal, 250);
+      expect(yesterday.fatGoal, 70);
+      expect(yesterday.proteinGoal, 100);
+    }
+    expect(yesterday.calorieGoal, 2150 + 150 - 75);
+  });
 }

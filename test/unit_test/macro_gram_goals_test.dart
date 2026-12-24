@@ -19,6 +19,7 @@ import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
+import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
 
 import '../fixture/physical_activity_entity_fixtures.dart';
@@ -150,11 +151,6 @@ void main() {
         expect(await macroGoal.getProteinsGoal(kcal), 120);
         expect(await macroGoal.getFatsGoal(kcal), 140);
       }
-      expect(await macroGoal.getActivityMacroShare(500), (
-        carbs: 0.0,
-        protein: 0.0,
-        fat: 0.0,
-      ));
     });
 
     test('switching back to percentages restores the split and keeps the '
@@ -169,7 +165,6 @@ void main() {
       expect(await macroGoal.getCarbsGoal(2000), 250);
       expect(await macroGoal.getProteinsGoal(2000), 150);
       expect(await macroGoal.getFatsGoal(2000), 2000 * 0.2 / 9);
-      expect((await macroGoal.getActivityMacroShare(400)).carbs, 60);
       final stored = await config.getConfig();
       expect(stored.userCarbGoalGrams, 20);
       expect(stored.userProteinGoalGrams, 120);
@@ -184,7 +179,6 @@ void main() {
 
       expect(await macroGoal.getCarbsGoal(2000), 300);
       expect(await macroGoal.getProteinsGoal(2000), 75);
-      expect((await macroGoal.getActivityMacroShare(400)).carbs, 60);
     });
 
     test('a profile reset clears the gram goals with the other personal '
@@ -318,6 +312,185 @@ void main() {
         expect(r.proteinGoal, 120);
         expect(r.fatGoal, 140);
       }
+    });
+
+    // The mode belongs to the row: the setting can change after the row
+    // was written, and the row's goals do not change with it.
+    group('after the setting changed', () {
+      final at = DateTime(2026, 10, 5, 2);
+      late AddTrackedDayUsecase trackedDays;
+
+      setUp(
+        () => trackedDays = AddTrackedDayUsecase(
+          TrackedDayRepository(TrackedDayDataSource(db)),
+        ),
+      );
+
+      void expectMacros(TrackedDayDBO row, double carbs, double p, double f) {
+        expect(row.carbsGoal, closeTo(carbs, 1e-9));
+        expect(row.proteinGoal, closeTo(p, 1e-9));
+        expect(row.fatGoal, closeTo(f, 1e-9));
+      }
+
+      test('taking an activity off a gram-goal day leaves its goals alone '
+          'under percentages', () async {
+        await config.setConfigMacroGoalGrams(20, 120, 140);
+        await logActivity.logActivity(walkAt(at), day: at);
+        await config.setConfigMacroGoalsInGrams(false);
+
+        // This gave 20 - 60 = -40 g carbs.
+        await trackedDays.addDayActivityMacroGoals(at, -400);
+
+        expect(row(at)!.macroGoalsInGrams, isTrue);
+        expectMacros(row(at)!, 20, 120, 140);
+      });
+
+      test('taking an activity off a percentage day lowers its goals under '
+          'gram goals', () async {
+        await logActivity.logActivity(walkAt(at), day: at);
+        await config.setConfigMacroGoalGrams(20, 120, 140);
+
+        await trackedDays.addDayActivityMacroGoals(at, -400);
+
+        expect(row(at)!.macroGoalsInGrams, isFalse);
+        expectMacros(row(at)!, 300, 75, 2000 * 0.25 / 9);
+      });
+
+      test('an activity logged on an earlier gram-goal day leaves its macro '
+          'goals alone', () async {
+        await config.setConfigMacroGoalGrams(20, 120, 140);
+        await trackedDays.addNewTrackedDay(at, 2000, 20, 140, 120);
+        await config.setConfigMacroGoalsInGrams(false);
+
+        await logActivity.logActivity(walkAt(at), day: at);
+
+        expect(row(at)!.calorieGoal, 2400);
+        expectMacros(row(at)!, 20, 120, 140);
+      });
+
+      test('new goals written to a day bring their mode', () async {
+        await config.setConfigMacroGoalGrams(20, 120, 140);
+        await trackedDays.addNewTrackedDay(at, 2000, 20, 140, 120);
+        await config.setConfigMacroGoalsInGrams(false);
+
+        await trackedDays.updateDayMacroGoals(
+          at,
+          carbsGoal: 300,
+          fatGoal: 55,
+          proteinGoal: 75,
+        );
+        await trackedDays.addDayActivityMacroGoals(at, 400);
+
+        expect(row(at)!.macroGoalsInGrams, isFalse);
+        expect(row(at)!.carbsGoal, 360);
+      });
+
+      test('a boundary move takes nothing off a gram-goal day', () async {
+        await config.setConfigMacroGoalGrams(20, 120, 140);
+        await logActivity.logActivity(walkAt(at), day: at);
+        await config.setConfigMacroGoalsInGrams(false);
+
+        await SetDayBoundaryUsecase(db, config).setDayBoundary(4, 0);
+
+        final moved = row(DateTime(2026, 10, 4))!;
+        expect(row(at)!.calorieGoal, 2000);
+        expect(moved.calorieGoal, 2400);
+        expectMacros(row(at)!, 20, 120, 140);
+        // Its goals come from the 5th, and so does their mode.
+        expectMacros(moved, 20, 120, 140);
+        expect(moved.macroGoalsInGrams, isTrue);
+      });
+
+      test('a boundary move takes the split\'s share off a percentage '
+          'day', () async {
+        await logActivity.logActivity(walkAt(at), day: at);
+        await config.setConfigMacroGoalGrams(20, 120, 140);
+
+        await SetDayBoundaryUsecase(db, config).setDayBoundary(4, 0);
+
+        final moved = row(DateTime(2026, 10, 4))!;
+        expectMacros(row(at)!, 300, 75, 2000 * 0.25 / 9);
+        expectMacros(moved, 360, 90, 2400 * 0.25 / 9);
+        expect(moved.macroGoalsInGrams, isFalse);
+      });
+
+      test('a boundary move between days of different modes changes only the '
+          'percentage day', () async {
+        await trackedDays.addNewTrackedDay(
+          DateTime(2026, 10, 4),
+          2000,
+          300,
+          55,
+          75,
+        );
+        await config.setConfigMacroGoalGrams(20, 120, 140);
+        await logActivity.logActivity(walkAt(at), day: at);
+        final boundary = SetDayBoundaryUsecase(db, config);
+
+        await boundary.setDayBoundary(4, 0);
+        expect(row(DateTime(2026, 10, 4))!.carbsGoal, 360);
+        expect(row(at)!.carbsGoal, 20);
+
+        await boundary.setDayBoundary(0, 0);
+        expect(row(DateTime(2026, 10, 4))!.carbsGoal, 300);
+        expect(row(at)!.carbsGoal, 20);
+        expect(row(at)!.calorieGoal, 2400);
+      });
+
+      test('a row from before gram goals follows the split', () async {
+        await trackedDayBox.put(
+          '2026-10-05',
+          TrackedDayDBO(
+            day: DateTime(2026, 10, 5),
+            calorieGoal: 2400,
+            caloriesTracked: 0,
+            carbsGoal: 360,
+            fatGoal: 66,
+            proteinGoal: 90,
+          ),
+        );
+        await config.setConfigMacroGoalGrams(20, 120, 140);
+
+        await trackedDays.addDayActivityMacroGoals(at, -400);
+
+        expect(row(at)!.macroGoalsInGrams, isNull);
+        expect(row(at)!.carbsGoal, 300);
+        expect(row(at)!.proteinGoal, 75);
+      });
+    });
+
+    for (final inGrams in [true, false]) {
+      test('a first row made from the current goals takes the current mode '
+          '(${inGrams ? 'grams' : 'split'})', () async {
+        if (inGrams) await config.setConfigMacroGoalGrams(20, 120, 140);
+        final at = DateTime(2026, 10, 5, 9);
+        await activityBox.add(
+          UserActivityDBO.fromUserActivityEntity(walkAt(at)),
+        );
+
+        await ensureTrackedDaysMatchEntries(
+          db,
+          config,
+          currentGoals: () async =>
+              (kcal: 2000.0, carbs: 20.0, fat: 140.0, protein: 120.0),
+        );
+
+        expect(row(at)!.calorieGoal, 2400);
+        expect(row(at)!.carbsGoal, inGrams ? 20 : 80);
+        expect(row(at)!.macroGoalsInGrams, inGrams);
+      });
+    }
+
+    test('the mode survives closing and reopening the box', () async {
+      await config.setConfigMacroGoalGrams(20, 120, 140);
+      final at = DateTime(2026, 10, 5, 9);
+      await logActivity.logActivity(walkAt(at), day: at);
+
+      final name = trackedDayBox.name;
+      await trackedDayBox.close();
+      trackedDayBox = await Hive.openBox<TrackedDayDBO>(name);
+
+      expect(row(at)!.macroGoalsInGrams, isTrue);
     });
   });
 

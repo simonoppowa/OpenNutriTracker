@@ -15,7 +15,6 @@ import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/get_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
-import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -259,13 +258,9 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
         activityEntity.burnedKcal,
       );
 
-      final share = await _activityMacroShare(activityEntity.burnedKcal);
-
-      await _addTrackedDayUsecase.reduceDayMacroGoals(
+      await _addTrackedDayUsecase.addDayActivityMacroGoals(
         day,
-        carbsAmount: share.carbs,
-        fatAmount: share.fat,
-        proteinAmount: share.protein,
+        -activityEntity.burnedKcal,
       );
     });
     _updateDiaryPage(day);
@@ -285,35 +280,14 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
       );
       assert(newActivity != null);
       final kcalDiff = newActivity!.burnedKcal - activityEntity.burnedKcal;
-      final share = await _activityMacroShare(kcalDiff.abs());
       if (kcalDiff > 0) {
         await _addTrackedDayUsecase.increaseDayCalorieGoal(day, kcalDiff);
-        await _addTrackedDayUsecase.increaseDayMacroGoals(
-          day,
-          carbsAmount: share.carbs,
-          fatAmount: share.fat,
-          proteinAmount: share.protein,
-        );
+        await _addTrackedDayUsecase.addDayActivityMacroGoals(day, kcalDiff);
       } else if (kcalDiff < 0) {
         await _addTrackedDayUsecase.reduceDayCalorieGoal(day, kcalDiff.abs());
-        await _addTrackedDayUsecase.reduceDayMacroGoals(
-          day,
-          carbsAmount: share.carbs,
-          fatAmount: share.fat,
-          proteinAmount: share.protein,
-        );
+        await _addTrackedDayUsecase.addDayActivityMacroGoals(day, kcalDiff);
       }
     });
-  }
-
-  /// What [burnedKcal] of activity adds to a day's macro goals: nothing
-  /// while gram macro goals are set (#642).
-  Future<MacroGrams> _activityMacroShare(double burnedKcal) async {
-    final config = await _getConfigUsecase.getConfig();
-    return MacroGramGoals.activityShare(
-      burnedKcal,
-      gramGoals: config.macroGramGoals != null,
-    );
   }
 
   Future<void> _updateDiaryPage(DateTime day) async {

@@ -41,15 +41,4 @@ class GetMacroGoalUsecase {
       userProteinsGoal: config.userProteinGoalPct,
     );
   }
-
-  /// What an activity that burned [burnedKcal] adds to a day's macro goals
-  /// (negative to take it off again): nothing while gram goals are in
-  /// effect (#642), see [MacroGramGoals.activityShare].
-  Future<MacroGrams> getActivityMacroShare(double burnedKcal) async {
-    final config = await _configRepository.getConfig();
-    return MacroGramGoals.activityShare(
-      burnedKcal,
-      gramGoals: config.macroGramGoals != null,
-    );
-  }
 }

@@ -155,6 +155,11 @@ bool _differs(double? stored, double value) =>
 /// with no row at all does it fall back to [currentGoals], and without
 /// those it is not created.
 ///
+/// Whether activity energy moves a row's macro goals goes by the mode the
+/// row records (#642), so it does not matter what the setting is now. A new
+/// row takes that of the row its goals come from, or
+/// [currentMacroGoalsInGrams] with [currentGoals].
+///
 /// Everything from the first read to the last write runs in one
 /// synchronous step; the returned future only waits for the disk. Dart
 /// runs no other code in between, and Hive applies a put to the box
@@ -175,23 +180,8 @@ Future<int> reconcileTrackedDays(
   Set<String>? previousKeys,
   Map<String, double>? creditedBurned,
   TrackedDayGoals? currentGoals,
-  bool gramMacroGoals = false,
-  bool? previousKeysGramMacroGoals,
+  bool currentMacroGoalsInGrams = false,
 }) {
-  // What activity energy adds to the macro goals of the row under [key]:
-  // nothing while gram macro goals are set (#642). The rows under
-  // [previousKeys] (a restore's) were credited under the archive's mode,
-  // [previousKeysGramMacroGoals] when known; every other row under this
-  // profile's, [gramMacroGoals].
-  MacroGrams share(Object? key, double burned) =>
-      MacroGramGoals.activityShare(
-        burned,
-        gramGoals:
-            previousKeysGramMacroGoals != null &&
-                (previousKeys?.contains(key) ?? false)
-            ? previousKeysGramMacroGoals
-            : gramMacroGoals,
-      );
   final rows = db.trackedDayBox;
   final listed = _listedDays(db, offsetMinutes);
   final previousImports = previousImportOffsetMinutes ?? previousOffsetMinutes;
@@ -227,7 +217,7 @@ Future<int> reconcileTrackedDays(
       existing,
       burnedOn,
       currentGoals,
-      share,
+      currentMacroGoalsInGrams,
     );
     if (row == null) {
       _log.warning('No goal to create the tracked day of $key from');
@@ -254,7 +244,10 @@ Future<int> reconcileTrackedDays(
     }
     final burnedMoved = day.burned - burnedOn(key);
     if (movesCredit && burnedMoved.abs() > _epsilon) {
-      final moved = share(key, burnedMoved);
+      final moved = MacroGramGoals.activityShare(
+        burnedMoved,
+        gramGoals: row.macroGoalsInGrams ?? false,
+      );
       row
         ..calorieGoal += burnedMoved
         ..carbsGoal = (row.carbsGoal ?? 0) + moved.carbs
@@ -278,7 +271,7 @@ TrackedDayDBO? _newRow(
   Map<dynamic, TrackedDayDBO> rows,
   double Function(String key) burnedOn,
   TrackedDayGoals? currentGoals,
-  MacroGrams Function(Object? key, double burned) share,
+  bool currentMacroGoalsInGrams,
 ) {
   // Counted in calendar days, not hours: the keys parse to local
   // midnights, and across a daylight-saving change two of those are 23 or
@@ -304,10 +297,15 @@ TrackedDayDBO? _newRow(
   }
 
   final nearest = nearestKey == null ? null : rows[nearestKey];
+  final inGrams = nearest == null
+      ? currentMacroGoalsInGrams
+      : nearest.macroGoalsInGrams ?? false;
+  MacroGrams share(double burned) =>
+      MacroGramGoals.activityShare(burned, gramGoals: inGrams);
   TrackedDayGoals? base = currentGoals;
   if (nearest != null) {
     final burned = burnedOn(nearestKey!);
-    final credited = share(nearestKey, burned);
+    final credited = share(burned);
     double? less(double? goal, double amount) =>
         goal == null ? null : goal - amount;
     base = (
@@ -321,9 +319,7 @@ TrackedDayDBO? _newRow(
 
   double? more(double? goal, double amount) =>
       goal == null ? null : goal + amount;
-  // In the mode of the row its base goals come from, so the row's base
-  // and its credit agree.
-  final own = share(nearestKey, day.burned);
+  final own = share(day.burned);
   return TrackedDayDBO(
     day: date,
     calorieGoal: base.kcal + day.burned,
@@ -344,6 +340,7 @@ TrackedDayDBO? _newRow(
     vitaminDGoal: nearest?.vitaminDGoal,
     vitaminB12Goal: nearest?.vitaminB12Goal,
     magnesiumGoal: nearest?.magnesiumGoal,
+    macroGoalsInGrams: inGrams,
   );
 }
 
@@ -404,7 +401,11 @@ Future<int> ensureTrackedDaysMatchEntries(
       previousOffsetMinutes: keyedBy,
       previousImportOffsetMinutes: recordedBy == null ? offset : null,
       currentGoals: goals,
-      gramMacroGoals: _gramMacroGoals(configDataSource),
+      currentMacroGoalsInGrams:
+          ConfigEntity.fromConfigDBO(
+            configDataSource.getConfigNow(),
+          ).macroGramGoals !=
+          null,
     );
     final recorded = recordedBy == offset
         ? null
@@ -420,19 +421,6 @@ Future<int> ensureTrackedDaysMatchEntries(
     );
   }
   return changed;
-}
-
-/// Whether the active profile's gram macro goals are in effect (#642), so
-/// moved activity energy leaves the macro goals alone.
-bool _gramMacroGoals(ConfigDataSource configDataSource) {
-  final config = configDataSource.getConfigNow();
-  return MacroGramGoals.effective(
-        inGrams: config.userMacroGoalsInGrams,
-        carbs: config.userCarbGoalGrams,
-        protein: config.userProteinGoalGrams,
-        fat: config.userFatGoalGrams,
-      ) !=
-      null;
 }
 
 /// Records the configured boundary as the one the active profile's rows
@@ -489,10 +477,6 @@ Future<void> ensureTrackedDaysRepaired(
 /// archive's activities count as the import stores them: one per id, the
 /// last, while each with a blank id is its own.
 ///
-/// [importedGramMacroGoals] is whether the archive's gram macro goals were
-/// in effect (#642), so its rows' macro goals did not follow its
-/// activities.
-///
 /// Records the configured boundary as the one this profile's rows are
 /// keyed by now. Runs under [withTrackedDayLock], so no writer changes
 /// the rows between the snapshot, the write and the reconciliation.
@@ -503,7 +487,6 @@ Future<int> restoreTrackedDays(
   required Set<String> importedDayKeys,
   required Iterable<UserActivityDBO> importedActivities,
   required int? keyedByOffsetMinutes,
-  bool importedGramMacroGoals = false,
 }) => withTrackedDayLock(() async {
   final offset = _offsetMinutesNow(configDataSource);
   final deviceCredit = _burnedByDay(db.userActivityBox.values, offset);
@@ -532,11 +515,6 @@ Future<int> restoreTrackedDays(
         if (!importedDayKeys.contains(key)) key: value,
       for (final key in importedDayKeys) key: archiveCredit[key] ?? 0,
     },
-    // The device's own rows were credited under its mode, read before the
-    // import restores the archive's goals; the archive's rows under the
-    // archive's (#642).
-    gramMacroGoals: _gramMacroGoals(configDataSource),
-    previousKeysGramMacroGoals: importedGramMacroGoals,
   );
   final recorded = configDataSource.setConfigTrackedDaysOffsetMinutes(offset);
   final changed = await rowsWritten;
@@ -571,7 +549,6 @@ Future<void> moveDayBoundary(
     db,
     offsetMinutes: after,
     previousOffsetMinutes: before,
-    gramMacroGoals: _gramMacroGoals(configDataSource),
   );
   final recorded = configDataSource.setConfigTrackedDaysOffsetMinutes(after);
   return Future.wait([configWritten, rowsWritten, recorded]);

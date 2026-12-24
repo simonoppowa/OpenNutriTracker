@@ -6,6 +6,7 @@ import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.d
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
@@ -78,6 +79,7 @@ void main() {
     db = _ProfilesHiveDBProvider(
       profiles: profileBox,
       scopedIntakeBoxes: {'_partner': otherIntakeBox},
+      configBox: await Hive.openBox<ConfigDBO>('remap_config_$stamp'),
       customMealBox: customMealBox,
       intakeBox: intakeBox,
       trackedDayBox: trackedDayBox,
@@ -415,6 +417,7 @@ class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
   _ProfilesHiveDBProvider({
     required Box<ProfileDBO> profiles,
     required Map<String, Box<IntakeDBO>> scopedIntakeBoxes,
+    super.configBox,
     super.customMealBox,
     super.intakeBox,
     super.trackedDayBox,

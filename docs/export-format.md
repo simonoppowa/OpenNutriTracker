@@ -222,10 +222,18 @@ Array of per-day calorie/macro totals:
     "fatGoal": 61.0,
     "fatTracked": 55.0,
     "proteinGoal": 110.0,
-    "proteinTracked": 95.0
+    "proteinTracked": 95.0,
+    "macroGoalsInGrams": false
   }
 ]
 ```
+
+`macroGoalsInGrams`
+([#642](https://github.com/simonoppowa/OpenNutriTracker/issues/642)) says
+whether the day's three macro goals were set in grams. An activity raises
+`calorieGoal` either way, but raises the macro goals only when this is not
+`true`, so the importer needs it to move an activity to another day. `null` or
+a missing key, as in older exports, means the percentage split.
 
 ### `goal_settings.json`
 
@@ -454,6 +462,7 @@ Header lookup is case-insensitive.
 | `fat_tracked`       | number | no       | g.                                   |
 | `protein_goal`      | number | no       | g.                                   |
 | `protein_tracked`   | number | no       | g.                                   |
+| `macro_goals_in_grams` | number | no    | `1` when the day's macro goals were set in grams, `0` for the percentage split. `true` / `false` are read too. Empty or missing, as in older exports, means the split. |
 
 ## Round-trip guarantee
 
@@ -463,8 +472,8 @@ the resulting CSV yields structurally equal DBOs (modulo
 empty-string-vs-null normalisation on nullable fields). The unit test
 `test/unit_test/csv_data_exporter_test.dart` pins this behaviour.
 
-**Tracked days do not round-trip.** `trackedDayColumns` carries nine columns
-while `TrackedDayDBO` has nineteen fields: the ten per-nutrient goals — fibre,
+**Tracked days do not round-trip.** `trackedDayColumns` carries ten columns
+while `TrackedDayDBO` has twenty fields: the ten per-nutrient goals — fibre,
 saturated fat, sugars, sodium, calcium, iron, potassium, magnesium, vitamin B12
 and vitamin D — have no column and are lost on a CSV export. The JSON bundle
 keeps them. Use JSON if you intend to restore from the bundle rather than read
