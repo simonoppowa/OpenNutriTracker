@@ -1,7 +1,9 @@
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
@@ -33,10 +35,17 @@ class TrackedDayDataSource {
     return DayBoundaryCalc.dayLabelOf(day, config.dayStartOffsetTotalMinutes);
   }
 
+  /// The weight goal of the profile these rows belong to (#548). A row gets
+  /// it whenever it gets a calorie goal computed from the profile, so the day
+  /// is rated by the goal it was tracked under, also after the goal changes.
+  UserWeightGoalDBO? get _currentWeightGoal =>
+      UserDataSource(_db).userDataOrNull?.goal;
+
   Future<void> saveTrackedDay(TrackedDayDBO trackedDayDBO) async {
     log.fine('Updating tracked day in db');
     // Stored as the label too: the Diary calendar keys its map by `day`.
     trackedDayDBO.day = await _diaryDayOf(trackedDayDBO.day);
+    trackedDayDBO.weightGoal ??= _currentWeightGoal;
     await _trackedDayBox.put(trackedDayDBO.day.toParsedDay(), trackedDayDBO);
   }
 
@@ -67,6 +76,7 @@ class TrackedDayDataSource {
     final key = trackedDayDBO.day.toParsedDay();
     if (_trackedDayBox.containsKey(key)) return false;
     log.fine('Creating tracked day in db');
+    trackedDayDBO.weightGoal ??= _currentWeightGoal;
     await _trackedDayBox.put(key, trackedDayDBO);
     return true;
   }
@@ -100,7 +110,9 @@ class TrackedDayDataSource {
     final updateDay = await getTrackedDay(day);
 
     if (updateDay != null) {
-      updateDay.calorieGoal = calorieGoal;
+      updateDay
+        ..calorieGoal = calorieGoal
+        ..weightGoal = _currentWeightGoal ?? updateDay.weightGoal;
       await updateDay.save();
     }
   }

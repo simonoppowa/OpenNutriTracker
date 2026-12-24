@@ -222,10 +222,18 @@ Array of per-day calorie/macro totals:
     "fatGoal": 61.0,
     "fatTracked": 55.0,
     "proteinGoal": 110.0,
-    "proteinTracked": 95.0
+    "proteinTracked": 95.0,
+    "weightGoal": "gainWeight"
   }
 ]
 ```
+
+`weightGoal` is the weight goal the day was tracked under: `loseWeight`,
+`maintainWeight` or `gainWeight`. It decides how far over or under the calorie
+goal the day may end, so a restored day keeps its rating. It is `null` or
+missing on days from builds that did not store it, and an unknown value reads
+as `null`; those days use the limits of the other two goals. Importing it does
+not change the goal in the profile.
 
 ### `goal_settings.json`
 
@@ -454,11 +462,11 @@ empty-string-vs-null normalisation on nullable fields). The unit test
 `test/unit_test/csv_data_exporter_test.dart` pins this behaviour.
 
 **Tracked days do not round-trip.** `trackedDayColumns` carries nine columns
-while `TrackedDayDBO` has nineteen fields: the ten per-nutrient goals — fibre,
+while `TrackedDayDBO` has twenty fields: the ten per-nutrient goals — fibre,
 saturated fat, sugars, sodium, calcium, iron, potassium, magnesium, vitamin B12
-and vitamin D — have no column and are lost on a CSV export. The JSON bundle
-keeps them. Use JSON if you intend to restore from the bundle rather than read
-it in a spreadsheet.
+and vitamin D — and `weightGoal` have no column and are lost on a CSV export.
+The JSON bundle keeps them. Use JSON if you intend to restore from the bundle
+rather than read it in a spreadsheet.
 
 **CSV import works.** `ImportDataUsecase.importDataCsv` reads `user_intake.csv`,
 `user_activity.csv` and `user_tracked_day.csv`, and Settings → Import uses the

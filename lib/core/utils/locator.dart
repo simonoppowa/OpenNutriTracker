@@ -762,5 +762,6 @@ Future<TrackedDayGoals> _currentTrackedDayGoals() async {
     carbs: await macroGoals.getCarbsGoal(kcal),
     fat: await macroGoals.getFatsGoal(kcal),
     protein: await macroGoals.getProteinsGoal(kcal),
+    weightGoal: locator<UserDataSource>().userDataOrNull?.goal,
   );
 }
