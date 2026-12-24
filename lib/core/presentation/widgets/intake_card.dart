@@ -11,6 +11,7 @@ import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/diary_sort_type.dart';
@@ -48,7 +49,9 @@ class IntakeCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final radius = BorderRadius.circular(Dimens.radiusM);
     final s = S.of(context);
+    final showEnergyAndMacros = showsEnergyAndMacros(context);
     final macro = switch (sortType) {
+      final sort? when sort.ranksEnergyOrMacros && !showEnergyAndMacros => null,
       DiarySortType.protein => (intake.totalProteinsGram, s.proteinLabel),
       DiarySortType.carbs => (intake.totalCarbsGram, s.carbsLabel),
       DiarySortType.fat => (intake.totalFatsGram, s.fatLabel),
@@ -123,19 +126,23 @@ class IntakeCard extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                      Text(
-                        EnergyDisplay.formatWithUnit(context, intake.totalKcal),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: macro == null
-                            ? textTheme.labelMedium?.copyWith(
-                                color: palette.textStrong,
-                                fontWeight: FontWeight.w700,
-                              )
-                            : textTheme.bodySmall?.copyWith(
-                                color: palette.textMuted,
-                              ),
-                      ),
+                      if (showEnergyAndMacros)
+                        Text(
+                          EnergyDisplay.formatWithUnit(
+                            context,
+                            intake.totalKcal,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: macro == null
+                              ? textTheme.labelMedium?.copyWith(
+                                  color: palette.textStrong,
+                                  fontWeight: FontWeight.w700,
+                                )
+                              : textTheme.bodySmall?.copyWith(
+                                  color: palette.textMuted,
+                                ),
+                        ),
                     ],
                   ),
                 ),

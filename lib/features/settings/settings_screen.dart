@@ -17,6 +17,7 @@ import 'package:opennutritracker/core/utils/app_locale_service.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/utils/app_locale_sync.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
@@ -384,6 +385,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SettingsGroup(
                 palette: palette,
                 tiles: [
+                  _SettingsSwitchTile(
+                    identifier: 'settings-show-energy-and-macros',
+                    palette: palette,
+                    icon: Icons.visibility_rounded,
+                    title: S.of(context).settingsShowEnergyAndMacrosLabel,
+                    subtitle: S.of(context).settingsShowEnergyAndMacrosSubtitle,
+                    value: state.showEnergyAndMacros,
+                    onChanged: (bool value) async {
+                      final visibility =
+                          context.read<EnergyMacrosVisibilityProvider>();
+                      // Stored first: Home reads it back for the widget.
+                      await _settingsBloc.setShowEnergyAndMacros(value);
+                      visibility.update(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _homeBloc.add(LoadItemsEvent());
+                    },
+                  ),
                   _SettingsSwitchTile(
                     palette: palette,
                     icon: Icons.directions_run_rounded,

@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -77,8 +78,10 @@ class RecipeListItem extends StatelessWidget {
                     ),
                     const SizedBox(height: Dimens.spacing4),
                     Text(
-                      '${S.of(context).recipeIngredientCountLabel(ingredientCount)} · '
-                      '${EnergyDisplay.formatWithUnit(context, totalKcal)}',
+                      showsEnergyAndMacros(context)
+                          ? '${S.of(context).recipeIngredientCountLabel(ingredientCount)} · '
+                              '${EnergyDisplay.formatWithUnit(context, totalKcal)}'
+                          : S.of(context).recipeIngredientCountLabel(ingredientCount),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.bodyMedium?.copyWith(color: palette.textMuted),

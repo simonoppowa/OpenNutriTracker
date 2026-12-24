@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/probe_ai_endpoint_usecase.dart';
@@ -23,6 +24,7 @@ import 'package:opennutritracker/features/settings/presentation/widgets/ai_assis
 import 'package:opennutritracker/features/settings/settings_screen.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:provider/provider.dart';
 
 import '../../helpers/fake_tip_store.dart';
 import '../../helpers/test_l10n.dart';
@@ -52,6 +54,15 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   @override
   Future<void> setShowMealMacros(bool showMealMacros) =>
       (mealMacrosSaved = Completer<void>()).future;
+
+  Completer<void>? energyAndMacrosSaved;
+  bool? energyAndMacros;
+
+  @override
+  Future<void> setShowEnergyAndMacros(bool showEnergyAndMacros) {
+    energyAndMacros = showEnergyAndMacros;
+    return (energyAndMacrosSaved = Completer<void>()).future;
+  }
 }
 
 /// The screen resolves these in `initState` and only calls them from
@@ -59,8 +70,10 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
 class _FakeProfileBloc extends Fake implements ProfileBloc {}
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
+  final List<HomeEvent> added = [];
+
   @override
-  void add(HomeEvent event) {}
+  void add(HomeEvent event) => added.add(event);
 }
 
 class _FakeDiaryBloc extends Fake implements DiaryBloc {
@@ -499,6 +512,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
     await tester.tap(tile);
     await tester.pumpAndSettle();
 
@@ -511,6 +526,42 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(diaryBloc.added, contains(isA<LoadDiaryYearEvent>()));
+  });
+
+  testWidgets('Show calories and macros hides them once stored, and reloads '
+      'Home, which writes the widget (#1312)', (tester) async {
+    final visibility = EnergyMacrosVisibilityProvider(shown: true);
+    addTearDown(visibility.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(value: visibility, child: _app()),
+    );
+    await tester.pumpAndSettle();
+
+    final tile = find.text(l10nEn.settingsShowEnergyAndMacrosLabel);
+    await tester.scrollUntilVisible(
+      tile,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      find.text(l10nEn.settingsShowEnergyAndMacrosSubtitle),
+      findsOneWidget,
+    );
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+
+    // Not before it is stored, or Home writes the figures to the widget.
+    final homeBloc = locator<HomeBloc>() as _FakeHomeBloc;
+    final settingsBloc = locator<SettingsBloc>() as _FakeSettingsBloc;
+    expect(settingsBloc.energyAndMacros, isFalse);
+    expect(visibility.shown, isTrue);
+    expect(homeBloc.added, isEmpty);
+
+    settingsBloc.energyAndMacrosSaved!.complete();
+    await tester.pumpAndSettle();
+
+    expect(visibility.shown, isFalse);
+    expect(homeBloc.added, contains(isA<LoadItemsEvent>()));
   });
 
   testWidgets('Support OpenNutriTracker is the first About row, with a '

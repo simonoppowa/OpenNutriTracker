@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -46,6 +47,7 @@ class MealDetailNutrimentsTable extends StatelessWidget {
 
     final n = product.nutriments;
     final hasMicroData = n.hasMicronutrientData;
+    final showEnergyAndMacros = showsEnergyAndMacros(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -68,29 +70,32 @@ class MealDetailNutrimentsTable extends StatelessWidget {
             ),
             children: <TableRow>[
             _getNutrimentsTableRow("", headerText, textStyleBold),
-            _getNutrimentsTableRow(
-              S.of(context).energyLabel,
-              n.energyKcal100 == null
-                  ? missingNutrientPlaceholder
-                  : EnergyDisplay.formatWithUnit(context,
-                      _adjustValueForServing(n.energyKcal100!.toDouble())),
-              textStyleNormal,
-            ),
-            _getNutrimentsTableRow(
-              S.of(context).fatLabel,
-              _formatValue(n.fat100, 'g'),
-              textStyleNormal,
-            ),
+            if (showEnergyAndMacros) ...[
+              _getNutrimentsTableRow(
+                S.of(context).energyLabel,
+                n.energyKcal100 == null
+                    ? missingNutrientPlaceholder
+                    : EnergyDisplay.formatWithUnit(context,
+                        _adjustValueForServing(n.energyKcal100!.toDouble())),
+                textStyleNormal,
+              ),
+              _getNutrimentsTableRow(
+                S.of(context).fatLabel,
+                _formatValue(n.fat100, 'g'),
+                textStyleNormal,
+              ),
+            ],
             _getNutrimentsTableRow(
               '   ${S.of(context).saturatedFatLabel}',
               _formatValue(n.saturatedFat100, 'g'),
               textStyleNormal,
             ),
-            _getNutrimentsTableRow(
-              S.of(context).carbohydrateLabel,
-              _formatValue(n.carbohydrates100, 'g'),
-              textStyleNormal,
-            ),
+            if (showEnergyAndMacros)
+              _getNutrimentsTableRow(
+                S.of(context).carbohydrateLabel,
+                _formatValue(n.carbohydrates100, 'g'),
+                textStyleNormal,
+              ),
             _getNutrimentsTableRow(
               '    ${S.of(context).sugarLabel}',
               _formatValue(n.sugars100, 'g'),

@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/demo/unsplash_attribution.dart';
@@ -353,7 +354,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                   state.totalProtein,
                   state.selectedUnit,
                   state.dayKcalConsumed,
-                  state.dayKcalGoal,
+                  // Without a goal the bar with the day's calories and
+                  // the space it takes are left out.
+                  showsEnergyAndMacros(context) ? state.dayKcalGoal : 0,
                   state.isHydrating,
                 );
               }
@@ -397,6 +400,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
+    final showEnergyAndMacros = showsEnergyAndMacros(context);
     return CustomScrollView(
       controller: _scrollController,
       slivers: [
@@ -505,17 +509,18 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                 children: [
                   Row(
                     children: [
-                      Text(
-                        // A value the food lacks shows as missing, not as
-                        // the bloc's 0 (#1474).
-                        meal.nutriments.energyKcal100 == null
-                            ? missingNutrientPlaceholder
-                            : EnergyDisplay.formatWithUnit(context, totalKcal),
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.w800),
-                      ),
+                      if (showEnergyAndMacros)
+                        Text(
+                          // A value the food lacks shows as missing, not as
+                          // the bloc's 0 (#1474).
+                          meal.nutriments.energyKcal100 == null
+                              ? missingNutrientPlaceholder
+                              : EnergyDisplay.formatWithUnit(context, totalKcal),
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineSmall
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
                       MealValueUnitText(
                         value: double.parse(totalQuantity),
                         meal: meal,
@@ -525,7 +530,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                                 : selectedUnit,
                         usesImperialUnits: _usesImperialUnits,
                         textStyle: Theme.of(context).textTheme.bodyMedium,
-                        prefix: ' / ',
+                        prefix: showEnergyAndMacros ? ' / ' : '',
                       ),
                     ],
                   ),
@@ -533,20 +538,22 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      MealDetailMacroNutrients(
-                        typeString: S.of(context).carbsLabel,
-                        value: meal.nutriments.carbohydrates100 == null
-                            ? null
-                            : totalCarbs,
-                        color: palette.carbs,
-                      ),
-                      MealDetailMacroNutrients(
-                        typeString: S.of(context).fatLabel,
-                        value: meal.nutriments.fat100 == null
-                            ? null
-                            : totalFat,
-                        color: palette.fat,
-                      ),
+                      if (showEnergyAndMacros) ...[
+                        MealDetailMacroNutrients(
+                          typeString: S.of(context).carbsLabel,
+                          value: meal.nutriments.carbohydrates100 == null
+                              ? null
+                              : totalCarbs,
+                          color: palette.carbs,
+                        ),
+                        MealDetailMacroNutrients(
+                          typeString: S.of(context).fatLabel,
+                          value: meal.nutriments.fat100 == null
+                              ? null
+                              : totalFat,
+                          color: palette.fat,
+                        ),
+                      ],
                       MealDetailMacroNutrients(
                         typeString: S.of(context).proteinLabel,
                         value: meal.nutriments.proteins100 == null

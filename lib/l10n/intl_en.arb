@@ -406,6 +406,10 @@
       }
     }
   },
+  "lowKcalWarningBodyNoFigure": "It is below what most adults need, and most adults shouldn't eat this little for any length of time without medical guidance. Please consider speaking with a healthcare professional before sticking to this target.",
+  "@lowKcalWarningBodyNoFigure": {
+    "description": "Shown under lowKcalWarningTitle instead of lowKcalWarningBody while calories are hidden, so it names no calorie figure."
+  },
   "lowKcalWarningViewDisclaimer": "View disclaimer",
   "deleteSelectedRecipesConfirmTitle": "Delete {count} recipe(s)?",
   "deleteTimeDialogContent": "Do you want to delete the selected item?",
@@ -1141,6 +1145,11 @@
   "settingsSaturatedFatGoalDescription": "Daily saturated fat cap in grams. Default reference is 20g.",
   "settingsSaturatedFatGoalLabel": "Saturated fat goal",
   "settingsShowActivityTracking": "Show Activity Tracking",
+  "settingsShowEnergyAndMacrosLabel": "Show calories and macros",
+  "@settingsShowEnergyAndMacrosLabel": {
+    "description": "Display setting, on by default. When off, calories (or kilojoules), carbs and fat are hidden; protein stays. Keep the wording neutral: a display preference, not a health feature."
+  },
+  "settingsShowEnergyAndMacrosSubtitle": "When off, calories, carbs and fat are hidden across the app and on the home-screen widget. Protein and other nutrients stay. Forms you fill in, goal settings, Sources and exported or shared data still include them.",
   "settingsShowMealMacros": "Show Meal Macros",
   "settingsShowMicronutrientsLabel": "Show Micronutrients",
   "settingsShowAiFeaturesLabel": "Show AI Features",

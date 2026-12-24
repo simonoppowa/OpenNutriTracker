@@ -308,6 +308,26 @@ void main() {
       expect(calls.last, 'updateWidget');
     });
 
+    test('relabel keeps hidden figures and the neutral title (#1312)', () async {
+      final store = HomeWidgetCalorieStore();
+      final hidden = CalorieWidgetSnapshot.fromHome(
+        consumedKcal: 777,
+        goalKcal: 2222,
+        offsetMinutes: 0,
+        figuresHidden: true,
+      );
+      final en = lookupS(const Locale('en'));
+      final de = lookupS(const Locale('de'));
+      await store.write(hidden, CalorieWidgetLabels.of(en, hidden));
+
+      await store.relabel(de);
+
+      final all = stored.values.join();
+      expect(all, isNot(contains('777')));
+      expect(all, isNot(contains('2222')));
+      expect(jsonDecode(stored[labelsKey]! as String)['title'], de.appTitle);
+    });
+
     test('relabel after a wipe writes no figure labels', () async {
       final store = HomeWidgetCalorieStore();
       await store.write(snapshot, english);

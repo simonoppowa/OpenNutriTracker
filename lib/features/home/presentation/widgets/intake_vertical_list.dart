@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/presentation/widgets/share_qr_dialog.dart'
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
@@ -134,9 +135,16 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
   bool get _hasMealKcalTarget =>
       widget.mealKcalTarget != null && widget.mealKcalTarget! > 0;
 
-  bool get _shouldShowHeaderSummary => totalKcal > 0 || _hasMealKcalTarget;
+  bool get _shouldShowHeaderSummary => showsEnergyAndMacros(context)
+      ? totalKcal > 0 || _hasMealKcalTarget
+      : widget.showMealMacros && widget.intakeList.isNotEmpty;
 
   String _buildHeaderSummary(BuildContext context) {
+    if (!showsEnergyAndMacros(context)) {
+      // Spelled out: a lone "20 p" would not say what it counts (#1312).
+      return '${totalProteinsGram.toInt()} ${S.of(context).gramUnit} '
+          '${S.of(context).proteinLabel}';
+    }
     final consumed = EnergyDisplay.formatValue(context, totalKcal);
     final kcalLine = _hasMealKcalTarget
         ? S.of(context).diaryMealKcalConsumedOfTarget(
@@ -424,6 +432,7 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
 
   Widget _buildSortMenu(BuildContext context) {
     final current = widget.sortType ?? DiarySortType.timeAdded;
+    final showEnergyAndMacros = showsEnergyAndMacros(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return Semantics(
@@ -440,26 +449,29 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
             checked: current == DiarySortType.timeAdded,
             child: Text(S.of(context).diarySortByTime),
           ),
-          CheckedPopupMenuItem<DiarySortType>(
-            value: DiarySortType.kcal,
-            checked: current == DiarySortType.kcal,
-            child: Text(S.of(context).diarySortByKcal),
-          ),
+          if (showEnergyAndMacros)
+            CheckedPopupMenuItem<DiarySortType>(
+              value: DiarySortType.kcal,
+              checked: current == DiarySortType.kcal,
+              child: Text(S.of(context).diarySortByKcal),
+            ),
           CheckedPopupMenuItem<DiarySortType>(
             value: DiarySortType.protein,
             checked: current == DiarySortType.protein,
             child: Text(S.of(context).diarySortByProtein),
           ),
-          CheckedPopupMenuItem<DiarySortType>(
-            value: DiarySortType.carbs,
-            checked: current == DiarySortType.carbs,
-            child: Text(S.of(context).diarySortByCarbs),
-          ),
-          CheckedPopupMenuItem<DiarySortType>(
-            value: DiarySortType.fat,
-            checked: current == DiarySortType.fat,
-            child: Text(S.of(context).diarySortByFat),
-          ),
+          if (showEnergyAndMacros) ...[
+            CheckedPopupMenuItem<DiarySortType>(
+              value: DiarySortType.carbs,
+              checked: current == DiarySortType.carbs,
+              child: Text(S.of(context).diarySortByCarbs),
+            ),
+            CheckedPopupMenuItem<DiarySortType>(
+              value: DiarySortType.fat,
+              checked: current == DiarySortType.fat,
+              child: Text(S.of(context).diarySortByFat),
+            ),
+          ],
         ],
       ),
     );

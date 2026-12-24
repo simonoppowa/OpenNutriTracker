@@ -76,6 +76,10 @@ class AddConfigUsecase {
     await _configRepository.setConfigShowMealMacros(show);
   }
 
+  Future<void> setConfigShowEnergyAndMacros(bool show) async {
+    await _configRepository.setConfigShowEnergyAndMacros(show);
+  }
+
   Future<void> setSelectedLocale(String? locale) async {
     await _configRepository.setSelectedLocale(locale);
   }

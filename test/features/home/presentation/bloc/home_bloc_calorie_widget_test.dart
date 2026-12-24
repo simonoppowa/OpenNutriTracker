@@ -147,6 +147,7 @@ void main() {
   Future<HomeBloc> home(
     CalorieWidgetStore store, {
     void Function()? duringLoad,
+    bool showEnergyAndMacros = true,
   }) async {
     final db = FakeHiveDBProvider(
       configBox: await Hive.openBox<ConfigDBO>(
@@ -157,6 +158,7 @@ void main() {
     final configs = ConfigDataSource(db);
     await configs.initializeConfig();
     await configs.setConfigDayStartOffsetHours(4);
+    if (!showEnergyAndMacros) await configs.setConfigShowEnergyAndMacros(false);
     final configRepository = ConfigRepository(configs);
 
     final bloc = HomeBloc(
@@ -229,6 +231,22 @@ void main() {
 
     await load(bloc);
     expect(store.written, hasLength(1), reason: 'the next load still writes');
+  });
+
+  test('Home writes no figure for the widget while calories and macros are '
+      'hidden (#1312)', () async {
+    final shown = _RecordingStore();
+    await load(await home(shown));
+    expect(shown.written.single.goalKcal, 2000);
+    expect(shown.written.single.macros, isNotNull);
+
+    final hidden = _RecordingStore();
+    await load(await home(hidden, showEnergyAndMacros: false));
+    final snapshot = hidden.written.single;
+    expect(snapshot.figuresHidden, isTrue);
+    expect(snapshot.hasData, isFalse);
+    expect(snapshot.goalKcal, 0);
+    expect(snapshot.macros, isNull);
   });
 }
 

@@ -92,6 +92,10 @@ class ConfigRepository {
     await _configDataSource.setConfigShowMealMacros(show);
   }
 
+  Future<void> setConfigShowEnergyAndMacros(bool show) async {
+    await _configDataSource.setConfigShowEnergyAndMacros(show);
+  }
+
   Future<void> setUserMacroPct(double carbs, double protein, double fat) async {
     await _configDataSource.setConfigCarbGoalPct(carbs);
     await _configDataSource.setConfigProteinGoalPct(protein);

@@ -57,6 +57,7 @@ class CalorieWidgetLabels {
         s,
         consumedKcal: snapshot.consumedKcal,
         goalKcal: snapshot.goalKcal,
+        figuresHidden: snapshot.figuresHidden,
       );
 
   /// The labels for figures already stored, for when only the language
@@ -65,11 +66,13 @@ class CalorieWidgetLabels {
     S s, {
     required int consumedKcal,
     required int goalKcal,
+    bool figuresHidden = false,
   }) {
     final consumed = '$consumedKcal';
     final goal = '$goalKcal';
     return CalorieWidgetLabels(
-      title: s.trendsCaloriesLabel,
+      // The placeholder's heading: not "Calories" while those are hidden.
+      title: figuresHidden ? s.appTitle : s.trendsCaloriesLabel,
       unit: s.kcalLabel,
       goal: s.calorieWidgetGoalLabel(goal),
       accessibility: s.calorieWidgetAccessibilityLabel(consumed, goal),

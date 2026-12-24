@@ -266,6 +266,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         offsetMinutes: configData.dayStartOffsetTotalMinutes,
         logicalDay: loadDay,
         generation: widgetGeneration,
+        figuresHidden: !configData.showEnergyAndMacros,
         macros: CalorieWidgetMacros(
           proteinIntakeG: totalProteinsIntake.round(),
           proteinGoalG: totalProteinsGoal.round(),
@@ -284,6 +285,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     required int offsetMinutes,
     required DateTime logicalDay,
     required int generation,
+    required bool figuresHidden,
     CalorieWidgetMacros? macros,
   }) async {
     final snapshot = CalorieWidgetSnapshot.fromHome(
@@ -292,6 +294,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       offsetMinutes: offsetMinutes,
       logicalDay: logicalDay,
       macros: macros,
+      figuresHidden: figuresHidden,
     );
     try {
       await _calorieWidgetStore.write(

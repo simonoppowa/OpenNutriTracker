@@ -119,6 +119,11 @@ class CalorieWidgetSnapshot {
   /// decoded from an older write.
   final CalorieWidgetMacros? macros;
 
+  /// True while the user hides calories, carbs and fat (#1312). No figure is
+  /// written then, so the widgets show their "open the app" placeholder and
+  /// nothing hidden is left in the shared storage.
+  final bool figuresHidden;
+
   const CalorieWidgetSnapshot({
     required this.hasData,
     required this.dayId,
@@ -126,6 +131,7 @@ class CalorieWidgetSnapshot {
     required this.consumedKcal,
     required this.goalKcal,
     this.macros,
+    this.figuresHidden = false,
   });
 
   /// Builds the snapshot Home should publish.
@@ -143,6 +149,7 @@ class CalorieWidgetSnapshot {
     required double goalKcal,
     required int offsetMinutes,
     CalorieWidgetMacros? macros,
+    bool figuresHidden = false,
     DateTime? logicalDay,
     DateTime? now,
   }) {
@@ -151,7 +158,7 @@ class CalorieWidgetSnapshot {
         logicalDay ??
         DayBoundaryCalc.logicalDayOfMinutes(now ?? DateTime.now(), offset);
     final goal = goalKcal.round();
-    final hasData = goal > 0;
+    final hasData = goal > 0 && !figuresHidden;
     return CalorieWidgetSnapshot(
       hasData: hasData,
       dayId: formatDayId(day),
@@ -159,6 +166,7 @@ class CalorieWidgetSnapshot {
       consumedKcal: hasData ? consumedKcal.round() : 0,
       goalKcal: hasData ? goal : 0,
       macros: hasData ? macros : null,
+      figuresHidden: figuresHidden,
     );
   }
 
@@ -192,6 +200,7 @@ class CalorieWidgetSnapshot {
     // Omitted rather than null, so older readers (the iOS extension
     // today) decode the same snapshot without knowing about it.
     if (macros != null) 'macros': macros!.toJson(),
+    if (figuresHidden) 'figuresHidden': true,
   };
 
   /// The value stored under [storageKey]: this snapshot with the figure
