@@ -587,6 +587,25 @@ void main() {
       expect(poured[#endTime], poured[#startTime]);
     });
 
+    test('on iOS a meal with no known nutrient is left out', () async {
+      // A HealthKit meal is a correlation over its nutrient samples; Health
+      // Connect takes a record with only a name.
+      final unknown = ExportedMeal(
+        slot: ExportedMealSlot.lunch,
+        time: from,
+        name: 'Mystery',
+      );
+      await serviceOn(
+        HealthTargetPlatform.ios,
+      ).replaceExportedDay(from: from, to: to, meals: [unknown], water: []);
+      expect(callsTo(#writeMeal), isEmpty);
+
+      await serviceOn(
+        HealthTargetPlatform.android,
+      ).replaceExportedDay(from: from, to: to, meals: [unknown], water: []);
+      expect(callsTo(#writeMeal).single[#caloriesConsumed], isNull);
+    });
+
     test('on Android a write spans a second', () async {
       // Health Connect refuses an interval that ends when it starts.
       await serviceOn(

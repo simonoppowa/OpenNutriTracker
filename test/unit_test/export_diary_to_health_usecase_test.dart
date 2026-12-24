@@ -86,17 +86,40 @@ final _oats = MealEntity(
   source: MealSourceEntity.custom,
 );
 
+/// A food that gives its energy and one macro, the macro being a real 0.
+final _quickAdd = MealEntity(
+  code: 'quick',
+  name: 'Quick add',
+  url: null,
+  mealQuantity: null,
+  mealUnit: 'g',
+  servingQuantity: null,
+  servingUnit: 'g',
+  servingSize: null,
+  nutriments: const MealNutrimentsEntity(
+    energyKcal100: 200,
+    carbohydrates100: null,
+    fat100: 0,
+    proteins100: null,
+    sugars100: null,
+    saturatedFat100: null,
+    fiber100: null,
+  ),
+  source: MealSourceEntity.custom,
+);
+
 IntakeEntity _intake({
   required String id,
   required DateTime at,
   IntakeTypeEntity type = IntakeTypeEntity.breakfast,
   double amount = 50,
+  MealEntity? meal,
 }) => IntakeEntity(
   id: id,
   unit: 'g',
   amount: amount,
   type: type,
-  meal: _oats,
+  meal: meal ?? _oats,
   dateTime: at,
 );
 
@@ -202,6 +225,28 @@ void main() {
       expect(config.healthLastExportAt, now);
     },
   );
+
+  test('a value the food does not give is left out, a real 0 is not', () async {
+    await intakeRepository.addIntake(
+      _intake(id: 'q', at: now, meal: _quickAdd),
+    );
+    await intakeRepository.addIntake(
+      _intake(id: 'e', at: yesterdayMorning, meal: MealEntity.empty()),
+    );
+
+    await usecase.exportNow();
+
+    final quick = healthService.replaced.last.meals.single;
+    expect(quick.energyKcal, closeTo(100, 0.001));
+    expect(quick.fatGram, 0);
+    expect(quick.carbsGram, isNull);
+    expect(quick.proteinGram, isNull);
+    expect(quick.hasNutrients, isTrue);
+    final unknown = healthService.replaced.first.meals.single;
+    expect(unknown.energyKcal, isNull);
+    expect(unknown.fatGram, isNull);
+    expect(unknown.hasNutrients, isFalse);
+  });
 
   test('an unchanged diary costs no platform call', () async {
     await intakeRepository.addIntake(_intake(id: 'a', at: now));

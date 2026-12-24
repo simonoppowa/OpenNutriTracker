@@ -1,5 +1,6 @@
 /// A logged meal as the platform health store takes it: nutrients in grams,
-/// energy in kilocalories, and a time inside the diary day it belongs to.
+/// energy in kilocalories, and a time inside the diary day it belongs to. A
+/// nutrient the food does not give is null, never 0.
 class ExportedMeal {
   final ExportedMealSlot slot;
   final DateTime time;
@@ -26,6 +27,19 @@ class ExportedMeal {
     this.saturatedFatGram,
     this.sodiumGram,
   });
+
+  /// Whether the food gave any figure at all. An unknown one is null, a
+  /// known 0 is a figure.
+  bool get hasNutrients => [
+    energyKcal,
+    carbsGram,
+    proteinGram,
+    fatGram,
+    fiberGram,
+    sugarGram,
+    saturatedFatGram,
+    sodiumGram,
+  ].any((value) => value != null);
 
   /// Everything the store is told, in a fixed order, for change detection.
   List<Object?> get fields => [

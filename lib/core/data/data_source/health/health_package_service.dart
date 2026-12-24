@@ -371,6 +371,9 @@ class HealthPackageService implements HealthService {
         ? const Duration(seconds: 1)
         : Duration.zero;
     for (final meal in meals) {
+      // A HealthKit meal is made of its nutrient samples, so one with none
+      // has nothing to hold it.
+      if (_platform == HealthTargetPlatform.ios && !meal.hasNutrients) continue;
       _check(
         await _health.writeMeal(
           mealType: MealType.values.byName(meal.slot.name.toUpperCase()),

@@ -358,10 +358,12 @@ class ExportDiaryToHealthUsecase {
       slot: ExportedMealSlot.values.byName(intake.type.name),
       time: _clamp(time, from, to),
       name: intake.meal.name,
-      energyKcal: _finite(intake.totalKcal),
-      carbsGram: _finite(intake.totalCarbsGram),
-      proteinGram: _finite(intake.totalProteinsGram),
-      fatGram: _finite(intake.totalFatsGram),
+      // Not the intake's totals, which count an unknown value as 0: the
+      // store would then hold a figure the food never gave.
+      energyKcal: perIntake(nutriments.energyKcal100),
+      carbsGram: perIntake(nutriments.carbohydrates100),
+      proteinGram: perIntake(nutriments.proteins100),
+      fatGram: perIntake(nutriments.fat100),
       fiberGram: perIntake(nutriments.fiber100),
       sugarGram: perIntake(nutriments.sugars100),
       saturatedFatGram: perIntake(nutriments.saturatedFat100),
