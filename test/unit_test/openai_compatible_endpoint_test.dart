@@ -343,6 +343,29 @@ void main() {
       );
     });
 
+    test('cut off inside the tool call is no connection problem', () async {
+      // Half the arguments, and what a server that mends them hands over.
+      // The cap is the same next time, so neither is worth trying again.
+      for (final arguments in ['{"items":[{"query":"eg', '', '{}']) {
+        final reply = jsonDecode(replyWith('egg')) as Map<String, dynamic>;
+        final choice = (reply['choices'] as List).first as Map;
+        choice['message']['tool_calls'][0]['function']['arguments'] = arguments;
+
+        await expectLater(
+          send(apiFor(FakeClient(body: jsonEncode(reply)))),
+          failsAs(MealInterpreterFailure.transient),
+          reason: 'not cut off: $arguments',
+        );
+
+        choice['finish_reason'] = 'length';
+        await expectLater(
+          send(apiFor(FakeClient(body: jsonEncode(reply)))),
+          failsAs(MealInterpreterFailure.cutOff),
+          reason: arguments,
+        );
+      }
+    });
+
     test('a tool call that made it out whole is used', () async {
       final reply = jsonDecode(replyWith('egg')) as Map<String, dynamic>;
       (reply['choices'] as List).first['finish_reason'] = 'length';

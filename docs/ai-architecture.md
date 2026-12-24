@@ -159,12 +159,11 @@ that is not forced to call the tool, and 8192 for Mistral's hosted API reached a
 (#1723), at its global address and its two regional ones. Other servers of yours keep 1024, because
 vLLM refuses a cap larger than the context it was started with. When the chat-completions client gets
 a reply that stopped at the cap with no tool call in it, it reports `cutOff`, and not a model that
-will not call the tool. That is not transient either: the connection was fine and the cap is the same
+will not call the tool. Half a tool call that does not parse is `cutOff` there too, while a partial
+list that parses is believed as though it were the whole answer. A cut-off reply is not transient either: the connection was fine and the cap is the same
 next time, so both paths say the reply was cut off and offer Settings, where another model can be
-picked. The direct Anthropic and OpenAI clients do not make the distinction and still report
-`unsupported`. Everything else about a truncated reply is judged only on whether what arrived still
-parses: losing a closing brace makes it malformed and lands it with everything above, while a partial
-list that parses is believed as though it were the whole answer.
+picked. The direct Anthropic and OpenAI clients do not make the distinction: no tool call is
+`unsupported` there, and half of one is transient.
 
 **None of the three clients puts what you typed, or your photograph, into a log or an error
 string.** A socket error can carry the request URL and, on some platforms, part of the payload,

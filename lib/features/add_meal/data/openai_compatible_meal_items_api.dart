@@ -452,11 +452,27 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
       if (function is! Map) continue;
       if (function['name'] != mealItemsToolName) continue;
 
-      return mealItemsFromJson(_argumentsFrom(function['arguments']));
+      try {
+        return mealItemsFromJson(_argumentsFrom(function['arguments']));
+      } on MealInterpreterException {
+        // Half a tool call. Left as `transient`, it would send the user to
+        // check a connection that is fine, and the next try ends here too.
+        if (!_hitTheCap(choice)) rethrow;
+        throw const MealInterpreterException(
+          'reply cut off inside the tool call',
+          failure: MealInterpreterFailure.cutOff,
+        );
+      }
     }
 
     throw _noToolCall(choice);
   }
+
+  /// Whether the reply stopped because it reached a cap on its length.
+  /// `model_length` is listed beside `length` in Mistral's reference and reads
+  /// as the same thing for the context window.
+  static bool _hitTheCap(Map<dynamic, dynamic> choice) =>
+      const {'length', 'model_length'}.contains(choice['finish_reason']);
 
   /// What a reply without the tool call says, which depends on whether the
   /// model had finished.
@@ -464,8 +480,7 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
   /// **Cut off at the token budget, it says nothing about the model.** One
   /// that thinks first spends [maxTokens] before it answers, and reading that
   /// as a refusal can report a model that takes photographs as text only
-  /// (#1723). `model_length` is listed beside `length` in Mistral's reference
-  /// and reads as the same thing for the context window.
+  /// (#1723).
   ///
   /// **Finished, it is a refusal.** Not the default `transient`, which would
   /// send the user to check a connection that just delivered a 200. A model
@@ -475,16 +490,15 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
   /// the most popular local runtime this is the expected failure rather than a
   /// rare one, and #779's probe has to be able to tell it from a blip.
   MealInterpreterException _noToolCall(Map<dynamic, dynamic> choice) =>
-      switch (choice['finish_reason']) {
-        'length' || 'model_length' => const MealInterpreterException(
+      _hitTheCap(choice)
+      ? const MealInterpreterException(
           'reply cut off before the tool call',
           failure: MealInterpreterFailure.cutOff,
-        ),
-        _ => const MealInterpreterException(
+        )
+      : const MealInterpreterException(
           'response has no tool call',
           failure: MealInterpreterFailure.unsupported,
-        ),
-      };
+        );
 
   /// A 200 that is not a success.
   ///

@@ -57,8 +57,8 @@ enum MealInterpreterFailure {
   /// something durable about that machine (#774).
   timeout,
 
-  /// The model ran into the cap on the length of its reply before it called
-  /// the tool.
+  /// The model ran into the cap on the length of its reply before it had
+  /// finished calling the tool.
   ///
   /// Says as little about what the model can do as [timeout] — one that thinks
   /// first can spend the whole cap thinking (#1723) — and is told apart from it
