@@ -1,0 +1,220 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
+import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/quick_add_bottom_sheet.dart';
+import 'package:opennutritracker/generated/l10n.dart';
+import 'package:provider/provider.dart';
+
+import '../../../../helpers/test_l10n.dart';
+
+/// Holds the write open until [gate] is completed, then fails when it
+/// completes with an error.
+class _GatedAddIntakeUsecase extends Fake implements AddIntakeUsecase {
+  final gate = Completer<void>();
+
+  @override
+  Future<void> addIntake(IntakeEntity intakeEntity) => gate.future;
+}
+
+/// #1673: a tap beside the Quick Add form, a swipe or Back must not throw
+/// away what was typed.
+void main() {
+  Future<void> openSheet(WidgetTester tester, {LogTray? tray}) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<EnergyUnitProvider>(
+        create: (_) => EnergyUnitProvider(),
+        child: MaterialApp(
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showQuickAddBottomSheet(
+                  context,
+                  intakeType: IntakeTypeEntity.lunch,
+                  day: DateTime(2026, 12, 24),
+                  logTray: tray,
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QuickAddBottomSheet), findsOneWidget);
+  }
+
+  Finder field(String identifier) => find.descendant(
+    of: find.bySemanticsIdentifier(identifier),
+    matching: find.byType(TextField),
+  );
+
+  Future<void> type(WidgetTester tester, String identifier, String text) async {
+    await tester.enterText(field(identifier), text);
+    await tester.pumpAndSettle();
+  }
+
+  final sheet = find.byType(QuickAddBottomSheet);
+  final prompt = find.text(l10nEn.discardChangesTitle);
+
+  final dismissals = <String, Future<void> Function(WidgetTester)>{
+    'a tap beside it': (tester) => tester.tapAt(const Offset(200, 20)),
+    'Back': (tester) => tester.binding.handlePopRoute(),
+    'a fling down on the title': (tester) => tester.fling(
+      find.text(l10nEn.quickAddBottomSheetTitle),
+      const Offset(0, 300),
+      1500,
+    ),
+    'a slow drag down on the title': (tester) => tester.timedDrag(
+      find.text(l10nEn.quickAddBottomSheetTitle),
+      const Offset(0, 420),
+      const Duration(seconds: 2),
+    ),
+    'a fling down on the handle': (tester) => tester.flingFrom(
+      tester.getTopLeft(find.byType(BottomSheet)) + const Offset(206, 24),
+      const Offset(0, 300),
+      1500,
+    ),
+    'the handle\'s screen reader action': (tester) async {
+      final handle = find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.bySemanticsLabel('Dismiss'),
+      );
+      tester.semantics.tap(find.semantics.byLabel('Dismiss').first);
+      expect(handle, findsOneWidget);
+    },
+  };
+
+  for (final MapEntry(key: name, value: dismiss) in dismissals.entries) {
+    testWidgets('$name closes an empty form at once', (tester) async {
+      await openSheet(tester);
+
+      await dismiss(tester);
+      await tester.pumpAndSettle();
+
+      expect(prompt, findsNothing);
+      expect(sheet, findsNothing);
+    });
+
+    testWidgets('$name asks before dropping a filled form', (tester) async {
+      await openSheet(tester);
+      await type(tester, 'quick-add-title', 'Cake');
+
+      await dismiss(tester);
+      await tester.pumpAndSettle();
+
+      expect(prompt, findsOneWidget);
+      await tester.tap(find.text(l10nEn.dialogCancelLabel));
+      await tester.pumpAndSettle();
+      expect(prompt, findsNothing);
+      expect(sheet, findsOneWidget);
+      expect(find.text('Cake').hitTestable(), findsOneWidget);
+
+      await dismiss(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.discardChangesConfirmLabel));
+      await tester.pumpAndSettle();
+      expect(sheet, findsNothing);
+    });
+  }
+
+  // Every field counts, not only the two that enable Add.
+  for (final identifier in [
+    'quick-add-title',
+    'quick-add-energy',
+    'quick-add-carbs',
+    'quick-add-fat',
+    'quick-add-protein',
+  ]) {
+    testWidgets('$identifier alone is worth asking about', (tester) async {
+      await openSheet(tester);
+      await type(tester, identifier, '12');
+
+      await tester.tapAt(const Offset(200, 20));
+      await tester.pumpAndSettle();
+      expect(prompt, findsOneWidget);
+    });
+  }
+
+  testWidgets('a second stray tap closes the question, not the form', (
+    tester,
+  ) async {
+    await openSheet(tester);
+    await type(tester, 'quick-add-title', 'Cake');
+
+    await tester.tapAt(const Offset(200, 20));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(200, 20));
+    await tester.pumpAndSettle();
+
+    expect(prompt, findsNothing);
+    expect(sheet, findsOneWidget);
+    expect(find.text('Cake'), findsOneWidget);
+  });
+
+  testWidgets('a form cleared again closes at once', (tester) async {
+    await openSheet(tester);
+    await type(tester, 'quick-add-title', 'Cake');
+    await type(tester, 'quick-add-title', '  ');
+
+    await tester.tapAt(const Offset(200, 20));
+    await tester.pumpAndSettle();
+
+    expect(prompt, findsNothing);
+    expect(sheet, findsNothing);
+  });
+
+  testWidgets('adding to the list closes the filled form without asking', (
+    tester,
+  ) async {
+    final tray = LogTray();
+    addTearDown(tray.dispose);
+    await openSheet(tester, tray: tray);
+    await type(tester, 'quick-add-title', 'Cake');
+    await type(tester, 'quick-add-energy', '350');
+
+    await tester.tap(find.bySemanticsIdentifier('quick-add-add-to-list'));
+    await tester.pumpAndSettle();
+
+    expect(prompt, findsNothing);
+    expect(sheet, findsNothing);
+    expect(tray.items.single.meal.name, 'Cake');
+  });
+
+  testWidgets('while the entry is being saved, a tap beside it does nothing; '
+      'after a failed save it asks again', (tester) async {
+    final addIntake = _GatedAddIntakeUsecase();
+    locator.registerSingleton<AddIntakeUsecase>(addIntake);
+    addTearDown(locator.reset);
+    await openSheet(tester);
+    await type(tester, 'quick-add-title', 'Cake');
+    await type(tester, 'quick-add-energy', '350');
+
+    await tester.tap(find.bySemanticsIdentifier('quick-add-submit'));
+    await tester.pump();
+    await tester.tapAt(const Offset(200, 20));
+    await tester.pump(const Duration(seconds: 1));
+    expect(prompt, findsNothing);
+    expect(sheet, findsOneWidget);
+
+    addIntake.gate.completeError(StateError('disk full'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cake'), findsOneWidget);
+    await tester.tapAt(const Offset(200, 20));
+    await tester.pumpAndSettle();
+    expect(prompt, findsOneWidget);
+  });
+}
