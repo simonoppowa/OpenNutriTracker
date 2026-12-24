@@ -1,7 +1,8 @@
 name: Setup Gradle
 description: >-
-  Restores the Gradle cache (read-only on pull requests) and downloads the
-  Gradle distribution with retries. Run it after Java and Flutter are set up,
+  Restores the Gradle cache (read-only on pull requests), downloads the
+  Gradle distribution with retries and makes later builds in the job retry
+  dependency downloads for longer. Run it after Java and Flutter are set up,
   before the first Flutter build.
 outputs:
   cache-hit:
@@ -34,6 +35,21 @@ runs:
         key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle-wrapper.properties', 'pubspec.lock', '.fvmrc') }}
         restore-keys: |
           ${{ runner.os }}-gradle-
+
+    # Gradle retries a dependency download on a timeout, a 5xx or a 429, but
+    # only 3 times within 3 s. Maven Central's rate limit outlasted that and
+    # failed android-integration-tests on PR #1704. 7 attempts wait up to 63 s
+    # (1+2+4+8+16+32). A 404 or a broken build still fails at once. This goes
+    # in the user's gradle.properties so it also reaches the builds that
+    # `flutter build` and `flutter test` start.
+    - name: Retry dependency downloads for longer
+      shell: bash
+      run: |
+        mkdir -p ~/.gradle
+        cat >> ~/.gradle/gradle.properties <<'EOF'
+        systemProp.org.gradle.internal.repository.max.tentatives=7
+        systemProp.org.gradle.internal.repository.initial.backoff=1000
+        EOF
 
     # The wrapper downloads gradle-*-all.zip on its first run and has no
     # retry, so a single HTTP 504 from services.gradle.org (which redirects to
