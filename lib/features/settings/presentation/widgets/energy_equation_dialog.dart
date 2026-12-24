@@ -35,6 +35,11 @@ class _EnergyEquationDialogState extends State<EnergyEquationDialog> {
   late EnergyEquationEntity _selected = widget.initialEquation;
   bool _saving = false;
 
+  /// Whether a save got as far as writing the setting. If the step after it
+  /// failed, the initial choice is no longer what is stored, so picking it
+  /// again has to be written too.
+  bool _written = false;
+
   /// Both equations are published for adults, so the notice from onboarding
   /// holds whichever is picked.
   bool _showAdultNotice = false;
@@ -54,13 +59,14 @@ class _EnergyEquationDialogState extends State<EnergyEquationDialog> {
   }
 
   Future<void> _save() async {
-    if (_selected == widget.initialEquation) {
+    if (_selected == widget.initialEquation && !_written) {
       Navigator.of(context).pop();
       return;
     }
     setState(() => _saving = true);
     try {
       await widget.settingsBloc.setEnergyEquation(_selected);
+      _written = true;
       widget.settingsBloc.add(LoadSettingsEvent());
       widget.homeBloc.add(const LoadItemsEvent());
       await widget.settingsBloc.updateTrackedDay(

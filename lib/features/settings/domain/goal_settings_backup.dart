@@ -6,8 +6,8 @@ import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart'
 /// `goal_settings.json` (#1363).
 ///
 /// Only the goals the config keeps per profile (see `ConfigDataSource`):
-/// the kcal adjustment, the energy equation, the macro split, the per-meal kcal shares and the
-/// daily water goal. Device-wide preferences (theme, language, units,
+/// the kcal adjustment, the energy equation, the macro split, the per-meal
+/// kcal shares and the daily water goal. Device-wide preferences (theme, language, units,
 /// notifications, consents) and the health-import state are left out; see
 /// `docs/export-format.md` for why. Per-nutrient goals are not here either:
 /// they are stored on each tracked day and travel in

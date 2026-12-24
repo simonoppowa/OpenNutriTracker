@@ -22,6 +22,7 @@ final _logicalDay = DateTime(2026, 10, 10);
 class _FakeSettingsBloc extends Fake implements SettingsBloc {
   final List<String> calls;
   bool failWrite = false;
+  bool failDayUpdate = false;
 
   _FakeSettingsBloc(this.calls);
 
@@ -37,6 +38,7 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   @override
   Future<void> updateTrackedDay(DateTime day) async {
     await Future<void>.delayed(Duration.zero);
+    if (failDayUpdate) throw StateError('no row');
     expect(day, _logicalDay);
     calls.add('updateTrackedDay');
   }
@@ -194,6 +196,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(recorder.log.first, 'set mifflinStJeor');
     expect(find.byType(EnergyEquationDialog), findsNothing);
+  });
+
+  testWidgets("when only today's goal fails to update, going back to the "
+      'first choice is still written', (tester) async {
+    await open(tester);
+    await pick(tester, l10nEn.calculationsTDEEMifflinLabel);
+    settingsBloc.failDayUpdate = true;
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isA<StateError>());
+    expect(recorder.log, ['set mifflinStJeor']);
+
+    settingsBloc.failDayUpdate = false;
+    await pick(
+      tester,
+      '${l10nEn.calculationsTDEEIOM2006Label} '
+      '${l10nEn.calculationsRecommendedLabel}',
+    );
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pumpAndSettle();
+    expect(recorder.log.sublist(1, 3), ['set iom2005', 'updateTrackedDay']);
   });
 
   testWidgets('under 19 the adult-equation notice shows for both', (
