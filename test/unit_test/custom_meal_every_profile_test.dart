@@ -328,9 +328,6 @@ void main() {
       (HiveDBProvider.intakeBoxName, '_guest'),
       (HiveDBProvider.favouriteMealBoxName, '_guest'),
       (HiveDBProvider.trackedDayBoxName, '_guest'),
-      (HiveDBProvider.userBoxName, '_guest'),
-      (HiveDBProvider.configBoxName, '_guest'),
-      (HiveDBProvider.userActivityBoxName, '_guest'),
     ]);
     expect(
       db.closedScopedBoxes.toSet(),
@@ -379,6 +376,29 @@ void main() {
       expect(state, isA<CustomMealsFailedState>());
     });
   }
+
+  // A delete takes the calories off a day before the macros, and can fail
+  // between the two.
+  test('a delete run again corrects macros that did not follow the '
+      'calories', () async {
+    final oats = customMeal('oats');
+    await customMealBox.add(MealDBO.fromMealEntity(oats));
+    await log(intakeBox, trackedDayBox, configBox, []);
+    final partnerDays = trackedDaysOf(partnerBoxes);
+    await log(intakesOf(partnerBoxes), partnerDays, configOf(partnerBoxes), [
+      intakeOf('p1', oats),
+    ]);
+    await intakesOf(partnerBoxes).clear();
+    final partnerDay = partnerDays.values.single..caloriesTracked = 0;
+    await partnerDays.put(partnerDays.keys.single, partnerDay);
+
+    await run(customMealsBloc(), DeleteCustomMealEvent('oats'));
+
+    final corrected = partnerDays.values.single;
+    expect(corrected.carbsTracked, 0);
+    expect(corrected.fatTracked, 0);
+    expect(corrected.proteinTracked, 0);
+  });
 
   // A star outlives the meal as the snapshot it holds, which an edit made
   // outside the edit form leaves behind.
@@ -530,6 +550,98 @@ void main() {
       expect(partnerDay.carbsTracked, closeTo(kcal / 10, 1e-6));
       expect(partnerDay.fatTracked, closeTo(kcal / 50, 1e-6));
       expect(partnerDay.proteinTracked, closeTo(kcal / 20, 1e-6));
+      expect(db.closedScopedBoxes.toSet(), db.openedScopedBoxes.toSet());
+    });
+
+    for (final baseName in [
+      HiveDBProvider.userBoxName,
+      HiveDBProvider.configBoxName,
+      HiveDBProvider.userActivityBoxName,
+    ]) {
+      test("a $name goes through when the unreadable $baseName is of a "
+          'profile with nothing to change', () async {
+        await logOatsAndRiceInEveryProfile();
+        await trackedDaysOf(guestBoxes).clear();
+        await intakesOf(guestBoxes).clear();
+        await log(
+          intakesOf(guestBoxes),
+          trackedDaysOf(guestBoxes),
+          configOf(guestBoxes),
+          [intakeOf('g3', customMeal('rice', kcal: 130))],
+        );
+        db.unreadableBox = (baseName, '_guest');
+
+        final state = await run(customMealsBloc(), event);
+
+        expect(state, isNot(isA<CustomMealsChangeFailedState>()));
+        expect(customMealBox.values.map((meal) => meal.code), ['rice']);
+        expect(trackedDayBox.values.single.caloriesTracked, kcalAfter);
+        expect(trackedDaysOf(guestBoxes).values.single.caloriesTracked, 130);
+        expect(db.closedScopedBoxes.toSet(), db.openedScopedBoxes.toSet());
+      });
+    }
+
+    // The guest logged none of the meal, but an earlier try left its days
+    // wrong. The two errors cancel out over all its days, so only a look at
+    // each day finds them.
+    test("a $name corrects, or else stops before, a profile with wrong totals "
+        'and no entry of the meal', () async {
+      await logOatsAndRiceInEveryProfile();
+      final guestIntakes = intakesOf(guestBoxes);
+      final guestDays = trackedDaysOf(guestBoxes);
+      final rice = customMeal('rice', kcal: 130);
+      await guestIntakes.clear();
+      await guestDays.clear();
+      await guestIntakes.addAll([
+        intakeOf('g1', rice),
+        IntakeDBO(
+          id: 'g2',
+          unit: 'g',
+          amount: 100,
+          type: IntakeTypeDBO.breakfast,
+          meal: MealDBO.fromMealEntity(rice),
+          dateTime: day.add(const Duration(days: 1)),
+        ),
+      ]);
+      final rows = AddTrackedDayUsecase(
+        TrackedDayRepository(
+          TrackedDayDataSource(
+            FakeHiveDBProvider(
+              trackedDayBox: guestDays,
+              configBox: configOf(guestBoxes),
+              appConfigBox: appConfigBox,
+            ),
+          ),
+        ),
+      );
+      for (final (offset, kcal) in [(0, 180.0), (1, 80.0)]) {
+        final date = day.add(Duration(days: offset));
+        await rows.addNewTrackedDay(date, 2000, 250, 70, 100);
+        await rows.addDayCaloriesTracked(date, kcal);
+        await rows.addDayMacrosTracked(
+          date,
+          carbsTracked: 13,
+          fatTracked: 2.6,
+          proteinTracked: 6.5,
+        );
+      }
+      List<double> guestKcal() => [
+        for (final day in guestDays.values) day.caloriesTracked,
+      ];
+      final bloc = customMealsBloc();
+
+      db.unreadableBox = (HiveDBProvider.userActivityBoxName, '_guest');
+      expect(await run(bloc, event), isA<CustomMealsChangeFailedState>());
+      expect(customMealBox.values.map((meal) => meal.code), ['oats', 'rice']);
+      expect(trackedDayBox.values.single.caloriesTracked, 330);
+      expect(guestKcal(), [180, 80]);
+
+      db.unreadableBox = null;
+      expect(
+        await run(bloc, event),
+        isNot(isA<CustomMealsChangeFailedState>()),
+      );
+      expect(guestKcal(), [closeTo(130, 1e-6), closeTo(130, 1e-6)]);
       expect(db.closedScopedBoxes.toSet(), db.openedScopedBoxes.toSet());
     });
 
