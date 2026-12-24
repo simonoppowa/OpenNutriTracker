@@ -228,7 +228,10 @@ class _CustomMealsTabState extends State<CustomMealsTab> {
                           ),
                         ),
                       )
-                    : list,
+                    : Semantics(
+                        identifier: 'custom-foods-list',
+                        child: list,
+                      ),
               ),
             ],
           );

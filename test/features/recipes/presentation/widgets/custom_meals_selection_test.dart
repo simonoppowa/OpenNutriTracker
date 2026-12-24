@@ -94,6 +94,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
+    expect(byId('custom-foods-list'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), ' tomate  nudeln ');
     await tester.pumpAndSettle();

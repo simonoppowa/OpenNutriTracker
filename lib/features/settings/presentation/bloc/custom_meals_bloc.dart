@@ -23,6 +23,8 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
   final MergeCustomMealsUseCase _mergeCustomMealsUseCase;
   final FavouriteMealRepository _favouriteMealRepository; // #1307
 
+  bool _bulkDeleting = false;
+
   CustomMealsBloc(
     this._customMealDataSource,
     this._getIntakeUsecase,
@@ -32,6 +34,8 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
     this._favouriteMealRepository,
   ) : super(CustomMealsInitial()) {
     on<LoadCustomMealsEvent>((event, emit) async {
+      // The bulk delete shows the list itself once it is done.
+      if (_bulkDeleting) return;
       emit(CustomMealsLoadingState());
       try {
         final meals = _customMealDataSource
@@ -87,6 +91,7 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
     });
 
     on<RemoveCustomMealsFromLibraryEvent>((event, emit) async {
+      _bulkDeleting = true;
       emit(CustomMealsLoadingState());
       int selectedIn(Iterable<MealDBO> meals) => meals
           .where((m) => event.mealKeys.contains(m.code ?? m.name ?? ''))
@@ -127,6 +132,8 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
       } catch (error) {
         log.severe(error);
         emit(CustomMealsFailedState());
+      } finally {
+        _bulkDeleting = false;
       }
     });
 

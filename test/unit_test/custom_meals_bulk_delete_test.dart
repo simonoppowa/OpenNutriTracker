@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
@@ -223,6 +225,42 @@ void main() {
     expect(left(), isEmpty);
   });
 
+  test('coming back to the app during a delete does not show the list half '
+      'deleted', () async {
+    await meals.addAll([
+      _meal('uuid-1', 'Linsen'),
+      _meal('uuid-2', 'Obstsalat'),
+      _meal('uuid-3', 'Suppe'),
+    ]);
+    final held = library.held = Completer<void>();
+    final shown = <List<String?>>[];
+    final states = bloc.stream.listen((state) {
+      if (state is CustomMealsLoadedState) {
+        shown.add(state.meals.map((m) => m.name).toList());
+      }
+    });
+    addTearDown(states.cancel);
+
+    final done = delete({'uuid-1', 'uuid-2'});
+    await pumpEventQueue();
+    bloc.add(LoadCustomMealsEvent());
+    await pumpEventQueue();
+    held.complete();
+    await done;
+    await pumpEventQueue();
+
+    expect(shown, [
+      ['Suppe'],
+    ]);
+
+    // Later on it loads as ever, also after a delete that failed.
+    library.failing = 'uuid-3';
+    await delete({'uuid-3'});
+    bloc.add(LoadCustomMealsEvent());
+    await pumpEventQueue();
+    expect(shown, hasLength(3));
+  });
+
   test(
     'a meal that is already gone, and no meal at all, are no failure',
     () async {
@@ -246,10 +284,14 @@ class _FailingLibrary extends CustomMealDataSource {
 
   String? failing;
 
+  /// Every delete waits for this one.
+  Completer<void>? held;
+
   @override
-  Future<void> deleteCustomMeal(String mealKey) {
+  Future<void> deleteCustomMeal(String mealKey) async {
     if (mealKey == failing) throw const FormatException('disk full');
-    return super.deleteCustomMeal(mealKey);
+    await held?.future;
+    await super.deleteCustomMeal(mealKey);
   }
 }
 
