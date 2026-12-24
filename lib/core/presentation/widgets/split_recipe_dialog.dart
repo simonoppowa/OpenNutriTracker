@@ -4,7 +4,7 @@ import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// Asks before a logged recipe is replaced by its ingredients (#1264), and
-/// says so when they no longer add up to what was logged.
+/// says so when their nutrition differs from what was logged.
 class SplitRecipeDialog extends StatelessWidget {
   final RecipeSplit split;
 
@@ -13,6 +13,11 @@ class SplitRecipeDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final before = EnergyDisplay.formatWithUnit(
+      context,
+      split.original.totalKcal,
+    );
+    final after = EnergyDisplay.formatWithUnit(context, split.totalKcal);
     return AlertDialog(
       scrollable: true,
       title: Text(s.splitRecipeDialogTitle),
@@ -24,10 +29,9 @@ class SplitRecipeDialog extends StatelessWidget {
           if (!split.keepsNutrition) ...[
             const SizedBox(height: 16),
             Text(
-              s.splitRecipeChangedLabel(
-                EnergyDisplay.formatWithUnit(context, split.original.totalKcal),
-                EnergyDisplay.formatWithUnit(context, split.totalKcal),
-              ),
+              before == after
+                  ? s.splitRecipeNutrientsChangedLabel
+                  : s.splitRecipeChangedLabel(before, after),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ],

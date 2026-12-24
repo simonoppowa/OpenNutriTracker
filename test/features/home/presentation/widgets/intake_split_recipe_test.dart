@@ -26,6 +26,7 @@ import '../../../../helpers/test_l10n.dart';
 class _FakeSplit extends Fake implements SplitRecipeIntakeUsecase {
   bool available = true;
   bool keepsNutrition = true;
+  double splitAmount = 60;
   bool result = true;
   Object? error;
   Completer<void>? gate;
@@ -36,7 +37,9 @@ class _FakeSplit extends Fake implements SplitRecipeIntakeUsecase {
       ? null
       : RecipeSplit(
           original: intake,
-          entries: [_intake('part', MealSourceEntity.custom, amount: 60)],
+          entries: [
+            _intake('part', MealSourceEntity.custom, amount: splitAmount),
+          ],
           keepsNutrition: keepsNutrition,
         );
 
@@ -221,6 +224,18 @@ void main() {
       find.text(l10nEn.splitRecipeChangedLabel('200 kcal', '120 kcal')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('says so when the energy stays and other values change', (
+    tester,
+  ) async {
+    split
+      ..keepsNutrition = false
+      ..splitAmount = 100;
+    await openDialog(tester);
+
+    expect(find.text(l10nEn.splitRecipeNutrientsChangedLabel), findsOneWidget);
+    expect(find.textContaining('200 kcal before'), findsNothing);
   });
 
   testWidgets('splits on OK and reloads Home and the Diary', (tester) async {
