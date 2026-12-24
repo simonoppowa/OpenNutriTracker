@@ -18,16 +18,31 @@ class DeleteWeightLogUsecase {
   /// Adding today's reading sets the user's current weight (see
   /// `AddWeightLogUsecase`), so deleting it sets the weight back to the
   /// newest reading left; otherwise the kcal goal and BMI keep a reading
-  /// the log no longer has. With no reading left, the weight stays.
+  /// the log no longer has. A reading dated in the future is not one to go
+  /// back to. With no reading left, the weight stays.
+  ///
+  /// The weight is saved before the row goes: if that save fails, the row
+  /// is still there to delete again.
   Future<void> deleteEntry(WeightLogEntity entry) async {
-    await _weightLogRepository.deleteEntry(entry.filedDay ?? entry.date);
+    final filed = (entry.filedDay ?? entry.date).toParsedDay();
+    final now = DateTime.now();
+    final today = now.toParsedDay();
+    // Either day counts: after a time-zone change the reading saved as
+    // today's can be filed under, or show, a neighbouring day.
+    if (filed == today || entry.date.toParsedDay() == today) {
+      final left = (await _weightLogRepository.getAllEntries()).where(
+        (e) =>
+            (e.filedDay ?? e.date).toParsedDay() != filed &&
+            !e.date.isAfter(now),
+      );
+      if (left.isNotEmpty) {
+        final newest = left.reduce((a, b) => a.date.isAfter(b.date) ? a : b);
+        final user = await _userRepository.getUserData();
+        user.weightKG = newest.weightKg;
+        await _userRepository.updateUserData(user);
+      }
+    }
 
-    if (entry.date.toParsedDay() != DateTime.now().toParsedDay()) return;
-    final left = await _weightLogRepository.getAllEntries();
-    if (left.isEmpty) return;
-    final newest = left.reduce((a, b) => a.date.isAfter(b.date) ? a : b);
-    final user = await _userRepository.getUserData();
-    user.weightKG = newest.weightKg;
-    await _userRepository.updateUserData(user);
+    await _weightLogRepository.deleteEntry(entry.filedDay ?? entry.date);
   }
 }

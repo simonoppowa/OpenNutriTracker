@@ -20,12 +20,14 @@ class _FakeUserRepository extends Fake implements UserRepository {
 
   UserEntity user;
   int saves = 0;
+  bool failSaves = false;
 
   @override
   Future<UserEntity> getUserData() async => user;
 
   @override
   Future<void> updateUserData(UserEntity userEntity) async {
+    if (failSaves) throw StateError('disk full');
     user = userEntity;
     saves++;
   }
@@ -213,6 +215,71 @@ void main() {
 
       expect(users.user.weightKG, 80.0);
       expect(users.saves, 0);
+    });
+
+    test('goes back when today\'s reading shows as yesterday after '
+        'travelling west', () async {
+      final weekAgo = DateTime(now.year, now.month, now.day - 7);
+      await box.put(
+        weekAgo.toParsedDay(),
+        WeightLogDBO(date: weekAgo, weightKg: 82.0),
+      );
+      // Midnight where it was saved is the evening before, here.
+      await box.put(
+        today.toParsedDay(),
+        WeightLogDBO(
+          date: DateTime(now.year, now.month, now.day - 1, 18),
+          weightKg: 80.0,
+        ),
+      );
+
+      await deleteUsecase.deleteEntry(await shownEntry(80.0));
+
+      expect(users.user.weightKG, 82.0);
+    });
+
+    test('skips a reading dated in the future', () async {
+      final yesterday = DateTime(now.year, now.month, now.day - 1);
+      final nextWeek = DateTime(now.year, now.month, now.day + 7);
+      await box.put(
+        yesterday.toParsedDay(),
+        WeightLogDBO(date: yesterday, weightKg: 82.0),
+      );
+      await box.put(
+        today.toParsedDay(),
+        WeightLogDBO(date: today, weightKg: 80.0),
+      );
+      await box.put(
+        nextWeek.toParsedDay(),
+        WeightLogDBO(date: nextWeek, weightKg: 90.0),
+      );
+
+      await deleteUsecase.deleteEntry(await shownEntry(80.0));
+
+      expect(users.user.weightKG, 82.0);
+    });
+
+    test('and the log both stay when the weight cannot be saved, so the '
+        'delete can be tried again', () async {
+      final yesterday = DateTime(now.year, now.month, now.day - 1);
+      await box.put(
+        yesterday.toParsedDay(),
+        WeightLogDBO(date: yesterday, weightKg: 82.0),
+      );
+      await box.put(
+        today.toParsedDay(),
+        WeightLogDBO(date: today, weightKg: 80.0),
+      );
+      final entry = await shownEntry(80.0);
+
+      users.failSaves = true;
+      await expectLater(deleteUsecase.deleteEntry(entry), throwsStateError);
+      expect(box.containsKey(today.toParsedDay()), isTrue);
+
+      users.failSaves = false;
+      await deleteUsecase.deleteEntry(entry);
+      expect(box.keys, [yesterday.toParsedDay()]);
+      expect(users.user.weightKG, 82.0);
     });
   });
 }
