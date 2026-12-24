@@ -220,6 +220,10 @@ class ConfigDataSource {
     await _update((c) => c.showMealMacros = show);
   }
 
+  Future<void> setConfigShowMealKcalTargets(bool show) async {
+    await _update((c) => c.showMealKcalTargets = show);
+  }
+
   Future<void> setNotificationsEnabled(bool enabled) async {
     await _update((c) => c.notificationsEnabled = enabled);
   }

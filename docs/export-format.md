@@ -267,8 +267,9 @@ Only goals that belong to a profile are in the file:
   They belong in this file once they apply beyond the day they were set on
   ([#1316](https://github.com/simonoppowa/OpenNutriTracker/issues/1316)).
 - **Device-wide preferences** — theme, accent colour, language, units, kJ /
-  kcal, reminders, the diary day boundary, view toggles, food sources — are
-  shared by every profile on the device, so a restore into one profile should
+  kcal, reminders, the diary day boundary, view toggles (including the one
+  that hides the per-meal calorie targets), food sources — are shared by
+  every profile on the device, so a restore into one profile should
   not change them for the others. Reminders also need the system's permission
   on the new device, and the privacy consents must be given there, not
   carried over in a file. They survive a profile reset; after a reinstall they

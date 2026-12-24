@@ -147,6 +147,7 @@ void main() {
   Future<HomeBloc> home(
     CalorieWidgetStore store, {
     void Function()? duringLoad,
+    bool showMealKcalTargets = true,
   }) async {
     final db = FakeHiveDBProvider(
       configBox: await Hive.openBox<ConfigDBO>(
@@ -157,6 +158,7 @@ void main() {
     final configs = ConfigDataSource(db);
     await configs.initializeConfig();
     await configs.setConfigDayStartOffsetHours(4);
+    await configs.setConfigShowMealKcalTargets(showMealKcalTargets);
     final configRepository = ConfigRepository(configs);
 
     final bloc = HomeBloc(
@@ -185,6 +187,35 @@ void main() {
     bloc.add(const LoadItemsEvent());
     await bloc.stream.firstWhere((state) => state is HomeLoadedState);
     await pumpEventQueue();
+  }
+
+  for (final (shown, targets) in [
+    (true, [600, 800, 400, 200]),
+    (false, [0, 0, 0, 0]),
+  ]) {
+    test('per-meal targets are $targets when their switch is $shown, with '
+        'the shares and the daily goal unchanged (#1642)', () async {
+      final bloc = await home(_RecordingStore(), showMealKcalTargets: shown);
+      await load(bloc);
+
+      final state = bloc.state as HomeLoadedState;
+      expect([
+        state.breakfastKcalTarget,
+        state.lunchKcalTarget,
+        state.dinnerKcalTarget,
+        state.snackKcalTarget,
+      ], targets);
+      expect(
+        [
+          state.breakfastSharePct,
+          state.lunchSharePct,
+          state.dinnerSharePct,
+          state.snackSharePct,
+        ],
+        [30, 40, 20, 10],
+      );
+      expect(state.totalKcalDaily, 2000);
+    });
   }
 
   test('a load that crosses the day boundary stamps the widget with the day '

@@ -220,6 +220,14 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // #1642: whether meal section headers show the meal's energy target next
+  // to what was eaten. Null means shown, as before the field existed.
+  // Device-wide like the other view toggles, so it is absent from the
+  // personal-field overlay in `ConfigDataSource._readMerged` and from the
+  // backup's `goal_settings.json`. Field 49 because open changes claim
+  // 43-48.
+  @HiveField(49)
+  bool? showMealKcalTargets;
 
   ConfigDBO(
     this.hasAcceptedDisclaimer,
@@ -262,6 +270,7 @@ class ConfigDBO extends HiveObject {
     this.trackedDaysOffsetMinutes,
     this.localeSyncSeeded,
     this.hasLeftTip,
+    this.showMealKcalTargets,
   });
 
   factory ConfigDBO.empty() =>

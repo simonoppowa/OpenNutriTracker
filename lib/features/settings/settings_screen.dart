@@ -416,6 +416,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       reloadDiaryAndTrends();
                     },
                   ),
+                  // #1642: off, the meal headers show only what was eaten.
+                  // The shares under Goals stay as they are.
+                  _SettingsSwitchTile(
+                    identifier: 'settings-show-meal-kcal-targets',
+                    palette: palette,
+                    icon: Icons.track_changes_rounded,
+                    title: S.of(context).settingsShowMealKcalTargetsLabel,
+                    value: state.showMealKcalTargets,
+                    onChanged: (bool value) async {
+                      // Stored first: Home and the open Diary day read it
+                      // back when they reload.
+                      await _settingsBloc.setShowMealKcalTargets(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _homeBloc.add(LoadItemsEvent());
+                      reloadDiaryAndTrends();
+                    },
+                  ),
                   _SettingsSwitchTile(
                     palette: palette,
                     icon: Icons.science_rounded,

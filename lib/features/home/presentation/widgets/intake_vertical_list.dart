@@ -197,8 +197,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                 Flexible(
                   child: Text(
                     _buildHeaderSummary(context),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                    // No line limit: on a narrow phone or at a large font
+                    // the macros wrap rather than being cut off (#1642).
                     style: textTheme.labelMedium?.copyWith(
                       color: palette.textMuted,
                       fontWeight: FontWeight.w700,

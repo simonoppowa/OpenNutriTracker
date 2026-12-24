@@ -352,6 +352,24 @@ void main() {
     };
   }
 
+  test('the per-meal targets switch is a device-wide view toggle: it is not '
+      'in the backup, and a restore leaves it as it is (#1642)', () async {
+    await setCustomGoals();
+    await config.setConfigShowMealKcalTargets(false);
+
+    final exported = GoalSettingsBackup.fromConfigDBO(await config.getConfig());
+    expect(exported.toJson().keys, isNot(contains('showMealKcalTargets')));
+
+    writeZip({
+      ExportImportBloc.goalSettingsJsonFileName: jsonEncode(_goalsJson()),
+    });
+    expect(await importJson(), isTrue);
+
+    final restored = await config.getConfig();
+    expect(restored.mealKcalSharesPct!['breakfast'], 25);
+    expect(restored.showMealKcalTargets, isFalse);
+  });
+
   test('a JSON export carries the goal settings, and importing it after a '
       'profile reset restores them', () async {
     await setCustomGoals();
