@@ -124,15 +124,23 @@ private struct CalorieReading {
         return dayId == Self.dayId(for: moment, offsetMinutes: offsetMinutes)
     }
 
-    /// The next time the clock reads the boundary. One the clocks skip that
-    /// night resolves to the moment they skip to, which is past it.
+    /// The next time the clock reads the boundary and the day has changed.
+    /// A boundary the clocks skip that night resolves to the moment they
+    /// skip to, which is past it. One they repeat is read twice, and the
+    /// second reading starts no new day.
     func nextBoundary(after moment: Date) -> Date {
         let offset = Self.sanitisedOffset(offsetMinutes)
-        return Self.calendar.nextDate(
-            after: moment,
-            matching: DateComponents(hour: offset / 60, minute: offset % 60, second: 0),
-            matchingPolicy: .nextTime
-        ) ?? moment.addingTimeInterval(24 * 60 * 60)
+        let day = Self.dayId(for: moment, offsetMinutes: offset)
+        var boundary = moment
+        repeat {
+            guard let next = Self.calendar.nextDate(
+                after: boundary,
+                matching: DateComponents(hour: offset / 60, minute: offset % 60, second: 0),
+                matchingPolicy: .nextTime
+            ) else { return moment.addingTimeInterval(24 * 60 * 60) }
+            boundary = next
+        } while Self.dayId(for: boundary, offsetMinutes: offset) == day
+        return boundary
     }
 
     /// Dart's `DateTime` is always Gregorian, so the day id has to be too.
