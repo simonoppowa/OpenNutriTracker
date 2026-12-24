@@ -241,6 +241,55 @@ void main() {
     expect(repository.added.single.targetDurationMinutes, 60);
   });
 
+  // The picker returns a clock time only, so an end more than a day ahead
+  // must not snap to the nearest day when it is confirmed as shown.
+  testWidgets('confirming the shown end of a long fast keeps its day', (
+    tester,
+  ) async {
+    await pumpScreen(tester);
+    await tester.tap(find.text('36h'));
+    await tester.pumpAndSettle();
+    await tester.tap(_endTimeRow);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Wednesday, 08:30 · 36h'), findsOneWidget);
+    await tester.tap(_startButton);
+    await tester.pump();
+    expect(repository.added.single.targetDurationMinutes, 36 * 60);
+  });
+
+  testWidgets('confirming the shown end pins it to its minute', (tester) async {
+    now = DateTime(2026, 6, 15, 20, 30, 40);
+    await pumpScreen(tester);
+    await tester.tap(_endTimeRow);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    now = DateTime(2026, 6, 15, 20, 40);
+    await tester.pump(const Duration(seconds: 15));
+
+    expect(find.text('Tuesday, 12:30 · 15h 50m'), findsOneWidget);
+  });
+
+  testWidgets('confirming an end that has passed means tomorrow', (
+    tester,
+  ) async {
+    await pumpScreen(tester);
+    await pickEndTime(tester, 21, 0);
+    now = DateTime(2026, 6, 15, 21, 5);
+    await tester.pump(const Duration(seconds: 15));
+    expect(find.text(l10nEn.fastingEndTimePassed), findsOneWidget);
+
+    await tester.tap(_endTimeRow);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tuesday, 21:00 · 23h 55m'), findsOneWidget);
+  });
+
   testWidgets('cancelling the picker keeps the selection', (tester) async {
     await pumpScreen(tester);
     await enterTime(tester, 23, 0);

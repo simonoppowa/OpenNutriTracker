@@ -247,13 +247,25 @@ class _FastingScreenState extends State<FastingScreen> {
   }
 
   Future<void> _pickEndTime(BuildContext context, DateTime current) async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(current),
-    );
+    final shown = TimeOfDay.fromDateTime(current);
+    final picked = await showTimePicker(context: context, initialTime: shown);
     if (picked == null || !mounted) return;
+    final now = widget.now();
+    // The minute the row shows; subtracting keeps it exact in an hour that a
+    // daylight-saving change repeats.
+    final shownEnd = current.subtract(
+      Duration(
+        seconds: current.second,
+        milliseconds: current.millisecond,
+        microseconds: current.microsecond,
+      ),
+    );
     setState(() {
-      _endTime = FastingEndTime.next(widget.now(), picked.hour, picked.minute);
+      // The picker knows no day. Confirming the time as shown keeps its day,
+      // so a 36h fast does not turn into a 12h one.
+      _endTime = picked == shown && shownEnd.isAfter(now)
+          ? shownEnd
+          : FastingEndTime.next(now, picked.hour, picked.minute);
     });
   }
 
