@@ -26,7 +26,6 @@ import 'package:provider/provider.dart';
 import '../../../../helpers/fake_hive_db_provider.dart';
 import '../../../../helpers/fake_reload_blocs.dart';
 import '../../../../helpers/hive_test_setup.dart';
-import '../../../../helpers/test_l10n.dart';
 
 // #818: Quick Add takes the custom food form's extra nutrients in a section
 // that stays closed until asked for. They are optional totals for the entry.
