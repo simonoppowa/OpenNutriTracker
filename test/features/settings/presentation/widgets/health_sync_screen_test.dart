@@ -611,6 +611,22 @@ void main() {
       );
     });
 
+    testWidgets('export can be switched off while the store is unavailable, '
+        'but not on', (tester) async {
+      healthImportRepository.available = false;
+      storeConfig(healthImportEnabled: false, healthExportEnabled: true);
+
+      await pumpScreen(tester);
+      await tester.tap(exportSwitch);
+      await tester.pumpAndSettle();
+
+      expect(settingsBloc.exportEnabledCalls, [false]);
+      expect(find.byType(HealthDisclosureDialog), findsNothing);
+      final off = tester.widget<SwitchListTile>(exportSwitch);
+      expect(off.value, isFalse);
+      expect(off.onChanged, isNull);
+    });
+
     testWidgets('Export now tells a missing grant from any other failure', (
       tester,
     ) async {

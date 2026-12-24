@@ -441,7 +441,11 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
                     secondary: const Icon(Icons.upload_rounded),
                     title: Text(s.healthSyncExportLabel(healthPlatformName)),
                     value: _exportEnabled,
-                    onChanged: _isAvailable && !_busy ? _onExportChanged : null,
+                    // Switching off asks nothing of the health store, so it
+                    // stays possible when the store is gone.
+                    onChanged: (_isAvailable || _exportEnabled) && !_busy
+                        ? _onExportChanged
+                        : null,
                   ),
                 ),
                 Semantics(
