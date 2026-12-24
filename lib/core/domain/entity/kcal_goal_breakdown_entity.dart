@@ -123,11 +123,6 @@ class KcalGoalBreakdownEntity extends Equatable {
     double? userFatsGoalPct,
     double? userProteinsGoalPct,
   }) {
-    final usesIom = energyEquation == EnergyEquationEntity.iom2005;
-    final palValue = usesIom
-        ? PalCalc.getPALValueFromActivityCategory(user)
-        : PalCalc.getRestingEnergyMultiplier(user.pal);
-
     // Resolve which reference formula sides participate, mirroring
     // TDEECalc exactly.
     bool usesMaleSide;
@@ -158,22 +153,35 @@ class KcalGoalBreakdownEntity extends Equatable {
         }
     }
 
-    final paMale = usesIom && usesMaleSide
-        ? PalCalc.getPAValueForFormula(palValue: palValue, isMaleFormula: true)
-        : null;
-    final paFemale = usesIom && usesFemaleSide
-        ? PalCalc.getPAValueForFormula(palValue: palValue, isMaleFormula: false)
-        : null;
-    final tdeeMale = usesMaleSide
-        ? (usesIom
-              ? TDEECalc.iom2005MaleReferenceKcal(user, palValue)
-              : TDEECalc.mifflinMaleReferenceKcal(user))
-        : null;
-    final tdeeFemale = usesFemaleSide
-        ? (usesIom
-              ? TDEECalc.iom2005FemaleReferenceKcal(user, palValue)
-              : TDEECalc.mifflinFemaleReferenceKcal(user))
-        : null;
+    final double palValue;
+    double? paMale;
+    double? paFemale;
+    double? tdeeMale;
+    double? tdeeFemale;
+    switch (energyEquation) {
+      case EnergyEquationEntity.iom2005:
+        palValue = PalCalc.getPALValueFromActivityCategory(user);
+        if (usesMaleSide) {
+          paMale = PalCalc.getPAValueForFormula(
+            palValue: palValue,
+            isMaleFormula: true,
+          );
+          tdeeMale = TDEECalc.iom2005MaleReferenceKcal(user, palValue);
+        }
+        if (usesFemaleSide) {
+          paFemale = PalCalc.getPAValueForFormula(
+            palValue: palValue,
+            isMaleFormula: false,
+          );
+          tdeeFemale = TDEECalc.iom2005FemaleReferenceKcal(user, palValue);
+        }
+      case EnergyEquationEntity.mifflinStJeor:
+        palValue = PalCalc.getRestingEnergyMultiplier(user.pal);
+        if (usesMaleSide) tdeeMale = TDEECalc.mifflinMaleReferenceKcal(user);
+        if (usesFemaleSide) {
+          tdeeFemale = TDEECalc.mifflinFemaleReferenceKcal(user);
+        }
+    }
     final tdee = TDEECalc.getTDEEKcal(user, equation: energyEquation);
 
     final baseAdjustment = CalorieGoalCalc.getKcalGoalAdjustment(

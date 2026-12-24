@@ -200,16 +200,28 @@ class _TdeeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = S.of(context);
-    final usesIom = breakdown.energyEquation == EnergyEquationEntity.iom2005;
+    final (
+      explanation,
+      maleFormula,
+      femaleFormula,
+    ) = switch (breakdown.energyEquation) {
+      EnergyEquationEntity.iom2005 => (
+        l10n.kcalGoalInfoTdeeExplanation,
+        _maleFormulaText,
+        _femaleFormulaText,
+      ),
+      EnergyEquationEntity.mifflinStJeor => (
+        l10n.kcalGoalInfoTdeeExplanationMifflin,
+        (KcalGoalBreakdownEntity b) =>
+            _mifflinText(b, TDEECalc.mifflinMaleConstant),
+        (KcalGoalBreakdownEntity b) =>
+            _mifflinText(b, TDEECalc.mifflinFemaleConstant),
+      ),
+    };
     return _SectionCard(
       title: l10n.kcalGoalInfoTdeeSection,
       children: [
-        Text(
-          usesIom
-              ? l10n.kcalGoalInfoTdeeExplanation
-              : l10n.kcalGoalInfoTdeeExplanationMifflin,
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
+        Text(explanation, style: Theme.of(context).textTheme.bodyMedium),
         const SizedBox(height: Dimens.spacing12),
         _ValueRow(
           label: l10n.kcalGoalInfoPalRowLabel,
@@ -234,9 +246,7 @@ class _TdeeCard extends StatelessWidget {
           if (breakdown.usesAveragedReference)
             _FormulaSideLabel(text: l10n.kcalGoalInfoMaleReferenceLabel),
           _FormulaText(
-            formula: usesIom
-                ? _maleFormulaText(breakdown)
-                : _mifflinText(breakdown, TDEECalc.mifflinMaleConstant),
+            formula: maleFormula(breakdown),
             resultKcal: breakdown.tdeeMaleReferenceKcal!,
           ),
         ],
@@ -245,9 +255,7 @@ class _TdeeCard extends StatelessWidget {
           if (breakdown.usesAveragedReference)
             _FormulaSideLabel(text: l10n.kcalGoalInfoFemaleReferenceLabel),
           _FormulaText(
-            formula: usesIom
-                ? _femaleFormulaText(breakdown)
-                : _mifflinText(breakdown, TDEECalc.mifflinFemaleConstant),
+            formula: femaleFormula(breakdown),
             resultKcal: breakdown.tdeeFemaleReferenceKcal!,
           ),
         ],
