@@ -63,41 +63,39 @@ class SendIntakeToProfilesUsecase {
       // for the lock, so this is only certain once the lock is held.
       if (target.id == _hiveDBProvider.activeProfileId) return;
 
-      final scoped = ScopedHiveDBProvider(
-        intakeBox: await _hiveDBProvider.openScopedBox<IntakeDBO>(
-          HiveDBProvider.intakeBoxName,
-          suffix,
-        ),
-        trackedDayBox: await _hiveDBProvider.openScopedBox<TrackedDayDBO>(
-          HiveDBProvider.trackedDayBoxName,
-          suffix,
-        ),
-        userBox: await _hiveDBProvider.openScopedBox<UserDBO>(
-          HiveDBProvider.userBoxName,
-          suffix,
-        ),
-        configBox: await _hiveDBProvider.openScopedBox<ConfigDBO>(
-          HiveDBProvider.configBoxName,
-          suffix,
-        ),
-        userActivityBox: await _hiveDBProvider.openScopedBox<UserActivityDBO>(
-          HiveDBProvider.userActivityBoxName,
-          suffix,
-        ),
-        // App config is shared, so the goal calc reads the same global box.
-        appConfigBox: _hiveDBProvider.appConfigBox,
-      );
-
-      final userRepository = UserRepository(UserDataSource(scoped));
-      // A profile that hasn't finished onboarding has no user data and no
-      // goals to seed a tracked day with — skip it rather than guess. Still
-      // close the boxes we just opened so this early return doesn't leak them.
-      if (!await userRepository.hasUserData()) {
-        await _closeScoped(suffix);
-        return;
-      }
-
+      // From the first open on, so that a box that cannot be opened does not
+      // leave the ones before it open.
       try {
+        final scoped = ScopedHiveDBProvider(
+          intakeBox: await _hiveDBProvider.openScopedBox<IntakeDBO>(
+            HiveDBProvider.intakeBoxName,
+            suffix,
+          ),
+          trackedDayBox: await _hiveDBProvider.openScopedBox<TrackedDayDBO>(
+            HiveDBProvider.trackedDayBoxName,
+            suffix,
+          ),
+          userBox: await _hiveDBProvider.openScopedBox<UserDBO>(
+            HiveDBProvider.userBoxName,
+            suffix,
+          ),
+          configBox: await _hiveDBProvider.openScopedBox<ConfigDBO>(
+            HiveDBProvider.configBoxName,
+            suffix,
+          ),
+          userActivityBox: await _hiveDBProvider.openScopedBox<UserActivityDBO>(
+            HiveDBProvider.userActivityBoxName,
+            suffix,
+          ),
+          // App config is shared, so the goal calc reads the same global box.
+          appConfigBox: _hiveDBProvider.appConfigBox,
+        );
+
+        final userRepository = UserRepository(UserDataSource(scoped));
+        // A profile that hasn't finished onboarding has no user data and no
+        // goals to seed a tracked day with — skip it rather than guess.
+        if (!await userRepository.hasUserData()) return;
+
         final intakeRepository = IntakeRepository(IntakeDataSource(scoped));
         final addTrackedDay = AddTrackedDayUsecase(
           TrackedDayRepository(TrackedDayDataSource(scoped)),

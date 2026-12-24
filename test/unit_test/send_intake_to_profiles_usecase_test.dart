@@ -32,10 +32,14 @@ class _TestHiveDBProvider extends HiveDBProvider {
   @override
   String activeProfileId = 'source';
 
+  /// The box that cannot be opened, as a corrupt file would be.
+  String? unreadableBox;
+
   _TestHiveDBProvider(this._scoped);
 
   @override
   Future<Box<E>> openScopedBox<E>(String baseName, String boxSuffix) async {
+    if (baseName == unreadableBox) throw HiveError('Cannot open $baseName');
     openedBoxes.add((baseName, boxSuffix));
     return _scoped[baseName] as Box<E>;
   }
@@ -298,4 +302,26 @@ void main() {
     expect(provider.openedBoxes, isEmpty);
     expect(provider.closedBoxes, isEmpty);
   });
+
+  test(
+    'closes the boxes it opened when a later one cannot be opened',
+    () async {
+      final target = ProfileEntity(
+        id: 'target',
+        name: 'Target',
+        createdAt: DateTime(2026, 1, 1),
+        boxSuffix: 'target',
+      );
+      provider.unreadableBox = HiveDBProvider.configBoxName;
+
+      await expectLater(
+        sut.copyToProfiles([buildIntake()], [target]),
+        throwsA(isA<HiveError>()),
+      );
+
+      expect(provider.openedBoxes, hasLength(3));
+      expect(provider.closedBoxes.toSet(), containsAll(provider.openedBoxes));
+      expect(intakeBox.isEmpty, isTrue);
+    },
+  );
 }
