@@ -137,4 +137,28 @@ void main() {
 
     expect(find.text('36 / 251 g'), findsOneWidget);
   });
+
+  testWidgets('a goal of zero is no goal, as on the calorie card', (
+    tester,
+  ) async {
+    await _pumpTrends(
+      tester,
+      _week([
+        _day(0, carbs: 210, carbsGoal: 250),
+        _day(1, carbs: 210, carbsGoal: 0),
+      ]),
+    );
+
+    expect(find.text('60 / 250 g'), findsOneWidget);
+  });
+
+  testWidgets('with no goal at all the card shows zero', (tester) async {
+    await _pumpTrends(tester, _week([_day(0, carbs: 70, carbsGoal: 0)]));
+    expect(find.text('10 / 0 g'), findsOneWidget);
+  });
+
+  testWidgets('an empty range shows zeros', (tester) async {
+    await _pumpTrends(tester, _week(const []));
+    expect(find.text('0 / 0 g'), findsNWidgets(3));
+  });
 }

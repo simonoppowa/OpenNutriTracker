@@ -486,8 +486,10 @@ class _MacrosTrendCard extends StatelessWidget {
   /// The goal averaged over the days that have one. A day without a
   /// tracked-day row has no goal rather than a goal of zero, so dividing
   /// by the range showed a week with one day logged a seventh of the goal.
+  /// A stored goal of zero, which an import can bring in, counts as none
+  /// too, as on the calorie card.
   double _avgGoal(Iterable<double?> values) {
-    final present = values.whereType<double>().toList();
+    final present = values.whereType<double>().where((g) => g > 0).toList();
     if (present.isEmpty) return 0;
     return present.reduce((a, b) => a + b) / present.length;
   }
