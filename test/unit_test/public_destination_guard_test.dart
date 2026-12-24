@@ -1,10 +1,49 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/utils/public_destination_guard.dart';
+import 'package:opennutritracker/core/utils/recipe_photo_downloader.dart';
 
 // #1140: a link in an imported file must not make the device connect into its
 // own network.
+
+/// Sends every connection to a listener on this machine and keeps the address
+/// that was asked for, so public addresses can be used without a network.
+base class _LoopbackConnections extends IOOverrides {
+  _LoopbackConnections(this._port, {this.unreachable = const {}});
+
+  final int _port;
+  final Set<String> unreachable;
+  final asked = <Object?>[];
+
+  @override
+  Future<Socket> socketConnect(
+    dynamic host,
+    int port, {
+    dynamic sourceAddress,
+    int sourcePort = 0,
+    Duration? timeout,
+  }) {
+    asked.add(host);
+    if (host is InternetAddress && unreachable.contains(host.address)) {
+      throw const SocketException('No route to host');
+    }
+    return super.socketConnect(InternetAddress.loopbackIPv4, _port);
+  }
+
+  /// How `HttpClient` connects when nothing replaces its connection code.
+  @override
+  Future<ConnectionTask<Socket>> socketStartConnect(
+    dynamic host,
+    int port, {
+    dynamic sourceAddress,
+    int sourcePort = 0,
+  }) {
+    asked.add('unchecked: $host');
+    throw const SocketException('Connected past the address check');
+  }
+}
 
 void main() {
   group('isPublicDestination', () {
@@ -165,6 +204,90 @@ void main() {
         throwsA(isA<ArgumentError>()),
       );
       expect(connections, 0);
+    });
+  });
+
+  // Up to the point where the server would show its certificate: that takes a
+  // private key, which does not belong in the repository.
+  group('a connection to a public address', () {
+    late ServerSocket server;
+    late Completer<String> hello;
+
+    setUp(() async {
+      hello = Completer();
+      server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((socket) {
+        socket.listen((bytes) {
+          if (!hello.isCompleted) hello.complete(String.fromCharCodes(bytes));
+          socket.destroy();
+        }, onError: (_) {});
+      });
+    });
+    tearDown(() => server.close());
+
+    test('goes to the checked address and asks for the name', () async {
+      final connections = _LoopbackConnections(server.port);
+      var lookups = 0;
+      await IOOverrides.runWithIOOverrides(() async {
+        final client = publicHttpsClient(
+          lookup: (_) async {
+            lookups++;
+            return [InternetAddress('8.8.8.8')];
+          },
+        );
+        addTearDown(client.close);
+        await expectLater(
+          client.get(Uri.parse('https://photos.example/a.jpg')),
+          throwsA(isA<Exception>()),
+        );
+      }, connections);
+
+      expect(connections.asked, [InternetAddress('8.8.8.8')]);
+      expect(lookups, 1);
+      // The first message of a TLS handshake: record type 22, and the server
+      // name the certificate has to match, in the clear.
+      final sent = await hello.future;
+      expect(sent.codeUnitAt(0), 22);
+      expect(sent, contains('photos.example'));
+    });
+
+    test('tries the next address when one cannot be reached', () async {
+      final connections = _LoopbackConnections(
+        server.port,
+        unreachable: {'2606:4700::1111'},
+      );
+      await IOOverrides.runWithIOOverrides(() async {
+        final client = publicHttpsClient(
+          lookup: (_) async => [
+            InternetAddress('2606:4700::1111'),
+            InternetAddress('8.8.8.8'),
+          ],
+        );
+        addTearDown(client.close);
+        await expectLater(
+          client.get(Uri.parse('https://photos.example/a.jpg')),
+          throwsA(isA<Exception>()),
+        );
+      }, connections);
+
+      expect(connections.asked, [
+        InternetAddress('2606:4700::1111'),
+        InternetAddress('8.8.8.8'),
+      ]);
+      expect(await hello.future, contains('photos.example'));
+    });
+
+    // Every other test of the downloader replaces the client.
+    test('is what RecipePhotoDownloader makes by default', () async {
+      final connections = _LoopbackConnections(server.port);
+      await IOOverrides.runWithIOOverrides(
+        () => expectLater(
+          RecipePhotoDownloader().download(Uri.parse('https://8.8.8.8/a.jpg')),
+          throwsA(isA<RecipePhotoException>()),
+        ),
+        connections,
+      );
+      expect(connections.asked, [InternetAddress('8.8.8.8')]);
     });
   });
 }
