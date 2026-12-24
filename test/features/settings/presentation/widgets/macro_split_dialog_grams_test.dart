@@ -13,7 +13,15 @@ import '../../../../helpers/fake_reload_blocs.dart';
 import '../../../../helpers/test_l10n.dart';
 
 class _FakeSettingsBloc extends Fake implements SettingsBloc {
-  _FakeSettingsBloc({this.inGrams = false, this.grams});
+  _FakeSettingsBloc({
+    this.inGrams = false,
+    this.grams,
+    this.kcalGoal = 2000,
+    this.split = (carbs: 0.6, protein: 0.15, fat: 0.25),
+  });
+
+  final double kcalGoal;
+  final MacroGrams split;
 
   final bool inGrams;
   final MacroGrams? grams;
@@ -23,20 +31,20 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   int trackedDayUpdates = 0;
 
   @override
-  Future<double?> getUserCarbGoalPct() async => 0.6;
+  Future<double?> getUserCarbGoalPct() async => split.carbs;
 
   @override
-  Future<double?> getUserProteinGoalPct() async => 0.15;
+  Future<double?> getUserProteinGoalPct() async => split.protein;
 
   @override
-  Future<double?> getUserFatGoalPct() async => 0.25;
+  Future<double?> getUserFatGoalPct() async => split.fat;
 
   @override
   Future<({bool inGrams, MacroGrams? grams})> getMacroGramGoals() async =>
       (inGrams: inGrams, grams: grams);
 
   @override
-  Future<double> getKcalGoalWithoutActivities() async => 2000;
+  Future<double> getKcalGoalWithoutActivities() async => kcalGoal;
 
   @override
   Future<void> setMacroGoals(
@@ -137,8 +145,57 @@ void main() {
     expect(find.byType(Slider), findsNothing);
     expect(text(tester, 'macro-split-carbs-grams'), '300');
     expect(text(tester, 'macro-split-protein-grams'), '75');
-    expect(text(tester, 'macro-split-fat-grams'), '56');
+    // 55.56 g, which Home shows as 55.
+    expect(text(tester, 'macro-split-fat-grams'), '55');
     expect(find.text(l10nEn.buttonResetLabel), findsNothing);
+  });
+
+  // Home cuts its macro goals to whole grams, so the fields do too.
+  for (final kcalGoal in [2000.0, 1999.7, 2031.548]) {
+    for (final split in <MacroGrams>[
+      (carbs: 0.6, protein: 0.15, fat: 0.25),
+      // 0.29 * 100 / 100 is just below 0.29, which can cost a gram.
+      (carbs: 0.29, protein: 0.42, fat: 0.29),
+      (carbs: 0.35, protein: 0.58, fat: 0.07),
+    ]) {
+      testWidgets('switching to grams at $kcalGoal kcal and $split starts at '
+          'the grams Home shows', (tester) async {
+        await open(tester, _FakeSettingsBloc(kcalGoal: kcalGoal, split: split));
+        await switchToGrams(tester);
+
+        final onHome = {
+          'macro-split-carbs-grams': MacroCalc.getTotalCarbsGoal(
+            kcalGoal,
+            userCarbsGoal: split.carbs,
+          ),
+          'macro-split-protein-grams': MacroCalc.getTotalProteinsGoal(
+            kcalGoal,
+            userProteinsGoal: split.protein,
+          ),
+          'macro-split-fat-grams': MacroCalc.getTotalFatsGoal(
+            kcalGoal,
+            userFatsGoal: split.fat,
+          ),
+        };
+        for (final MapEntry(key: id, value: grams) in onHome.entries) {
+          expect(text(tester, id), '${grams.toInt()}', reason: id);
+        }
+      });
+    }
+  }
+
+  testWidgets('grams start at the split as it would be saved after an '
+      'edit', (tester) async {
+    await open(tester, _FakeSettingsBloc());
+
+    // The others rebalance to 18.75 and 31.25 %, saved as 19 and 31.
+    // Carbs is the first percentage field.
+    await tester.enterText(find.byType(TextField).first, '50');
+    await switchToGrams(tester);
+
+    expect(text(tester, 'macro-split-carbs-grams'), '250');
+    expect(text(tester, 'macro-split-protein-grams'), '95');
+    expect(text(tester, 'macro-split-fat-grams'), '68');
   });
 
   testWidgets('saves typed gram goals as they are, without rebalancing', (
@@ -309,6 +366,35 @@ void main() {
       await save(tester);
 
       expect(bloc.savedGrams?.carbs, 20);
+    });
+  }
+
+  // Stripping the characters between two numbers joined them: "20-30 g" was
+  // saved as the 1000 g maximum.
+  for (final pasted in [
+    '20-30',
+    '20-30 g',
+    '20 \u2013 30 g',
+    '120 g (480 kcal)',
+    '20/30',
+    '1 200',
+    '-20 g',
+    '1.2e3',
+    '480 kcal',
+    'g',
+  ]) {
+    testWidgets('"$pasted" pasted as a goal is refused', (tester) async {
+      final bloc = _FakeSettingsBloc(
+        inGrams: true,
+        grams: (carbs: 20, protein: 120, fat: 140),
+      );
+      await open(tester, bloc);
+
+      await tester.enterText(gramField('macro-split-carbs-grams'), pasted);
+      expect(text(tester, 'macro-split-carbs-grams'), '20');
+
+      await save(tester);
+      expect(bloc.savedGrams, (carbs: 20.0, protein: 120.0, fat: 140.0));
     });
   }
 

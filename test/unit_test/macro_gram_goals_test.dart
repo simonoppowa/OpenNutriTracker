@@ -94,7 +94,8 @@ void main() {
         proteinPct: 0.15,
         fatPct: 0.25,
       ),
-      (carbs: 300.0, protein: 75.0, fat: 56.0),
+      // 55.56 g fat, cut to whole grams as Home shows it.
+      (carbs: 300.0, protein: 75.0, fat: 55.0),
     );
     // A goal so large the split exceeds the field's maximum is clamped,
     // and a non-finite goal gives 0 instead of NaN.

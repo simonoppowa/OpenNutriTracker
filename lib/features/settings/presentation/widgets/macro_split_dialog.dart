@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/utils/number_with_unit_formatter.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
@@ -181,12 +182,22 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
 
   /// The split on screen as whole grams of today's goal: where the gram
   /// fields start when the user first switches to grams.
-  MacroGrams _gramsFromSplit() => MacroGramGoals.fromSplit(
-    _kcalGoal,
-    carbsPct: _carbsPct / 100,
-    proteinPct: _proteinPct / 100,
-    fatPct: _fatPct / 100,
-  );
+  ///
+  /// Goes by the whole percentages a save would store. The unrounded ones
+  /// carry float noise (0.29 * 100 is just below 29), which can cost a gram.
+  MacroGrams _gramsFromSplit() {
+    final (carbs, protein, fat) = roundMacroPercentsToHundred(
+      _carbsPct,
+      _proteinPct,
+      _fatPct,
+    );
+    return MacroGramGoals.fromSplit(
+      _kcalGoal,
+      carbsPct: carbs / 100,
+      proteinPct: protein / 100,
+      fatPct: fat / 100,
+    );
+  }
 
   double _gramsOf(_MacroField field) {
     final grams = _grams!;
@@ -215,8 +226,8 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
 
   /// Digits with at most one `.` or `,`. Dropping the separator instead
   /// would turn 12.5 g into 125 g.
-  static final _gramInputFormatters = <TextInputFormatter>[
-    FilteringTextInputFormatter.allow(RegExp('[0-9.,]')),
+  static List<TextInputFormatter> _gramInputFormatters(S s) => [
+    NumberWithUnitFormatter([s.gramUnit, 'g']),
     TextInputFormatter.withFunction(
       (oldValue, newValue) => _gramInput.hasMatch(newValue.text)
           ? newValue
@@ -494,7 +505,7 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
                     controller: _gramControllers[field],
                     focusNode: _gramFocusNodes[field],
                     keyboardType: TextInputType.number,
-                    inputFormatters: _gramInputFormatters,
+                    inputFormatters: _gramInputFormatters(s),
                     textAlign: TextAlign.right,
                     decoration: InputDecoration(
                       suffixText: s.gramUnit,

@@ -88,7 +88,8 @@ class MacroGramGoals {
       grams.fat * MacroCalc.fatKcalPerGram;
 
   /// The split's goals for [kcalGoal] in whole grams: what the gram fields
-  /// start at, so switching to grams first shows numbers the user knows.
+  /// start at, so switching to grams first shows numbers the user knows. Cut
+  /// off, not rounded, as Home and the Diary show them.
   static MacroGrams fromSplit(
     double kcalGoal, {
     double? carbsPct,
@@ -96,7 +97,7 @@ class MacroGramGoals {
     double? fatPct,
   }) {
     double whole(double g) =>
-        g.isFinite ? g.round().clamp(minGrams, maxGrams).toDouble() : 0;
+        g.isFinite ? g.truncate().clamp(minGrams, maxGrams).toDouble() : 0;
     return (
       carbs: whole(
         MacroCalc.getTotalCarbsGoal(kcalGoal, userCarbsGoal: carbsPct),
