@@ -1276,8 +1276,8 @@
   "customMealsMergeChooseSurvivorTitle": "Which one stays?",
   "customMealsMergeContinueAction": "Continue",
   "customMealsMergeConfirmTitle": "Merge custom foods?",
-  "customMealsMergeConfirmContent": "This will replace all entries logged with {loser} so they show {winner} instead, and remove {loser} from your custom foods. This can't be undone.",
-  "@customMealsMergeConfirmContent": {
+  "customMealsMergeConfirmEveryProfileContent": "This will replace all entries logged with {loser} in every profile so they show {winner} instead, and remove {loser} from your custom foods. This can't be undone.",
+  "@customMealsMergeConfirmEveryProfileContent": {
     "placeholders": {
       "loser": { "type": "String" },
       "winner": { "type": "String" }

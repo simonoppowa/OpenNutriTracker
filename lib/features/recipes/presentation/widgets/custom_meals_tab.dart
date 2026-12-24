@@ -343,7 +343,7 @@ class CustomMealsTab extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: Text(s.customMealsMergeConfirmTitle),
         content: Text(
-          s.customMealsMergeConfirmContent(
+          s.customMealsMergeConfirmEveryProfileContent(
             loser.name ?? '',
             winner.name ?? '',
           ),
