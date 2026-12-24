@@ -199,16 +199,22 @@ void main() {
     expectEveryDay(from: 1);
   });
 
-  test('food for another day skips neither that day nor today', () async {
+  test('food for another day does not skip today', () async {
     await scheduler.refresh(locale: _en);
     await log(at(-1, 12));
     await log(at(1, 12));
     expect(platform.pending.keys, [0]);
+  });
 
-    // Also once today's reminder is over and tomorrow's is the next one.
+  test('food logged ahead skips its day once that reminder is next', () async {
     now = at(0, 21);
-    await foodChanged();
-    expect(platform.pending.keys, [0]);
+    await scheduler.refresh(locale: _en);
+    await log(at(2, 8));
+    expect(platform.pending.keys, [0], reason: 'tomorrow comes first');
+
+    await log(at(1, 8));
+    expect(platform.remindersOn(day(1)), isEmpty);
+    expectEveryDay(from: 2);
   });
 
   test('each logged day in a row is skipped, the days before return', () async {

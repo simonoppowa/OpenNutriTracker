@@ -177,12 +177,12 @@ class DailyReminderScheduler {
         await _reschedule(locale, null);
       });
 
-  /// To be called when the food log changed or another profile became active:
-  /// leaves today's reminder out once today has food logged, and brings it
-  /// back if that food is deleted (#538). It returns at once and never
-  /// throws. The log is read when it is this check's turn, so the many
-  /// changes of an import need only one, and the OS is only told when the
-  /// answer changed.
+  /// To be called when the food log changed, or what it says about a day: when
+  /// another profile became active or the day start moved. Leaves the next
+  /// reminder out if its day has food logged, and brings it back if that food
+  /// is deleted (#538). It returns at once and never throws. The log is read
+  /// when it is this check's turn, so the many changes of an import need only
+  /// one, and the OS is only told when the answer changed.
   void foodChanged() {
     if (_foodCheckQueued) return;
     _foodCheckQueued = true;
@@ -303,10 +303,9 @@ class DailyReminderScheduler {
 
   /// The day whose reminder to leave out, or null to keep them all.
   ///
-  /// That is only ever the day of the next reminder, and only while that
-  /// reminder still belongs to the user's current day (#139) and food is
-  /// logged on it. So food logged ahead for tomorrow, or after today's
-  /// reminder, skips nothing. If the log cannot be read the reminder stays.
+  /// That is only ever the day of the next reminder, which can be today or
+  /// tomorrow; which food belongs to it follows the user's day start (#139).
+  /// If the log cannot be read the reminder stays.
   Future<DateTime?> _dayToSkip(ConfigEntity config) async {
     final hasFoodOn = _hasFoodOn;
     if (hasFoodOn == null || !config.reminderSkipsLoggedDays) return null;
@@ -322,12 +321,9 @@ class DailyReminderScheduler {
     if (!next.isAfter(now)) next = reminderOn(now.day + 1);
 
     final dayStart = config.dayStartOffsetTotalMinutes;
-    final today = DayBoundaryCalc.logicalDayOfMinutes(now, dayStart);
-    if (DayBoundaryCalc.logicalDayOfMinutes(next, dayStart) != today) {
-      return null;
-    }
     try {
-      if (!await hasFoodOn(today, dayStart)) return null;
+      final day = DayBoundaryCalc.logicalDayOfMinutes(next, dayStart);
+      if (!await hasFoodOn(day, dayStart)) return null;
     } catch (error, stackTrace) {
       _log.warning('Could not read the food log', error, stackTrace);
       return null;

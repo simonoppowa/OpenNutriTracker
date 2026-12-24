@@ -4,7 +4,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/timezone.dart' as tz;
 
-/// Stands in for the native side of flutter_local_notifications, so a real `NotificationService` can run in a unit test.
+/// Stands in for the native side of flutter_local_notifications, so a real
+/// `NotificationService` can run in a unit test.
 ///
 /// It keeps pending notifications by id, the way the plugin does: a
 /// `zonedSchedule` with an id that is already pending replaces it (the
