@@ -85,6 +85,49 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
       }
     });
 
+    on<DeleteCustomMealsEvent>((event, emit) async {
+      emit(CustomMealsLoadingState());
+      try {
+        // The library and the favourites rewritten below belong to every
+        // profile, so a profile switch in between changes nothing here.
+        await withTrackedDayLock(() async {
+          for (final mealKey in event.mealKeys) {
+            // One meal that cannot be deleted must not keep the others.
+            try {
+              // A starred meal stays on Favourites as its snapshot; bring
+              // that up to the version being deleted first.
+              await _favouriteMealRepository.keepLatestCustomMealSnapshot(
+                mealKey,
+              );
+              await _customMealDataSource.deleteCustomMeal(mealKey);
+            } catch (error, stackTrace) {
+              log.severe('Could not delete a custom meal', error, stackTrace);
+            }
+          }
+        });
+        final meals = _customMealDataSource
+            .getAllCustomMeals()
+            .map(MealEntity.fromMealDBO)
+            .toList();
+        final left = meals
+            .map((meal) => meal.code ?? meal.name ?? '')
+            .toSet()
+            .intersection(event.mealKeys);
+        emit(
+          left.isEmpty
+              ? CustomMealsLoadedState(meals: meals)
+              : CustomMealsPartlyDeletedState(
+                  meals: meals,
+                  deletedCount: event.mealKeys.length - left.length,
+                  selectedCount: event.mealKeys.length,
+                ),
+        );
+      } catch (error) {
+        log.severe(error);
+        emit(CustomMealsFailedState());
+      }
+    });
+
     on<MergeCustomMealsEvent>((event, emit) async {
       emit(CustomMealsLoadingState());
       try {

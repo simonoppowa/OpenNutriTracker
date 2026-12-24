@@ -407,6 +407,26 @@
     }
   },
   "lowKcalWarningViewDisclaimer": "View disclaimer",
+  "deleteSelectedCustomMealsConfirmContent": "They will be removed for every profile. Past diary entries logged with them will be kept. This can't be undone.",
+  "deleteSelectedCustomMealsConfirmTitle": "{count, plural, one{Delete 1 custom meal?} other{Delete {count} custom meals?}}",
+  "@deleteSelectedCustomMealsConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "customMealsPartlyDeletedSnackbar": "Deleted {deleted} of {selected} custom meals. The others are still selected. Please try again.",
+  "@customMealsPartlyDeletedSnackbar": {
+    "placeholders": {
+      "deleted": {
+        "type": "int"
+      },
+      "selected": {
+        "type": "int"
+      }
+    }
+  },
   "deleteSelectedRecipesConfirmTitle": "Delete {count} recipe(s)?",
   "deleteTimeDialogContent": "Do you want to delete the selected item?",
   "deleteTimeDialogPluralContent": "Do you want to delete all items of this meal?",
