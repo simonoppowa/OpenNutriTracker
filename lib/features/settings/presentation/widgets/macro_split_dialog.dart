@@ -213,10 +213,27 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
     }
   }
 
+  /// Digits with at most one `.` or `,`. Dropping the separator instead
+  /// would turn 12.5 g into 125 g.
+  static final _gramInputFormatters = <TextInputFormatter>[
+    FilteringTextInputFormatter.allow(RegExp('[0-9.,]')),
+    TextInputFormatter.withFunction(
+      (oldValue, newValue) => _gramInput.hasMatch(newValue.text)
+          ? newValue
+          : oldValue,
+    ),
+  ];
+  static final _gramInput = RegExp(r'^\d*[.,]?\d*$');
+
+  /// [text] in whole grams, which is what gram goals are kept in, or null
+  /// when it is no number.
+  static double? _parseGrams(String text) =>
+      double.tryParse(text.replaceAll(',', '.'))?.roundToDouble();
+
   /// Applies a typed gram value as it is typed, so the energy line keeps
   /// up. Out-of-range and unparsable text waits for [_commitGramInput].
   void _onGramTextChanged(_MacroField field, String text) {
-    final parsed = double.tryParse(text);
+    final parsed = _parseGrams(text);
     if (!MacroGramGoals.isValidGrams(parsed)) return;
     setState(() => _grams = _withGrams(field, parsed!));
   }
@@ -225,7 +242,7 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
   /// back to the last valid one, and one above the maximum is clamped.
   void _commitGramInput(_MacroField field) {
     if (_grams == null) return;
-    final parsed = double.tryParse(_gramControllers[field]!.text);
+    final parsed = _parseGrams(_gramControllers[field]!.text);
     if (parsed != null && parsed > MacroGramGoals.maxGrams) {
       setState(() => _grams = _withGrams(field, MacroGramGoals.maxGrams));
     } else if (MacroGramGoals.isValidGrams(parsed)) {
@@ -477,7 +494,7 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
                     controller: _gramControllers[field],
                     focusNode: _gramFocusNodes[field],
                     keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    inputFormatters: _gramInputFormatters,
                     textAlign: TextAlign.right,
                     decoration: InputDecoration(
                       suffixText: s.gramUnit,
