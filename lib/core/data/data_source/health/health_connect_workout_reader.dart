@@ -103,10 +103,13 @@ class HealthConnectWorkoutReader {
   }
 
   /// One channel entry as a [CalorieRecord], or null when it is incomplete.
-  /// Dropping one record costs that record's energy, not the import.
+  /// Dropping one record costs that record's energy, not the import. The log
+  /// names the fields at fault and never a value: it is health data.
   CalorieRecord? _toCalorieRecord(dynamic record) {
     if (record is! Map) {
-      _log.warning('Skipping calorie record: expected a map, got $record');
+      _log.warning(
+        'Skipping calorie record: expected a map, got ${record.runtimeType}',
+      );
       return null;
     }
     final start = record['startMillis'];
@@ -114,7 +117,15 @@ class HealthConnectWorkoutReader {
     final kcal = record['kcal'];
     final sourceName = record['sourceName'];
     if (start is! int || end is! int || kcal is! num || sourceName is! String) {
-      _log.warning('Skipping malformed calorie record: $record');
+      final unusable = [
+        if (start is! int) 'startMillis',
+        if (end is! int) 'endMillis',
+        if (kcal is! num) 'kcal',
+        if (sourceName is! String) 'sourceName',
+      ];
+      _log.warning(
+        'Skipping calorie record without a usable ${unusable.join(', ')}',
+      );
       return null;
     }
     return CalorieRecord(

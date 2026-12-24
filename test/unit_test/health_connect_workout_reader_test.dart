@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_connect_workout_reader.dart';
 
 /// The decoding half of the Health Connect session read. The Kotlin half is
@@ -169,6 +170,28 @@ void main() {
       final records = await reader.readTotalCaloriesBurned(from: from, to: to);
 
       expect(records.map((record) => record.kcal), [75.0]);
+    });
+
+    test('a dropped record is logged by what is missing, never by its '
+        'values', () async {
+      final messages = <String>[];
+      final subscription = Logger.root.onRecord.listen(
+        (record) => messages.add(record.message),
+      );
+      addTearDown(subscription.cancel);
+      response = [
+        calories(kcal: null),
+        calories(startMillis: 'soon', sourceName: null, kcal: 987.5),
+        987.5,
+      ];
+
+      await reader.readTotalCaloriesBurned(from: from, to: to);
+
+      expect(messages, [
+        'Skipping calorie record without a usable kcal',
+        'Skipping calorie record without a usable startMillis, sourceName',
+        'Skipping calorie record: expected a map, got double',
+      ]);
     });
 
     test('nothing back means no records', () async {
