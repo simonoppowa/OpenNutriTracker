@@ -264,7 +264,9 @@ class MealDetailNutrimentsTable extends StatelessWidget {
 
   double _adjustValueForServing(double value) {
     final amount = totalForAmount;
-    if (amount != null) return value * amount / 100;
+    // The order `IntakeEntity.totalKcal` multiplies in. Another one can round
+    // a half the other way and differ from the diary row by 1 kcal.
+    if (amount != null) return amount * (value / 100);
     if (!usesImperialUnits || servingQuantity == null) {
       return value;
     }

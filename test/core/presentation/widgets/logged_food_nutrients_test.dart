@@ -37,10 +37,11 @@ class _Config extends Fake implements GetConfigUsecase {
 IntakeEntity _intake({
   MealSourceEntity source = MealSourceEntity.off,
   double? energyKcal100 = 200,
+  double amount = 150,
 }) => IntakeEntity(
   id: 'i',
   unit: 'g',
-  amount: 150,
+  amount: amount,
   type: IntakeTypeEntity.lunch,
   dateTime: DateTime.utc(2026, 11, 3),
   meal: MealEntity(
@@ -80,6 +81,7 @@ void main() {
     bool micronutrients = true,
     bool kilojoules = false,
     Locale locale = const Locale('en'),
+    ValueNotifier<bool>? loading,
   }) async {
     taps = 0;
     final entry = intake ?? _intake();
@@ -95,23 +97,28 @@ void main() {
           ],
           supportedLocales: S.supportedLocales,
           home: Scaffold(
-            body: IntakeCard(
-              key: const ValueKey('card'),
-              intake: entry,
-              // As Home and the Diary do it: a tap edits the amount.
-              onItemTapped: (context, intake, usesImperialUnits) {
-                taps++;
-                showDialog<Object>(
-                  context: context,
-                  builder: (_) => EditDialog(
-                    intakeEntity: intake,
-                    usesImperialUnits: usesImperialUnits,
-                  ),
-                );
-              },
-              onShare: () {},
-              firstListElement: false,
-              usesImperialUnits: imperial,
+            body: ValueListenableBuilder<bool>(
+              valueListenable: loading ?? ValueNotifier(false),
+              builder: (context, isLoading, _) => isLoading
+                  ? const SizedBox()
+                  : IntakeCard(
+                      key: const ValueKey('card'),
+                      intake: entry,
+                      // As Home and the Diary do it: a tap edits the amount.
+                      onItemTapped: (context, intake, usesImperialUnits) {
+                        taps++;
+                        showDialog<Object>(
+                          context: context,
+                          builder: (_) => EditDialog(
+                            intakeEntity: intake,
+                            usesImperialUnits: usesImperialUnits,
+                          ),
+                        );
+                      },
+                      onShare: () {},
+                      firstListElement: false,
+                      usesImperialUnits: imperial,
+                    ),
             ),
           ),
         ),
@@ -151,6 +158,65 @@ void main() {
     // Saturated fat is not in the record.
     expect(inSheet('—'), findsWidgets);
   });
+
+  testWidgets('the row, the headline and the table give the same energy', (
+    tester,
+  ) async {
+    // Each comes to a half, 57.5 kcal for the first, which floating point
+    // rounds up or down depending on the order it is multiplied in.
+    for (final (energy, amount) in [
+      (115.0, 50.0),
+      (57.0, 150.0),
+      (201.0, 150.0),
+    ]) {
+      await pumpRow(
+        tester,
+        intake: _intake(energyKcal100: energy, amount: amount),
+      );
+      final row = tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byType(IntakeCard),
+              matching: find.textContaining('kcal'),
+            ),
+          )
+          .data!;
+      await openFromMenu(tester);
+      expect(inSheet(row), findsNWidgets(2), reason: '$amount g at $energy');
+
+      await locator.reset();
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  for (final backAgain in [false, true]) {
+    testWidgets('the row menu opens the nutrients although the list reloaded '
+        'behind it, ${backAgain ? 'rows back' : 'still loading'}', (
+      tester,
+    ) async {
+      final loading = ValueNotifier(false);
+      addTearDown(loading.dispose);
+      await pumpRow(tester, loading: loading);
+      await tester.tap(find.byIcon(Icons.more_vert_rounded));
+      await tester.pumpAndSettle();
+
+      // Home and the Diary drop their rows while they load, and both load
+      // again when the app is resumed.
+      loading.value = true;
+      await tester.pump();
+      expect(find.byType(IntakeCard), findsNothing);
+      if (backAgain) {
+        loading.value = false;
+        await tester.pump();
+      }
+
+      await tester.tap(find.bySemanticsIdentifier('intake-show-nutrients'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(inSheet('Muesli'), findsOneWidget);
+      expect(inSheet(' / 150 g'), findsOneWidget);
+    });
+  }
 
   testWidgets('it cannot log the food again', (tester) async {
     await pumpRow(tester);

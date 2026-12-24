@@ -150,26 +150,31 @@ class IntakeCard extends StatelessWidget {
                         color: palette.textMuted,
                       ),
                       shape: Dimens.shapeM,
-                      itemBuilder: (_) => [
-                        PopupMenuItem<void>(
-                          onTap: () => showLoggedFoodNutrients(
-                            context,
-                            intake,
-                            usesImperialUnits: usesImperialUnits,
+                      itemBuilder: (_) {
+                        // The row goes away if the list reloads while the
+                        // menu is open. The navigator stays.
+                        final navigator = Navigator.of(context);
+                        return [
+                          PopupMenuItem<void>(
+                            onTap: () => showLoggedFoodNutrients(
+                              navigator.context,
+                              intake,
+                              usesImperialUnits: usesImperialUnits,
+                            ),
+                            child: Semantics(
+                              identifier: 'intake-show-nutrients',
+                              child: Text(s.nutritionInfoLabel),
+                            ),
                           ),
-                          child: Semantics(
-                            identifier: 'intake-show-nutrients',
-                            child: Text(s.nutritionInfoLabel),
+                          PopupMenuItem<void>(
+                            onTap: onShare,
+                            child: Semantics(
+                              identifier: 'intake-share-food',
+                              child: Text(s.shareFoodLabel),
+                            ),
                           ),
-                        ),
-                        PopupMenuItem<void>(
-                          onTap: onShare,
-                          child: Semantics(
-                            identifier: 'intake-share-food',
-                            child: Text(s.shareFoodLabel),
-                          ),
-                        ),
-                      ],
+                        ];
+                      },
                     ),
                   ),
               ],
