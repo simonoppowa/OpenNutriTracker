@@ -124,6 +124,10 @@ and `READ_STEPS` as excessive, and the app now declares only `READ_EXERCISE`,
 → App content) has to be brought in line with that in the same pass — it was
 last edited before any health permission existed in the app.
 
+Before a build that declares `READ_ACTIVE_CALORIES_BURNED` ships, the
+declaration and the published privacy policy both have to name active
+calories.
+
 ## "Encrypted in transit": stays Yes, and what that rests on
 
 Decided by the maintainer on 2026-09-28

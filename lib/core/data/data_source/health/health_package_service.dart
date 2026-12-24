@@ -227,6 +227,11 @@ class HealthPackageService implements HealthService {
   }
 
   @override
+  Future<bool> isActiveCaloriesGrantMissing() async =>
+      _platform == HealthTargetPlatform.android &&
+      !await _workoutReader.hasActiveCaloriesPermission();
+
+  @override
   Future<List<ExternalWorkout>> readWorkouts({
     required DateTime from,
     required DateTime to,

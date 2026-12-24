@@ -95,6 +95,11 @@ class _FakeWorkoutReader extends Fake implements HealthConnectWorkoutReader {
     return calorieRecords;
   }
 
+  bool activeCaloriesHeld = false;
+
+  @override
+  Future<bool> hasActiveCaloriesPermission() async => activeCaloriesHeld;
+
   List<CalorieRecord> activeCalorieRecords = const [];
   Object? activeCalorieError;
 
@@ -995,6 +1000,32 @@ void main() {
         HealthDataType.TOTAL_CALORIES_BURNED,
         HealthDataType.ACTIVE_ENERGY_BURNED,
       ]);
+    });
+
+    test('active calories are optional: missing them is reported, not '
+        'refused', () async {
+      final reader = _FakeWorkoutReader();
+      service = HealthPackageService(
+        health,
+        workoutReader: reader,
+        platform: HealthTargetPlatform.android,
+      );
+
+      expect(await service.requestPermissions(), isTrue);
+      expect(await service.isActiveCaloriesGrantMissing(), isTrue);
+
+      reader.activeCaloriesHeld = true;
+      expect(await service.isActiveCaloriesGrantMissing(), isFalse);
+    });
+
+    test('iOS never misses the active calories grant', () async {
+      final ios = HealthPackageService(
+        health,
+        workoutReader: _FakeWorkoutReader(),
+        platform: HealthTargetPlatform.ios,
+      );
+
+      expect(await ios.isActiveCaloriesGrantMissing(), isFalse);
     });
 
     test('the three refused types are never requested', () async {

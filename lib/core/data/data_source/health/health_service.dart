@@ -15,6 +15,12 @@ abstract class HealthService {
   /// Returns whether the request came back granted.
   Future<bool> requestPermissions();
 
+  /// Whether active calories could still be granted and are not. Only Android
+  /// asks for them separately, and they are optional: users who switched the
+  /// import on before the app asked for them do not hold the grant. Throws
+  /// like [readWorkouts].
+  Future<bool> isActiveCaloriesGrantMissing();
+
   /// Workout records overlapping `[from, to]`, oldest-first ordering not
   /// guaranteed. Throws if the platform refuses the read (revoked
   /// permission, Health Connect uninstalled) — callers decide whether that
