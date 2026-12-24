@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/compute_recipe_nutrition_usecase.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
+import 'package:opennutritracker/core/utils/recipe_photo_downloader.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 
@@ -24,9 +25,19 @@ class ImportedRecipe {
   final RecipeEntity recipe;
   final bool totalWeightOverridden;
 
+  /// The photo the JSON links to (#1140). Parsing never fetches it; that is up
+  /// to the import, once the user has agreed.
+  final Uri? photoUrl;
+
+  /// True when the JSON has an `imageUrl` that is not a usable link. The
+  /// recipe is imported without a photo.
+  final bool photoUrlInvalid;
+
   const ImportedRecipe({
     required this.recipe,
     required this.totalWeightOverridden,
+    this.photoUrl,
+    this.photoUrlInvalid = false,
   });
 }
 
@@ -51,6 +62,7 @@ class ImportedRecipe {
 ///   "servings": 8,                              // optional
 ///   "totalWeight": 1500,                        // optional (g; otherwise summed from ingredients)
 ///   "tags": ["dessert", "baking"],              // optional
+///   "imageUrl": "https://example.com/cake.jpg", // optional, https only
 ///   "ingredients": [
 ///     {
 ///       "name": "Flour",
@@ -70,6 +82,7 @@ class JsonRecipeImporter {
   static const _kServings = 'servings';
   static const _kTotalWeight = 'totalWeight';
   static const _kTags = 'tags';
+  static const _kImageUrl = 'imageUrl';
   static const _kIngredients = 'ingredients';
 
   static const _kIngName = 'name';
@@ -264,6 +277,14 @@ class JsonRecipeImporter {
         }
       }
 
+      // An empty value is an unfilled template field, not a mistake.
+      final rawPhotoUrl = entry[_kImageUrl];
+      final hasPhotoUrl = rawPhotoUrl != null &&
+          !(rawPhotoUrl is String && rawPhotoUrl.trim().isEmpty);
+      final photoUrl = rawPhotoUrl is String
+          ? RecipePhotoDownloader.parseUrl(rawPhotoUrl)
+          : null;
+
       final result = compute.compute(
         ingredients,
         totalWeightOverride: totalWeightOverride,
@@ -285,6 +306,8 @@ class JsonRecipeImporter {
           tags: List.unmodifiable(tags),
         ),
         totalWeightOverridden: totalWeightOverride != null,
+        photoUrl: photoUrl,
+        photoUrlInvalid: hasPhotoUrl && photoUrl == null,
       ));
     }
 
@@ -293,7 +316,8 @@ class JsonRecipeImporter {
 
   /// Bundled sample shipped via the "Sample recipes JSON" button. Two
   /// recipes that between them exercise every supported field, including
-  /// the optional ones (description, servings, totalWeight, tags).
+  /// the optional ones (description, servings, totalWeight, tags, imageUrl).
+  /// `imageUrl` is left empty, so importing the sample contacts nobody.
   static String sampleJson() {
     return '''[
   {
@@ -302,6 +326,7 @@ class JsonRecipeImporter {
     "servings": 8,
     "totalWeight": 1500,
     "tags": ["dessert", "baking"],
+    "imageUrl": "",
     "ingredients": [
       { "name": "Flour", "amount": 200, "unit": "g", "kcalPer100": 340, "carbsPer100": 70, "proteinPer100": 10, "fatPer100": 1 },
       { "name": "Sugar", "amount": 150, "unit": "g", "kcalPer100": 387, "carbsPer100": 100, "proteinPer100": 0, "fatPer100": 0 },

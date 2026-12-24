@@ -73,6 +73,11 @@ class ImportMealsJsonEvent extends ExportImportEvent {
 
 /// User picked a JSON file to import as recipes.
 class ImportRecipesJsonEvent extends ExportImportEvent {
+  /// Called when the file links to photos, before any is downloaded (#1140).
+  final AskAboutRecipePhotos? askAboutPhotos;
+
+  const ImportRecipesJsonEvent({this.askAboutPhotos});
+
   @override
   List<Object?> get props => [];
 }

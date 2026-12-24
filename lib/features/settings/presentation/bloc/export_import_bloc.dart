@@ -203,7 +203,9 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
     on<ImportRecipesJsonEvent>((event, emit) async {
       try {
         emit(ExportImportLoadingState());
-        final result = await _importRecipesJsonUsecase.importFromPickedFile();
+        final result = await _importRecipesJsonUsecase.importFromPickedFile(
+          askAboutPhotos: event.askAboutPhotos,
+        );
         if (result == null) {
           emit(ExportImportInitial());
         } else if (result.imported == 0) {
@@ -213,6 +215,7 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
             imported: result.imported,
             skipped: result.skippedRecipes,
             errorMessages: result.errorMessages,
+            missingPhotos: result.missingPhotos,
           ));
         }
       } catch (e, stackTrace) {

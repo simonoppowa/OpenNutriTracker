@@ -99,4 +99,64 @@ void main() {
       expect(byName['Smoothie']!.totalWeightOverridden, isFalse);
     });
   });
+
+  group('JsonRecipeImporter.parse imageUrl (#1140)', () {
+    ImportedRecipe parseWith(String field) {
+      final result = JsonRecipeImporter.parse('''{
+  "name": "Cake",$field
+  "ingredients": [
+    {"name": "Flour", "amount": 200, "unit": "g", "kcalPer100": 340}
+  ]
+}''');
+      // Whatever the link looks like, the recipe itself is never rejected.
+      expect(result.errors, isEmpty);
+      return result.recipes.single;
+    }
+
+    test('hands an https link on without touching the recipe', () {
+      final it = parseWith('"imageUrl": "https://example.com/cake.jpg",');
+      expect(it.photoUrl, Uri.parse('https://example.com/cake.jpg'));
+      expect(it.photoUrlInvalid, isFalse);
+      expect(it.recipe.imagePath, isNull);
+    });
+
+    for (final field in [
+      '',
+      '"imageUrl": null,',
+      '"imageUrl": "",',
+      '"imageUrl": "  ",',
+    ]) {
+      test('no link, and no complaint: [$field]', () {
+        final it = parseWith(field);
+        expect(it.photoUrl, isNull);
+        expect(it.photoUrlInvalid, isFalse);
+      });
+    }
+
+    for (final field in [
+      '"imageUrl": "http://example.com/cake.jpg",',
+      '"imageUrl": "cake.jpg",',
+      '"imageUrl": "https://",',
+      '"imageUrl": 12,',
+      '"imageUrl": ["https://example.com/cake.jpg"],',
+      '"imageUrl": {"url": "https://example.com/cake.jpg"},',
+    ]) {
+      test('flags an unusable link: [$field]', () {
+        final it = parseWith(field);
+        expect(it.photoUrl, isNull);
+        expect(it.photoUrlInvalid, isTrue);
+      });
+    }
+
+    test('the sample shows the field and contacts nobody', () {
+      final result = JsonRecipeImporter.parse(JsonRecipeImporter.sampleJson());
+      expect(JsonRecipeImporter.sampleJson(), contains('"imageUrl"'));
+      expect(result.errors, isEmpty);
+      expect(result.recipes, hasLength(2));
+      for (final it in result.recipes) {
+        expect(it.photoUrl, isNull);
+        expect(it.photoUrlInvalid, isFalse);
+      }
+    });
+  });
 }
