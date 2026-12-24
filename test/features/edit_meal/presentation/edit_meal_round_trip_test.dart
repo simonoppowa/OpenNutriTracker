@@ -145,6 +145,14 @@ void main() {
     return dataSource.saves.single;
   }
 
+  /// Taps save and expects it to be refused with [message].
+  Future<void> expectRefused(WidgetTester tester, String message) async {
+    await tester.tap(find.widgetWithText(FilledButton, l10nEn.buttonSaveLabel));
+    await tester.pumpAndSettle();
+    expect(dataSource.saves, isEmpty);
+    expect(find.textContaining(message), findsOneWidget);
+  }
+
   MealNutrimentsEntity nutrimentsOf(MealDBO saved) =>
       MealEntity.fromMealDBO(saved).nutriments;
 
@@ -470,13 +478,8 @@ void main() {
       await pumpEditor(tester, customMeal());
 
       await tester.enterText(energyField(), '900.1');
-      await tester.tap(
-        find.widgetWithText(FilledButton, l10nEn.buttonSaveLabel),
-      );
-      await tester.pumpAndSettle();
 
-      expect(dataSource.saves, isEmpty);
-      expect(find.byType(SnackBar), findsOneWidget);
+      await expectRefused(tester, 'Kcal value seems too high');
     });
 
     // The converted number equals the text the field opened with, in the
@@ -680,6 +683,94 @@ void main() {
 
       expect(nutrimentsOf(saved), thirds);
     });
+  });
+
+  group('the nutrition limits', () {
+    const noFatYet = MealNutrimentsEntity(
+      energyKcal100: null,
+      carbohydrates100: 0,
+      fat100: null,
+      proteins100: 0,
+      sugars100: null,
+      saturatedFat100: null,
+      fiber100: null,
+    );
+
+    Future<void> enterFat(
+      WidgetTester tester, {
+      required String base,
+      required String kcal,
+    }) async {
+      await pumpEditor(tester, customMeal(nutriments: noFatYet));
+      await tester.enterText(baseField(), base);
+      await tester.enterText(energyField(), kcal);
+      await tester.enterText(field(l10nEn.mealFatLabel), base);
+    }
+
+    // Pure fat at exactly 9 kcal per gram, then the most the limit lets
+    // through. What it accepts it must accept again when the meal, by then
+    // stored per 100, is reopened.
+    for (final (base, kcal) in [
+      ('1', '9'),
+      ('5', '45'),
+      ('5.5', '49.5'),
+      ('12', '108'),
+      ('50', '450'),
+      ('100', '900'),
+      ('333', '2997'),
+      ('50', '450.02'),
+      ('200', '1800.1'),
+    ]) {
+      testWidgets('$kcal kcal per $base g saves, and saves again', (
+        tester,
+      ) async {
+        await enterFat(tester, base: base, kcal: kcal);
+        final first = await save(tester);
+        dataSource.saves.clear();
+        await tester.pumpWidget(const SizedBox());
+
+        await pumpEditor(tester, MealEntity.fromMealDBO(first));
+        final second = await save(tester);
+
+        expect(nutrimentsOf(second), nutrimentsOf(first));
+      });
+    }
+
+    // Each is more than 900.05 kcal per 100 g, which a reopened meal could
+    // not be saved with.
+    for (final (base, kcal) in [
+      ('1', '9.04'),
+      ('5', '45.04'),
+      ('50', '450.05'),
+      ('100', '900.06'),
+    ]) {
+      testWidgets('$kcal kcal per $base g is refused', (tester) async {
+        await enterFat(tester, base: base, kcal: kcal);
+
+        await expectRefused(tester, 'Kcal value seems too high');
+      });
+    }
+
+    for (final (name, label) in [
+      ('Carbs', l10nEn.mealCarbsLabel),
+      ('Fat', l10nEn.mealFatLabel),
+      ('Protein', l10nEn.mealProteinLabel),
+    ]) {
+      for (final (base, amount) in [('100', '101'), ('5', '5.01')]) {
+        testWidgets('$amount g of $name per $base g is refused', (
+          tester,
+        ) async {
+          await pumpEditor(
+            tester,
+            customMeal(nutriments: MealNutrimentsEntity.empty()),
+          );
+          await tester.enterText(baseField(), base);
+          await tester.enterText(field(label), amount);
+
+          await expectRefused(tester, '$name cannot exceed base quantity');
+        });
+      }
+    }
   });
 
   group('a field cleared to blank (Case D)', () {

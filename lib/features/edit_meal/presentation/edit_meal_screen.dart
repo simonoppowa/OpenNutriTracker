@@ -113,11 +113,12 @@ class _EditMealScreenState extends State<EditMealScreen> {
   String? _localImagePath;
   bool _localImageCleared = false;
 
-  /// The text each value field was filled with when the editor opened
-  /// (#1466). Several fields show a rounded value (energy to one decimal,
+  /// The text the energy and size fields were filled with when the editor
+  /// opened (#1466). They show a rounded value (energy to one decimal,
   /// imperial sizes to two), so a field the user leaves as it was saves the
   /// stored value at full precision rather than reading back the rounded
-  /// text. Saving without a change then leaves the meal exactly as it was.
+  /// text. The other nutrients are shown at full precision, so their text
+  /// is already the stored value.
   final Map<TextEditingController, String> _seededText = {};
 
   /// The unit selector's value when the editor opened. An imperial size is
@@ -132,38 +133,6 @@ class _EditMealScreenState extends State<EditMealScreen> {
 
   bool _isUntouched(TextEditingController controller) =>
       controller.text == _seededText[controller];
-
-  /// The per-100 nutrient fields shown at full precision, beside the stored
-  /// value each one was filled from. Energy is handled on its own: it is
-  /// shown rounded and in the user's energy unit.
-  List<(TextEditingController, double?)> get _storedNutrients {
-    final n = _mealEntity.nutriments;
-    return [
-      (_carbsTextController, n.carbohydrates100),
-      (_fatTextController, n.fat100),
-      (_proteinTextController, n.proteins100),
-      (_fiberTextController, n.fiber100),
-      (_saturatedFatTextController, n.saturatedFat100),
-      (_sugarsTextController, n.sugars100),
-      (_sodiumTextController, n.sodium100),
-      (_calciumTextController, n.calcium100),
-      (_ironTextController, n.iron100),
-      (_potassiumTextController, n.potassium100),
-      (_magnesiumTextController, n.magnesium100),
-      (_vitaminDTextController, n.vitaminD100),
-      (_vitaminB12TextController, n.vitaminB12100),
-    ];
-  }
-
-  /// The text a nutrient field saves: its stored value at full precision
-  /// when the user left the field as it was, otherwise what is typed. A
-  /// blank field saves blank, which is "not set" for every nutrient.
-  String _nutrientTextToSave(
-    TextEditingController controller,
-    double? stored,
-  ) => _isUntouched(controller) && stored != null
-      ? stored.toString()
-      : controller.text;
 
   /// The energy the user means, in kcal, or null for a blank field. An
   /// untouched field gives the stored value; a typed one is read in the
@@ -248,9 +217,31 @@ class _EditMealScreenState extends State<EditMealScreen> {
       ),
     );
     _lastRenderedUsesKj = usesKjOnLoad;
-    for (final (controller, stored) in _storedNutrients) {
-      _seed(controller, stored.toStringOrEmpty());
-    }
+    _carbsTextController.text =
+        _mealEntity.nutriments.carbohydrates100.toStringOrEmpty();
+    _fatTextController.text = _mealEntity.nutriments.fat100.toStringOrEmpty();
+    _proteinTextController.text =
+        _mealEntity.nutriments.proteins100.toStringOrEmpty();
+    _fiberTextController.text =
+        _mealEntity.nutriments.fiber100.toStringOrEmpty();
+    _saturatedFatTextController.text =
+        _mealEntity.nutriments.saturatedFat100.toStringOrEmpty();
+    _sugarsTextController.text =
+        _mealEntity.nutriments.sugars100.toStringOrEmpty();
+    _sodiumTextController.text =
+        _mealEntity.nutriments.sodium100.toStringOrEmpty();
+    _calciumTextController.text =
+        _mealEntity.nutriments.calcium100.toStringOrEmpty();
+    _ironTextController.text =
+        _mealEntity.nutriments.iron100.toStringOrEmpty();
+    _potassiumTextController.text =
+        _mealEntity.nutriments.potassium100.toStringOrEmpty();
+    _magnesiumTextController.text =
+        _mealEntity.nutriments.magnesium100.toStringOrEmpty();
+    _vitaminDTextController.text =
+        _mealEntity.nutriments.vitaminD100.toStringOrEmpty();
+    _vitaminB12TextController.text =
+        _mealEntity.nutriments.vitaminB12100.toStringOrEmpty();
     _localImagePath = _mealEntity.localImagePath;
     selectedUnit = _switchButtonUnit(_mealEntity.mealUnit);
     _seededUnit = selectedUnit;
@@ -842,24 +833,9 @@ class _EditMealScreenState extends State<EditMealScreen> {
           "100",
           _units[2], // g/ml
           _simpleFieldOrZero(kcalTextForSimple),
-          _simpleFieldOrZero(
-            _nutrientTextToSave(
-              _carbsTextController,
-              _mealEntity.nutriments.carbohydrates100,
-            ),
-          ),
-          _simpleFieldOrZero(
-            _nutrientTextToSave(
-              _fatTextController,
-              _mealEntity.nutriments.fat100,
-            ),
-          ),
-          _simpleFieldOrZero(
-            _nutrientTextToSave(
-              _proteinTextController,
-              _mealEntity.nutriments.proteins100,
-            ),
-          ),
+          _simpleFieldOrZero(_carbsTextController.text),
+          _simpleFieldOrZero(_fatTextController.text),
+          _simpleFieldOrZero(_proteinTextController.text),
           barcodeOverride: rawBarcode,
           localImagePathOverride: _localImagePath,
           clearLocalImagePath: _localImageCleared && _localImagePath == null,
@@ -909,8 +885,9 @@ class _EditMealScreenState extends State<EditMealScreen> {
 
         // An untouched field gives back the stored value, which the scaling
         // to per 100 can leave just above the limit (900.0000000000001 for
-        // a pure fat). The slack is half the one decimal the field shows.
-        if (enteredKcal != null && enteredKcal > baseQty * 9 + 0.05) {
+        // a pure fat). The slack is half the one decimal the field shows,
+        // per 100: a meal it lets through must pass again once reopened.
+        if (enteredKcal != null && enteredKcal > baseQty * 9.0005) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
               content: Text(
                   'Kcal value seems too high for ${baseQty.toStringAsFixed(0)}g/ml')));
@@ -964,53 +941,19 @@ class _EditMealScreenState extends State<EditMealScreen> {
         String kcalText = enteredKcal == null
             ? _kcalTextController.text
             : enteredKcal.toStringOrEmpty();
-        final n = _mealEntity.nutriments;
-        String carbsText = _nutrientTextToSave(
-          _carbsTextController,
-          n.carbohydrates100,
-        );
-        String fatText = _nutrientTextToSave(_fatTextController, n.fat100);
-        String proteinText = _nutrientTextToSave(
-          _proteinTextController,
-          n.proteins100,
-        );
-        String fiberText = _nutrientTextToSave(
-          _fiberTextController,
-          n.fiber100,
-        );
-        String saturatedFatText = _nutrientTextToSave(
-          _saturatedFatTextController,
-          n.saturatedFat100,
-        );
-        String sugarsText = _nutrientTextToSave(
-          _sugarsTextController,
-          n.sugars100,
-        );
-        String sodiumText = _nutrientTextToSave(
-          _sodiumTextController,
-          n.sodium100,
-        );
-        String calciumText = _nutrientTextToSave(
-          _calciumTextController,
-          n.calcium100,
-        );
-        String ironText = _nutrientTextToSave(_ironTextController, n.iron100);
-        String potassiumText = _nutrientTextToSave(
-          _potassiumTextController,
-          n.potassium100,
-        );
-        String magnesiumText = _nutrientTextToSave(
-          _magnesiumTextController,
-          n.magnesium100,
-        );
-        String vitaminDText = _nutrientTextToSave(
-          _vitaminDTextController,
-          n.vitaminD100,
-        );
-        String vitaminB12Text = _nutrientTextToSave(
-          _vitaminB12TextController,
-          n.vitaminB12100,
-        );
+        String carbsText = _carbsTextController.text;
+        String fatText = _fatTextController.text;
+        String proteinText = _proteinTextController.text;
+        String fiberText = _fiberTextController.text;
+        String saturatedFatText = _saturatedFatTextController.text;
+        String sugarsText = _sugarsTextController.text;
+        String sodiumText = _sodiumTextController.text;
+        String calciumText = _calciumTextController.text;
+        String ironText = _ironTextController.text;
+        String potassiumText = _potassiumTextController.text;
+        String magnesiumText = _magnesiumTextController.text;
+        String vitaminDText = _vitaminDTextController.text;
+        String vitaminB12Text = _vitaminB12TextController.text;
         if (_isTotal) {
           final mealQty = double.tryParse(mealQuantity) ?? 0.0;
           final baseQtyForConversion =
