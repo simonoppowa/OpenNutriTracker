@@ -744,8 +744,7 @@ void main() {
       expect(trackedDayBox.get(yesterday.toParsedDay())!.calorieGoal, 2744);
     });
 
-    test('belongs to the profile: another profile, or this one after a '
-        'reset, calculates with IOM 2005', () async {
+    test('a profile calculates with IOM 2005 again after a reset', () async {
       await config.setConfigEnergyEquation('mifflinStJeor');
       await profileConfigBox.clear();
       expect((await config.getConfig()).energyEquation, isNull);
