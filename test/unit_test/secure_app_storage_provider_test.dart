@@ -70,6 +70,10 @@ class _StoresByNamePlatform extends FlutterSecureStoragePlatform {
   /// when it cannot start that store at all.
   bool legacyCannotStart = false;
 
+  /// Set to make every call throw, as the iOS Keychain does before the first
+  /// unlock after a restart.
+  bool unavailable = false;
+
   /// Keys deleted from the namespace, in order.
   final namespaceDeletes = <String>[];
 
@@ -89,6 +93,7 @@ class _StoresByNamePlatform extends FlutterSecureStoragePlatform {
 
   void _record(String method, Map<String, String> options) {
     calls.add((method: method, options: options));
+    if (unavailable) throw Exception('errSecInteractionNotAllowed');
     if (legacyCannotStart && _name(options) == _legacyName) {
       throw Exception('NullPointerException');
     }
@@ -968,6 +973,74 @@ void main() {
     await expectLater(
       SecureAppStorageProvider().getActiveProfileId(),
       throwsIntegrityError('active_profile_unreadable'),
+    );
+  });
+
+  // main() shows the recovery screen, with Retry, for typed errors only.
+  group('secure storage failing during startup is a typed error', () {
+    Future<Directory> emptyDocs() async {
+      final docs = await Directory.systemTemp.createTemp('ont-docs-');
+      addTearDown(() => docs.delete(recursive: true));
+      PathProviderPlatform.instance = _DocsPathProvider(docs.path);
+      return docs;
+    }
+
+    test('when it cannot be reached at all, and Retry then works', () async {
+      await emptyDocs();
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      platform.stores[''] = {_hiveTag: validKey};
+      platform.unavailable = true;
+      await expectLater(
+        SecureAppStorageProvider().getHiveEncryptionKey(),
+        throwsIntegrityError('secure_storage_unavailable'),
+      );
+
+      platform.unavailable = false;
+      expect(
+        await SecureAppStorageProvider().getHiveEncryptionKey(),
+        base64Url.decode(validKey),
+      );
+      expect(platform.stores[''], {_hiveTag: validKey});
+    });
+
+    test('when a new key cannot be saved', () async {
+      await emptyDocs();
+      platform.failNamespaceWriteAt = 1;
+      await expectLater(
+        launch(),
+        throwsIntegrityError('secure_storage_unavailable'),
+      );
+      expect(namespacedStore(), isEmpty);
+
+      expect(base64UrlEncode(await launch()), namespacedStore()[_hiveTag]);
+    });
+
+    test('when the profile pointer cannot be saved', () async {
+      platform.stores[_namespace] = {_hiveTag: validKey, _profileTag: 'p'};
+      platform.failNamespaceWriteAt = 1;
+      await expectLater(
+        SecureAppStorageProvider().setActiveProfileId('q'),
+        throwsIntegrityError('secure_storage_unavailable'),
+      );
+      expect(namespacedStore(), {_hiveTag: validKey, _profileTag: 'p'});
+    });
+  });
+
+  test('a malformed key is reported without its value', () async {
+    final malformed = '${validKey.substring(0, 20)}*${validKey.substring(21)}';
+    platform.stores[_namespace] = {_hiveTag: malformed};
+
+    await expectLater(
+      SecureAppStorageProvider().getHiveEncryptionKey(),
+      throwsA(
+        isA<HiveStorageIntegrityException>()
+            .having((e) => e.code, 'code', 'hive_encryption_key_malformed')
+            .having(
+              (e) => e.toString(),
+              'text',
+              isNot(contains(validKey.substring(0, 10))),
+            ),
+      ),
     );
   });
 

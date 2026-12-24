@@ -414,7 +414,9 @@ class SecureAppStorageProvider {
   Future<Uint8List> getHiveEncryptionKey() async {
     await _migrateLegacyAndroidEntries();
 
-    if (await _secureStorage.containsKey(key: _hiveEncryptionTag)) {
+    if (await _orUnavailable(
+      () => _secureStorage.containsKey(key: _hiveEncryptionTag),
+    )) {
       final String? raw;
       try {
         raw = await _secureStorage.read(key: _hiveEncryptionTag);
@@ -446,11 +448,26 @@ class SecureAppStorageProvider {
 
     final newKeyList = HiveDBProvider.generateNewHiveEncryptionKey();
     final encryptionKey = Uint8List.fromList(newKeyList);
-    await _secureStorage.write(
-      key: _hiveEncryptionTag,
-      value: base64UrlEncode(newKeyList),
+    await _orUnavailable(
+      () => _secureStorage.write(
+        key: _hiveEncryptionTag,
+        value: base64UrlEncode(newKeyList),
+      ),
     );
     return encryptionKey;
+  }
+
+  /// Runs [call], reporting a plugin error as the typed error that leads to
+  /// the recovery screen. Untyped, it would leave the app without a screen.
+  static Future<T> _orUnavailable<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        HiveStorageIntegrityException.storageUnavailable(error),
+        stackTrace,
+      );
+    }
   }
 
   static Uint8List _decodeHiveKey(String raw) {
@@ -460,8 +477,11 @@ class SecureAppStorageProvider {
     } on FormatException catch (error, stackTrace) {
       // Malformed/partial secure-storage values must not bypass the typed
       // integrity path and crash bootstrap as an unrelated FormatException.
+      // Without its source, which is the stored value.
       Error.throwWithStackTrace(
-        HiveStorageIntegrityException.malformedKey(error),
+        HiveStorageIntegrityException.malformedKey(
+          FormatException(error.message),
+        ),
         stackTrace,
       );
     }
@@ -505,6 +525,8 @@ class SecureAppStorageProvider {
 
   Future<void> setActiveProfileId(String profileId) async {
     await _migrateLegacyAndroidEntries();
-    await _secureStorage.write(key: _activeProfileTag, value: profileId);
+    await _orUnavailable(
+      () => _secureStorage.write(key: _activeProfileTag, value: profileId),
+    );
   }
 }

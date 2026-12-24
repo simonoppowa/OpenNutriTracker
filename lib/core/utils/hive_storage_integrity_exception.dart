@@ -55,6 +55,14 @@ class HiveStorageIntegrityException implements Exception {
         cause: cause,
       );
 
+  factory HiveStorageIntegrityException.storageUnavailable(Object cause) =>
+      HiveStorageIntegrityException(
+        'secure_storage_unavailable',
+        'Secure storage could not be read or written. Leaving the local '
+            'database untouched.',
+        cause: cause,
+      );
+
   factory HiveStorageIntegrityException.legacyCopyMismatch(
     List<String> keys, {
     Object? cause,
