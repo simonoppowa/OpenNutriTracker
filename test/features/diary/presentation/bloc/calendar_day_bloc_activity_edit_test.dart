@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
@@ -30,10 +31,12 @@ import 'package:opennutritracker/core/domain/usecase/update_intake_usecase.dart'
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 
 import '../../../../fixture/physical_activity_entity_fixtures.dart';
 import '../../../../helpers/fake_hive_db_provider.dart';
+import '../../../../helpers/fake_reload_blocs.dart';
 import '../../../../helpers/hive_test_setup.dart';
 
 /// #1317 review: editing yesterday's activity in the Diary changes
@@ -44,6 +47,8 @@ class _FakeUpdateIntake extends Fake implements UpdateIntakeUsecase {}
 /// Only a MET recompute asks for the user, and the imported workout below
 /// scales its measured credit with the duration instead.
 class _FakeGetUser extends Fake implements GetUserUsecase {}
+
+class _FakeContext extends Fake implements BuildContext {}
 
 final _yesterday = DateTime(2026, 10, 4);
 final _today = DateTime(2026, 10, 5);
@@ -176,6 +181,30 @@ void main() {
     await bloc.updateUserActivityItem(_ride, 15, _yesterday);
 
     expectOnlyYesterdaysGoalsMoved(-75);
+  });
+
+  test('deleting the ride takes its energy off yesterday\'s goals', () async {
+    ReloadRecorder().register();
+    addTearDown(locator.reset);
+
+    await bloc.deleteUserActivityItem(_FakeContext(), _ride, _yesterday);
+
+    expectOnlyYesterdaysGoalsMoved(-150);
+  });
+
+  test('deleting the ride leaves yesterday\'s gram goals alone', () async {
+    ReloadRecorder().register();
+    addTearDown(locator.reset);
+    final yesterday = trackedDayBox.get('2026-10-04')!
+      ..macroGoalsInGrams = true;
+    await yesterday.save();
+
+    await bloc.deleteUserActivityItem(_FakeContext(), _ride, _yesterday);
+
+    expect(yesterday.calorieGoal, 2000);
+    expect(yesterday.carbsGoal, 250);
+    expect(yesterday.fatGoal, 70);
+    expect(yesterday.proteinGoal, 100);
   });
 
   // #642: yesterday was set in grams; the setting is on percentages again.
