@@ -135,14 +135,18 @@ class _AccentColourScreenState extends State<AccentColourScreen> {
                     crossAxisSpacing: Dimens.spacing12,
                   ),
                   itemBuilder: (context, index) {
-                    final color = accentPresetColors[index];
+                    final preset = accentPresetColors[index];
+                    final color = resolveAccentColor(
+                      preset.toARGB32(),
+                      Theme.of(context).brightness,
+                    );
                     final selected =
-                        !materialYouActive && currentArgb == color.toARGB32();
-                    return Semantics(
+                        !materialYouActive && currentArgb == preset.toARGB32();
+                    final swatch = Semantics(
                       identifier:
                           'accent-preset-${index.toString().padLeft(2, '0')}',
                       child: InkWell(
-                        onTap: () => _selectColor(color),
+                        onTap: () => _selectColor(preset),
                         borderRadius: Dimens.borderRadiusM,
                         child: Container(
                           decoration: BoxDecoration(
@@ -166,6 +170,11 @@ class _AccentColourScreenState extends State<AccentColourScreen> {
                               : null,
                         ),
                       ),
+                    );
+                    if (preset != originalGreen) return swatch;
+                    return Tooltip(
+                      message: S.of(context).settingsAccentOriginalGreen,
+                      child: swatch,
                     );
                   },
                 ),

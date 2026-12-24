@@ -209,16 +209,36 @@ class _OnboardingOtherOptionsPageBodyState
           for (final color in accentPresetColors)
             Padding(
               padding: const EdgeInsets.only(right: 8.0),
-              child: _swatch(
+              child: _presetSwatch(
                 context,
-                color: color,
+                color,
                 selected: !materialYouSelected &&
                     _accentColor == color.toARGB32(),
-                onTap: () => _onAccentColorSelected(color),
               ),
             ),
         ],
       ),
+    );
+  }
+
+  Widget _presetSwatch(
+    BuildContext context,
+    Color preset, {
+    required bool selected,
+  }) {
+    final swatch = _swatch(
+      context,
+      color: resolveAccentColor(
+        preset.toARGB32(),
+        Theme.of(context).brightness,
+      ),
+      selected: selected,
+      onTap: () => _onAccentColorSelected(preset),
+    );
+    if (preset != originalGreen) return swatch;
+    return Tooltip(
+      message: S.of(context).settingsAccentOriginalGreen,
+      child: swatch,
     );
   }
 

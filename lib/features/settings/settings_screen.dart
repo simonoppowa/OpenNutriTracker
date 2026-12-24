@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/l10n/shipped_locales.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_banner_version.dart';
 import 'package:opennutritracker/core/presentation/ai_assist_summary.dart';
+import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
@@ -1610,7 +1611,7 @@ class _AccentTrailingSwatch extends StatelessWidget {
       );
     }
     final color = accentColor != null
-        ? Color(accentColor!)
+        ? resolveAccentColor(accentColor!, Theme.of(context).brightness)
         : const Color(0xFF43A047); // default green disc preview
     return Container(
       width: 24,
