@@ -118,12 +118,14 @@ Future<ConnectionTask<Socket>> _connect(Uri url, HostLookup lookup) async {
   if (!url.isScheme('https')) {
     throw ArgumentError.value(url.scheme, 'scheme', 'Only https is allowed');
   }
-  final addresses = await resolvePublicAddresses(url.host, lookup: lookup);
 
   Socket? open;
   var cancelled = false;
 
+  // The lookup belongs to the task. Before there is one, closing the client
+  // has nothing to cancel, and a slow answer would still be connected to.
   Future<Socket> connect() async {
+    final addresses = await resolvePublicAddresses(url.host, lookup: lookup);
     Object? lastError;
     for (final address in addresses) {
       if (cancelled) break;
@@ -148,7 +150,9 @@ Future<ConnectionTask<Socket>> _connect(Uri url, HostLookup lookup) async {
     throw lastError ?? const SocketException('Connection attempt cancelled');
   }
 
-  return ConnectionTask.fromSocket(connect(), () {
+  // A refused address fails before `HttpClient` listens. It still gets the
+  // error; `ignore` only keeps it from being reported as unhandled as well.
+  return ConnectionTask.fromSocket(connect()..ignore(), () {
     cancelled = true;
     open?.destroy();
   });

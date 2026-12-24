@@ -277,6 +277,36 @@ void main() {
       expect(await hello.future, contains('photos.example'));
     });
 
+    // A photo that ran out of time closes its client. A slow lookup that
+    // answers after that must not lead to a request any more.
+    test(
+      'is not opened when the client was closed during the lookup',
+      () async {
+        final connections = _LoopbackConnections(server.port);
+        final lookedUp = Completer<List<InternetAddress>>();
+        final asked = Completer<void>();
+        await IOOverrides.runWithIOOverrides(() async {
+          final client = publicHttpsClient(
+            lookup: (_) {
+              asked.complete();
+              return lookedUp.future;
+            },
+          );
+          final response = expectLater(
+            client.get(Uri.parse('https://photos.example/a.jpg')),
+            throwsA(isA<Exception>()),
+          );
+          await asked.future;
+          await Future<void>.delayed(Duration.zero);
+          client.close();
+          lookedUp.complete([InternetAddress('8.8.8.8')]);
+          await response;
+        }, connections);
+
+        expect(connections.asked, isEmpty);
+      },
+    );
+
     // Every other test of the downloader replaces the client.
     test('is what RecipePhotoDownloader makes by default', () async {
       final connections = _LoopbackConnections(server.port);
