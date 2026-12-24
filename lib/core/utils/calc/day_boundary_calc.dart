@@ -148,9 +148,7 @@ class DayBoundaryCalc {
   }) {
     final day = !clockReading && isDayLabel(moment)
         ? moment
-        : moment.subtract(
-            Duration(minutes: _sanitiseTotalMinutes(offsetTotalMinutes)),
-          );
+        : _shiftedClock(moment, _sanitiseTotalMinutes(offsetTotalMinutes));
     String pad(int value, int width) => '$value'.padLeft(width, '0');
     return '${pad(day.year, 4)}-${pad(day.month, 2)}-${pad(day.day, 2)}';
   }
@@ -172,8 +170,28 @@ class DayBoundaryCalc {
         dayA.day == dayB.day;
   }
 
+  /// [moment]'s clock reading moved back by [totalMinutes], as UTC fields.
+  ///
+  /// The boundary is a time on the clock, not an amount of elapsed time.
+  /// Subtracted from a local [moment], the hours a clock change repeats or
+  /// skips count too, and beside a 04:00 boundary an entry at 03:30 landed
+  /// on the wrong side of it that night. UTC fields have no such change, and
+  /// `LoggedTime.wallClock` hands in the same reading, so an entry, its row
+  /// and "today" agree (#1309). The native widgets follow the same rule.
+  static DateTime _shiftedClock(DateTime moment, int totalMinutes) =>
+      DateTime.utc(
+        moment.year,
+        moment.month,
+        moment.day,
+        moment.hour,
+        moment.minute,
+        moment.second,
+        moment.millisecond,
+        moment.microsecond,
+      ).subtract(Duration(minutes: totalMinutes));
+
   static DateTime _logicalDayOfTotalMinutes(DateTime moment, int totalMinutes) {
-    final shifted = moment.subtract(Duration(minutes: totalMinutes));
+    final shifted = _shiftedClock(moment, totalMinutes);
     return DateTime(shifted.year, shifted.month, shifted.day);
   }
 

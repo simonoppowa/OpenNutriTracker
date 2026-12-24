@@ -16,14 +16,18 @@ import 'package:opennutritracker/core/data/dbo/physical_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
+import 'package:opennutritracker/core/data/repository/water_intake_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
+import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
+import 'package:opennutritracker/core/utils/tracked_day_total_repair.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 
@@ -535,6 +539,81 @@ void main() {
       expect((await listed(label)).map((i) => i.id), ['legacy']);
     });
 
+    // No travel in these: `just test_dst` runs them in Berlin, on the two
+    // nights its clocks change in 2026. The days hold in any zone.
+    for (final (night, at, day) in [
+      ('go back', DateTime(2026, 10, 25, 3, 30), '2026-10-24'),
+      ('go forward', DateTime(2026, 3, 29, 4, 30), '2026-03-29'),
+    ]) {
+      test('beside a 04:00 boundary the night clocks $night, listing, row '
+          'and today are one day', () async {
+        const fourAm = 4 * 60;
+        final config = ConfigDataSource(db);
+        await config.setConfigDayStartOffset(4, 0);
+        await config.setConfigTrackedDaysOffsetMinutes(fourAm);
+        final label = DateTime.parse(day);
+
+        // What logging a food and a run does, without the reconciliation.
+        final food = IntakeEntity.fromIntakeDBO(
+          _intake('food', 100, at, loggedOffset: null),
+        );
+        await intakes.addIntake(IntakeDBO.fromIntakeEntity(food));
+        await activities.addUserActivity(
+          UserActivityDBO.fromUserActivityEntity(
+            UserActivityEntity.fromUserActivityDBO(
+              _activity('run', 300, at, loggedOffset: null),
+            ),
+          ),
+        );
+        await rows.saveTrackedDayIfAbsent(
+          TrackedDayDBO(day: at, calorieGoal: 2000, caloriesTracked: 0),
+        );
+        await rows.addDayCaloriesTracked(at, food.totalKcal);
+        await rows.increaseDayCalorieGoal(at, 300);
+
+        expect((await listed(label, hours: 4)).map((i) => i.id), ['food']);
+        expect(
+          (await activities.getAllUserActivitiesByDate(
+            label,
+            dayStartOffsetHours: 4,
+          )).map((a) => a.id),
+          ['run'],
+        );
+        expect(DayBoundaryCalc.logicalDayOfMinutes(at, fourAm), label);
+
+        // The burned energy is on one row's goal, before and after the
+        // start-up reconciliation.
+        for (var launch = 0; launch < 2; launch++) {
+          expect(trackedDayBox.keys, [day], reason: 'launch $launch');
+          expect(trackedDayBox.get(day)!.caloriesTracked, 200);
+          expect(trackedDayBox.get(day)!.calorieGoal, 2300);
+          await ensureTrackedDaysMatchEntries(db, config);
+        }
+      });
+    }
+
+    test('the total repair reads a row by its key after a westward trip '
+        '(#1254)', () async {
+      await trackedDayBox.put(
+        '2026-04-08',
+        TrackedDayDBO(
+          day: _loggedAt(_kiribati, 2026, 4, 8),
+          calorieGoal: 2000,
+          caloriesTracked: double.nan,
+        ),
+      );
+      await intakeBox.add(
+        _intake(
+          'a',
+          100,
+          _loggedAt(_kiribati, 2026, 4, 8, 12),
+          loggedOffset: _kiribati,
+        ),
+      );
+      expect(await ensureTrackedDayTotalsFinite(db, ConfigDataSource(db)), 1);
+      expect(trackedDayBox.get('2026-04-08')!.caloriesTracked, 200);
+    });
+
     test('the recorded offset survives the box being reopened', () async {
       final name = intakeBox.name;
       await intakeBox.put(
@@ -652,4 +731,56 @@ void main() {
       );
     });
   });
+
+  test('water logged beside a clock change stays on the day Home shows', () {
+    // Home asks for the logical today; its water has to follow the same
+    // boundary, or a glass logged in that hour is on no day it shows.
+    addTearDown(() => DayBoundaryCalc.clock = DateTime.now);
+    return Future.forEach(
+      [
+        DateTime(2026, 10, 25, 3, 30),
+        DateTime(2026, 10, 25, 4, 30),
+        DateTime(2026, 3, 29, 3, 30),
+        DateTime(2026, 3, 29, 4, 30),
+        DateTime(2026, 6, 10, 4),
+        DateTime(2026, 6, 11, 3, 59),
+      ],
+      (DateTime at) async {
+        DayBoundaryCalc.clock = () => at;
+        final water = GetWaterIntakeUsecase(_Water([at]));
+        expect(
+          await water.getTodayEntries(dayStartOffsetTotalMinutes: 4 * 60),
+          hasLength(1),
+          reason: '$at',
+        );
+        final today = DayBoundaryCalc.currentLogicalDayMinutes(4 * 60);
+        for (final other in [-1, 1]) {
+          expect(
+            await water.getEntriesForDay(
+              DateTime(today.year, today.month, today.day + other),
+              dayStartOffsetTotalMinutes: 4 * 60,
+            ),
+            isEmpty,
+            reason: '$at, day $other',
+          );
+        }
+      },
+    );
+  });
+}
+
+class _Water extends Fake implements WaterIntakeRepository {
+  _Water(this.times);
+
+  final List<DateTime> times;
+
+  @override
+  Future<List<WaterIntakeEntity>> getEntriesInRange(
+    DateTime from,
+    DateTime to,
+  ) async => [
+    for (final at in times)
+      if (!at.isBefore(from) && at.isBefore(to))
+        WaterIntakeEntity(id: '$at', amountMl: 250, dateTime: at),
+  ];
 }
