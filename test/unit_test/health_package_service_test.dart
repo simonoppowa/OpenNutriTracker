@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:health/health.dart';
@@ -5,6 +7,7 @@ import 'package:opennutritracker/core/data/data_source/health/external_workout.d
 import 'package:opennutritracker/core/data/data_source/health/health_connect_workout_reader.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_export_records.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_package_service.dart';
+import 'package:opennutritracker/core/data/data_source/health/health_service.dart';
 
 /// Stands in for the plugin's own entry point so the grant bookkeeping can be
 /// exercised without a platform channel.
@@ -24,10 +27,15 @@ class _FakeHealth extends Fake implements Health {
   final invocations = <Invocation>[];
   bool writes = true;
 
+  bool unansweredPermissions = false;
+
+  /// Answers a delete or a write in place of [writes], if it answers at all.
+  Future<bool> Function(Invocation call)? respond;
+
   @override
   dynamic noSuchMethod(Invocation invocation) {
     invocations.add(invocation);
-    return Future<bool>.value(writes);
+    return respond?.call(invocation) ?? Future<bool>.value(writes);
   }
 
   @override
@@ -45,6 +53,7 @@ class _FakeHealth extends Fake implements Health {
     List<HealthDataAccess>? permissions,
   }) async {
     recheckedTypes = types;
+    if (unansweredPermissions) await Completer<void>().future;
     return workoutPermissions;
   }
 
@@ -570,6 +579,120 @@ void main() {
       expect(await ios.hasExportPermissions(), isTrue);
 
       expect(health.requestedTypes, isNull);
+    });
+
+    group('clearing for good', () {
+      Iterable<Object?> deletedTypes() =>
+          callsTo(#delete).map((call) => call[#type]);
+
+      for (final throws in [false, true]) {
+        test('a type that ${throws ? 'throws' : 'is refused'} does not keep '
+            'the others from going', () async {
+          health.respond = (call) async {
+            if (call.namedArguments[#type] == HealthDataType.NUTRITION) {
+              if (throws) throw Exception('no access');
+              return false;
+            }
+            return true;
+          };
+          await expectLater(
+            serviceOn(
+              HealthTargetPlatform.android,
+            ).clearExported(from: from, to: to),
+            throwsStateError,
+          );
+          expect(deletedTypes(), [
+            HealthDataType.NUTRITION,
+            HealthDataType.WATER,
+          ]);
+        });
+      }
+
+      test(
+        'every type an export writes goes, and nothing is written',
+        () async {
+          await serviceOn(
+            HealthTargetPlatform.ios,
+          ).clearExported(from: from, to: to);
+          await serviceOn(HealthTargetPlatform.ios).requestExportPermissions();
+          expect(deletedTypes(), containsAll(health.requestedTypes!));
+          expect(deletedTypes(), contains(HealthDataType.NUTRITION));
+          expect(
+            callsTo(#delete).every((call) => call[#startTime] == from),
+            isTrue,
+          );
+          expect(callsTo(#writeMeal), isEmpty);
+        },
+      );
+    });
+
+    group('a store that does not answer', () {
+      setUp(
+        () => HealthPackageService.patience = const Duration(milliseconds: 60),
+      );
+      tearDown(
+        () => HealthPackageService.patience = const Duration(minutes: 2),
+      );
+
+      test('is given up on, with nothing more asked of it', () async {
+        final answer = Completer<bool>();
+        health.respond = (_) => answer.future;
+        final service = serviceOn(HealthTargetPlatform.android);
+
+        for (final call in [
+          () => service.clearExported(from: from, to: to),
+          () => service.replaceExportedDay(
+            from: from,
+            to: to,
+            meals: [meal],
+            water: [water],
+          ),
+        ]) {
+          health.invocations.clear();
+          await expectLater(call(), throwsA(isA<HealthStoreSilentException>()));
+          expect(health.invocations, hasLength(1));
+        }
+      });
+
+      for (final fails in [false, true]) {
+        test(
+          'says when the call ends after all, ${fails ? 'even in an error' : 'if it does'}',
+          () async {
+            final answer = Completer<bool>();
+            health.respond = (_) => answer.future;
+            final silence =
+                await serviceOn(HealthTargetPlatform.android)
+                        .clearExported(from: from, to: to)
+                        .then<Object?>((_) => null, onError: (Object e) => e)
+                    as HealthStoreSilentException;
+            var ended = false;
+            final outstanding = silence.outstanding.then((_) => ended = true);
+            await pumpEventQueue();
+            expect(ended, isFalse);
+
+            fails ? answer.completeError('late') : answer.complete(true);
+            await outstanding;
+            expect(ended, isTrue);
+          },
+        );
+      }
+
+      test('is not given up on for an answer that comes in time', () async {
+        health.respond = (_) =>
+            Future.delayed(const Duration(milliseconds: 20), () => true);
+        await serviceOn(
+          HealthTargetPlatform.android,
+        ).clearExported(from: from, to: to);
+        expect(callsTo(#delete), hasLength(2));
+      });
+
+      test('is given up on when asked for the grants', () async {
+        health.unansweredPermissions = true;
+        await expectLater(
+          serviceOn(HealthTargetPlatform.ios).hasExportPermissions(),
+          throwsA(isA<HealthStoreSilentException>()),
+        );
+      });
     });
 
     test('on iOS a day is cleared per sample type, then rewritten', () async {

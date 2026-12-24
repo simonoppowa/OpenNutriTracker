@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' show max;
 
@@ -104,6 +105,15 @@ class HealthPackageService implements HealthService {
       HealthDataType.NUTRITION,
     HealthDataType.WATER,
   ];
+
+  /// What an export may have left in the store.
+  ///
+  /// A HealthKit meal is a correlation over one sample per nutrient, and
+  /// deleting the correlation is not documented to delete those samples.
+  Set<HealthDataType> get _exportedTypes => {
+    HealthDataType.NUTRITION,
+    ..._exportTypes,
+  };
 
   List<HealthDataAccess> get _exportWrites =>
       List.filled(_exportTypes.length, HealthDataAccess.WRITE);
@@ -351,12 +361,11 @@ class HealthPackageService implements HealthService {
     // process down when Health Connect refuses the call (see
     // HealthConnectWorkoutReader.hasWorkoutReadPermissions).
     if (_platform == HealthTargetPlatform.android) {
-      return await _workoutReader.hasExportWritePermissions();
+      return await _answer(_workoutReader.hasExportWritePermissions());
     }
     // iOS reports write grants, unlike read grants.
-    return await _health.hasPermissions(
-          _exportTypes,
-          permissions: _exportWrites,
+    return await _answer(
+          _health.hasPermissions(_exportTypes, permissions: _exportWrites),
         ) !=
         false;
   }
@@ -368,11 +377,9 @@ class HealthPackageService implements HealthService {
     required List<ExportedMeal> meals,
     required List<ExportedWater> water,
   }) async {
-    // A HealthKit meal is a correlation over one sample per nutrient, and
-    // deleting the correlation is not documented to delete those samples.
-    for (final type in {HealthDataType.NUTRITION, ..._exportTypes}) {
+    for (final type in _exportedTypes) {
       _check(
-        await _health.delete(type: type, startTime: from, endTime: to),
+        await _answer(_health.delete(type: type, startTime: from, endTime: to)),
         'delete $type',
       );
     }
@@ -386,20 +393,22 @@ class HealthPackageService implements HealthService {
       // has nothing to hold it.
       if (_platform == HealthTargetPlatform.ios && !meal.hasNutrients) continue;
       _check(
-        await _health.writeMeal(
-          mealType: MealType.values.byName(meal.slot.name.toUpperCase()),
-          startTime: meal.time,
-          endTime: meal.time.add(span),
-          name: meal.name,
-          caloriesConsumed: meal.energyKcal,
-          carbohydrates: meal.carbsGram,
-          protein: meal.proteinGram,
-          fatTotal: meal.fatGram,
-          fiber: meal.fiberGram,
-          sugar: meal.sugarGram,
-          fatSaturated: meal.saturatedFatGram,
-          sodium: meal.sodiumGram,
-          recordingMethod: RecordingMethod.manual,
+        await _answer(
+          _health.writeMeal(
+            mealType: MealType.values.byName(meal.slot.name.toUpperCase()),
+            startTime: meal.time,
+            endTime: meal.time.add(span),
+            name: meal.name,
+            caloriesConsumed: meal.energyKcal,
+            carbohydrates: meal.carbsGram,
+            protein: meal.proteinGram,
+            fatTotal: meal.fatGram,
+            fiber: meal.fiberGram,
+            sugar: meal.sugarGram,
+            fatSaturated: meal.saturatedFatGram,
+            sodium: meal.sodiumGram,
+            recordingMethod: RecordingMethod.manual,
+          ),
         ),
         'write a meal',
       );
@@ -408,17 +417,79 @@ class HealthPackageService implements HealthService {
       // Litres on both platforms: Health Connect ignores the unit and takes
       // litres, HealthKit honours it.
       _check(
-        await _health.writeHealthData(
-          value: entry.millilitres / 1000,
-          unit: HealthDataUnit.LITER,
-          type: HealthDataType.WATER,
-          startTime: entry.time,
-          endTime: entry.time.add(span),
-          recordingMethod: RecordingMethod.manual,
+        await _answer(
+          _health.writeHealthData(
+            value: entry.millilitres / 1000,
+            unit: HealthDataUnit.LITER,
+            type: HealthDataType.WATER,
+            startTime: entry.time,
+            endTime: entry.time.add(span),
+            recordingMethod: RecordingMethod.manual,
+          ),
         ),
         'write water',
       );
     }
+  }
+
+  @override
+  Future<void> clearExported({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final refused = <HealthDataType>[];
+    for (final type in _exportedTypes) {
+      try {
+        final deleted = await _answer(
+          _health.delete(type: type, startTime: from, endTime: to),
+        );
+        if (!deleted) refused.add(type);
+      } on HealthStoreSilentException {
+        // The next type would only wait as long.
+        rethrow;
+      } catch (error, stackTrace) {
+        _log.warning('Could not delete $type', error, stackTrace);
+        refused.add(type);
+      }
+    }
+    _check(refused.isEmpty, 'delete $refused');
+  }
+
+  /// How long one call to the store may go unanswered. An export holds up
+  /// every later one, so a call that never ends would stop them all until
+  /// the app is restarted.
+  @visibleForTesting
+  static Duration patience = const Duration(minutes: 2);
+
+  /// [patience] is waited in this many turns, each started when the one
+  /// before it ends. An app suspended during a call wakes to an overdue
+  /// timer and to the answer at once; the turns left give the answer time
+  /// to come in.
+  static const _turns = 6;
+
+  /// What [call] answers, or a [HealthStoreSilentException] if nothing.
+  static Future<T> _answer<T>(Future<T> call) {
+    final answer = Completer<T>();
+    var turns = 0;
+    late Timer timer;
+    void wait() => timer = Timer(patience ~/ _turns, () {
+      if (++turns < _turns) return wait();
+      answer.completeError(
+        HealthStoreSilentException(call.then((_) {}, onError: (_) {})),
+      );
+    });
+    wait();
+    call.then(
+      (value) {
+        timer.cancel();
+        if (!answer.isCompleted) answer.complete(value);
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        timer.cancel();
+        if (!answer.isCompleted) answer.completeError(error, stackTrace);
+      },
+    );
+    return answer.future;
   }
 
   static void _check(bool success, String step) {

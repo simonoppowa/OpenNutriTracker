@@ -26,4 +26,7 @@ class HealthExportRepository {
     meals: meals,
     water: water,
   );
+
+  Future<void> clear({required DateTime from, required DateTime to}) =>
+      _healthService.clearExported(from: from, to: to);
 }

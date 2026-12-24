@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:logging/logging.dart';
@@ -40,7 +41,9 @@ class ExportDiaryToHealthUsecase {
 
   /// Stored for a day while its replacement is under way; matches no
   /// fingerprint, so the day is rewritten until one completes. Like a
-  /// fingerprint it follows the id of the profile it was written for.
+  /// fingerprint it follows the id of the profile the entries belong to, or
+  /// the ids: until one profile's day is replaced by another's in full, the
+  /// store may hold entries of both.
   static const _pending = 'pending';
 
   /// Stored for a day this app cleared and has nothing to write for. Kept
@@ -62,6 +65,9 @@ class ExportDiaryToHealthUsecase {
   /// every request until then shares it.
   Future<Object>? _running;
   Future<int>? _queued;
+
+  /// The profile [_running] is for.
+  String? _runningFor;
 
   final HealthExportRepository _healthExportRepository;
   final ConfigRepository _configRepository;
@@ -111,13 +117,19 @@ class ExportDiaryToHealthUsecase {
   }
 
   /// Starts a pass for the profile active now, not when it was requested.
-  Future<int> _start() => _run(_export(_hiveDBProvider.activeProfileId));
+  Future<int> _start() {
+    final profileId = _hiveDBProvider.activeProfileId;
+    return _run(profileId, _export(profileId));
+  }
 
   /// Holds the store for [run], started by a caller that found it free.
-  Future<T> _run<T extends Object>(Future<T> run) {
+  Future<T> _run<T extends Object>(String profileId, Future<T> run) {
     _running = run;
+    _runningFor = profileId;
     return run.whenComplete(() {
-      if (identical(_running, run)) _running = null;
+      if (!identical(_running, run)) return;
+      _running = null;
+      _runningFor = null;
     });
   }
 
@@ -148,19 +160,34 @@ class ExportDiaryToHealthUsecase {
   }
 
   Future<bool> _clearWhenFree(String profileId) async {
-    while (_running != null) {
-      await _settled(_running!);
+    for (var running = _running; running != null; running = _running) {
+      // Another profile's pass has nothing of this one's in hand unless a
+      // record says so, and only a pass of this one's own could add any.
+      if (_runningFor != profileId && !await _hasExported(profileId)) {
+        return true;
+      }
+      await _settled(running);
     }
-    return _run(_clear(profileId));
+    return _run(profileId, _clear(profileId));
   }
+
+  Future<bool> _hasExported(String profileId) async =>
+      (await _configRepository.getConfig()).healthExportedDays.values.any(
+        (record) => _ownersOf(record).contains(profileId),
+      );
 
   Future<bool> _clear(String profileId) async {
     final config = await _configRepository.getConfig();
     final offset = config.dayStartOffsetTotalMinutes;
+    final records = {...config.healthExportedDays};
+    Future<void> record(Map<String, String> values) async {
+      records.addAll(values);
+      await _configRepository.setConfigHealthExportedDays(values);
+    }
+
     final owned = [
-      for (final MapEntry(key: day, :value)
-          in config.healthExportedDays.entries)
-        if (_ownerOf(value) == profileId)
+      for (final MapEntry(key: day, :value) in records.entries)
+        if (_ownersOf(value).contains(profileId))
           (day: day, window: _recordedWindow(day, value, offset)),
     ]..sort((a, b) => a.window.$1.compareTo(b.window.$1));
 
@@ -183,25 +210,95 @@ class ExportDiaryToHealthUsecase {
     var cleared = true;
     for (final span in spans) {
       try {
-        await _healthExportRepository.replaceDay(
+        // Marked before the store is touched, as a rewrite is: a clear that
+        // is refused partway or cut short leaves the days matching no
+        // fingerprint, and still found if this profile, or another one that
+        // exports, gets to them later.
+        await record(_reachedBy(span.from, span.to, offset, records));
+        await _settle(
+          _healthExportRepository.clear(from: span.from, to: span.to),
           from: span.from,
           to: span.to,
-          meals: const [],
-          water: const [],
+          profileId: profileId,
         );
+        // On record as empty, not forgotten: see [_empty].
+        await record({
+          for (final day in span.days)
+            day: '$_empty@${_currentTag(day, offset)}',
+        });
+      } on HealthStoreSilentException catch (error) {
+        _log.warning('Giving up on clearing the exported days: $error');
+        return false;
       } catch (error, stackTrace) {
-        // The records stay, so the days are still found if this profile, or
-        // another one that exports, gets to them later.
-        _log.warning('The health store refused a clear', error, stackTrace);
+        _log.warning('Could not clear exported days', error, stackTrace);
         cleared = false;
-        continue;
       }
-      // On record as empty, not forgotten: see [_empty].
-      await _configRepository.setConfigHealthExportedDays({
-        for (final day in span.days) day: '$_empty@${_currentTag(day, offset)}',
-      });
     }
     return cleared;
+  }
+
+  /// [call], which changes what the store holds from [from] to [to]. One
+  /// that goes unanswered and is given up on may still do so later, under a
+  /// day recorded as settled by then. Once it ends, every day it reached is
+  /// put down to be written again.
+  ///
+  /// [day] is the one it writes entries of [profileId] for, if it does.
+  Future<void> _settle(
+    Future<void> call, {
+    required DateTime from,
+    required DateTime to,
+    required String profileId,
+    String? day,
+  }) async {
+    try {
+      await call;
+    } on HealthStoreSilentException catch (silence) {
+      unawaited(
+        silence.outstanding.then(
+          (_) => _distrustWhenFree(from, to, profileId, day),
+        ),
+      );
+      rethrow;
+    }
+  }
+
+  /// Waits for the pass in flight, which holds its own copy of the records
+  /// and would write over the marks.
+  Future<void> _distrustWhenFree(
+    DateTime from,
+    DateTime to,
+    String profileId,
+    String? day,
+  ) async {
+    try {
+      for (var running = _running; running != null; running = _running) {
+        await _settled(running);
+      }
+      await _run(profileId, _distrust(from, to, profileId, day));
+    } catch (error, stackTrace) {
+      _log.warning('Could not mark the days to rewrite', error, stackTrace);
+    }
+  }
+
+  Future<bool> _distrust(
+    DateTime from,
+    DateTime to,
+    String profileId,
+    String? written,
+  ) async {
+    final config = await _configRepository.getConfig();
+    final offset = config.dayStartOffsetTotalMinutes;
+    final records = config.healthExportedDays;
+    final marks = _writtenIn(from, to, offset, records);
+    if (written != null) {
+      final known = records[written];
+      marks[written] = _pendingRecord({
+        if (known != null) ..._ownersOf(known),
+        profileId,
+      }, _tag(from, to));
+    }
+    await _configRepository.setConfigHealthExportedDays(marks);
+    return true;
   }
 
   Future<int> _export(String profileId) async {
@@ -243,6 +340,11 @@ class ExportDiaryToHealthUsecase {
     Future<void> record(String day, String value) async {
       records[day] = value;
       await _configRepository.setConfigHealthExportedDay(day, value);
+    }
+
+    Future<void> recordAll(Map<String, String> values) async {
+      records.addAll(values);
+      await _configRepository.setConfigHealthExportedDays(values);
     }
 
     // Each record names the absolute window it was written in. A boundary
@@ -291,9 +393,12 @@ class ExportDiaryToHealthUsecase {
           if (_namesCurrentWindow(moved, records[moved]!, offset)) continue;
           if (!await _mayContinue(profileId)) return written;
           if (!_isEmpty(records[moved]!)) await requirePermissions();
-          await _clearOldWindow(moved, offset, records, record);
+          await _clearOldWindow(moved, offset, profileId, records, recordAll);
         }
       } on HealthExportPermissionException {
+        rethrow;
+      } on HealthStoreSilentException {
+        // Every further day would only wait as long.
         rethrow;
       } catch (error, stackTrace) {
         _log.warning(
@@ -334,15 +439,30 @@ class ExportDiaryToHealthUsecase {
       // Marked before the store is touched: a replacement clears the day
       // first, so one that fails or is cut short leaves the store matching
       // no fingerprint, and the day must be rewritten even if the diary
-      // goes back to what was last written in full.
-      await record(day, '$profileId/$_pending@$tag');
+      // goes back to what was last written in full. Whoever the day belonged
+      // to stays on record until then, as what they exported may.
+      await record(
+        day,
+        _pendingRecord({
+          if (stored != null) ..._ownersOf(stored),
+          if (!empty) profileId,
+        }, tag),
+      );
       try {
-        await _healthExportRepository.replaceDay(
+        await _settle(
+          _healthExportRepository.replaceDay(
+            from: from,
+            to: to,
+            meals: meals,
+            water: water,
+          ),
           from: from,
           to: to,
-          meals: meals,
-          water: water,
+          profileId: profileId,
+          day: empty ? null : day,
         );
+      } on HealthStoreSilentException {
+        rethrow;
       } catch (error, stackTrace) {
         _log.warning('The health store refused $day', error, stackTrace);
         refusal ??= (error, stackTrace);
@@ -370,54 +490,95 @@ class ExportDiaryToHealthUsecase {
   /// record to the window the day has now, so that no later pass clears the
   /// old one again.
   ///
-  /// The days the old window reaches into go on record first. One that was
-  /// written there loses records to the clear, so it is marked to be written
-  /// again. One that was never written may be where an entry files now,
-  /// here or in another profile's diary, and nothing but its record brings
-  /// back a day older than the backfill.
+  /// The days the old window reaches into go on record first, see
+  /// [_reachedBy].
   Future<void> _clearOldWindow(
     String day,
     int offset,
+    String profileId,
     Map<String, String> records,
-    Future<void> Function(String day, String value) record,
+    Future<void> Function(Map<String, String> values) record,
   ) async {
     final old = records[day]!;
     final (from, to) = _recordedWindow(day, old, offset);
-    for (final reached in _daysOverlapping(from, to, offset)) {
-      if (reached == day) continue;
-      final known = records[reached];
-      if (known == null) {
-        await record(reached, '$_empty@${_currentTag(reached, offset)}');
-      } else if (!_isEmpty(old) &&
-          !_isEmpty(known) &&
-          _namesCurrentWindow(reached, known, offset)) {
-        await record(
-          reached,
-          '${_ownerOf(known)}/$_pending@${_currentTag(reached, offset)}',
-        );
-      }
-    }
     if (_isEmpty(old)) {
-      await record(day, '$_empty@${_currentTag(day, offset)}');
+      // Nothing to clear, but an entry may file under a day it reaches into.
+      // Those first, so that a pass cut short here still finds them.
+      await record(_unknownIn(from, to, offset, records));
+      await record({day: '$_empty@${_currentTag(day, offset)}'});
       return;
     }
-    // Before the clear, so that one cut short is done again.
-    final pending = '${_ownerOf(old)}/$_pending';
-    await record(day, '$pending@${_tag(from, to)}');
-    await _healthExportRepository.replaceDay(
+    // Before the clear, [day] included, so that one cut short is done again.
+    await record(_reachedBy(from, to, offset, records));
+    await _settle(
+      _healthExportRepository.replaceDay(
+        from: from,
+        to: to,
+        meals: const [],
+        water: const [],
+      ),
       from: from,
       to: to,
-      meals: const [],
-      water: const [],
+      profileId: profileId,
     );
-    await record(day, '$pending@${_currentTag(day, offset)}');
+    await record({
+      day: _pendingRecord(_ownersOf(old), _currentTag(day, offset)),
+    });
   }
 
-  /// The id of the profile a `profile/kind@window` record was written for;
-  /// empty for one that names none.
-  static String _ownerOf(String record) {
+  /// What to put on record for the days that [from]–[to] reaches, before the
+  /// store is cleared there.
+  ///
+  /// One that wrote entries there loses them to the clear, so it is marked
+  /// to be written again. One that was never written may be where an entry
+  /// files now, here or in another profile's diary, and nothing but its
+  /// record brings back a day older than the backfill.
+  static Map<String, String> _reachedBy(
+    DateTime from,
+    DateTime to,
+    int offset,
+    Map<String, String> records,
+  ) => {
+    ..._unknownIn(from, to, offset, records),
+    ..._writtenIn(from, to, offset, records),
+  };
+
+  /// The days that [from]–[to] reaches and nothing is recorded for, as empty.
+  static Map<String, String> _unknownIn(
+    DateTime from,
+    DateTime to,
+    int offset,
+    Map<String, String> records,
+  ) => {
+    for (final day in _daysOverlapping(from, to, offset))
+      if (!records.containsKey(day)) day: '$_empty@${_currentTag(day, offset)}',
+  };
+
+  /// The days that wrote entries somewhere in [from]–[to], as pending.
+  static Map<String, String> _writtenIn(
+    DateTime from,
+    DateTime to,
+    int offset,
+    Map<String, String> records,
+  ) {
+    final written = <String, String>{};
+    for (final MapEntry(key: day, :value) in records.entries) {
+      if (_isEmpty(value)) continue;
+      final (start, end) = _recordedWindow(day, value, offset);
+      if (!start.isBefore(to) || !from.isBefore(end)) continue;
+      written[day] = _pendingRecord(_ownersOf(value), _tag(start, end));
+    }
+    return written;
+  }
+
+  static String _pendingRecord(Set<String> owners, String tag) =>
+      '${owners.join('|')}/$_pending@$tag';
+
+  /// The ids of the profiles that a `profiles/kind@window` record says the
+  /// store may hold entries of; none for one that names no profile.
+  static Set<String> _ownersOf(String record) {
     final end = record.lastIndexOf('/');
-    return end < 0 ? '' : record.substring(0, end);
+    return end <= 0 ? const {} : record.substring(0, end).split('|').toSet();
   }
 
   /// Whether [record] says the store holds nothing for its day.

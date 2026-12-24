@@ -39,4 +39,10 @@ class NoopHealthService implements HealthService {
     required List<ExportedMeal> meals,
     required List<ExportedWater> water,
   }) async => throw StateError('No health store on this platform');
+
+  @override
+  Future<void> clearExported({
+    required DateTime from,
+    required DateTime to,
+  }) async => throw StateError('No health store on this platform');
 }

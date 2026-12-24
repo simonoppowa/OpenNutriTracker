@@ -39,6 +39,16 @@ class _FakeHealthService extends Fake implements HealthService {
   final replaced = <_Replaced>[];
   bool refuse = false;
 
+  Future<void> Function()? permissionsAsked;
+
+  /// While set, no call is answered. Each still takes effect, all of it,
+  /// once this ends.
+  Future<void>? silentUntil;
+
+  /// Refuses after the clear, before anything is written, as a store does
+  /// that lost a grant, or an app that is killed there.
+  bool failAfterClear = false;
+
   /// Whether both write grants are held, and how often that was asked.
   bool permitted = true;
   int permissionChecks = 0;
@@ -46,6 +56,7 @@ class _FakeHealthService extends Fake implements HealthService {
   @override
   Future<bool> hasExportPermissions() async {
     permissionChecks++;
+    await permissionsAsked?.call();
     return permitted;
   }
 
@@ -70,6 +81,16 @@ class _FakeHealthService extends Fake implements HealthService {
     required List<ExportedMeal> meals,
     required List<ExportedWater> water,
   }) async {
+    if (silentUntil case final answered?) {
+      throw HealthStoreSilentException(
+        answered.then((_) {
+          held.removeWhere(
+            (meal) => !meal.time.isBefore(from) && meal.time.isBefore(to),
+          );
+          held.addAll(meals);
+        }),
+      );
+    }
     if (refuse || from == refuseFrom) throw StateError('refused');
     if (budget case final left?) {
       if (left == 0) throw StateError('quota spent');
@@ -80,8 +101,13 @@ class _FakeHealthService extends Fake implements HealthService {
       (meal) => !meal.time.isBefore(from) && meal.time.isBefore(to),
     );
     await onReplace?.call();
+    if (failAfterClear) throw StateError('refused after the clear');
     held.addAll(meals);
   }
+
+  @override
+  Future<void> clearExported({required DateTime from, required DateTime to}) =>
+      replaceExportedDay(from: from, to: to, meals: const [], water: const []);
 
   List<DateTime> get heldTimes => [for (final meal in held) meal.time]..sort();
 }
@@ -328,6 +354,35 @@ void main() {
       usecase.exportNow(),
       throwsA(isA<HealthExportPermissionException>()),
     );
+    expect(healthService.heldTimes, [now]);
+  });
+
+  test('a missing grant stops a move before the old window goes', () async {
+    await intakeRepository.addIntake(_intake(id: 'a', at: now));
+    await usecase.exportNow();
+    await configDataSource.setConfigDayStartOffset(4, 0);
+    healthService.permitted = false;
+
+    await expectLater(
+      usecase.exportNow(),
+      throwsA(isA<HealthExportPermissionException>()),
+    );
+    expect(healthService.held, hasLength(1));
+  });
+
+  test('an old window cleared by a move that was cut short is not taken for '
+      'written when the boundary goes back', () async {
+    await intakeRepository.addIntake(_intake(id: 'a', at: now));
+    await usecase.exportNow();
+
+    await configDataSource.setConfigDayStartOffset(4, 0);
+    healthService.failAfterClear = true;
+    await usecase.exportIfDue();
+    expect(healthService.held, isEmpty, reason: 'setup');
+
+    healthService.failAfterClear = false;
+    await configDataSource.setConfigDayStartOffset(0, 0);
+    await usecase.exportNow();
     expect(healthService.heldTimes, [now]);
   });
 
@@ -838,10 +893,10 @@ void main() {
     },
   );
 
-  group('clearing what a profile exported', () {
-    Future<Map<String, String>> recorded() async =>
-        (await configDataSource.getConfig()).healthExportedDays ?? const {};
+  Future<Map<String, String>> recorded() async =>
+      (await configDataSource.getConfig()).healthExportedDays ?? const {};
 
+  group('clearing what a profile exported', () {
     tearDown(() {
       ExportDiaryToHealthUsecase.clearTimeout = const Duration(seconds: 15);
     });
@@ -939,7 +994,12 @@ void main() {
       // The other day still goes.
       expect(healthService.heldTimes, [DateTime(2026, 5, 10, 9)]);
       final after = await recorded();
-      expect(after['2026-05-10'], before['2026-05-10']);
+      // Still this profile's, in the same window, but not as written in
+      // full: a refusal may come after part of the day is gone.
+      expect(
+        after['2026-05-10'],
+        'test-profile/pending@${before['2026-05-10']!.split('@').last}',
+      );
       expect(after['2026-05-23'], startsWith('empty@'));
 
       healthService.refuseFrom = null;
@@ -977,6 +1037,234 @@ void main() {
       expect(await usecase.exportNow(), 1);
       expect(await clearing, isTrue);
       expect(healthService.held, isEmpty);
+    });
+
+    for (final killed in [false, true]) {
+      test('a clear ${killed ? 'the app is killed in' : 'refused partway'} '
+          'does not leave the day recorded as written', () async {
+        await intakeRepository.addIntake(_intake(id: 'a', at: now));
+        await usecase.exportNow();
+        final never = Completer<void>();
+        if (killed) {
+          healthService.onReplace = () => never.future;
+          ExportDiaryToHealthUsecase.clearTimeout = const Duration(
+            milliseconds: 20,
+          );
+        } else {
+          healthService.failAfterClear = true;
+        }
+        expect(await usecase.clearProfile('test-profile'), isFalse);
+        expect(healthService.held, isEmpty, reason: 'setup');
+
+        // The same diary is still there, or restored, and is exported again
+        // by a fresh start of the app.
+        healthService.onReplace = null;
+        healthService.failAfterClear = false;
+        await configDataSource.setConfigHealthExportEnabled(true);
+        await ExportDiaryToHealthUsecase(
+          HealthExportRepository(healthService),
+          ConfigRepository(configDataSource),
+          intakeRepository,
+          waterRepository,
+          provider,
+        ).exportNow();
+        expect(healthService.heldTimes, [now]);
+      });
+    }
+
+    test("a profile that exported nothing does not wait for another's "
+        'pass', () async {
+      await intakeRepository.addIntake(_intake(id: 'a', at: now));
+      final gate = Completer<void>();
+      healthService.onReplace = () => gate.future;
+      final pass = usecase.exportNow();
+      await pumpEventQueue();
+      ExportDiaryToHealthUsecase.clearTimeout = const Duration(
+        milliseconds: 50,
+      );
+
+      expect(await usecase.clearProfile('profile-b'), isTrue);
+
+      gate.complete();
+      expect(await pass, 1);
+    });
+
+    test('its own first pass is waited for, though nothing is on record '
+        'yet', () async {
+      await intakeRepository.addIntake(_intake(id: 'a', at: now));
+      final gate = Completer<void>();
+      healthService.permissionsAsked = () => gate.future;
+      final pass = usecase.exportNow();
+      await pumpEventQueue();
+      expect(await recorded(), isEmpty, reason: 'setup');
+
+      // The pass is past its check of the switch, and writes the day.
+      final cleared = usecase.clearProfile('test-profile');
+      await pumpEventQueue();
+      gate.complete();
+      expect(await pass, 1);
+      expect(await cleared, isTrue);
+      expect(healthService.held, isEmpty);
+    });
+
+    test("a day another profile's refused export left in place still counts "
+        'as exported', () async {
+      await intakeRepository.addIntake(_intake(id: 'a', at: now));
+      await usecase.exportNow();
+      provider.activeProfileId = 'profile-b';
+      healthService.refuse = true;
+      expect(await usecase.exportIfDue(), 0);
+      expect(healthService.held, hasLength(1), reason: 'setup');
+
+      expect(await usecase.clearProfile('test-profile'), isFalse);
+      expect(await usecase.clearProfile('profile-b'), isFalse);
+
+      healthService.refuse = false;
+      expect(await usecase.clearProfile('test-profile'), isTrue);
+      expect(healthService.held, isEmpty);
+    });
+
+    test('a day another profile has taken over in full is no longer '
+        'this one\'s', () async {
+      await intakeRepository.addIntake(_intake(id: 'a', at: now));
+      await usecase.exportNow();
+      provider.activeProfileId = 'profile-b';
+      healthService.refuse = true;
+      await usecase.exportIfDue();
+      healthService.refuse = false;
+      expect(await usecase.exportNow(), 1);
+      healthService.replaced.clear();
+
+      expect(await usecase.clearProfile('test-profile'), isTrue);
+      expect(healthService.replaced, isEmpty);
+      expect(healthService.held, hasLength(1));
+    });
+
+    test('a day the cleared window reached into is found again', () async {
+      // 01:00 on 2 April files under 1 April with a 04:00 boundary, and
+      // under 2 April, which was never written, once that is midnight.
+      final aged = DateTime(2026, 4, 2, 1);
+      await intakeRepository.addIntake(_intake(id: 'aged', at: aged));
+      await configDataSource.setConfigDayStartOffset(4, 0);
+      ExportDiaryToHealthUsecase.clock = () => DateTime(2026, 4, 3, 12);
+      await usecase.exportNow();
+      ExportDiaryToHealthUsecase.clock = () => now;
+      await configDataSource.setConfigDayStartOffset(0, 0);
+
+      expect(await usecase.clearProfile('test-profile'), isTrue);
+
+      // Another profile with an entry there, long past the backfill.
+      provider.activeProfileId = 'profile-b';
+      await configDataSource.setConfigHealthExportEnabled(true);
+      await usecase.exportNow();
+      expect(healthService.heldTimes, [aged]);
+    });
+  });
+
+  group('a store that stopped answering', () {
+    late Completer<void> answer;
+
+    setUp(() => answer = Completer<void>());
+
+    test('ends the pass at once and leaves later ones free to run', () async {
+      for (final day in [20, 21, 22]) {
+        await intakeRepository.addIntake(
+          _intake(id: 'day-$day', at: DateTime(2026, 5, day, 12)),
+        );
+      }
+      healthService.silentUntil = answer.future;
+
+      await expectLater(
+        usecase.exportNow(),
+        throwsA(isA<HealthStoreSilentException>()),
+      );
+      // Only the day in hand was touched.
+      expect(
+        (await recorded()).values.where((r) => r.contains('/pending@')),
+        hasLength(1),
+      );
+
+      healthService.silentUntil = null;
+      expect(await usecase.exportNow(), 3);
+      expect(healthService.held, hasLength(3));
+    });
+
+    test('and then does what it was asked long ago has its day written '
+        'again', () async {
+      await intakeRepository.addIntake(_intake(id: 'old', at: now));
+      healthService.silentUntil = answer.future;
+      await usecase.exportIfDue();
+      healthService.silentUntil = null;
+      final later = now.subtract(const Duration(hours: 1));
+      await intakeRepository.addIntake(_intake(id: 'new', at: later));
+      await usecase.exportNow();
+      expect(healthService.heldTimes, [later, now]);
+
+      // The old write takes effect over the new one.
+      answer.complete();
+      await pumpEventQueue();
+      expect(healthService.heldTimes, [now], reason: 'setup');
+
+      expect(await usecase.exportNow(), 1);
+      expect(healthService.heldTimes, [later, now]);
+    });
+
+    test('and then writes a day that was cleared since is found and '
+        'cleared again', () async {
+      await intakeRepository.addIntake(_intake(id: 'a', at: now));
+      healthService.silentUntil = answer.future;
+      await usecase.exportIfDue();
+      healthService.silentUntil = null;
+      expect(await usecase.clearProfile('test-profile'), isTrue);
+
+      answer.complete();
+      await pumpEventQueue();
+      expect(healthService.held, hasLength(1), reason: 'setup');
+
+      expect(await usecase.clearProfile('test-profile'), isTrue);
+      expect(healthService.held, isEmpty);
+    });
+
+    test('and then clears a day written since has it written again', () async {
+      await intakeRepository.addIntake(_intake(id: 'a', at: now));
+      await usecase.exportNow();
+      healthService.silentUntil = answer.future;
+      expect(await usecase.clearProfile('test-profile'), isFalse);
+      healthService.silentUntil = null;
+
+      provider.activeProfileId = 'profile-b';
+      await configDataSource.setConfigHealthExportEnabled(true);
+      await usecase.exportNow();
+      expect(healthService.held, hasLength(1));
+
+      answer.complete();
+      await pumpEventQueue();
+      expect(healthService.held, isEmpty, reason: 'setup');
+      await usecase.exportNow();
+      expect(healthService.held, hasLength(1));
+    });
+
+    test('waits for the pass in flight before it marks its day', () async {
+      await intakeRepository.addIntake(_intake(id: 'a', at: now));
+      healthService.silentUntil = answer.future;
+      await usecase.exportIfDue();
+      healthService.silentUntil = null;
+
+      // It ends while the next pass is writing the same day, which would
+      // otherwise put its own fingerprint over the mark.
+      final writing = Completer<void>();
+      healthService.onReplace = () => writing.future;
+      final pass = usecase.exportNow();
+      await pumpEventQueue();
+      answer.complete();
+      await pumpEventQueue();
+      writing.complete();
+      await pass;
+      await pumpEventQueue();
+
+      expect((await recorded()).values.single, contains('/pending@'));
+      healthService.onReplace = null;
+      expect(await usecase.exportNow(), 1);
     });
   });
 }
