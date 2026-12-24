@@ -22,14 +22,14 @@ class SecureAppStorageProvider {
   static const _storageNamespace = "OpenNutriTracker";
   static const _hiveEncryptionTag = "HiveEncryptionTag";
 
-  // Written once the legacy store has been cleared, so later launches never
-  // initialise the legacy instance again.
-  static const _legacyClearedTag = "LegacyStoreCleared";
+  // Written once the legacy store holds nothing but the Hive key, so later
+  // launches never initialise the legacy instance again.
+  static const _legacyTrimmedTag = "LegacyStoreTrimmed";
 
   // Set once this process has copied the legacy entries. Their read-back
   // only proves them in memory: the plugin writes with
   // SharedPreferences.apply(), which reaches the disk later. So the legacy
-  // copy is cleared on a later launch, where the namespaced entries have
+  // copy is trimmed on a later launch, where the namespaced entries have
   // survived a restart and are on disk. Static rather than per instance:
   // the recovery screen's Retry builds a new provider in the same process.
   static bool _copiedThisProcess = false;
@@ -51,16 +51,15 @@ class SecureAppStorageProvider {
   // encrypted boxes and silently truncates them to empty — the user sees a
   // "factory reset" into onboarding.
   //
-  // `migrateWithBackup` is not here for a migration — the cipher markers the
-  // plugin writes on this store's first use never change, so none can run.
-  // It is the only switch that stops the plugin from probing Jetpack's
-  // EncryptedSharedPreferences on every launch: on a store that never had
-  // ESP data it skips the probe only under this flag (10.3.4), and without
-  // it the probe opens ESP over the same preferences file, fails to decrypt
-  // the plugin's own entries and logs a caught SecurityException each start.
+  // Never add `migrateWithBackup` here. With it the plugin does not write
+  // cipher markers on a fresh store, and with or without markers it answers
+  // one failed keystore call at start-up with a "migration" that decrypts
+  // nothing, deletes every entry including the Hive key, and reports success
+  // (10.3.3 and 10.3.4). Without it the same failure leaves the entries
+  // alone. The price is a caught SecurityException in the log each start,
+  // from the plugin probing for Jetpack EncryptedSharedPreferences data.
   static const _androidOptions = AndroidOptions(
     storageNamespace: _storageNamespace,
-    migrateWithBackup: true,
     resetOnError: false,
   );
 
@@ -109,21 +108,39 @@ class SecureAppStorageProvider {
   ///    read it back; each must come back byte-identical.
   /// 4. Write the Hive key last and read it back the same way. Only now is
   ///    the marker there, so it cannot appear before the rest has landed.
-  /// 5. Clear the legacy entries on a later launch, not this one, and only
-  ///    after the database has opened with the copied key
-  ///    ([clearLegacyCopyOnceVerified]): a read-back proves the copy in
-  ///    memory, surviving a restart proves it on disk, and opening the
-  ///    boxes proves it is the right key.
+  /// 5. Remove the legacy entries other than the Hive key on a later
+  ///    launch, not this one, and only after the database has opened with
+  ///    the copied key ([trimLegacyCopyOnceVerified]): a read-back proves
+  ///    the copy in memory, surviving a restart proves it on disk, and
+  ///    opening the boxes proves it is the right key.
   ///
   /// A kill before 4 leaves no marker, and the next launch copies again
   /// from the untouched legacy store (same values, so a repeat is
-  /// harmless). After 4, both copies exist until a later launch clears the
-  /// legacy one. A verification failure, including a read-back that
-  /// throws, removes the partial copy (marker first) and throws a typed
-  /// integrity error, so the legacy entries stay untouched and the user
-  /// sees the recovery screen instead of a wiped diary.
+  /// harmless). After 4, the legacy Hive key stays as a fallback for the
+  /// whole bridge period: if the namespaced store ever loses its entries,
+  /// 1 finds no marker and the key is copied again. It is copied only when
+  /// the namespace holds no key, so it can never replace a newer one.
+  ///
+  /// A verification failure, including a read-back that throws, removes the
+  /// partial copy (marker first). That and any other plugin error on the way
+  /// surface as a typed integrity error, so the legacy entries stay
+  /// untouched and the user sees the recovery screen with Retry instead of
+  /// a wiped diary or an app that never starts.
   Future<void> _migrateLegacyAndroidEntries() async {
     if (defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _copyLegacyEntries();
+    } on HiveStorageIntegrityException {
+      rethrow;
+    } catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        HiveStorageIntegrityException.legacyCopyFailed(error),
+        stackTrace,
+      );
+    }
+  }
+
+  Future<void> _copyLegacyEntries() async {
     // This read is also what initialises the namespaced store, and it has to
     // happen while the store is still empty. Installs that began on 2.0.2
     // carry the plugin's global config file, which a namespace without
@@ -131,7 +148,7 @@ class SecureAppStorageProvider {
     // run a "migration" over the new store on first use. Over an empty store
     // that is a no-op that writes the namespace's own markers (verified on
     // device); over a store that already held the copied entries it would
-    // be the same path that deleted them without re-encrypting.
+    // try to read them with the wrong cipher.
     if (await _secureStorage.containsKey(key: _hiveEncryptionTag)) return;
 
     final legacy = await _legacySecureStorage.readAll();
@@ -154,7 +171,11 @@ class SecureAppStorageProvider {
     _copiedThisProcess = true;
   }
 
-  /// Clears the legacy entries once the namespaced copy has proven itself.
+  /// Removes every legacy entry except the Hive key once the namespaced copy
+  /// has proven itself. The key stays as the fallback described on
+  /// [_migrateLegacyAndroidEntries]; the rest must go, or a credential the
+  /// user deletes in the app would live on in the legacy store.
+  ///
   /// Bootstrap calls this after the database has opened with the key from
   /// [getHiveEncryptionKey], so the copied key is known to be readable and
   /// right, not merely present.
@@ -164,20 +185,23 @@ class SecureAppStorageProvider {
   /// keeps the legacy store whenever its Hive key differs from the one in
   /// use. Once only; anything unexpected leaves both copies for the next
   /// launch to try again.
-  Future<void> clearLegacyCopyOnceVerified() async {
+  Future<void> trimLegacyCopyOnceVerified() async {
     if (defaultTargetPlatform != TargetPlatform.android) return;
     if (_copiedThisProcess) return;
     try {
-      if (await _secureStorage.containsKey(key: _legacyClearedTag)) return;
+      if (await _secureStorage.containsKey(key: _legacyTrimmedTag)) return;
       final inUse = await _secureStorage.read(key: _hiveEncryptionTag);
       if (inUse == null || inUse.isEmpty) return;
       final legacy = await _legacySecureStorage.readAll();
       final legacyKey = legacy[_hiveEncryptionTag];
       if (legacyKey != null && legacyKey != inUse) return;
-      if (legacy.isNotEmpty) await _legacySecureStorage.deleteAll();
-      await _secureStorage.write(key: _legacyClearedTag, value: 'true');
+      for (final key in legacy.keys) {
+        if (key == _hiveEncryptionTag) continue;
+        await _legacySecureStorage.delete(key: key);
+      }
+      await _secureStorage.write(key: _legacyTrimmedTag, value: 'true');
     } catch (_) {
-      // Both copies stay; the next launch tries again.
+      // Whatever is left stays; the next launch tries again.
     }
   }
 

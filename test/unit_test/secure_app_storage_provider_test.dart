@@ -46,6 +46,18 @@ class _StoresByNamePlatform extends FlutterSecureStoragePlatform {
   /// Set to make a namespace `read` throw, as an unreadable entry does.
   bool throwOnNamespaceRead = false;
 
+  /// Set to make a namespace `containsKey` throw, as the plugin does when it
+  /// cannot initialise the store.
+  bool throwOnNamespaceContainsKey = false;
+
+  /// Set to make the legacy `readAll` throw, as one unreadable entry does.
+  bool throwOnLegacyReadAll = false;
+
+  /// Set to make the n-th delete in the legacy store throw (1-based), to
+  /// simulate the process dying part-way through the trim.
+  int? failLegacyDeleteAt;
+  int _legacyDeletes = 0;
+
   /// Keys deleted from the namespace, in order.
   final namespaceDeletes = <String>[];
 
@@ -66,6 +78,10 @@ class _StoresByNamePlatform extends FlutterSecureStoragePlatform {
     required Map<String, String> options,
   }) async {
     _record('containsKey', options);
+    if (throwOnNamespaceContainsKey &&
+        (options['storageNamespace'] ?? '').isNotEmpty) {
+      throw Exception('Migration failed after algorithm change');
+    }
     return _store(options).containsKey(key);
   }
 
@@ -88,6 +104,9 @@ class _StoresByNamePlatform extends FlutterSecureStoragePlatform {
   }) async {
     _record('readAll', options);
     final inNamespace = (options['storageNamespace'] ?? '').isNotEmpty;
+    if (!inNamespace && throwOnLegacyReadAll) {
+      throw Exception('BadPaddingException: decrypt failed');
+    }
     if (inNamespace && throwOnNamespaceReadAll) {
       throw Exception('BadPaddingException: decrypt failed');
     }
@@ -127,6 +146,8 @@ class _StoresByNamePlatform extends FlutterSecureStoragePlatform {
         throw StateError('killed during delete #$_namespaceDeletes');
       }
       namespaceDeletes.add(key);
+    } else if (++_legacyDeletes == failLegacyDeleteAt) {
+      throw StateError('killed during legacy delete #$_legacyDeletes');
     }
     _store(options).remove(key);
   }
@@ -159,6 +180,22 @@ void main() {
     final ns = c.options['storageNamespace'] ?? '';
     return ns.isNotEmpty ? ns : (c.options['sharedPreferencesName'] ?? '');
   }).toSet();
+
+  /// One launch as `initLocator()` runs it: read the key, then, with the
+  /// boxes open, trim the legacy copy.
+  Future<Uint8List> launch() async {
+    SecureAppStorageProvider.debugSimulateRestart();
+    final provider = SecureAppStorageProvider();
+    final key = await provider.getHiveEncryptionKey();
+    await provider.trimLegacyCopyOnceVerified();
+    return key;
+  }
+
+  Matcher throwsIntegrityError(String code) => throwsA(
+    isA<HiveStorageIntegrityException>()
+        .having((e) => e.code, 'code', code)
+        .having((e) => e.cause, 'cause', isNotNull),
+  );
 
   setUp(() {
     platform = _StoresByNamePlatform();
@@ -197,8 +234,10 @@ void main() {
         expect(options['resetOnError'], 'false');
         expect(
           options['migrateWithBackup'],
-          'true',
-          reason: 'the only switch that stops the per-launch ESP probe',
+          'false',
+          reason:
+              'with it, one failed keystore call at start-up makes the '
+              'plugin delete every entry in the namespace',
         );
       },
     );
@@ -260,9 +299,10 @@ void main() {
         platform.failNamespaceWriteAt = failAt;
         await expectLater(
           SecureAppStorageProvider().getHiveEncryptionKey(),
-          throwsStateError,
+          throwsIntegrityError('secure_storage_legacy_copy_failed'),
         );
         expect(legacyStore(), hasLength(3), reason: 'nothing is cleared yet');
+        expect(namespacedStore().containsKey(_hiveTag), isFalse);
 
         platform.failNamespaceWriteAt = null;
         final key = await SecureAppStorageProvider().getHiveEncryptionKey();
@@ -273,13 +313,10 @@ void main() {
           _profileTag: 'profile-1',
           'ai_api_key_openai': 'sk-secret',
         });
-        expect(legacyStore(), hasLength(3), reason: 'cleared after a restart');
+        expect(legacyStore(), hasLength(3), reason: 'trimmed after a restart');
 
-        SecureAppStorageProvider.debugSimulateRestart();
-        final next = SecureAppStorageProvider();
-        await next.getHiveEncryptionKey();
-        await next.clearLegacyCopyOnceVerified();
-        expect(legacyStore(), isEmpty);
+        await launch();
+        expect(legacyStore(), {_hiveTag: validKey});
       });
     }
 
@@ -304,34 +341,35 @@ void main() {
         // with SharedPreferences.apply()); the legacy copy stays until a
         // later launch, where the namespaced entries survived a restart.
         // Bootstrap's call once the boxes opened; not in the copying process.
-        await SecureAppStorageProvider().clearLegacyCopyOnceVerified();
+        await SecureAppStorageProvider().trimLegacyCopyOnceVerified();
         expect(legacyStore(), hasLength(3), reason: 'not in the same process');
 
         SecureAppStorageProvider.debugSimulateRestart();
         final second = SecureAppStorageProvider();
         await second.getHiveEncryptionKey();
         expect(legacyStore(), hasLength(3), reason: 'not before boxes open');
-        await second.clearLegacyCopyOnceVerified();
-        expect(legacyStore(), isEmpty);
-        expect(namespacedStore()['LegacyStoreCleared'], 'true');
+        await second.trimLegacyCopyOnceVerified();
+        expect(
+          legacyStore(),
+          {_hiveTag: validKey},
+          reason: 'the key stays as the fallback, nothing else does',
+        );
+        expect(namespacedStore()['LegacyStoreTrimmed'], 'true');
 
         platform.calls.clear();
-        SecureAppStorageProvider.debugSimulateRestart();
-        final third = SecureAppStorageProvider();
-        await third.getHiveEncryptionKey();
-        await third.clearLegacyCopyOnceVerified();
+        await launch();
         expect(
           storesTouched(),
           [_namespace],
-          reason: 'once cleared, the legacy instance is never touched again',
+          reason: 'once trimmed, the legacy instance is never touched again',
         );
       },
     );
 
-    test('is a no-op once copied and the legacy store cleared', () async {
+    test('is a no-op once copied and the legacy store trimmed', () async {
       platform.stores[_namespace] = {
         _hiveTag: validKey,
-        'LegacyStoreCleared': 'true',
+        'LegacyStoreTrimmed': 'true',
       };
       platform.stores[_legacyName] = {_hiveTag: 'stale', _profileTag: 'p'};
 
@@ -348,21 +386,23 @@ void main() {
     test(
       'a second launch after an interrupted copy finishes cleanly',
       () async {
-        // Both copies exist: the app died between the copy and the clear.
+        // Both copies exist: the app died between the copy and the trim.
         platform.stores[_namespace] = {_hiveTag: validKey, _profileTag: 'p'};
         platform.stores[_legacyName] = {_hiveTag: validKey, _profileTag: 'p'};
 
         final provider = SecureAppStorageProvider();
         final key = await provider.getHiveEncryptionKey();
-        await provider.clearLegacyCopyOnceVerified();
+        await provider.trimLegacyCopyOnceVerified();
 
         expect(key, base64Url.decode(validKey));
         expect(namespacedStore(), {
           _hiveTag: validKey,
           _profileTag: 'p',
-          'LegacyStoreCleared': 'true',
+          'LegacyStoreTrimmed': 'true',
         });
-        expect(legacyStore(), isEmpty, reason: 'a later launch clears it');
+        expect(legacyStore(), {
+          _hiveTag: validKey,
+        }, reason: 'a later launch trims it');
       },
     );
 
@@ -387,14 +427,14 @@ void main() {
         'or the one in use cannot be read', () async {
       platform.stores[_namespace] = {_hiveTag: validKey};
       platform.stores[_legacyName] = {_hiveTag: 'a different key'};
-      await SecureAppStorageProvider().clearLegacyCopyOnceVerified();
+      await SecureAppStorageProvider().trimLegacyCopyOnceVerified();
       expect(legacyStore(), {_hiveTag: 'a different key'});
 
       platform.stores[_legacyName] = {_hiveTag: validKey};
       platform.throwOnNamespaceRead = true;
-      await SecureAppStorageProvider().clearLegacyCopyOnceVerified();
+      await SecureAppStorageProvider().trimLegacyCopyOnceVerified();
       expect(legacyStore(), {_hiveTag: validKey});
-      expect(namespacedStore().containsKey('LegacyStoreCleared'), isFalse);
+      expect(namespacedStore().containsKey('LegacyStoreTrimmed'), isFalse);
     });
 
     test('a failed final key check rolls back the marker first, so an '
@@ -412,7 +452,7 @@ void main() {
 
       await expectLater(
         SecureAppStorageProvider().getHiveEncryptionKey(),
-        throwsStateError,
+        throwsIntegrityError('secure_storage_legacy_copy_failed'),
       );
       expect(platform.namespaceDeletes, [_hiveTag]);
 
@@ -474,6 +514,111 @@ void main() {
         isEmpty,
         reason: 'nothing may be cleared when the copy did not verify',
       );
+    });
+
+    test('a legacy store that cannot be read is reported as the typed '
+        'error and Retry finishes the copy', () async {
+      platform.stores[_legacyName] = {_hiveTag: validKey, _profileTag: 'p'};
+      platform.throwOnLegacyReadAll = true;
+
+      await expectLater(
+        SecureAppStorageProvider().getHiveEncryptionKey(),
+        throwsIntegrityError('secure_storage_legacy_copy_failed'),
+      );
+      expect(legacyStore(), {_hiveTag: validKey, _profileTag: 'p'});
+      expect(namespacedStore(), isEmpty, reason: 'no new key is minted');
+
+      // Retry builds a new provider in the same process.
+      platform.throwOnLegacyReadAll = false;
+      expect(
+        await SecureAppStorageProvider().getHiveEncryptionKey(),
+        base64Url.decode(validKey),
+      );
+      expect(namespacedStore(), {_hiveTag: validKey, _profileTag: 'p'});
+    });
+
+    test('a namespace that cannot be initialised is reported as the typed '
+        'error, with both stores untouched', () async {
+      platform.stores[_namespace] = {_hiveTag: validKey};
+      platform.stores[_legacyName] = {_hiveTag: validKey};
+      platform.throwOnNamespaceContainsKey = true;
+
+      await expectLater(
+        SecureAppStorageProvider().getHiveEncryptionKey(),
+        throwsIntegrityError('secure_storage_legacy_copy_failed'),
+      );
+
+      expect(namespacedStore(), {_hiveTag: validKey});
+      expect(legacyStore(), {_hiveTag: validKey});
+    });
+
+    // Three entries besides the key, so a kill can land before, between and
+    // after the deletes that matter.
+    for (final failAt in [1, 2, 3]) {
+      test('a trim killed at legacy delete $failAt keeps the key and is '
+          'finished by the next launch', () async {
+        final entries = {
+          _profileTag: 'p',
+          'ai_api_key_openai': 'sk-1',
+          _hiveTag: validKey,
+          'ai_api_key_other': 'sk-2',
+        };
+        platform.stores[_legacyName] = Map.of(entries);
+        platform.stores[_namespace] = Map.of(entries);
+        platform.failLegacyDeleteAt = failAt;
+
+        expect(await launch(), base64Url.decode(validKey));
+        expect(legacyStore(), hasLength(entries.length - failAt + 1));
+        expect(legacyStore()[_hiveTag], validKey);
+        expect(namespacedStore(), entries, reason: 'not marked as trimmed');
+
+        platform.failLegacyDeleteAt = null;
+        await launch();
+        expect(legacyStore(), {_hiveTag: validKey});
+        expect(namespacedStore()['LegacyStoreTrimmed'], 'true');
+      });
+    }
+
+    test('a trim killed before it is marked done runs again', () async {
+      platform.stores[_legacyName] = {_hiveTag: validKey, _profileTag: 'p'};
+      platform.stores[_namespace] = {_hiveTag: validKey, _profileTag: 'p'};
+      platform.failNamespaceWriteAt = 1;
+
+      await launch();
+      expect(legacyStore(), {_hiveTag: validKey});
+      expect(namespacedStore().containsKey('LegacyStoreTrimmed'), isFalse);
+
+      await launch();
+      expect(legacyStore(), {_hiveTag: validKey});
+      expect(namespacedStore()['LegacyStoreTrimmed'], 'true');
+    });
+
+    test('a kept legacy key never replaces a different key in the '
+        'namespace', () async {
+      final newerKey = base64UrlEncode(List<int>.generate(32, (i) => 99 - i));
+      platform.stores[_namespace] = {_hiveTag: newerKey, _profileTag: 'new'};
+      platform.stores[_legacyName] = {_hiveTag: validKey, _profileTag: 'old'};
+
+      for (var i = 0; i < 3; i++) {
+        expect(await launch(), base64Url.decode(newerKey));
+      }
+
+      expect(namespacedStore()[_hiveTag], newerKey);
+      expect(namespacedStore()[_profileTag], 'new');
+    });
+
+    test('a namespace that lost its entries gets the key back from the '
+        'legacy store, but no credential removed since', () async {
+      platform.stores[_legacyName] = {
+        _hiveTag: validKey,
+        'ai_api_key_openai': 'sk-secret',
+      };
+      await launch();
+      await launch();
+      platform.stores[_namespace]!.clear();
+
+      expect(await launch(), base64Url.decode(validKey));
+      expect(namespacedStore(), {_hiveTag: validKey});
     });
 
     test('a fresh install mints the key straight into the namespace', () async {

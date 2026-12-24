@@ -51,6 +51,15 @@ class HiveStorageIntegrityException implements Exception {
         cause: cause,
       );
 
+  factory HiveStorageIntegrityException.legacyCopyFailed(Object cause) =>
+      HiveStorageIntegrityException(
+        'secure_storage_legacy_copy_failed',
+        'Reading or copying the secure-storage entries of an earlier release '
+            'failed. The legacy entries were left in place and no new key was '
+            'created; refusing to open the local database without its key.',
+        cause: cause,
+      );
+
   factory HiveStorageIntegrityException.wrongKeyOrCorrupted(Object cause) =>
       HiveStorageIntegrityException(
         'hive_wrong_key_or_corrupted',
