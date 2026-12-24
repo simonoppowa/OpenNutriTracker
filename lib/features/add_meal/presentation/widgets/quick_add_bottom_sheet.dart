@@ -1,5 +1,6 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show toBeginningOfSentenceCase;
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
@@ -71,6 +72,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     for (final nutrient in ExtraNutrient.values)
       nutrient: TextEditingController(),
   };
+  bool _showsExtras = false;
 
   bool _saving = false;
 
@@ -348,7 +350,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
               isRequired: false,
               numeric: true,
             ),
-            _moreNutrients(context, s),
+            ..._moreNutrients(context, s),
             const SizedBox(height: 16),
             Semantics(
               identifier: 'quick-add-submit',
@@ -384,35 +386,46 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   }
 
   /// Closed until asked for, so the sheet stays the short form it was.
-  Widget _moreNutrients(BuildContext context, S s) {
-    return ExpansionTile(
-      shape: const Border(),
-      collapsedShape: const Border(),
-      tilePadding: EdgeInsets.zero,
-      // Room for the first field's floating label, which the section clips.
-      childrenPadding: const EdgeInsets.only(top: 8),
-      title: Semantics(
+  ///
+  /// The fields follow the tile instead of being its children, so that the
+  /// identifier covers only the header. On the tile's title it would split
+  /// the label from the control a screen reader opens.
+  List<Widget> _moreNutrients(BuildContext context, S s) {
+    final locale = Localizations.localeOf(context).toString();
+    return [
+      Semantics(
         identifier: 'quick-add-more-nutrients',
-        child: AutoSizeText(
-          s.quickAddMoreNutrientsLabel,
-          maxLines: 1,
-          minFontSize: 12,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.bodyLarge,
+        child: ExpansionTile(
+          shape: const Border(),
+          collapsedShape: const Border(),
+          tilePadding: EdgeInsets.zero,
+          onExpansionChanged: (open) => setState(() => _showsExtras = open),
+          title: AutoSizeText(
+            s.quickAddMoreNutrientsLabel,
+            maxLines: 1,
+            minFontSize: 12,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
         ),
       ),
-      children: [
+      if (_showsExtras) ...[
+        const SizedBox(height: 8),
         for (final MapEntry(key: nutrient, value: controller)
             in _extraControllers.entries)
           _field(
             controller: controller,
             identifier: 'quick-add-${nutrient.identifier}',
-            label: '${nutrient.label(s)} (${nutrient.unit})',
+            // The names are lowercase in most languages; the sheet's other
+            // labels start with a capital.
+            label:
+                '${toBeginningOfSentenceCase(nutrient.label(s), locale)} '
+                '(${nutrient.unit(s)})',
             isRequired: false,
             numeric: true,
           ),
       ],
-    );
+    ];
   }
 
   Widget _field({

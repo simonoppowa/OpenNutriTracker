@@ -20,9 +20,13 @@ enum ExtraNutrient {
   final String identifier;
 
   /// The unit the value is typed and stored in, whatever the unit settings.
-  final String unit;
+  final String _unit;
 
-  const ExtraNutrient(this.identifier, this.unit);
+  const ExtraNutrient(this.identifier, this._unit);
+
+  /// The unit as shown. Only grams have a translation; mg and µg read the
+  /// same in every language, as elsewhere in the app.
+  String unit(S s) => _unit == 'g' ? s.gramUnit : _unit;
 
   String label(S s) => switch (this) {
     fiber => s.fiberLabel,

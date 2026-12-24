@@ -579,11 +579,14 @@ class _EditMealScreenState extends State<EditMealScreen> {
           for (final nutrient in ExtraNutrient.values) ...[
             if (nutrient != ExtraNutrient.values.first)
               const SizedBox(height: 16),
-            _buildMicroField(
-              _extraNutrientController(nutrient),
-              nutrient.label(S.of(context)),
-              nutrient.unit,
-              perQtyHelper,
+            Semantics(
+              identifier: 'edit-meal-${nutrient.identifier}',
+              child: _buildMicroField(
+                _extraNutrientController(nutrient),
+                nutrient.label(S.of(context)),
+                nutrient.unit(S.of(context)),
+                perQtyHelper,
+              ),
             ),
           ],
         ],

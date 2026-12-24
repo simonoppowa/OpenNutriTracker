@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
@@ -26,6 +27,7 @@ import 'package:provider/provider.dart';
 import '../../../../helpers/fake_hive_db_provider.dart';
 import '../../../../helpers/fake_reload_blocs.dart';
 import '../../../../helpers/hive_test_setup.dart';
+import '../../../../helpers/test_l10n.dart';
 
 // #818: Quick Add takes the custom food form's extra nutrients in a section
 // that stays closed until asked for. They are optional totals for the entry.
@@ -218,33 +220,71 @@ void main() {
       expect(nutriments.energyKcal100, 640);
     });
 
-    testWidgets('offers the food form\'s nutrients in its order, with units', (
+    testWidgets('its header is one labelled control, open and closed', (
       tester,
     ) async {
+      final handle = tester.ensureSemantics();
       await _openSheet(tester);
-      await _toggleSection(tester);
 
-      final labels = tester
-          .widgetList<TextField>(
-            find.descendant(
-              of: find.byType(ExpansionTile),
-              matching: find.byType(TextField),
-            ),
-          )
-          .map((field) => field.decoration!.labelText);
-      expect(labels, [
-        'fiber (g)',
-        'saturated fat (g)',
-        'sugar (g)',
-        'sodium (mg)',
-        'calcium (mg)',
-        'iron (mg)',
-        'potassium (mg)',
-        'magnesium (mg)',
-        'vitamin D (µg)',
-        'vitamin B12 (µg)',
-      ]);
+      for (final open in [false, true]) {
+        if (open) await _toggleSection(tester);
+        final control = find.semantics.byPredicate(
+          (node) =>
+              node.label == l10nEn.quickAddMoreNutrientsLabel &&
+              node.getSemanticsData().hasAction(SemanticsAction.tap),
+        );
+        expect(control, findsOne, reason: 'open: $open');
+        // Tight around the header, so a tap in its middle never hits a field.
+        expect(tester.getSize(_header).height, inInclusiveRange(48, 64));
+      }
+      handle.dispose();
     });
+
+    for (final (locale, labels) in [
+      (
+        const Locale('en'),
+        [
+          'Fiber (g)',
+          'Saturated fat (g)',
+          'Sugar (g)',
+          'Sodium (mg)',
+          'Calcium (mg)',
+          'Iron (mg)',
+          'Potassium (mg)',
+          'Magnesium (mg)',
+          'Vitamin D (µg)',
+          'Vitamin B12 (µg)',
+        ],
+      ),
+      // Grams read as in the carbs, fat and protein labels above them.
+      (const Locale('uk'), ['Клітковина (г)']),
+    ]) {
+      testWidgets('offers the food form\'s nutrients in its order, labelled '
+          'like the fields above ($locale)', (tester) async {
+        await _openSheet(tester, locale: locale);
+        await _toggleSection(tester);
+
+        final shown = tester
+            .widgetList<TextField>(
+              find.descendant(
+                of: find.byWidgetPredicate(
+                  (widget) =>
+                      widget is Semantics &&
+                      ExtraNutrient.values.any(
+                        (nutrient) =>
+                            widget.properties.identifier ==
+                            'quick-add-${nutrient.identifier}',
+                      ),
+                ),
+                matching: find.byType(TextField),
+              ),
+            )
+            .map((field) => field.decoration!.labelText)
+            .toList();
+        expect(shown, hasLength(ExtraNutrient.values.length));
+        expect(shown.take(labels.length), labels);
+      });
+    }
 
     testWidgets('closed again, keeps and saves what was typed', (tester) async {
       final intake = await _add(tester, {

@@ -133,6 +133,16 @@ void main() {
       ('vitamin D', 'µg', '9.5'),
       ('vitamin B12', 'µg', ''),
     ]);
+    for (final nutrient in ExtraNutrient.values) {
+      expect(
+        find.descendant(
+          of: find.bySemanticsIdentifier('edit-meal-${nutrient.identifier}'),
+          matching: find.widgetWithText(TextField, nutrient.label(l10nEn)),
+        ),
+        findsOneWidget,
+        reason: nutrient.name,
+      );
+    }
   });
 
   for (final mode in CustomMealFormMode.values) {
