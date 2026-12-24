@@ -420,7 +420,12 @@ class MealEntity extends Equatable {
       thumbnailImageUrl: offProduct.image_front_thumb_url,
       mainImageUrl: offProduct.image_front_url,
       url: normalizeWebUrl(offProduct.url),
-      mealQuantity: offProduct.product_quantity?.toString().withDotDecimal(),
+      // Left out when the package is measured in the other kind of unit: a
+      // litre of oil with a serving in grams is not 1000 g (#1755).
+      mealQuantity:
+          _measuredOnlyIn(unit == 'g' ? 'ml' : 'g', offProduct.quantity)
+          ? null
+          : offProduct.product_quantity?.toString().withDotDecimal(),
       mealUnit: unit,
       servingQuantity: _tryQuantityCast(offProduct.serving_quantity),
       servingUnit: unit,
@@ -591,18 +596,25 @@ class MealEntity extends Equatable {
   /// as liquid. When several tokens are present (e.g. a household measure
   /// followed by its gram equivalent in parentheses) the last one wins, as
   /// it's usually the precise weight/volume. Null when it names no unit.
-  static String? _tryGetUnit(String? quantityString) {
-    if (quantityString == null) return null;
+  static String? _tryGetUnit(String? quantityString) =>
+      _unitsIn(quantityString).lastOrNull;
 
-    final matches = RegExp(
+  /// Whether [quantityString] names a unit, and none but [unit].
+  static bool _measuredOnlyIn(String unit, String? quantityString) {
+    final units = _unitsIn(quantityString);
+    return units.isNotEmpty && units.every((u) => u == unit);
+  }
+
+  /// Every weight or volume in [quantityString], as 'g' or 'ml'.
+  static List<String> _unitsIn(String? quantityString) => [
+    for (final match in RegExp(
       r'\b(?:mg|kg|ml|cl|dl|l|g|fl\.?\s*oz)\b',
       caseSensitive: false,
-    ).allMatches(quantityString.replaceAll(RegExp(r'\d'), '')).toList();
-
-    if (matches.isEmpty) return null;
-    final unitToken = matches.last.group(0)!.toLowerCase();
-    return const {'mg', 'kg', 'g'}.contains(unitToken) ? 'g' : 'ml';
-  }
+    ).allMatches((quantityString ?? '').replaceAll(RegExp(r'\d'), '')))
+      const {'mg', 'kg', 'g'}.contains(match.group(0)!.toLowerCase())
+          ? 'g'
+          : 'ml',
+  ];
 
   @override
   List<Object?> get props => [code, name];

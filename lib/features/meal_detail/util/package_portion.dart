@@ -1,6 +1,7 @@
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 // The whole package as an amount to log: "1 package (42 g)" (#1755).
@@ -9,7 +10,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 // stored unit: the vocabulary of the diary, the export and the QR code is
 // closed. `storedUnit` takes the suffix off, so a package is logged as its
 // weight ("42 g") and reads the same everywhere.
-const _suffix = '#package';
+const _suffix = '${unitSuffixSeparator}package';
 
 /// The largest package that is probably eaten at once, so that a food without
 /// a serving size opens on it rather than on 100 g.
@@ -65,9 +66,5 @@ String? packageLabelFor(
     (false, true) => (UnitCalc.gToOz(amount), s.ozUnit),
     (false, false) => (amount, s.gramUnit),
   };
-  final rounded = (value * 100).round() / 100;
-  final text = rounded == rounded.roundToDouble()
-      ? rounded.toStringAsFixed(0)
-      : rounded.toString();
-  return '1 ${s.measureUnitPackage(1)} ($text $unit)';
+  return '1 ${s.measureUnitPackage(1)} (${value.toQuantityText()} $unit)';
 }

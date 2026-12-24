@@ -27,6 +27,7 @@ import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_placeholder.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_title_expanded.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/off_disclaimer.dart';
+import 'package:opennutritracker/features/meal_detail/util/default_amount.dart';
 import 'package:opennutritracker/features/meal_detail/util/package_portion.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -40,8 +41,6 @@ class MealDetailScreen extends StatefulWidget {
 class _MealDetailScreenState extends State<MealDetailScreen> {
   static const _containerSize = 350.0;
 
-  static const String _initialQuantityMetric = '100';
-  static const String _initialQuantityImperial = '1';
 
   final log = Logger('ItemDetailScreen');
 
@@ -185,7 +184,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       quantity = item.amount;
     }
     _initialUnit = unit;
-    _initialQuantity = _formatQuantity(quantity);
+    _initialQuantity = quantity.toQuantityText();
     _userChangedSelection = true;
     _applyingInitialSelection = true;
     try {
@@ -209,68 +208,29 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       ? UnitDropdownItem.g.toString()
       : UnitDropdownItem.gml.toString();
 
-  static String _formatQuantity(double value) {
-    final rounded = (value * 100).round() / 100;
-    return rounded == rounded.roundToDouble()
-        ? rounded.toStringAsFixed(0)
-        : rounded.toString();
-  }
-
   /// Pick the default unit and quantity from the meal's shape. Serving-based
   /// meals default to 1 serving; otherwise to 100 g/ml (or 1 oz/fl oz in
   /// imperial). Guarded so it only runs while the user hasn't chosen yet, and
   /// re-run after hydration reveals serving values.
   void _applyInitialSelection() {
-    // #1126: when the user has opted into raw units in Settings, the
-    // scalable-serving branch is skipped so grams/oz (or ml/fl oz)
-    // becomes the very first render's default. `hasScalableServing`
-    // stays the classifier — a record with no parseable serving still
-    // falls through to weight/volume the same way it always did.
-    final preferServing =
-        (meal.scalableServingQuantity ?? 0) > 0 && !_defaultToRawFoodUnits;
-    // A small package stands in for a serving size that is missing or zero
-    // (#1755), under the same preference.
-    final preferPackage = !_defaultToRawFoodUnits && opensOnPackage(meal);
+    final initial = defaultAmountOf(
+      meal,
+      usesImperialUnits: _usesImperialUnits,
+      defaultToRawFoodUnits: _defaultToRawFoodUnits,
+    );
 
     _applyingInitialSelection = true;
     try {
       if (_initialUnit == "") {
-        // `scalableServingQuantity`, not `hasServingValues` (#629): the latter
-        // is true for a record whose serving is unparseable text, and nothing
-        // can scale those — they defaulted to "1 serving" and logged 1 g.
-        if (preferPackage) {
-          _initialUnit = packageUnitFor(meal);
-        } else if (preferServing) {
-          _initialUnit = UnitDropdownItem.serving.toString();
-        } else if (meal.isLiquid) {
-          _initialUnit = _usesImperialUnits
-              ? UnitDropdownItem.flOz.toString()
-              : UnitDropdownItem.ml.toString();
-        } else if (meal.isSolid) {
-          _initialUnit = _usesImperialUnits
-              ? UnitDropdownItem.oz.toString()
-              : UnitDropdownItem.g.toString();
-        } else {
-          _initialUnit = UnitDropdownItem.gml.toString();
-        }
+        _initialUnit = initial.unit;
         _mealDetailBloc.add(
           UpdateKcalEvent(meal: meal, selectedUnit: _initialUnit),
         );
       }
 
       if (_initialQuantity == "") {
-        // Gated the same way as the unit above, so a bare "1" can never end
-        // up beside a weight unit.
-        if (preferServing || preferPackage) {
-          _initialQuantity = "1";
-          quantityTextController.text = "1";
-        } else if (_usesImperialUnits) {
-          _initialQuantity = _initialQuantityImperial;
-          quantityTextController.text = _initialQuantityImperial;
-        } else {
-          _initialQuantity = _initialQuantityMetric;
-          quantityTextController.text = _initialQuantityMetric;
-        }
+        _initialQuantity = initial.quantity.toQuantityText();
+        quantityTextController.text = _initialQuantity;
         // The unit rides along, not just the quantity: on the re-pick after
         // hydration the bottom sheet is already listening to the controller,
         // and the write above echoes back through onQuantityOrUnitChanged
@@ -306,7 +266,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       final unit = _baseUnitFor(meal);
       final quantity = amount == null
           ? quantityTextController.text
-          : _formatQuantity(amount);
+          : amount.toQuantityText();
       _applyingInitialSelection = true;
       try {
         quantityTextController.text = quantity;

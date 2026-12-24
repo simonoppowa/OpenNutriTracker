@@ -203,6 +203,32 @@ void main() {
     );
   });
 
+  test('a litre with a serving in grams is not offered as 1000 g', () {
+    MealEntity read(String quantity, String servingSize) =>
+        MealEntity.fromOFFProduct(
+          OFFProductDTO.fromJson({
+            'code': '4000000000003',
+            'product_name': 'Olive oil',
+            'quantity': quantity,
+            'product_quantity': 1000,
+            'serving_size': servingSize,
+          }),
+        );
+    for (final (quantity, servingSize, amount) in [
+      ('1 L', '15 g', null),
+      ('1 kg', '15 ml', null),
+      ('1 L', '15 ml', 1000.0),
+      ('1 kg', '15 g', 1000.0),
+      // Names both, so the weight is one of them.
+      ('1000 g (950 ml)', '15 g', 1000.0),
+      ('1000', '15 g', 1000.0),
+    ]) {
+      final meal = read(quantity, servingSize);
+      expect(packageAmountOf(meal), amount, reason: '$quantity, $servingSize');
+      expect(meal.scalableServingQuantity, 15);
+    }
+  });
+
   test('an Open Food Facts product is read with its package', () {
     MealEntity product(Object? productQuantity) => MealEntity.fromOFFProduct(
       OFFProductDTO.fromJson({
