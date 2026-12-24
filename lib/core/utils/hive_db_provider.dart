@@ -300,8 +300,9 @@ class HiveDBProvider extends ChangeNotifier {
     }
   }
 
-  /// A box whose start still reads with the current key lost only its last
-  /// writes and can be cut back; anything else may be a wrong key, so it
+  /// A box whose start still reads with the current key and that holds
+  /// nothing intact after the damage lost only its last writes and can be cut
+  /// back; anything else may be a wrong key or damage in the middle, so it
   /// gets no repair offer.
   Future<HiveStorageIntegrityException> _classifyDamagedBox(
     String name,
@@ -311,10 +312,12 @@ class HiveDBProvider extends ChangeNotifier {
       // Hive.initFlutter() keeps the boxes in the documents directory.
       final directory = (await getApplicationDocumentsDirectory()).path;
       final recovery = HiveBoxRecovery(directory, _cipher);
-      if (await recovery.isDamagedAtEnd(name)) {
+      final damaged = await recovery.findDamagedBoxes();
+      if (damaged.any((box) => box.name == name.toLowerCase())) {
         return HiveStorageIntegrityException.boxDamagedAtEnd(
           error,
-          recover: recovery.recoverDamagedBoxes,
+          damagedBoxes: damaged,
+          recover: () => recovery.recoverDamagedBoxes(damaged),
         );
       }
     } catch (_) {

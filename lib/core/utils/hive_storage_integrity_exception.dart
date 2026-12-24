@@ -15,6 +15,7 @@ class HiveStorageIntegrityException implements Exception {
     this.code,
     this.message, {
     this.cause,
+    this.damagedBoxes = const [],
     this.recover,
   });
 
@@ -22,6 +23,10 @@ class HiveStorageIntegrityException implements Exception {
   final String code;
   final String message;
   final Object? cause;
+
+  /// Set only for [boxDamagedAtEnd]: the boxes [recover] would cut, and how
+  /// much of each it keeps.
+  final List<DamagedHiveBox> damagedBoxes;
 
   /// Set only for [boxDamagedAtEnd]: copies the damaged box files aside and
   /// cuts each box at its first bad frame, keeping everything before it.
@@ -60,6 +65,7 @@ class HiveStorageIntegrityException implements Exception {
 
   factory HiveStorageIntegrityException.boxDamagedAtEnd(
     Object cause, {
+    required List<DamagedHiveBox> damagedBoxes,
     required Future<HiveRecoveryResult> Function() recover,
   }) => HiveStorageIntegrityException(
     'hive_box_damaged_at_end',
@@ -67,6 +73,7 @@ class HiveStorageIntegrityException implements Exception {
         'most likely writes lost to a power cut. Leaving the on-disk files '
         'untouched.',
     cause: cause,
+    damagedBoxes: damagedBoxes,
     recover: recover,
   );
 

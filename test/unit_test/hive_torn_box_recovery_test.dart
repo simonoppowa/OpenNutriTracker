@@ -76,6 +76,8 @@ void main() {
 
     expect(error.code, 'hive_box_damaged_at_end');
     expect(error.recover, isNotNull);
+    expect(error.damagedBoxes.single.name, 'profilebox');
+    expect(error.damagedBoxes.single.keptEntries, 4);
     // Classifying must not touch the original file.
     expect(await profileBoxFile.readAsBytes(), damagedBytes);
 
@@ -106,6 +108,21 @@ void main() {
       'k2': 'value 2',
       'k3': 'value 3',
     });
+  });
+
+  test('a box damaged in the middle gets no recovery', () async {
+    await writeProfileBox(key);
+    final bytes = await profileBoxFile.readAsBytes();
+    // Inside the second of five frames of equal length.
+    bytes[bytes.length ~/ 5 + 14] ^= 1;
+    await profileBoxFile.writeAsBytes(bytes);
+
+    final error = await openFails(key);
+
+    expect(error.code, 'hive_wrong_key_or_corrupted');
+    expect(error.recover, isNull);
+    expect(error.damagedBoxes, isEmpty);
+    expect(await profileBoxFile.readAsBytes(), bytes);
   });
 
   test('a box opened with the wrong key keeps the wrong-key code, offers no '
