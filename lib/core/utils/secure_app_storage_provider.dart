@@ -3,12 +3,15 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/hive_storage_integrity_exception.dart';
 import 'package:path_provider/path_provider.dart';
 
 class SecureAppStorageProvider {
-  // The SharedPreferences file every release up to 2.3.0 wrote to, under
+  static final _log = Logger('SecureAppStorageProvider');
+
+  // The SharedPreferences file every release up to 2.7.0 wrote to, under
   // flutter_secure_storage's deprecated `sharedPreferencesName`.
   static const _legacySharedPrefsName = "SharedPrefs";
 
@@ -17,8 +20,8 @@ class SecureAppStorageProvider {
   // matches an old preferences name as the same store and runs its own
   // key-relocation and re-encryption over it, and that path deleted the
   // entries without re-encrypting them when it was tried (10.3.4, storage
-  // cipher change only). A distinct name keeps the two stores independent
-  // so the copy below is the only thing that touches either.
+  // cipher change only). A distinct name keeps the two stores independent,
+  // so nothing but the copy below moves entries from one to the other.
   static const _storageNamespace = "OpenNutriTracker";
   static const _hiveEncryptionTag = "HiveEncryptionTag";
 
@@ -63,8 +66,10 @@ class SecureAppStorageProvider {
     resetOnError: false,
   );
 
-  // Exactly the configuration every release up to 2.3.0 used, kept so the
-  // bridge can still read what those releases wrote. flutter_secure_storage
+  // Exactly the configuration releases 2.0.1 to 2.7.0 used, kept so the
+  // bridge can still read what earlier releases wrote. What app 1.1.0 and
+  // older kept in EncryptedSharedPreferences, the plugin moves into this
+  // store by itself when it first starts it. flutter_secure_storage
   // 11 removes both the AES-CBC cipher and `sharedPreferencesName`, so this
   // instance — and [_migrateLegacyAndroidEntries] with it — can only exist
   // on a 10.x build; the v11 bump has to wait until this bridge has shipped.
@@ -77,6 +82,52 @@ class SecureAppStorageProvider {
     sharedPreferencesName: _legacySharedPrefsName,
     resetOnError: false,
   );
+
+  // Reads what app 1.1.0 kept in EncryptedSharedPreferences when the plugin's
+  // own move out of there was interrupted: from then on the legacy instance
+  // lists the key but cannot read it; see [_rescueHiveKey]. It must never
+  // change that store:
+  //
+  // - `migrateOnAlgorithmChange` and `resetOnError` off leave the plugin no
+  //   path that re-encrypts or deletes anything.
+  // - The namespace equals the legacy file name, so the plugin opens the same
+  //   file in an instance of its own, with its own key alias and key file. By
+  //   `sharedPreferencesName` it would share the legacy instance, which would
+  //   then hand undecrypted values to the next Retry.
+  static const _rescueAndroidOptions = AndroidOptions(
+    // ignore: deprecated_member_use
+    encryptedSharedPreferences: true,
+    migrateOnAlgorithmChange: false,
+    resetOnError: false,
+    // ignore: deprecated_member_use
+    storageCipherAlgorithm: StorageCipherAlgorithm.AES_CBC_PKCS7Padding,
+    storageNamespace: _legacySharedPrefsName,
+  );
+
+  // Every key releases up to 2.7.0 wrote to the legacy store, besides the
+  // Hive key. The plugin cannot list keys without decrypting every value, so
+  // this is how the rest is found when one of them is unreadable. Closed:
+  // newer settings only ever go to the namespaced store.
+  static final _legacyKeys = [
+    _activeProfileTag,
+    'VoiceInputLanguage',
+    _aiEnabledTag,
+    'AiAssistHiddenTag',
+    'AiTermsAcceptedTag',
+    'AiGoogleTermsAcceptedTag',
+    'AiProviderTag',
+    'AiApiKeyTag',
+    for (final provider in ['anthropic', 'openrouter', 'openai', 'ownServer'])
+      for (final tag in [
+        'AiApiKeyTag',
+        'AiModelTag',
+        'AiEndpointTag',
+        'AiProbeTag',
+      ])
+        '$tag.$provider',
+  ];
+  static const _aiEnabledTag = 'AiAssistEnabledTag';
+
   static const _iOSOptions = IOSOptions();
 
   static const FlutterSecureStorage secureAppStorage = FlutterSecureStorage(
@@ -94,6 +145,11 @@ class SecureAppStorageProvider {
     iOptions: _iOSOptions,
   );
 
+  final _rescueStorage = const FlutterSecureStorage(
+    aOptions: _rescueAndroidOptions,
+    iOptions: _iOSOptions,
+  );
+
   /// Copies everything a pre-bridge release stored under the legacy Android
   /// options into the namespaced store, once. Bootstrap reads the Hive key
   /// before anything else touches secure storage, so by the time
@@ -103,7 +159,9 @@ class SecureAppStorageProvider {
   ///
   /// 1. If the namespaced store already holds the Hive key, nothing to do.
   ///    This is the marker; no separate flag that could disagree with it.
-  /// 2. Read every legacy entry. An empty result is a fresh install.
+  /// 2. Read every legacy entry. An empty result is a fresh install. An
+  ///    entry that cannot be decrypted is left out, unless it is the Hive
+  ///    key: without that one nothing is copied.
   /// 3. Write every entry except the Hive key to the namespaced store and
   ///    read it back; each must come back byte-identical.
   /// 4. Write the Hive key last and read it back the same way. Only now is
@@ -151,7 +209,16 @@ class SecureAppStorageProvider {
     // try to read them with the wrong cipher.
     if (await _secureStorage.containsKey(key: _hiveEncryptionTag)) return;
 
-    final legacy = await _legacySecureStorage.readAll();
+    Map<String, String> legacy;
+    var rescued = false;
+    try {
+      legacy = await _readLegacyEntriesToCopy();
+    } catch (_) {
+      final hiveKey = await _rescueHiveKey();
+      if (hiveKey == null) rethrow;
+      legacy = {_hiveEncryptionTag: hiveKey};
+      rescued = true;
+    }
     if (legacy.isEmpty) return;
 
     // The marker goes last: written with the others, a kill right after it
@@ -169,7 +236,99 @@ class SecureAppStorageProvider {
       await _verifyCopy(legacy, const [_hiveEncryptionTag]);
     }
     _copiedThisProcess = true;
+    // The rescue only works on a store still as app 1.1.0 left it, and that
+    // held nothing but the Hive key. So there is nothing to trim, in a store
+    // that would fail to be read on every launch.
+    if (rescued) {
+      await _secureStorage.write(key: _legacyTrimmedTag, value: 'true');
+    }
   }
+
+  /// The legacy entries worth copying. Throws when the Hive key is there but
+  /// cannot be decrypted, or when the plugin cannot open the store at all.
+  Future<Map<String, String>> _readLegacyEntriesToCopy() async {
+    final (:readable, :unreadable) = await _readLegacyStore();
+    if (unreadable.contains(_hiveEncryptionTag)) {
+      throw StateError('The legacy Hive key cannot be decrypted');
+    }
+    if (unreadable.isEmpty) return readable;
+    _log.warning(
+      'Left out ${unreadable.length} unreadable entries of an earlier release',
+    );
+    return {
+      ...readable,
+      // Without its pause switch the AI would be on again, and without its
+      // provider it would talk to another one. Let the user decide again.
+      if (unreadable.any((key) => key.startsWith('Ai'))) _aiEnabledTag: 'false',
+    };
+  }
+
+  /// Reads the legacy store, entry by entry when reading all of it fails: the
+  /// plugin's readAll throws as soon as one value cannot be decrypted.
+  Future<({Map<String, String> readable, Set<String> unreadable})>
+  _readLegacyStore() async {
+    try {
+      final all = await _legacySecureStorage.readAll();
+      return (readable: all, unreadable: const <String>{});
+    } catch (_) {
+      // Told apart below: containsKey needs the store open, but decrypts
+      // nothing, so it only throws when no entry can be reached.
+    }
+    final readable = <String, String>{};
+    final unreadable = <String>{};
+    for (final key in [_hiveEncryptionTag, ..._legacyKeys]) {
+      if (!await _legacySecureStorage.containsKey(key: key)) continue;
+      String? value;
+      try {
+        value = await _legacySecureStorage.read(key: key);
+      } catch (_) {
+        // Counted as unreadable below.
+      }
+      if (value == null) {
+        unreadable.add(key);
+      } else {
+        readable[key] = value;
+      }
+    }
+    return (readable: readable, unreadable: unreadable);
+  }
+
+  /// The Hive key as app 1.1.0 stored it, for when the legacy store no longer
+  /// gives it out, or null. Only a key that opens the database counts: this
+  /// read can also find the key of a database that is gone, or raw ciphertext.
+  Future<String?> _rescueHiveKey() async {
+    try {
+      final raw = await _rescueStorage.read(key: _hiveEncryptionTag);
+      if (raw == null || !await _opensDatabase(_decodeHiveKey(raw))) {
+        return null;
+      }
+      _log.warning('Read the Hive key from the store of app 1.1.0');
+      return raw;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The kept legacy key, if it opens the database, or null. Used in place of
+  /// a namespaced key that cannot be decrypted, and never written anywhere:
+  /// that key may be readable again on the next launch.
+  Future<Uint8List?> _legacyHiveKeyInUse() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return null;
+    try {
+      final raw = await _legacySecureStorage.read(key: _hiveEncryptionTag);
+      if (raw == null) return null;
+      final key = _decodeHiveKey(raw);
+      return await _opensDatabase(key) ? key : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> _opensDatabase(Uint8List key) async =>
+      HiveDBProvider.opensExistingBoxes(
+        key,
+        await getApplicationDocumentsDirectory(),
+      );
 
   /// Removes every legacy entry except the Hive key once the namespaced copy
   /// has proven itself. The key stays as the fallback described on
@@ -192,16 +351,22 @@ class SecureAppStorageProvider {
       if (await _secureStorage.containsKey(key: _legacyTrimmedTag)) return;
       final inUse = await _secureStorage.read(key: _hiveEncryptionTag);
       if (inUse == null || inUse.isEmpty) return;
-      final legacy = await _legacySecureStorage.readAll();
-      final legacyKey = legacy[_hiveEncryptionTag];
-      if (legacyKey != null && legacyKey != inUse) return;
-      for (final key in legacy.keys) {
+      final (:readable, :unreadable) = await _readLegacyStore();
+      final legacyKey = readable[_hiveEncryptionTag];
+      if (unreadable.contains(_hiveEncryptionTag) ||
+          (legacyKey != null && legacyKey != inUse)) {
+        _log.warning('Kept the legacy store: its Hive key is not the one used');
+        return;
+      }
+      for (final key in [...readable.keys, ...unreadable]) {
         if (key == _hiveEncryptionTag) continue;
         await _legacySecureStorage.delete(key: key);
       }
       await _secureStorage.write(key: _legacyTrimmedTag, value: 'true');
-    } catch (_) {
-      // Whatever is left stays; the next launch tries again.
+    } catch (error) {
+      // Whatever is left stays; the next launch tries again. The type only:
+      // the message comes from the plugin and could name or hold an entry.
+      _log.warning('Trimming the legacy store failed (${error.runtimeType})');
     }
   }
 
@@ -250,30 +415,24 @@ class SecureAppStorageProvider {
     await _migrateLegacyAndroidEntries();
 
     if (await _secureStorage.containsKey(key: _hiveEncryptionTag)) {
-      final raw = await _secureStorage.read(key: _hiveEncryptionTag);
-      if (raw == null || raw.isEmpty) {
-        throw HiveStorageIntegrityException.emptyKey();
-      }
-      final Uint8List key;
+      final String? raw;
       try {
-        key = base64Url.decode(raw);
-      } on FormatException catch (error, stackTrace) {
-        // Malformed/partial secure-storage values must not bypass the typed
-        // integrity path and crash bootstrap as an unrelated FormatException.
+        raw = await _secureStorage.read(key: _hiveEncryptionTag);
+      } catch (error, stackTrace) {
+        final legacyKey = await _legacyHiveKeyInUse();
+        if (legacyKey != null) {
+          _log.warning('Hive key unreadable, using the kept legacy key');
+          return legacyKey;
+        }
         Error.throwWithStackTrace(
-          HiveStorageIntegrityException.malformedKey(error),
+          HiveStorageIntegrityException.unreadableKey(error),
           stackTrace,
         );
       }
-      // HiveAesCipher requires exactly 32 bytes; a truncated/corrupted
-      // value would otherwise surface later as an untyped ArgumentError
-      // or HiveError and bypass the bootstrap integrity path.
-      if (key.length != 32) {
-        throw HiveStorageIntegrityException.malformedKey(
-          FormatException('expected 32 bytes, got ${key.length}'),
-        );
+      if (raw == null || raw.isEmpty) {
+        throw HiveStorageIntegrityException.emptyKey();
       }
-      return key;
+      return _decodeHiveKey(raw);
     }
 
     // Key missing. Only mint a fresh key on a true first install. If any
@@ -294,6 +453,29 @@ class SecureAppStorageProvider {
     return encryptionKey;
   }
 
+  static Uint8List _decodeHiveKey(String raw) {
+    final Uint8List key;
+    try {
+      key = base64Url.decode(raw);
+    } on FormatException catch (error, stackTrace) {
+      // Malformed/partial secure-storage values must not bypass the typed
+      // integrity path and crash bootstrap as an unrelated FormatException.
+      Error.throwWithStackTrace(
+        HiveStorageIntegrityException.malformedKey(error),
+        stackTrace,
+      );
+    }
+    // HiveAesCipher requires exactly 32 bytes; a truncated/corrupted
+    // value would otherwise surface later as an untyped ArgumentError
+    // or HiveError and bypass the bootstrap integrity path.
+    if (key.length != 32) {
+      throw HiveStorageIntegrityException.malformedKey(
+        FormatException('expected 32 bytes, got ${key.length}'),
+      );
+    }
+    return key;
+  }
+
   /// True when the app documents directory already has at least one
   /// non-empty `*.hive` file. Used to distinguish first install from a
   /// partial secure-storage loss.
@@ -311,7 +493,14 @@ class SecureAppStorageProvider {
 
   Future<String?> getActiveProfileId() async {
     await _migrateLegacyAndroidEntries();
-    return _secureStorage.read(key: _activeProfileTag);
+    try {
+      return await _secureStorage.read(key: _activeProfileTag);
+    } catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        HiveStorageIntegrityException.unreadableProfile(error),
+        stackTrace,
+      );
+    }
   }
 
   Future<void> setActiveProfileId(String profileId) async {

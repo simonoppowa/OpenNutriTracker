@@ -4,6 +4,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive_ce.dart';
+import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/hive_storage_integrity_exception.dart';
 import 'package:opennutritracker/core/utils/secure_app_storage_provider.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -11,6 +14,9 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 const _legacyName = 'SharedPrefs';
 const _namespace = 'OpenNutriTracker';
+// Not a file the plugin has: where the fake keeps what app 1.1.0 stored in
+// EncryptedSharedPreferences, which only the rescue instance reads.
+const _rescueName = 'EncryptedSharedPreferences';
 const _hiveTag = 'HiveEncryptionTag';
 const _profileTag = 'ActiveProfileTag';
 
@@ -50,27 +56,49 @@ class _StoresByNamePlatform extends FlutterSecureStoragePlatform {
   /// cannot initialise the store.
   bool throwOnNamespaceContainsKey = false;
 
-  /// Set to make the legacy `readAll` throw, as one unreadable entry does.
-  bool throwOnLegacyReadAll = false;
-
   /// Set to make the n-th delete in the legacy store throw (1-based), to
   /// simulate the process dying part-way through the trim.
   int? failLegacyDeleteAt;
   int _legacyDeletes = 0;
 
+  /// Entries that cannot be decrypted, as `<store>/<key>`: reading one, or
+  /// everything, throws; `containsKey` and `delete` still work, because the
+  /// plugin answers those without decrypting.
+  final undecryptable = <String>{};
+
+  /// Set to make every call on the legacy store throw, as the plugin does
+  /// when it cannot start that store at all.
+  bool legacyCannotStart = false;
+
   /// Keys deleted from the namespace, in order.
   final namespaceDeletes = <String>[];
 
-  Map<String, String> _store(Map<String, String> options) {
+  String _name(Map<String, String> options) {
+    if (options['encryptedSharedPreferences'] == 'true') return _rescueName;
     final namespace = options['storageNamespace'] ?? '';
-    final name = namespace.isNotEmpty
+    return namespace.isNotEmpty
         ? namespace
         : (options['sharedPreferencesName'] ?? '');
-    return stores.putIfAbsent(name, () => {});
   }
 
-  void _record(String method, Map<String, String> options) =>
-      calls.add((method: method, options: options));
+  bool _inNamespace(Map<String, String> options) =>
+      _name(options) == _namespace;
+
+  Map<String, String> _store(Map<String, String> options) =>
+      stores.putIfAbsent(_name(options), () => {});
+
+  void _record(String method, Map<String, String> options) {
+    calls.add((method: method, options: options));
+    if (legacyCannotStart && _name(options) == _legacyName) {
+      throw Exception('NullPointerException');
+    }
+  }
+
+  void _decrypt(Map<String, String> options, String key) {
+    if (undecryptable.contains('${_name(options)}/$key')) {
+      throw Exception('BadPaddingException: $key ${_store(options)[key]}');
+    }
+  }
 
   @override
   Future<bool> containsKey({
@@ -78,8 +106,7 @@ class _StoresByNamePlatform extends FlutterSecureStoragePlatform {
     required Map<String, String> options,
   }) async {
     _record('containsKey', options);
-    if (throwOnNamespaceContainsKey &&
-        (options['storageNamespace'] ?? '').isNotEmpty) {
+    if (throwOnNamespaceContainsKey && _inNamespace(options)) {
       throw Exception('Migration failed after algorithm change');
     }
     return _store(options).containsKey(key);
@@ -91,10 +118,10 @@ class _StoresByNamePlatform extends FlutterSecureStoragePlatform {
     required Map<String, String> options,
   }) async {
     _record('read', options);
-    if (throwOnNamespaceRead &&
-        (options['storageNamespace'] ?? '').isNotEmpty) {
+    if (throwOnNamespaceRead && _inNamespace(options)) {
       throw Exception('BadPaddingException: decrypt failed');
     }
+    _decrypt(options, key);
     return _store(options)[key];
   }
 
@@ -103,10 +130,8 @@ class _StoresByNamePlatform extends FlutterSecureStoragePlatform {
     required Map<String, String> options,
   }) async {
     _record('readAll', options);
-    final inNamespace = (options['storageNamespace'] ?? '').isNotEmpty;
-    if (!inNamespace && throwOnLegacyReadAll) {
-      throw Exception('BadPaddingException: decrypt failed');
-    }
+    final inNamespace = _inNamespace(options);
+    _store(options).keys.forEach((key) => _decrypt(options, key));
     if (inNamespace && throwOnNamespaceReadAll) {
       throw Exception('BadPaddingException: decrypt failed');
     }
@@ -128,8 +153,7 @@ class _StoresByNamePlatform extends FlutterSecureStoragePlatform {
     required Map<String, String> options,
   }) async {
     _record('write', options);
-    if ((options['storageNamespace'] ?? '').isNotEmpty &&
-        ++_namespaceWrites == failNamespaceWriteAt) {
+    if (_inNamespace(options) && ++_namespaceWrites == failNamespaceWriteAt) {
       throw StateError('killed during write #$_namespaceWrites');
     }
     _store(options)[key] = value;
@@ -141,7 +165,7 @@ class _StoresByNamePlatform extends FlutterSecureStoragePlatform {
     required Map<String, String> options,
   }) async {
     _record('delete', options);
-    if ((options['storageNamespace'] ?? '').isNotEmpty) {
+    if (_inNamespace(options)) {
       if (++_namespaceDeletes == failNamespaceDeleteAt) {
         throw StateError('killed during delete #$_namespaceDeletes');
       }
@@ -159,11 +183,10 @@ class _StoresByNamePlatform extends FlutterSecureStoragePlatform {
   }
 }
 
-/// Points the documents directory at an empty temp dir so the "existing
-/// Hive files" check sees a fresh install.
-class _EmptyDocsPathProvider extends PathProviderPlatform
+/// Points the documents directory at a temp dir, empty for a fresh install.
+class _DocsPathProvider extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
-  _EmptyDocsPathProvider(this.path);
+  _DocsPathProvider(this.path);
   final String path;
 
   @override
@@ -196,6 +219,24 @@ void main() {
         .having((e) => e.code, 'code', code)
         .having((e) => e.cause, 'cause', isNotNull),
   );
+
+  /// Makes [docs] hold a database encrypted with [key], as a used install
+  /// has, and points the app at it.
+  Future<Directory> databaseWith(String key) async {
+    final docs = await Directory.systemTemp.createTemp('ont-docs-');
+    addTearDown(() => docs.delete(recursive: true));
+    final box = await Hive.openBox<String>(
+      'ConfigBox',
+      path: docs.path,
+      encryptionCipher: HiveAesCipher(base64Url.decode(key)),
+    );
+    await box.put('k', 'v');
+    await box.close();
+    PathProviderPlatform.instance = _DocsPathProvider(docs.path);
+    return docs;
+  }
+
+  final otherKey = base64UrlEncode(List<int>.generate(32, (i) => 99 - i));
 
   setUp(() {
     platform = _StoresByNamePlatform();
@@ -417,10 +458,7 @@ void main() {
       );
 
       expect(legacyStore(), {_hiveTag: validKey, _profileTag: 'p'});
-      expect(
-        platform.calls.where((c) => c.method == 'deleteAll'),
-        isEmpty,
-      );
+      expect(platform.calls.where((c) => c.method == 'deleteAll'), isEmpty);
     });
 
     test('cleanup keeps the legacy copy when its key is not the one in use, '
@@ -519,7 +557,7 @@ void main() {
     test('a legacy store that cannot be read is reported as the typed '
         'error and Retry finishes the copy', () async {
       platform.stores[_legacyName] = {_hiveTag: validKey, _profileTag: 'p'};
-      platform.throwOnLegacyReadAll = true;
+      platform.legacyCannotStart = true;
 
       await expectLater(
         SecureAppStorageProvider().getHiveEncryptionKey(),
@@ -529,7 +567,7 @@ void main() {
       expect(namespacedStore(), isEmpty, reason: 'no new key is minted');
 
       // Retry builds a new provider in the same process.
-      platform.throwOnLegacyReadAll = false;
+      platform.legacyCannotStart = false;
       expect(
         await SecureAppStorageProvider().getHiveEncryptionKey(),
         base64Url.decode(validKey),
@@ -624,7 +662,7 @@ void main() {
     test('a fresh install mints the key straight into the namespace', () async {
       final docs = await Directory.systemTemp.createTemp('ont-docs-');
       addTearDown(() => docs.delete(recursive: true));
-      PathProviderPlatform.instance = _EmptyDocsPathProvider(docs.path);
+      PathProviderPlatform.instance = _DocsPathProvider(docs.path);
 
       final key = await SecureAppStorageProvider().getHiveEncryptionKey();
 
@@ -645,5 +683,313 @@ void main() {
         reason: 'the copy is an Android-only concern; iOS uses the Keychain',
       );
     });
+  });
+
+  // One entry that no longer decrypts makes the plugin's readAll() throw for
+  // the whole store. The diary must still open: only the entry is lost.
+  group('an unreadable legacy entry', () {
+    test('is skipped, the rest is copied and the trim finishes', () async {
+      platform.stores[_legacyName] = {
+        'AiApiKeyTag.openai': 'sk-secret',
+        _hiveTag: validKey,
+        _profileTag: 'p',
+        'VoiceInputLanguage': 'de',
+      };
+      platform.undecryptable.add('$_legacyName/AiApiKeyTag.openai');
+
+      expect(await launch(), base64Url.decode(validKey));
+      expect(namespacedStore(), {
+        _hiveTag: validKey,
+        _profileTag: 'p',
+        'VoiceInputLanguage': 'de',
+        'AiAssistEnabledTag': 'false',
+      });
+      expect(legacyStore(), hasLength(4), reason: 'trimmed after a restart');
+
+      await launch();
+      expect(legacyStore(), {_hiveTag: validKey});
+      expect(namespacedStore()['LegacyStoreTrimmed'], 'true');
+    });
+
+    test('takes none of the other settings with it, whichever it is', () async {
+      // Written by the class that owns them, so a tag this list misses or
+      // misspells shows up as a lost setting.
+      final credentials = AiCredentialStorage();
+      for (final provider in AiProvider.values) {
+        if (provider == AiProvider.ownServer) continue;
+        await credentials.writeApiKey(
+          'sk-${provider.name}',
+          provider: provider,
+        );
+        await credentials.writeModel('m', provider: provider);
+      }
+      await credentials.writeEndpoint(
+        'http://192.168.1.2:8080',
+        provider: AiProvider.ownServer,
+      );
+      await credentials.writeModel('m', provider: AiProvider.ownServer);
+      await credentials.setActiveProvider(AiProvider.openai);
+      await credentials.setHidden(true);
+      final settings = {
+        ...namespacedStore(),
+        for (final provider in AiProvider.values) ...{
+          'AiEndpointTag.${provider.name}': 'e',
+          'AiProbeTag.${provider.name}': 'p',
+        },
+        'AiApiKeyTag': 'sk-old',
+        'AiTermsAcceptedTag': 'true',
+        'AiGoogleTermsAcceptedTag': 'true',
+        'VoiceInputLanguage': 'de',
+        _profileTag: 'p',
+      };
+      expect(settings.keys, contains('AiAssistHiddenTag'));
+      expect(settings.keys, contains('AiProviderTag'));
+      expect(settings.keys, contains('AiModelTag.ownServer'));
+
+      for (final lost in settings.keys) {
+        platform.stores
+          ..[_namespace] = {}
+          ..[_legacyName] = {...settings, _hiveTag: validKey};
+        platform.undecryptable
+          ..clear()
+          ..add('$_legacyName/$lost');
+
+        expect(await launch(), base64Url.decode(validKey), reason: lost);
+        final expected = {...settings, _hiveTag: validKey}..remove(lost);
+        if (lost.startsWith('Ai')) expected['AiAssistEnabledTag'] = 'false';
+        expect(namespacedStore(), expected, reason: 'without $lost');
+
+        await launch();
+        expect(legacyStore(), {_hiveTag: validKey}, reason: 'without $lost');
+      }
+    });
+
+    // Losing the pause switch would turn AI back on, and losing the provider
+    // would point it at another one. Either way the user decides again.
+    test('that is an AI setting leaves the AI features paused', () async {
+      platform.stores[_legacyName] = {
+        _hiveTag: validKey,
+        'AiAssistEnabledTag': 'false',
+        'AiApiKeyTag.anthropic': 'sk-secret',
+        'AiTermsAcceptedTag': 'true',
+      };
+      platform.undecryptable.add('$_legacyName/AiAssistEnabledTag');
+
+      await launch();
+
+      expect(await AiCredentialStorage().isEnabled(), isFalse);
+    });
+
+    test('that is the Hive key stops the start: nothing is copied and no new '
+        'key is made', () async {
+      final docs = await Directory.systemTemp.createTemp('ont-docs-');
+      addTearDown(() => docs.delete(recursive: true));
+      PathProviderPlatform.instance = _DocsPathProvider(docs.path);
+      final entries = {_profileTag: 'p', _hiveTag: validKey};
+      platform.stores[_legacyName] = Map.of(entries);
+      platform.undecryptable.add('$_legacyName/$_hiveTag');
+
+      for (var i = 0; i < 2; i++) {
+        await expectLater(
+          launch(),
+          throwsIntegrityError('secure_storage_legacy_copy_failed'),
+        );
+      }
+
+      expect(namespacedStore(), isEmpty);
+      expect(legacyStore(), entries);
+    });
+
+    test('that is the Hive key keeps the whole legacy store', () async {
+      final entries = {_profileTag: 'p', _hiveTag: validKey};
+      platform.stores[_namespace] = Map.of(entries);
+      platform.stores[_legacyName] = Map.of(entries);
+      platform.undecryptable.add('$_legacyName/$_hiveTag');
+
+      expect(await launch(), base64Url.decode(validKey));
+
+      expect(legacyStore(), entries);
+      expect(namespacedStore(), entries, reason: 'not marked as trimmed');
+    });
+  });
+
+  // App 1.1.0 kept the key in EncryptedSharedPreferences. When the plugin's
+  // own move out of there is interrupted, it falls back to that store without
+  // a cipher: the key is listed, but reading it throws on every launch
+  // (10.3.3, on a JVM). A store that does not start at all is treated alike.
+  for (final starts in [true, false]) {
+    group('a 1.1.0 store the plugin can no longer '
+        '${starts ? 'read' : 'start'}', () {
+      setUp(() {
+        platform.legacyCannotStart = !starts;
+        platform.stores[_legacyName] = {_hiveTag: 'in the other format'};
+        platform.undecryptable.add('$_legacyName/$_hiveTag');
+      });
+
+      Iterable<({String method, Map<String, String> options})> rescueCalls() =>
+          platform.calls.where(
+            (c) => c.options['encryptedSharedPreferences'] == 'true',
+          );
+
+      test('is rescued with a key that opens the database', () async {
+        await databaseWith(validKey);
+        platform.stores[_rescueName] = {_hiveTag: validKey};
+
+        expect(await launch(), base64Url.decode(validKey));
+        expect(namespacedStore(), {
+          _hiveTag: validKey,
+          'LegacyStoreTrimmed': 'true',
+        });
+
+        platform.calls.clear();
+        expect(await launch(), base64Url.decode(validKey));
+        expect(storesTouched(), [_namespace], reason: 'rescued once, for good');
+      });
+
+      test('is only ever read, with options that cannot migrate or delete, '
+          'by an instance of its own', () async {
+        await databaseWith(validKey);
+        platform.stores[_rescueName] = {_hiveTag: validKey};
+
+        await launch();
+
+        expect(rescueCalls().map((c) => c.method).toSet(), {'read'});
+        final options = rescueCalls().first.options;
+        expect(options['migrateOnAlgorithmChange'], 'false');
+        expect(options['resetOnError'], 'false');
+        expect(options['migrateWithBackup'], 'false');
+        expect(options['storageCipherAlgorithm'], 'AES_CBC_PKCS7Padding');
+        expect(
+          options['storageNamespace'],
+          _legacyName,
+          reason:
+              'by sharedPreferencesName it would share the plugin instance of '
+              'the legacy store, which then hands Retry undecrypted values',
+        );
+      });
+
+      for (final (what, rescued) in [
+        ('a key of another database', otherKey),
+        ('undecrypted bytes', base64Encode(List.filled(64, 7))),
+        ('nothing', null),
+      ]) {
+        test(
+          'stays on the recovery screen when the rescue finds $what',
+          () async {
+            await databaseWith(validKey);
+            platform.stores[_rescueName] = {_hiveTag: ?rescued};
+
+            await expectLater(
+              launch(),
+              throwsIntegrityError('secure_storage_legacy_copy_failed'),
+            );
+            expect(namespacedStore(), isEmpty);
+
+            // The failure passed: Retry must find the ordinary path as it was.
+            platform.legacyCannotStart = false;
+            platform.undecryptable.clear();
+            platform.stores[_legacyName] = {_hiveTag: validKey};
+            expect(await launch(), base64Url.decode(validKey));
+          },
+        );
+      }
+
+      test('is not touched while the legacy Hive key can be read', () async {
+        platform.legacyCannotStart = false;
+        platform.undecryptable.clear();
+        platform.stores[_rescueName] = {_hiveTag: otherKey};
+        platform.stores[_legacyName] = {_hiveTag: validKey, _profileTag: 'p'};
+        platform.undecryptable.add('$_legacyName/$_profileTag');
+
+        expect(await launch(), base64Url.decode(validKey));
+        expect(rescueCalls(), isEmpty);
+      });
+    });
+  }
+
+  group('a Hive key in the namespace that cannot be decrypted', () {
+    setUp(() {
+      platform.stores[_namespace] = {_hiveTag: 'unreadable', _profileTag: 'p'};
+      platform.undecryptable.add('$_namespace/$_hiveTag');
+    });
+
+    test('gives way to the legacy key when that opens the database, and '
+        'neither store changes', () async {
+      await databaseWith(validKey);
+      platform.stores[_legacyName] = {_hiveTag: validKey};
+
+      for (var i = 0; i < 3; i++) {
+        expect(await launch(), base64Url.decode(validKey));
+        expect(await SecureAppStorageProvider().getActiveProfileId(), 'p');
+      }
+
+      expect(namespacedStore(), {_hiveTag: 'unreadable', _profileTag: 'p'});
+      expect(legacyStore(), {_hiveTag: validKey});
+    });
+
+    test('is reported when the legacy key opens another database', () async {
+      await databaseWith(otherKey);
+      platform.stores[_legacyName] = {_hiveTag: validKey};
+
+      await expectLater(
+        launch(),
+        throwsIntegrityError('hive_encryption_key_unreadable'),
+      );
+      expect(namespacedStore(), {_hiveTag: 'unreadable', _profileTag: 'p'});
+      expect(legacyStore(), {_hiveTag: validKey});
+    });
+
+    test('is reported when there is no database to try the legacy key on, '
+        'or no legacy key', () async {
+      final docs = await Directory.systemTemp.createTemp('ont-docs-');
+      addTearDown(() => docs.delete(recursive: true));
+      PathProviderPlatform.instance = _DocsPathProvider(docs.path);
+      platform.stores[_legacyName] = {_hiveTag: validKey};
+      await expectLater(
+        launch(),
+        throwsIntegrityError('hive_encryption_key_unreadable'),
+      );
+
+      await databaseWith(validKey);
+      platform.stores[_legacyName] = {};
+      await expectLater(
+        launch(),
+        throwsIntegrityError('hive_encryption_key_unreadable'),
+      );
+      expect(namespacedStore(), {_hiveTag: 'unreadable', _profileTag: 'p'});
+    });
+  });
+
+  test('a profile pointer that cannot be decrypted is reported as a typed '
+      'error, so the recovery screen appears', () async {
+    platform.stores[_namespace] = {_hiveTag: validKey, _profileTag: 'p'};
+    platform.undecryptable.add('$_namespace/$_profileTag');
+
+    await expectLater(
+      SecureAppStorageProvider().getActiveProfileId(),
+      throwsIntegrityError('active_profile_unreadable'),
+    );
+  });
+
+  test('a failed trim is logged without key names or values', () async {
+    final records = <LogRecord>[];
+    Logger.root.level = Level.ALL;
+    final subscription = Logger.root.onRecord.listen(records.add);
+    addTearDown(subscription.cancel);
+    final entries = {_hiveTag: validKey, 'AiApiKeyTag.openai': 'sk-secret'};
+    platform.stores[_namespace] = Map.of(entries);
+    platform.stores[_legacyName] = Map.of(entries);
+    platform.undecryptable.add('$_namespace/$_hiveTag');
+
+    await SecureAppStorageProvider().trimLegacyCopyOnceVerified();
+
+    expect(records, hasLength(1));
+    expect(records.single.level, Level.WARNING);
+    final logged =
+        '${records.single.message} ${records.single.error} '
+        '${records.single.stackTrace}';
+    for (final secret in [validKey, 'sk-secret', _hiveTag, 'AiApiKeyTag']) {
+      expect(logged, isNot(contains(secret)));
+    }
   });
 }

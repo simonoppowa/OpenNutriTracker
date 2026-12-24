@@ -38,15 +38,32 @@ class HiveStorageIntegrityException implements Exception {
         cause: cause,
       );
 
+  factory HiveStorageIntegrityException.unreadableKey(Object cause) =>
+      HiveStorageIntegrityException(
+        'hive_encryption_key_unreadable',
+        'Hive encryption key is present in secure storage but cannot be '
+            'decrypted, and no earlier copy of it opens the local database. '
+            'Refusing to replace it.',
+        cause: cause,
+      );
+
+  factory HiveStorageIntegrityException.unreadableProfile(Object cause) =>
+      HiveStorageIntegrityException(
+        'active_profile_unreadable',
+        'The active profile in secure storage cannot be decrypted. Leaving it '
+            'and the local database untouched.',
+        cause: cause,
+      );
+
   factory HiveStorageIntegrityException.legacyCopyMismatch(
     List<String> keys, {
     Object? cause,
   }) =>
       HiveStorageIntegrityException(
         'secure_storage_legacy_copy_mismatch',
-        'Copying the pre-2.4 secure-storage entries into the namespaced '
-            'store did not read back identically for ${keys.join(', ')}. '
-            'The partial copy was removed and the legacy entries left in '
+        'Copying the secure-storage entries of an earlier release into the '
+            'namespaced store did not read back identically for '
+            '${keys.join(', ')}. The partial copy was removed and the legacy entries left in '
             'place; refusing to open the local database from either.',
         cause: cause,
       );
