@@ -34,8 +34,8 @@ Future<void> showQuickAddBottomSheet(
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
-  // The sheet draws its own handle: the route's closes without asking the
-  // form, see [_QuickAddBottomSheetState._onDragEnd].
+  // The sheet draws its own handle: a screen reader tap on the route's pops
+  // the route without asking the form.
   showDragHandle: false,
   builder: (_) => QuickAddBottomSheet(
     intakeType: intakeType,
@@ -96,6 +96,15 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
 
   bool _saving = false;
 
+  /// The release speed from which Material's own sheet closes, in logical
+  /// pixels per second.
+  static const _flingVelocity = 700.0;
+
+  /// How far down a slow swipe has to end to count as closing. The form does
+  /// not follow the finger, so this is well short of the half sheet Material
+  /// asks for.
+  static const _closeDistance = 100.0;
+
   /// How far the finger has moved down in the current drag.
   double _dragged = 0;
 
@@ -155,8 +164,13 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   /// route without asking [PopScope], so while there is something to lose
   /// the form takes the drag itself and closes the way Back does.
   void _onDragEnd(DragEndDetails details) {
-    final flung = (details.primaryVelocity ?? 0) > 700;
-    if (flung || _dragged > 100) Navigator.of(context).maybePop();
+    final velocity = details.primaryVelocity ?? 0;
+    final flungDown = velocity > _flingVelocity;
+    // Flicked back up, the swipe was called off, however far down it ends.
+    final flungUp = velocity < -_flingVelocity;
+    if (flungDown || (_dragged > _closeDistance && !flungUp)) {
+      Navigator.of(context).maybePop();
+    }
   }
 
   double? _parsed(TextEditingController c) {

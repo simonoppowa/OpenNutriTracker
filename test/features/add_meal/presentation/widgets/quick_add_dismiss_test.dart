@@ -90,12 +90,10 @@ void main() {
       1500,
     ),
     'the handle\'s screen reader action': (tester) async {
-      final handle = find.descendant(
-        of: find.byType(BottomSheet),
-        matching: find.bySemanticsLabel('Dismiss'),
+      final handle = tester.getSemantics(
+        find.bySemanticsIdentifier('quick-add-drag-handle'),
       );
-      tester.semantics.tap(find.semantics.byLabel('Dismiss').first);
-      expect(handle, findsOneWidget);
+      handle.owner!.performAction(handle.id, SemanticsAction.tap);
     },
   };
 
@@ -164,6 +162,50 @@ void main() {
     expect(prompt, findsNothing);
     expect(sheet, findsOneWidget);
     expect(find.text('Cake'), findsOneWidget);
+  });
+
+  testWidgets('a swipe down that turns back up does not ask', (tester) async {
+    await openSheet(tester);
+    await type(tester, 'quick-add-title', 'Cake');
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text(l10nEn.quickAddBottomSheetTitle)),
+    );
+    var time = Duration.zero;
+    Future<void> move(double dy) async {
+      time += const Duration(milliseconds: 10);
+      await gesture.moveBy(Offset(0, dy), timeStamp: time);
+    }
+
+    for (var i = 0; i < 20; i++) {
+      await move(15);
+    }
+    // Still 180 px below the start when it is let go, but on its way up.
+    for (var i = 0; i < 8; i++) {
+      await move(-15);
+    }
+    await gesture.up(timeStamp: time);
+    await tester.pumpAndSettle();
+
+    expect(prompt, findsNothing);
+    expect(sheet, findsOneWidget);
+  });
+
+  testWidgets('with the keyboard up, a swipe on the handle asks', (
+    tester,
+  ) async {
+    await openSheet(tester);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 480);
+    await type(tester, 'quick-add-title', 'Cake');
+
+    await tester.fling(
+      find.bySemanticsIdentifier('quick-add-drag-handle'),
+      const Offset(0, 300),
+      1500,
+    );
+    await tester.pumpAndSettle();
+
+    expect(prompt, findsOneWidget);
   });
 
   // A screen reader scroll reaches every vertical drag that publishes its
