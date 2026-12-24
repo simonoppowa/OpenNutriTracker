@@ -150,6 +150,46 @@ void main() {
     expect(restored.first.nutriments.energyKcal100, 90);
   });
 
+  test(
+    'a meal with the same name but its own code stays its own meal',
+    () async {
+      // The CSV and JSON meal importers save meals without a code.
+      await oldPhone.meals.addAll([
+        _meal('uuid-1', 'Apfel'),
+        _meal(null, 'Apfel', kcal: 52),
+      ]);
+      await newPhone.library.saveCustomMeal(_meal('uuid-9', 'Apfel', kcal: 9));
+      await export(ExportFormat.json);
+
+      await import();
+      await import();
+
+      expect(
+        newPhone.library.getAllCustomMeals().map(
+          (m) => (m.code, m.nutriments.energyKcal100),
+        ),
+        [('uuid-9', 9), ('uuid-1', 100), (null, 52)],
+      );
+    },
+  );
+
+  test('a meal stored with values that are no number does not break the '
+      'backup', () async {
+    // A base quantity of 0 stored these before #1259.
+    await oldPhone.meals.add(
+      _meal('uuid-1', 'Linsen', kcal: double.nan, serving: double.infinity),
+    );
+    await oldPhone.library.saveCustomMeal(_meal('uuid-2', 'Obstsalat'));
+
+    await export(ExportFormat.json);
+    await import();
+
+    final restored = newPhone.library.getAllCustomMeals();
+    expect(restored.map((m) => m.name), ['Linsen', 'Obstsalat']);
+    expect(restored.first.nutriments.energyKcal100, isNull);
+    expect(restored.first.servingQuantity, isNull);
+  });
+
   test('no saved meals export an empty list', () async {
     final archive = await export(ExportFormat.json);
 
@@ -205,29 +245,33 @@ void main() {
   });
 }
 
-MealDBO _meal(String? code, String name, {double kcal = 100}) =>
-    MealDBO.fromMealEntity(
-      MealEntity(
-        code: code,
-        name: name,
-        url: null,
-        mealQuantity: '100',
-        mealUnit: 'g',
-        servingQuantity: null,
-        servingUnit: 'g',
-        servingSize: '',
-        nutriments: MealNutrimentsEntity(
-          energyKcal100: kcal,
-          carbohydrates100: null,
-          fat100: null,
-          proteins100: null,
-          sugars100: null,
-          saturatedFat100: null,
-          fiber100: null,
-        ),
-        source: MealSourceEntity.custom,
-      ),
-    );
+MealDBO _meal(
+  String? code,
+  String name, {
+  double kcal = 100,
+  double? serving,
+}) => MealDBO.fromMealEntity(
+  MealEntity(
+    code: code,
+    name: name,
+    url: null,
+    mealQuantity: '100',
+    mealUnit: 'g',
+    servingQuantity: serving,
+    servingUnit: 'g',
+    servingSize: '',
+    nutriments: MealNutrimentsEntity(
+      energyKcal100: kcal,
+      carbohydrates100: null,
+      fat100: null,
+      proteins100: null,
+      sugars100: null,
+      saturatedFat100: null,
+      fiber100: null,
+    ),
+    source: MealSourceEntity.custom,
+  ),
+);
 
 /// One install: its boxes, and the export and import over them.
 class _Device {
@@ -237,6 +281,7 @@ class _Device {
   final FakeHiveDBProvider _db;
 
   late final library = CustomMealDataSource(_db);
+  Box<MealDBO> get meals => _db.customMealBox;
 
   static Future<_Device> open(String name) async {
     final tag = '${name}_${DateTime.now().microsecondsSinceEpoch}';

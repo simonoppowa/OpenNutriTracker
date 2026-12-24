@@ -234,8 +234,8 @@ class OffMicronutrientRepair {
 /// [MealDBO.fromMealEntity], so none of them can produce a row this pass
 /// would act on; the same goes for the saved-meals box today, which is
 /// covered for the reason given on [OffMicronutrientRepair.repairMealBox].
-/// The backup bundle carries no custom-meals file — its intakes and recipes
-/// are repaired on the way in by `ImportDataUsecase`.
+/// The intakes, recipes and saved custom meals of a backup are repaired on
+/// the way in by `ImportDataUsecase`.
 ///
 /// Called on every profile activation — startup and a profile switch —
 /// like [ensureConfigInitialized], so each profile's box is repaired before

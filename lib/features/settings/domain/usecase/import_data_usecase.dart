@@ -204,9 +204,7 @@ class ImportDataUsecase {
         await _recipeRepository.addAllRecipeDBOs(recipeDBOs);
       }
       for (final meal in customMealDBOs ?? const <MealDBO>[]) {
-        // Replaces a saved meal with the same barcode, or the same name when
-        // it has none; the others stay.
-        await _customMealDataSource?.saveCustomMeal(meal);
+        await _customMealDataSource?.restoreCustomMeal(meal);
       }
       if (weightLogDBOs != null) {
         await _weightLogRepository.addAllEntries(weightLogDBOs);
