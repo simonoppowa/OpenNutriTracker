@@ -20,6 +20,7 @@ import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/export_diary_to_health_usecase.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 
@@ -1209,13 +1210,16 @@ void main() {
       expect(healthService.heldTimes, [later, now]);
     });
 
-    test('and then writes a day that was cleared since is found and '
-        'cleared again', () async {
+    test('may still write a day that was cleared since, and the clear says '
+        'so', () async {
       await intakeRepository.addIntake(_intake(id: 'a', at: now));
       healthService.silentUntil = answer.future;
       await usecase.exportIfDue();
       healthService.silentUntil = null;
-      expect(await usecase.clearProfile('test-profile'), isTrue);
+      expect(await usecase.clearProfile('test-profile'), isFalse);
+      // Nothing is left on record, and the write is still to come.
+      expect(await usecase.clearProfile('test-profile'), isFalse);
+      expect(await usecase.clearProfile('profile-b'), isTrue);
 
       answer.complete();
       await pumpEventQueue();
@@ -1223,6 +1227,46 @@ void main() {
 
       expect(await usecase.clearProfile('test-profile'), isTrue);
       expect(healthService.held, isEmpty);
+    });
+
+    test('and then writes a day in the window it had before is cleared in '
+        'both', () async {
+      // 01:00 on 24 May: the 23rd while the day starts at 04:00.
+      final early = DateTime(2026, 5, 24, 1);
+      ExportDiaryToHealthUsecase.clock = () => DateTime(2026, 5, 24, 12);
+      await intakeRepository.addIntake(_intake(id: 'noon', at: now));
+      healthService.silentUntil = answer.future;
+      await usecase.exportIfDue();
+      healthService.silentUntil = null;
+      await configDataSource.setConfigDayStartOffset(4, 0);
+      await intakeRepository.addIntake(_intake(id: 'early', at: early));
+      await usecase.exportNow();
+      expect(healthService.heldTimes, [now, early], reason: 'setup');
+
+      answer.complete();
+      await pumpEventQueue();
+      expect(await usecase.clearProfile('test-profile'), isTrue);
+      expect(healthService.held, isEmpty);
+    });
+
+    test('has its day marked once a profile switch is over', () async {
+      await intakeRepository.addIntake(_intake(id: 'a', at: now));
+      healthService.silentUntil = answer.future;
+      await usecase.exportIfDue();
+      healthService.silentUntil = null;
+      await usecase.exportNow();
+
+      // A switch holds this lock, and has no config box to read meanwhile.
+      final switched = Completer<void>();
+      final switching = withTrackedDayLock(() => switched.future);
+      answer.complete();
+      await pumpEventQueue();
+      expect((await recorded()).values.single, isNot(contains('/pending@')));
+
+      switched.complete();
+      await switching;
+      await pumpEventQueue();
+      expect((await recorded()).values.single, contains('/pending@'));
     });
 
     test('and then clears a day written since has it written again', () async {

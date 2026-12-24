@@ -6,6 +6,7 @@ import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 
 class _FakeProfileRepository extends Fake implements ProfileRepository {
   final List<ProfileEntity> profiles;
@@ -156,6 +157,21 @@ void main() {
     whileClearing = () async => provider.activeProfileId = 'b';
 
     expect(await usecase(cleared: true).deleteProfile(profiles.last), isTrue);
+    expect(log, ['clear b', 'switch a', 'boxes _b', 'delete b']);
+  });
+
+  test('nothing is removed while a switch is under way', () async {
+    final switched = Completer<void>();
+    final switching = withTrackedDayLock(() => switched.future);
+    final deleting = usecase(cleared: true).deleteProfile(profiles.last);
+    await pumpEventQueue();
+    expect(log, ['clear b']);
+
+    // It ends on the profile being deleted.
+    provider.activeProfileId = 'b';
+    switched.complete();
+    await switching;
+    await deleting;
     expect(log, ['clear b', 'switch a', 'boxes _b', 'delete b']);
   });
 

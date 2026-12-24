@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -12,6 +13,7 @@ import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/notification_service.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 
 class _SilentNotificationService extends NotificationService {
@@ -118,5 +120,26 @@ void main() {
     expect(widgetStore.clears, 1);
     await provider.switchProfile('b', 'b');
     expect(provider.trackedDayBox.keys, ['b-day']);
+  });
+
+  test('the wipe waits for a switch that is under way', () async {
+    final started = Completer<void>();
+    final resume = Completer<void>();
+    final switching = withTrackedDayLock(() async {
+      started.complete();
+      await resume.future;
+      await provider.switchProfile('b', 'b');
+    });
+    await started.future;
+    final wiping = usecase((_) async => true).deleteAll();
+    await pumpEventQueue(times: 100);
+    expect(provider.trackedDayBox.keys, ['a-day']);
+
+    resume.complete();
+    await switching;
+    await wiping;
+    expect(provider.trackedDayBox.keys, ['b-day']);
+    await provider.switchProfile('a', '');
+    expect(provider.trackedDayBox.isEmpty, isTrue);
   });
 }

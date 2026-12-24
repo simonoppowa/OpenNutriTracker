@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 
 /// Mirrors the diary's meals and water into Health Connect / Apple Health.
@@ -68,6 +69,10 @@ class ExportDiaryToHealthUsecase {
 
   /// The profile [_running] is for.
   String? _runningFor;
+
+  /// The profile of every write that was given up on and may still take
+  /// effect, once per write.
+  final _unanswered = <String>[];
 
   final HealthExportRepository _healthExportRepository;
   final ConfigRepository _configRepository;
@@ -152,7 +157,8 @@ class ExportDiaryToHealthUsecase {
           (await _configRepository.getConfig()).healthExportEnabled) {
         await _configRepository.setConfigHealthExportEnabled(false);
       }
-      return await _clearWhenFree(profileId).timeout(clearTimeout);
+      final cleared = await _clearWhenFree(profileId).timeout(clearTimeout);
+      return cleared && !_unanswered.contains(profileId);
     } catch (error, stackTrace) {
       _log.warning('Could not clear the exported days', error, stackTrace);
       return false;
@@ -253,10 +259,12 @@ class ExportDiaryToHealthUsecase {
     try {
       await call;
     } on HealthStoreSilentException catch (silence) {
+      if (day != null) _unanswered.add(profileId);
       unawaited(
-        silence.outstanding.then(
-          (_) => _distrustWhenFree(from, to, profileId, day),
-        ),
+        silence.outstanding.then((_) async {
+          await _distrustWhenFree(from, to, profileId, day);
+          if (day != null) _unanswered.remove(profileId);
+        }),
       );
       rethrow;
     }
@@ -274,7 +282,12 @@ class ExportDiaryToHealthUsecase {
       for (var running = _running; running != null; running = _running) {
         await _settled(running);
       }
-      await _run(profileId, _distrust(from, to, profileId, day));
+      // Under the lock that a profile switch holds, during which there is no
+      // config to read.
+      await _run(
+        profileId,
+        withTrackedDayLock(() => _distrust(from, to, profileId, day)),
+      );
     } catch (error, stackTrace) {
       _log.warning('Could not mark the days to rewrite', error, stackTrace);
     }
@@ -291,11 +304,18 @@ class ExportDiaryToHealthUsecase {
     final records = config.healthExportedDays;
     final marks = _writtenIn(from, to, offset, records);
     if (written != null) {
+      var (start, end) = (from, to);
       final known = records[written];
+      if (known != null && !_isEmpty(known)) {
+        // Written again since, maybe in another window: both are to go.
+        final (since, until) = _recordedWindow(written, known, offset);
+        if (since.isBefore(start)) start = since;
+        if (until.isAfter(end)) end = until;
+      }
       marks[written] = _pendingRecord({
         if (known != null) ..._ownersOf(known),
         profileId,
-      }, _tag(from, to));
+      }, _tag(start, end));
     }
     await _configRepository.setConfigHealthExportedDays(marks);
     return true;

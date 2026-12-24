@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show sleep;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -684,6 +685,18 @@ void main() {
           HealthTargetPlatform.android,
         ).clearExported(from: from, to: to);
         expect(callsTo(#delete), hasLength(2));
+      });
+
+      test('is not taken for silent because the app was suspended', () async {
+        health.respond = (_) =>
+            Future.delayed(const Duration(milliseconds: 100), () => true);
+        final cleared = serviceOn(
+          HealthTargetPlatform.android,
+        ).clearExported(from: from, to: to);
+        // Nothing runs until both the answer and the patience are overdue.
+        sleep(const Duration(milliseconds: 200));
+        health.respond = null;
+        await cleared;
       });
 
       test('is given up on when asked for the grants', () async {
