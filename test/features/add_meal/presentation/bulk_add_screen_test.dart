@@ -1965,13 +1965,14 @@ void main() {
   });
 
   group('the name says it can be changed (#1596)', () {
-    // By its label: the unit dropdown draws the same icon.
-    Finder arrow({S? l10n}) => find.byWidgetPredicate(
-      (widget) =>
-          widget is Icon &&
+    // The unit dropdown draws the same icon.
+    final arrow = find.byElementPredicate((element) {
+      final widget = element.widget;
+      return widget is Icon &&
           widget.icon == Icons.arrow_drop_down &&
-          widget.semanticLabel == (l10n ?? l10nEn).bulkAddChooseFoodLabel,
-    );
+          element.findAncestorWidgetOfExactType<DropdownButton<String>>() ==
+              null;
+    });
 
     testWidgets('with an arrow that opens the other foods', (tester) async {
       await _register({
@@ -1980,8 +1981,8 @@ void main() {
       await tester.pumpWidget(_app());
       await _parse(tester, '200ml kaffee');
 
-      expect(arrow(), findsOneWidget);
-      await tester.tap(arrow());
+      expect(arrow, findsOneWidget);
+      await tester.tap(arrow);
       await tester.pumpAndSettle();
       expect(find.text('Kaffee, gebrüht'), findsOneWidget);
     });
@@ -1994,7 +1995,44 @@ void main() {
       await _parse(tester, '200ml kaffee, 1 xyzzy');
 
       expect(find.text(l10nEn.bulkAddNoMatchLabel), findsOneWidget);
-      expect(arrow(), findsNothing);
+      expect(arrow, findsNothing);
+    });
+
+    testWidgets('and a screen reader hears it after what the row is', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _register({
+        'käse': [
+          _meal(
+            'Käse',
+            brands: 'Hofgut',
+            servingQuantity: 100,
+            servingSize: '100 g',
+          ),
+          _meal('Käse, gerieben'),
+        ],
+        'butter': [_meal('Butter')],
+      });
+      await tester.pumpWidget(_app());
+      await _parse(tester, '2 käse, 20g butter');
+
+      final row = tester.getSemantics(find.text('Käse'));
+      expect(
+        row.label,
+        startsWith('Käse\nHofgut\n${l10nEn.bulkAddCheckAmountLabel}'),
+      );
+      expect(row.hint, l10nEn.bulkAddChooseFoodLabel);
+      expect(tester.getSemantics(find.text('Butter')).hint, isEmpty);
+
+      // A skipped row still opens the other foods, so it reads the same.
+      await tester.tap(find.text(l10nEn.bulkAddSkipLabel).first);
+      await tester.pumpAndSettle();
+      expect(find.text(l10nEn.bulkAddIncludeLabel), findsOneWidget);
+      final skipped = tester.getSemantics(find.text('Käse'));
+      expect(skipped.label, startsWith('Käse\nHofgut'));
+      expect(skipped.hint, l10nEn.bulkAddChooseFoodLabel);
+      semantics.dispose();
     });
 
     testWidgets('and a long name still fits at 2x on a narrow phone', (
@@ -2023,7 +2061,7 @@ void main() {
       await _parse(tester, '2 käse');
 
       expect(tester.takeException(), isNull);
-      expect(arrow(l10n: lookupS(const Locale('de'))), findsOneWidget);
+      expect(arrow, findsOneWidget);
     });
   });
 

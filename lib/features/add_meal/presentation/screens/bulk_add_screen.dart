@@ -1066,7 +1066,18 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                 ),
             ];
 
-            final titleBlock = InkWell(
+            // Shown in one of two places below, never in both.
+            final checkAmount = Text(
+              S.of(context).bulkAddCheckAmountLabel,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.tertiary,
+              ),
+            );
+            // The name opens the other matches, and nothing showed it
+            // (#1596). Only said when there is another food to choose.
+            final hasOtherFoods = row.resolved.candidates.length > 1;
+
+            final nameAndNotes = InkWell(
               onTap: row.isResolved
                   ? () => _showCandidatePicker(index, row)
                   : null,
@@ -1092,14 +1103,11 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                           ),
                         ),
                       ),
-                      // The name opens the other matches, and nothing showed
-                      // it (#1596). The arrow the unit dropdown has, and
-                      // only when there is another food to choose.
-                      if (row.resolved.candidates.length > 1)
+                      // The arrow the unit dropdown has.
+                      if (hasOtherFoods)
                         Icon(
                           Icons.arrow_drop_down,
                           color: theme.colorScheme.onSurfaceVariant,
-                          semanticLabel: S.of(context).bulkAddChooseFoodLabel,
                         ),
                     ],
                   ),
@@ -1137,12 +1145,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                   // below a doubtful match, because a wrong food
                   // matters more than a wrong unit on the right one.
                   else if (row.amountNeedsCheck)
-                    Text(
-                      S.of(context).bulkAddCheckAmountLabel,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.tertiary,
-                      ),
-                    )
+                    checkAmount
                   // Last, and the quietest of the four. The others say
                   // something is probably wrong; this only says the number
                   // is the app's rather than the user's, so it takes the
@@ -1157,15 +1160,14 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                   // Beside a doubtful match rather than behind it: agreeing
                   // with the food would leave its amount looking settled.
                   // Never together with the two amount lines above.
-                  if (row.servingIsAssumed)
-                    Text(
-                      S.of(context).bulkAddCheckAmountLabel,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.tertiary,
-                      ),
-                    ),
+                  if (row.servingIsAssumed) checkAmount,
                 ],
               ),
+            );
+            // A hint, so that it is read after the name, brand and notes.
+            final titleBlock = Semantics(
+              hint: hasOtherFoods ? S.of(context).bulkAddChooseFoodLabel : null,
+              child: nameAndNotes,
             );
 
             return Column(
