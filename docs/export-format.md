@@ -219,6 +219,11 @@ up to 2.7.0, in the device's time zone at the time of the import. An offset in
 the time itself (`2026-05-13T08:15:00.000-03:00`) wins over both. The CSV columns
 `date_time` and `date`, with `logged_utc_offset_minutes`, follow the same rule.
 
+A backup from a build up to 2.7.0 does not say which zone it was made in, and
+that cannot be recovered. Restored in another zone, its entries keep their date
+and time of day, but the exact moment moves by the difference between the zones.
+A workout from Health Connect or Apple Health can then be imported a second time.
+
 Builds up to 2.7.0 ignore the offset and read the clock in the device's zone, as
 they always did. Tooling that writes files for them should keep the offset out of
 the time itself: they read such a time as UTC and list the entry by UTC's date.

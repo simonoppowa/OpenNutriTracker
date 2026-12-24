@@ -359,6 +359,13 @@ int _offsetMinutesNow(ConfigDataSource configDataSource) {
 /// The boundary is recorded in the same step. Once it matches, this is
 /// one in-memory scan of the entries and no write.
 ///
+/// Known limit: builds before #1309 took the boundary off elapsed time, so
+/// an activity logged beside a moved boundary on a night the clocks changed
+/// can have raised the goal of the day next to the one it is listed on. It
+/// stays there. A row does not say which activities its goal includes, and
+/// moving the credit on a guess could change a goal that is right. Calorie
+/// and macro totals are not affected: they are summed from the entries.
+///
 /// [currentGoals] is only asked for when the profile lists entries but
 /// has no row at all, so there is no nearer goal to start one from. It is
 /// awaited before the reconciliation reads anything.

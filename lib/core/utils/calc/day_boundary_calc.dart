@@ -178,6 +178,14 @@ class DayBoundaryCalc {
   /// on the wrong side of it that night. UTC fields have no such change, and
   /// `LoggedTime.wallClock` hands in the same reading, so an entry, its row
   /// and "today" agree (#1309). The native widgets follow the same rule.
+  ///
+  /// Known limit: beside a boundary inside an hour the clocks repeat (02:30
+  /// in Berlin), "today" goes back a day when the clock does, until it reads
+  /// the boundary again. The listing, the rows and the widgets go by the
+  /// same rule, so they name the same day.
+  /// Telling the two passes apart takes the logging zone's rules, and an
+  /// entry records only its offset: Berlin's second 02:10 and an ordinary
+  /// 02:10 at UTC+1 are stored alike.
   static DateTime _shiftedClock(DateTime moment, int totalMinutes) =>
       DateTime.utc(
         moment.year,
