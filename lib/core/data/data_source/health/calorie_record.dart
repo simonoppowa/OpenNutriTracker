@@ -5,8 +5,8 @@
 /// records rather than on the session, and the writers disagree about their
 /// shape: a gym app writes one record per session, Fitbit and Google Fit
 /// write 15-minute basal+activity buckets, and some writers keep one record
-/// per day. [HealthPackageService.androidWorkoutEnergyKcal] attributes them
-/// to a session whatever their length.
+/// per day. [HealthPackageService.androidWorkoutEnergyKcal] decides which of
+/// them say something about a session.
 class CalorieRecord {
   final DateTime start;
   final DateTime end;

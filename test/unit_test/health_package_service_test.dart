@@ -158,24 +158,9 @@ void main() {
     });
 
     // #948: a record that does not START inside the session used to count
-    // for nothing. Writers that keep one calorie record per day, or a
-    // 15-minute bucket that began before a short session, left a real
-    // workout with no energy, and the import skipped it without a word.
-    test('a record spanning the whole session counts for the share that '
-        'falls inside it', () {
-      final records = [
-        _calories(
-          source: 'com.hevy.app',
-          start: DateTime(2026, 8, 13),
-          duration: const Duration(days: 1),
-          kcal: 2400,
-        ),
-      ];
-
-      // One hour of a 24-hour record: 2400 / 24.
-      expect(energy(calorieRecords: records), closeTo(100, 0.001));
-    });
-
+    // for nothing, so a 15-minute bucket that began before a short session
+    // left a real workout with no energy, and the import skipped it without
+    // a word.
     test('a record that started before the session counts for the part '
         'inside it', () {
       final records = [
@@ -268,6 +253,217 @@ void main() {
       ];
 
       expect(energy(calorieRecords: records), closeTo(245.6, 0.001));
+    });
+
+    test('overlapping records from one source count the time once', () {
+      // The writer kept a 15-minute stream next to the session's own record.
+      // Both describe the same hour, so adding them credits it twice.
+      final records = [
+        for (var i = 0; i < 4; i++)
+          _calories(
+            source: 'com.hevy.app',
+            start: start.add(Duration(minutes: 15 * i)),
+            kcal: 25,
+          ),
+        _calories(
+          source: 'com.hevy.app',
+          start: start,
+          duration: const Duration(hours: 1),
+          kcal: 400,
+        ),
+      ];
+
+      expect(energy(calorieRecords: records), closeTo(400, 0.001));
+      expect(
+        energy(calorieRecords: records.reversed.toList()),
+        closeTo(400, 0.001),
+      );
+    });
+
+    test('a record fills only the time a better record leaves open', () {
+      final records = [
+        // Covers the first 40 minutes.
+        _calories(
+          source: 'com.hevy.app',
+          start: start,
+          duration: const Duration(minutes: 40),
+          kcal: 300,
+        ),
+        // 30 to 60 minutes in: only its last 20 minutes are new.
+        _calories(
+          source: 'com.hevy.app',
+          start: start.add(const Duration(minutes: 30)),
+          duration: const Duration(minutes: 30),
+          kcal: 150,
+        ),
+      ];
+
+      expect(energy(calorieRecords: records), closeTo(400, 0.001));
+    });
+
+    test('the same record written twice counts once', () {
+      final record = _calories(
+        source: 'com.hevy.app',
+        start: start,
+        duration: const Duration(hours: 1),
+        kcal: 400,
+      );
+
+      expect(energy(calorieRecords: [record, record]), closeTo(400, 0.001));
+    });
+
+    group('a record far longer than the session', () {
+      CalorieRecord daily({
+        String source = 'com.hevy.app',
+        double kcal = 2400,
+      }) => CalorieRecord(
+        start: DateTime(2026, 8, 13),
+        end: DateTime(2026, 8, 14),
+        kcal: kcal,
+        sourceName: source,
+      );
+
+      double? over(
+        Duration session, {
+        required DateTime from,
+        required List<CalorieRecord> records,
+      }) => HealthPackageService.androidWorkoutEnergyKcal(
+        start: from,
+        end: from.add(session),
+        sourceName: 'com.hevy.app',
+        calorieRecords: records,
+      );
+
+      test('gives the workout nothing on its own', () {
+        // Its slice is mostly resting energy, which the calorie goal already
+        // counts, and it would be the same for a run and for stretching.
+        expect(energy(calorieRecords: [daily()]), isNull);
+      });
+
+      test('does not add to the writer\'s own workout record', () {
+        final records = [
+          daily(),
+          _calories(
+            source: 'com.hevy.app',
+            start: start,
+            duration: const Duration(hours: 1),
+            kcal: 400,
+          ),
+        ];
+
+        expect(energy(calorieRecords: records), closeTo(400, 0.001));
+      });
+
+      test('does not displace another app\'s workout record', () {
+        final records = [
+          daily(),
+          _calories(
+            source: 'com.strava',
+            start: start,
+            duration: const Duration(hours: 1),
+            kcal: 450,
+          ),
+        ];
+
+        expect(energy(calorieRecords: records), closeTo(450, 0.001));
+      });
+
+      test('is still ignored when the workout takes half the day', () {
+        // 13 hours: a day is less than twice that, but still 11 hours of
+        // something else.
+        const session = Duration(hours: 13);
+        final from = DateTime(2026, 8, 13, 6);
+        final own = _calories(
+          source: 'com.strava',
+          start: from,
+          duration: session,
+          kcal: 5000,
+        );
+
+        expect(over(session, from: from, records: [daily()]), isNull);
+        expect(
+          over(session, from: from, records: [daily(), own]),
+          closeTo(5000, 0.001),
+        );
+      });
+
+      test('today\'s running total is ignored like a full day', () {
+        // Written at 09:10 for the day so far, after a 04:00 to 09:00 ride.
+        final from = DateTime(2026, 8, 13, 4);
+        final soFar = CalorieRecord(
+          start: DateTime(2026, 8, 13),
+          end: DateTime(2026, 8, 13, 9, 10),
+          kcal: 2600,
+          sourceName: 'com.hevy.app',
+        );
+
+        expect(
+          over(const Duration(hours: 5), from: from, records: [soFar]),
+          isNull,
+        );
+      });
+
+      test('a long workout keeps its own record', () {
+        for (final hours in [2, 6, 13, 24]) {
+          final from = DateTime(2026, 8, 13, 5);
+          final session = Duration(hours: hours);
+          final record = _calories(
+            source: 'com.hevy.app',
+            // A few minutes of slack either side, as Zepp writes them.
+            start: from.subtract(const Duration(minutes: 1)),
+            duration: session + const Duration(minutes: 2),
+            kcal: 600.0 * hours,
+          );
+
+          expect(
+            over(session, from: from, records: [record]),
+            closeTo(
+              600.0 * hours * session.inMinutes / (session.inMinutes + 2),
+              0.001,
+            ),
+            reason: '$hours h',
+          );
+        }
+      });
+
+      test('an hourly bucket still counts for a short workout', () {
+        final from = DateTime(2026, 8, 13, 18, 20);
+        final bucket = CalorieRecord(
+          start: DateTime(2026, 8, 13, 18),
+          end: DateTime(2026, 8, 13, 19),
+          kcal: 240,
+          sourceName: 'com.hevy.app',
+        );
+
+        expect(
+          over(const Duration(minutes: 10), from: from, records: [bucket]),
+          closeTo(40, 0.001),
+        );
+      });
+
+      test('the Zepp chunks around a session still count', () {
+        // Real data from #1693: a 30-minute record around 26 minutes.
+        final from = DateTime(2026, 11, 27, 17, 3);
+        final records = [
+          CalorieRecord(
+            start: DateTime(2026, 11, 27, 16, 15),
+            end: DateTime(2026, 11, 27, 16, 20),
+            kcal: 41,
+            sourceName: 'com.hevy.app',
+          ),
+          CalorieRecord(
+            start: DateTime(2026, 11, 27, 17, 2),
+            end: DateTime(2026, 11, 27, 17, 32),
+            kcal: 107,
+            sourceName: 'com.hevy.app',
+          ),
+        ];
+
+        expect(
+          over(const Duration(minutes: 26), from: from, records: records),
+          closeTo(107 * 26 / 30, 0.001),
+        );
+      });
     });
 
     test('no calorie records in the window means no energy', () {
@@ -481,8 +677,8 @@ void main() {
     // #948, the shape the first reporter described: Health Connect holds the
     // day's total calories as one record, which starts at midnight, before
     // the session and before the import window.
-    test('a workout whose energy sits in one all-day record is imported '
-        'with its share of it', () async {
+    test('a workout whose only energy is an all-day record has none of its '
+        'own', () async {
       reader.sessions = [
         ExternalWorkout(
           id: 'session-1',
@@ -507,7 +703,7 @@ void main() {
         to: DateTime(2026, 8, 14, 4),
       );
 
-      expect(workouts.single.energyBurnedKcal, closeTo(100, 0.001));
+      expect(workouts.single.energyBurnedKcal, isNull);
     });
 
     test(

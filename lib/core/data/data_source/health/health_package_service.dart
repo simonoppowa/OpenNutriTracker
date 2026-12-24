@@ -88,15 +88,22 @@ class HealthPackageService implements HealthService {
 
   /// How far the Android calorie read reaches beyond the sessions it is for.
   ///
-  /// Some writers keep a calorie record per day, which starts at midnight —
-  /// before the session, and often before the import window too. Whether
-  /// Health Connect's time filter returns a record that only overlaps the
-  /// window is not something its documentation settles, so the read starts a
-  /// day before the earliest session and ends a day after the latest one,
-  /// which holds such a record either way. Attribution only counts the part
-  /// of a record that overlaps a session, so the wider read adds nothing to
-  /// any workout on its own.
+  /// A calorie record can begin before the session it covers, and so before
+  /// the import window too. Whether Health Connect's time filter returns a
+  /// record that only overlaps the window is not something its documentation
+  /// settles, so the read starts a day before the earliest session and ends a
+  /// day after the latest one, which holds such a record either way.
+  /// Attribution only counts the part of a record that overlaps a session, so
+  /// the wider read adds nothing to any workout on its own.
   static const _calorieReadMargin = Duration(days: 1);
+
+  /// A calorie record up to this long is attributed to any session it
+  /// overlaps: the buckets writers keep are an hour or less.
+  static const _bucketLength = Duration(hours: 1);
+
+  /// How much longer than a session a record may be and still describe it.
+  /// See [_describesSession].
+  static const _maxRecordSlack = Duration(hours: 3);
 
   static final _log = Logger('HealthPackageService');
   final Health _health;
@@ -275,13 +282,12 @@ class HealthPackageService implements HealthService {
   ///
   /// Each record counts for the share of it that overlaps `[start, end)`,
   /// spread evenly over the record's own interval: a 15-minute record that
-  /// began five minutes before the session counts two thirds, and a record
-  /// covering the whole day counts the session's slice of the day. Counting
-  /// only records that START inside the session (as this did before #948)
-  /// gave a workout nothing when its writer kept one record per day, or
-  /// when a short session began partway through a bucket — and a workout
-  /// with no energy is never imported. A zero-length record counts in full
-  /// when it lies in the session.
+  /// began five minutes before the session counts two thirds. Counting only
+  /// records that START inside the session (as this did before #948) gave a
+  /// short session that began partway through a bucket nothing, and a workout
+  /// with no energy is never imported. Records far longer than the session
+  /// are left out ([_describesSession]), and records of one source that
+  /// overlap each other count the shared time once ([_sessionKcal]).
   @visibleForTesting
   static double? androidWorkoutEnergyKcal({
     required DateTime start,
@@ -289,39 +295,109 @@ class HealthPackageService implements HealthService {
     required String sourceName,
     required List<CalorieRecord> calorieRecords,
   }) {
-    final kcalBySource = <String, double>{};
+    final recordsBySource = <String, List<CalorieRecord>>{};
     for (final record in calorieRecords) {
-      final kcal = _overlappingKcal(record, start: start, end: end);
-      if (kcal <= 0) continue;
-      kcalBySource.update(
-        record.sourceName,
-        (sum) => sum + kcal,
-        ifAbsent: () => kcal,
-      );
+      if (record.kcal <= 0) continue;
+      if (!_describesSession(record, start: start, end: end)) continue;
+      recordsBySource.putIfAbsent(record.sourceName, () => []).add(record);
     }
+    final kcalBySource = recordsBySource.map(
+      (source, records) =>
+          MapEntry(source, _sessionKcal(records, start: start, end: end)),
+    );
     final ownKcal = kcalBySource[sourceName] ?? 0;
     if (ownKcal > 0) return ownKcal;
     final largestKcal = kcalBySource.values.fold(0.0, max);
     return largestKcal > 0 ? largestKcal : null;
   }
 
-  /// The part of [record]'s energy that falls inside `[start, end)`.
-  static double _overlappingKcal(
+  /// Whether [record] touches the session `[start, end)` and is short enough
+  /// to say something about it.
+  ///
+  /// A daily total, or today's total so far, says how much the whole day
+  /// burned. The session's slice of it is mostly resting energy, which the
+  /// calorie goal already counts, and is the same for a run and for
+  /// stretching; next to a real workout record it would only distort that
+  /// one. So a record longer than [_bucketLength] is ignored when it is more
+  /// than twice as long as the session, or more than [_maxRecordSlack] longer
+  /// than it. The second limit is what keeps a day out of a 13-hour workout.
+  static bool _describesSession(
     CalorieRecord record, {
     required DateTime start,
     required DateTime end,
   }) {
-    final recordMicros = record.end.difference(record.start).inMicroseconds;
-    if (recordMicros <= 0) {
-      final inside =
-          !record.start.isBefore(start) && record.start.isBefore(end);
-      return inside ? record.kcal : 0;
+    final length = record.end.difference(record.start);
+    if (length <= Duration.zero) {
+      return !record.start.isBefore(start) && record.start.isBefore(end);
     }
-    final overlapStart = record.start.isAfter(start) ? record.start : start;
-    final overlapEnd = record.end.isBefore(end) ? record.end : end;
-    final overlapMicros = overlapEnd.difference(overlapStart).inMicroseconds;
-    if (overlapMicros <= 0) return 0;
-    return record.kcal * overlapMicros / recordMicros;
+    if (_overlap(record, start: start, end: end) <= Duration.zero) return false;
+    if (length <= _bucketLength) return true;
+    final session = end.difference(start);
+    final slack = session < _maxRecordSlack ? session : _maxRecordSlack;
+    return length <= session + slack;
+  }
+
+  /// One source's energy inside `[start, end)`.
+  ///
+  /// A person burns the energy of a given minute once, so where [records]
+  /// overlap each other only one of them counts for it: the one covering
+  /// more of the session, or the shorter one when they cover the same. That
+  /// is the workout's own record rather than the buckets kept alongside it.
+  /// A zero-length record has no interval to compare and counts in full.
+  static double _sessionKcal(
+    List<CalorieRecord> records, {
+    required DateTime start,
+    required DateTime end,
+  }) {
+    var kcal = 0.0;
+    final spans = <({DateTime from, DateTime to, CalorieRecord record})>[];
+    for (final record in records) {
+      if (!record.end.isAfter(record.start)) {
+        kcal += record.kcal;
+        continue;
+      }
+      spans.add((
+        from: record.start.isAfter(start) ? record.start : start,
+        to: record.end.isBefore(end) ? record.end : end,
+        record: record,
+      ));
+    }
+    spans.sort((a, b) {
+      final byCoverage = b.to
+          .difference(b.from)
+          .compareTo(a.to.difference(a.from));
+      if (byCoverage != 0) return byCoverage;
+      return a.record.end
+          .difference(a.record.start)
+          .compareTo(b.record.end.difference(b.record.start));
+    });
+    final cuts = {
+      for (final span in spans) ...[span.from, span.to],
+    }.toList()..sort();
+    for (var i = 0; i + 1 < cuts.length; i++) {
+      for (final span in spans) {
+        if (span.from.isAfter(cuts[i]) || !span.to.isAfter(cuts[i])) continue;
+        final record = span.record;
+        kcal +=
+            record.kcal *
+            cuts[i + 1].difference(cuts[i]).inMicroseconds /
+            record.end.difference(record.start).inMicroseconds;
+        break;
+      }
+    }
+    return kcal;
+  }
+
+  /// How much of [record] lies inside `[start, end)`; negative when they are
+  /// apart.
+  static Duration _overlap(
+    CalorieRecord record, {
+    required DateTime start,
+    required DateTime end,
+  }) {
+    final from = record.start.isAfter(start) ? record.start : start;
+    final to = record.end.isBefore(end) ? record.end : end;
+    return to.difference(from);
   }
 
   @override

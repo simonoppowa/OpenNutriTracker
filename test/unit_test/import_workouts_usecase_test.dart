@@ -953,16 +953,15 @@ void main() {
       ];
     });
 
-    // #948: Health Connect held the day's total calories as one record,
-    // starting at midnight, so no record started inside the session and the
-    // workout was dropped as having no energy.
-    test('a workout whose calories are one all-day record lands on its day, '
+    // #948: the bucket began before the session, so no record started inside
+    // it and the workout was dropped as having no energy.
+    test('a workout whose calories began before it lands on its day, '
         'once', () async {
       reader.calorieRecords = [
         CalorieRecord(
-          start: DateTime(2026, 5, 22),
-          end: DateTime(2026, 5, 23),
-          kcal: 2400,
+          start: sessionStart.subtract(const Duration(minutes: 5)),
+          end: sessionStart.add(const Duration(hours: 1, minutes: 5)),
+          kcal: 420,
           sourceName: 'com.fitbit.FitbitMobile',
         ),
       ];
@@ -972,7 +971,7 @@ void main() {
       final activities = await userActivityRepository.getAllUserActivityDBO();
       expect(activities, hasLength(1));
       expect(activities.single.externalId, equals('hc-session-1'));
-      expect(activities.single.sourceReportedKcal, closeTo(100, 0.001));
+      expect(activities.single.sourceReportedKcal, closeTo(360, 0.001));
       expect(trackedDayBox.containsKey('2026-05-22'), isTrue);
 
       // The next run re-reads the overlap and files nothing new.
@@ -983,6 +982,24 @@ void main() {
         hasLength(1),
       );
     });
+
+    test(
+      'a workout whose calories are one all-day record is not filed',
+      () async {
+        reader.calorieRecords = [
+          CalorieRecord(
+            start: DateTime(2026, 5, 22),
+            end: DateTime(2026, 5, 23),
+            kcal: 2400,
+            sourceName: 'com.fitbit.FitbitMobile',
+          ),
+        ];
+
+        expect(await androidUsecase.importNow(), equals(0));
+        expect(await userActivityRepository.getAllUserActivityDBO(), isEmpty);
+        expect(trackedDayBox.isEmpty, isTrue);
+      },
+    );
 
     // #1459: the calorie read used to answer a rate limit with an empty list.
     test('a rate-limited calorie read files nothing, leaves the watermark, '
