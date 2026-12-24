@@ -2840,6 +2840,36 @@ void main() {
         expect(stored.photo, AiCapability.unknown);
       });
 
+      testWidgets('a cut-off reply does not ask for a server that is awake '
+          '(#1723)', (tester) async {
+        await configure();
+        prober.result = const AiEndpointProbe(
+          text: AiCapability.passed,
+          photo: AiCapability.cutOff,
+          checked: true,
+        );
+
+        await tester.pumpWidget(_app(storage, probeRunner: runner));
+        await tester.pumpAndSettle();
+        await tapRetry(tester);
+
+        void saysCutOff() {
+          expect(find.text(l10nEn.aiAssistProbeCutOffLabel), findsOneWidget);
+          expect(find.text(l10nEn.aiAssistProbeNoAnswerLabel), findsNothing);
+          expect(find.text(l10nEn.aiAssistProbePhotoFailedLabel), findsNothing);
+          expect(find.byIcon(Icons.error_outline_rounded), findsNothing);
+        }
+
+        saysCutOff();
+
+        // Read back from the store, like the state above.
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(_app(storage, probeRunner: runner));
+        await tester.pumpAndSettle();
+        saysCutOff();
+      });
+
       testWidgets('the two inconclusive rows do not share an icon (#850)', (
         tester,
       ) async {

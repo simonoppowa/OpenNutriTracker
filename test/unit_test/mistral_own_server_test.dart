@@ -218,16 +218,40 @@ void main() {
       expect(mistral.bodies.map((b) => b['max_tokens']), [8192, 8192]);
     });
 
+    test('and on the regional addresses too', () async {
+      for (final typed in [
+        'https://api.eu.mistral.ai/v1/chat/completions',
+        'https://api.us.mistral.ai',
+        'https://API.EU.MISTRAL.AI./v1',
+      ]) {
+        final mistral = _FakeMistral(photoThinking: 1114);
+
+        final result = await _probe(mistral, _selection(typed: typed));
+
+        expect(mistral.bodies.map((b) => b['max_tokens']), [
+          8192,
+          8192,
+        ], reason: typed);
+        expect(result.photo, AiCapability.passed, reason: typed);
+      }
+    });
+
     test('every other server keeps the budget it had', () async {
-      // vLLM refuses a request whose prompt plus `max_tokens` is past the
-      // context it was started with, so a larger number everywhere would
-      // break servers that work today.
+      // vLLM refuses a `max_tokens` larger than the context it was started
+      // with, so a larger number everywhere would break servers that work
+      // today.
       for (final typed in [
         'http://192.168.1.5:11434',
         'https://ollama.example.org/v1',
         'https://generativelanguage.googleapis.com/v1beta/openai',
         'https://api.mistral.ai.example.org/v1',
         'https://mistral.ai.example.org/v1',
+        'https://api.eu.mistral.ai.example.org/v1',
+        'https://api.eu-mistral.ai/v1',
+        'https://api.fr.mistral.ai/v1',
+        'https://eu.api.mistral.ai/v1',
+        'https://evil-api.us.mistral.ai/v1',
+        'https://mistral.ai/v1',
       ]) {
         final client = _FakeMistral();
         await _probe(client, _selection(typed: typed));
@@ -268,10 +292,23 @@ void main() {
         final result = await _probe(_FakeMistral(photoThinking: 1 << 20));
 
         expect(result.text, AiCapability.passed);
-        expect(result.photo, AiCapability.unknown);
+        expect(result.photo, AiCapability.cutOff);
         expect(result.checked, isTrue);
       },
     );
+
+    test('nor is one still thinking about the typed meal', () async {
+      // The text leg goes first, and being cut off there must neither read as
+      // a refusal nor keep the photo from being asked about.
+      final mistral = _FakeMistral(textThinking: 1 << 20);
+
+      final result = await _probe(mistral);
+
+      expect(result.text, AiCapability.cutOff);
+      expect(result.photo, AiCapability.passed);
+      expect(mistral.bodies, hasLength(2));
+      expect(result.checked, isTrue);
+    });
 
     test('a text-only model keeps text and loses photos', () async {
       final result = await _probe(

@@ -55,11 +55,17 @@ enum MealInterpreterFailure {
   /// should be retried, so those clients keep reporting [transient]. A
   /// machine in the user's house that misses a 120s budget has told them
   /// something durable about that machine (#774).
-  ///
-  /// The budget is usually time. On the OpenAI-compatible client it is also
-  /// tokens: a reply cut off before the tool call is just as unfinished, and
-  /// says as little about what the model can do (#1723).
   timeout,
+
+  /// The model ran into the cap on the length of its reply before it called
+  /// the tool.
+  ///
+  /// Says as little about what the model can do as [timeout] — one that thinks
+  /// first can spend the whole cap thinking (#1723) — and is told apart from it
+  /// because the advice differs. The server was awake and answered in time, so
+  /// neither a retry nor a look at the network helps. What helps is a model
+  /// that needs less room before it answers.
+  cutOff,
 
   /// The request was **not sent**: it was plaintext, and the address it
   /// resolved to is not private.

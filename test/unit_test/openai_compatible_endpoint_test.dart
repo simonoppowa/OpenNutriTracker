@@ -315,17 +315,19 @@ void main() {
                 timeoutFailure: MealInterpreterFailure.timeout,
               ),
             ),
-            failsAs(MealInterpreterFailure.timeout),
+            failsAs(MealInterpreterFailure.cutOff),
             reason: '$reason, $toolCalls',
           );
         }
       }
     });
 
-    test('and is transient where running out of time is', () async {
+    test('and is said where running out of time is transient too', () async {
+      // OpenRouter. `transient` told its user to check a connection that had
+      // just delivered the reply.
       await expectLater(
         send(apiFor(FakeClient(body: cutOff('length')))),
-        failsAs(MealInterpreterFailure.transient),
+        failsAs(MealInterpreterFailure.cutOff),
       );
     });
 

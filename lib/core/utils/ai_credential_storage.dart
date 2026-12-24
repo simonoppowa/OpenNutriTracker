@@ -1,5 +1,6 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:opennutritracker/core/utils/gemini_endpoint.dart';
+import 'package:opennutritracker/core/utils/mistral_endpoint.dart';
 import 'package:opennutritracker/core/utils/secure_app_storage_provider.dart';
 import 'package:synchronized/synchronized.dart';
 
@@ -80,9 +81,9 @@ class AiSelection {
 
 /// What a probe established about one capability of one destination.
 ///
-/// Three-valued rather than a bool, because "we asked and it cannot" and "we
-/// never got an answer" call for different words in front of the user, and
-/// collapsing them would make a sleeping server read as a broken model.
+/// More than a bool, because "we asked and it cannot" and "we never got an
+/// answer" call for different words in front of the user, and collapsing them
+/// would make a sleeping server read as a broken model.
 enum AiCapability {
   /// The endpoint answered with a parseable tool call carrying at least one
   /// item. The only state that opens a capability up.
@@ -92,6 +93,14 @@ enum AiCapability {
   /// request, would not call the tool, or reported nothing at all in a
   /// picture of food. Will not change on its own.
   failed,
+
+  /// The model reached the cap on its reply before it answered (#1723).
+  ///
+  /// As inconclusive as [unknown], and opens nothing up. It is a value of its
+  /// own because the advice differs: the server is awake, so trying again does
+  /// not help and another model might. A build that does not know it reads it
+  /// as [unknown].
+  cutOff,
 
   /// Nothing conclusive. Never probed, or probed and the answer said more
   /// about the network than about the model.
@@ -149,7 +158,8 @@ class AiEndpointProbe {
     checked: true,
   );
 
-  /// `text` and `photo` as one character each — `p`, `f`, or absent as `-` —
+  /// `text` and `photo` as one character each — `p`, `f`, `l` for a reply that
+  /// hit its length limit, or absent as `-` —
   /// followed by `c` if a check has run, or `-` if none has.
   ///
   /// A fixed three-character form rather than JSON. This is a *storage format*
@@ -164,6 +174,7 @@ class AiEndpointProbe {
   static String _code(AiCapability capability) => switch (capability) {
     AiCapability.passed => 'p',
     AiCapability.failed => 'f',
+    AiCapability.cutOff => 'l',
     AiCapability.unknown => '-',
   };
 
@@ -206,6 +217,7 @@ class AiEndpointProbe {
   static AiCapability _capability(String code) => switch (code) {
     'p' => AiCapability.passed,
     'f' => AiCapability.failed,
+    'l' => AiCapability.cutOff,
     _ => AiCapability.unknown,
   };
 }
@@ -989,13 +1001,27 @@ class AiCredentialStorage {
   /// that host is from then.
   static const _geminiProbeMark = 'g';
 
-  /// The verdict stored for [target], and whether it is held against Gemini.
+  /// The same for Mistral's hosted API and #1723: before it, a reply was cut
+  /// off at 1024 tokens, thinking included, and one cut off that way was
+  /// recorded as `failed`.
+  static const _mistralProbeMark = 'm';
+
+  /// The mark a verdict against [endpoint] carries, or null for a destination
+  /// whose request never changed under its verdicts.
+  static String? _probeMarkFor(Uri endpoint) {
+    if (isGeminiEndpoint(endpoint)) return _geminiProbeMark;
+    if (isMistralEndpoint(endpoint)) return _mistralProbeMark;
+    return null;
+  }
+
+  /// The verdict stored for [target], and the mark a new one there carries.
   ///
-  /// On Gemini, an unmarked verdict keeps its passes — the new request only
-  /// insists harder on the tool call — and reads its failures as not yet
-  /// known, so the next check decides them. Every other destination is read
-  /// exactly as before: nothing here can discount a verdict they hold.
-  Future<({AiEndpointProbe probe, bool gemini})> _storedProbe(
+  /// Where there is a mark, an unmarked verdict keeps its passes — the new
+  /// request only insists harder on the tool call, or leaves more room for it —
+  /// and reads its failures as not yet known, so the next check decides them.
+  /// Every other destination is read exactly as before: nothing here can
+  /// discount a verdict they hold.
+  Future<({AiEndpointProbe probe, String? mark})> _storedProbe(
     AiProvider target,
   ) async {
     final raw = await _storage.read(key: _probeSlotTag(target));
@@ -1003,13 +1029,14 @@ class AiCredentialStorage {
         ? await readEndpoint(provider: target)
         : null;
     final uri = endpoint == null ? null : Uri.tryParse(endpoint);
-    if (uri == null || !isGeminiEndpoint(uri)) {
-      return (probe: AiEndpointProbe.decode(raw), gemini: false);
+    final mark = uri == null ? null : _probeMarkFor(uri);
+    if (mark == null) {
+      return (probe: AiEndpointProbe.decode(raw), mark: null);
     }
-    if (raw != null && raw.endsWith(_geminiProbeMark)) {
+    if (raw != null && raw.endsWith(mark)) {
       return (
         probe: AiEndpointProbe.decode(raw.substring(0, raw.length - 1)),
-        gemini: true,
+        mark: mark,
       );
     }
     final old = AiEndpointProbe.decode(raw);
@@ -1021,7 +1048,7 @@ class AiCredentialStorage {
         photo: kept(old.photo),
         checked: old.checked,
       ),
-      gemini: true,
+      mark: mark,
     );
   }
 
@@ -1034,6 +1061,14 @@ class AiCredentialStorage {
   /// was the network. The rule this store already applies to a wrong
   /// `failed` — it hides a working camera — applies just as much to an
   /// inconclusive one overwriting a good answer.
+  ///
+  /// **A reply cut off at its length limit is inconclusive too, but it does
+  /// replace a stored `failed`.** Builds before #1723 recorded that very
+  /// outcome as `failed`, so on any server the old verdict may be the same
+  /// thing under the wrong name, and keeping it would leave the dialog blaming
+  /// the model for good. Two verdicts stay: a pass, because a model that once
+  /// read the photo can, and a `failed` under [_mistralProbeMark], because
+  /// that mark says it was recorded after the fix.
   ///
   /// A conclusive verdict does overwrite, in both directions, which is what
   /// lets a use-time capability refusal retract a stale pass (#782).
@@ -1079,12 +1114,26 @@ class AiCredentialStorage {
   });
 
   Future<void> _writeProbe(AiEndpointProbe probe, AiProvider target) async {
-    // Merged against the verdict as it reads, so a pre-#1257 Gemini failure
-    // that this check left unknown is not carried forward under the mark.
-    final (probe: stored, :gemini) = await _storedProbe(target);
+    // Merged against the verdict as it reads, so an old failure that
+    // [_storedProbe] discounts and this check left unknown is not carried
+    // forward under the mark.
+    final (probe: stored, :mark) = await _storedProbe(target);
+    AiCapability merge(AiCapability was, AiCapability now) => switch (now) {
+      AiCapability.passed || AiCapability.failed => now,
+      AiCapability.cutOff => switch (was) {
+        AiCapability.passed => was,
+        AiCapability.failed when mark == _mistralProbeMark => was,
+        _ => now,
+      },
+      // A later check that got no answer replaces an earlier cut-off: neither
+      // is a verdict, and the row describes the last check. A use-time
+      // retraction is not a check, and has nothing to say about this one.
+      AiCapability.unknown =>
+        was == AiCapability.cutOff && probe.checked ? now : was,
+    };
     final merged = AiEndpointProbe(
-      text: probe.text == AiCapability.unknown ? stored.text : probe.text,
-      photo: probe.photo == AiCapability.unknown ? stored.photo : probe.photo,
+      text: merge(stored.text, probe.text),
+      photo: merge(stored.photo, probe.photo),
       // A run cannot be un-run. Merged rather than overwritten so a use-time
       // retraction — which is a fact about the model, not a setup check —
       // does not erase the record of a check that did happen.
@@ -1099,7 +1148,7 @@ class AiCredentialStorage {
     }
     await _storage.write(
       key: _probeSlotTag(target),
-      value: '${merged.encode()}${gemini ? _geminiProbeMark : ''}',
+      value: '${merged.encode()}${mark ?? ''}',
     );
   }
 

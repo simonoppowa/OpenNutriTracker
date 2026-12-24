@@ -143,16 +143,13 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
   ///
   /// Defaults to [MealInterpreterFailure.transient] so the hosted three keep
   /// the behaviour that was deliberate for them.
-  ///
-  /// Also what running out of [maxTokens] means, for a reply cut off before
-  /// the tool call — see [_noToolCall].
   final MealInterpreterFailure timeoutFailure;
 
   /// The most the model may generate, or null for the default.
   ///
   /// A parameter because no one number fits every destination: thinking counts
-  /// against it, and vLLM refuses a request whose prompt plus this is past the
-  /// context it was started with.
+  /// against it, and vLLM refuses one larger than the context it was started
+  /// with.
   final int? maxTokens;
 
   OpenAiCompatibleMealItemsApi(
@@ -466,11 +463,9 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
   ///
   /// **Cut off at the token budget, it says nothing about the model.** One
   /// that thinks first spends [maxTokens] before it answers, and reading that
-  /// as a refusal told the user of a model that takes photographs that it
-  /// takes only text (#1723). It is [timeoutFailure] rather than a kind of its
-  /// own because it is the same fact: the answer was not finished inside the
-  /// budget the app allowed. `model_length` is listed beside `length` in
-  /// Mistral's reference and reads as the same thing for the context window.
+  /// as a refusal can report a model that takes photographs as text only
+  /// (#1723). `model_length` is listed beside `length` in Mistral's reference
+  /// and reads as the same thing for the context window.
   ///
   /// **Finished, it is a refusal.** Not the default `transient`, which would
   /// send the user to check a connection that just delivered a 200. A model
@@ -481,9 +476,9 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
   /// rare one, and #779's probe has to be able to tell it from a blip.
   MealInterpreterException _noToolCall(Map<dynamic, dynamic> choice) =>
       switch (choice['finish_reason']) {
-        'length' || 'model_length' => MealInterpreterException(
+        'length' || 'model_length' => const MealInterpreterException(
           'reply cut off before the tool call',
-          failure: timeoutFailure,
+          failure: MealInterpreterFailure.cutOff,
         ),
         _ => const MealInterpreterException(
           'response has no tool call',

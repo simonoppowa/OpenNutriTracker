@@ -156,13 +156,15 @@ try again.* Right for the common cause of a transient failure, and wrong for thi
 for a short list of short strings and short enough that a runaway is stopped early. A model that
 thinks first spends the cap on thinking, so two requests get more: 4096 for an OpenRouter model
 that is not forced to call the tool, and 8192 for Mistral's hosted API reached as your own server
-(#1723). Other servers of yours keep 1024, because vLLM refuses a request whose prompt plus cap is
-past the context it was started with. When the chat-completions client gets a reply that stopped at
-the cap with no tool call in it, it reports an unfinished answer — `timeout` for your own server,
-transient for OpenRouter — and not a model that will not call the tool. Everything else about a
-truncated reply is judged only on whether what arrived still parses: losing a closing brace makes
-it malformed and lands it with everything above, while a partial list that parses is believed as
-though it were the whole answer.
+(#1723), at its global address and its two regional ones. Other servers of yours keep 1024, because
+vLLM refuses a cap larger than the context it was started with. When the chat-completions client gets
+a reply that stopped at the cap with no tool call in it, it reports `cutOff`, and not a model that
+will not call the tool. That is not transient either: the connection was fine and the cap is the same
+next time, so both paths say the reply was cut off and offer Settings, where another model can be
+picked. The direct Anthropic and OpenAI clients do not make the distinction and still report
+`unsupported`. Everything else about a truncated reply is judged only on whether what arrived still
+parses: losing a closing brace makes it malformed and lands it with everything above, while a partial
+list that parses is believed as though it were the whole answer.
 
 **None of the three clients puts what you typed, or your photograph, into a log or an error
 string.** A socket error can carry the request URL and, on some platforms, part of the payload,
@@ -431,30 +433,44 @@ through the same encoder your own photo would go through, and deleted the same w
 screen puts it in those words before you agree: a fixed example line and a sample photograph of
 ours, never anything of yours.
 
-The verdict has three states, and the third is the interesting one.
+The verdict has four states, and the two inconclusive ones are the interesting ones.
 
 ```mermaid
 stateDiagram-v2
     [*] --> unknown: never probed
     unknown --> passed: a parseable tool call with at least one item
     unknown --> failed: answered, but unusable
-    unknown --> unknown: timeout, cut off, auth, billing, transient, refused plaintext
+    unknown --> unknown: timeout, auth, billing, transient, refused plaintext
+    unknown --> cutOff: the reply hit its length limit
+    cutOff --> passed: a fresh check came back with items
+    cutOff --> failed: answered, but unusable
+    cutOff --> unknown: a fresh check got no answer, or endpoint or model changed
     passed --> failed: a photo came back unsupported
     passed --> unknown: endpoint or model changed
 
     failed --> passed: a fresh check came back with items
+    failed --> cutOff: a fresh check hit the length limit
     failed --> unknown: endpoint or model changed
 ```
 
 **A timeout does not mean the endpoint failed.** It means the app stopped waiting. Recording that
 as `failed` would hide a working camera; recording an unproven guess as `passed` would offer a
-dead end. So every ambiguous outcome lands on `unknown`, and only two failure kinds are conclusive
+dead end. So no ambiguous outcome closes a capability, and only two failure kinds are conclusive
 enough to close a capability: `unsupported` (nothing on the other end can serve this kind of
 request) and `rejected` (the provider refused the request itself — on the photo leg that means the
 picture, which will be refused again tomorrow). A refusal by the app's own plaintext guard is not
 one of these: nothing was sent, so nothing was learned, and it lands on `unknown` like a timeout.
-So does a reply that ran into the token cap before the tool call: the model was still working, and
-calling that `failed` told people whose model takes photographs that it reads only text (#1723).
+
+**A reply that ran into the token cap before the tool call is `cutOff`.** It proves as little as a
+timeout, and calling it `failed` can report a model that takes photographs as one that reads only
+text (#1723). It is stored apart from `unknown` because the advice is different: the server is awake,
+so the row suggests another model and not another try. It never replaces a stored pass. It does
+replace a stored `failed`, because builds before #1723 recorded this same outcome as `failed`.
+
+**Two hosts have old failures that no longer count.** The app used to ask Google's Gemini API
+(#1257) and Mistral's (#1723) in a way that could fail a model that works. A verdict recorded there
+since carries a mark. One without it keeps its passes, and its failures read as `unknown` until the
+next check. On Mistral a marked `failed` is known to be a real one, so a cut-off reply leaves it.
 
 `failed` does not say which of its causes it was. A model that takes no images, an image the
 provider refused and a photo answered with no items all read the same in Settings, and the wording
