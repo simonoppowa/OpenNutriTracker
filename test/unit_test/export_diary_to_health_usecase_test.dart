@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' show min;
 import 'dart:typed_data';
 
@@ -836,4 +837,146 @@ void main() {
       expect(healthService.heldTimes, [aged]);
     },
   );
+
+  group('clearing what a profile exported', () {
+    Future<Map<String, String>> recorded() async =>
+        (await configDataSource.getConfig()).healthExportedDays ?? const {};
+
+    tearDown(() {
+      ExportDiaryToHealthUsecase.clearTimeout = const Duration(seconds: 15);
+    });
+
+    test('removes its days in one call and switches the export off', () async {
+      await intakeRepository.addIntake(_intake(id: 'a', at: now));
+      await intakeRepository.addIntake(_intake(id: 'c', at: yesterdayMorning));
+      await usecase.exportNow();
+      healthService.replaced.clear();
+
+      expect(await usecase.clearProfile('test-profile'), isTrue);
+
+      expect(healthService.held, isEmpty);
+      final cleared = healthService.replaced.single;
+      expect(cleared.from, yesterday);
+      expect(cleared.to, DateTime(2026, 5, 24));
+      expect(cleared.meals, isEmpty);
+      expect((await recorded()).values, everyElement(startsWith('empty@')));
+      expect((await configDataSource.getConfig()).healthExportEnabled, isFalse);
+
+      // A resume during the wipe must not write the diary back.
+      expect(await usecase.exportNow(), 0);
+      expect(healthService.held, isEmpty);
+    });
+
+    test('days with a gap between them leave the gap alone', () async {
+      await intakeRepository.addIntake(_intake(id: 'a', at: now));
+      await intakeRepository.addIntake(
+        _intake(id: 'old', at: DateTime(2026, 5, 10, 9)),
+      );
+      await usecase.exportNow();
+      healthService.replaced.clear();
+
+      expect(await usecase.clearProfile('test-profile'), isTrue);
+      expect(healthService.replaced.map((r) => (r.from, r.to)), [
+        (DateTime(2026, 5, 10), DateTime(2026, 5, 11)),
+        (today, DateTime(2026, 5, 24)),
+      ]);
+    });
+
+    test('clears a day where it was written, not where it is now', () async {
+      await intakeRepository.addIntake(_intake(id: 'a', at: now));
+      await usecase.exportNow();
+      healthService.replaced.clear();
+      await configDataSource.setConfigDayStartOffset(4, 0);
+
+      expect(await usecase.clearProfile('test-profile'), isTrue);
+      expect(healthService.replaced.single.from, today);
+      expect(healthService.held, isEmpty);
+    });
+
+    test("leaves another profile's days and its export alone", () async {
+      await intakeRepository.addIntake(_intake(id: 'c', at: yesterdayMorning));
+      await usecase.exportNow();
+      final before = await recorded();
+      healthService.replaced.clear();
+
+      expect(await usecase.clearProfile('profile-b'), isTrue);
+
+      expect(healthService.replaced, isEmpty);
+      expect(await recorded(), before);
+      expect((await configDataSource.getConfig()).healthExportEnabled, isTrue);
+    });
+
+    test('a profile that exports too gets its own days back', () async {
+      // Past the backfill by the time profile B exports, so only the record
+      // can bring the day back.
+      await intakeRepository.addIntake(_intake(id: 'a', at: now));
+      await usecase.exportNow();
+      provider.activeProfileId = 'profile-b';
+      ExportDiaryToHealthUsecase.clock = () => DateTime(2026, 8, 1, 12);
+
+      expect(await usecase.clearProfile('test-profile'), isTrue);
+      expect(healthService.held, isEmpty);
+      expect(await usecase.exportNow(), 1);
+      expect(healthService.heldTimes, [now]);
+    });
+
+    test('a profile that never exported costs no platform call', () async {
+      expect(await usecase.clearProfile('test-profile'), isTrue);
+      expect(healthService.replaced, isEmpty);
+    });
+
+    test('a refusal is reported and the days stay on record', () async {
+      await intakeRepository.addIntake(_intake(id: 'a', at: now));
+      await intakeRepository.addIntake(
+        _intake(id: 'old', at: DateTime(2026, 5, 10, 9)),
+      );
+      await usecase.exportNow();
+      final before = await recorded();
+      healthService.refuseFrom = DateTime(2026, 5, 10);
+
+      expect(await usecase.clearProfile('test-profile'), isFalse);
+
+      // The other day still goes.
+      expect(healthService.heldTimes, [DateTime(2026, 5, 10, 9)]);
+      final after = await recorded();
+      expect(after['2026-05-10'], before['2026-05-10']);
+      expect(after['2026-05-23'], startsWith('empty@'));
+
+      healthService.refuseFrom = null;
+      expect(await usecase.clearProfile('test-profile'), isTrue);
+      expect(healthService.held, isEmpty);
+    });
+
+    test('a store that never answers does not hold the caller', () async {
+      await intakeRepository.addIntake(_intake(id: 'a', at: now));
+      await usecase.exportNow();
+      final answer = Completer<void>();
+      healthService.onReplace = () => answer.future;
+      ExportDiaryToHealthUsecase.clearTimeout = const Duration(
+        milliseconds: 20,
+      );
+
+      expect(await usecase.clearProfile('test-profile'), isFalse);
+
+      // Let the call end before the boxes close.
+      answer.complete();
+      await pumpEventQueue();
+    });
+
+    test('waits for the day a running pass has in hand', () async {
+      await intakeRepository.addIntake(_intake(id: 'a', at: now));
+      await intakeRepository.addIntake(_intake(id: 'c', at: yesterdayMorning));
+      late Future<bool> clearing;
+      healthService.onReplace = () async {
+        healthService.onReplace = null;
+        clearing = usecase.clearProfile('test-profile');
+        // Room for a clear that did not wait to run before the write.
+        await pumpEventQueue();
+      };
+
+      expect(await usecase.exportNow(), 1);
+      expect(await clearing, isTrue);
+      expect(healthService.held, isEmpty);
+    });
+  });
 }

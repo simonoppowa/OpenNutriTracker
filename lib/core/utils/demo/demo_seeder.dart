@@ -307,12 +307,13 @@ Future<void> seedDemoData(DemoSeedOptions options) async {
 /// [DeleteAllUserDataUsecase]'s per-profile clear). Shared by
 /// [seedDemoData]'s own pre-reseed wipe and [exitDemoMode] so the two
 /// can't drift apart.
-Future<void> _wipeActiveProfileAndDemoContent() async {
-  await locator<DeleteAllUserDataUsecase>().deleteAll();
+Future<bool> _wipeActiveProfileAndDemoContent() async {
+  final exportCleared = await locator<DeleteAllUserDataUsecase>().deleteAll();
   final hiveDBProvider = locator<HiveDBProvider>();
   await hiveDBProvider.customMealBox.clear();
   await hiveDBProvider.recipeBox.clear();
   await hiveDBProvider.customActivityTemplateBox.clear();
+  return exportCleared;
 }
 
 /// Called when the user taps "Set up your profile" on the demo-mode
@@ -327,12 +328,15 @@ Future<void> _wipeActiveProfileAndDemoContent() async {
 /// and photo need to fall back to the same blank slate
 /// `bootstrapActiveProfile` creates on first run, so a subsequent real
 /// onboarding starts from nothing.
-Future<void> exitDemoMode() async {
+///
+/// Returns false when sample meals exported to the health store may still be
+/// there (see [DeleteAllUserDataUsecase.deleteAll]).
+Future<bool> exitDemoMode() async {
   final active = locator<GetProfilesUsecase>().getActiveProfile();
 
-  await _wipeActiveProfileAndDemoContent();
+  final exportCleared = await _wipeActiveProfileAndDemoContent();
 
-  if (active == null) return;
+  if (active == null) return exportCleared;
   if (active.imagePath != null) {
     await UserImageStorage.delete(active.imagePath!);
   }
@@ -345,6 +349,7 @@ Future<void> exitDemoMode() async {
       imagePath: null,
     ),
   );
+  return exportCleared;
 }
 
 /// 178cm / 87kg puts BMI at ~27.5 ("overweight") — solidly outside the

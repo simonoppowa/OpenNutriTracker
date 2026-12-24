@@ -241,6 +241,12 @@ class ConfigRepository {
     await _configDataSource.setConfigHealthExportedDay(day, fingerprint);
   }
 
+  Future<void> setConfigHealthExportedDays(
+    Map<String, String> fingerprints,
+  ) async {
+    await _configDataSource.setConfigHealthExportedDays(fingerprints);
+  }
+
   Future<void> addConfigHealthDeletedWorkout(
     String externalId,
     DateTime startedAt,

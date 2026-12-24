@@ -1181,6 +1181,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _confirmDeleteAllData(BuildContext context) async {
     final l10n = S.of(context);
     final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1202,12 +1203,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (confirmed != true) return;
-    await locator<DeleteAllUserDataUsecase>().deleteAll();
+    final exportCleared = await locator<DeleteAllUserDataUsecase>().deleteAll();
     if (!mounted) return;
     navigator.pushNamedAndRemoveUntil(
       NavigationOptions.onboardingRoute,
       (_) => false,
     );
+    if (!exportCleared) showHealthEntriesRemain(messenger, l10n);
   }
 
   /// Format a byte count for display in the cache-clear tile subtitle.

@@ -8,6 +8,7 @@ import 'package:opennutritracker/features/profile/presentation/utils/profile_dis
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/profile_avatar.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/profile_switcher_sheet.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/health_sync_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class ManageProfilesScreen extends StatefulWidget {
@@ -95,6 +96,7 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
 
   Future<void> _onDelete(ProfileEntity profile) async {
     final s = S.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -117,7 +119,10 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
     // Deleting the active profile switches to another first, which routes
     // away from this screen — so let the coordinator take over and stop.
     final wasActive = profile.id == _activeId;
-    await locator<DeleteProfileUsecase>().deleteProfile(profile);
+    final exportCleared = await locator<DeleteProfileUsecase>().deleteProfile(
+      profile,
+    );
+    if (!exportCleared) showHealthEntriesRemain(messenger, s);
     if (!mounted) return;
     if (wasActive) {
       final fallback = locator<GetProfilesUsecase>().getActiveProfile();

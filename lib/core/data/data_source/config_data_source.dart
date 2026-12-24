@@ -465,6 +465,15 @@ class ConfigDataSource {
     });
   }
 
+  /// [setConfigHealthExportedDay] for several days in one write.
+  Future<void> setConfigHealthExportedDays(
+    Map<String, String> fingerprints,
+  ) async {
+    await _update(
+      (c) => c.healthExportedDays = {...?c.healthExportedDays, ...fingerprints},
+    );
+  }
+
   /// Records that the imported workout behind [externalId], which started at
   /// [startedAt], was deleted — so the importer stops re-creating it.
   ///

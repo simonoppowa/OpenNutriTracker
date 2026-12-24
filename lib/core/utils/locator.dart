@@ -209,6 +209,8 @@ Future<void> initLocator() async {
       locator<AiCredentialStorage>(),
       calorieWidgetStore: locator<CalorieWidgetStore>(),
       forgetTipRecord: () => locator<TipJarCubit>().forgetTip(),
+      clearHealthExport: (profileId) =>
+          locator<ExportDiaryToHealthUsecase>().clearProfile(profileId),
     ),
   );
 
@@ -444,7 +446,13 @@ Future<void> initLocator() async {
     () => UpdateProfileUsecase(locator()),
   );
   locator.registerLazySingleton<DeleteProfileUsecase>(
-    () => DeleteProfileUsecase(locator(), locator(), locator()),
+    () => DeleteProfileUsecase(
+      locator(),
+      locator(),
+      locator(),
+      clearHealthExport: (profileId) =>
+          locator<ExportDiaryToHealthUsecase>().clearProfile(profileId),
+    ),
   );
   locator.registerLazySingleton<SendIntakeToProfilesUsecase>(
     () => SendIntakeToProfilesUsecase(locator()),

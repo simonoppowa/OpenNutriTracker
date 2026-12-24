@@ -33,8 +33,14 @@ class ExportDiaryToHealthUsecase {
     IntakeTypeEntity.snack: Duration(hours: 16),
   };
 
+  /// How long a profile's removal waits for the health store before going
+  /// ahead without it.
+  @visibleForTesting
+  static Duration clearTimeout = const Duration(seconds: 15);
+
   /// Stored for a day while its replacement is under way; matches no
-  /// fingerprint, so the day is rewritten until one completes.
+  /// fingerprint, so the day is rewritten until one completes. Like a
+  /// fingerprint it follows the id of the profile it was written for.
   static const _pending = 'pending';
 
   /// Stored for a day this app cleared and has nothing to write for. Kept
@@ -54,7 +60,7 @@ class ExportDiaryToHealthUsecase {
   /// runs queues one follow-up, which reads the diary afresh when it starts,
   /// so an edit made meanwhile is not lost to the running pass's snapshot;
   /// every request until then shares it.
-  Future<int>? _running;
+  Future<Object>? _running;
   Future<int>? _queued;
 
   final HealthExportRepository _healthExportRepository;
@@ -92,25 +98,110 @@ class ExportDiaryToHealthUsecase {
   /// grant is missing, and otherwise what the health store throws.
   Future<int> exportNow() {
     if (_queued case final queued?) return queued;
-    final running = _running;
-    if (running == null) return _start();
-    return _queued = _startAfter(running);
+    if (_running == null) return _start();
+    return _queued = _startQueued();
   }
 
-  Future<int> _startAfter(Future<int> running) async {
-    // How the running pass went is for its own callers to hear.
-    await running.catchError((Object _) => 0);
+  Future<int> _startQueued() async {
+    while (_running != null) {
+      await _settled(_running!);
+    }
     _queued = null;
     return _start();
   }
 
   /// Starts a pass for the profile active now, not when it was requested.
-  Future<int> _start() {
-    final run = _export(_hiveDBProvider.activeProfileId);
+  Future<int> _start() => _run(_export(_hiveDBProvider.activeProfileId));
+
+  /// Holds the store for [run], started by a caller that found it free.
+  Future<T> _run<T extends Object>(Future<T> run) {
     _running = run;
     return run.whenComplete(() {
       if (identical(_running, run)) _running = null;
     });
+  }
+
+  /// How a pass went is for its own callers to hear, not for the next one.
+  static Future<void> _settled(Future<Object> run) =>
+      run.then((_) {}, onError: (_) {});
+
+  /// Removes from the health store what [profileId] exported, for a profile
+  /// about to be reset or deleted. The entries would otherwise outlive the
+  /// diary, with nothing in the app left to remove them.
+  ///
+  /// Never throws, so that a store that is gone or refuses cannot keep the
+  /// user's own data from being deleted. Returns false when entries may
+  /// still be there, for the caller to say so.
+  Future<bool> clearProfile(String profileId) async {
+    try {
+      // Off first: a pass under way stops at the day in hand, and one that a
+      // resume starts during the wipe does not write the diary back.
+      if (_hiveDBProvider.activeProfileId == profileId &&
+          (await _configRepository.getConfig()).healthExportEnabled) {
+        await _configRepository.setConfigHealthExportEnabled(false);
+      }
+      return await _clearWhenFree(profileId).timeout(clearTimeout);
+    } catch (error, stackTrace) {
+      _log.warning('Could not clear the exported days', error, stackTrace);
+      return false;
+    }
+  }
+
+  Future<bool> _clearWhenFree(String profileId) async {
+    while (_running != null) {
+      await _settled(_running!);
+    }
+    return _run(_clear(profileId));
+  }
+
+  Future<bool> _clear(String profileId) async {
+    final config = await _configRepository.getConfig();
+    final offset = config.dayStartOffsetTotalMinutes;
+    final owned = [
+      for (final MapEntry(key: day, :value)
+          in config.healthExportedDays.entries)
+        if (_ownerOf(value) == profileId)
+          (day: day, window: _recordedWindow(day, value, offset)),
+    ]..sort((a, b) => a.window.$1.compareTo(b.window.$1));
+
+    // Adjoining days go in one call: the user is waiting, and a long history
+    // day by day could use up the store's request quota.
+    final spans = <({DateTime from, DateTime to, List<String> days})>[];
+    for (final (:day, window: (from, to)) in owned) {
+      if (spans.isEmpty || from.isAfter(spans.last.to)) {
+        spans.add((from: from, to: to, days: [day]));
+        continue;
+      }
+      final last = spans.removeLast();
+      spans.add((
+        from: last.from,
+        to: to.isAfter(last.to) ? to : last.to,
+        days: [...last.days, day],
+      ));
+    }
+
+    var cleared = true;
+    for (final span in spans) {
+      try {
+        await _healthExportRepository.replaceDay(
+          from: span.from,
+          to: span.to,
+          meals: const [],
+          water: const [],
+        );
+      } catch (error, stackTrace) {
+        // The records stay, so the days are still found if this profile, or
+        // another one that exports, gets to them later.
+        _log.warning('The health store refused a clear', error, stackTrace);
+        cleared = false;
+        continue;
+      }
+      // On record as empty, not forgotten: see [_empty].
+      await _configRepository.setConfigHealthExportedDays({
+        for (final day in span.days) day: '$_empty@${_currentTag(day, offset)}',
+      });
+    }
+    return cleared;
   }
 
   Future<int> _export(String profileId) async {
@@ -234,7 +325,7 @@ class ExportDiaryToHealthUsecase {
       final empty = meals.isEmpty && water.isEmpty;
       final fingerprint = empty
           ? '$_empty@$tag'
-          : '${_fingerprint(profileId, meals, water)}@$tag';
+          : '$profileId/${_fingerprint(profileId, meals, water)}@$tag';
       final stored = records[day];
       // Up to date, or nothing to write and nothing ever written.
       if (stored == fingerprint || (empty && stored == null)) continue;
@@ -244,7 +335,7 @@ class ExportDiaryToHealthUsecase {
       // first, so one that fails or is cut short leaves the store matching
       // no fingerprint, and the day must be rewritten even if the diary
       // goes back to what was last written in full.
-      await record(day, '$_pending@$tag');
+      await record(day, '$profileId/$_pending@$tag');
       try {
         await _healthExportRepository.replaceDay(
           from: from,
@@ -300,7 +391,10 @@ class ExportDiaryToHealthUsecase {
       } else if (!_isEmpty(old) &&
           !_isEmpty(known) &&
           _namesCurrentWindow(reached, known, offset)) {
-        await record(reached, '$_pending@${_currentTag(reached, offset)}');
+        await record(
+          reached,
+          '${_ownerOf(known)}/$_pending@${_currentTag(reached, offset)}',
+        );
       }
     }
     if (_isEmpty(old)) {
@@ -308,14 +402,22 @@ class ExportDiaryToHealthUsecase {
       return;
     }
     // Before the clear, so that one cut short is done again.
-    await record(day, '$_pending@${_tag(from, to)}');
+    final pending = '${_ownerOf(old)}/$_pending';
+    await record(day, '$pending@${_tag(from, to)}');
     await _healthExportRepository.replaceDay(
       from: from,
       to: to,
       meals: const [],
       water: const [],
     );
-    await record(day, '$_pending@${_currentTag(day, offset)}');
+    await record(day, '$pending@${_currentTag(day, offset)}');
+  }
+
+  /// The id of the profile a `profile/kind@window` record was written for;
+  /// empty for one that names none.
+  static String _ownerOf(String record) {
+    final end = record.lastIndexOf('/');
+    return end < 0 ? '' : record.substring(0, end);
   }
 
   /// Whether [record] says the store holds nothing for its day.

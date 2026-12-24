@@ -36,17 +36,27 @@ class DeleteAllUserDataUsecase {
   /// depend on.
   final void Function()? _forgetTipRecord;
 
+  /// Removes what the profile of this id exported to the health store and
+  /// says whether all of it is gone. A callback for the same reason: the
+  /// export reads the diary this class wipes, and most of its tests have
+  /// neither a health store nor an export.
+  final Future<bool> Function(String profileId)? _clearHealthExport;
+
   DeleteAllUserDataUsecase(
     this._hiveDBProvider,
     this._reminders,
     this._aiCredentials, {
     CalorieWidgetStore? calorieWidgetStore,
     void Function()? forgetTipRecord,
-  }) : _calorieWidgetStore =
-           calorieWidgetStore ?? HomeWidgetCalorieStore(),
-       _forgetTipRecord = forgetTipRecord;
+    Future<bool> Function(String profileId)? clearHealthExport,
+  }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore(),
+       _forgetTipRecord = forgetTipRecord,
+       _clearHealthExport = clearHealthExport;
 
-  Future<void> deleteAll() async {
+  /// Returns false when meals and water this profile exported may still be in
+  /// the health store, which the user then has to remove there. That never
+  /// stops the wipe.
+  Future<bool> deleteAll() async {
     _log.info('Clearing the active profile\'s Hive boxes on user request');
 
     // Before the boxes, not after, and in two halves — either alone leaves
@@ -58,6 +68,11 @@ class DeleteAllUserDataUsecase {
     // referencing boxes mid-clear. The user can re-enable crash reporting later from
     // Settings; nothing here re-opens the SDK on its own.
     await Sentry.close();
+
+    // While the record of which days were exported can still be told apart
+    // by profile, and before the opt-in goes with the config box.
+    final exportCleared =
+        await _clearHealthExport?.call(_hiveDBProvider.activeProfileId) ?? true;
 
     // Only the active profile's own data is cleared. The shared content
     // libraries (custom meals, recipes, activity templates) and the shared
@@ -117,6 +132,7 @@ class DeleteAllUserDataUsecase {
     // running tip jar forgets it first, so it cannot save it back.
     _forgetTipRecord?.call();
     await ConfigDataSource(_hiveDBProvider).clearHasLeftTip();
+    return exportCleared;
   }
 
   /// Stops the reminder in both of the places that keep it alive.

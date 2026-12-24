@@ -32,6 +32,18 @@ import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 String get healthPlatformName =>
     Platform.isIOS ? 'Apple Health' : 'Health Connect';
 
+/// Says that a profile is gone but what it exported may not be. Takes the
+/// messenger rather than a context, since every caller has by then left the
+/// screen it was called from.
+void showHealthEntriesRemain(ScaffoldMessengerState messenger, S s) {
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text(s.healthSyncEntriesRemainLabel(healthPlatformName)),
+      duration: const Duration(seconds: 10),
+    ),
+  );
+}
+
 /// Whether the platform health store is asked for body fat as well as
 /// workouts, which decides whether the disclosure mentions it.
 ///

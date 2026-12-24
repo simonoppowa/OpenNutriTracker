@@ -9,22 +9,35 @@ class DeleteProfileUsecase {
   final HiveDBProvider _hiveDBProvider;
   final SwitchProfileUsecase _switchProfileUsecase;
 
+  /// Removes what the profile of this id exported to the health store and
+  /// says whether all of it is gone.
+  final Future<bool> Function(String profileId)? _clearHealthExport;
+
   DeleteProfileUsecase(
     this._profileRepository,
     this._hiveDBProvider,
-    this._switchProfileUsecase,
-  );
+    this._switchProfileUsecase, {
+    Future<bool> Function(String profileId)? clearHealthExport,
+  }) : _clearHealthExport = clearHealthExport;
 
   /// Removes [profile] and its entire box-set from disk.
   ///
   /// Refuses to delete the last remaining profile. If the profile being
   /// deleted is the active one, switches to another first so its boxes are
   /// closed before they are dropped — Hive cannot delete an open box.
-  Future<void> deleteProfile(ProfileEntity profile) async {
+  ///
+  /// Returns false when meals and water it exported may still be in the
+  /// health store, which the user then has to remove there. That never stops
+  /// the deletion.
+  Future<bool> deleteProfile(ProfileEntity profile) async {
     final all = _profileRepository.getAllProfiles();
     if (all.length <= 1) {
       throw StateError('Cannot delete the last remaining profile.');
     }
+
+    // Before the switch: the profile switched to may export its own diary,
+    // and would be writing days this is still clearing.
+    final exportCleared = await _clearHealthExport?.call(profile.id) ?? true;
 
     if (_hiveDBProvider.activeProfileId == profile.id) {
       final fallback = all.firstWhere((p) => p.id != profile.id);
@@ -37,5 +50,6 @@ class DeleteProfileUsecase {
       await UserImageStorage.delete(imagePath);
     }
     await _profileRepository.deleteProfile(profile.id);
+    return exportCleared;
   }
 }
