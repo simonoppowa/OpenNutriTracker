@@ -151,9 +151,8 @@ class _OnboardingGoalPageBodyState extends State<OnboardingGoalPageBody> {
       case GoalSuggestionBasis.bmi:
         reason = S
             .of(context)
-            .onboardingGoalSuggestionBmi(
+            .onboardingGoalSuggestionBmiRange(
               suggestion.bmi!.toStringAsFixed(1),
-              suggestion.nutritionalStatus!.getName(context),
             );
     }
 

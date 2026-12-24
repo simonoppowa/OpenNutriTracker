@@ -426,6 +426,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _settingsBloc.add(LoadSettingsEvent());
                     },
                   ),
+                  _SettingsSwitchTile(
+                    identifier: 'settings-show-bmi-card',
+                    palette: palette,
+                    icon: Icons.speed_rounded,
+                    title: S.of(context).settingsShowBmiCardLabel,
+                    subtitle: S.of(context).settingsShowBmiCardSubtitle,
+                    value: state.showBmiCard,
+                    onChanged: (bool value) async {
+                      // Both reloads read the flag back, so it must be
+                      // stored first.
+                      await _settingsBloc.setShowBmiCard(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _profileBloc.add(LoadProfileEvent());
+                    },
+                  ),
                   // #1518: one switch for every AI surface — the Snap meal tile,
                   // the AI badges, the set-up offer and the AI meal
                   // assistance row — and, while off, nothing is sent to a

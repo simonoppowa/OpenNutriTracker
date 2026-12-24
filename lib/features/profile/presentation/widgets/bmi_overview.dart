@@ -1,4 +1,3 @@
-import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/user_bmi_entity.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
@@ -8,6 +7,8 @@ import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/bmi_info_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
+/// The BMI number on the You tab. The WHO category and its risk level are one
+/// tap away, on [BmiInfoScreen], next to the note on muscle mass (#1753).
 class BMIOverview extends StatelessWidget {
   final double bmiValue;
   final UserNutritionalStatus nutritionalStatus;
@@ -56,69 +57,39 @@ class BMIOverview extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: Dimens.spacing16),
+        const SizedBox(height: Dimens.spacing8),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Flexible(
-              child: AutoSizeText(
-                nutritionalStatus.getName(context),
-                maxLines: 1,
-                minFontSize: 14,
-                overflow: TextOverflow.ellipsis,
-                style: text.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: palette.textStrong,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ),
-            const SizedBox(width: Dimens.spacing4),
-            InkWell(
-              borderRadius: Dimens.borderRadiusS,
-              // Opens the transparency screen showing the BMI formula with
-              // the user's own numbers and the full WHO classification —
-              // richer than the static dialog this icon used to show.
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const BmiInfoScreen(),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(Dimens.spacing4),
-                child: Icon(
-                  Icons.help_outline_rounded,
-                  size: 22,
-                  color: palette.textMuted,
+            // The only way to the WHO category since #1753, so it carries a
+            // label: the ring's colour says nothing to a screen reader.
+            Semantics(
+              identifier: 'profile-bmi-details',
+              child: IconButton(
+                tooltip: S.of(context).bmiDetailsLabel,
+                icon: const Icon(Icons.help_outline_rounded, size: 22),
+                color: palette.textMuted,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const BmiInfoScreen(),
+                  ),
                 ),
               ),
             ),
-            InkWell(
-              borderRadius: Dimens.borderRadiusS,
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const SourcesScreen(),
-                ),
-              ),
-              child: Tooltip(
-                message: S.of(context).sourcesIconTooltip,
-                child: Padding(
-                  padding: const EdgeInsets.all(Dimens.spacing4),
-                  child: Icon(
-                    Icons.info_outline_rounded,
-                    size: 22,
-                    color: palette.textMuted,
+            Semantics(
+              identifier: 'profile-bmi-sources',
+              child: IconButton(
+                tooltip: S.of(context).sourcesIconTooltip,
+                icon: const Icon(Icons.info_outline_rounded, size: 22),
+                color: palette.textMuted,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SourcesScreen(),
                   ),
                 ),
               ),
             ),
           ],
-        ),
-        Text(
-          S.of(context).nutritionalStatusRiskLabel(
-                nutritionalStatus.getRiskStatus(context),
-              ),
-          style: text.titleMedium?.copyWith(color: palette.textMuted),
         ),
       ],
     );

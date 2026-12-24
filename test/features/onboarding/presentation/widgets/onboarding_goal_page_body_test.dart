@@ -54,18 +54,37 @@ void main() {
     expect(lastActive, isNull, reason: 'the page must not report a choice');
   });
 
-  testWidgets('a high BMI marks lose and quotes the number and band', (
+  testWidgets('a high BMI marks lose and quotes the number and the range', (
     tester,
   ) async {
     await pumpPage(tester, heightCm: 180, weightKg: 95);
 
     expect(badgeBesideChip(l10nEn.goalLoseWeight), findsOneWidget);
-    // BMI 29.3, which WHO calls pre-obesity.
-    expect(find.textContaining('29.3'), findsOneWidget);
     expect(
-      find.textContaining(l10nEn.nutritionalStatusPreObesity),
+      find.text(l10nEn.onboardingGoalSuggestionBmiRange('29.3')),
       findsOneWidget,
     );
+    expect(find.textContaining('18.5–24.9'), findsOneWidget);
+  });
+
+  testWidgets('no category is named, whatever the BMI (#1753)', (tester) async {
+    for (final weightKg in [55.0, 70.0, 88.0, 110.0, 125.0, 140.0]) {
+      await pumpPage(tester, heightCm: 180, weightKg: weightKg);
+
+      expect(find.text(l10nEn.onboardingGoalSuggestedBadge), findsOneWidget);
+      for (final name in [
+        l10nEn.nutritionalStatusUnderweight,
+        l10nEn.nutritionalStatusNormalWeight,
+        l10nEn.nutritionalStatusPreObesity,
+        l10nEn.nutritionalStatusObeseClassI,
+      ]) {
+        expect(
+          find.textContaining(name),
+          findsNothing,
+          reason: '$name at $weightKg kg',
+        );
+      }
+    }
   });
 
   testWidgets('a normal BMI marks maintain', (tester) async {

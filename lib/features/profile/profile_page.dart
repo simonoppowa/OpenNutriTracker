@@ -77,6 +77,7 @@ class _ProfilePageState extends State<ProfilePage> {
             state.usesImperialHeightUnits,
             state.effectiveWaterGoalMl,
             state.usesImperialFoodUnits,
+            state.showBmiCard,
           );
         } else {
           return _getLoadingContent();
@@ -97,6 +98,7 @@ class _ProfilePageState extends State<ProfilePage> {
     bool usesImperialHeightUnits,
     int effectiveWaterGoalMl,
     bool usesImperialFoodUnits,
+    bool showBmiCard,
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
@@ -110,11 +112,18 @@ class _ProfilePageState extends State<ProfilePage> {
       children: [
         const ProfileSwitcherHeader(),
         const SizedBox(height: Dimens.spacing24),
-        BMIOverview(
-          bmiValue: userBMIEntity.bmiValue,
-          nutritionalStatus: userBMIEntity.nutritionalStatus,
-        ),
-        const SizedBox(height: Dimens.spacing32),
+        // One slot whether shown or not (#1753). The rows below keep their
+        // index, so the inline Settings stays open while its switch is used.
+        if (showBmiCard)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Dimens.spacing32),
+            child: BMIOverview(
+              bmiValue: userBMIEntity.bmiValue,
+              nutritionalStatus: userBMIEntity.nutritionalStatus,
+            ),
+          )
+        else
+          const SizedBox.shrink(),
         SectionHeader(label: S.of(context).goalLabel, palette: palette),
         const SizedBox(height: Dimens.spacing12),
         SectionGroup(

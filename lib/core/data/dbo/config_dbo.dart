@@ -220,6 +220,10 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // #1753: whether the You tab shows the BMI card. Device-wide like the other
+  // display switches. Null means the user never touched it, which shows it.
+  @HiveField(61)
+  bool? showBmiCard;
 
   ConfigDBO(
     this.hasAcceptedDisclaimer,
@@ -262,6 +266,7 @@ class ConfigDBO extends HiveObject {
     this.trackedDaysOffsetMinutes,
     this.localeSyncSeeded,
     this.hasLeftTip,
+    this.showBmiCard,
   });
 
   factory ConfigDBO.empty() =>
