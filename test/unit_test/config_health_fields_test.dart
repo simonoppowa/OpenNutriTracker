@@ -167,6 +167,27 @@ void main() {
       expect(config.healthExportedDays, {'2026-05-23': 'abc'});
     });
 
+    test('the export settings survive closing and reopening the box', () async {
+      final exportedAt = DateTime(2026, 5, 23, 12);
+      final source = sourceFor(profileABox);
+      await source.initializeConfig();
+      await source.setConfigHealthExportEnabled(true);
+      await source.setConfigHealthLastExportAt(exportedAt);
+      await source.setConfigHealthExportedDay('2026-05-23', 'abc');
+
+      // Read back from disk, so it is the adapter's field numbers that are
+      // exercised and not the instance the box still holds in memory.
+      await profileABox.close();
+      profileABox = await Hive.openBox<ConfigDBO>('health_owner_a_test');
+      final stored = profileABox.values.single;
+
+      expect(stored.healthExportEnabled, isTrue);
+      expect(stored.healthLastExportAt, exportedAt);
+      expect(stored.healthExportedDays, {'2026-05-23': 'abc'});
+      // The last field before the export's, which must not be displaced.
+      expect(stored.hasLeftTip, isNull);
+    });
+
     test('each profile keeps its own settings and watermark', () async {
       final profileA = sourceFor(profileABox);
       await profileA.initializeConfig();
