@@ -108,6 +108,27 @@ class GetIntakeUsecase {
           dayStartOffsetHours: dayStartOffsetHours,
           dayStartOffsetMinutes: dayStartOffsetMinutes);
 
+  /// The entries of every extra meal (#1562) on [day], in one list. The four
+  /// reads above leave them out, so a caller that sums a day needs both.
+  Future<List<IntakeEntity>> getExtraMealIntakesByDay(
+    DateTime day, {
+    int dayStartOffsetHours = 0,
+    int dayStartOffsetMinutes = 0,
+  }) => _intakeRepository.getExtraMealIntakesByDate(
+    day,
+    dayStartOffsetHours: dayStartOffsetHours,
+    dayStartOffsetMinutes: dayStartOffsetMinutes,
+  );
+
+  Future<List<IntakeEntity>> getTodayExtraMealIntakes({
+    int dayStartOffsetHours = 0,
+    int dayStartOffsetMinutes = 0,
+  }) => getExtraMealIntakesByDay(
+    _logicalToday(dayStartOffsetHours, dayStartOffsetMinutes),
+    dayStartOffsetHours: dayStartOffsetHours,
+    dayStartOffsetMinutes: dayStartOffsetMinutes,
+  );
+
   /// Recents are built from the meal snapshot each intake stored, which is
   /// right for the diary and wrong for re-logging: after a recipe is edited,
   /// its old name, nutrition and servings kept being offered (#1276). A

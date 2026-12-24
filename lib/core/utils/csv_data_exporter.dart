@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/data/dbo/physical_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/utils/csv_row_parser.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
+import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 import 'package:opennutritracker/core/utils/web_url.dart';
 
 /// Serializes the three exportable Hive datasets (intakes, user activities,
@@ -73,6 +74,10 @@ class CsvDataExporter {
     // here was written before #775 and holds its micronutrients in raw
     // grams, which the importer scales into app units (#1152).
     'meal_data_version',
+    // Appended last for the same reason. The name of the extra meal the
+    // entry is in (#1562); `type` is then `snack`, which is where a build
+    // without this column lists it.
+    'extra_meal',
   ];
 
   static const userActivityColumns = <String>[
@@ -161,6 +166,7 @@ class CsvDataExporter {
         _num(n.vitaminB12100),
         _num(n.niacin100),
         _num(meal.dataVersion?.toDouble()),
+        _cell(ExtraMealName.clean(intake.extraMeal)),
       ];
       buf.writeln(cells.join(','));
     }
@@ -277,6 +283,7 @@ class CsvDataExporter {
           type: _parseIntakeType(row['type']),
           meal: meal,
           dateTime: DateTime.parse(row['date_time'] ?? ''),
+          extraMeal: ExtraMealName.clean(row['extra_meal']),
         ),
       );
     }

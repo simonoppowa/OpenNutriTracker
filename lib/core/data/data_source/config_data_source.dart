@@ -2,6 +2,7 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/dbo/app_theme_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 
 /// Reads and writes the app config, which is split across two boxes:
@@ -13,8 +14,8 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   active;
 /// - the **per-profile** [HiveDBProvider.configBox] holds the personal
 ///   nutrition goals (kcal adjustment, macro split, per-meal kcal shares and
-///   the daily water goal) plus the health-import settings (opt-in flag,
-///   calorie-credit multiplier, import watermark), which differ from one
+///   the daily water goal), the extra meals (#1562), plus the health-import
+///   settings (opt-in flag, calorie-credit multiplier, import watermark), which differ from one
 ///   profile to the next. The health settings belong here because the
 ///   activity box they write into is itself per-profile
 ///   ([HiveDBProvider.perProfileBoxNames]): each profile opts in for itself,
@@ -57,6 +58,7 @@ class ConfigDataSource {
       merged.userProteinGoalPct = profile.userProteinGoalPct;
       merged.userFatGoalPct = profile.userFatGoalPct;
       merged.mealKcalSharesPct = profile.mealKcalSharesPct;
+      merged.extraMeals = profile.extraMeals;
       merged.dailyWaterGoalMl = profile.dailyWaterGoalMl;
       merged.healthImportEnabled = profile.healthImportEnabled;
       merged.healthWorkoutKcalMultiplier = profile.healthWorkoutKcalMultiplier;
@@ -74,6 +76,7 @@ class ConfigDataSource {
       merged.userProteinGoalPct = null;
       merged.userFatGoalPct = null;
       merged.mealKcalSharesPct = null;
+      merged.extraMeals = null;
       merged.dailyWaterGoalMl = null;
       merged.healthImportEnabled = null;
       merged.healthWorkoutKcalMultiplier = null;
@@ -296,6 +299,21 @@ class ConfigDataSource {
   Future<void> setConfigMealKcalSharesPct(Map<String, int> shares) async {
     // Copy into a fresh map so Hive sees a distinct object reference on save.
     await _update((c) => c.mealKcalSharesPct = Map<String, int>.from(shares));
+  }
+
+  /// Replaces the extra meals (#1562) with [names], cleaned. Touches no
+  /// entry: one in a meal that is no longer listed keeps that meal's name.
+  Future<void> setConfigExtraMeals(List<String> names) async {
+    await _update((c) => c.extraMeals = ExtraMealName.cleanAll(names));
+  }
+
+  /// Adds the [names] that are not extra meals yet, as a restore from a
+  /// backup does. In one write, so it cannot drop one added in between.
+  Future<void> addConfigExtraMeals(List<String> names) async {
+    await _update(
+      (c) =>
+          c.extraMeals = ExtraMealName.cleanAll([...?c.extraMeals, ...names]),
+    );
   }
 
   Future<String?> getCustomMealFormMode() async =>

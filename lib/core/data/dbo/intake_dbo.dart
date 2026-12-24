@@ -24,6 +24,15 @@ class IntakeDBO extends HiveObject {
   @HiveField(5)
   DateTime dateTime;
 
+  // #1562: the name of the extra meal the entry is in, or null for one of the
+  // four meals in [type]. An entry in an extra meal is stored with the type
+  // snack, so a build without this field, which skips it, lists the entry
+  // under Snack. Left out of the JSON when null, so a backup without extra
+  // meals is the same as before. Field 6 is in use by open PR #1625.
+  @HiveField(7)
+  @JsonKey(includeIfNull: false)
+  String? extraMeal;
+
   IntakeDBO({
     required this.id,
     required this.unit,
@@ -31,6 +40,7 @@ class IntakeDBO extends HiveObject {
     required this.type,
     required this.meal,
     required this.dateTime,
+    this.extraMeal,
   });
 
   factory IntakeDBO.fromIntakeEntity(IntakeEntity entity) {
@@ -38,9 +48,10 @@ class IntakeDBO extends HiveObject {
       id: entity.id,
       unit: entity.unit,
       amount: entity.amount,
-      type: IntakeTypeDBO.fromIntakeTypeEntity(entity.type),
+      type: entity.type.storedType,
       meal: MealDBO.fromMealEntity(entity.meal),
       dateTime: entity.dateTime,
+      extraMeal: entity.type.extraMeal,
     );
   }
 

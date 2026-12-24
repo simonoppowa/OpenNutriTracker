@@ -114,7 +114,8 @@ class OffMicronutrientRepair {
       value == null ? null : value * factor;
 
   /// The same [intake] when its meal needs nothing, otherwise a copy
-  /// carrying the repaired meal. Amount, unit, type and date are kept.
+  /// carrying the repaired food. Amount, unit, meal of the day and date are
+  /// kept.
   static IntakeDBO repairIntake(IntakeDBO intake) {
     final meal = repairMeal(intake.meal);
     if (identical(meal, intake.meal)) return intake;
@@ -125,6 +126,7 @@ class OffMicronutrientRepair {
       type: intake.type,
       meal: meal,
       dateTime: intake.dateTime,
+      extraMeal: intake.extraMeal,
     );
   }
 

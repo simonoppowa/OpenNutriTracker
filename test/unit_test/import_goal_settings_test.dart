@@ -23,6 +23,7 @@ import 'package:opennutritracker/core/data/dbo/app_theme_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
@@ -48,6 +49,7 @@ import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/export_data_usecase.dart';
@@ -405,6 +407,140 @@ void main() {
     );
 
     expect(archive.findFile(ExportImportBloc.goalSettingsJsonFileName), isNull);
+  });
+
+  group('extra meals (#1562)', () {
+    IntakeDBO logged(String id, {String? extraMeal}) => IntakeDBO(
+      id: id,
+      unit: 'g',
+      amount: 100,
+      type: IntakeTypeDBO.snack,
+      meal: MealDBO.fromMealEntity(MealEntity.empty()),
+      dateTime: DateTime(2026, 12, 24, 10),
+      extraMeal: extraMeal,
+    );
+
+    Future<Archive> export(ExportFormat format) => exporter.assembleArchive(
+      format: format,
+      userActivityJsonFileName: ExportImportBloc.userActivityJsonFileName,
+      userIntakeJsonFileName: ExportImportBloc.userIntakeJsonFileName,
+      trackedDayJsonFileName: ExportImportBloc.trackedDayJsonFileName,
+      recipeJsonFileName: ExportImportBloc.recipeJsonFileName,
+      weightLogJsonFileName: ExportImportBloc.weightLogJsonFileName,
+      customActivityTemplateJsonFileName:
+          ExportImportBloc.customActivityTemplateJsonFileName,
+      goalSettingsJsonFileName: ExportImportBloc.goalSettingsJsonFileName,
+    );
+
+    Map<String, String?> mealById() => {
+      for (final intake in intakeBox.values) intake.id: intake.extraMeal,
+    };
+
+    test('a JSON backup restores the list and the entries, also those of a '
+        'meal that is off the list', () async {
+      await config.setConfigExtraMeals(['Second breakfast', 'Supper']);
+      await intakeBox.addAll([
+        logged('listed', extraMeal: 'Supper'),
+        logged('removed', extraMeal: 'Brunch'),
+        logged('snack'),
+      ]);
+      writeArchive(await export(ExportFormat.json));
+      await intakeBox.clear();
+      await profileConfigBox.clear();
+      await config.initializeConfig();
+
+      expect(await importJson(), isTrue);
+      expect(await importJson(), isTrue);
+
+      expect(mealById(), {
+        'listed': 'Supper',
+        'removed': 'Brunch',
+        'snack': null,
+      });
+      expect((await config.getConfig()).extraMeals, [
+        'Second breakfast',
+        'Supper',
+      ]);
+    });
+
+    test('a CSV backup restores the entries in their meals', () async {
+      await config.setConfigExtraMeals(['Supper']);
+      await intakeBox.addAll([
+        logged('listed', extraMeal: 'Supper'),
+        logged('snack'),
+      ]);
+      writeArchive(await export(ExportFormat.csv));
+      await intakeBox.clear();
+
+      expect(await importer.importDataCsv(), isTrue);
+
+      expect(mealById(), {'listed': 'Supper', 'snack': null});
+    });
+
+    test('without extra meals the backup does not mention them', () async {
+      await intakeBox.add(logged('snack'));
+      final archive = await export(ExportFormat.json);
+
+      for (final name in [
+        ExportImportBloc.userIntakeJsonFileName,
+        ExportImportBloc.goalSettingsJsonFileName,
+      ]) {
+        final content = archive.findFile(name)!.content as List<int>;
+        expect(utf8.decode(content), isNot(contains('extraMeal')));
+      }
+    });
+
+    test(
+      'a restore adds to the list on the device and removes nothing',
+      () async {
+        await config.setConfigExtraMeals(['Brunch', 'Supper']);
+        writeZip({
+          ExportImportBloc.goalSettingsJsonFileName: jsonEncode(_goalsJson()),
+        });
+        expect(await importJson(), isTrue);
+        expect((await config.getConfig()).extraMeals, ['Brunch', 'Supper']);
+
+        writeZip({
+          ExportImportBloc.goalSettingsJsonFileName: jsonEncode({
+            ..._goalsJson(),
+            'extraMeals': ['supper', ' ', 'Pre-workout'],
+          }),
+        });
+        expect(await importJson(), isTrue);
+        expect((await config.getConfig()).extraMeals, [
+          'Brunch',
+          'Supper',
+          'Pre-workout',
+        ]);
+      },
+    );
+
+    for (final bad in <Object>[
+      'Supper',
+      [1, 2],
+      {'name': 'Supper'},
+    ]) {
+      test('a list that is not one of names ($bad) rejects the zip before '
+          'anything changes', () async {
+        await config.setConfigExtraMeals(['Brunch']);
+        final before = await goals();
+        writeZip({
+          ExportImportBloc.userIntakeJsonFileName: jsonEncode([
+            logged('new').toJson(),
+          ]),
+          ExportImportBloc.goalSettingsJsonFileName: jsonEncode({
+            ..._goalsJson(),
+            'extraMeals': bad,
+          }),
+        });
+
+        await expectLater(importJson(), throwsA(isA<ExportImportFailure>()));
+
+        expect(intakeBox.isEmpty, isTrue);
+        expect(await goals(), before);
+        expect((await config.getConfig()).extraMeals, ['Brunch']);
+      });
+    }
   });
 
   test('an archive from before #1363, without goal settings, imports as '

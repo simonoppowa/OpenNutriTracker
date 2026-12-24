@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/extra_meal_section.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
@@ -94,6 +95,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             state.lunchIntakeList,
             state.dinnerIntakeList,
             state.snackIntakeList,
+            state.extraMeals,
             state.userActivityList,
             state.usesImperialUnits,
             state.bodyWeightUnit,
@@ -151,6 +153,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     List<IntakeEntity> lunchIntakeList,
     List<IntakeEntity> dinnerIntakeList,
     List<IntakeEntity> snackIntakeList,
+    List<ExtraMealSection> extraMeals,
     List<UserActivityEntity> userActivities,
     bool usesImperialUnits,
     BodyWeightUnit bodyWeightUnit,
@@ -220,6 +223,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 lunchIntakeList.isEmpty &&
                 dinnerIntakeList.isEmpty &&
                 snackIntakeList.isEmpty &&
+                extraMeals.every((meal) => meal.intakes.isEmpty) &&
                 userActivities.isEmpty)
               EmptyHint(
                 icon: Icons.add_circle_outline_rounded,
@@ -316,6 +320,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 usesImperialUnits: usesImperialUnits,
                 showMealMacros: showMealMacros,
                 mealKcalTarget: snackKcalTarget,
+              ),
+            for (final meal in extraMeals)
+              IntakeVerticalList(
+                key: ValueKey(meal.type),
+                day: DateTime.now(),
+                title: meal.name,
+                listIcon: meal.type.getIconData(),
+                addMealType: AddMealType(meal.type),
+                intakeList: meal.intakes,
+                onDeleteIntakeCallback: onDeleteIntake,
+                onItemDragCallback: onIntakeItemDrag,
+                onItemTappedCallback: onIntakeItemTapped,
+                usesImperialUnits: usesImperialUnits,
+                showMealMacros: showMealMacros,
               ),
             const SizedBox(height: 48.0),
           ],

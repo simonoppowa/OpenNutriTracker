@@ -1,6 +1,5 @@
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
-import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
@@ -43,7 +42,7 @@ class IntakeRepository {
     int dayStartOffsetMinutes = 0,
   }) async {
     final intakeDBOList = await _intakeDataSource.getAllIntakesByDate(
-      IntakeTypeDBO.fromIntakeTypeEntity(intakeType),
+      intakeType.storedType,
       date,
       dayStartOffsetHours: dayStartOffsetHours,
       dayStartOffsetMinutes: dayStartOffsetMinutes,
@@ -52,6 +51,19 @@ class IntakeRepository {
     return intakeDBOList
         .map((intakeDBO) => IntakeEntity.fromIntakeDBO(intakeDBO))
         .toList();
+  }
+
+  Future<List<IntakeEntity>> getExtraMealIntakesByDate(
+    DateTime date, {
+    int dayStartOffsetHours = 0,
+    int dayStartOffsetMinutes = 0,
+  }) async {
+    final intakeDBOList = await _intakeDataSource.getExtraMealIntakesByDate(
+      date,
+      dayStartOffsetHours: dayStartOffsetHours,
+      dayStartOffsetMinutes: dayStartOffsetMinutes,
+    );
+    return intakeDBOList.map(IntakeEntity.fromIntakeDBO).toList();
   }
 
   Future<List<IntakeEntity>> getRecentIntake() async {

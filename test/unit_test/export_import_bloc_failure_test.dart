@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
@@ -189,6 +190,7 @@ ExportImportBloc _bloc({
       ),
       GetMacroGoalUsecase(configRepository),
       customMealDataSource,
+      GetConfigUsecase(configRepository),
     ),
     ImportRecipesJsonUsecase(saveRecipeUseCase),
     _UnusedSettingsBloc(),

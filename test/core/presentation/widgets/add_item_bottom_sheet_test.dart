@@ -8,6 +8,8 @@ import 'package:opennutritracker/core/presentation/widgets/add_item_bottom_sheet
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_toggle_bloc.dart';
+import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/meal_item_card.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import '../../../helpers/fake_favourites.dart';
 import '../../../helpers/test_l10n.dart';
@@ -29,6 +31,10 @@ Widget _wrapWithMaterial(Widget child) {
 }
 
 class _FakeGetIntakeUsecase implements GetIntakeUsecase {
+  _FakeGetIntakeUsecase([this.type = IntakeTypeEntity.lunch]);
+
+  final IntakeTypeEntity type;
+
   @override
   Future<List<IntakeEntity>> getRecentIntake() async => [
     for (var i = 0; i < 2; i++)
@@ -36,7 +42,7 @@ class _FakeGetIntakeUsecase implements GetIntakeUsecase {
         id: 'recent-$i',
         unit: 'g',
         amount: 100,
-        type: IntakeTypeEntity.lunch,
+        type: type,
         meal: MealEntity(
           code: 'recent-$i',
           name: 'Recent $i',
@@ -212,4 +218,70 @@ void main() {
       expect(find.text(l10nEn.snackLabel), findsOneWidget);
     },
   );
+
+  group('extra meals (#1562)', () {
+    tearDown(() => GetIt.instance.reset());
+
+    testWidgets('are absent unless there are any', (tester) async {
+      await tester.pumpWidget(
+        _wrapWithMaterial(AddItemBottomSheet(day: DateTime(2026, 1, 1))),
+      );
+      await tester.pumpAndSettle();
+      expect(_withIdentifier('add-item-extra-meal-1'), findsNothing);
+    });
+
+    testWidgets('are listed below snack, and a long name fits', (tester) async {
+      tester.view.physicalSize = const Size(320, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final long = 'W' * 80;
+      await tester.pumpWidget(
+        _wrapWithMaterial(
+          AddItemBottomSheet(
+            day: DateTime(2026, 1, 1),
+            extraMeals: ['Supper', long],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      expect(top('Supper'), greaterThan(top(l10nEn.snackLabel)));
+      expect(top(long), greaterThan(top('Supper')));
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final (listed, expected) in [
+      (['supper'], IntakeTypeEntity.extra('Supper')),
+      (<String>[], IntakeTypeEntity.dinner),
+    ]) {
+      testWidgets('a recent food last logged in Supper goes to '
+          '${expected.name} with $listed in Settings', (tester) async {
+        final favourites = FakeFavourites();
+        GetIt.instance
+          ..registerSingleton<GetIntakeUsecase>(
+            _FakeGetIntakeUsecase(IntakeTypeEntity.extra('Supper')),
+          )
+          ..registerFactory<FavouriteToggleBloc>(
+            () => FavouriteToggleBloc(favourites.get, favourites.toggle),
+          );
+        addTearDown(favourites.dispose);
+        await tester.pumpWidget(
+          _wrapWithMaterial(
+            AddItemBottomSheet(
+              day: DateTime(2026, 1, 1),
+              suggestedType: IntakeTypeEntity.dinner,
+              extraMeals: listed,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final card = tester.widget<MealItemCard>(
+          find.byType(MealItemCard, skipOffstage: false).first,
+        );
+        expect(card.addMealType.getIntakeType(), expected);
+      });
+    }
+  });
 }

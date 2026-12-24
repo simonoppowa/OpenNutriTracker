@@ -70,15 +70,15 @@ the fix wins: the first row for intakes, the last row for activities and
 templates, matching where those older builds wrote an edit. An edit on a
 current build rewrites every copy, so the copies agree. A row with a blank
 (empty or whitespace-only) `id` is given one derived from a fixed set of its
-fields — for an intake its time, meal slot, amount, unit and the food's
-source, code, name and brands; for an activity its date, activity code and
+fields — for an intake its time, meal slot (with the extra meal's name, when it
+has one), amount, unit and the food's source, code, name and brands; for an activity its date, activity code and
 name, duration and kcal — so importing the same zip twice still changes
 nothing, on this build or a later one, and two identical rows both stay. Those
 fields are compared trimmed, with an empty one the same as a missing one, so a
 row's JSON and CSV copies get the same id; and a derived id never repeats an
 `id` another row in the same file already has. The
 goal settings in `goal_settings.json`, when the zip has one, replace the active
-profile's. After
+profile's; only its `extraMeals` are added to the list on the device. After
 any import, today's kcal and macro goals are worked out again from the
 profile and goal settings now on the device, as Home shows them. This applies
 to today's row whether it was already on the device or came in the zip. Past
@@ -107,6 +107,7 @@ Array of intake records:
     "unit": "g",                     // or "ml", "serving", ...
     "amount": 120.0,                 // numeric amount in `unit`
     "type": "breakfast",             // breakfast | lunch | dinner | snack
+    "extraMeal": "Supper",           // only in an extra meal, see below
     "dateTime": "2026-05-13T08:15:00.000",
     "meal": {
       "code": "1234567890123",       // barcode or null
@@ -153,6 +154,20 @@ Array of intake records:
   }
 ]
 ```
+
+#### Extra meals
+
+`extraMeal` (and the `extra_meal` column in the CSV) is the name of the meal
+the user added under Settings → Extra meals
+([#1562](https://github.com/simonoppowa/OpenNutriTracker/issues/1562)). The key
+is left out for an entry in one of the four usual meals. `type` is `snack` on
+every such entry the app writes, so a build that predates extra meals ignores
+the name and lists the entry under Snack. Exporting from that older build loses
+the name; the entry stays.
+
+The name is the meal's identity: it is compared without regard to case and
+repeated spaces, and a blank one is the same as none. An entry whose meal is not
+in the list on the device is still shown, in a section of that name.
 
 #### Micronutrient units on Open Food Facts rows
 
@@ -246,7 +261,8 @@ keeps its own goals. Those older builds ignore the file when they meet it.
     "dinner": 30,
     "snack": 10
   },
-  "dailyWaterGoalMl": 2600          // 100..10000
+  "dailyWaterGoalMl": 2600,         // 100..10000
+  "extraMeals": ["Supper"]          // names of the extra meals, only when there are any
 }
 ```
 
@@ -256,7 +272,10 @@ the water goal seeded from the profile — and importing it puts that goal back
 to the default. A file with a value outside the ranges above, or a number
 that is not finite, is rejected, and
 the whole zip with it, before anything on the device changes. The tolerances
-allow for rounding in older builds. `version` goes up only for a change an
+allow for rounding in older builds. `extraMeals` is the exception: its names are
+added to the ones on the device, and a missing key changes nothing, so a restore
+never takes a meal off the list. Extra meals have no share of the kcal goal; the
+four shares above still add up to 100 without them. `version` goes up only for a change an
 older build would misread; a build that meets a newer version skips this file
 and imports the rest. Unknown keys are ignored.
 
@@ -412,6 +431,7 @@ Header lookup is case-insensitive.
 | `vitamin_b12_per_100g`          | number | no       | µg.                                            |
 | `niacin_per_100g`               | number | no       | mg (B3).                                       |
 | `meal_data_version`             | number | no       | See [Micronutrient units](#micronutrient-units-on-open-food-facts-rows). |
+| `extra_meal`                    | string | no       | Empty for the four usual meals. See [Extra meals](#extra-meals). |
 
 ### `user_activity.csv`
 

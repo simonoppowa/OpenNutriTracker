@@ -1,3 +1,4 @@
+import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 
@@ -53,14 +54,14 @@ class MealTypeSuggester {
   }
 
   static String _shareKey(IntakeTypeEntity type) {
-    switch (type) {
-      case IntakeTypeEntity.breakfast:
+    switch (type.storedType) {
+      case IntakeTypeDBO.breakfast:
         return ConfigEntity.mealKeyBreakfast;
-      case IntakeTypeEntity.lunch:
+      case IntakeTypeDBO.lunch:
         return ConfigEntity.mealKeyLunch;
-      case IntakeTypeEntity.dinner:
+      case IntakeTypeDBO.dinner:
         return ConfigEntity.mealKeyDinner;
-      case IntakeTypeEntity.snack:
+      case IntakeTypeDBO.snack:
         return ConfigEntity.mealKeySnack;
     }
   }

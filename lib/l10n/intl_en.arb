@@ -1127,6 +1127,17 @@
   "settingsNutrientsHelp": "Choose which nutrients are visible on the daily panel. Hidden ones can be turned back on at any time.",
   "settingsNutrientsLabel": "Nutrients",
   "settingsNutrientsSubtitle": "Pick which nutrients appear on the diary panel",
+  "settingsExtraMealsLabel": "Extra meals",
+  "@settingsExtraMealsLabel": {
+    "description": "Settings row and dialog title (#1562): meals of the day the user adds next to breakfast, lunch, dinner and snack, e.g. 'Second breakfast'. Not the saved foods that settingsCustomMealsLabel names."
+  },
+  "settingsExtraMealsHint": "Add meals of your own next to breakfast, lunch, dinner and snack. They have no kcal share. If you remove one, the foods already logged in it stay in your diary.",
+  "settingsExtraMealsDuplicateError": "You already have a meal with this name.",
+  "settingsExtraMealsRemoveLabel": "Remove {name}",
+  "@settingsExtraMealsRemoveLabel": {
+    "description": "Tooltip and screen reader label of the delete button beside an extra meal in Settings.",
+    "placeholders": {"name": {"type": "String"}}
+  },
   "settingsPerMealKcalShareBreakfast": "Breakfast",
   "settingsPerMealKcalShareDescription": "Split your daily kcal goal across breakfast, lunch, dinner, and snacks. The shares must add up to 100%.",
   "settingsPerMealKcalShareDinner": "Dinner",

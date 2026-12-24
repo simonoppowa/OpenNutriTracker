@@ -45,6 +45,23 @@ class _NothingLoggedGetIntakeUsecase extends Fake implements GetIntakeUsecase {
     int dayStartOffsetHours = 0,
     int dayStartOffsetMinutes = 0,
   }) async => [];
+
+  /// Toast is in Supper already.
+  @override
+  Future<List<IntakeEntity>> getExtraMealIntakesByDay(
+    DateTime day, {
+    int dayStartOffsetHours = 0,
+    int dayStartOffsetMinutes = 0,
+  }) async => [
+    IntakeEntity(
+      id: 'supper-toast',
+      unit: 'g',
+      amount: 100,
+      type: IntakeTypeEntity.extra('Supper'),
+      meal: _toast,
+      dateTime: day,
+    ),
+  ];
 }
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
@@ -168,4 +185,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(bloc.saves, 1);
   });
+
+  // #1562: the duplicate check (#212) looks at the meal logged to.
+  for (final (meal, isDuplicate) in [('Supper', true), ('Brunch', false)]) {
+    testWidgets('a food already in Supper, added to $meal, '
+        '${isDuplicate ? 'asks first' : 'is logged'}', (tester) async {
+      final bloc = _GatedMealDetailBloc();
+      addTearDown(bloc.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [S.delegate],
+          supportedLocales: S.supportedLocales,
+          home: Scaffold(
+            body: MealDetailBottomSheet(
+              product: _toast,
+              day: DateTime(2026, 10, 5),
+              intakeTypeEntity: IntakeTypeEntity.extra(meal),
+              quantityTextController: TextEditingController(text: '100'),
+              mealDetailBloc: bloc,
+              selectedUnit: 'g',
+              onQuantityOrUnitChanged: (_, _) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.add_rounded));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(bloc.saves, isDuplicate ? 0 : 1);
+      expect(
+        find.byType(AlertDialog),
+        isDuplicate ? findsOneWidget : findsNothing,
+      );
+    });
+  }
 }

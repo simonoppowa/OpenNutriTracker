@@ -164,6 +164,12 @@ class ConfigRepository {
     await _configDataSource.setConfigMealKcalSharesPct(shares);
   }
 
+  Future<void> setConfigExtraMeals(List<String> names) =>
+      _configDataSource.setConfigExtraMeals(names);
+
+  Future<void> addConfigExtraMeals(List<String> names) =>
+      _configDataSource.addConfigExtraMeals(names);
+
   Future<String?> getCustomMealFormMode() async {
     return await _configDataSource.getCustomMealFormMode();
   }

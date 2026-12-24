@@ -6,6 +6,7 @@ import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 
 class IntakeDataSource {
@@ -40,6 +41,7 @@ class IntakeDataSource {
           type: dbo.type,
           meal: dbo.meal,
           dateTime: dbo.dateTime,
+          extraMeal: dbo.extraMeal,
         ),
       ),
       (dbo) => isBlankId(dbo.id) ? null : dbo.id,
@@ -63,6 +65,8 @@ class IntakeDataSource {
     dbo.meal.code,
     dbo.meal.name,
     dbo.meal.brands,
+    // Added only when set, so the id of a row without one stays what it was.
+    ?ExtraMealName.clean(dbo.extraMeal),
   ];
 
   Future<void> deleteIntakeFromId(String intakeId) async {
@@ -136,7 +140,32 @@ class IntakeDataSource {
                 intake.dateTime,
                 totalMinutes,
               ) &&
-              intake.type == intakeType,
+              intake.type == intakeType &&
+              ExtraMealName.clean(intake.extraMeal) == null,
+        )
+        .toList();
+  }
+
+  /// Intakes of every extra meal (#1562) filed under the calendar day [day],
+  /// by the rules of [getAllIntakesByDate], which leaves them out.
+  Future<List<IntakeDBO>> getExtraMealIntakesByDate(
+    DateTime day, {
+    int dayStartOffsetHours = 0,
+    int dayStartOffsetMinutes = 0,
+  }) async {
+    final totalMinutes = DayBoundaryCalc.totalMinutesOf(
+      dayStartOffsetHours,
+      dayStartOffsetMinutes,
+    );
+    return _intakeBox.values
+        .where(
+          (intake) =>
+              ExtraMealName.clean(intake.extraMeal) != null &&
+              DayBoundaryCalc.isMomentInLogicalDayMinutes(
+                day,
+                intake.dateTime,
+                totalMinutes,
+              ),
         )
         .toList();
   }
@@ -286,6 +315,7 @@ class IntakeDataSource {
         type: dbo.type,
         meal: rewrite(dbo.meal),
         dateTime: dbo.dateTime,
+        extraMeal: dbo.extraMeal,
       );
       await box.put(entry.key, updated);
       undo?.add(() => box.put(entry.key, dbo));
