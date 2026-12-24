@@ -22,6 +22,7 @@ import 'package:opennutritracker/features/add_meal/data/repository/products_repo
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/meal_detail/util/hydrate_off_meal.dart';
 import 'package:opennutritracker/features/meal_detail/util/meal_quantity_converter.dart';
+import 'package:opennutritracker/features/scanner/data/product_not_found_exception.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 part 'meal_detail_event.dart';
@@ -160,6 +161,29 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
         emit(state.copyWith(isHydrating: false));
       }
     });
+
+    on<RefreshMealEvent>((event, emit) async {
+      final meal = event.meal;
+      if (state.isRefreshing || !RefreshMealEvent.appliesTo(meal)) return;
+
+      emit(state.copyWith(isRefreshing: true));
+      MealRefreshResult result;
+      try {
+        // Named the way a scan names it, not with the old name standing in:
+        // the name may be what was corrected.
+        result = MealRefreshResult.updated(
+          await _fetchAndStoreFreshOffMeal(meal, meal.code!),
+        );
+      } catch (e, st) {
+        log.warning('OFF refresh failed for ${meal.code}', e, st);
+        result = MealRefreshResult.failed(
+          notFound: e is ProductNotFoundException,
+        );
+      }
+      // Leaving the page does not stop the fetch: the cache has the fresh
+      // record for the next time either way.
+      emit(state.copyWith(isRefreshing: false, refreshResult: result));
+    });
   }
 
   /// Returns a future so callers writing more than one intake can await
@@ -228,15 +252,10 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
       await _remoteSearchCacheDataSource.touch(code);
       return;
     }
-    final MealEntity fresh;
     try {
       // The logged name stands in where OFF has none in the app's
       // language, so the cache and a favourite keep it (#1475).
-      fresh = await _productsRepository.getOFFProductByBarcode(
-        code,
-        knownName: meal.name,
-      );
-      await _remoteSearchCacheDataSource.cache(MealDBO.fromMealEntity(fresh));
+      await _fetchAndStoreFreshOffMeal(meal, code, knownName: meal.name);
     } catch (e, st) {
       log.warning(
         'Background OFF refresh failed for $code; touching cache instead',
@@ -244,8 +263,28 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
         st,
       );
       await _remoteSearchCacheDataSource.touch(code);
-      return;
     }
+  }
+
+  /// Looks [meal] up at Open Food Facts again and puts the fresh record in
+  /// place of the cached one and of a favourite's snapshot. Entries already
+  /// logged keep the figures they were logged with.
+  ///
+  /// Throws, with the cached copy as it was, when the lookup or the cache
+  /// write fails. A favourite that cannot be updated is only logged.
+  /// [knownName] stands in for a name OFF lacks in the app's language; a
+  /// product without any name keeps [meal]'s.
+  Future<MealEntity> _fetchAndStoreFreshOffMeal(
+    MealEntity meal,
+    String code, {
+    String? knownName,
+  }) async {
+    var fresh = await _productsRepository.getOFFProductByBarcode(
+      code,
+      knownName: knownName,
+    );
+    if ((fresh.name ?? '').isEmpty) fresh = fresh.withName(meal.name);
+    await _remoteSearchCacheDataSource.cache(MealDBO.fromMealEntity(fresh));
     // A favourite on the food would otherwise keep logging and exporting
     // the figures it was starred with, when the app has just fetched newer
     // ones — as the scanner's live lookup does.
@@ -254,6 +293,7 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
     } catch (e, st) {
       log.warning('Could not refresh a favourite on $code', e, st);
     }
+    return fresh;
   }
 
   /// Undoes a half-written [addIntake]: the day's totals back to [before],

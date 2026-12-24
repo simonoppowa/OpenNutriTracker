@@ -591,6 +591,7 @@
   "mealCarbsLabel": "Carbohydrates",
   "mealDetailCurrentSelectionLabel": "(+{kcal} kcal current selection)",
   "mealDetailDayTotalLabel": "Day total: {consumed} / {goal}",
+  "mealDetailRefreshOffLabel": "Reload from OpenFoodFacts",
   "mealEnergyLabel": "Energy",
   "mealFatLabel": "Fat",
   "mealImageLabel": "Add a photo",

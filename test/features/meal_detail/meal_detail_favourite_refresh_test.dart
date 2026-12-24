@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,18 +58,26 @@ class _FakeGetTrackedDayUsecase extends Fake implements GetTrackedDayUsecase {
 class _FakeProductsRepository extends Fake implements ProductsRepository {
   _FakeProductsRepository(this.fresh);
 
-  final MealEntity fresh;
+  final MealEntity? fresh;
+  String? knownName;
 
   @override
   Future<MealEntity> getOFFProductByBarcode(
     String barcode, {
     String? knownName,
-  }) async => fresh;
+  }) async {
+    this.knownName = knownName;
+    return fresh ?? (throw const SocketException('offline'));
+  }
 }
 
 class _FakeRemoteSearchCache extends Fake
     implements RemoteSearchCacheDataSource {
   final cached = Completer<void>();
+  final touched = Completer<String>();
+
+  @override
+  Future<void> touch(String code) async => touched.complete(code);
 
   @override
   Future<void> cache(MealDBO meal) async {
@@ -106,6 +115,7 @@ MealEntity _offMeal(double kcal) => MealEntity(
 void main() {
   late FakeFavourites favourites;
   late _FakeRemoteSearchCache cache;
+  late _FakeProductsRepository products;
 
   setUp(() {
     favourites = FakeFavourites();
@@ -114,13 +124,13 @@ void main() {
 
   tearDown(() => favourites.dispose());
 
-  MealDetailBloc build(MealEntity fresh) => MealDetailBloc(
+  MealDetailBloc build(MealEntity? fresh) => MealDetailBloc(
     _FakeAddIntakeUsecase(),
     _FakeAddTrackedDayUsecase(),
     _FakeGetKcalGoalUsecase(),
     _FakeGetMacroGoalUsecase(),
     _FakeGetTrackedDayUsecase(),
-    _FakeProductsRepository(fresh),
+    products = _FakeProductsRepository(fresh),
     cache,
     favourites: favourites.toggle,
   );
@@ -160,5 +170,29 @@ void main() {
     await log(bloc, _offMeal(100));
 
     expect(favourites.all, isEmpty);
+    // The logged name stands in for one OFF lacks (#1475), unlike in the
+    // refresh the user asks for (#677).
+    expect(products.knownName, 'Crisps');
+  });
+
+  test('a lookup that fails after logging keeps the cached copy and only '
+      'marks it as used', () async {
+    final starred = _offMeal(100);
+    favourites.add(starred);
+    final bloc = build(null);
+    addTearDown(bloc.close);
+
+    await bloc.addIntake(
+      _FakeContext(),
+      'g',
+      '100',
+      IntakeTypeEntity.breakfast,
+      starred,
+      DateTime(2026, 10, 4, 12),
+    );
+
+    expect(await cache.touched.future, starred.code);
+    expect(cache.cached.isCompleted, isFalse);
+    expect(favourites.stored(starred)!.nutriments.energyKcal100, 100);
   });
 }

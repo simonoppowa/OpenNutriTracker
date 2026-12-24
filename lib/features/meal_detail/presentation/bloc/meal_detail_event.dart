@@ -52,3 +52,20 @@ class HydrateMealEvent extends MealDetailEvent {
   @override
   List<Object?> get props => [meal];
 }
+
+/// The user asked for the product again from Open Food Facts (#677), to see a
+/// correction made there. A no-op where [appliesTo] is false, and while an
+/// earlier refresh is still running.
+class RefreshMealEvent extends MealDetailEvent {
+  final MealEntity meal;
+
+  const RefreshMealEvent(this.meal);
+
+  /// Whether Open Food Facts can be asked for [meal] again: it came from
+  /// there and has a barcode.
+  static bool appliesTo(MealEntity meal) =>
+      meal.source == MealSourceEntity.off && (meal.code ?? '').isNotEmpty;
+
+  @override
+  List<Object?> get props => [meal];
+}
