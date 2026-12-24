@@ -84,7 +84,7 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
         add(LoadCustomMealsEvent());
       } catch (error) {
         log.severe(error);
-        emit(CustomMealsFailedState());
+        emit(CustomMealsChangeFailedState(meals: _meals()));
       }
     });
 
@@ -110,10 +110,15 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
         );
       } catch (error) {
         log.severe(error);
-        emit(CustomMealsFailedState());
+        emit(CustomMealsChangeFailedState(meals: _meals()));
       }
     });
   }
+
+  List<MealEntity> _meals() => _customMealDataSource
+      .getAllCustomMeals()
+      .map(MealEntity.fromMealDBO)
+      .toList();
 
   /// Deletes the entries in [customIntakes] logged as [mealKey] and takes
   /// them off their days' totals.

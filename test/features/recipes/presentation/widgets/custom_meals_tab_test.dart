@@ -6,7 +6,7 @@ import 'package:opennutritracker/features/recipes/presentation/widgets/custom_me
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
-/// Holds one state; the dialog under test only opens over it.
+/// Holds the state it is given; no event reaches it.
 class _FakeCustomMealsBloc extends Cubit<CustomMealsState>
     implements CustomMealsBloc {
   _FakeCustomMealsBloc(super.initialState);
@@ -17,14 +17,11 @@ class _FakeCustomMealsBloc extends Cubit<CustomMealsState>
 }
 
 void main() {
-  // The meal library is shared, so a delete reaches the diaries of profiles
-  // the user is not looking at (#1421). They have to know before confirming.
-  testWidgets('the delete dialog says entries go in every profile', (
-    tester,
+  Future<_FakeCustomMealsBloc> pumpTab(
+    WidgetTester tester,
+    List<MealEntity> meals,
   ) async {
-    final bloc = _FakeCustomMealsBloc(
-      CustomMealsLoadedState(meals: [MealEntity.empty()]),
-    );
+    final bloc = _FakeCustomMealsBloc(CustomMealsLoadedState(meals: meals));
     addTearDown(bloc.close);
     await tester.pumpWidget(
       MaterialApp(
@@ -39,6 +36,15 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    return bloc;
+  }
+
+  // The meal library is shared, so a delete reaches the diaries of profiles
+  // the user is not looking at (#1421). They have to know before confirming.
+  testWidgets('the delete dialog says entries go in every profile', (
+    tester,
+  ) async {
+    await pumpTab(tester, [MealEntity.empty()]);
 
     await tester.tap(find.byIcon(Icons.delete_outline_rounded));
     await tester.pumpAndSettle();
@@ -51,5 +57,27 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('in this profile'), findsNothing);
+  });
+
+  // A failure used to leave the tab blank. The meal is still in the library,
+  // so the list has to stay for the user to try again from.
+  testWidgets('a failed delete or merge says so and keeps the list', (
+    tester,
+  ) async {
+    final bloc = await pumpTab(tester, [MealEntity.empty()]);
+
+    bloc.emit(CustomMealsLoadingState());
+    await tester.pump();
+    bloc.emit(CustomMealsChangeFailedState(meals: [MealEntity.empty()]));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.textContaining("Couldn't finish this change"),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.delete_outline_rounded), findsOneWidget);
   });
 }

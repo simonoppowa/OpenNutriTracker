@@ -25,8 +25,17 @@ class CustomMealsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<CustomMealsBloc, CustomMealsState>(
-      listenWhen: (prev, curr) => curr is CustomMealsMergedState,
+      listenWhen: (prev, curr) =>
+          curr is CustomMealsMergedState ||
+          curr is CustomMealsChangeFailedState,
       listener: (context, state) {
+        if (state is CustomMealsChangeFailedState) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(S.of(context).customMealsChangeFailedSnackbar),
+            ),
+          );
+        }
         if (state is CustomMealsMergedState) {
           final s = S.of(context);
           ScaffoldMessenger.of(context).showSnackBar(

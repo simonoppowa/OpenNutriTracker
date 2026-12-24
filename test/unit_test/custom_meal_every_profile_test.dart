@@ -371,13 +371,19 @@ void main() {
       final bloc = customMealsBloc();
 
       activeTrackedDays.failNext = true;
-      expect(await run(bloc, event), isA<CustomMealsFailedState>());
+      expect(await run(bloc, event), isA<CustomMealsChangeFailedState>());
       // The entry changed and its day did not follow; the meal is still
       // there to try again with.
       expect(customMealBox.values.map((meal) => meal.code), ['oats', 'rice']);
       expect(trackedDayBox.values.single.caloriesTracked, 330);
 
-      expect(await run(bloc, event), isA<CustomMealsLoadedState>());
+      expect(
+        await run(bloc, event),
+        allOf(
+          isA<CustomMealsLoadedState>(),
+          isNot(isA<CustomMealsChangeFailedState>()),
+        ),
+      );
 
       expect(customMealBox.values.map((meal) => meal.code), ['rice']);
       for (final (intakes, trackedDays) in [
@@ -411,7 +417,14 @@ void main() {
 
         final state = await run(customMealsBloc(), event);
 
-        expect(state, isA<CustomMealsFailedState>());
+        expect(
+          state,
+          isA<CustomMealsChangeFailedState>().having(
+            (state) => state.meals.map((meal) => meal.code),
+            'the meals still listed',
+            ['oats', 'rice'],
+          ),
+        );
         expect(stored(), before);
         expect(favourites.calls, 0);
         expect(db.openedScopedBoxes, isNotEmpty);
