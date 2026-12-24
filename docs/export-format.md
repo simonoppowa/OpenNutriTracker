@@ -121,6 +121,7 @@ Array of intake records:
       "servingUnit": "ml",
       "servingSize": "250 ml",
       "source": "off",               // unknown | custom | off | fdc | recipe
+      // "aiEstimate": true,         // only on an AI estimate, see below
       "nutriments": {
         "energyKcal100": 61.0,
         "carbohydrates100": 4.8,
@@ -153,6 +154,23 @@ Array of intake records:
   }
 ]
 ```
+
+#### AI estimates
+
+A food no database has can be logged with the calories and macros an AI model
+estimated for it
+([#1640](https://github.com/simonoppowa/OpenNutriTracker/issues/1640)). Such a
+meal has `"source": "unknown"` and `"aiEstimate": true`; the key is absent on
+every other meal. It is a key of its own because builds from before it refuse
+the whole file over a `source` they do not know, and ignore an unknown key. They
+import the entry and its numbers without the mark. In the CSV the mark is
+`aiEstimate` in `meal_source`, which those builds read as `unknown`.
+
+Only energy, carbohydrates, fat and protein are ever set on an estimate. The
+other nutriments are `null`, meaning unknown. An estimate of a food the user
+only counted has `servingQuantity` `100` and `servingUnit` `gml` as placeholders
+for one serving of unknown weight: its `*100` values are per serving, and
+`amount` is 100 per serving.
 
 #### Micronutrient units on Open Food Facts rows
 
@@ -378,7 +396,7 @@ Header lookup is case-insensitive.
 | `meal_code`                     | string | no       | Barcode / FDC ID; empty for custom foods.      |
 | `meal_name`                     | string | no       |                                                |
 | `meal_brands`                   | string | no       |                                                |
-| `meal_source`                   | enum   | no       | `unknown` / `custom` / `off` / `fdc` / `recipe`. |
+| `meal_source`                   | enum   | no       | `unknown` / `custom` / `off` / `fdc` / `recipe` / `aiEstimate` ([AI estimates](#ai-estimates)). |
 | `meal_quantity`                 | string | no       | e.g. `100`. Written with a decimal point, never a comma (#1476). |
 | `meal_unit`                     | string | no       | e.g. `g`.                                      |
 | `meal_serving_quantity`         | number | no       |                                                |

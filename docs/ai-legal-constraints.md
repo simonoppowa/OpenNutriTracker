@@ -32,18 +32,14 @@ at the end rather than smoothed over.
 >   Omnibus deferral, now confirmed from EUR-Lex as Regulation (EU) 2026/1744.
 >   **Article 50 was not deferred**, which is the point the timeline here
 >   turns on.
-> - The design assessed below was reversed on 2026-08-14 (#633): the app
->   never accepts or exposes a nutrition value supplied by a model. The
->   schema asks only for `query`, `quantity`, `unit` and `portion`
->   (`lib/features/add_meal/domain/meal_items_api.dart`), but it is a hint,
->   not a constraint: a reply that carries a `calories` field anyway loses
->   it when Dart parses the item, before anything is shown or logged. Every
->   calorie and macro comes from a database row, and `MealSourceEntity` has
->   no `estimated` value. So "model-supplied
->   macros used only on a database miss and flagged `estimated`" in the
->   paragraph below, and the `estimated`-marker analysis that follows from
->   it, describe a design that was not built; the constraints they were
->   weighed against still apply to the design that was.
+> - The design assessed below was reversed on 2026-08-14 (#633), so that the
+>   app never accepted a nutrition value from a model, and taken up again in
+>   [#1640](https://github.com/simonoppowa/OpenNutriTracker/issues/1640):
+>   "model-supplied macros used only on a database miss and flagged
+>   `estimated`" describes what the app does. What was built, which items
+>   below it meets, what has changed in the sources since, and what is still
+>   open are under
+>   [AI estimates as built](#ai-estimates-as-built-1640--status-2026-12-24).
 
 The thing assessed is the design recorded in #599 as revised on 2026-08-02:
 tier 0 is a deterministic parser with no model and no new network call; tiers 1–2
@@ -1170,6 +1166,70 @@ duty here.
   to discharge AI Act Article 4 and the best evidence against a UWG § 5 claim.
 - Surface the default endpoint's data-handling terms from the settings screen, so
   a user can see what they are agreeing to before pasting a key.
+
+## AI estimates as built (#1640) — status 2026-12-24
+
+When every food source answered and none has a food, the app asks the user's
+model for energy, carbohydrates, fat and protein, checks the numbers, and offers
+them on the review row. Nothing is logged until the user accepts. The mechanism
+is in [ai-architecture.md](ai-architecture.md#a-food-no-database-has). This
+section reports facts and open points. It does not conclude that the design
+complies with anything.
+
+### What changed in the sources since 2026-08-02
+
+- **The Commission adopted guidelines on Article 50**:
+  [C(2026) 7702 final, 5 November 2026](https://digital-strategy.ec.europa.eu/en/library/guidelines-transparency-obligations-providers-and-deployers-ai-systems).
+  Two points bear on an estimate, and they pull apart:
+  - Point 60 defines text as "characters, or numbers arranged in a particular
+    sequence", so four numbers are not outside Article 50(2) for being numbers.
+  - Point 68 lists content that "should be considered to fall outside the
+    scope of Article 50(2)", first of all "outputs generated in the form of a
+    short sequence of numbers, symbols or letters (e.g. single words, …
+    UI labels … and other data labels)". JSON is on the same list, as source
+    code.
+
+  Neither names a nutrition value. Point 67 ties the scope to risks of
+  deception about content a person will "interpret, verify or act upon", and
+  a calorie figure is something a person acts on.
+- **Open source does not remove the duty.** Points 23 and 24 of the same
+  guidelines repeat Article 2(12): a system within Article 50 stays in it, while
+  a provider of components that are "not in themselves … an AI system" is
+  outside it. Which of the two this app is, with a model the user supplies,
+  is question 1 below.
+- **There is a
+  [code of practice](https://digital-strategy.ec.europa.eu/en/policies/code-practice-ai-generated-content)**
+  on marking. It is voluntary. Those who comply by other means must show that
+  their means are adequate. It asks for signed metadata where a file can carry
+  it and exempts very short text, for now under 200 tokens, from watermarking.
+- **Google Play's
+  [AI-Generated Content policy](https://support.google.com/googleplay/android-developer/answer/13985936)**
+  reads as quoted above. Checked again on 2026-12-24.
+
+### The checklist above, against what was built
+
+| # | Item | Status |
+| :-- | :-- | :-- |
+| 1 | Disclosure and consent | The consent text names the second request. Whoever agreed before it existed is **not** asked again; Settings shows the new text. |
+| 2 | "Report this result" control | **Not built.** The policy's operative sentence covers "apps that generate content using AI", and an estimate is closer to that than a food name is. |
+| 3 | Machine-readable provenance | In the database, the JSON and CSV exports and shared codes, see [export-format.md](export-format.md#ai-estimates). The mark is not signed, and the user can edit an export. Older app versions keep the entry and drop the mark. |
+| 4 | Visible marker wherever the number is read | On the review row, the *To log* list, the Diary entry, Recents, Favourites, the food's page and the shared-meal preview, as text a screen reader reads. **Not on day totals, the nutrient panel or charts**, which add estimates in unmarked. |
+| 5, 7, 8 | Privacy policy, Data safety, Health declaration | Outside the repository, not touched. The second request sends a food name and amount to the destination that already received the meal. |
+
+### Open questions for the maintainer
+
+1. **Is a "report this result" control needed before release?** Item 2 above.
+2. **Do day totals need a mark?** The § 5 UWG section above argues for it. The
+   app does not do it.
+3. **Do existing AI users need to agree again?** They agreed to a text saying
+   every nutrition value comes from the food databases.
+4. **Store texts and the claim "Cited".** Both store descriptions say "every
+   calorie still comes from the food databases" and call all figures "estimates
+   from public databases and published equations"; the README's headline says
+   "Free. Open. Cited." The first two are no longer true for an accepted
+   estimate. They were not changed here.
+5. **Do points 60, 67 and 68 put an estimate inside or outside Article 50(2)?**
+   This sharpens question 2 for the lawyer below.
 
 ## What I could not verify
 
