@@ -52,23 +52,24 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
       emit(CustomMealsLoadingState());
       try {
         final deleted = await withTrackedDayLockOnProfile(() async {
-          // A starred meal stays on Favourites as its snapshot; bring that
-          // up to the version being deleted first.
-          await _favouriteMealRepository.keepLatestCustomMealSnapshot(
-            event.mealKey,
-          );
-
           // The library is shared, so the entries every profile logged
           // with the meal go with it (#1421). The meal leaves the library
           // last: a delete that fails part-way can be run again.
-          await _deleteEntriesOf(
-            event.mealKey,
-            await _getIntakeUsecase.getCustomMealIntakes(),
-            _deleteIntakeUsecase.deleteIntake,
-            _addTrackedDayUsecase,
-          );
           await _otherProfileDiaries.forEachLoggingCustomMeal(
             event.mealKey,
+            onActive: () async {
+              // A starred meal stays on Favourites as its snapshot; bring
+              // that up to the version being deleted first.
+              await _favouriteMealRepository.keepLatestCustomMealSnapshot(
+                event.mealKey,
+              );
+              await _deleteEntriesOf(
+                event.mealKey,
+                await _getIntakeUsecase.getCustomMealIntakes(),
+                _deleteIntakeUsecase.deleteIntake,
+                _addTrackedDayUsecase,
+              );
+            },
             (intakeRepository, addTrackedDayUsecase) async => _deleteEntriesOf(
               event.mealKey,
               await intakeRepository.getCustomMealIntakes(),

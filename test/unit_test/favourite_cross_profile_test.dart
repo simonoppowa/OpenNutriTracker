@@ -75,8 +75,9 @@ class _NoOtherProfileDiaries implements OtherProfileDiariesUsecase {
   @override
   Future<void> forEachLoggingCustomMeal(
     String mealKey,
-    Future<void> Function(IntakeRepository, AddTrackedDayUsecase) action,
-  ) async {}
+    Future<void> Function(IntakeRepository, AddTrackedDayUsecase) action, {
+    required Future<void> Function() onActive,
+  }) => onActive();
 }
 
 class _GatedCustomMealDataSource extends CustomMealDataSource {

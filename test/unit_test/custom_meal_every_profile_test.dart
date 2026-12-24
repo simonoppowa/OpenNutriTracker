@@ -6,6 +6,7 @@ import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
@@ -43,6 +44,7 @@ void main() {
   late Map<String, Box<dynamic>> partnerBoxes;
   late Map<String, Box<dynamic>> guestBoxes;
   late _ProfilesHiveDBProvider db;
+  late _NoFavourites favourites;
 
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -64,6 +66,9 @@ void main() {
       HiveDBProvider.configBoxName: configBox,
       HiveDBProvider.userActivityBoxName: await Hive.openBox<UserActivityDBO>(
         '${name}_activity',
+      ),
+      HiveDBProvider.favouriteMealBoxName: await Hive.openBox<FavouriteMealDBO>(
+        '${name}_favourites',
       ),
     };
   }
@@ -108,6 +113,7 @@ void main() {
       configBox: configBox,
       appConfigBox: appConfigBox,
     );
+    favourites = _NoFavourites();
   });
 
   tearDown(() async {
@@ -190,9 +196,76 @@ void main() {
     CustomMealDataSource(db),
     IntakeRepository(IntakeDataSource(db)),
     activeTrackedDays(),
-    _NoFavourites(),
+    favourites,
     OtherProfileDiariesUsecase(db),
   );
+
+  CustomMealsBloc customMealsBloc() {
+    final intakeRepository = IntakeRepository(IntakeDataSource(db));
+    final bloc = CustomMealsBloc(
+      CustomMealDataSource(db),
+      GetIntakeUsecase(
+        intakeRepository,
+        RecipeRepository(RecipeDataSource(db)),
+      ),
+      DeleteIntakeUsecase(intakeRepository),
+      activeTrackedDays(),
+      mergeUsecase(),
+      favourites,
+      OtherProfileDiariesUsecase(db),
+    );
+    addTearDown(bloc.close);
+    return bloc;
+  }
+
+  /// Sends [event] and waits for the delete or merge to end.
+  Future<CustomMealsState> run(CustomMealsBloc bloc, CustomMealsEvent event) {
+    final ended = bloc.stream.firstWhere(
+      (state) =>
+          state is CustomMealsLoadedState || state is CustomMealsFailedState,
+    );
+    bloc.add(event);
+    return ended;
+  }
+
+  /// What the library and every profile's diary hold.
+  Map<String, Object> stored() => {
+    'library': customMealBox.values.map((meal) => meal.code).toList(),
+    for (final (name, intakes, trackedDays) in [
+      ('me', intakeBox, trackedDayBox),
+      ('partner', intakesOf(partnerBoxes), trackedDaysOf(partnerBoxes)),
+      ('guest', intakesOf(guestBoxes), trackedDaysOf(guestBoxes)),
+    ]) ...{
+      '$name entries': [
+        for (final intake in intakes.values) '${intake.id} ${intake.meal.code}',
+      ],
+      '$name kcal': trackedDays.values.single.caloriesTracked,
+    },
+  };
+
+  /// Every profile logs oats twice and rice once on the same day: 330 kcal.
+  Future<void> logOatsAndRiceInEveryProfile() async {
+    final oats = customMeal('oats');
+    final rice = customMeal('rice', kcal: 130);
+    await customMealBox.addAll([
+      MealDBO.fromMealEntity(oats),
+      MealDBO.fromMealEntity(rice),
+    ]);
+    List<IntakeDBO> logged(String id) => [
+      intakeOf('${id}1', oats),
+      intakeOf('${id}2', oats),
+      intakeOf('${id}3', rice),
+    ];
+    await log(intakeBox, trackedDayBox, configBox, logged('m'));
+    for (final (id, boxes) in [('p', partnerBoxes), ('g', guestBoxes)]) {
+      await log(
+        intakesOf(boxes),
+        trackedDaysOf(boxes),
+        configOf(boxes),
+        logged(id),
+      );
+    }
+  }
 
   test('deleting a meal removes the entries every profile logged with it, '
       'and takes them off each day', () async {
@@ -216,22 +289,7 @@ void main() {
       [intakeOf('g1', rice)],
     );
 
-    final intakeRepository = IntakeRepository(IntakeDataSource(db));
-    final bloc = CustomMealsBloc(
-      CustomMealDataSource(db),
-      GetIntakeUsecase(
-        intakeRepository,
-        RecipeRepository(RecipeDataSource(db)),
-      ),
-      DeleteIntakeUsecase(intakeRepository),
-      activeTrackedDays(),
-      mergeUsecase(),
-      _NoFavourites(),
-      OtherProfileDiariesUsecase(db),
-    );
-    addTearDown(bloc.close);
-    bloc.add(DeleteCustomMealEvent('oats'));
-    await bloc.stream.firstWhere((state) => state is CustomMealsLoadedState);
+    await run(customMealsBloc(), DeleteCustomMealEvent('oats'));
 
     expect(customMealBox.values.map((meal) => meal.code), ['rice']);
     expect(intakeBox.isEmpty, isTrue);
@@ -247,11 +305,13 @@ void main() {
     expect(trackedDaysOf(guestBoxes).values.single.caloriesTracked, 130);
     expect(db.openedScopedBoxes, [
       (HiveDBProvider.intakeBoxName, '_partner'),
+      (HiveDBProvider.favouriteMealBoxName, '_partner'),
       (HiveDBProvider.trackedDayBoxName, '_partner'),
       (HiveDBProvider.userBoxName, '_partner'),
       (HiveDBProvider.configBoxName, '_partner'),
       (HiveDBProvider.userActivityBoxName, '_partner'),
       (HiveDBProvider.intakeBoxName, '_guest'),
+      (HiveDBProvider.favouriteMealBoxName, '_guest'),
     ]);
     expect(
       db.closedScopedBoxes.toSet(),
@@ -296,6 +356,34 @@ void main() {
     expect(partnerDay.proteinTracked, closeTo(16, 1e-9));
     expect(db.closedScopedBoxes.toSet(), db.openedScopedBoxes.toSet());
   });
+
+  for (final (name, event) in [
+    ('delete', DeleteCustomMealEvent('oats')),
+    ('merge', MergeCustomMealsEvent(loserKey: 'oats', winnerKey: 'rice')),
+  ]) {
+    // The guest comes last, so without opening every box up front the other
+    // two diaries would be changed by the time its box fails.
+    for (final baseName in [
+      HiveDBProvider.intakeBoxName,
+      HiveDBProvider.trackedDayBoxName,
+      HiveDBProvider.favouriteMealBoxName,
+    ]) {
+      test("a $name changes nothing when another profile's $baseName cannot "
+          'be opened', () async {
+        await logOatsAndRiceInEveryProfile();
+        final before = stored();
+        db.unreadableBox = (baseName, '_guest');
+
+        final state = await run(customMealsBloc(), event);
+
+        expect(state, isA<CustomMealsFailedState>());
+        expect(stored(), before);
+        expect(favourites.calls, 0);
+        expect(db.openedScopedBoxes, isNotEmpty);
+        expect(db.closedScopedBoxes.toSet(), db.openedScopedBoxes.toSet());
+      });
+    }
+  }
 }
 
 /// Profiles `me` (active), `partner` and `guest`; the other profiles' boxes
@@ -305,6 +393,10 @@ class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
   final Map<String, Map<String, Box<dynamic>>> _scopedBoxes;
   final openedScopedBoxes = <(String, String)>[];
   final closedScopedBoxes = <(String, String)>[];
+
+  /// The base name and suffix of the box that cannot be opened, as a corrupt
+  /// file would be.
+  (String, String)? unreadableBox;
 
   _ProfilesHiveDBProvider({
     required Box<ProfileDBO> profiles,
@@ -323,6 +415,9 @@ class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
 
   @override
   Future<Box<E>> openScopedBox<E>(String baseName, String boxSuffix) async {
+    if ((baseName, boxSuffix) == unreadableBox) {
+      throw HiveError('Cannot open $baseName$boxSuffix');
+    }
     openedScopedBoxes.add((baseName, boxSuffix));
     return _scopedBoxes[boxSuffix]![baseName]! as Box<E>;
   }
@@ -336,6 +431,12 @@ class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
 
 /// No meal here is starred.
 class _NoFavourites implements FavouriteMealRepository {
+  /// How often a delete or merge came to rewrite the favourites.
+  int calls = 0;
+
   @override
-  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
+  dynamic noSuchMethod(Invocation invocation) {
+    calls++;
+    return Future<void>.value();
+  }
 }

@@ -6,6 +6,7 @@ import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.d
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
@@ -79,6 +80,9 @@ void main() {
     db = _ProfilesHiveDBProvider(
       profiles: profileBox,
       scopedIntakeBoxes: {'_partner': otherIntakeBox},
+      scopedFavouriteBox: await Hive.openBox<FavouriteMealDBO>(
+        'remap_other_favourites_$stamp',
+      ),
       customMealBox: customMealBox,
       intakeBox: intakeBox,
       trackedDayBox: trackedDayBox,
@@ -409,6 +413,7 @@ void main() {
 class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
   final Box<ProfileDBO> _profiles;
   final Map<String, Box<IntakeDBO>> scopedIntakeBoxes;
+  final Box<FavouriteMealDBO> scopedFavouriteBox;
   final openedScopedBoxes = <(String, String)>[];
 
   /// Makes the next [openScopedBox] fail, as a disk error would.
@@ -418,6 +423,7 @@ class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
   _ProfilesHiveDBProvider({
     required Box<ProfileDBO> profiles,
     required Map<String, Box<IntakeDBO>> scopedIntakeBoxes,
+    required this.scopedFavouriteBox,
     super.customMealBox,
     super.intakeBox,
     super.trackedDayBox,
@@ -430,12 +436,18 @@ class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
 
   @override
   Future<Box<E>> openScopedBox<E>(String baseName, String boxSuffix) async {
-    expect(baseName, HiveDBProvider.intakeBoxName);
+    expect(
+      baseName,
+      anyOf(HiveDBProvider.intakeBoxName, HiveDBProvider.favouriteMealBoxName),
+    );
     if (failNextScopedOpen) {
       failNextScopedOpen = false;
       throw StateError('cannot open $baseName$boxSuffix');
     }
     openedScopedBoxes.add((baseName, boxSuffix));
+    if (baseName == HiveDBProvider.favouriteMealBoxName) {
+      return scopedFavouriteBox as Box<E>;
+    }
     return scopedIntakeBoxes[boxSuffix]! as Box<E>;
   }
 

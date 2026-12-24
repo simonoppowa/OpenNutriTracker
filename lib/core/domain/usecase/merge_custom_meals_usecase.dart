@@ -67,22 +67,22 @@ class MergeCustomMealsUseCase {
       // The winner is the survivor; we snapshot its current MealDBO onto
       // every loser intake so they continue to read as the successor. The
       // library is shared, so the other profiles' entries move too (#1421).
-      final rewrites = await _remapOnto(
-        winner,
-        loserKey,
-        _intakeRepository,
-        _addTrackedDayUsecase,
+      final rewrites = <(IntakeEntity, IntakeEntity)>[];
+      Future<void> remap(
+        IntakeRepository intakeRepository,
+        AddTrackedDayUsecase addTrackedDayUsecase,
+      ) async => rewrites.addAll(
+        await _remapOnto(
+          winner,
+          loserKey,
+          intakeRepository,
+          addTrackedDayUsecase,
+        ),
       );
       await _otherProfileDiaries.forEachLoggingCustomMeal(
         loserKey,
-        (intakeRepository, addTrackedDayUsecase) async => rewrites.addAll(
-          await _remapOnto(
-            winner,
-            loserKey,
-            intakeRepository,
-            addTrackedDayUsecase,
-          ),
-        ),
+        onActive: () => remap(_intakeRepository, _addTrackedDayUsecase),
+        remap,
       );
 
       // A starred loser becomes a starred winner, in every profile, before
