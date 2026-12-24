@@ -176,6 +176,14 @@ BulkAddBloc blocWith(
   photoReader ?? photoReaderWithoutKey(),
 );
 
+/// The only row, once [event] has changed the state. An event that changes
+/// nothing emits nothing, and would leave this waiting.
+Future<BulkAddRow> rowAfter(BulkAddBloc bloc, BulkAddEvent event) async {
+  final next = bloc.stream.first;
+  bloc.add(event);
+  return (await next as BulkAddLoadedState).rows.single;
+}
+
 /// Candidates come back ranked, not in the order they were faked, so tests
 /// that switch candidates have to look the wanted one up by name.
 int _indexOf(BulkAddRow row, String name) =>
@@ -1468,6 +1476,17 @@ void main() {
 
         expect(row.amountText, '40');
         expect(row.servingIsAssumed, isFalse);
+
+        final slices = await rowFor(
+          meal('Käse', servingQuantity: 100, servingSize: '100 g'),
+          const ParsedMealItem(
+            query: 'Käse',
+            quantity: 40,
+            unit: 'g',
+            portion: 'slice',
+          ),
+        );
+        expect(slices.servingIsAssumed, isFalse);
       });
 
       test('a stated serving is the label serving, unless a piece was named '
@@ -1522,7 +1541,7 @@ void main() {
         'a food with nothing to scale stays with amountNeedsCheck',
         () async {
           final row = await rowFor(
-            meal('Käse', servingSize: '1 slice'),
+            meal('Käse', servingSize: '100 g'),
             const ParsedMealItem(query: 'Käse', quantity: 2, portion: 'slice'),
           );
 
@@ -1616,8 +1635,107 @@ void main() {
         });
 
         test('but not by skipping the row and taking it back', () async {
-          final row = await after(const ToggleRowSkippedEvent(0));
-          expect(row.servingIsAssumed, isTrue);
+          final bloc = blocWithModelReply(
+            {
+              'Käse': [
+                meal('Käse', servingQuantity: 100, servingSize: '100 g'),
+              ],
+            },
+            const [
+              ParsedMealItem(query: 'Käse', quantity: 2, portion: 'slice'),
+            ],
+          );
+          await parse(bloc, 'Zwei Scheiben Käse');
+
+          final skipped = await rowAfter(bloc, const ToggleRowSkippedEvent(0));
+          expect(skipped.skipped, isTrue);
+          final included = await rowAfter(bloc, const ToggleRowSkippedEvent(0));
+          expect(included.skipped, isFalse);
+          expect(included.servingIsAssumed, isTrue);
+        });
+      });
+
+      group('and a different food is judged afresh', () {
+        // Opens on a slice that weighs 20 g, unmarked; the other food says
+        // no more than 100 g.
+        Future<BulkAddBloc> onTheSlice() async {
+          final bloc = blocWithModelReply(
+            {
+              'Käse': [
+                meal(
+                  'Käse',
+                  servingQuantity: 20,
+                  servingSize: '1 slice (20 g)',
+                ),
+                meal(
+                  'Käse am Block',
+                  servingQuantity: 100,
+                  servingSize: '100 g',
+                ),
+              ],
+            },
+            const [
+              ParsedMealItem(query: 'Käse', quantity: 2, portion: 'slice'),
+            ],
+          );
+          final row = (await parse(bloc, 'Zwei Scheiben Käse')).rows.single;
+          expect(row.meal!.name, 'Käse');
+          expect(row.servingIsAssumed, isFalse);
+          return bloc;
+        }
+
+        test('after an amount was typed', () async {
+          final bloc = await onTheSlice();
+          await rowAfter(bloc, const ChangeRowAmountEvent(0, '3'));
+
+          final moved = await rowAfter(
+            bloc,
+            const ChangeRowCandidateEvent(0, 1),
+          );
+          expect(moved.amountText, '3');
+          expect(moved.servingIsAssumed, isTrue);
+
+          // Typing the same number again is still an answer.
+          final settled = await rowAfter(
+            bloc,
+            const ChangeRowAmountEvent(0, '3'),
+          );
+          expect(settled.servingIsAssumed, isFalse);
+
+          // And so is keeping the food the row already has.
+          bloc.add(const ChangeRowCandidateEvent(0, 1));
+          bloc.add(const ToggleRowSkippedEvent(0));
+          final kept = await bloc.stream.firstWhere(
+            (s) => (s as BulkAddLoadedState).rows.single.skipped,
+          );
+          expect(
+            (kept as BulkAddLoadedState).rows.single.servingIsAssumed,
+            isFalse,
+          );
+        });
+
+        test('after the serving was picked by hand', () async {
+          final bloc = await onTheSlice();
+          await rowAfter(bloc, const ChangeRowUnitEvent(0, 'g'));
+          await rowAfter(bloc, const ChangeRowUnitEvent(0, 'serving'));
+
+          final moved = await rowAfter(
+            bloc,
+            const ChangeRowCandidateEvent(0, 1),
+          );
+          expect(moved.servingIsAssumed, isTrue);
+        });
+
+        test('and stays unmarked on a weight', () async {
+          final bloc = await onTheSlice();
+          await rowAfter(bloc, const ChangeRowUnitEvent(0, 'g'));
+
+          final moved = await rowAfter(
+            bloc,
+            const ChangeRowCandidateEvent(0, 1),
+          );
+          expect(moved.effectiveUnit, 'g');
+          expect(moved.servingIsAssumed, isFalse);
         });
       });
     },

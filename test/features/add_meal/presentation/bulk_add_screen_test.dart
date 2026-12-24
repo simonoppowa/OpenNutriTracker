@@ -2052,7 +2052,7 @@ void main() {
           'Butter',
           brands: 'Gut Bio',
           servingQuantity: 10,
-          servingSize: '1 pat (10 g)',
+          servingSize: '1 piece (10 g)',
         ),
       ],
     });

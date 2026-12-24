@@ -93,11 +93,14 @@ the database row. On the typed path a key that matches no row — neither it nor
 words — raises the row's existing *check the amount* flag when the food has rows to choose from:
 the word was discarded and a default took its place looking settled, and the dropdown holds the
 answer. A food with no portion rows — every Open Food Facts product — can only count in the serving
-its label declares. When that serving names no such piece (*"100 g"* for two slices of cheese), the
-row carries the same *check the unit* line but stays in the batch, until you set an amount or a
-unit. On the photo path the key is only ever `small`, `medium` or `large` riding on a count, and
-a miss stays quiet — the batch banner is the marker there. A photo's count on a bare-weight serving
-is marked like a typed one.
+its label declares, so the label has to say that one serving is one of what was counted: the portion
+that was named, or for a plain count the food itself, a slice, a piece or a size. *"1 slice (20 g)"*
+does that for two slices of cheese; *"100 g"* and *"1 pack (250 g)"* do not, and the row then
+carries the same *check the unit* line but stays in the batch, until you set an amount or a unit.
+Picking a different food asks the question again. The label's words are only known in English and
+German, so a label in another language can mark a row that was right. On the photo path the key is
+only ever `small`, `medium` or `large` riding on a count, and a miss stays quiet — the batch banner
+is the marker there. A photo's count is held against the label like a typed one.
 
 ## A typed meal, end to end
 

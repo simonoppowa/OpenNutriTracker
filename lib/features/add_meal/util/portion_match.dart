@@ -7,7 +7,10 @@
 /// out number-words in #600. So the word survives into the query text and is
 /// matched here instead — against the food's **own** portion labels, which
 /// arrive translated from the backend. The vocabulary lives in the data, per
-/// food, per language, and the app never holds a word list. #864.
+/// food, per language, and matching a portion row needs no word list. #864.
+///
+/// A food without portion rows has only the serving on its label, and
+/// [servingNamesOne] judges whether a count can mean that serving. #1596.
 ///
 /// Two callers, two labels. The user's words are in their language, so
 /// [matchPortionToQuery] tries them against the label as it arrived —
@@ -172,41 +175,89 @@ final _oneOf = RegExp(
   unicode: true,
 );
 
-/// What can follow a "1" in a serving text without naming a piece: a unit,
-/// or the words the databases write for a serving itself. A "portion" in a
-/// language not listed reads as a piece, and the count then stays unmarked,
-/// as it was before [servingNamesOne] existed.
-final _notAPiece = RegExp(
-  r'^(?:g|gr|gramm?|kg|oz|ounce|lb|x|ml|cl|dl|l|fl|millilit(?:er|re)'
-  r'|lit(?:er|re)|portion|serving)$',
+/// The measures the text prompt teaches a model to name, as a label spells
+/// them: English with its abbreviations, and German.
+///
+/// The one place in this file that holds words instead of reading them off
+/// the food, because a product label and a model's key share nothing else:
+/// "tablespoon" has to meet "1 Tbsp", and "slice" has to meet "1 Scheibe".
+/// Kept to these five. A spelling that is missing marks a row that was
+/// right; it never logs a wrong amount.
+final _slice = RegExp(r'^(?:slices?|scheiben?)$');
+final _piece = RegExp(r'^(?:pieces?|pcs?|stücke?|stk)$');
+final _measures = [
+  _slice,
+  _piece,
+  RegExp(r'^(?:tablespoons?|tbsps?|esslöffel|el)$'),
+  RegExp(r'^(?:teaspoons?|tsps?|teelöffel|tl)$'),
+  RegExp(r'^(?:cups?|tassen?)$'),
+];
+
+/// A size, which says which one and not one of what.
+final _size = RegExp(
+  r'^(?:small|medium|regular|large|or|(?:klein|mittel|groß)\p{L}*)$',
+  unicode: true,
 );
 
 /// True when [servingSize] says that one serving is one of what was counted,
-/// so that multiplying the serving by the count means what was typed.
+/// so that multiplying the serving by the count means what was typed (#1596).
 ///
-/// "1 slice (20 g)" answers "2 slices"; "100 g" answers nothing — two of it
-/// is 200 g because the label had to state some weight, not because a slice
-/// weighs that (#1596). "2 slices (40 g)" does not either: one serving is
-/// already two.
+/// The text has to say "1" of something: "100 g" and "2 slices (40 g)" say
+/// nothing about one. What that something may be depends on the words:
 ///
-/// With a [key] — the portion a model named — the piece has to be that one,
-/// or one the [query] names, which is how "1 egg" answers "2 large eggs".
-/// The key is English and the text is in whatever language the product is
-/// sold in, so "1 Scheibe" does not confirm "slice"; nothing here can tell
-/// that from a real mismatch. Without a key any piece will do.
+/// * **A portion was named**, by the model's [key] or in the [query]: it has
+///   to be that portion. "1 slice (20 g)" answers "2 slices" and "1 pizza
+///   (350 g)" does not.
+/// * **Only a count was given**, with or without a size: the food itself, a
+///   slice, a piece, or a bare size. "1 egg (60 g)" answers "2 large eggs"
+///   and "1 Packung (250 g)" does not answer "4 Butter".
+///
+/// A word this cannot place counts as no answer, so a label in a language
+/// [_measures] does not cover marks a row that may be right.
 bool servingNamesOne(
   String? servingSize, {
   String? key,
   required String query,
 }) {
-  final pieces = _oneOf
-      .allMatches(servingSize ?? '')
-      .map((match) => match.group(1)!.toLowerCase())
-      .where((piece) => !_notAPiece.hasMatch(piece.split(_nonLetter).first));
-  if (key == null) return pieces.isNotEmpty;
+  final asked = _words(query);
+  final named = key?.trim().toLowerCase();
+  final portion = named != null && !_size.hasMatch(named)
+      ? named
+      : asked.where(_isMeasure).firstOrNull;
 
-  final tokens = {..._words(key), ..._words(query)};
-  return pieces
-      .expand(_words)
-      .any((term) => tokens.any((token) => _matches(token, term)));
+  return _oneOf.allMatches(servingSize ?? '').any((match) {
+    final piece = match
+        .group(1)!
+        .toLowerCase()
+        .split(_nonLetter)
+        .where((word) => word.isNotEmpty && !_size.hasMatch(word));
+    if (portion == null) {
+      return piece.isEmpty ||
+          _slice.hasMatch(piece.first) ||
+          _piece.hasMatch(piece.first) ||
+          _namesFood(piece.first, asked);
+    }
+    // "1 pizza slice": the food's name may stand before the portion.
+    final first = piece
+        .where((word) => _isPortion(word, portion) || !_namesFood(word, asked))
+        .firstOrNull;
+    return first != null && _isPortion(first, portion);
+  });
+}
+
+/// True when [word] is one of the words the food was [asked] for by. Two
+/// letters are enough here, for "1 Ei" and "Eier"; one is a unit.
+bool _namesFood(String word, Set<String> asked) =>
+    word.length > 1 && asked.any((token) => _matches(token, word));
+
+bool _isMeasure(String word) =>
+    _measures.any((measure) => measure.hasMatch(word));
+
+/// True when [word] on a label is the [portion] that was named, in one of the
+/// spellings of [_measures] or as the same word.
+bool _isPortion(String word, String portion) {
+  for (final measure in _measures) {
+    if (measure.hasMatch(portion)) return measure.hasMatch(word);
+  }
+  return _words(portion).any((term) => _matches(word, term));
 }
