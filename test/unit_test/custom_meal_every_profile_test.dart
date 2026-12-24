@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/favourite_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
@@ -39,6 +40,7 @@ void main() {
   late Box<MealDBO> customMealBox;
   late Box<IntakeDBO> intakeBox;
   late Box<TrackedDayDBO> trackedDayBox;
+  late Box<FavouriteMealDBO> favouriteMealBox;
   late Box<ConfigDBO> configBox;
   late Box<ConfigDBO> appConfigBox;
   late Map<String, Box<dynamic>> partnerBoxes;
@@ -79,6 +81,9 @@ void main() {
     customMealBox = await Hive.openBox<MealDBO>('every_custom_$stamp');
     intakeBox = await Hive.openBox<IntakeDBO>('every_intake_$stamp');
     trackedDayBox = await Hive.openBox<TrackedDayDBO>('every_tracked_$stamp');
+    favouriteMealBox = await Hive.openBox<FavouriteMealDBO>(
+      'every_favourites_$stamp',
+    );
     configBox = await Hive.openBox<ConfigDBO>('every_config_$stamp');
     await configBox.put('ConfigKey', ConfigDBO.empty());
     appConfigBox = await Hive.openBox<ConfigDBO>('every_app_$stamp');
@@ -111,6 +116,7 @@ void main() {
       customMealBox: customMealBox,
       intakeBox: intakeBox,
       trackedDayBox: trackedDayBox,
+      favouriteMealBox: favouriteMealBox,
       userActivityBox: await Hive.openBox<UserActivityDBO>(
         'every_activity_$stamp',
       ),
@@ -161,6 +167,8 @@ void main() {
       boxes[HiveDBProvider.intakeBoxName]! as Box<IntakeDBO>;
   Box<ConfigDBO> configOf(Map<String, Box<dynamic>> boxes) =>
       boxes[HiveDBProvider.configBoxName]! as Box<ConfigDBO>;
+  Box<FavouriteMealDBO> favouritesOf(Map<String, Box<dynamic>> boxes) =>
+      boxes[HiveDBProvider.favouriteMealBoxName]! as Box<FavouriteMealDBO>;
   Box<TrackedDayDBO> trackedDaysOf(Map<String, Box<dynamic>> boxes) =>
       boxes[HiveDBProvider.trackedDayBoxName]! as Box<TrackedDayDBO>;
 
@@ -204,7 +212,7 @@ void main() {
     OtherProfileDiariesUsecase(db),
   );
 
-  CustomMealsBloc customMealsBloc() {
+  CustomMealsBloc customMealsBloc({FavouriteMealRepository? starred}) {
     final intakeRepository = IntakeRepository(IntakeDataSource(db));
     final bloc = CustomMealsBloc(
       CustomMealDataSource(db),
@@ -215,7 +223,7 @@ void main() {
       DeleteIntakeUsecase(intakeRepository),
       activeTrackedDays,
       mergeUsecase(),
-      favourites,
+      starred ?? favourites,
       OtherProfileDiariesUsecase(db),
     );
     addTearDown(bloc.close);
@@ -350,6 +358,39 @@ void main() {
       expect(db.closedScopedBoxes.toSet(), db.openedScopedBoxes.toSet());
     },
   );
+
+  // A star outlives the meal as the snapshot it holds, which an edit made
+  // outside the edit form leaves behind.
+  test('deleting a starred meal leaves its last version on every profile\'s '
+      'favourites', () async {
+    await customMealBox.add(MealDBO.fromMealEntity(customMeal('oats')));
+    final starred = [favouriteMealBox, favouritesOf(partnerBoxes)];
+    for (final box in starred) {
+      final favourite = FavouriteMealDBO(
+        meal: MealDBO.fromMealEntity(customMeal('oats', kcal: 90)),
+        addedAt: DateTime(2026),
+      );
+      await box.put(favourite.mealKey, favourite);
+    }
+
+    await run(
+      customMealsBloc(
+        starred: FavouriteMealRepository(
+          FavouriteMealDataSource(db),
+          CustomMealDataSource(db),
+          RecipeDataSource(db),
+        ),
+      ),
+      DeleteCustomMealEvent('oats'),
+    );
+
+    expect(customMealBox.isEmpty, isTrue);
+    for (final box in starred) {
+      expect(box.values.single.meal.nutriments.energyKcal100, 100);
+      expect(box.values.single.addedAt, DateTime(2026));
+    }
+    expect(favouritesOf(guestBoxes).isEmpty, isTrue);
+  });
 
   test('merging a meal moves the entries every profile logged with it to '
       'the survivor, and corrects each day by the difference', () async {
@@ -521,6 +562,7 @@ class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
     super.customMealBox,
     super.intakeBox,
     super.trackedDayBox,
+    super.favouriteMealBox,
     super.userActivityBox,
     super.configBox,
     super.appConfigBox,
