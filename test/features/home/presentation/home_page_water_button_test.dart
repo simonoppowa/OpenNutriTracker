@@ -499,6 +499,81 @@ void main() {
       });
     }
 
+    // Screens on which a wrapped macro value or weight made the difference.
+    for (final (size, bars, textScale, locale, unit, weightsKg) in [
+      (
+        const Size(360, 800),
+        _androidGestures,
+        1.15,
+        const Locale('en'),
+        BodyWeightUnit.kg,
+        [80.0, 80.4],
+      ),
+      (
+        const Size(390, 844),
+        (top: 47.0, bottom: 34.0),
+        1.3,
+        const Locale('en'),
+        BodyWeightUnit.kg,
+        [80.0, 88.1],
+      ),
+      (
+        const Size(384, 832),
+        _androidGestures,
+        1.3,
+        const Locale('de'),
+        BodyWeightUnit.kg,
+        [80.0, 80.4],
+      ),
+      (
+        const Size(412, 915),
+        _androidButtons,
+        1.5,
+        const Locale('en'),
+        BodyWeightUnit.st,
+        [80.0, 88.1],
+      ),
+      (
+        const Size(412, 915),
+        _androidGestures,
+        1.5,
+        const Locale('de'),
+        BodyWeightUnit.lb,
+        [80.0, 80.1],
+      ),
+    ]) {
+      testWidgets('at ${textScale}x text on $size in $locale, whatever food '
+          'and weight are logged', (tester) async {
+        await pumpHome(
+          tester,
+          size: size,
+          bars: bars,
+          textScale: textScale,
+          locale: locale,
+          state: _state(bodyWeightUnit: unit),
+        );
+        final before = tester.getRect(_waterButton);
+        for (final weightKg in weightsKg) {
+          for (final intake in [0.0, 60.0, 120.0, 300.0]) {
+            homeBloc.show(
+              _state(
+                macroIntake: intake,
+                userWeightKg: weightKg,
+                bodyWeightUnit: unit,
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(
+              tester.getRect(_waterButton),
+              before,
+              reason: '$intake g, $weightKg kg',
+            );
+          }
+        }
+        expectInReach(tester);
+      });
+    }
+
     testWidgets('while food is logged', (tester) async {
       for (final (size, bars) in [
         (const Size(393, 852), _notchIphone),

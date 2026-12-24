@@ -298,9 +298,16 @@ class _MacroTile extends StatelessWidget {
             ),
           ),
           const SizedBox(height: Dimens.spacing12),
-          Text(
-            '${intake.toInt()}/${goal.toInt()} g',
-            style: textTheme.bodySmall?.copyWith(color: palette.textStrong, fontWeight: FontWeight.w700),
+          // As high as a three-digit intake needs, so that logging food does
+          // not add a line and move what is below.
+          IndexedStack(
+            children: [
+              for (final grams in [intake.toInt(), 999])
+                Text(
+                  '$grams/${goal.toInt()} g',
+                  style: textTheme.bodySmall?.copyWith(color: palette.textStrong, fontWeight: FontWeight.w700),
+                ),
+            ],
           ),
         ],
       ),
