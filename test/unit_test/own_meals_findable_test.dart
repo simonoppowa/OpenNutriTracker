@@ -17,8 +17,10 @@ import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/usecase/resolve_parsed_meals_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/search_products_usecase.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/recent_meal_bloc.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 
 import '../helpers/fake_hive_db_provider.dart';
 import '../helpers/hive_test_setup.dart';
@@ -77,17 +79,22 @@ void main() {
     );
   }
 
+  SearchProductsUseCase searchUseCase({bool otherProfile = false}) =>
+      SearchProductsUseCase(
+        _NoRemote(),
+        intakes(otherProfile: otherProfile),
+        library,
+        _Cache(cacheBox),
+        RecipeDataSource(FakeHiveDBProvider(recipeBox: recipeBox)),
+        _Config(),
+      );
+
   Future<List<String?>> search(
     String query, {
     bool otherProfile = false,
   }) async {
-    final result = await SearchProductsUseCase(
-      _NoRemote(),
-      intakes(otherProfile: otherProfile),
-      library,
-      _Cache(cacheBox),
-      RecipeDataSource(FakeHiveDBProvider(recipeBox: recipeBox)),
-      _Config(),
+    final result = await searchUseCase(
+      otherProfile: otherProfile,
     ).searchOFFProductsByString(query);
     return result.meals.map((meal) => meal.name).toList();
   }
@@ -105,17 +112,16 @@ void main() {
   List<String?> saved() =>
       library.getAllCustomMeals().map((meal) => meal.name).toList();
 
-  Future<void> log(MealEntity meal, {Box<IntakeDBO>? box}) =>
-      (box ?? intakeBox).add(
-        IntakeDBO(
-          id: 'intake-${meal.code}',
-          unit: 'g',
-          amount: 100,
-          type: IntakeTypeDBO.lunch,
-          meal: MealDBO.fromMealEntity(meal),
-          dateTime: DateTime(2026, 12, 3, 12),
-        ),
-      );
+  Future<void> log(MealEntity meal, {int day = 3}) => intakeBox.add(
+    IntakeDBO(
+      id: 'intake-${meal.code}',
+      unit: 'g',
+      amount: 100,
+      type: IntakeTypeDBO.lunch,
+      meal: MealDBO.fromMealEntity(meal),
+      dateTime: DateTime(2026, 12, day, 12),
+    ),
+  );
 
   Future<void> save(MealEntity meal) =>
       library.saveCustomMeal(MealDBO.fromMealEntity(meal));
@@ -159,6 +165,15 @@ void main() {
     await log(_meal('uuid-1', 'Tomate Nudeln'));
 
     expect(await search('tomate nudeln'), ['Nudeln mit Tomate']);
+
+    // The AI logger, which wants the text as one piece, still gets the copy
+    // rather than a database food.
+    final resolved = await ResolveParsedMealsUseCase(
+      searchUseCase(),
+    ).resolve([const ParsedMealItem(query: 'tomate nudeln')]);
+    expect(resolved.single.candidates.map((meal) => meal.name), [
+      'Tomate Nudeln',
+    ]);
   });
 
   test('the Recently list ignores a space after the word and the order of '
@@ -170,18 +185,19 @@ void main() {
     expect(await recently('tomate reis'), isEmpty);
     // Only spaces is no search.
     expect(await recently('  '), ['Nudeln mit Tomate']);
+
+    // A better match that is older stays below.
+    await log(_meal('uuid-2', 'Tomate Nudeln'), day: 1);
+    expect(await recently('tomate nudeln'), [
+      'Nudeln mit Tomate',
+      'Tomate Nudeln',
+    ]);
   });
 }
 
-MealEntity _meal(
-  String? code,
-  String name, {
-  String? brands,
-  MealSourceEntity source = MealSourceEntity.custom,
-}) => MealEntity(
+MealEntity _meal(String code, String name) => MealEntity(
   code: code,
   name: name,
-  brands: brands,
   url: null,
   mealQuantity: '100',
   mealUnit: 'g',
@@ -189,7 +205,7 @@ MealEntity _meal(
   servingUnit: 'g',
   servingSize: '',
   nutriments: MealNutrimentsEntity.empty(),
-  source: source,
+  source: MealSourceEntity.custom,
 );
 
 class _NoRemote implements ProductsRepository {

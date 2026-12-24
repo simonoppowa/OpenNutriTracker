@@ -21,13 +21,19 @@ import 'package:opennutritracker/features/meal_detail/util/hydrate_off_meal.dart
 /// [remoteSourceFailed] is true only when the remote source threw — a
 /// genuine zero-row answer leaves it false. The "All" view needs the two
 /// apart: a provider outage must not read as "no matching foods".
+///
+/// [renamedCopies] are logged copies of the user's own foods that hold the
+/// typed text as one piece, where [meals] lists the food under another name
+/// that only holds its words. For the AI logger, which takes no such food.
 class SearchProductsResult {
   final List<MealEntity> meals;
+  final List<MealEntity> renamedCopies;
   final bool remoteSourceEmpty;
   final bool remoteSourceFailed;
 
   const SearchProductsResult({
     required this.meals,
+    this.renamedCopies = const [],
     required this.remoteSourceEmpty,
     this.remoteSourceFailed = false,
   });
@@ -213,6 +219,10 @@ class SearchProductsUseCase {
       ...fromRecipes,
       ...fromIntakeHistory,
     ]);
+    final looseKeys = {
+      for (final meal in own)
+        if (!mealHasPhrase(meal, searchString)) _dedupKey(meal),
+    };
 
     // Sorted with the most recently touched entries first.
     //
@@ -250,7 +260,7 @@ class SearchProductsUseCase {
         .where((meal) =>
             meal.backendSource == null ||
             config.isFoodSourceEnabled(meal.backendSource!))
-        .where((meal) => _mealMatchesSearch(meal, normalizedSearchString))
+        .where((meal) => mealHasPhrase(meal, searchString))
         .map((meal) => _freshest(meal, freshByKey))
         .toList();
 
@@ -289,15 +299,15 @@ class SearchProductsUseCase {
         ...fromRemote,
         ...fromCache,
       ]),
+      renamedCopies: _deduplicateMeals([
+        for (final meal in fromIntakeHistory)
+          if (looseKeys.contains(_dedupKey(meal)) &&
+              mealHasPhrase(meal, searchString))
+            meal,
+      ]),
       remoteSourceEmpty: remoteSourceEmpty,
       remoteSourceFailed: remoteFailed,
     );
-  }
-
-  bool _mealMatchesSearch(MealEntity meal, String normalizedSearchString) {
-    return (meal.name?.toLowerCase().contains(normalizedSearchString) ??
-            false) ||
-        (meal.brands?.toLowerCase().contains(normalizedSearchString) ?? false);
   }
 
   /// The fresh copy of [cached] when this search's remote page returned the

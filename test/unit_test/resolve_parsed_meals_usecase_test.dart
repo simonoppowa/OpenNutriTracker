@@ -213,7 +213,7 @@ void main() {
   });
 
   test('own content that only holds the words of the query is not selected, '
-      'for nobody reads the list before it is logged (#1752)', () async {
+      'for the user does not pick the first candidate (#1752)', () async {
     for (final source in [MealSourceEntity.custom, MealSourceEntity.recipe]) {
       final search = _FakeSearch(
         off: {

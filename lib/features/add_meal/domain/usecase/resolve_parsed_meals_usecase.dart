@@ -94,12 +94,31 @@ class ResolveParsedMealsUseCase {
     return Future.wait(items.map(_resolveOne));
   }
 
+  /// What may be logged for [query] out of one search.
+  ///
+  /// The top candidate is logged without the user picking it, and their own
+  /// foods stand above every database result. So one that only holds the
+  /// words of the query somewhere in its name, which is enough for a list
+  /// they read (#1752), is left out here: "Milk chocolate" must not become
+  /// their "Chocolate cake with milk". A copy they logged under a name that
+  /// does hold the query stands in for it.
+  ///
   /// A source that fails contributes nothing instead of failing the item.
   Future<List<MealEntity>> _search(
+    String query,
     Future<SearchProductsResult> Function() run,
   ) async {
     try {
-      return (await run()).meals;
+      final result = await run();
+      return [
+        ...result.renamedCopies,
+        ...result.meals.where(
+          (meal) =>
+              (meal.source != MealSourceEntity.custom &&
+                  meal.source != MealSourceEntity.recipe) ||
+              mealHasPhrase(meal, query),
+        ),
+      ];
     } catch (e, stackTrace) {
       _log.warning(
         'A food source failed during bulk resolution',
@@ -127,8 +146,12 @@ class ResolveParsedMealsUseCase {
     // trigger today — it is here so that a future change there cannot turn a
     // transient network error into a lost row.
     final results = await Future.wait([
-      _search(() => _searchProductsUseCase.searchOFFProductsByString(query)),
       _search(
+        query,
+        () => _searchProductsUseCase.searchOFFProductsByString(query),
+      ),
+      _search(
+        query,
         () => _searchProductsUseCase.searchFDCFoodByString(
           query,
           forResolution: true,
@@ -139,20 +162,7 @@ class ResolveParsedMealsUseCase {
     // mergeAndRankMeals still does the work only it does: dedup across
     // sources, near-duplicate collapsing, and keeping the user's own
     // content in a tier above remote results.
-    //
-    // The top candidate is logged without the user picking it, and their own
-    // foods stand above every database result. So one that only holds the
-    // words of the query somewhere in its name, which is enough for a list
-    // they read (#1752), is left out here: "Milk chocolate" must not become
-    // their "Chocolate cake with milk".
-    final merged = mergeAndRankMeals(results[0], results[1], query)
-        .where(
-          (meal) =>
-              (meal.source != MealSourceEntity.custom &&
-                  meal.source != MealSourceEntity.recipe) ||
-              mealHasPhrase(meal, query),
-        )
-        .toList();
+    final merged = mergeAndRankMeals(results[0], results[1], query);
 
     // Then re-order within those tiers with the inflection-tolerant score.
     // The shared ranker scores `eggs` against `Egg` at exactly 0.0, and
