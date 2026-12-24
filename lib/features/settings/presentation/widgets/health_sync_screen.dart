@@ -201,13 +201,14 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
   /// the feedback and a "no new workouts" toast would only read as a failure.
   Future<void> _runImport({bool reportCount = true}) async {
     try {
-      final imported = await locator<ImportWorkoutsUsecase>().importNow();
+      final importWorkouts = locator<ImportWorkoutsUsecase>();
+      final imported = await importWorkouts.importNow();
       await _reloadWatermark();
       if (!mounted) return;
       if (reportCount) {
         _showMessage(S.of(context).healthSyncImportedCountLabel(imported));
       }
-      if (imported > 0) {
+      if (imported > 0 || importWorkouts.energyUpdates > 0) {
         locator<HomeBloc>().add(const LoadItemsEvent());
         locator<DiaryBloc>().add(const LoadDiaryYearEvent());
         locator<CalendarDayBloc>().add(RefreshCalendarDayEvent());

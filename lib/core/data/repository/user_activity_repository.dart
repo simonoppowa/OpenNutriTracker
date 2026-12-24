@@ -24,12 +24,14 @@ class UserActivityRepository {
     double newDuration,
     double newBurnedKcal, {
     double? userKcal,
+    double? sourceReportedKcal,
   }) async {
     final dbo = await _userActivityDataSource.updateUserActivity(
       id,
       newDuration,
       newBurnedKcal,
       userKcal: userKcal,
+      sourceReportedKcal: sourceReportedKcal,
     );
     return dbo == null ? null : UserActivityEntity.fromUserActivityDBO(dbo);
   }
@@ -64,6 +66,15 @@ class UserActivityRepository {
 
   Future<Set<String>> getExternalIdsSince(DateTime from) async {
     return await _userActivityDataSource.getExternalIdsSince(from);
+  }
+
+  Future<List<UserActivityEntity>> getUserActivitiesByExternalId(
+    String externalId,
+  ) async {
+    final dbos = await _userActivityDataSource.getUserActivitiesByExternalId(
+      externalId,
+    );
+    return dbos.map(UserActivityEntity.fromUserActivityDBO).toList();
   }
 
   Future<List<UserActivityEntity>> getRecentUserActivity() async {

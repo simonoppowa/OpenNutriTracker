@@ -66,12 +66,14 @@ class UserActivityDataSource {
   /// Rewrites every stored copy of [id], so an install the old import
   /// doubled (#1357) ends up with copies that agree. The fields an edit
   /// does not set come from the last copy, which is the one the old edit
-  /// appended.
+  /// appended. [sourceReportedKcal] is set only by the workout import, when
+  /// the health store itself corrects what it reported.
   Future<UserActivityDBO?> updateUserActivity(
     String id,
     double newDuration,
     double newBurnedKcal, {
     double? userKcal,
+    double? sourceReportedKcal,
   }) async {
     log.fine('Updating user activity in db');
     final keys = [
@@ -91,7 +93,7 @@ class UserActivityDataSource {
       // Carried over rather than dropped: losing the external id would make
       // an edited imported workout eligible for a second import.
       externalId: existing.externalId,
-      sourceReportedKcal: existing.sourceReportedKcal,
+      sourceReportedKcal: sourceReportedKcal ?? existing.sourceReportedKcal,
     );
     await _userActivityBox.putAll({for (final key in keys) key: edited()});
     return _userActivityBox.get(keys.first);
@@ -149,6 +151,15 @@ class UserActivityDataSource {
         )
         .map((activity) => activity.externalId!)
         .toSet();
+  }
+
+  /// Every row imported from the platform record [externalId].
+  Future<List<UserActivityDBO>> getUserActivitiesByExternalId(
+    String externalId,
+  ) async {
+    return _userActivityBox.values
+        .where((activity) => activity.externalId == externalId)
+        .toList();
   }
 
   Future<List<UserActivityDBO>> getRecentlyAddedUserActivity({

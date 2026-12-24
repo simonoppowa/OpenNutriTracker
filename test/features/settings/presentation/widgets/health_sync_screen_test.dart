@@ -71,6 +71,9 @@ class _FakeImportWorkoutsUsecase extends Fake implements ImportWorkoutsUsecase {
   int importNowCalls = 0;
 
   @override
+  int energyUpdates = 0;
+
+  @override
   Future<int> importNow() async {
     importNowCalls++;
     return importedCount;

@@ -35,9 +35,11 @@ import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecas
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_physical_activity_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
@@ -124,6 +126,9 @@ class _FakeWorkoutReader extends Fake implements HealthConnectWorkoutReader {
     return calorieRecords;
   }
 }
+
+/// Editing an imported workout never needs the user's metrics.
+class _UnusedGetUser extends Fake implements GetUserUsecase {}
 
 ExternalWorkout _workout({
   String id = 'record-1',
@@ -489,9 +494,9 @@ void main() {
       await usecase.importNow();
 
       expect(messages, [
-        'Workout import read 3 workout(s): 1 imported, '
+        'Workout import read 3 workout(s): 1 imported, 0 updated, '
             '2 without energy or duration, 0 already imported or deleted',
-        'Workout import read 3 workout(s): 0 imported, '
+        'Workout import read 3 workout(s): 0 imported, 0 updated, '
             '2 without energy or duration, 1 already imported or deleted',
       ]);
     });
@@ -886,6 +891,198 @@ void main() {
     });
   });
 
+  // A health store can hold a session before all of its calories have
+  // synced. The row filed from the first part used to keep that figure.
+  group('ImportWorkoutsUsecase energy refresh', () {
+    final start = DateTime(2026, 5, 23, 7, 0);
+    final day = DateTime(2026, 5, 23);
+
+    Future<UserActivityEntity> row() async =>
+        UserActivityEntity.fromUserActivityDBO(
+          (await userActivityRepository.getAllUserActivityDBO()).single,
+        );
+
+    /// The base goals of a day with no activity on it, and what they have to
+    /// be with [kcal] credited.
+    Future<void> expectDayCredited(double kcal, {DateTime? on}) async {
+      final base = await getKcalGoalUsecase.getKcalGoal(
+        totalKcalActivitiesParam: 0,
+      );
+      final tracked = (await trackedDayRepository.getTrackedDay(on ?? day))!;
+      expect(tracked.calorieGoal, closeTo(base + kcal, 0.001));
+      expect(
+        tracked.carbsGoal,
+        closeTo(
+          await getMacroGoalUsecase.getCarbsGoal(base) +
+              MacroCalc.getTotalCarbsGoal(kcal),
+          0.001,
+        ),
+      );
+      expect(
+        tracked.fatGoal,
+        closeTo(
+          await getMacroGoalUsecase.getFatsGoal(base) +
+              MacroCalc.getTotalFatsGoal(kcal),
+          0.001,
+        ),
+      );
+      expect(
+        tracked.proteinGoal,
+        closeTo(
+          await getMacroGoalUsecase.getProteinsGoal(base) +
+              MacroCalc.getTotalProteinsGoal(kcal),
+          0.001,
+        ),
+      );
+    }
+
+    Future<void> importWith(double? kcal, {String type = 'RUNNING'}) async {
+      healthService.workouts = [
+        _workout(start: start, energyBurnedKcal: kcal, activityTypeName: type),
+      ];
+      await usecase.importNow();
+    }
+
+    test('a higher figure raises the row and its day', () async {
+      await importWith(40);
+      await importWith(500);
+
+      expect((await row()).burnedKcal, closeTo(500, 0.001));
+      expect((await row()).userKcal, closeTo(500, 0.001));
+      expect((await row()).sourceReportedKcal, closeTo(500, 0.001));
+      expect((await row()).externalId, 'record-1');
+      expect(usecase.energyUpdates, 1);
+      await expectDayCredited(500);
+    });
+
+    test('a lower figure takes the difference back', () async {
+      await importWith(500);
+      await importWith(320);
+
+      expect((await row()).burnedKcal, closeTo(320, 0.001));
+      await expectDayCredited(320);
+    });
+
+    test('an unchanged figure writes nothing', () async {
+      await importWith(500);
+      await importWith(500);
+
+      expect(usecase.energyUpdates, 0);
+      await expectDayCredited(500);
+    });
+
+    test('a figure that went missing leaves the row alone', () async {
+      await importWith(500);
+      await importWith(null);
+
+      expect((await row()).burnedKcal, closeTo(500, 0.001));
+      await expectDayCredited(500);
+    });
+
+    test('the credit share the row was filed with is kept', () async {
+      await configDataSource.setConfigHealthWorkoutKcalMultiplier(0.7);
+      await importWith(100);
+      // Moving the slider never changed rows already on file.
+      await configDataSource.setConfigHealthWorkoutKcalMultiplier(1);
+      await importWith(500);
+
+      expect((await row()).burnedKcal, closeTo(350, 0.001));
+      expect((await row()).sourceReportedKcal, closeTo(500, 0.001));
+      await expectDayCredited(350);
+    });
+
+    test('a workout whose length the user edited keeps their figure', () async {
+      await importWith(100);
+      final edited = await UpdateUserActivityUsecase(
+        userActivityRepository,
+        _UnusedGetUser(),
+      ).updateUserActivity(await row(), 30);
+      await importWith(500);
+
+      expect(edited!.burnedKcal, closeTo(50, 0.001));
+      expect((await row()).burnedKcal, closeTo(50, 0.001));
+      expect((await row()).duration, 30);
+      expect(usecase.energyUpdates, 0);
+    });
+
+    test('a custom workout whose kcal the user edited keeps it', () async {
+      await importWith(100, type: 'OTHER');
+      expect((await row()).physicalActivityEntity.isCustom, isTrue);
+      await UpdateUserActivityUsecase(
+        userActivityRepository,
+        _UnusedGetUser(),
+      ).updateUserActivity(await row(), 250);
+      await importWith(500, type: 'OTHER');
+
+      expect((await row()).burnedKcal, 250);
+      expect(usecase.energyUpdates, 0);
+    });
+
+    test('an unedited custom workout is updated', () async {
+      await importWith(100, type: 'OTHER');
+      await importWith(500, type: 'OTHER');
+
+      expect((await row()).burnedKcal, closeTo(500, 0.001));
+      expect((await row()).duration, closeTo(60, 0.001));
+      await expectDayCredited(500);
+    });
+
+    test('a deleted workout stays deleted', () async {
+      await importWith(100);
+      await deleteUsecase.deleteUserActivity(await row());
+      await importWith(500);
+
+      expect(await userActivityRepository.getAllUserActivityDBO(), isEmpty);
+      expect(usecase.energyUpdates, 0);
+    });
+
+    test('two rows holding one record are left alone', () async {
+      await importWith(100);
+      await activityBox.add(
+        UserActivityDBO.fromUserActivityEntity(await row()),
+      );
+      await importWith(500);
+
+      expect(usecase.energyUpdates, 0);
+      await expectDayCredited(100);
+    });
+
+    test(
+      'the difference lands on the logical day the row is listed on',
+      () async {
+        await configDataSource.setConfigDayStartOffsetHours(3);
+        healthService.workouts = [
+          _workout(start: DateTime(2026, 5, 23, 0, 30), energyBurnedKcal: 100),
+        ];
+        await usecase.importNow();
+        healthService.workouts = [
+          _workout(start: DateTime(2026, 5, 23, 0, 30), energyBurnedKcal: 500),
+        ];
+        await usecase.importNow();
+
+        await expectDayCredited(500, on: DateTime(2026, 5, 22));
+        expect(await trackedDayRepository.getTrackedDay(day), isNull);
+      },
+    );
+
+    test('a profile switch before the lock is taken changes nothing', () async {
+      await importWith(100);
+      healthService.workouts = [_workout(start: start)];
+      final switchDone = Completer<void>();
+      final switching = withTrackedDayLock(() => switchDone.future);
+
+      final run = usecase.importNow();
+      await pumpEventQueue();
+      provider.activeProfileId = 'profile-b';
+      switchDone.complete();
+      await switching;
+      await run;
+
+      expect((await row()).burnedKcal, closeTo(100, 0.001));
+      await expectDayCredited(100);
+    });
+  });
+
   group('ImportWorkoutsUsecase day boundary', () {
     test('a boundary moved during the platform read is the one the workout '
         'is credited under', () async {
@@ -1000,6 +1197,26 @@ void main() {
         expect(trackedDayBox.isEmpty, isTrue);
       },
     );
+
+    test('calories that arrive after the session complete the workout on '
+        'the next run', () async {
+      CalorieRecord quarter(int index) => CalorieRecord(
+        start: sessionStart.add(Duration(minutes: 15 * index)),
+        end: sessionStart.add(Duration(minutes: 15 * (index + 1))),
+        kcal: 100,
+        sourceName: 'com.fitbit.FitbitMobile',
+      );
+      reader.calorieRecords = [quarter(0)];
+      expect(await androidUsecase.importIfDue(), equals(1));
+
+      reader.calorieRecords = [for (var i = 0; i < 4; i++) quarter(i)];
+      ImportWorkoutsUsecase.clock = () => now.add(const Duration(hours: 1));
+
+      // The home page reloads the diary on anything but zero.
+      expect(await androidUsecase.importIfDue(), equals(1));
+      final row = (await userActivityRepository.getAllUserActivityDBO()).single;
+      expect(row.sourceReportedKcal, closeTo(400, 0.001));
+    });
 
     // #1459: the calorie read used to answer a rate limit with an empty list.
     test('a rate-limited calorie read files nothing, leaves the watermark, '
