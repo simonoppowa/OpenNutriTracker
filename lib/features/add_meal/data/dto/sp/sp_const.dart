@@ -180,8 +180,8 @@ class SPConst {
   /// Not derived from [translationLocaleOf]: that says which language the
   /// app's reader gets, and returns null for one without rows because each
   /// costs a request. These travel in one request together, where a locale
-  /// without rows costs nothing, so Russian, Spanish and Hungarian are
-  /// listed ahead of their rows.
+  /// without rows adds none, so Russian, Spanish and Hungarian are listed
+  /// ahead of their rows.
   static List<String> translationLocalesOf(QueryScript script) =>
       switch (script) {
         QueryScript.han => const ['zh'],

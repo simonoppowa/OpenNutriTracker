@@ -112,7 +112,8 @@ class SpFoodDataSource {
   ///    longer hide the English ones. Not for the resolver, which logs its
   ///    first match unread: in Turkish `pasta` is a cake.
   /// 3. The other languages written in the query's script, when 1 and 2
-  ///    found nothing: `Kartoffel` or `гречка` typed in an English app.
+  ///    found nothing: `Kartoffel` or `гречка` typed in an English app. A
+  ///    failure here is the search's only if nothing was asked before it.
   ///
   /// The other languages wait for an empty page because one spelling often
   /// names two foods. Asked together with English, `latte` would put the
@@ -130,9 +131,12 @@ class SpFoodDataSource {
     final canBeEnglish =
         script == QueryScript.latin || script == QueryScript.other;
 
+    final inAppLanguage =
+        locale != null && (canBeEnglish || scriptLocales.contains(locale));
+
     var localized = const <SpFoodDTO>[];
     var cut = false;
-    if (locale != null && (canBeEnglish || scriptLocales.contains(locale))) {
+    if (inAppLanguage) {
       (foods: localized, :cut) = await _searchByTranslation(
         supaBaseClient,
         [locale],
@@ -169,13 +173,20 @@ class SpFoodDataSource {
         if (other != locale) other,
     ];
     if (otherLocales.isEmpty) return const [];
-    final (foods: results, cut: _) = await _searchByTranslation(
-      supaBaseClient,
-      otherLocales,
-      searchString,
-      enabledSources,
-      forResolution: forResolution,
-    );
+    final List<SpFoodDTO> results;
+    try {
+      (foods: results, cut: _) = await _searchByTranslation(
+        supaBaseClient,
+        otherLocales,
+        searchString,
+        enabledSources,
+        forResolution: forResolution,
+      );
+    } catch (e) {
+      if (!canBeEnglish && !inAppLanguage) rethrow;
+      log.warning('Other languages unavailable, nothing found: $e');
+      return const [];
+    }
     log.fine('Searched $otherLocales: ${results.length} results');
     for (final food in results) {
       food.nameIsForeign = true;

@@ -619,6 +619,24 @@ void main() {
       );
     });
 
+    // The app's language or English has answered "nothing" by then, and
+    // that answer stands.
+    for (final (app, query) in [('en', 'Kartoffel'), ('de', 'patata')]) {
+      test('for the other languages leaves "$query" empty in $app', () async {
+        final backend = _Backend(_foods)
+          ..failing[SPConst.searchFoodTranslationMultiFn] = 500;
+        serve(backend);
+
+        expect(await search(app, query), isEmpty);
+        expect(
+          backend.functions.where(
+            (fn) => fn == SPConst.searchFoodTranslationMultiFn,
+          ),
+          hasLength(1),
+        );
+      });
+    }
+
     test('of the new function is an error, not "no results"', () async {
       final backend = _Backend(_foods)
         ..failing[SPConst.searchFoodTranslationMultiFn] = 500;
