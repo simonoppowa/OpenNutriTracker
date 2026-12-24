@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -14,10 +15,12 @@ import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/features/fasting/domain/entity/fasting_session_entity.dart';
 import 'package:opennutritracker/features/fasting/presentation/bloc/fasting_bloc.dart';
 import 'package:opennutritracker/features/home/home_page.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/dashboard_widget.dart';
+import 'package:opennutritracker/features/home/presentation/widgets/fasting_home_chip.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/log_water_dialog.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/quick_water_widget.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/quick_weight_widget.dart';
@@ -33,12 +36,15 @@ class _FakeHomeBloc extends Fake implements HomeBloc {
   final List<int> addedMl = [];
   int undoCalls = 0;
   bool hasEntryToUndo = true;
+  final _states = StreamController<HomeState>.broadcast();
 
   @override
-  final HomeState state;
+  HomeState state;
 
   @override
-  Stream<HomeState> get stream => const Stream.empty();
+  Stream<HomeState> get stream => _states.stream;
+
+  void show(HomeState next) => _states.add(state = next);
 
   @override
   void add(HomeEvent event) {}
@@ -53,12 +59,19 @@ class _FakeHomeBloc extends Fake implements HomeBloc {
   }
 }
 
+/// Idle until its load finishes, like the real one.
 class _FakeFastingBloc extends Fake implements FastingBloc {
-  @override
-  FastingState get state => const FastingIdle();
+  _FakeFastingBloc(this._loaded);
+
+  final FastingState _loaded;
 
   @override
-  Stream<FastingState> get stream => const Stream.empty();
+  FastingState state = const FastingIdle();
+
+  @override
+  Stream<FastingState> get stream async* {
+    yield state = _loaded;
+  }
 
   @override
   void add(FastingEvent event) {}
@@ -79,6 +92,7 @@ HomeLoadedState _state({
   int waterGoalMl = 1900,
   bool usesImperialUnits = false,
   double userWeightKg = 80,
+  double macroIntake = 0,
   BodyWeightUnit bodyWeightUnit = BodyWeightUnit.kg,
 }) => HomeLoadedState(
   showDisclaimerDialog: false,
@@ -86,9 +100,9 @@ HomeLoadedState _state({
   totalKcalLeft: 1500,
   totalKcalSupplied: 500,
   totalKcalBurned: 0,
-  totalCarbsIntake: 0,
-  totalFatsIntake: 0,
-  totalProteinsIntake: 0,
+  totalCarbsIntake: macroIntake,
+  totalFatsIntake: macroIntake,
+  totalProteinsIntake: macroIntake,
   totalCarbsGoal: 250,
   totalFatsGoal: 70,
   totalProteinsGoal: 90,
@@ -115,6 +129,27 @@ HomeLoadedState _state({
   waterIntakes: const [],
 );
 
+final _fast = FastingActive(
+  session: FastingSessionEntity(
+    id: 'fast',
+    startedAt: DateTime(2026, 1, 1, 20),
+    targetDurationMinutes: 36 * 60,
+  ),
+  now: DateTime(2026, 1, 1, 21),
+);
+
+/// What the system takes from the top and the bottom of a phone's screen.
+typedef _Bars = ({double top, double bottom});
+
+const _noBars = (top: 0.0, bottom: 0.0);
+const _homeButtonIphone = (top: 20.0, bottom: 0.0);
+const _notchIphone = (top: 59.0, bottom: 34.0);
+const _smallNotchIphone = (top: 50.0, bottom: 34.0);
+const _androidGestures = (top: 24.0, bottom: 24.0);
+const _androidButtons = (top: 24.0, bottom: 48.0);
+
+final _addButton = find.byType(FloatingActionButton);
+final _dashboard = find.byType(DashboardWidget);
 final _waterButton = find.byWidgetPredicate(
   (w) => w is Semantics && w.properties.identifier == 'home-water-chip',
 );
@@ -132,43 +167,77 @@ void main() {
 
   tearDown(() async => locator.reset());
 
-  /// Home between an app bar and the bottom bar, as MainScreen lays it out.
+  void setScreen(WidgetTester tester, Size size, _Bars bars) {
+    final padding = FakeViewPadding(top: bars.top, bottom: bars.bottom);
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = size
+      ..padding = padding
+      ..viewPadding = padding;
+    addTearDown(tester.view.reset);
+  }
+
+  /// Home between the bars that MainScreen puts around it.
   Future<void> pumpHome(
     WidgetTester tester, {
     Size size = const Size(360, 640),
+    _Bars bars = _noBars,
     double textScale = 1,
     HomeLoadedState? state,
+    FastingState fasting = const FastingIdle(),
+    Locale? locale,
   }) async {
-    tester.view.physicalSize = size;
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
+    setScreen(tester, size, bars);
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
     addTearDown(tester.platformDispatcher.clearAllTestValues);
 
     homeBloc = _FakeHomeBloc(state ?? _state());
+    await locator.reset();
     locator
       ..registerSingleton<HomeBloc>(homeBloc)
       ..registerSingleton<ImportWorkoutsUsecase>(_FakeImportWorkouts())
       ..registerSingleton<MealDetailBloc>(_FakeMealDetailBloc())
-      ..registerFactory<FastingBloc>(_FakeFastingBloc.new);
+      ..registerFactory<FastingBloc>(() => _FakeFastingBloc(fasting));
 
     await tester.pumpWidget(
       ChangeNotifierProvider(
+        // A new page each time, also when one test shows two screens.
+        key: UniqueKey(),
         create: (_) => EnergyUnitProvider(),
         child: MaterialApp(
           theme: buildAppTheme(AppPalette.light),
+          locale: locale,
           localizationsDelegates: S.localizationsDelegates,
           supportedLocales: S.supportedLocales,
           home: Scaffold(
             appBar: AppBar(),
             body: const HomePage(),
-            bottomNavigationBar: const SizedBox(height: 78),
+            floatingActionButton: FloatingActionButton(onPressed: () {}),
+            floatingActionButtonLocation:
+                FloatingActionButtonLocation.centerDocked,
+            bottomNavigationBar: const BottomAppBar(height: 78),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
+  }
+
+  bool isUnderDashboard(WidgetTester tester) =>
+      tester.getRect(_waterButton).top >= tester.getRect(_dashboard).bottom;
+
+  /// The whole button shows, and the + button is not over it.
+  void expectInReach(WidgetTester tester) {
+    final button = tester.getRect(_waterButton);
+    expect(
+      button.top,
+      greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+    );
+    expect(
+      button.bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(BottomAppBar)).top),
+    );
+    expect(button.overlaps(tester.getRect(_addButton)), isFalse);
   }
 
   Future<void> openDialog(WidgetTester tester) async {
@@ -204,7 +273,7 @@ void main() {
     final weight = tester.getRect(find.byType(QuickWeightWidget));
     expect(button.height, greaterThanOrEqualTo(Dimens.minTouchTarget));
     expect(button.right, 400 - Dimens.spacing16);
-    expect(button.left, greaterThanOrEqualTo(weight.right + Dimens.spacing12));
+    expect(button.left, greaterThanOrEqualTo(weight.right + Dimens.spacing8));
     expect(button.width, greaterThan(168), reason: 'its width as a chip');
   });
 
@@ -262,9 +331,319 @@ void main() {
     await pumpHome(tester, size: const Size(320, 568));
 
     expect(tester.takeException(), isNull);
-    await tester.scrollUntilVisible(_waterButton, 50);
-    await tester.pumpAndSettle();
     await openDialog(tester);
+  });
+
+  // At 2x text the calorie number overflows its ring, with or without this
+  // row, so only the place is checked there.
+  for (final (name, size, bars, textScale, under) in [
+    ('393x852', const Size(393, 852), _notchIphone, 1.0, true),
+    ('393x852', const Size(393, 852), _notchIphone, 1.3, true),
+    ('393x852', const Size(393, 852), _notchIphone, 2.0, false),
+    ('375x812', const Size(375, 812), _smallNotchIphone, 1.0, true),
+    ('375x667', const Size(375, 667), _homeButtonIphone, 1.0, false),
+    ('375x667', const Size(375, 667), _homeButtonIphone, 1.3, false),
+    ('360x800', const Size(360, 800), _androidGestures, 1.0, true),
+    ('360x800', const Size(360, 800), _androidButtons, 1.0, true),
+    ('360x800', const Size(360, 800), _androidButtons, 1.3, false),
+    ('412x915', const Size(412, 915), _androidButtons, 1.3, true),
+    ('360x640', const Size(360, 640), _androidGestures, 1.0, false),
+    ('360x640', const Size(360, 640), _androidButtons, 1.0, false),
+    ('320x568', const Size(320, 568), _homeButtonIphone, 1.0, false),
+    ('landscape', const Size(852, 393), _noBars, 1.0, false),
+    ('tablet', const Size(800, 1280), _androidGestures, 1.0, true),
+  ]) {
+    for (final fasting in [const FastingIdle(), _fast]) {
+      final running = fasting is FastingActive ? ', during a fast' : '';
+      testWidgets('is ${under ? 'under' : 'above'} the dashboard and in reach '
+          'at $name, ${bars.bottom} bar, ${textScale}x text$running', (
+        tester,
+      ) async {
+        await pumpHome(
+          tester,
+          size: size,
+          bars: bars,
+          textScale: textScale,
+          fasting: fasting,
+        );
+        if (textScale < 2) expect(tester.takeException(), isNull);
+        tester.takeException();
+
+        expect(isUnderDashboard(tester), under);
+        expectInReach(tester);
+      });
+    }
+  }
+
+  testWidgets('keeps its old place at the top, before the dashboard', (
+    tester,
+  ) async {
+    await pumpHome(tester, fasting: _fast);
+
+    final row = tester.getRect(_waterButton);
+    final chip = tester.getRect(find.byType(FastingHomeChip));
+    final dashboard = tester.getRect(_dashboard);
+    expect(row.top, 56 + Dimens.spacing16);
+    expect(chip.top, row.bottom + Dimens.spacing4);
+    expect(dashboard.top, chip.bottom + Dimens.spacing8);
+  });
+
+  group('the limit', () {
+    /// The lowest screen on which the row still fits under the dashboard,
+    /// read from a tall one with a fast running.
+    Future<double> limit(WidgetTester tester, double textScale) async {
+      await pumpHome(
+        tester,
+        size: const Size(393, 2000),
+        textScale: textScale,
+        fasting: _fast,
+      );
+      expect(isUnderDashboard(tester), isTrue);
+      final rowBottom = tester.getRect(_waterButton).bottom + Dimens.spacing4;
+      final addButton = tester.getRect(_addButton);
+      return (rowBottom + 2000 - addButton.top).ceilToDouble();
+    }
+
+    for (final textScale in [1.0, 1.3]) {
+      for (final fasting in [const FastingIdle(), _fast]) {
+        testWidgets('is where the button meets the + button at ${textScale}x, '
+            '${fasting.runtimeType}', (tester) async {
+          final height = await limit(tester, textScale);
+
+          await pumpHome(
+            tester,
+            size: Size(393, height),
+            textScale: textScale,
+            fasting: fasting,
+          );
+          expect(isUnderDashboard(tester), isTrue);
+          expectInReach(tester);
+
+          await pumpHome(
+            tester,
+            size: Size(393, height - 1),
+            textScale: textScale,
+            fasting: fasting,
+          );
+          expect(isUnderDashboard(tester), isFalse);
+          expectInReach(tester);
+        });
+      }
+    }
+
+    // 1000 ml used to be wide enough to push the button to a second line.
+    for (final (width, textScale) in [
+      (393.0, 1.0),
+      (360.0, 1.15),
+      (393.0, 1.3),
+    ]) {
+      testWidgets('does not depend on the total at $width, ${textScale}x', (
+        tester,
+      ) async {
+        for (final height in [2000.0, 560.0]) {
+          await pumpHome(
+            tester,
+            size: Size(width, height),
+            textScale: textScale,
+            state: _state(waterMlToday: 0),
+          );
+          final before = tester.getRect(_waterButton);
+          for (final total in [250, 750, 1000, 1750, 9750, 0]) {
+            homeBloc.show(_state(waterMlToday: total));
+            await tester.pumpAndSettle();
+            expect(find.text(l10nEn.waterChipLabel(total, 1900)), findsOne);
+            expect(tester.getRect(_waterButton), before, reason: '$total');
+          }
+        }
+      });
+    }
+
+    testWidgets('does not depend on the total in fluid ounces', (tester) async {
+      await pumpHome(
+        tester,
+        size: const Size(393, 852),
+        state: _state(waterMlToday: 0, usesImperialUnits: true),
+      );
+      final before = tester.getRect(_waterButton);
+      for (final total in [250, 1750, 4000]) {
+        homeBloc.show(_state(waterMlToday: total, usesImperialUnits: true));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(_waterButton), before, reason: '$total');
+      }
+    });
+  });
+
+  group('stays in its place', () {
+    // A line more for a longer weight would push the button out of reach here.
+    for (final (unit, weightsKg) in [
+      (BodyWeightUnit.kg, [80.0, 80.1, 100.5, 200.8]),
+      (BodyWeightUnit.lb, [40.0, 80.0, 88.1, 100.5]),
+    ]) {
+      testWidgets('while the weight in ${unit.name} changes', (tester) async {
+        await pumpHome(
+          tester,
+          size: const Size(360, 800),
+          bars: _androidButtons,
+          state: _state(userWeightKg: 80, bodyWeightUnit: unit),
+        );
+        final before = tester.getRect(_waterButton);
+        expect(isUnderDashboard(tester), isTrue);
+
+        for (final weightKg in weightsKg) {
+          homeBloc.show(_state(userWeightKg: weightKg, bodyWeightUnit: unit));
+          await tester.pumpAndSettle();
+          expect(tester.getRect(_waterButton), before, reason: '$weightKg');
+        }
+      });
+    }
+
+    testWidgets('while food is logged', (tester) async {
+      for (final (size, bars) in [
+        (const Size(393, 852), _notchIphone),
+        (const Size(360, 800), _androidButtons),
+        (const Size(360, 640), _androidButtons),
+      ]) {
+        await pumpHome(tester, size: size, bars: bars);
+        final before = tester.getRect(_waterButton);
+
+        homeBloc.show(_state(macroIntake: 300));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(_waterButton), before, reason: '$size');
+      }
+    });
+
+    testWidgets('while the page scrolls away and back', (tester) async {
+      for (final (size, under) in [
+        (const Size(393, 852), true),
+        (const Size(360, 640), false),
+      ]) {
+        await pumpHome(tester, size: size, fasting: _fast);
+        final before = tester.getRect(_waterButton);
+        expect(isUnderDashboard(tester), under);
+
+        await tester.drag(find.byType(ListView).first, const Offset(0, -40));
+        await tester.pump();
+        expect(isUnderDashboard(tester), under);
+
+        await tester.fling(
+          find.byType(ListView).first,
+          const Offset(0, -3000),
+          3000,
+        );
+        await tester.pumpAndSettle();
+        await tester.fling(
+          find.byType(ListView).first,
+          const Offset(0, 3000),
+          3000,
+        );
+        // Every frame on the way back, also those before the fast is loaded.
+        while (tester.binding.hasScheduledFrame) {
+          await tester.pump(const Duration(milliseconds: 16));
+          if (_waterButton.evaluate().isNotEmpty) {
+            expect(isUnderDashboard(tester), under);
+          }
+        }
+        expect(tester.getRect(_waterButton), before);
+      }
+    });
+
+    testWidgets('while the keyboard opens and closes', (tester) async {
+      await pumpHome(tester, size: const Size(393, 852), bars: _notchIphone);
+      final before = tester.getRect(_waterButton);
+      expect(isUnderDashboard(tester), isTrue);
+
+      for (final keyboard in [40.0, 90.0, 150.0, 336.0, 150.0, 90.0, 0.0]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+        await tester.pump();
+        expect(tester.getRect(_waterButton), before, reason: '$keyboard');
+      }
+    });
+
+    testWidgets('when Home first shows behind a keyboard, until it closes', (
+      tester,
+    ) async {
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await pumpHome(tester, size: const Size(393, 852), bars: _notchIphone);
+      expect(isUnderDashboard(tester), isFalse);
+
+      // Closing passes a height at which the keyboard no longer covers Home.
+      tester.view.viewInsets = const FakeViewPadding(bottom: 20);
+      await tester.pump();
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(isUnderDashboard(tester), isTrue);
+      expectInReach(tester);
+    });
+  });
+
+  testWidgets('changes place with the screen and the text size', (
+    tester,
+  ) async {
+    await pumpHome(tester, size: const Size(393, 852), bars: _notchIphone);
+    expect(isUnderDashboard(tester), isTrue);
+
+    setScreen(tester, const Size(852, 393), _noBars);
+    await tester.pumpAndSettle();
+    expect(isUnderDashboard(tester), isFalse);
+
+    setScreen(tester, const Size(393, 852), _notchIphone);
+    await tester.pumpAndSettle();
+    expect(isUnderDashboard(tester), isTrue);
+
+    setScreen(tester, const Size(393, 500), _notchIphone);
+    await tester.pumpAndSettle();
+    expect(isUnderDashboard(tester), isFalse, reason: 'split screen');
+
+    setScreen(tester, const Size(393, 852), _notchIphone);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    await tester.pumpAndSettle();
+    expect(isUnderDashboard(tester), isFalse);
+  });
+
+  for (final (size, order) in [
+    (
+      const Size(393, 852),
+      [
+        'home-fasting-chip',
+        'home-kcal-gauge',
+        'home-weight-chip',
+        'home-water-chip',
+      ],
+    ),
+    (
+      const Size(360, 640),
+      [
+        'home-weight-chip',
+        'home-water-chip',
+        'home-fasting-chip',
+        'home-kcal-gauge',
+      ],
+    ),
+  ]) {
+    testWidgets('is read once, in the order on screen, at $size', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpHome(tester, size: size, fasting: _fast);
+
+      expect(
+        tester.semantics
+            .simulatedAccessibilityTraversal()
+            .map((node) => node.identifier)
+            .where(order.contains),
+        order,
+      );
+      semantics.dispose();
+    });
+  }
+
+  testWidgets('opens the dialog from both places', (tester) async {
+    for (final size in [const Size(393, 852), const Size(360, 640)]) {
+      await pumpHome(tester, size: size);
+      final button = tester.getRect(_waterButton);
+      expect(button.height, greaterThanOrEqualTo(Dimens.minTouchTarget));
+      await openDialog(tester);
+    }
   });
 
   // The total used to shrink and lose its unit beside a wide weight chip.

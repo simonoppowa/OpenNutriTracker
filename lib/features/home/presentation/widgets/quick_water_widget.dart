@@ -16,6 +16,9 @@ class QuickWaterWidget extends StatelessWidget {
   // #1306: water is a food volume, so it follows the food unit preference.
   final bool usesImperialUnits;
 
+  /// Four digits: a day over 10 litres makes the button wider.
+  static const _widestTotalMl = 9999;
+
   const QuickWaterWidget({
     super.key,
     required this.waterMlToday,
@@ -26,12 +29,12 @@ class QuickWaterWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final label = usesImperialUnits
+    String labelFor(int totalMl) => usesImperialUnits
         ? s.waterChipLabelFlOz(
-            UnitCalc.mlToFlOz(waterMlToday.toDouble()).round(),
+            UnitCalc.mlToFlOz(totalMl.toDouble()).round(),
             UnitCalc.mlToFlOz(waterGoalMl.toDouble()).round(),
           )
-        : s.waterChipLabel(waterMlToday, waterGoalMl);
+        : s.waterChipLabel(totalMl, waterGoalMl);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final accent = Theme.of(context).colorScheme.primary;
@@ -47,10 +50,9 @@ class QuickWaterWidget extends StatelessWidget {
           onTap: () => _showDialog(context),
           child: Container(
             constraints: const BoxConstraints(minHeight: Dimens.minTouchTarget),
-            padding: const EdgeInsets.symmetric(
-              horizontal: Dimens.spacing12,
-              vertical: Dimens.spacing8,
-            ),
+            // Narrow enough to fit beside any weight in kg or lb on a 360 dp
+            // wide screen at default text size.
+            padding: const EdgeInsets.all(Dimens.spacing8),
             decoration: BoxDecoration(
               color: palette.surface,
               borderRadius: Dimens.borderRadiusM,
@@ -64,24 +66,32 @@ class QuickWaterWidget extends StatelessWidget {
                   size: 24,
                   color: palette.protein,
                 ),
-                const SizedBox(width: Dimens.spacing8),
+                const SizedBox(width: Dimens.spacing4),
                 Flexible(
-                  child: AutoSizeText(
-                    label,
-                    maxLines: 1,
-                    minFontSize: 10,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.labelLarge?.copyWith(
-                      color: palette.textStrong,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  // As wide as the longest total of a day, so that the button
+                  // does not grow onto a second line while water is logged.
+                  child: IndexedStack(
+                    alignment: AlignmentDirectional.centerStart,
+                    children: [
+                      for (final totalMl in [waterMlToday, _widestTotalMl])
+                        AutoSizeText(
+                          labelFor(totalMl),
+                          maxLines: 1,
+                          minFontSize: 10,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.labelLarge?.copyWith(
+                            color: palette.textStrong,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: Dimens.spacing4),
                 Semantics(
                   identifier: 'home-water-edit',
                   container: true,
-                  child: Icon(Icons.add_rounded, size: 28, color: accent),
+                  child: Icon(Icons.add_rounded, size: 24, color: accent),
                 ),
               ],
             ),
