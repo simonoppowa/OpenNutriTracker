@@ -128,30 +128,31 @@ class SharedRecipeIngredient {
       ];
 
   RecipeIngredientEntity toIngredient() {
-    return RecipeIngredientEntity(
-      snapshotMeal: MealEntity(
-        code: IdGenerator.getUniqueID(),
-        name: name,
-        brands: brands,
-        thumbnailImageUrl: thumbnailImageUrl,
-        mainImageUrl: null,
-        url: null,
-        mealQuantity: null,
-        mealUnit: countedInServings ? 'gml' : null,
-        servingQuantity: countedInServings ? MealEntity.countedServing : null,
-        servingUnit: countedInServings ? MealEntity.countedServingUnit : null,
-        servingSize: null,
-        nutriments: MealNutrimentsEntity(
-          energyKcal100: energyKcal100,
-          carbohydrates100: carbohydrates100,
-          fat100: fat100,
-          proteins100: proteins100,
-          sugars100: sugars100,
-          saturatedFat100: saturatedFat100,
-          fiber100: fiber100,
-        ),
-        source: MealSourceEntity.custom,
+    final meal = MealEntity(
+      code: IdGenerator.getUniqueID(),
+      name: name,
+      brands: brands,
+      thumbnailImageUrl: thumbnailImageUrl,
+      mainImageUrl: null,
+      url: null,
+      mealQuantity: null,
+      mealUnit: null,
+      servingQuantity: null,
+      servingUnit: null,
+      servingSize: null,
+      nutriments: MealNutrimentsEntity(
+        energyKcal100: energyKcal100,
+        carbohydrates100: carbohydrates100,
+        fat100: fat100,
+        proteins100: proteins100,
+        sugars100: sugars100,
+        saturatedFat100: saturatedFat100,
+        fiber100: fiber100,
       ),
+      source: MealSourceEntity.custom,
+    );
+    return RecipeIngredientEntity(
+      snapshotMeal: countedInServings ? meal.asCountedInServings() : meal,
       amount: amount,
       unit: unit,
       convertedAmountG: convertedAmountG,

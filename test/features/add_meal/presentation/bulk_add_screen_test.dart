@@ -869,6 +869,24 @@ void main() {
     expect(find.text(lookupS(const Locale('en')).servingLabel), findsNothing);
   });
 
+  testWidgets('a serving nobody weighed shows no grams (#1751)', (tester) async {
+    final bread = _meal('Bread', servingQuantity: 38);
+    for (final (meal, hint) in [
+      (bread, findsOneWidget),
+      (bread.asCountedInServings(), findsNothing),
+    ]) {
+      await _register({
+        'bread': [meal],
+      });
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await _parse(tester, '3 bread');
+      expect(find.text(l10nEn.servingLabel), findsOneWidget);
+      expect(find.textContaining('≈'), hint);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('and never in a locale that word is not written in', (
     tester,
   ) async {

@@ -175,7 +175,7 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
       vitaminB12100: fromTextOrOld(vitaminB12Text, oldMealEntity.nutriments.vitaminB12100),
     );
 
-    return MealEntity(
+    final meal = MealEntity(
       // #167: a user-typed or scanned barcode wins over whatever came
       // from the originating OFF/FDC record, but only when the override
       // was actually supplied. Empty-string is treated as "clear" so a
@@ -190,24 +190,16 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
       url: oldMealEntity.url,
       thumbnailImageUrl: oldMealEntity.thumbnailImageUrl,
       mainImageUrl: oldMealEntity.mainImageUrl,
-      mealQuantity: countedInServings
-          ? null
-          : mealQuantityText.toStringOrNull(),
-      mealUnit: countedInServings ? 'g/ml' : unitText,
-      servingQuantity: countedInServings
-          ? MealEntity.countedServing
-          : servingQuantityText.toDoubleOrNull(),
+      mealQuantity: mealQuantityText.toStringOrNull(),
+      mealUnit: unitText,
+      servingQuantity: servingQuantityText.toDoubleOrNull(),
       // The custom-meal form has a single unit selector shared by the meal
       // size and the serving size, so the serving unit is that selected unit
       // — not the serving *quantity* text, which used to land here and made
       // the meal-detail serving option read "Serving (50.0 50)" instead of
       // "Serving (50 g)" (#495).
-      servingUnit: countedInServings
-          ? MealEntity.countedServingUnit
-          : unitText,
-      servingSize: keepServingSize && !countedInServings
-          ? oldMealEntity.servingSize
-          : null,
+      servingUnit: unitText,
+      servingSize: keepServingSize ? oldMealEntity.servingSize : null,
       nutriments: newMealNutriments,
       source: oldMealEntity.source,
       // #64 follow-up: a freshly-picked local photo wins over what was
@@ -217,6 +209,7 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
           ? null
           : (localImagePathOverride ?? oldMealEntity.localImagePath),
     );
+    return countedInServings ? meal.asCountedInServings() : meal;
   }
 
   /// Persist custom meal template so it appears in Recent Meals before first log (#267)

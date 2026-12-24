@@ -88,11 +88,6 @@ class _EditMealScreenState extends State<EditMealScreen> {
   final _servingWeightTextController = TextEditingController();
   final _nutrientScaler = NutrientFieldScaler();
 
-  /// What the weight field was filled with, and the exact metric weight that
-  /// text stands for (null for a blank one).
-  String _shownServingWeight = '';
-  double? _knownServingWeight;
-
   /// True while Advanced holds the totals of a serving without a weight.
   bool _servingHasNoWeight = false;
 
@@ -363,10 +358,11 @@ class _EditMealScreenState extends State<EditMealScreen> {
     final text = _nutrientScaler.textOf(_kcalTextController);
     final entered = double.tryParse(text);
     if (entered == null || !usesKj) return entered;
-    final untouched = text != _kcalTextController.text;
     final kcal = UnitCalc.kjToKcal(entered);
     return double.parse(
-      untouched ? kcal.toStringAsPrecision(12) : kcal.toStringAsFixed(1),
+      _nutrientScaler.isEdited(_kcalTextController)
+          ? kcal.toStringAsFixed(1)
+          : kcal.toStringAsPrecision(12),
     );
   }
 
@@ -416,12 +412,14 @@ class _EditMealScreenState extends State<EditMealScreen> {
   String get _servingWeightUnit => selectedUnit == 'ml' ? 'ml' : 'g';
 
   bool get _servingWeightEdited =>
-      _servingWeightTextController.text != _shownServingWeight;
+      _nutrientScaler.isEdited(_servingWeightTextController);
 
   /// The weight of one serving in g or ml, or null when it is blank or not a
   /// weight; [_servingWeightInvalid] tells those apart.
   double? get _servingWeight {
-    if (!_servingWeightEdited) return _knownServingWeight;
+    if (!_servingWeightEdited) {
+      return _nutrientScaler.exactOf(_servingWeightTextController);
+    }
     final text = _servingWeightTextController.text;
     if (_positive(text) == null) return null;
     return _positive(
@@ -455,13 +453,12 @@ class _EditMealScreenState extends State<EditMealScreen> {
         : _positive(_metricSizeText(_servingQuantityTextController)) ??
               _servingWeightInText ??
               (hasNutrients ? base : null);
-    _knownServingWeight = weight;
-    _shownServingWeight = weight == null
+    _servingWeightTextController.text = weight == null
         ? ''
         : _usesImperialUnits
         ? _convertToImperial(weight.toString(), _servingWeightUnit)
         : _plain(weight);
-    _servingWeightTextController.text = _shownServingWeight;
+    _nutrientScaler.hold(_servingWeightTextController, weight);
     if (weight != null) {
       _nutrientScaler.scale(_nutrientControllers, weight / base);
     }

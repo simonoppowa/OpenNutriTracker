@@ -95,15 +95,15 @@ class RecipeEntity extends Equatable {
     name: name,
     url: null,
     mealQuantity: null,
-    mealUnit: 'gml',
-    servingQuantity: MealEntity.countedServing,
-    servingUnit: MealEntity.countedServingUnit,
+    mealUnit: null,
+    servingQuantity: null,
+    servingUnit: null,
     servingSize: null,
     nutriments: aggregatedNutrimentsPer100.scaledBy(
       totalWeightG / servings / MealEntity.countedServing,
     ),
     source: MealSourceEntity.recipe,
-  );
+  ).asCountedInServings();
 
   // Adapts the recipe to a MealEntity so it slots into the existing search
   // results, MealDetailScreen, and IntakeDBO snapshot pipeline with no

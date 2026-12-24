@@ -175,7 +175,10 @@ class MealEntity extends Equatable {
   bool get isCountedInServings =>
       servingUnit == countedServingUnit &&
       servingQuantity == countedServing &&
-      (mealUnit == 'g/ml' || mealUnit == 'gml');
+      mealUnit == _countedMealUnit;
+
+  /// The generic unit, as for any food that is neither a solid nor a liquid.
+  static const _countedMealUnit = 'g/ml';
 
   /// The text the search scorers match this meal on: for a backend record
   /// the [name] up to its first comma — "Egg" for "Egg, whole, raw" — and
@@ -344,6 +347,32 @@ class MealEntity extends Equatable {
     servingSizeIsLocalized: servingSizeIsLocalized,
     portions: portions,
     portionsUnavailable: true,
+    localImagePath: localImagePath,
+    detailed: detailed,
+  );
+
+  /// The same meal marked as [isCountedInServings], with [nutriments] taken
+  /// as the totals of one serving. The only place that writes the mark. A
+  /// size goes, because it would be a weight again.
+  MealEntity asCountedInServings() => MealEntity(
+    code: code,
+    name: name,
+    brands: brands,
+    thumbnailImageUrl: thumbnailImageUrl,
+    mainImageUrl: mainImageUrl,
+    url: url,
+    mealQuantity: null,
+    mealUnit: _countedMealUnit,
+    servingQuantity: countedServing,
+    servingUnit: countedServingUnit,
+    servingSize: null,
+    nutriments: nutriments,
+    source: source,
+    backendSource: backendSource,
+    machineTranslatedName: machineTranslatedName,
+    servingSizeIsLocalized: servingSizeIsLocalized,
+    portions: portions,
+    portionsUnavailable: portionsUnavailable,
     localImagePath: localImagePath,
     detailed: detailed,
   );

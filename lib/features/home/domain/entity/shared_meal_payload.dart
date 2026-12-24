@@ -183,7 +183,7 @@ class SharedMealItem {
   }
 
   MealEntity toMealEntity() {
-    return MealEntity(
+    final meal = MealEntity(
       // FDC items keep their original code so the receiver's cache can dedupe
       // future searches; custom items get a fresh UUID since they're a new
       // entry in the receiver's library.
@@ -199,9 +199,9 @@ class SharedMealItem {
       // The payload carries no meal unit, but the entry unit implies it, so
       // the amount reads as grams or millilitres (or oz / fl.oz for imperial
       // users) instead of the generic g/ml.
-      mealUnit: countedInServings ? 'gml' : sharedBaseUnitOf(unit),
-      servingQuantity: countedInServings ? MealEntity.countedServing : null,
-      servingUnit: countedInServings ? MealEntity.countedServingUnit : null,
+      mealUnit: sharedBaseUnitOf(unit),
+      servingQuantity: null,
+      servingUnit: null,
       servingSize: null,
       nutriments: MealNutrimentsEntity(
         energyKcal100: energyKcal100,
@@ -214,6 +214,7 @@ class SharedMealItem {
       ),
       source: source,
     );
+    return countedInServings ? meal.asCountedInServings() : meal;
   }
 }
 

@@ -78,7 +78,7 @@ void main() {
 
   test('only the form\'s own marker makes a food one', () {
     expect(food().isCountedInServings, isTrue);
-    expect(food(mealUnit: 'gml').isCountedInServings, isTrue);
+    expect(food(mealUnit: 'gml').isCountedInServings, isFalse);
     // What the form stored before, which may be a real 100 g.
     expect(food(servingUnit: 'g/ml').isCountedInServings, isFalse);
     expect(food(servingUnit: 'gml').isCountedInServings, isFalse);

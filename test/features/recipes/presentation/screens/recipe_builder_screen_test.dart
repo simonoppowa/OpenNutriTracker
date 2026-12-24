@@ -25,33 +25,34 @@ class _FakeRecipeRepository implements RecipeRepository {
       throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }
 
-RecipeEntity _soup({required double totalWeightG}) {
+RecipeEntity _soup({required double totalWeightG, bool weighed = true}) {
+  final stock = MealEntity(
+    code: 'stock',
+    name: 'stock',
+    url: null,
+    mealQuantity: null,
+    mealUnit: 'g',
+    servingQuantity: null,
+    servingUnit: null,
+    servingSize: null,
+    nutriments: MealNutrimentsEntity(
+      energyKcal100: 90,
+      carbohydrates100: null,
+      fat100: null,
+      proteins100: null,
+      sugars100: null,
+      saturatedFat100: null,
+      fiber100: null,
+    ),
+    source: MealSourceEntity.off,
+  );
   return RecipeEntity(
     id: 'soup-1',
     name: 'Soup',
     description: null,
     ingredients: [
       RecipeIngredientEntity(
-        snapshotMeal: MealEntity(
-          code: 'stock',
-          name: 'stock',
-          url: null,
-          mealQuantity: null,
-          mealUnit: 'g',
-          servingQuantity: null,
-          servingUnit: null,
-          servingSize: null,
-          nutriments: MealNutrimentsEntity(
-            energyKcal100: 90,
-            carbohydrates100: null,
-            fat100: null,
-            proteins100: null,
-            sugars100: null,
-            saturatedFat100: null,
-            fiber100: null,
-          ),
-          source: MealSourceEntity.off,
-        ),
+        snapshotMeal: weighed ? stock : stock.asCountedInServings(),
         amount: 800,
         unit: 'g',
         convertedAmountG: 800,
@@ -113,6 +114,18 @@ void main() {
         TextField,
         l10nEn.recipeTotalWeightLabel,
       );
+
+  testWidgets('a weight that stands on an unweighed food says so (#1751)', (
+    tester,
+  ) async {
+    await pumpBuilder(tester, _soup(totalWeightG: 800, weighed: false));
+    expect(find.text(l10nEn.recipeTotalWeightUnknownHelper), findsOneWidget);
+
+    await tester.enterText(weightField(), '720');
+    await tester.pumpAndSettle();
+    expect(find.text(l10nEn.recipeTotalWeightUnknownHelper), findsNothing);
+    expect(find.text(l10nEn.recipeTotalWeightManualHelper), findsOneWidget);
+  });
 
   testWidgets('a typed weight says so, and Use ingredient total undoes it', (
     tester,
