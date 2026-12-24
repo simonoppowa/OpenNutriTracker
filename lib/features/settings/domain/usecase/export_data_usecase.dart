@@ -22,7 +22,7 @@ import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/export_write_verifier.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
-import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/settings/domain/custom_meal_backup.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
 import 'package:opennutritracker/features/settings/domain/tracked_day_boundary_record.dart';
@@ -54,18 +54,6 @@ class ExportDataUsecase {
     this._configRepository,
     this._favouriteMealRepository,
   );
-
-  /// The archive entry holding the saved custom meals (#1752).
-  static const customMealJsonFileName = 'user_custom_meals.json';
-
-  /// [meal] as JSON, which has no NaN or infinity. A row saved before #1259
-  /// or imported from a CSV file can hold one, and it must not fail the whole
-  /// backup; reading it as an entity makes the nutrients among them unknown.
-  static Map<String, dynamic> _customMealJson(MealDBO meal) {
-    final json = MealDBO.fromMealEntity(MealEntity.fromMealDBO(meal)).toJson();
-    if (meal.servingQuantity?.isFinite == false) json['servingQuantity'] = null;
-    return json;
-  }
 
   /// Exports user activity, intake, tracked day, recipe, custom meal,
   /// weight-log, Custom activity template and favourites data, plus the
@@ -268,11 +256,11 @@ class ExportDataUsecase {
         // rest, and left the saved meals empty (#1752).
         final customMeals = _customMealDataSource.getAllCustomMeals();
         final customMealBytes = utf8.encode(
-          jsonEncode(customMeals.map(_customMealJson).toList()),
+          jsonEncode(customMeals.map(CustomMealBackup.toJson).toList()),
         );
         archive.addFile(
           ArchiveFile(
-            customMealJsonFileName,
+            CustomMealBackup.jsonFileName,
             customMealBytes.length,
             customMealBytes,
           ),

@@ -25,10 +25,10 @@ import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/off_micronutrient_repair.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
+import 'package:opennutritracker/features/settings/domain/custom_meal_backup.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
 import 'package:opennutritracker/features/settings/domain/tracked_day_boundary_record.dart';
-import 'package:opennutritracker/features/settings/domain/usecase/export_data_usecase.dart';
 
 /// Opens the system file picker for a single file of any type and resolves
 /// to the pick, or to null when the user dismissed the picker.
@@ -66,7 +66,8 @@ class ImportDataUsecase {
   /// Null only in tests that do not look at the rows' keys.
   final RestoreTrackedDays? _restoreTrackedDays;
 
-  /// Null only in tests that do not look at the saved custom meals.
+  /// Null only in tests whose zips hold no saved custom meals: importing one
+  /// that does throws, rather than losing them.
   final CustomMealDataSource? _customMealDataSource;
 
   ImportDataUsecase(
@@ -146,15 +147,17 @@ class ImportDataUsecase {
 
     // The saved custom meals (#1752), absent from zips written before they
     // were exported.
-    final customMealFile = archive.findFile(
-      ExportDataUsecase.customMealJsonFileName,
-    );
+    final customMealFile = archive.findFile(CustomMealBackup.jsonFileName);
     final customMealDBOs = customMealFile == null
         ? null
         : _decodeJsonList(
             customMealFile,
             MealDBO.fromJson,
           ).map(OffMicronutrientRepair.repairMeal).toList();
+    final customMealDataSource = _customMealDataSource;
+    if (customMealDataSource == null && (customMealDBOs ?? []).isNotEmpty) {
+      throw StateError('No library to import the saved custom meals into');
+    }
 
     final weightLogFile = archive.findFile(weightLogJsonFileName);
     final weightLogDBOs = weightLogFile == null
@@ -204,7 +207,7 @@ class ImportDataUsecase {
         await _recipeRepository.addAllRecipeDBOs(recipeDBOs);
       }
       for (final meal in customMealDBOs ?? const <MealDBO>[]) {
-        await _customMealDataSource?.restoreCustomMeal(meal);
+        await customMealDataSource?.restoreCustomMeal(meal);
       }
       if (weightLogDBOs != null) {
         await _weightLogRepository.addAllEntries(weightLogDBOs);

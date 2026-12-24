@@ -1,9 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
@@ -34,6 +32,7 @@ import 'package:opennutritracker/core/data/repository/user_activity_repository.d
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/settings/domain/custom_meal_backup.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/export_data_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_data_usecase.dart';
@@ -43,6 +42,7 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 import '../helpers/fake_hive_db_provider.dart';
 import '../helpers/hive_test_setup.dart';
+import '../helpers/picked_file.dart';
 
 /// The saved custom meals travel in the JSON backup (#1752): without them a
 /// restore on another device lost every meal that had not been logged.
@@ -105,8 +105,8 @@ void main() {
     File('${tempDir.path}/$zip').writeAsBytesSync(ZipEncoder().encode(archive));
   }
 
-  Future<bool> import() => newPhone
-      .importer(File('${tempDir.path}/$zip'))
+  Future<bool> import({bool withLibrary = true}) => newPhone
+      .importer(File('${tempDir.path}/$zip'), withLibrary: withLibrary)
       .importData(
         ExportImportBloc.userActivityJsonFileName,
         ExportImportBloc.userIntakeJsonFileName,
@@ -190,10 +190,22 @@ void main() {
     expect(restored.first.servingQuantity, isNull);
   });
 
+  test('saved meals with nowhere to go fail the import before anything is '
+      'written, rather than vanish', () async {
+    await oldPhone.library.saveCustomMeal(_meal('uuid-1', 'Linseneintopf'));
+    await oldPhone.weights.addAllEntries([
+      WeightLogDBO(date: DateTime.utc(2026, 12, 1), weightKg: 70),
+    ]);
+    await export(ExportFormat.json);
+
+    await expectLater(import(withLibrary: false), throwsStateError);
+    expect(await newPhone.weights.getAllEntriesDBO(), isEmpty);
+  });
+
   test('no saved meals export an empty list', () async {
     final archive = await export(ExportFormat.json);
 
-    final entry = archive.findFile(ExportDataUsecase.customMealJsonFileName);
+    final entry = archive.findFile(CustomMealBackup.jsonFileName);
     expect(utf8.decode(entry!.content as List<int>), '[]');
     expect(await import(), isTrue);
     expect(newPhone.library.getAllCustomMeals(), isEmpty);
@@ -219,7 +231,7 @@ void main() {
       jsonEncode([good, <String, dynamic>{}]),
       jsonEncode([good, 'Linsen']),
     ]) {
-      writeZip({ExportDataUsecase.customMealJsonFileName: content});
+      writeZip({CustomMealBackup.jsonFileName: content});
 
       await expectLater(
         import(),
@@ -241,7 +253,7 @@ void main() {
 
     final archive = await export(ExportFormat.csv);
 
-    expect(archive.findFile(ExportDataUsecase.customMealJsonFileName), isNull);
+    expect(archive.findFile(CustomMealBackup.jsonFileName), isNull);
   });
 }
 
@@ -335,7 +347,7 @@ class _Device {
   late final _intakes = IntakeRepository(IntakeDataSource(_db));
   late final _days = TrackedDayRepository(TrackedDayDataSource(_db));
   late final _recipes = RecipeRepository(RecipeDataSource(_db));
-  late final _weights = WeightLogRepository(WeightLogDataSource(_db));
+  late final weights = WeightLogRepository(WeightLogDataSource(_db));
   late final _templates = CustomActivityTemplateRepository(
     CustomActivityTemplateDataSource(_db),
   );
@@ -352,24 +364,25 @@ class _Device {
     _days,
     _recipes,
     library,
-    _weights,
+    weights,
     _templates,
     _config,
     _favourites,
   );
 
-  ImportDataUsecase importer(File zip) => ImportDataUsecase(
-    _activities,
-    _intakes,
-    _days,
-    _recipes,
-    _weights,
-    _templates,
-    _config,
-    _favourites,
-    pickFile: () async => _PickedFile('backup.zip', zip.uri),
-    customMealDataSource: library,
-  );
+  ImportDataUsecase importer(File zip, {bool withLibrary = true}) =>
+      ImportDataUsecase(
+        _activities,
+        _intakes,
+        _days,
+        _recipes,
+        weights,
+        _templates,
+        _config,
+        _favourites,
+        pickFile: () async => PickedFile('backup.zip', zip.uri),
+        customMealDataSource: withLibrary ? library : null,
+      );
 }
 
 class _FakePathProvider extends PathProviderPlatform
@@ -380,30 +393,4 @@ class _FakePathProvider extends PathProviderPlatform
 
   @override
   Future<String?> getApplicationDocumentsPath() async => root;
-}
-
-/// Same shape as `import_data_usecase_failure_test.dart`.
-final class _PickedFile extends PlatformFile {
-  _PickedFile(this.name, this.uri);
-
-  @override
-  final String name;
-
-  @override
-  final Uri uri;
-
-  @override
-  Never get xFile => throw UnimplementedError();
-
-  @override
-  int? lengthSync() => null;
-
-  @override
-  Future<int> length() => File(path!).length();
-
-  @override
-  Future<Uint8List> readAsBytes() => File(path!).readAsBytes();
-
-  @override
-  Stream<Uint8List> readAsByteStream() => File(path!).openRead().cast();
 }
