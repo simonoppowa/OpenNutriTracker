@@ -221,19 +221,25 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     await _addConfigUsecase.setConfigDailyWaterGoalMl(goalMl);
   }
 
+  /// Under the tracked-day lock, like [setMacroGramGoals]: a writer reads
+  /// the goals for a new row and records their mode in separate steps, and a
+  /// change in between would file percentage goals as grams or the reverse
+  /// (#642).
   Future<void> setMacroGoals(
     double carbGoalPct,
     double proteinGoalPct,
     double fatGoalPct,
   ) async {
-    await _addConfigUsecase.setConfigMacroGoalPct(
-      carbGoalPct.toInt() / 100,
-      proteinGoalPct.toInt() / 100,
-      fatGoalPct.toInt() / 100,
-    );
-    // Saving a split switches gram goals off (#642). The grams are kept,
-    // so switching to grams again restores them.
-    await _addConfigUsecase.setConfigMacroGoalsInGrams(false);
+    await withTrackedDayLockOnProfile(() async {
+      await _addConfigUsecase.setConfigMacroGoalPct(
+        carbGoalPct.toInt() / 100,
+        proteinGoalPct.toInt() / 100,
+        fatGoalPct.toInt() / 100,
+      );
+      // Saving a split switches gram goals off (#642). The grams are kept,
+      // so switching to grams again restores them.
+      await _addConfigUsecase.setConfigMacroGoalsInGrams(false);
+    });
   }
 
   /// #642: whether gram macro goals are in effect, and the stored grams
@@ -253,16 +259,19 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     return (inGrams: config.macroGramGoals != null, grams: stored);
   }
 
-  /// #642: stores absolute macro goals in grams and switches to them.
+  /// #642: stores absolute macro goals in grams and switches to them. Under
+  /// the lock for the reason given at [setMacroGoals].
   Future<void> setMacroGramGoals(
     double carbGrams,
     double proteinGrams,
     double fatGrams,
   ) async {
-    await _addConfigUsecase.setConfigMacroGoalGrams(
-      carbGrams,
-      proteinGrams,
-      fatGrams,
+    await withTrackedDayLockOnProfile(
+      () => _addConfigUsecase.setConfigMacroGoalGrams(
+        carbGrams,
+        proteinGrams,
+        fatGrams,
+      ),
     );
   }
 
