@@ -112,9 +112,8 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     return value;
   }
 
-  /// The total typed for [nutrient], or null when it is not known: left empty
-  /// or not usable as an amount, the same rule as the macros. Never 0 unless
-  /// 0 was typed.
+  /// The total typed for [nutrient], or null when it is not known: left empty,
+  /// negative or not a finite number. Never 0 unless 0 was typed.
   double? _extra(ExtraNutrient nutrient) {
     final value = _parsed(_extraControllers[nutrient]!);
     return value != null && value.isFinite ? value : null;

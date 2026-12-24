@@ -348,8 +348,6 @@ void main() {
       });
       expect(_stored(intake.meal.nutriments), _typed);
       _expectTotals(_dayTotals([intake]));
-      // Logged a second time, the same food adds the same again.
-      _expectTotals(_dayTotals([intake, intake]), factor: 2);
 
       await tester.runAsync(() async {
         registerHiveAdaptersOnce();
@@ -385,6 +383,58 @@ void main() {
           await dir.delete(recursive: true);
         }
       });
+    });
+
+    testWidgets('are the same when the entry is logged again', (tester) async {
+      final tray = LogTray();
+      addTearDown(tray.dispose);
+      await _openSheet(tester, tray: tray);
+      await _enterRequired(tester);
+      for (final macro in ['carbs', 'fat', 'protein']) {
+        await _enter(tester, _field('quick-add-$macro'), '10');
+      }
+      await _toggleSection(tester);
+      for (final MapEntry(key: nutrient, :value) in _typed.entries) {
+        await _enter(tester, _extraField(nutrient), '$value');
+      }
+      await _submit(tester);
+
+      // The + on its row under Recently.
+      final again = defaultLogTrayItem(
+        tester.element(find.text('open')),
+        tray.items.single.meal,
+        usesImperialUnits: false,
+        defaultToRawFoodUnits: false,
+      )!;
+      _expectTotals(
+        _dayTotals([
+          IntakeEntity(
+            id: 'again',
+            unit: again.unit,
+            amount: again.amount,
+            type: IntakeTypeEntity.dinner,
+            meal: again.meal,
+            dateTime: DateTime(2026, 12, 25),
+          ),
+        ]),
+      );
+    });
+
+    testWidgets('of an entry stored before the nutrients existed are unknown', (
+      tester,
+    ) async {
+      final row = IntakeDBO.fromIntakeEntity(
+        await _add(tester, {ExtraNutrient.sugars: '5'}),
+      );
+      final json = jsonDecode(jsonEncode(row)) as Map<String, dynamic>;
+      ((json['meal'] as Map)['nutriments'] as Map).removeWhere(
+        (key, _) => key != 'energyKcal100',
+      );
+
+      final old = IntakeEntity.fromIntakeDBO(IntakeDBO.fromJson(json));
+      expect(old.totalKcal, 640);
+      expect(_stored(old.meal.nutriments).values, everyElement(isNull));
+      expect(_dayTotals([old]).values, everyElement(0));
     });
 
     testWidgets('are in the entry when it is logged at once', (tester) async {
