@@ -43,12 +43,21 @@ import '../../helpers/test_l10n.dart';
 
 const _code = '4311596498499';
 
+/// The figures a food needs before it can be logged.
+const _required = [
+  'energy-kcal_100g',
+  'carbohydrates_100g',
+  'fat_100g',
+  'proteins_100g',
+];
+
 /// The record as Open Food Facts has it, with 90 kcal unless corrected.
 OFFProductDTO _product({
   num kcal = 90,
   num? servingQuantity = 50,
   String? nameEn = 'Oat drink',
   String? name = 'Oat drink',
+  List<String> without = const [],
 }) => OFFProductDTO.fromJson(<String, dynamic>{
   'code': _code,
   'product_name': name,
@@ -63,7 +72,7 @@ OFFProductDTO _product({
     'carbohydrates_100g': 7,
     'fat_100g': 1,
     'proteins_100g': 1,
-  },
+  }..removeWhere((key, _) => without.contains(key)),
 });
 
 MealEntity _meal(OFFProductDTO product, {bool detailed = true}) =>
@@ -262,6 +271,45 @@ void main() {
     products.last.complete(_product(kcal: 40));
     await tester.pumpAndSettle();
     expect(shown(tester).nutriments.energyKcal100, 40);
+  });
+
+  for (final (what, without) in [
+    ('a record emptied there', _required),
+    for (final figure in _required)
+      ('a record that lost its $figure', [figure]),
+  ]) {
+    testWidgets('$what does not replace one that can be logged', (
+      tester,
+    ) async {
+      final starred = _meal(_product());
+      favourites.add(starred);
+      await open(tester, starred);
+      final before = cache.byCode[_code];
+
+      await tapRefresh(tester);
+      products.last.complete(_product(kcal: 40, without: without));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10nEn.errorFetchingProductData), findsOneWidget);
+      expect(shown(tester).nutriments.energyKcal100, 90);
+      expect(bloc.state.totalKcal, 45);
+      expect(identical(cache.byCode[_code], before), isTrue);
+      expect(favourites.stored(starred)!.nutriments.energyKcal100, 90);
+    });
+  }
+
+  testWidgets('a product that lacked a figure all along is still updated', (
+    tester,
+  ) async {
+    await open(tester, _meal(_product(without: ['fat_100g'])));
+
+    await tapRefresh(tester);
+    products.last.complete(_product(kcal: 40, without: ['fat_100g']));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10nEn.itemUpdatedSnackbar), findsOneWidget);
+    expect(shown(tester).nutriments.energyKcal100, 40);
+    expect(cache.byCode[_code]!.nutriments.energyKcal100, 40);
   });
 
   testWidgets('a cache that cannot be written is a failure, not an update', (

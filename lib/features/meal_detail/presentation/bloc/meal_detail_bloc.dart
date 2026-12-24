@@ -270,8 +270,11 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
   /// place of the cached one and of a favourite's snapshot. Entries already
   /// logged keep the figures they were logged with.
   ///
-  /// Throws, with the cached copy as it was, when the lookup or the cache
-  /// write fails. A favourite that cannot be updated is only logged.
+  /// Throws, with the cached copy as it was, when the lookup fails, or when
+  /// the fresh record lacks a figure a food needs to be logged and [meal] has
+  /// them all: a record emptied there must not cost the user a food they can
+  /// log. Throws too when the cache write fails. A favourite that cannot be
+  /// updated is only logged.
   /// [knownName] stands in for a name OFF lacks in the app's language; a
   /// product without any name keeps [meal]'s.
   Future<MealEntity> _fetchAndStoreFreshOffMeal(
@@ -283,6 +286,9 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
       code,
       knownName: knownName,
     );
+    if (_hasRequiredFigures(meal) && !_hasRequiredFigures(fresh)) {
+      throw StateError('The fresh record of $code lacks required figures');
+    }
     if ((fresh.name ?? '').isEmpty) fresh = fresh.withName(meal.name);
     await _remoteSearchCacheDataSource.cache(MealDBO.fromMealEntity(fresh));
     // A favourite on the food would otherwise keep logging and exporting
@@ -294,6 +300,15 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
       log.warning('Could not refresh a favourite on $code', e, st);
     }
     return fresh;
+  }
+
+  /// Whether [meal] has the figures the page requires to log it.
+  static bool _hasRequiredFigures(MealEntity meal) {
+    final n = meal.nutriments;
+    return n.energyKcal100 != null &&
+        n.carbohydrates100 != null &&
+        n.fat100 != null &&
+        n.proteins100 != null;
   }
 
   /// Undoes a half-written [addIntake]: the day's totals back to [before],

@@ -87,7 +87,7 @@ class _FakeRemoteSearchCache extends Fake
 
 class _FakeContext extends Fake implements BuildContext {}
 
-MealEntity _offMeal(double kcal) => MealEntity(
+MealEntity _offMeal(double kcal, {double? macros}) => MealEntity(
   code: '0080457761112',
   name: 'Crisps',
   url: null,
@@ -98,9 +98,9 @@ MealEntity _offMeal(double kcal) => MealEntity(
   servingSize: null,
   nutriments: MealNutrimentsEntity(
     energyKcal100: kcal,
-    carbohydrates100: null,
-    fat100: null,
-    proteins100: null,
+    carbohydrates100: macros,
+    fat100: macros,
+    proteins100: macros,
     sugars100: null,
     saturatedFat100: null,
     fiber100: null,
@@ -180,6 +180,27 @@ void main() {
     final starred = _offMeal(100);
     favourites.add(starred);
     final bloc = build(null);
+    addTearDown(bloc.close);
+
+    await bloc.addIntake(
+      _FakeContext(),
+      'g',
+      '100',
+      IntakeTypeEntity.breakfast,
+      starred,
+      DateTime(2026, 10, 4, 12),
+    );
+
+    expect(await cache.touched.future, starred.code);
+    expect(cache.cached.isCompleted, isFalse);
+    expect(favourites.stored(starred)!.nutriments.energyKcal100, 100);
+  });
+
+  test('a record that lost its macros after logging does not replace the '
+      'cached copy or the favourite', () async {
+    final starred = _offMeal(100, macros: 5);
+    favourites.add(starred);
+    final bloc = build(_offMeal(120));
     addTearDown(bloc.close);
 
     await bloc.addIntake(
