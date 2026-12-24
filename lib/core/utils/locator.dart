@@ -202,17 +202,7 @@ Future<void> initLocator() async {
   locator.registerLazySingleton<TipJarCubit>(
     () => TipJarCubit(locator<TipStore>(), locator<ConfigRepository>()),
   );
-  locator.registerLazySingleton<DeleteAllUserDataUsecase>(
-    () => DeleteAllUserDataUsecase(
-      locator(),
-      locator<DailyReminderScheduler>(),
-      locator<AiCredentialStorage>(),
-      calorieWidgetStore: locator<CalorieWidgetStore>(),
-      forgetTipRecord: () => locator<TipJarCubit>().forgetTip(),
-      clearHealthExport: (profileId) =>
-          locator<ExportDiaryToHealthUsecase>().clearProfile(profileId),
-    ),
-  );
+  registerDeletionUsecases(locator);
 
   // Backend
   await Supabase.initialize(
@@ -444,15 +434,6 @@ Future<void> initLocator() async {
   );
   locator.registerLazySingleton<UpdateProfileUsecase>(
     () => UpdateProfileUsecase(locator()),
-  );
-  locator.registerLazySingleton<DeleteProfileUsecase>(
-    () => DeleteProfileUsecase(
-      locator(),
-      locator(),
-      locator(),
-      clearHealthExport: (profileId) =>
-          locator<ExportDiaryToHealthUsecase>().clearProfile(profileId),
-    ),
   );
   locator.registerLazySingleton<SendIntakeToProfilesUsecase>(
     () => SendIntakeToProfilesUsecase(locator()),
@@ -784,5 +765,32 @@ Future<TrackedDayGoals> _currentTrackedDayGoals() async {
     carbs: await macroGoals.getCarbsGoal(kcal),
     fat: await macroGoals.getFatsGoal(kcal),
     protein: await macroGoals.getProteinsGoal(kcal),
+  );
+}
+
+/// The two use cases that remove a profile's data, each of which also has to
+/// remove what the profile exported to the health store. Apart from
+/// [initLocator], so that a test can see that both do.
+void registerDeletionUsecases(GetIt locator) {
+  Future<bool> clearHealthExport(String profileId) =>
+      locator<ExportDiaryToHealthUsecase>().clearProfile(profileId);
+
+  locator.registerLazySingleton<DeleteAllUserDataUsecase>(
+    () => DeleteAllUserDataUsecase(
+      locator(),
+      locator<DailyReminderScheduler>(),
+      locator<AiCredentialStorage>(),
+      calorieWidgetStore: locator<CalorieWidgetStore>(),
+      forgetTipRecord: () => locator<TipJarCubit>().forgetTip(),
+      clearHealthExport: clearHealthExport,
+    ),
+  );
+  locator.registerLazySingleton<DeleteProfileUsecase>(
+    () => DeleteProfileUsecase(
+      locator(),
+      locator(),
+      locator(),
+      clearHealthExport: clearHealthExport,
+    ),
   );
 }

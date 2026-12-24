@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/data/repository/profile_repository.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
@@ -36,12 +38,15 @@ class _FakeHiveDBProvider extends Fake implements HiveDBProvider {
 
 class _FakeSwitchProfileUsecase extends Fake implements SwitchProfileUsecase {
   final List<String> log;
+  final _FakeHiveDBProvider provider;
 
-  _FakeSwitchProfileUsecase(this.log);
+  _FakeSwitchProfileUsecase(this.log, this.provider);
 
   @override
-  Future<void> switchProfile(ProfileEntity profile) async =>
-      log.add('switch ${profile.id}');
+  Future<void> switchProfile(ProfileEntity profile) async {
+    log.add('switch ${profile.id}');
+    provider.activeProfileId = profile.id;
+  }
 }
 
 void main() {
@@ -54,18 +59,25 @@ void main() {
 
   late List<String> log;
   late List<ProfileEntity> profiles;
+  late _FakeHiveDBProvider provider;
+
+  /// Runs while the export of the profile being deleted is cleared.
+  Future<void> Function()? whileClearing;
 
   setUp(() {
     log = [];
     profiles = [profile('a'), profile('b')];
+    provider = _FakeHiveDBProvider(log);
+    whileClearing = null;
   });
 
   DeleteProfileUsecase usecase({required bool cleared}) => DeleteProfileUsecase(
     _FakeProfileRepository(profiles, log),
-    _FakeHiveDBProvider(log),
-    _FakeSwitchProfileUsecase(log),
+    provider,
+    _FakeSwitchProfileUsecase(log, provider),
     clearHealthExport: (id) async {
       log.add('clear $id');
+      await whileClearing?.call();
       return cleared;
     },
   );
@@ -92,5 +104,68 @@ void main() {
       throwsStateError,
     );
     expect(log, isEmpty);
+  });
+
+  test('two deletions at once leave the last profile', () async {
+    final [a, b] = profiles.toList();
+    final gate = Completer<void>();
+    whileClearing = () => gate.future;
+    final sut = usecase(cleared: true);
+
+    final second = sut.deleteProfile(b);
+    final last = expectLater(sut.deleteProfile(a), throwsStateError);
+    await pumpEventQueue();
+    gate.complete();
+
+    expect(await second, isTrue);
+    await last;
+    expect(profiles, [a]);
+    expect(provider.activeProfileId, 'a');
+    expect(log, ['clear b', 'boxes _b', 'delete b']);
+  });
+
+  test('the same profile deleted twice at once goes once', () async {
+    profiles.add(profile('c'));
+    final b = profiles[1];
+    final gate = Completer<void>();
+    whileClearing = () => gate.future;
+    final sut = usecase(cleared: true);
+
+    final both = Future.wait([sut.deleteProfile(b), sut.deleteProfile(b)]);
+    await pumpEventQueue();
+    gate.complete();
+
+    expect(await both, [true, true]);
+    expect(log, ['clear b', 'boxes _b', 'delete b']);
+  });
+
+  test('a profile that became the last one during the clear stays', () async {
+    final b = profiles.last;
+    whileClearing = () async => profiles.removeWhere((p) => p.id == 'a');
+
+    await expectLater(
+      usecase(cleared: true).deleteProfile(b),
+      throwsStateError,
+    );
+    expect(profiles, [b]);
+    expect(log, ['clear b']);
+  });
+
+  test('a profile switched to during the clear is switched away from '
+      'before its boxes go', () async {
+    whileClearing = () async => provider.activeProfileId = 'b';
+
+    expect(await usecase(cleared: true).deleteProfile(profiles.last), isTrue);
+    expect(log, ['clear b', 'switch a', 'boxes _b', 'delete b']);
+  });
+
+  test('a deletion that fails does not block the next one', () async {
+    whileClearing = () async => throw StateError('gone wrong');
+    final sut = usecase(cleared: true);
+    await expectLater(sut.deleteProfile(profiles.last), throwsStateError);
+
+    whileClearing = null;
+    expect(await sut.deleteProfile(profiles.last), isTrue);
+    expect(profiles.map((profile) => profile.id), ['a']);
   });
 }
