@@ -107,6 +107,20 @@ MealEntity _liquidHydratedOff() => MealEntity(
       detailed: true,
     );
 
+// A custom food saved without the weight of a serving (#1751).
+MealEntity _countedInServings() => MealEntity(
+      code: 'raw-units-test-counted',
+      name: 'Counted food',
+      url: null,
+      mealQuantity: null,
+      mealUnit: 'g/ml',
+      servingQuantity: MealEntity.countedServing,
+      servingUnit: MealEntity.countedServingUnit,
+      servingSize: null,
+      nutriments: _nutriments,
+      source: MealSourceEntity.custom,
+    );
+
 double _maxScrollOffset(WidgetTester tester) {
   final states = tester.stateList<ScrollableState>(find.byType(Scrollable));
   return states.fold<double>(0, (m, s) => math.max(m, s.position.pixels));
@@ -272,6 +286,27 @@ void main() {
     },
   );
 
+  for (final raw in [false, true]) {
+    testWidgets('a food without a weight opens as one serving, with no '
+        'weight on the screen (raw units: $raw)', (tester) async {
+      defaultToRawFoodUnits = raw;
+      await pumpMealDetail(tester, _countedInServings());
+
+      expect(bloc!.state.selectedUnit, 'serving');
+      expect(bloc!.state.totalQuantityConverted, '100.0');
+      expect(find.text(' / 1 serving'), findsOneWidget);
+      expect(find.text(l10nEn.per100gmlLabel), findsNothing);
+      expect(find.textContaining('100 g'), findsNothing);
+
+      final dropdown = tester.widget<DropdownButton<String>>(
+        find.byType(DropdownButton<String>),
+      );
+      expect(dropdown.items!.map((i) => i.value), ['serving']);
+      expect(dropdown.value, 'serving');
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   // A row on the add-food screen's To-log list reopens with its own amount,
   // whatever the defaults or the hydrated record would have picked.
   group('reopened from a To-log row', () {
@@ -371,6 +406,17 @@ void main() {
       expect(bloc!.state.selectedUnit, 'ml');
       expect(bloc!.state.totalQuantityConverted, '200.0');
       expect(quantityField(tester), '200');
+    });
+
+    testWidgets('a weight for a food that lost it opens as one serving', (
+      tester,
+    ) async {
+      final meal = _countedInServings();
+      await pumpMealDetail(tester, meal, editing: row(meal, 250, 'g', 250));
+
+      expect(bloc!.state.selectedUnit, 'serving');
+      expect(quantityField(tester), '1');
+      expect(bloc!.state.totalQuantityConverted, '100.0');
     });
 
     testWidgets('a unit the screen does not offer opens as its weight', (

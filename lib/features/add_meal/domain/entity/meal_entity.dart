@@ -157,6 +157,26 @@ class MealEntity extends Equatable {
 
   bool get isSolid => solidUnits.contains(mealUnit);
 
+  /// What one serving of a food counted in servings takes in the per-100
+  /// basis everything is stored in. A placeholder, not a weight.
+  static const countedServing = 100.0;
+
+  /// The [servingUnit] that marks a food counted in servings.
+  static const countedServingUnit = 'serving';
+
+  /// True for a custom food saved without the weight of a serving (#1751).
+  /// Its [nutriments] are the totals of one serving, stored as if that
+  /// serving were [countedServing] g/ml, so it is offered and shown in
+  /// servings only: that 100 would read as a weight the app does not know.
+  ///
+  /// Kept in the fields a meal already had, so nothing stored before can be
+  /// one: the form wrote the food's own g, ml or g/ml as [servingUnit], and
+  /// the JSON import, which takes any unit, writes the same one as [mealUnit].
+  bool get isCountedInServings =>
+      servingUnit == countedServingUnit &&
+      servingQuantity == countedServing &&
+      (mealUnit == 'g/ml' || mealUnit == 'gml');
+
   /// The text the search scorers match this meal on: for a backend record
   /// the [name] up to its first comma — "Egg" for "Egg, whole, raw" — and
   /// for everything else the name itself. What follows the comma is

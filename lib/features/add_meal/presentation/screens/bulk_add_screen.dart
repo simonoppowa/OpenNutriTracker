@@ -1422,7 +1422,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
     final unit = row.effectiveUnit;
     final base = convertQuantityToBaseUnit(quantity, unit, meal);
     final s = S.of(context);
-    if (isPortionUnit(unit)) {
+    if (isPortionUnit(unit) && !meal.isCountedInServings) {
       final baseUnit = meal.isLiquid ? s.milliliterUnit : s.gramUnit;
       return '≈ ${base.round()} $baseUnit';
     }

@@ -381,6 +381,16 @@
       }
     }
   },
+  "customMealServingWeightHelper": "Leave empty if you don't know it. The food can then only be logged in servings.",
+  "customMealServingWeightInvalid": "Enter a weight above 0 for one serving, or leave it empty.",
+  "customMealServingWeightLabel": "Weight of one serving ({unit}, optional)",
+  "@customMealServingWeightLabel": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
   "customMealsDeleteConfirmContent": "All diary entries in this profile that use this meal will also be removed.",
   "customMealsDeleteConfirmTitle": "Delete custom meal?",
   "customMealsEmptyLabel": "No custom meals saved yet.",
@@ -1038,6 +1048,7 @@
   "recipeTotalWeightCalculatedHelper": "Calculated from ingredients. Liquids approximated as 1 ml ≈ 1 g.",
   "recipeTotalWeightManualHelper": "Entered manually, so changing ingredients won't change it.",
   "recipeTotalWeightLabel": "Total weight (g)",
+  "recipeTotalWeightUnknownHelper": "An ingredient has no weight, so 100 g per serving is counted for it. Weigh the dish and enter its weight here.",
   "recipeTotalWeightUseIngredientTotalButton": "Use ingredient total",
   "recipesEmptyHint": "Build a meal from multiple ingredients and reuse it like any other food.",
   "recipesEmptyLabel": "No recipes yet",

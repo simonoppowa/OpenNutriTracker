@@ -139,15 +139,24 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
     String? barcodeOverride,
     String? localImagePathOverride,
     bool clearLocalImagePath = false,
+    // The values are the totals of one serving nobody weighed (#1751): the
+    // sizes and the unit are then not used.
+    bool countedInServings = false,
+    // False once the serving was changed, so that an old "1 slice (25 g)"
+    // does not name the new one.
+    bool keepServingSize = true,
   }) {
-    final double factorTo100g = factorTo100gFromBase(baseQuantity);
+    final double factorTo100g = countedInServings
+        ? 100 / MealEntity.countedServing
+        : factorTo100gFromBase(baseQuantity);
 
     double? multiplyIfNotNull(double? nutrimentValue) {
       return nutrimentValue != null ? nutrimentValue * factorTo100g : null;
     }
 
+    // Only a typed value is in the base quantity; the old one is per 100.
     double? fromTextOrOld(String? text, double? oldValue) =>
-        multiplyIfNotNull(text?.toDoubleOrNull() ?? oldValue);
+        multiplyIfNotNull(text?.toDoubleOrNull()) ?? oldValue;
 
     final newMealNutriments = MealNutrimentsEntity(
       energyKcal100: multiplyIfNotNull(kcalText.toDoubleOrNull()),
@@ -181,16 +190,24 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
       url: oldMealEntity.url,
       thumbnailImageUrl: oldMealEntity.thumbnailImageUrl,
       mainImageUrl: oldMealEntity.mainImageUrl,
-      mealQuantity: mealQuantityText.toStringOrNull(),
-      mealUnit: unitText,
-      servingQuantity: servingQuantityText.toDoubleOrNull(),
+      mealQuantity: countedInServings
+          ? null
+          : mealQuantityText.toStringOrNull(),
+      mealUnit: countedInServings ? 'g/ml' : unitText,
+      servingQuantity: countedInServings
+          ? MealEntity.countedServing
+          : servingQuantityText.toDoubleOrNull(),
       // The custom-meal form has a single unit selector shared by the meal
       // size and the serving size, so the serving unit is that selected unit
       // — not the serving *quantity* text, which used to land here and made
       // the meal-detail serving option read "Serving (50.0 50)" instead of
       // "Serving (50 g)" (#495).
-      servingUnit: unitText,
-      servingSize: oldMealEntity.servingSize,
+      servingUnit: countedInServings
+          ? MealEntity.countedServingUnit
+          : unitText,
+      servingSize: keepServingSize && !countedInServings
+          ? oldMealEntity.servingSize
+          : null,
       nutriments: newMealNutriments,
       source: oldMealEntity.source,
       // #64 follow-up: a freshly-picked local photo wins over what was

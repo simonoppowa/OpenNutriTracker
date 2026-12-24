@@ -63,7 +63,12 @@ class SharedMealOffRef {
 }
 
 // Array field order: [name, brands, unit, amount, ec, cb, ft, pr, sg, sf, fb,
-//                     thumbUrl, imgUrl, source, code]
+//                     thumbUrl, imgUrl, source, code, countedInServings]
+//
+// `countedInServings` (`1`) is there only for a food without a weight (#1751).
+// Appended without a version bump, like the recipe payload's last field:
+// readers take elements by index, so older apps ignore it and show the food
+// per 100 g/ml, as they show any other.
 //
 // `source` is 'custom' or 'fdc' — added in v2. Null/absent means 'custom' so
 // v1 payloads still parse correctly. `code` (added in v2) lets cached FDC
@@ -86,6 +91,9 @@ class SharedMealItem {
   final MealSourceEntity source;
   final String? code;
 
+  /// See [MealEntity.isCountedInServings].
+  final bool countedInServings;
+
   const SharedMealItem({
     required this.name,
     required this.brands,
@@ -102,6 +110,7 @@ class SharedMealItem {
     required this.mainImageUrl,
     required this.source,
     required this.code,
+    this.countedInServings = false,
   });
 
   factory SharedMealItem.fromIntakeEntity(IntakeEntity intake) {
@@ -121,6 +130,7 @@ class SharedMealItem {
       mainImageUrl: intake.meal.mainImageUrl,
       source: intake.meal.source,
       code: intake.meal.code,
+      countedInServings: intake.meal.isCountedInServings,
     );
   }
 
@@ -147,6 +157,7 @@ class SharedMealItem {
       mainImageUrl: atStr(12),
       source: source,
       code: atStr(14),
+      countedInServings: a.length > 15 && a[15] == 1,
     );
   }
 
@@ -167,6 +178,7 @@ class SharedMealItem {
       mainImageUrl,
       source == MealSourceEntity.fdc ? 'fdc' : 'custom',
       code,
+      if (countedInServings) 1,
     ];
   }
 
@@ -187,9 +199,9 @@ class SharedMealItem {
       // The payload carries no meal unit, but the entry unit implies it, so
       // the amount reads as grams or millilitres (or oz / fl.oz for imperial
       // users) instead of the generic g/ml.
-      mealUnit: sharedBaseUnitOf(unit),
-      servingQuantity: null,
-      servingUnit: null,
+      mealUnit: countedInServings ? 'gml' : sharedBaseUnitOf(unit),
+      servingQuantity: countedInServings ? MealEntity.countedServing : null,
+      servingUnit: countedInServings ? MealEntity.countedServingUnit : null,
       servingSize: null,
       nutriments: MealNutrimentsEntity(
         energyKcal100: energyKcal100,

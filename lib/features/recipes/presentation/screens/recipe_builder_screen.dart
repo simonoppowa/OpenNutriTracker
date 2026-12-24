@@ -285,6 +285,11 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                   // on screen does unless the ingredients are added up.
                   helperText: state.totalWeightOverridden
                       ? S.of(context).recipeTotalWeightManualHelper
+                      // Such a food adds a placeholder, not a weight (#1751).
+                      : state.ingredients.any(
+                          (i) => i.snapshotMeal.isCountedInServings,
+                        )
+                      ? S.of(context).recipeTotalWeightUnknownHelper
                       : S.of(context).recipeTotalWeightCalculatedHelper,
                   helperMaxLines: 3,
                   border: fieldBorder,
