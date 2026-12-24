@@ -22,7 +22,7 @@ class BMIOverview extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
-    final ringColor = _ringColor(context, palette);
+    final ringColor = nutritionalStatus.getColor(Theme.of(context).brightness);
     final text = Theme.of(context).textTheme;
     return Column(
       children: [
@@ -31,10 +31,9 @@ class BMIOverview extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: ringColor.withValues(alpha: isDark ? 0.22 : 0.16),
-            border: Border.all(
-              color: ringColor.withValues(alpha: 0.45),
-              width: 2,
-            ),
+            // Opaque: at partial alpha the ring falls under the 3:1 contrast a
+            // meaningful graphic needs on the canvas.
+            border: Border.all(color: ringColor, width: 2),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -48,9 +47,10 @@ class BMIOverview extends StatelessWidget {
               ),
               Text(
                 S.of(context).bmiLabel,
+                // Not textMuted, which drops below 4.5:1 on the tinted fill.
                 style: text.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: palette.textMuted,
+                  color: palette.textStrong,
                 ),
               ),
             ],
@@ -122,24 +122,5 @@ class BMIOverview extends StatelessWidget {
         ),
       ],
     );
-  }
-
-  /// The single colour the BMI ring and its border lean on. A healthy reading
-  /// rests on the active accent (so it follows the picker / Material You); the
-  /// rest of the scale shades toward the theme's error colour as risk climbs,
-  /// matching the rest of the calm-flat surfaces rather than Material's
-  /// container roles.
-  Color _ringColor(BuildContext context, AppPalette palette) {
-    final scheme = Theme.of(context).colorScheme;
-    switch (nutritionalStatus) {
-      case UserNutritionalStatus.normalWeight:
-        return scheme.primary;
-      case UserNutritionalStatus.underWeight:
-      case UserNutritionalStatus.preObesity:
-      case UserNutritionalStatus.obesityClassI:
-      case UserNutritionalStatus.obesityClassII:
-      case UserNutritionalStatus.obesityClassIII:
-        return scheme.error;
-    }
   }
 }
