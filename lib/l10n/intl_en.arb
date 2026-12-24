@@ -503,6 +503,10 @@
   "trendsCaloriesLabel": "Calories",
   "trendsDaysOnTrack": "days on track this week",
   "trendsDayStreakLabel": "day streak",
+  "trendsStreakTodayOpenLabel": "today not counted yet",
+  "@trendsStreakTodayOpenLabel": {
+    "description": "Read out by screen readers after 'day streak' while the greyed-out streak runs up to yesterday, because today's calorie goal is not met yet."
+  },
   "trendsBestStreakLabel": "best",
   "trendsPerWeekSuffix": "/week",
   "trendsWeeksToGoalLabel": "weeks to goal",
