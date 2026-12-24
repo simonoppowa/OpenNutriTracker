@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -68,6 +69,9 @@ class _DiaryDayBoundaryDialogState extends State<DiaryDayBoundaryDialog> {
     widget.diaryBloc.add(const LoadDiaryYearEvent());
     widget.calendarDayBloc.add(RefreshCalendarDayEvent());
     locator<TrendsBloc>().add(const RefreshTrendsEvent());
+    // Food may now count for another day, which decides whether the daily
+    // reminder is left out (#538).
+    locator<DailyReminderScheduler>().foodChanged();
     if (!mounted) return;
     Navigator.of(context).pop();
   }
