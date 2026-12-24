@@ -57,6 +57,10 @@ included; see `lib/core/data/data_source/user_data_source.dart`. Note this is th
 profile only: your logged **weight history** *is* exported, as `weight_log.json`,
 and so are the **goal settings** you set under Settings → Calculations, as
 `goal_settings.json` ([#1363](https://github.com/simonoppowa/OpenNutriTracker/issues/1363)).
+The JSON bundle also shows the **weight goal** (lose, maintain or gain) each
+tracked day was logged under, as `weightGoal` in `user_tracked_day.json`
+([#548](https://github.com/simonoppowa/OpenNutriTracker/issues/548)); the latest
+day usually has the profile's current one.
 
 The user can re-import the same zip via **Settings → Import**, in either format.
 Import merges into what is on the device: an intake, activity or recipe whose
@@ -230,10 +234,12 @@ Array of per-day calorie/macro totals:
 
 `weightGoal` is the weight goal the day was tracked under: `loseWeight`,
 `maintainWeight` or `gainWeight`. It decides how far over or under the calorie
-goal the day may end, so a restored day keeps its rating. It is `null` or
-missing on days from builds that did not store it, and an unknown value reads
-as `null`; those days use the limits of the other two goals. Importing it does
-not change the goal in the profile.
+goal the day may end, so a restored past day keeps its rating; today's row
+takes the goal of the profile it is imported into. It is `null` or missing on
+days from builds that did not store it, and an unknown value reads as `null`.
+Such a row keeps the weight goal already stored for its day on the device, or
+else uses the limits of the other two goals. Importing never changes the goal
+in the profile.
 
 ### `goal_settings.json`
 
@@ -466,7 +472,8 @@ while `TrackedDayDBO` has twenty fields: the ten per-nutrient goals — fibre,
 saturated fat, sugars, sodium, calcium, iron, potassium, magnesium, vitamin B12
 and vitamin D — and `weightGoal` have no column and are lost on a CSV export.
 The JSON bundle keeps them. Use JSON if you intend to restore from the bundle
-rather than read it in a spreadsheet.
+rather than read it in a spreadsheet. A CSV import over a day the device already
+has keeps that day's `weightGoal`.
 
 **CSV import works.** `ImportDataUsecase.importDataCsv` reads `user_intake.csv`,
 `user_activity.csv` and `user_tracked_day.csv`, and Settings → Import uses the

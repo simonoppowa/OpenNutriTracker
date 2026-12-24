@@ -49,8 +49,16 @@ class TrackedDayDataSource {
     await _trackedDayBox.put(trackedDayDBO.day.toParsedDay(), trackedDayDBO);
   }
 
+  /// Replaces the rows of the given days. A row without a weight goal, as in
+  /// a CSV file or a backup from an older build, keeps the one stored for its
+  /// day, so importing it does not change how that day is rated (#548).
   Future<void> saveAllTrackedDays(List<TrackedDayDBO> trackedDayDBOList) async {
     log.fine('Updating tracked days in db');
+    for (final trackedDayDBO in trackedDayDBOList) {
+      trackedDayDBO.weightGoal ??= _trackedDayBox
+          .get(trackedDayDBO.day.toParsedDay())
+          ?.weightGoal;
+    }
     await _trackedDayBox.putAll({
       for (var trackedDayDBO in trackedDayDBOList)
         trackedDayDBO.day.toParsedDay(): trackedDayDBO,

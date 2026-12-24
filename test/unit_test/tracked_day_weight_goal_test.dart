@@ -21,6 +21,7 @@ import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
+import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -282,6 +283,59 @@ void main() {
           reason: '$bad',
         );
       }
+    });
+  });
+
+  group('importing over a day that has a goal', () {
+    Future<void> trackGainDay() async {
+      await addUser.addUser(_user(UserWeightGoalEntity.gainWeight));
+      await addTrackedDay.addNewTrackedDayIfAbsent(past, 2500, 1, 1, 1);
+      await addTrackedDay.addDayCaloriesTracked(past, 3300);
+      // The goal has changed since, so the current one is the wrong answer.
+      await addUser.addUser(_user(UserWeightGoalEntity.loseWeight));
+    }
+
+    test('a CSV of the same day keeps it', () async {
+      await trackGainDay();
+      final csv = CsvDataExporter.trackedDaysToCsv(days.values.toList());
+
+      await dataSource.saveAllTrackedDays(
+        CsvDataExporter.parseTrackedDaysFromCsv(csv),
+      );
+
+      expect((await dataSource.getTrackedDay(past))!.caloriesTracked, 3300);
+      expect(await goalOf(past), UserWeightGoalEntity.gainWeight);
+    });
+
+    test('JSON from an older build keeps it', () async {
+      await trackGainDay();
+      final json = (await dataSource.getTrackedDay(past))!.toJson()
+        ..remove('weightGoal');
+
+      await dataSource.saveAllTrackedDays([TrackedDayDBO.fromJson(json)]);
+
+      expect(await goalOf(past), UserWeightGoalEntity.gainWeight);
+    });
+
+    test('a goal in the file wins', () async {
+      await trackGainDay();
+      final json = (await dataSource.getTrackedDay(past))!.toJson()
+        ..['weightGoal'] = 'maintainWeight';
+
+      await dataSource.saveAllTrackedDays([TrackedDayDBO.fromJson(json)]);
+
+      expect(await goalOf(past), UserWeightGoalEntity.maintainWeight);
+    });
+
+    test('a day the device does not have stays without one', () async {
+      await trackGainDay();
+
+      await dataSource.saveAllTrackedDays([
+        TrackedDayDBO(day: next, calorieGoal: 2500, caloriesTracked: 3300),
+      ]);
+
+      expect(await goalOf(next), isNull);
+      expect(await goalOf(past), UserWeightGoalEntity.gainWeight);
     });
   });
 
