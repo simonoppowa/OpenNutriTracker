@@ -322,42 +322,50 @@ class _MealShareRow extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-            const SizedBox(width: 8),
-            SizedBox(
-              // Scale with the text setting so the value and its % suffix
-              // stay readable at large font scales.
-              width: MediaQuery.textScalerOf(context).scale(96),
-              child: Semantics(
-                identifier: '$identifier-input',
-                child: TextField(
-                  controller: controller,
-                  keyboardType: TextInputType.number,
-                  // Let a typed decimal through so it is flagged, instead of
-                  // "23,5" quietly turning into 235.
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                  ],
-                  textAlign: TextAlign.right,
-                  decoration: InputDecoration(
-                    suffixText: '%',
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 12,
+        SizedBox(
+          width: double.infinity,
+          // The field moves below the meal's name when large text leaves no
+          // room for both on one line.
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              SizedBox(
+                // Scale with the text setting so the value and its % suffix
+                // stay readable at large font scales.
+                width: MediaQuery.textScalerOf(context).scale(96),
+                child: Semantics(
+                  identifier: '$identifier-input',
+                  // The name next to the field is not tied to it, so a screen
+                  // reader would read four fields that sound the same.
+                  label: label,
+                  child: TextField(
+                    controller: controller,
+                    keyboardType: TextInputType.number,
+                    // Let a typed decimal through so it is flagged, instead of
+                    // "23,5" quietly turning into 235.
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                    ],
+                    textAlign: TextAlign.right,
+                    decoration: InputDecoration(
+                      suffixText: '%',
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 12,
+                      ),
+                      // Red outline only; the message sits under the total.
+                      error: invalid ? const SizedBox.shrink() : null,
                     ),
-                    // Red outline only; the message sits under the total.
-                    error: invalid ? const SizedBox.shrink() : null,
+                    onChanged: onTextChanged,
                   ),
-                  onChanged: onTextChanged,
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         Semantics(
           identifier: identifier,

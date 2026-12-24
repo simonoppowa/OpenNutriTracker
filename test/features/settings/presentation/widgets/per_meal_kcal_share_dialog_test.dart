@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
@@ -58,9 +59,10 @@ void main() {
 
   setUp(() => settingsBloc = _FakeSettingsBloc());
 
-  Future<void> openDialog(WidgetTester tester) async {
+  Future<void> openDialog(WidgetTester tester, {ThemeData? theme}) async {
     await tester.pumpWidget(
       MaterialApp(
+        theme: theme,
         localizationsDelegates: const [S.delegate],
         supportedLocales: S.supportedLocales,
         home: Scaffold(
@@ -301,6 +303,50 @@ void main() {
       });
     },
   );
+
+  // 2.0 is Android's largest text size, 3.1 is about iOS's.
+  for (final scale in [1.0, 2.0, 3.1]) {
+    testWidgets('every meal name is readable in full at text scale $scale', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(375, 812);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      // The test font is about twice as wide as the app's.
+      const labelStyle = TextStyle(fontSize: 7);
+      await openDialog(
+        tester,
+        theme: ThemeData(textTheme: const TextTheme(bodyMedium: labelStyle)),
+      );
+
+      expect(tester.takeException(), isNull);
+      for (final label in [
+        l10nEn.settingsPerMealKcalShareBreakfast,
+        l10nEn.settingsPerMealKcalShareLunch,
+        l10nEn.settingsPerMealKcalShareDinner,
+        l10nEn.settingsPerMealKcalShareSnack,
+      ]) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.text(label),
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(paragraph.didExceedMaxLines, isFalse, reason: label);
+      }
+    });
+  }
+
+  testWidgets('a screen reader names the meal of each field', (tester) async {
+    await openDialog(tester);
+
+    expect(
+      tester.getSemantics(_field(ConfigEntity.mealKeyLunch)).label,
+      l10nEn.settingsPerMealKcalShareLunch,
+    );
+  });
 
   testWidgets('a preset fills every field and slider', (tester) async {
     await openDialog(tester);
