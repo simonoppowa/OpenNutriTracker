@@ -24,10 +24,6 @@ class HomeViewport extends StatefulWidget {
 
 class _HomeViewportState extends State<HomeViewport>
     with WidgetsBindingObserver {
-  /// The part of the centre + button that lies over the bottom of Home: half
-  /// of its 56 dp, because it is docked on the bar.
-  static const _addButtonOverlap = 28.0;
-
   bool _isKeyboardOpen = false;
 
   /// The height of Home when no keyboard was over it, so that the water button
@@ -64,7 +60,7 @@ class _HomeViewportState extends State<HomeViewport>
       builder: (context, constraints) {
         if (!_isKeyboardOpen) _fullHeight = constraints.maxHeight;
         return _ReachableHeight(
-          height: _fullHeight - _addButtonOverlap,
+          height: _fullHeight - Dimens.addButtonSize / 2,
           child: widget.child,
         );
       },
@@ -134,6 +130,8 @@ class HomeOverviewLayout
   }
 }
 
+/// Made for a vertical list: it needs a bounded width, takes the height it
+/// needs, and does not answer intrinsic or dry layout queries.
 class RenderHomeOverview extends RenderBox
     with SlottedContainerRenderObjectMixin<HomeOverviewSlot, RenderBox> {
   RenderHomeOverview(this._reachableHeight, this._fastingHeight);
@@ -156,6 +154,7 @@ class RenderHomeOverview extends RenderBox
 
   @override
   void performLayout() {
+    assert(constraints.hasBoundedWidth && !constraints.hasBoundedHeight);
     final width = constraints.maxWidth;
     final heights = {
       for (final slot in HomeOverviewSlot.values)
@@ -190,7 +189,7 @@ class RenderHomeOverview extends RenderBox
       y += Dimens.spacing8;
       place(HomeOverviewSlot.dashboard);
     }
-    size = constraints.constrain(Size(width, y));
+    size = Size(width, y);
   }
 
   @override

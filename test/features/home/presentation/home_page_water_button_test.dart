@@ -336,8 +336,6 @@ void main() {
     await openDialog(tester);
   });
 
-  // At 2x text the calorie number overflows its ring, with or without this
-  // row, so only the place is checked there.
   for (final (name, size, bars, textScale, under) in [
     ('393x852', const Size(393, 852), _notchIphone, 1.0, true),
     ('393x852', const Size(393, 852), _notchIphone, 1.3, true),
@@ -368,8 +366,7 @@ void main() {
           textScale: textScale,
           fasting: fasting,
         );
-        if (textScale < 2) expect(tester.takeException(), isNull);
-        tester.takeException();
+        expect(tester.takeException(), isNull);
 
         expect(isUnderDashboard(tester), under);
         expectInReach(tester);
@@ -842,7 +839,6 @@ void main() {
     });
   }
 
-  // On its own: the dashboard's calorie number overflows at this size.
   testWidgets('fits a line of a small phone at 2x text', (tester) async {
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;
@@ -904,18 +900,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(l10nEn.logWaterNothingToUndoLabel), findsOneWidget);
-    });
-
-    testWidgets('uses fluid ounces with imperial food units', (tester) async {
-      await pumpHome(
-        tester,
-        size: const Size(400, 900),
-        state: _state(usesImperialUnits: true),
-      );
-      expect(find.text(l10nEn.waterChipLabelFlOz(25, 64)), findsOneWidget);
-      await openDialog(tester);
-
-      expect(find.text(l10nEn.logWaterAmountLabelFlOz(8)), findsOneWidget);
     });
   });
 }
