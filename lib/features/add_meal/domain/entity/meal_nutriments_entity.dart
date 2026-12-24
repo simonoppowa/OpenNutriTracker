@@ -400,7 +400,8 @@ NutrimentsValidationResult validateNutriments(MealNutrimentsEntity nutriments) {
 /// (energy/macro rounding, food-specific Atwater factors, the EU/US fibre-in-
 /// carbs convention) reaches ~10-15%, while genuine data errors are gross
 /// (77% to >20000%). 25% sits in the empty gap between the two, so it demotes
-/// real errors without penalising correctly-entered data.
+/// real errors without penalising correctly-entered data. The food editor's
+/// warning on save uses the same limit.
 const double atwaterEnergyTolerance = 0.25;
 
 /// Relative difference between the declared energy and the energy implied by
