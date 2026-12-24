@@ -302,6 +302,7 @@
   "energyEquationDialogIntro": "Your calorie goal starts from this estimate of the energy you use in a day. A change applies from today; past days keep their goal.",
   "energyEquationIomDescription": "Estimates your daily energy directly. Published for ages 19 and older.",
   "energyEquationMifflinDescription": "Estimates your energy at rest and multiplies it by your activity level. Derived from adults aged 19 to 78.",
+  "energyEquationSaveFailedLabel": "Saving didn't finish. Try again to update today's goal.",
   "calorieWidgetAccessibilityLabel": "{consumed} of {goal} kilocalories",
   "@calorieWidgetAccessibilityLabel": {
     "description": "Spoken by VoiceOver for the iOS home-screen calorie widget.",

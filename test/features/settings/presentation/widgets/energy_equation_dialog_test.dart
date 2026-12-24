@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,10 +26,14 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   bool failWrite = false;
   bool failDayUpdate = false;
 
+  /// Holds the write open while a test looks at the dialog mid-save.
+  Completer<void>? writeGate;
+
   _FakeSettingsBloc(this.calls);
 
   @override
   Future<void> setEnergyEquation(EnergyEquationEntity equation) async {
+    await writeGate?.future;
     if (failWrite) throw StateError('disk full');
     calls.add('set ${equation.name}');
   }
@@ -48,19 +54,24 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
 }
 
 class _FakeProfileBloc extends Fake implements ProfileBloc {
-  final int age;
+  /// Null for a profile that cannot be read.
+  final int? age;
 
   _FakeProfileBloc(this.age);
 
   @override
-  Future<UserEntity> getUser() async => UserEntity(
-    birthday: DateTime(DateTime.now().year - age),
-    heightCM: 170,
-    weightKG: 60,
-    gender: UserGenderEntity.female,
-    goal: UserWeightGoalEntity.maintainWeight,
-    pal: UserPALEntity.sedentary,
-  );
+  Future<UserEntity> getUser() async {
+    final age = this.age;
+    if (age == null) throw StateError('box closed');
+    return UserEntity(
+      birthday: DateTime(DateTime.now().year - age),
+      heightCM: 170,
+      weightKG: 60,
+      gender: UserGenderEntity.female,
+      goal: UserWeightGoalEntity.maintainWeight,
+      pal: UserPALEntity.sedentary,
+    );
+  }
 }
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
@@ -82,7 +93,7 @@ void main() {
   Future<void> open(
     WidgetTester tester, {
     EnergyEquationEntity initial = EnergyEquationEntity.iom2005,
-    int age = 30,
+    int? age = 30,
     double textScale = 1,
   }) async {
     await tester.pumpWidget(
@@ -184,10 +195,12 @@ void main() {
   ) async {
     await open(tester);
     await pick(tester, l10nEn.calculationsTDEEMifflinLabel);
+    expect(find.text(l10nEn.energyEquationSaveFailedLabel), findsNothing);
     settingsBloc.failWrite = true;
     await tester.tap(find.text(l10nEn.dialogOKLabel));
     await tester.pumpAndSettle();
     expect(find.byType(EnergyEquationDialog), findsOneWidget);
+    expect(find.text(l10nEn.energyEquationSaveFailedLabel), findsOneWidget);
     expect(recorder.log, isEmpty);
 
     settingsBloc.failWrite = false;
@@ -205,6 +218,7 @@ void main() {
     await tester.tap(find.text(l10nEn.dialogOKLabel));
     await tester.pumpAndSettle();
     expect(recorder.log, ['set mifflinStJeor']);
+    expect(find.text(l10nEn.energyEquationSaveFailedLabel), findsOneWidget);
 
     settingsBloc.failDayUpdate = false;
     await pick(
@@ -215,6 +229,43 @@ void main() {
     await tester.tap(find.text(l10nEn.dialogOKLabel));
     await tester.pumpAndSettle();
     expect(recorder.log.sublist(1, 3), ['set iom2005', 'updateTrackedDay']);
+  });
+
+  testWidgets('the choice cannot change while it is being saved', (
+    tester,
+  ) async {
+    await open(tester);
+    await pick(tester, l10nEn.calculationsTDEEMifflinLabel);
+    settingsBloc.writeGate = Completer<void>();
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pumpAndSettle();
+    await pick(
+      tester,
+      '${l10nEn.calculationsTDEEIOM2006Label} '
+      '${l10nEn.calculationsRecommendedLabel}',
+    );
+
+    final tile = tester.widget<RadioListTile<EnergyEquationEntity>>(
+      find.byType(RadioListTile<EnergyEquationEntity>).first,
+    );
+    // ignore: deprecated_member_use
+    expect(tile.groupValue, EnergyEquationEntity.mifflinStJeor);
+
+    settingsBloc.writeGate!.complete();
+    await tester.pumpAndSettle();
+    expect(recorder.log.take(2), ['set mifflinStJeor', 'updateTrackedDay']);
+    expect(find.byType(EnergyEquationDialog), findsNothing);
+  });
+
+  testWidgets('a profile that cannot be read leaves the choice working', (
+    tester,
+  ) async {
+    await open(tester, age: null);
+    expect(tester.takeException(), isNull);
+    await pick(tester, l10nEn.calculationsTDEEMifflinLabel);
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pumpAndSettle();
+    expect(recorder.log.first, 'set mifflinStJeor');
   });
 
   testWidgets('under 19 the adult-equation notice shows for both', (
@@ -239,5 +290,22 @@ void main() {
     addTearDown(tester.view.reset);
     await open(tester, age: 15, textScale: 2);
     expect(tester.takeException(), isNull);
+
+    // A failed save scrolls to its message. The option's name is taller than
+    // the visible part here, so tap its first line.
+    final mifflin = find.text(l10nEn.calculationsTDEEMifflinLabel);
+    await tester.ensureVisible(mifflin);
+    await tester.tapAt(tester.getTopLeft(mifflin) + const Offset(8, 8));
+    await tester.pumpAndSettle();
+    settingsBloc.failWrite = true;
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      find
+          .text(l10nEn.energyEquationSaveFailedLabel)
+          .hitTestable(at: Alignment.topLeft),
+      findsOneWidget,
+    );
   });
 }

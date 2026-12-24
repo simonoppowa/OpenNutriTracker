@@ -43,6 +43,11 @@ class _EnergyEquationDialogState extends State<EnergyEquationDialog> {
   /// again has to be written too.
   bool _written = false;
 
+  /// The last save failed. Said in the dialog: the setting may already be
+  /// stored while today's goal still comes from the other equation.
+  bool _saveFailed = false;
+  final _saveFailedKey = GlobalKey();
+
   /// Both equations are published for adults, so the notice from onboarding
   /// holds whichever is picked.
   bool _showAdultNotice = false;
@@ -54,11 +59,16 @@ class _EnergyEquationDialogState extends State<EnergyEquationDialog> {
   }
 
   Future<void> _loadUser() async {
-    final user = await widget.profileBloc.getUser();
-    if (!mounted) return;
-    setState(
-      () => _showAdultNotice = ValueValidator.isUnderAdultAge(user.birthday),
-    );
+    try {
+      final user = await widget.profileBloc.getUser();
+      if (!mounted) return;
+      setState(
+        () => _showAdultNotice = ValueValidator.isUnderAdultAge(user.birthday),
+      );
+    } catch (error, stackTrace) {
+      // Only the notice depends on the profile; the choice works without it.
+      _log.warning('Could not read the profile', error, stackTrace);
+    }
   }
 
   Future<void> _save() async {
@@ -66,7 +76,10 @@ class _EnergyEquationDialogState extends State<EnergyEquationDialog> {
       Navigator.of(context).pop();
       return;
     }
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _saveFailed = false;
+    });
     try {
       await widget.settingsBloc.setEnergyEquation(_selected);
       _written = true;
@@ -80,7 +93,16 @@ class _EnergyEquationDialogState extends State<EnergyEquationDialog> {
     } catch (error, stackTrace) {
       // Stay open, so the choice is not taken for saved and can be retried.
       _log.severe('Could not save the energy equation', error, stackTrace);
-      if (mounted) setState(() => _saving = false);
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _saveFailed = true;
+      });
+      // The citations make the dialog scroll, so bring the message into view.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final message = _saveFailedKey.currentContext;
+        if (message != null) Scrollable.ensureVisible(message);
+      });
     }
   }
 
@@ -108,9 +130,11 @@ class _EnergyEquationDialogState extends State<EnergyEquationDialog> {
                   // ignore: deprecated_member_use
                   groupValue: _selected,
                   // ignore: deprecated_member_use
-                  onChanged: (value) {
-                    if (value != null) setState(() => _selected = value);
-                  },
+                  onChanged: _saving
+                      ? null
+                      : (value) {
+                          if (value != null) setState(() => _selected = value);
+                        },
                   contentPadding: EdgeInsets.zero,
                   title: Text(equation.getName(context)),
                   subtitle: Column(
@@ -147,6 +171,17 @@ class _EnergyEquationDialogState extends State<EnergyEquationDialog> {
                 label: Text(s.settingsSourcesLabel),
               ),
             ),
+            if (_saveFailed)
+              Semantics(
+                key: _saveFailedKey,
+                liveRegion: true,
+                child: Text(
+                  s.energyEquationSaveFailedLabel,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ),
           ],
         ),
       ),
