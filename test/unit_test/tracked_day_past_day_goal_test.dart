@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
@@ -129,6 +131,7 @@ final _meal = MealEntity(
 
 void main() {
   late Box<TrackedDayDBO> box;
+  late Box<ConfigDBO> configBox;
   late TrackedDayDataSource dataSource;
 
   setUpAll(() {
@@ -139,11 +142,17 @@ void main() {
   setUp(() async {
     Hive.init('.');
     box = await Hive.openBox<TrackedDayDBO>('tracked_day_past_day_goal_test');
-    dataSource = TrackedDayDataSource(FakeHiveDBProvider(trackedDayBox: box));
+    configBox = await Hive.openBox<ConfigDBO>(
+      'tracked_day_past_day_goal_config_test',
+    );
+    final db = FakeHiveDBProvider(trackedDayBox: box, configBox: configBox);
+    await ConfigDataSource(db).initializeConfig();
+    dataSource = TrackedDayDataSource(db);
   });
 
   tearDown(() async {
     await box.clear();
+    await configBox.clear();
     await Hive.close();
     await Hive.deleteFromDisk();
   });
