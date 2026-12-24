@@ -444,6 +444,21 @@ void main() {
       expect(_byIdentifier(offer), findsOneWidget);
     });
 
+    testWidgets('comes up right after opting in without the grant', (
+      tester,
+    ) async {
+      storeConfig(healthImportEnabled: false);
+      healthImportRepository.activeCaloriesMissing = true;
+      await pumpScreen(tester);
+      expect(_byIdentifier(offer), findsNothing);
+
+      await optIn(tester);
+
+      expect(settingsBloc.importEnabledCalls, [true]);
+      expect(importWorkoutsUsecase.importNowCalls, 1);
+      expect(_byIdentifier(offer), findsOneWidget);
+    });
+
     testWidgets('is not shown to someone who holds the grant', (tester) async {
       storeConfig(healthImportEnabled: true);
       await pumpScreen(tester);
