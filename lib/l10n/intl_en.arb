@@ -1046,6 +1046,7 @@
   "recipesLoadErrorLabel": "Could not load recipes. Try again later.",
   "reportErrorDialogText": "Do you want to report an error to the developer?",
   "retryLabel": "Retry",
+  "saltLabel": "salt",
   "saturatedFatLabel": "saturated fat",
   "scanProductLabel": "Scan Product",
   "scannerManualEntryButton": "Type code manually",

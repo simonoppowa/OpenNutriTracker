@@ -29,6 +29,7 @@ import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_bloc.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/widgets/default_meal_image.dart';
+import 'package:opennutritracker/features/edit_meal/presentation/widgets/salt_field.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -582,6 +583,11 @@ class _EditMealScreenState extends State<EditMealScreen> {
           _buildMicroField(_sugarsTextController, S.of(context).sugarLabel, 'g', perQtyHelper),
           const SizedBox(height: 16),
           _buildMicroField(_sodiumTextController, S.of(context).sodiumLabel, 'mg', perQtyHelper),
+          const SizedBox(height: 16),
+          SaltField(
+            sodiumController: _sodiumTextController,
+            helperText: perQtyHelper,
+          ),
           const SizedBox(height: 16),
           _buildMicroField(_calciumTextController, S.of(context).calciumLabel, 'mg', perQtyHelper),
           const SizedBox(height: 16),
