@@ -9,7 +9,8 @@ import 'package:opennutritracker/core/utils/public_destination_guard.dart';
 
 /// Why a recipe was imported without the photo its file links to (#1140).
 enum RecipePhotoProblem {
-  /// Not a complete `https://` address, or a redirect to one that is not.
+  /// Not an address that [RecipePhotoDownloader.parseUrl] takes, or a redirect
+  /// to one that is not.
   invalidUrl,
 
   /// The address, or a redirect, leads into a private or local network.
@@ -69,11 +70,14 @@ class RecipePhotoDownloader {
        _lookup = lookup;
 
   /// [raw] as an address the app is willing to ask for, or null. User names
-  /// and passwords in a link are refused rather than sent.
+  /// and passwords in a link are refused rather than sent. So is a server name
+  /// that is not plain ASCII, which `Uri` percent-encodes and no lookup finds;
+  /// its `xn--` form works.
   static Uri? parseUrl(String raw) {
     final url = Uri.tryParse(raw.trim());
     if (url == null || !url.isScheme('https')) return null;
     if (url.host.isEmpty || url.userInfo.isNotEmpty) return null;
+    if (url.host.contains('%')) return null;
     return url;
   }
 

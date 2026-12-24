@@ -80,6 +80,15 @@ void main() {
       );
     });
 
+    test('takes the encoded form of an international host name', () {
+      expect(
+        RecipePhotoDownloader.parseUrl(
+          'https://xn--ksekuchen-v2a.example/Käse.jpg',
+        ),
+        Uri.parse('https://xn--ksekuchen-v2a.example/K%C3%A4se.jpg'),
+      );
+    });
+
     for (final raw in [
       '',
       '   ',
@@ -94,6 +103,9 @@ void main() {
       'https:///cake.jpg',
       'https://user:secret@photos.example/cake.jpg',
       'https://[not-an-address/cake.jpg',
+      // Dart turns these into percent signs, which no lookup understands.
+      'https://käsekuchen.example/cake.jpg',
+      'https://photos.example%20(checked)/cake.jpg',
     ]) {
       test('refuses "$raw"', () {
         expect(RecipePhotoDownloader.parseUrl(raw), isNull);

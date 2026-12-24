@@ -533,7 +533,7 @@
   "importRecipeLabel": "Import recipe",
   "importRecipeSuccessLabel": "Recipe imported",
   "importRecipePhotoFailedReason": "The photo could not be downloaded or saved.",
-  "importRecipePhotoInvalidUrlReason": "The photo link, or the page it leads to, is not a complete https:// address.",
+  "importRecipePhotoInvalidUrlReason": "The photo link, or the page it leads to, is not a complete https:// address, or has special characters in the server name.",
   "importRecipePhotoNotAnImageReason": "The photo link does not lead to a JPEG, PNG, WebP or GIF image.",
   "importRecipePhotoPrivateAddressReason": "The photo link leads to a private or local network address.",
   "importRecipePhotoTimedOutReason": "The photo took too long to download.",

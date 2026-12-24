@@ -43,12 +43,18 @@ in the same dialog saves a file to start from.
 | Ingredient field | Required | Notes |
 | --- | --- | --- |
 | `name`, `unit` | yes | |
-| `amount` | yes | More than 0, in `unit` |
+| `amount` | yes | More than 0, in `unit`. See below for the units |
 | `kcalPer100` | yes | Per 100 g |
 | `carbsPer100`, `proteinPer100`, `fatPer100` | no | Grams per 100 g |
 
+`unit` is one of `g`, `kg`, `mg`, `ml`, `cl`, `dl`, `l`, `oz` and `fl oz`,
+written exactly like that. 1 ml counts as 1 g. Any other unit is accepted but
+counts as 0 g, so the ingredient adds no weight and no calories. That includes
+`serving` and `cup`: convert those first.
+
 A recipe with an error is skipped and named in the result. The others are
-imported.
+imported. Two mistakes reject the whole file: text that is not valid JSON, and
+an array entry that is not an object.
 
 ## `imageUrl`
 
@@ -66,7 +72,7 @@ The link comes from whoever wrote the file, so a photo is refused when:
 
 | Rule | Where |
 | --- | --- |
-| The link, or a redirect, is not a complete `https://` address, or contains a user name or password | `RecipePhotoDownloader.parseUrl` |
+| The link, or a redirect, is not a complete `https://` address, contains a user name or password, or has a server name with characters other than plain ASCII (write `xn--ksekuchen-v2a.example`, not `käsekuchen.example`) | `RecipePhotoDownloader.parseUrl` |
 | The server, or one it redirects to, is on a private, local or reserved address | [`public_destination_guard.dart`](../lib/core/utils/public_destination_guard.dart) |
 | It redirects more than 5 times, or takes more than 15 seconds. All photos of one file together get 2 minutes | [`recipe_photo_downloader.dart`](../lib/core/utils/recipe_photo_downloader.dart), `ImportRecipesJsonUsecase` |
 | It is larger than 10 MB or 25 megapixels | `RecipePhotoDownloader` |
