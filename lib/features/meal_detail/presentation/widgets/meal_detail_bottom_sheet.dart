@@ -76,6 +76,10 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   /// twice.
   bool _submitting = false;
 
+  /// What the last unit change wrote, and the amount it was converted from.
+  /// Null once the user types or picks another amount.
+  ({String text, String unit, ({String text, String unit}) chosen})? _converted;
+
   @override
   void initState() {
     super.initState();
@@ -127,6 +131,9 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   }
 
   void _onQuantityChanged() {
+    if (widget.quantityTextController.text != _converted?.text) {
+      _converted = null;
+    }
     widget.onQuantityOrUnitChanged(
       widget.quantityTextController.text,
       widget.selectedUnit,
@@ -134,16 +141,51 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   }
 
   void _onQuickServingSelected(QuickServingOption option) {
-    final quantityText = _formatQuantity(option.quantity);
+    _converted = null;
+    _setQuantityAndUnit(_formatQuantity(option.quantity), option.unit);
+  }
+
+  /// Switches to [unit], keeping the amount of food rather than the number:
+  /// 180 g becomes 1 serving, not 180 servings.
+  void _onUnitSelected(String unit) {
+    final shown = (
+      text: widget.quantityTextController.text,
+      unit: widget.selectedUnit,
+    );
+    if (unit == shown.unit) return;
+    // Converted from the amount the user chose, not from the last converted
+    // one, so going through several units does not add up their rounding and
+    // going back gives the number that was typed.
+    final converted = _converted;
+    final chosen =
+        converted != null &&
+            converted.text == shown.text &&
+            converted.unit == shown.unit
+        ? converted.chosen
+        : shown;
+    final text = unit == chosen.unit
+        ? chosen.text
+        : amountInUnit(chosen.text, chosen.unit, unit, widget.product);
+    if (text == null) {
+      // No amount to convert: only the unit changes.
+      _converted = null;
+      widget.onQuantityOrUnitChanged(shown.text, unit);
+      return;
+    }
+    _converted = (text: text, unit: unit, chosen: chosen);
+    _setQuantityAndUnit(text, unit);
+  }
+
+  void _setQuantityAndUnit(String text, String unit) {
     // Detach the change listener before the programmatic write, otherwise
     // setting the controller's text fires _onQuantityChanged with the OLD
-    // unit before the callback below applies option.unit — so every chip
+    // unit before the callback below applies the new one — so every chip
     // tap emitted a stale-unit UpdateKcalEvent (100 g briefly computed as
     // 100 servings) before landing on the right one.
     widget.quantityTextController.removeListener(_onQuantityChanged);
-    widget.quantityTextController.text = quantityText;
+    widget.quantityTextController.text = text;
     widget.quantityTextController.addListener(_onQuantityChanged);
-    widget.onQuantityOrUnitChanged(quantityText, option.unit);
+    widget.onQuantityOrUnitChanged(text, unit);
   }
 
   String _formatQuantity(double value) {
@@ -259,31 +301,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                                 ..._getOtherDropdownItems(context),
                               ],
                               onChanged: (value) {
-                                // The same amount of food in the new unit,
-                                // not the old number: 180 g becomes 1
-                                // serving, not 180 servings.
-                                final converted = value == null
-                                    ? null
-                                    : amountInUnit(
-                                        widget.quantityTextController.text,
-                                        widget.selectedUnit,
-                                        value,
-                                        widget.product,
-                                      );
-                                if (converted != null) {
-                                  // Without the listener, so the new number
-                                  // is not first read in the old unit.
-                                  widget.quantityTextController
-                                      .removeListener(_onQuantityChanged);
-                                  widget.quantityTextController.text =
-                                      converted;
-                                  widget.quantityTextController
-                                      .addListener(_onQuantityChanged);
-                                }
-                                widget.onQuantityOrUnitChanged(
-                                  widget.quantityTextController.text,
-                                  value,
-                                );
+                                if (value != null) _onUnitSelected(value);
                               },
                             ),
                           ),
