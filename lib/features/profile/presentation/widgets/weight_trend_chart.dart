@@ -99,6 +99,10 @@ class WeightTrendChart extends StatelessWidget {
           ..sort((a, b) => a.date.compareTo(b.date));
 
     if (inWindow.length < 2) {
+      // Readings exist but the window is too short to show them: asking for
+      // more would read as if the history had been lost (#1749).
+      final hasTrendOutsideWindow =
+          entries.where((e) => !e.date.isAfter(today)).length >= 2;
       return Padding(
         key: const Key('weightHistoryChartEmptyState'),
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
@@ -106,7 +110,9 @@ class WeightTrendChart extends StatelessWidget {
           height: chartHeight,
           child: Center(
             child: Text(
-              S.of(context).weightHistoryChartEmptyState,
+              hasTrendOutsideWindow
+                  ? S.of(context).weightHistoryChartRangeEmptyState
+                  : S.of(context).weightHistoryChartEmptyState,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,

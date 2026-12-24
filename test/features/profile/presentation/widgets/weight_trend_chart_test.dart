@@ -8,6 +8,8 @@ import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/weight_trend_chart.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
+import '../../../../helpers/test_l10n.dart';
+
 // #1207: the chart's window is `windowDays` calendar days ending today, and
 // one calendar day is one x unit. Entries are stored at local midnight, so
 // a window built from `Duration(days: N)` lands an hour off midnight when a
@@ -50,7 +52,7 @@ String? _skipUnless(DateTime day, int hours, String what) =>
     : 'no $what on $day in zone ${day.timeZoneName}; '
           'run `just test_dst` (TZ=Europe/Berlin)';
 
-Future<LineChartData> _pumpChart(
+Future<void> _pump(
   WidgetTester tester, {
   required List<WeightLogEntity> entries,
   required int windowDays,
@@ -75,6 +77,14 @@ Future<LineChartData> _pumpChart(
     ),
   );
   await tester.pumpAndSettle();
+}
+
+Future<LineChartData> _pumpChart(
+  WidgetTester tester, {
+  required List<WeightLogEntity> entries,
+  required int windowDays,
+}) async {
+  await _pump(tester, entries: entries, windowDays: windowDays);
   return tester.widget<LineChart>(find.byType(LineChart)).data;
 }
 
@@ -224,6 +234,58 @@ void main() {
         );
       },
     );
+  });
+
+  // #1749: with fewer than two readings in the window the chart always asked
+  // to log at least two days, even on a log holding months of readings.
+  group('empty state (#1749)', () {
+    final today = DateTime(2026, 6, 15);
+    final sparse = [
+      _entry(DateTime(2026, 5, 16), 82),
+      _entry(DateTime(2026, 5, 26), 81),
+      _entry(DateTime(2026, 6, 5), 80.5),
+    ];
+
+    setUp(() => WeightTrendChart.clock = () => DateTime(2026, 6, 15, 9));
+
+    void expectMessage(String message) {
+      expect(find.byType(LineChart), findsNothing);
+      expect(find.text(message), findsOneWidget);
+    }
+
+    testWidgets('one reading in the window points at the range, and a longer '
+        'one draws them all', (tester) async {
+      final entries = [...sparse, _entry(today, 80)];
+
+      await _pump(tester, entries: entries, windowDays: 7);
+      expectMessage(l10nEn.weightHistoryChartRangeEmptyState);
+
+      final data = await _pumpChart(tester, entries: entries, windowDays: 90);
+      expect(data.lineBarsData.first.spots, hasLength(4));
+    });
+
+    testWidgets('no reading in the window points at the range', (tester) async {
+      await _pump(tester, entries: sparse, windowDays: 7);
+      expectMessage(l10nEn.weightHistoryChartRangeEmptyState);
+    });
+
+    testWidgets('a single reading asks for more, in the window or before it', (
+      tester,
+    ) async {
+      await _pump(tester, entries: [_entry(today, 80)], windowDays: 7);
+      expectMessage(l10nEn.weightHistoryChartEmptyState);
+
+      await _pump(tester, entries: [sparse.first], windowDays: 7);
+      expectMessage(l10nEn.weightHistoryChartEmptyState);
+    });
+
+    testWidgets('a future reading, drawn in no range, does not count', (
+      tester,
+    ) async {
+      final entries = [sparse.first, _entry(DateTime(2026, 6, 16), 80)];
+      await _pump(tester, entries: entries, windowDays: 7);
+      expectMessage(l10nEn.weightHistoryChartEmptyState);
+    });
   });
 
   group(

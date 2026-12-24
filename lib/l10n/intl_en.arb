@@ -1217,6 +1217,7 @@
   "weeklyWeightGoalNoneLabel": "Not set",
   "weightHistoryAddEntry": "Add entry",
   "weightHistoryChartEmptyState": "Log at least two days to see your trend.",
+  "weightHistoryChartRangeEmptyState": "Your older readings are outside this range. Pick a longer one.",
   "weightHistoryDateLabel": "Date",
   "weightHistoryNoEntries": "No weight readings yet. Add your first one to start tracking a trend.",
   "weightHistoryNoteLabel": "Note (optional)",

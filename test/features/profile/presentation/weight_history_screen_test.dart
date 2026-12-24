@@ -185,6 +185,11 @@ void main() {
         find.byKey(const Key('weightHistoryChartEmptyState')),
         findsOneWidget,
       );
+      // It names the range, not a log that is too short (#1749).
+      expect(
+        find.text(l10nEn.weightHistoryChartRangeEmptyState),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('weightHistoryChart')), findsNothing);
 
       // Tap 60d segment: should now include the 45-day-old point, showing the chart.
