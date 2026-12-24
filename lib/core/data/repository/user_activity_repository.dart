@@ -36,6 +36,11 @@ class UserActivityRepository {
     return dbo == null ? null : UserActivityEntity.fromUserActivityDBO(dbo);
   }
 
+  Future<UserActivityEntity?> getUserActivityById(String id) async {
+    final dbo = await _userActivityDataSource.getUserActivityById(id);
+    return dbo == null ? null : UserActivityEntity.fromUserActivityDBO(dbo);
+  }
+
   Future<void> deleteUserActivity(UserActivityEntity userActivityEntity) async {
     await _userActivityDataSource.deleteIntakeFromId(userActivityEntity.id);
   }

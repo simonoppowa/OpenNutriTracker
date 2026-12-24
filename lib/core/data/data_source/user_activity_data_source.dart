@@ -99,6 +99,11 @@ class UserActivityDataSource {
     return _userActivityBox.get(keys.first);
   }
 
+  /// The activity stored under [id], or null when there is none. Of several
+  /// copies, the last: the one [updateUserActivity] builds an edit on.
+  Future<UserActivityDBO?> getUserActivityById(String id) async =>
+      _userActivityBox.values.where((dbo) => dbo.id == id).lastOrNull;
+
   Future<void> deleteIntakeFromId(String activityId) async {
     log.fine('Deleting activity item from db');
     final toDelete = _userActivityBox.values
