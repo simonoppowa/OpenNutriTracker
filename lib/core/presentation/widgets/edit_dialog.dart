@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/presentation/widgets/logged_food_nutrients_sheet.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
@@ -36,7 +37,31 @@ class _EditDialogState extends State<EditDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(S.of(context).editItemDialogTitle),
+      title: Row(
+        children: [
+          Expanded(
+            child: Text(
+              S.of(context).editItemDialogTitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          // The dialog is where a tap on a logged food leads, so the food's
+          // nutrients are one more tap from there (#811).
+          Semantics(
+            identifier: 'edit-item-nutrients',
+            child: IconButton(
+              icon: const Icon(Icons.info_outline_rounded),
+              tooltip: S.of(context).nutritionInfoLabel,
+              onPressed: () => showLoggedFoodNutrients(
+                context,
+                widget.intakeEntity,
+                usesImperialUnits: widget.usesImperialUnits,
+              ),
+            ),
+          ),
+        ],
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

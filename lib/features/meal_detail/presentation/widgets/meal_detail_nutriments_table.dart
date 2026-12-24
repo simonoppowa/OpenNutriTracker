@@ -18,6 +18,10 @@ class MealDetailNutrimentsTable extends StatelessWidget {
   final String? servingUnit;
   final bool showMicronutrients;
 
+  /// Shows what this many grams or millilitres hold instead of what 100 do:
+  /// a food already logged is looked at for what was eaten (#811).
+  final double? totalForAmount;
+
   const MealDetailNutrimentsTable({
     super.key,
     required this.product,
@@ -25,6 +29,7 @@ class MealDetailNutrimentsTable extends StatelessWidget {
     this.servingQuantity,
     this.servingUnit,
     this.showMicronutrients = false,
+    this.totalForAmount,
   });
 
   @override
@@ -40,7 +45,9 @@ class MealDetailNutrimentsTable extends StatelessWidget {
             ?.copyWith(fontWeight: FontWeight.w700, color: palette.textMuted) ??
         const TextStyle();
 
-    final headerText = usesImperialUnits && servingQuantity != null
+    final headerText = totalForAmount != null
+        ? S.of(context).mealNutrientsTotalLabel
+        : usesImperialUnits && servingQuantity != null
         ? "${S.of(context).perServingLabel} (${servingQuantity!.roundToPrecision(1)}${servingUnit ?? 'g/ml'})"
         : S.of(context).per100gmlLabel;
 
@@ -256,6 +263,8 @@ class MealDetailNutrimentsTable extends StatelessWidget {
   }
 
   double _adjustValueForServing(double value) {
+    final amount = totalForAmount;
+    if (amount != null) return value * amount / 100;
     if (!usesImperialUnits || servingQuantity == null) {
       return value;
     }
