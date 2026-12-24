@@ -233,9 +233,9 @@ bool servingNamesOne(
         .where((word) => word.isNotEmpty && !_size.hasMatch(word));
     if (portion == null) {
       return piece.isEmpty ||
-          _slice.hasMatch(piece.first) ||
-          _piece.hasMatch(piece.first) ||
-          _namesFood(piece.first, asked);
+          _isCut(piece.first) ||
+          // Every word, because "1 butter pack" is a pack.
+          piece.every((word) => _isCut(word) || _namesFood(word, asked));
     }
     // "1 pizza slice": the food's name may stand before the portion.
     final first = piece
@@ -244,6 +244,8 @@ bool servingNamesOne(
     return first != null && _isPortion(first, portion);
   });
 }
+
+bool _isCut(String word) => _slice.hasMatch(word) || _piece.hasMatch(word);
 
 /// True when [word] is one of the words the food was [asked] for by. Two
 /// letters are enough here, for "1 Ei" and "Eier"; one is a unit.

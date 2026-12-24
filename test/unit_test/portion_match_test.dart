@@ -414,6 +414,8 @@ void main() {
         ('1 medium (182 g)', 'apple'),
         ('1 medium or regular slice', 'bread'),
         ('1 pizza (350 g)', 'pizza'),
+        ('1 pizza slice (110 g)', 'pizza'),
+        ('1 chicken breast (120 g)', 'chicken breasts'),
       ]) {
         expect(names(size, query: query), isTrue, reason: '"$size"');
       }
@@ -426,6 +428,10 @@ void main() {
         '1 Packung (250 g)',
         '1 Packung Butter (250 g)',
         '1 pack (250 g)',
+        // The food's own name in front does not make the pack one piece.
+        '1 butter pack (250 g)',
+        '1 Butter-Packung (250 g)',
+        '1 large butter pack (500 g)',
         '1 cup (227 g)',
         '1 porción (100 g)',
         '1 porcja (100 g)',
