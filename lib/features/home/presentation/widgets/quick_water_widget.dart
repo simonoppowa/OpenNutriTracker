@@ -7,9 +7,9 @@ import 'package:opennutritracker/features/home/presentation/widgets/log_water_di
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// #32: hydration button that sits next to the weight chip on the home
-/// screen and fills the width it is given (#530). Reads `waterMlToday` and
-/// `waterGoalMl` from `HomeLoadedState` so it stays consistent with whatever
-/// logical day the rest of the home view is using.
+/// screen. Reads `waterMlToday` and `waterGoalMl` from `HomeLoadedState`
+/// so it stays consistent with whatever logical day the rest of the
+/// home view is using.
 class QuickWaterWidget extends StatelessWidget {
   final int waterMlToday;
   final int waterGoalMl;
@@ -39,8 +39,6 @@ class QuickWaterWidget extends StatelessWidget {
 
     return Semantics(
       identifier: 'home-water-chip',
-      // The row stretches this widget; keep the node to its own bounds.
-      container: true,
       child: Material(
         color: Colors.transparent,
         borderRadius: Dimens.borderRadiusM,
@@ -59,6 +57,7 @@ class QuickWaterWidget extends StatelessWidget {
               border: Border.all(color: palette.border, width: Dimens.hairline),
             ),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
                   Icons.water_drop_rounded,
@@ -66,7 +65,7 @@ class QuickWaterWidget extends StatelessWidget {
                   color: palette.protein,
                 ),
                 const SizedBox(width: Dimens.spacing8),
-                Expanded(
+                Flexible(
                   child: AutoSizeText(
                     label,
                     maxLines: 1,

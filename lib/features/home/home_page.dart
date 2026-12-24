@@ -27,8 +27,9 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/home/presentation/widgets/dashboard_widget.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/intake_vertical_list.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/fasting_home_chip.dart';
-import 'package:opennutritracker/features/home/presentation/widgets/quick_log_row.dart';
+import 'package:opennutritracker/features/home/presentation/widgets/quick_water_widget.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/features/home/presentation/widgets/quick_weight_widget.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class HomePage extends StatefulWidget {
@@ -187,12 +188,35 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               totalFatsGoal: totalFatsGoal,
               totalProteinsGoal: totalProteinsGoal,
             ),
-            QuickLogRow(
-              weightKg: userWeightKg,
-              bodyWeightUnit: bodyWeightUnit,
-              waterMlToday: waterMlToday,
-              waterGoalMl: waterGoalMl,
-              usesImperialUnits: usesImperialUnits,
+            // Under the dashboard, so that a thumb reaches the water button
+            // (#530).
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Dimens.spacing16,
+                Dimens.spacing8,
+                Dimens.spacing16,
+                Dimens.spacing4,
+              ),
+              // Wrap rather than Row so the water button drops onto a second
+              // line beside a wide weight or at large text scale, instead of
+              // cutting off its total.
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: Dimens.spacing12,
+                runSpacing: Dimens.spacing8,
+                children: [
+                  QuickWeightWidget(
+                    weightKg: userWeightKg,
+                    bodyWeightUnit: bodyWeightUnit,
+                  ),
+                  QuickWaterWidget(
+                    waterMlToday: waterMlToday,
+                    waterGoalMl: waterGoalMl,
+                    usesImperialUnits: usesImperialUnits,
+                  ),
+                ],
+              ),
             ),
             // Day-one / empty-day guidance: when nothing is logged yet, point
             // the way to the centre + rather than leaving a silent dashboard.

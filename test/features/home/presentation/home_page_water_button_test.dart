@@ -1,11 +1,16 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/activity_vertial_list.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
+import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -14,7 +19,7 @@ import 'package:opennutritracker/features/home/home_page.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/dashboard_widget.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/log_water_dialog.dart';
-import 'package:opennutritracker/features/home/presentation/widgets/quick_log_row.dart';
+import 'package:opennutritracker/features/home/presentation/widgets/quick_water_widget.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/quick_weight_widget.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -73,6 +78,8 @@ HomeLoadedState _state({
   int waterMlToday = 750,
   int waterGoalMl = 1900,
   bool usesImperialUnits = false,
+  double userWeightKg = 80,
+  BodyWeightUnit bodyWeightUnit = BodyWeightUnit.kg,
 }) => HomeLoadedState(
   showDisclaimerDialog: false,
   totalKcalDaily: 2000,
@@ -91,8 +98,8 @@ HomeLoadedState _state({
   dinnerIntakeList: const [],
   snackIntakeList: const [],
   usesImperialUnits: usesImperialUnits,
-  bodyWeightUnit: BodyWeightUnit.kg,
-  userWeightKg: 80,
+  bodyWeightUnit: bodyWeightUnit,
+  userWeightKg: userWeightKg,
   breakfastKcalTarget: 500,
   lunchKcalTarget: 500,
   dinnerKcalTarget: 500,
@@ -115,17 +122,29 @@ final _waterButton = find.byWidgetPredicate(
 void main() {
   late _FakeHomeBloc homeBloc;
 
+  // Label widths only mean something in the app's own font.
+  setUpAll(() async {
+    final font = File('fonts/Nunito.ttf').readAsBytes();
+    await (FontLoader(
+      'Nunito',
+    )..addFont(font.then(ByteData.sublistView))).load();
+  });
+
   tearDown(() async => locator.reset());
 
   /// Home between an app bar and the bottom bar, as MainScreen lays it out.
   Future<void> pumpHome(
     WidgetTester tester, {
     Size size = const Size(360, 640),
+    double textScale = 1,
     HomeLoadedState? state,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
 
     homeBloc = _FakeHomeBloc(state ?? _state());
     locator
@@ -138,6 +157,7 @@ void main() {
       ChangeNotifierProvider(
         create: (_) => EnergyUnitProvider(),
         child: MaterialApp(
+          theme: buildAppTheme(AppPalette.light),
           localizationsDelegates: S.localizationsDelegates,
           supportedLocales: S.supportedLocales,
           home: Scaffold(
@@ -184,7 +204,8 @@ void main() {
     final weight = tester.getRect(find.byType(QuickWeightWidget));
     expect(button.height, greaterThanOrEqualTo(Dimens.minTouchTarget));
     expect(button.right, 400 - Dimens.spacing16);
-    expect(button.left, weight.right + Dimens.spacing12);
+    expect(button.left, greaterThanOrEqualTo(weight.right + Dimens.spacing12));
+    expect(button.width, greaterThan(168), reason: 'its width as a chip');
   });
 
   testWidgets('is one tappable node as large as the button', (tester) async {
@@ -246,25 +267,69 @@ void main() {
     await openDialog(tester);
   });
 
-  // On its own rather than in Home: other Home widgets overflow at this size
-  // in the wide test font.
-  testWidgets('takes its own line at a large text size', (tester) async {
+  // The total used to shrink and lose its unit beside a wide weight chip.
+  for (final (width, textScale, unit) in [
+    (320.0, 1.0, BodyWeightUnit.kg),
+    (320.0, 1.0, BodyWeightUnit.st),
+    (360.0, 1.0, BodyWeightUnit.st),
+    (393.0, 1.15, BodyWeightUnit.st),
+    (393.0, 1.3, BodyWeightUnit.kg),
+    (320.0, 1.3, BodyWeightUnit.st),
+  ]) {
+    testWidgets('shows the whole total at $width wide, ${textScale}x text, '
+        'weight in ${unit.name}', (tester) async {
+      await pumpHome(
+        tester,
+        size: Size(width, 900),
+        textScale: textScale,
+        state: _state(
+          waterMlToday: 1750,
+          waterGoalMl: 1900,
+          userWeightKg: 88.1,
+          bodyWeightUnit: unit,
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(_waterButton, 50);
+
+      final label = find.text(l10nEn.waterChipLabel(1750, 1900));
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: label, matching: find.byType(RichText)),
+      );
+      final themed = Theme.of(tester.element(label)).textTheme.labelLarge!;
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(
+        tester.widget<Text>(label).style!.fontSize,
+        themed.fontSize! * textScale,
+      );
+
+      final button = tester.getRect(_waterButton);
+      expect(button.left, greaterThanOrEqualTo(Dimens.spacing16));
+      expect(button.right, lessThanOrEqualTo(width - Dimens.spacing16));
+      expect(
+        button.overlaps(tester.getRect(find.byType(QuickWeightWidget))),
+        isFalse,
+      );
+    });
+  }
+
+  // On its own: the dashboard's calorie number overflows at this size.
+  testWidgets('fits a line of a small phone at 2x text', (tester) async {
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
+        theme: buildAppTheme(AppPalette.light),
         localizationsDelegates: S.localizationsDelegates,
         supportedLocales: S.supportedLocales,
-        home: MediaQuery(
-          data: MediaQueryData(textScaler: TextScaler.linear(2)),
-          child: Scaffold(
-            body: QuickLogRow(
-              weightKg: 80,
-              bodyWeightUnit: BodyWeightUnit.kg,
-              waterMlToday: 750,
-              waterGoalMl: 1900,
-              usesImperialUnits: false,
+        home: const Scaffold(
+          body: Padding(
+            padding: EdgeInsets.all(Dimens.spacing16),
+            child: Align(
+              child: QuickWaterWidget(waterMlToday: 12500, waterGoalMl: 10000),
             ),
           ),
         ),
@@ -272,27 +337,13 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    final button = tester.getRect(_waterButton);
-    expect(button.left, Dimens.spacing16);
-    expect(button.right, 320 - Dimens.spacing16);
-    expect(
-      button.top,
-      greaterThanOrEqualTo(
-        tester.getRect(find.byType(QuickWeightWidget)).bottom,
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text(l10nEn.waterChipLabel(12500, 10000)),
+        matching: find.byType(RichText),
       ),
     );
-    expect(_waterButton.hitTestable(), findsOneWidget);
-  });
-
-  testWidgets('keeps a long total on one line', (tester) async {
-    await pumpHome(
-      tester,
-      size: const Size(320, 900),
-      state: _state(waterMlToday: 12500, waterGoalMl: 10000),
-    );
-
-    expect(tester.takeException(), isNull);
-    expect(tester.getSize(_waterButton).height, Dimens.minTouchTarget);
+    expect(paragraph.didExceedMaxLines, isFalse);
   });
 
   group('the dialog it opens', () {
