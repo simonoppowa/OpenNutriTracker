@@ -16,7 +16,6 @@ import 'package:opennutritracker/core/presentation/widgets/calories_profile_info
 import 'package:opennutritracker/core/presentation/widgets/year_of_birth_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
-import 'package:opennutritracker/core/utils/bounds/validator.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -533,14 +532,12 @@ class _ProfilePageState extends State<ProfilePage> {
     BuildContext context,
     UserEntity userEntity,
   ) async {
-    final year = await showDialog<int>(
-      context: context,
-      builder: (context) => YearOfBirthDialog(birthday: userEntity.birthday),
+    final birthday = await YearOfBirthDialog.show(
+      context,
+      birthday: userEntity.birthday,
     );
-    // The same year keeps the stored date. It may be a full one from before
-    // #1313, and replacing it could move the calorie goal.
-    if (year == null || year == userEntity.birthday.year) return;
-    userEntity.birthday = ValueValidator.birthdayFromYear(year);
+    if (birthday == null) return;
+    userEntity.birthday = birthday;
     _profileBloc.updateUser(userEntity);
   }
 

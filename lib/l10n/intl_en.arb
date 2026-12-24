@@ -1223,6 +1223,8 @@
   "weightLabel": "Weight",
   "yearOfBirthHint": "Only the year is needed. Pick one and your age is counted from the middle of it.",
   "yearOfBirthLabel": "Year of birth",
+  "yearOfBirthMinimumAgeHint": "The list ends at {year}: everyone born by then is at least {age}.",
+  "@yearOfBirthMinimumAgeHint": {"placeholders": {"age": {"type": "int"}, "year": {"type": "String"}}},
   "yearsLabel": "{age} years",
   "@yearsLabel": {"placeholders": {"age": {"type": "int"}}},
   "logWaterAmountLabel": "Add {amount} ml",

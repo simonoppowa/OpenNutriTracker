@@ -267,12 +267,11 @@ class _OnboardingAboutYouPageBodyState
   }
 
   void onDateInputClicked() async {
-    final year = await showDialog<int>(
-      context: context,
-      builder: (context) => YearOfBirthDialog(birthday: _selectedDate),
+    final birthday = await YearOfBirthDialog.show(
+      context,
+      birthday: _selectedDate,
     );
-    if (year == null || !mounted) return;
-    final birthday = ValueValidator.birthdayFromYear(year);
+    if (birthday == null || !mounted) return;
     final formattedYear = MaterialLocalizations.of(
       context,
     ).formatYear(birthday);

@@ -1,17 +1,32 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/core/utils/bounds/validator.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
-/// Asks for the year of birth and nothing more (#1313). Pops the year, or
-/// null when cancelled. The caller turns a new year into a date with
-/// [ValueValidator.birthdayFromYear].
+/// Asks for the year of birth and nothing more (#1313). Open it with [show].
 class YearOfBirthDialog extends StatefulWidget {
   /// What is stored now, or null when nothing was entered yet.
   final DateTime? birthday;
 
   const YearOfBirthDialog({super.key, this.birthday});
+
+  /// Returns the birthday to store, or null when there is nothing to change:
+  /// after Cancel, and after OK with the year of [birthday]. That may be a
+  /// full date from before #1313, and replacing it could move the calorie
+  /// goal.
+  static Future<DateTime?> show(
+    BuildContext context, {
+    DateTime? birthday,
+  }) async {
+    final year = await showDialog<int>(
+      context: context,
+      builder: (_) => YearOfBirthDialog(birthday: birthday),
+    );
+    if (year == null || year == birthday?.year) return null;
+    return ValueValidator.birthdayFromYear(year);
+  }
 
   @override
   State<YearOfBirthDialog> createState() => _YearOfBirthDialogState();
@@ -20,6 +35,10 @@ class YearOfBirthDialog extends StatefulWidget {
 class _YearOfBirthDialogState extends State<YearOfBirthDialog> {
   late final int _firstYear;
   late final int _lastYear;
+
+  /// Whether the list ends where it does for a new profile, so that the
+  /// reason for it holds.
+  late final bool _endsAtMinimumAge;
   late int _year;
 
   @override
@@ -34,6 +53,7 @@ class _YearOfBirthDialogState extends State<YearOfBirthDialog> {
     _lastYear = birthday != null && !birthday.isAfter(DateTime.now())
         ? math.max(lastYear, birthday.year)
         : lastYear;
+    _endsAtMinimumAge = _lastYear == lastYear;
     // Clamped, because older builds also stored impossible dates: in the
     // future, or more than a lifetime ago.
     _year = (birthday?.year ?? ValueValidator.getInitialBirthYear()).clamp(
@@ -72,6 +92,19 @@ class _YearOfBirthDialogState extends State<YearOfBirthDialog> {
             // Below the years, so that it is the first to go when space is
             // short.
             Text(S.of(context).yearOfBirthHint),
+            if (_endsAtMinimumAge) ...[
+              const SizedBox(height: 8),
+              Text(
+                S
+                    .of(context)
+                    .yearOfBirthMinimumAgeHint(
+                      Ranges.minAgeYears,
+                      MaterialLocalizations.of(
+                        context,
+                      ).formatYear(DateTime(_lastYear)),
+                    ),
+              ),
+            ],
           ],
         ),
       ),

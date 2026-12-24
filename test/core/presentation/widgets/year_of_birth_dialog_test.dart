@@ -151,6 +151,27 @@ void main() {
     });
   }
 
+  testWidgets('it says why the list ends where it does', (tester) async {
+    await open(tester);
+
+    expect(
+      find.text(l10nEn.yearOfBirthMinimumAgeHint(13, '${now.year - 14}')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('it gives no such reason when a stored year makes the list '
+      'longer', (tester) async {
+    await open(tester, birthday: DateTime(now.year - 13, 1, 1));
+
+    for (final year in [now.year - 14, now.year - 13]) {
+      expect(
+        find.text(l10nEn.yearOfBirthMinimumAgeHint(13, '$year')),
+        findsNothing,
+      );
+    }
+  });
+
   for (final age in [13, 12, 0]) {
     testWidgets('a stored year whose people are $age stays on the list', (
       tester,
