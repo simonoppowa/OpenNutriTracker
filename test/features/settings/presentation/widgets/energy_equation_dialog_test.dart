@@ -187,7 +187,6 @@ void main() {
     settingsBloc.failWrite = true;
     await tester.tap(find.text(l10nEn.dialogOKLabel));
     await tester.pumpAndSettle();
-    expect(tester.takeException(), isA<StateError>());
     expect(find.byType(EnergyEquationDialog), findsOneWidget);
     expect(recorder.log, isEmpty);
 
@@ -205,7 +204,6 @@ void main() {
     settingsBloc.failDayUpdate = true;
     await tester.tap(find.text(l10nEn.dialogOKLabel));
     await tester.pumpAndSettle();
-    expect(tester.takeException(), isA<StateError>());
     expect(recorder.log, ['set mifflinStJeor']);
 
     settingsBloc.failDayUpdate = false;

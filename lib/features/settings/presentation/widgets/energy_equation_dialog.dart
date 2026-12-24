@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/utils/bounds/validator.dart';
@@ -32,6 +33,8 @@ class EnergyEquationDialog extends StatefulWidget {
 }
 
 class _EnergyEquationDialogState extends State<EnergyEquationDialog> {
+  final _log = Logger('EnergyEquationDialog');
+
   late EnergyEquationEntity _selected = widget.initialEquation;
   bool _saving = false;
 
@@ -74,7 +77,9 @@ class _EnergyEquationDialogState extends State<EnergyEquationDialog> {
       );
       reloadDiaryAndTrends();
       if (mounted) Navigator.of(context).pop();
-    } finally {
+    } catch (error, stackTrace) {
+      // Stay open, so the choice is not taken for saved and can be retried.
+      _log.severe('Could not save the energy equation', error, stackTrace);
       if (mounted) setState(() => _saving = false);
     }
   }
