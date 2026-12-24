@@ -26,6 +26,11 @@ enum HealthTargetPlatform {
   }
 }
 
+/// What one app's calorie records say about a session: the energy, how much
+/// of the session they cover, and whether part of it came from a record
+/// without a duration, which covers no time.
+typedef _SourceEnergy = ({double kcal, Duration covered, bool hasPoint});
+
 /// The part of a calorie record that lies inside a session.
 class _RecordShare {
   final DateTime from;
@@ -140,7 +145,7 @@ class HealthPackageService implements HealthService {
 
   /// How far a record may stick out of a session, both ends together, and
   /// still be about nothing but the session. A tenth of a longer session.
-  /// See [_sessionKcal].
+  /// See [_sessionEnergy].
   static const _maxRecordOverhang = Duration(minutes: 5);
 
   /// How far two records of one description may run into each other, up to a
@@ -317,10 +322,12 @@ class HealthPackageService implements HealthService {
   /// energy the calorie goal already models) that inflates a real workout by
   /// whatever the background stream put into the same window. Only the
   /// records the session's own writer produced are the workout's energy, so
-  /// the sum is per-source: [sourceName]'s own records when it wrote any,
-  /// otherwise the largest single-source sum in the window (some setups
-  /// track sessions in one app and calories in another) — never the
-  /// cross-source total.
+  /// the sum is per-source: [sourceName]'s own records when it wrote any for
+  /// this session ([_isAboutSession]), otherwise the largest single-source sum
+  /// in the window (some setups track sessions in one app and calories in
+  /// another) — never the cross-source total. Without that condition the
+  /// writer's previous activity, running a minute into this one, would stand
+  /// in for the whole workout.
   ///
   /// Each record counts for the share of it that overlaps `[start, end)`,
   /// spread evenly over the record's own interval: a 15-minute record that
@@ -329,7 +336,7 @@ class HealthPackageService implements HealthService {
   /// short session that began partway through a bucket nothing, and a workout
   /// with no energy is never imported. Records far longer than the session
   /// are left out ([_describesSession]), and records of one source that
-  /// overlap each other count the shared time once ([_sessionKcal]).
+  /// overlap each other count the shared time once ([_sessionEnergy]).
   @visibleForTesting
   static double? androidWorkoutEnergyKcal({
     required DateTime start,
@@ -343,15 +350,26 @@ class HealthPackageService implements HealthService {
       if (!_describesSession(record, start: start, end: end)) continue;
       recordsBySource.putIfAbsent(record.sourceName, () => []).add(record);
     }
-    final kcalBySource = recordsBySource.map(
+    final energyBySource = recordsBySource.map(
       (source, records) =>
-          MapEntry(source, _sessionKcal(records, start: start, end: end)),
+          MapEntry(source, _sessionEnergy(records, start: start, end: end)),
     );
-    final ownKcal = kcalBySource[sourceName] ?? 0;
-    if (ownKcal > 0) return ownKcal;
-    final largestKcal = kcalBySource.values.fold(0.0, max);
+    final own = energyBySource[sourceName];
+    if (own != null && _isAboutSession(own, end.difference(start))) {
+      return own.kcal;
+    }
+    final largestKcal = energyBySource.values.fold<double>(
+      0,
+      (kcal, energy) => max(kcal, energy.kcal),
+    );
     return largestKcal > 0 ? largestKcal : null;
   }
+
+  /// Whether [energy] is about a session of length [session] rather than
+  /// about a neighbour that reaches into it: it covers more than half, or
+  /// came as a record without a duration, which covers no time.
+  static bool _isAboutSession(_SourceEnergy energy, Duration session) =>
+      energy.covered > session ~/ 2 || energy.hasPoint;
 
   /// Whether [record] touches the session `[start, end)` and is short enough
   /// to say something about it.
@@ -381,7 +399,8 @@ class HealthPackageService implements HealthService {
     return length <= session + slack;
   }
 
-  /// One source's energy inside `[start, end)`.
+  /// One source's energy inside `[start, end)`, and how much of that time its
+  /// records cover.
   ///
   /// A person burns the energy of a given minute once, so where [records]
   /// overlap each other only one of them counts for it. A writer may keep
@@ -400,12 +419,14 @@ class HealthPackageService implements HealthService {
   ///     not.
   ///
   /// A zero-length record has no interval to compare and counts in full.
-  static double _sessionKcal(
+  static _SourceEnergy _sessionEnergy(
     List<CalorieRecord> records, {
     required DateTime start,
     required DateTime end,
   }) {
     var kcal = 0.0;
+    var covered = Duration.zero;
+    var hasPoint = false;
     final inside = <_RecordShare>[];
     final stickingOut = <_RecordShare>[];
     final tenth = end.difference(start) ~/ 10;
@@ -413,6 +434,7 @@ class HealthPackageService implements HealthService {
     for (final record in records) {
       if (!record.end.isAfter(record.start)) {
         kcal += record.kcal;
+        hasPoint = true;
         continue;
       }
       final share = _RecordShare(record, start: start, end: end);
@@ -438,13 +460,13 @@ class HealthPackageService implements HealthService {
     for (var i = 0; i + 1 < cuts.length; i++) {
       for (final share in ranked) {
         if (share.from.isAfter(cuts[i]) || !share.to.isAfter(cuts[i])) continue;
-        kcal +=
-            share.kcalPerMicrosecond *
-            cuts[i + 1].difference(cuts[i]).inMicroseconds;
+        final time = cuts[i + 1].difference(cuts[i]);
+        covered += time;
+        kcal += share.kcalPerMicrosecond * time.inMicroseconds;
         break;
       }
     }
-    return kcal;
+    return (kcal: kcal, covered: covered, hasPoint: hasPoint);
   }
 
   /// The records out of [shares] that add up to the most energy without any

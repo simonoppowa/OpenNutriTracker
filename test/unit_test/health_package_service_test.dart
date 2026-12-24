@@ -255,6 +255,77 @@ void main() {
       expect(energy(calorieRecords: records), closeTo(245.6, 0.001));
     });
 
+    group('the session writer\'s records that cover little of it', () {
+      // Its previous activity ran a minute into this session, for which it
+      // wrote no energy at all.
+      final previous = _calories(
+        source: 'com.hevy.app',
+        start: start.subtract(const Duration(minutes: 30)),
+        duration: const Duration(minutes: 31),
+        kcal: 310,
+      );
+      CalorieRecord other(double kcal) => _calories(
+        source: 'com.strava',
+        start: start,
+        duration: const Duration(hours: 1),
+        kcal: kcal,
+      );
+
+      test('do not beat another app\'s record of the workout', () {
+        expect(
+          energy(calorieRecords: [previous, other(450)]),
+          closeTo(450, 0.001),
+        );
+      });
+
+      test('still win over a smaller figure', () {
+        // The first 20 minutes have synced; the other app only has an idle
+        // hour.
+        final synced = _calories(
+          source: 'com.hevy.app',
+          start: start,
+          duration: const Duration(minutes: 20),
+          kcal: 150,
+        );
+
+        expect(
+          energy(calorieRecords: [synced, other(70)]),
+          closeTo(150, 0.001),
+        );
+      });
+
+      test('give way only up to half of the session', () {
+        for (final (minutes, expected) in [(30, 450.0), (31, 310.0)]) {
+          final own = _calories(
+            source: 'com.hevy.app',
+            start: start,
+            duration: Duration(minutes: minutes),
+            kcal: 10.0 * minutes,
+          );
+
+          expect(
+            energy(calorieRecords: [own, other(450)]),
+            closeTo(expected, 0.001),
+            reason: '$minutes min',
+          );
+        }
+      });
+
+      test('do not give way when they have no duration', () {
+        final point = _calories(
+          source: 'com.hevy.app',
+          start: start,
+          duration: Duration.zero,
+          kcal: 300,
+        );
+
+        expect(
+          energy(calorieRecords: [point, other(450)]),
+          closeTo(300, 0.001),
+        );
+      });
+    });
+
     test('overlapping records from one source count the time once', () {
       // The writer kept a 15-minute stream next to the session's own record.
       // Both describe the same hour, so adding them credits it twice.
