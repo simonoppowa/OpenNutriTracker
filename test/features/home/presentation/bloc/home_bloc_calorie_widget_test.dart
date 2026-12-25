@@ -142,6 +142,7 @@ void main() {
   tearDown(() => DayBoundaryCalc.clock = DateTime.now);
 
   var boxTag = 0;
+  late ConfigDataSource configs;
 
   /// A Home whose load runs [duringLoad] at its first intake read.
   Future<HomeBloc> home(
@@ -155,7 +156,7 @@ void main() {
         bytes: Uint8List(0),
       ),
     );
-    final configs = ConfigDataSource(db);
+    configs = ConfigDataSource(db);
     await configs.initializeConfig();
     await configs.setConfigDayStartOffsetHours(4);
     await configs.setConfigShowMealKcalTargets(showMealKcalTargets);
@@ -217,6 +218,35 @@ void main() {
       expect(state.totalKcalDaily, 2000);
     });
   }
+
+  test('switching the per-meal targets off while Home is still loading '
+      'leaves them off (#1642)', () async {
+    late final HomeBloc bloc;
+    var switched = false;
+    bloc = await home(
+      _RecordingStore(),
+      // The load has already read the config with the targets on.
+      duringLoad: () {
+        if (switched) return;
+        switched = true;
+        unawaited(configs.setConfigShowMealKcalTargets(false));
+        bloc.add(const LoadItemsEvent());
+      },
+    );
+
+    await load(bloc);
+
+    final state = bloc.state as HomeLoadedState;
+    expect(
+      [
+        state.breakfastKcalTarget,
+        state.lunchKcalTarget,
+        state.dinnerKcalTarget,
+        state.snackKcalTarget,
+      ],
+      [0, 0, 0, 0],
+    );
+  });
 
   test('a load that crosses the day boundary stamps the widget with the day '
       'it read, not the one it finished in', () async {
