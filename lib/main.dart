@@ -193,7 +193,7 @@ void _runAppWithSentryReporting(
       savedUsesKilojoules,
       savedUseMaterialYou,
       savedAccentColor,
-      compactLayout: savedCompactLayout,
+      compactLayout: compactLayout,
     ),
   );
 }
