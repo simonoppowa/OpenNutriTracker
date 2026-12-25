@@ -503,8 +503,8 @@ class ConfigDataSource {
   /// for one more full window and then lets it drain — erring toward keeping a
   /// deletion honoured, which is the direction that cannot annoy anyone.
   ///
-  /// Only pre-release installs can carry any: #651 has not shipped. This can
-  /// be deleted once 2.1.0 is out and no dev build predates it.
+  /// Only installs from before #651 shipped can carry any. The folding can
+  /// go once no dev build predates it; the dated map is still needed.
   static Map<String, DateTime> datedHealthDeletions(ConfigDBO config) {
     final dated = config.healthDeletedWorkouts ?? const <String, DateTime>{};
     final legacy = config.healthDeletedExternalIds;

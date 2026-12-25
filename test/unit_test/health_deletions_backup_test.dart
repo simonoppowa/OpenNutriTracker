@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -99,15 +100,21 @@ final class _PickedFile extends PlatformFile {
 class _FakeHealthService extends Fake implements HealthService {
   List<ExternalWorkout> workouts = const [];
 
+  /// Holds a read open so a restore can land in the middle of an import.
+  Completer<void>? readGate;
+
   /// Answers like the platform: only what started inside the window.
   @override
   Future<List<ExternalWorkout>> readWorkouts({
     required DateTime from,
     required DateTime to,
-  }) async => [
-    for (final w in workouts)
-      if (!w.start.isBefore(from) && w.start.isBefore(to)) w,
-  ];
+  }) async {
+    await readGate?.future;
+    return [
+      for (final w in workouts)
+        if (!w.start.isBefore(from) && w.start.isBefore(to)) w,
+    ];
+  }
 }
 
 /// One profile's boxes and the use cases on top of them. A second instance
@@ -566,6 +573,35 @@ void main() {
 
       expect(await profile.deletions(), {key: yesterday});
     });
+  });
+
+  test('a restore that lands while the health import is reading still keeps '
+      'the deleted workout out', () async {
+    profile.health.workouts = [
+      workout('deleted', lastWeek),
+      workout('new', yesterday),
+    ];
+    await profile.config.setConfigHealthImportEnabled(true);
+    writeDeletions({'deleted': lastWeek});
+
+    final gate = profile.health.readGate = Completer<void>();
+    final running = profile.healthImport.importNow();
+    await profile.importJson();
+    gate.complete();
+
+    expect(await running, 1);
+    expect(profile.workoutIds, ['new']);
+  });
+
+  test('a date far in the future is capped, so the record can still be '
+      'pruned', () async {
+    writeDeletions({'a': DateTime.utc(9999, 12, 31)});
+
+    await profile.importJson();
+
+    final at = (await profile.deletions())['a']!;
+    expect(at.isBefore(now.add(const Duration(days: 3))), isTrue);
+    expect(at.isAfter(now.add(const Duration(days: 1))), isTrue);
   });
 
   test('a backup without the file imports as before', () async {

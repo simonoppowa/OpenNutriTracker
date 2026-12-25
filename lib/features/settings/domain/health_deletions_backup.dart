@@ -5,7 +5,7 @@ import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dar
 
 /// The health records the user deleted, as they travel in a JSON backup, as
 /// `health_deletions.json` (#1422). Without them, the health import on a
-/// restored device files every deleted workout again.
+/// restored device files the workouts deleted in the last month again.
 ///
 /// Maps the key of a deletion to the instant it is pruned by, exactly as
 /// `ConfigDBO.healthDeletedWorkouts` holds them. For a workout those are the
@@ -25,6 +25,9 @@ class HealthDeletionsBackup {
   static const maxDeletions = 10000;
   static const maxKeyLength = 512;
 
+  /// Leaves room for a record dated at the end of the current day.
+  static const _maxAhead = Duration(days: 2);
+
   /// The deletions in [stored] that belong in a backup written at [now], or
   /// null when there are none. Leaves out whatever [fromJson] would refuse,
   /// which would make the whole backup unrestorable.
@@ -34,7 +37,7 @@ class HealthDeletionsBackup {
     required DateTime? lastImportAt,
   }) {
     final useful =
-        stillUseful(
+        forImportWindow(
             stored,
             now: now,
             lastImportAt: lastImportAt,
@@ -83,7 +86,10 @@ class HealthDeletionsBackup {
 
   /// [deletions] without those no future import can ask about, by the rule
   /// the workout import prunes with ([ConfigEntity.oldestUsefulTombstone]).
-  static Map<String, DateTime> stillUseful(
+  ///
+  /// A date further ahead than [_maxAhead], from a damaged file or a wrong
+  /// clock, is capped there: it would win every merge and never be pruned.
+  static Map<String, DateTime> forImportWindow(
     Map<String, DateTime> deletions, {
     required DateTime now,
     required DateTime? lastImportAt,
@@ -93,9 +99,11 @@ class HealthDeletionsBackup {
       lastImportAt: lastImportAt,
       overlapTolerance: ImportWorkoutsUsecase.overlapTolerance,
     );
+    final latest = now.add(_maxAhead);
     return {
       for (final e in deletions.entries)
-        if (!e.value.isBefore(cutoff)) e.key: e.value,
+        if (!e.value.isBefore(cutoff))
+          e.key: e.value.isAfter(latest) ? latest : e.value,
     };
   }
 

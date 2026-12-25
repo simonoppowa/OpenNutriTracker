@@ -300,7 +300,9 @@ restore would file every workout deleted in the last month again.
 The date is the workout's start, not the moment it was deleted, because that is
 what the import window is compared with. A record is left out, on export and on
 import, once it is older than any window a workout import can still ask for: 31
-days, or a day before the last import when that is longer ago.
+days, or a day before the last import when that is longer ago. A date more than
+two days ahead is capped at two days, so a wrong clock cannot make a record
+permanent.
 
 The key is opaque text of up to 512 characters. Another import from the health
 store can keep its deletions here under keys of its own; a build that does not
