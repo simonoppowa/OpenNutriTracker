@@ -1118,6 +1118,7 @@
   "settingsAccentSubtitleCustom": "Custom",
   "settingsAccentSubtitleDefault": "Default",
   "settingsAccentPresetsHeader": "Pick a colour",
+  "settingsAccentOriginalGreen": "Original green",
   "settingsAccentCustomColour": "Custom colour…",
   "settingsAccentCustomSubtitle": "Open the hue picker for a precise choice",
   "settingsAccentHexLabel": "Hex code",
