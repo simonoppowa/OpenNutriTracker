@@ -1032,6 +1032,18 @@ void main() {
       );
     });
 
+    test('a refusal by the provider is not "try another photo"', () async {
+      final state = await readPhoto(
+        {},
+        const MealPhotoFailed(MealPhotoFailure.forbidden),
+      );
+
+      expect(
+        (state as BulkAddPhotoErrorState).error,
+        BulkAddPhotoError.forbidden,
+      );
+    });
+
     test('a transient failure is offered as retryable', () async {
       final state = await readPhoto(
         {},

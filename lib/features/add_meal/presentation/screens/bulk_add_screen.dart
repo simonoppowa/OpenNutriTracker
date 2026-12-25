@@ -671,19 +671,21 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
             S.of(context).bulkAddPhotoCameraFailedLabel,
           BulkAddPhotoError.unreadable =>
             S.of(context).bulkAddPhotoUnreadableLabel,
+          BulkAddPhotoError.forbidden =>
+            S.of(context).bulkAddPhotoForbiddenLabel,
           BulkAddPhotoError.unsupported =>
             S.of(context).bulkAddPhotoUnsupportedLabel,
           BulkAddPhotoError.insecureDestination =>
             S.of(context).bulkAddModelInsecureServerLabel,
           BulkAddPhotoError.billing => S.of(context).bulkAddPhotoNoCreditLabel,
         },
-        // #992. Three of these sentences send the user to Settings by name and
-        // the fourth is answered there too, but only the *text* path ever
+        // #992. Most of these sentences send the user to Settings by name and
+        // the rest are answered there too, but only the *text* path ever
         // carried a way in — the photo path said "check it in Settings" and
         // left the user to find it, which is the hunt #852 already fixed once,
         // in the same dialog, for the same failures.
         //
-        // Exhaustive, and deliberately not a `_ => null` default: a ninth photo
+        // Exhaustive, and deliberately not a `_ => null` default: a new photo
         // failure has to say here whether Settings answers it, rather than
         // inheriting silence from a case nobody weighed it against.
         //
@@ -696,6 +698,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
         action: switch (state.error) {
           BulkAddPhotoError.unavailable ||
           BulkAddPhotoError.auth ||
+          BulkAddPhotoError.forbidden ||
           BulkAddPhotoError.unsupported ||
           BulkAddPhotoError.insecureDestination => () => _openAiSettings(
             context,

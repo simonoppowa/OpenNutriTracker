@@ -269,7 +269,10 @@ class OpenAiMealItemsApi implements MealItemsApi {
     int statusCode,
     ({String? code, String? type}) error,
   ) => switch (statusCode) {
-    401 || 403 => MealInterpreterFailure.auth,
+    401 => MealInterpreterFailure.auth,
+    // Documented as "Country, region, or territory not supported", which a
+    // working key does not change (#1710).
+    403 => MealInterpreterFailure.forbidden,
     400 when error.code == 'model_not_found' =>
       MealInterpreterFailure.unsupported,
     400 || 422 => MealInterpreterFailure.rejected,

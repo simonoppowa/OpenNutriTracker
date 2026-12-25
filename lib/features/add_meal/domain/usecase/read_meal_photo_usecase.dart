@@ -46,6 +46,11 @@ enum MealPhotoFailure {
   /// useful advice is "try another photo", not "try again".
   rejectedImage,
 
+  /// The provider refused to serve the request, and did not say the image is
+  /// why: the region, the account or the key can be. Another photo would be
+  /// refused the same way (#1710).
+  forbidden,
+
   /// Nothing on the other end can read an image for this configuration —
   /// the chosen model has no vision, or no provider of it will honour a
   /// forced tool call. Kept apart from [transient] because retrying is
@@ -112,6 +117,7 @@ class ReadMealPhotoUseCase {
       return MealPhotoFailed(switch (e.failure) {
         MealInterpreterFailure.auth => MealPhotoFailure.auth,
         MealInterpreterFailure.rejected => MealPhotoFailure.rejectedImage,
+        MealInterpreterFailure.forbidden => MealPhotoFailure.forbidden,
         MealInterpreterFailure.unsupported => MealPhotoFailure.unsupported,
         MealInterpreterFailure.billing => MealPhotoFailure.billing,
         MealInterpreterFailure.insecureDestination =>

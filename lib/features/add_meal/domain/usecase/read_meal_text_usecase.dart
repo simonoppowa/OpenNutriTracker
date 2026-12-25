@@ -18,7 +18,8 @@ enum MealTextModelFailure {
   /// `adb logcat`. Every request still made the round trip.
   auth,
 
-  /// Nothing can serve the configured model. Permanent until it changes.
+  /// Nothing can serve the configured model, or the provider will not serve it
+  /// to this user. Permanent until it changes.
   unsupported,
 
   /// The account cannot pay. Announced rather than swallowed: the parser
@@ -129,8 +130,11 @@ class ReadMealTextUseCase {
         usedModel: false,
         modelFailure: switch (e.failure) {
           MealInterpreterFailure.auth => MealTextModelFailure.auth,
-          MealInterpreterFailure.unsupported =>
-            MealTextModelFailure.unsupported,
+          // One notice for both: "the selected model couldn't be used" is
+          // true of a refusal by region or account as well (#1710), and
+          // Settings is where either is answered.
+          MealInterpreterFailure.unsupported ||
+          MealInterpreterFailure.forbidden => MealTextModelFailure.unsupported,
           MealInterpreterFailure.billing => MealTextModelFailure.billing,
           MealInterpreterFailure.timeout => MealTextModelFailure.timeout,
           MealInterpreterFailure.insecureDestination =>

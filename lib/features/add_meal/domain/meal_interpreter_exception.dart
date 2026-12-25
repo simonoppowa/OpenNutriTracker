@@ -22,6 +22,15 @@ enum MealInterpreterFailure {
   /// the photo path that means the image.
   rejected,
 
+  /// The provider refused to serve this request, and did not say that what
+  /// was sent is the reason.
+  ///
+  /// A region where the model is not offered, a key without the permission, a
+  /// workspace rule (#1710). Told apart from [rejected] because another photo
+  /// changes nothing, from [auth] because the key may be fine, and from
+  /// [unsupported] because it says nothing about what the model can do.
+  forbidden,
+
   /// Nothing on the other end can serve this kind of request at all — the
   /// chosen model takes no images, or no provider of it honours a forced
   /// tool call. Points the user at their settings, not at their network.
