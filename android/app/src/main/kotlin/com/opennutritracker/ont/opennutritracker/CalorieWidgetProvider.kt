@@ -91,32 +91,43 @@ private class WidgetView private constructor(
 
     /** API 31+ hands the launcher one layout per size class and lets it
      * pick for each size it shows the widget at, portrait and landscape.
-     * Before that, one layout for the portrait size: the minimum width
-     * and the maximum height. The landscape height is the minimum one,
-     * which on the Pixel launcher is 109dp at any row count, so sizing
-     * for both would make every widget compact. A home screen rotated
-     * to landscape can still clip there, as it could before. */
+     * Before that, one layout per orientation: a portrait widget has the
+     * minimum width and the maximum height, a landscape one the maximum
+     * width and the minimum height, 109dp for two rows on the Pixel
+     * launcher. An option a launcher leaves out reads as 0, which the
+     * compact narrow layout covers. */
     fun render(
         context: Context,
         manager: AppWidgetManager,
         appWidgetId: Int,
         options: Bundle,
     ) {
+        val fontScale = context.resources.configuration.fontScale
         val views = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             RemoteViews(
                 WidgetSize.entries.associate {
-                    SizeF(it.minWidthDp.toFloat(), it.minHeightDp.toFloat()) to
+                    SizeF(it.minWidthDp.toFloat(), it.minHeightDp(fontScale)) to
                         build(context, it)
                 },
             )
         } else {
-            build(
+            fun viewsFor(width: String, height: String) = build(
                 context,
                 WidgetSize.forSize(
-                    options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0),
-                    options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0),
+                    options.getInt(width, 0),
+                    options.getInt(height, 0),
+                    fontScale,
                 ),
             )
+            val landscape = viewsFor(
+                AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,
+                AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
+            )
+            val portrait = viewsFor(
+                AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
+                AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
+            )
+            RemoteViews(landscape, portrait)
         }
         manager.updateAppWidget(appWidgetId, views)
     }
@@ -390,17 +401,31 @@ private enum class WidgetSize(
     val layoutId: Int,
     val wide: Boolean,
     val compact: Boolean,
-    val minWidthDp: Int,
-    val minHeightDp: Int,
 ) {
-    NARROW_COMPACT(R.layout.calorie_widget_compact, false, true, 0, 0),
-    NARROW(R.layout.calorie_widget, false, false, 0, NARROW_MIN_HEIGHT_DP),
-    WIDE_COMPACT(R.layout.calorie_widget_compact, true, true, WIDE_MIN_DP, 0),
-    WIDE(R.layout.calorie_widget, true, false, WIDE_MIN_DP, WIDE_MIN_HEIGHT_DP);
+    NARROW_COMPACT(R.layout.calorie_widget_compact, false, true),
+    NARROW(R.layout.calorie_widget, false, false),
+    WIDE_COMPACT(R.layout.calorie_widget_compact, true, true),
+    WIDE(R.layout.calorie_widget, true, false);
+
+    val minWidthDp: Int
+        get() = if (wide) WIDE_MIN_DP else 0
+
+    /** The height calorie_widget needs, with about 2dp to spare: 24dp
+     * padding, the ring, its 4dp margin and the line of text outside the
+     * ring, which grows with the system font size. At the default size
+     * that is 156dp for the wide body and 134dp for the narrow one. Below
+     * these heights, calorie_widget_compact. */
+    fun minHeightDp(fontScale: Float): Float = when {
+        compact -> 0f
+        wide -> 134 + 22 * fontScale
+        else -> 118 + 16 * fontScale
+    }
 
     companion object {
-        fun forSize(widthDp: Int, heightDp: Int): WidgetSize =
-            entries.last { widthDp >= it.minWidthDp && heightDp >= it.minHeightDp }
+        fun forSize(widthDp: Int, heightDp: Int, fontScale: Float): WidgetSize =
+            entries.last {
+                widthDp >= it.minWidthDp && heightDp >= it.minHeightDp(fontScale)
+            }
     }
 }
 
@@ -410,11 +435,3 @@ private enum class WidgetSize(
  * enough for a name, "123 g" and the 44dp percentage, where 168
  * left them 32dp. */
 private const val WIDE_MIN_DP = 260
-
-/** The heights calorie_widget needs, in dp, with about 2dp to spare:
- * the 24dp padding, then the 22dp title, its 4dp margin and the 104dp
- * ring for the wide body (154dp), or the 88dp ring, 4dp margin and 16dp
- * goal caption for the narrow one (132dp), as measured at the default
- * font size. Below them, calorie_widget_compact. */
-private const val WIDE_MIN_HEIGHT_DP = 156
-private const val NARROW_MIN_HEIGHT_DP = 134
