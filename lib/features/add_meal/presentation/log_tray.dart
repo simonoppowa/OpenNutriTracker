@@ -24,12 +24,24 @@ class LogTrayItem {
   /// the converted [amount] cannot reproduce it.
   final String amountLabel;
 
+  /// The amount and unit as picked on the detail screen — 2 and `serving`,
+  /// 150 and `g` — so tapping the row reopens that screen with them and the
+  /// amount can still be changed before logging. Null on an entry with no
+  /// food behind it to reopen (Quick add).
+  final double? quantity;
+  final String? selectedUnit;
+
   const LogTrayItem({
     required this.meal,
     required this.unit,
     required this.amount,
     required this.amountLabel,
+    this.quantity,
+    this.selectedUnit,
   });
+
+  /// True when tapping the row can reopen the food with its amount.
+  bool get canChangeAmount => quantity != null && selectedUnit != null;
 
   /// Energy for this amount, or 0 when the food carries none.
   double get kcal => amount * (meal.nutriments.energyPerUnit ?? 0);
@@ -85,6 +97,19 @@ class LogTray extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Puts [updated] where [old] is — by identity, so of two helpings of one
+  /// food only the one being edited changes. Adds [updated] when [old] is no
+  /// longer on the list, so a changed amount is never silently dropped.
+  void replace(LogTrayItem old, LogTrayItem updated) {
+    final index = _items.indexWhere((item) => identical(item, old));
+    if (index < 0) {
+      _items.add(updated);
+    } else {
+      _items[index] = updated;
+    }
+    notifyListeners();
+  }
+
   void removeAt(int index) {
     _items.removeAt(index);
     notifyListeners();
@@ -110,7 +135,8 @@ class LogTray extends ChangeNotifier {
 /// detail screen put the same thing on the list.
 ///
 /// One serving where the food has one the app can scale, unless the user
-/// prefers raw units (#1126); otherwise 100 g/ml, or 1 oz/fl oz in imperial.
+/// prefers raw units (#1126); otherwise 100 g/ml, or 1 oz/fl oz in imperial
+/// for a food that has those units.
 /// Null when the food lacks the values the detail screen requires before it
 /// lets anything be added — the caller opens that screen instead, so the
 /// user sees why.
@@ -120,13 +146,7 @@ LogTrayItem? defaultLogTrayItem(
   required bool usesImperialUnits,
   required bool defaultToRawFoodUnits,
 }) {
-  final n = meal.nutriments;
-  if (n.energyKcal100 == null ||
-      n.carbohydrates100 == null ||
-      n.fat100 == null ||
-      n.proteins100 == null) {
-    return null;
-  }
+  if (meal.missingRequiredNutrients.isNotEmpty) return null;
 
   final String unit;
   final double quantity;
@@ -145,13 +165,19 @@ LogTrayItem? defaultLogTrayItem(
     } else {
       unit = UnitDropdownItem.gml.toString();
     }
-    quantity = usesImperialUnits ? 1 : 100;
+    // 1 means an ounce. A food with neither unit, such as a Quick Add
+    // entry, is in g/ml either way, where 1 is a hundredth of it.
+    quantity = usesImperialUnits && unit != UnitDropdownItem.gml.toString()
+        ? 1
+        : 100;
   }
   return LogTrayItem(
     meal: meal,
     unit: storedUnit(unit),
     amount: convertQuantityToBaseUnit(quantity, unit, meal),
     amountLabel: logTrayAmountLabel(context, quantity, unit, meal),
+    quantity: quantity,
+    selectedUnit: unit,
   );
 }
 

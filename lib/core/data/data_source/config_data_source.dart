@@ -68,6 +68,7 @@ class ConfigDataSource {
       merged.healthDeletedWorkouts = profile.healthDeletedWorkouts;
       merged.trackedDaysOffsetMinutes = profile.trackedDaysOffsetMinutes;
       merged.isDemoData = profile.isDemoData;
+      merged.userNutrientGoals = profile.userNutrientGoals;
     } else {
       // Explicitly clear personal fields so they don't leak from the
       // app box after a profile reset. A fresh profile therefore reads as
@@ -86,6 +87,7 @@ class ConfigDataSource {
       merged.healthDeletedWorkouts = null;
       merged.trackedDaysOffsetMinutes = null;
       merged.isDemoData = null;
+      merged.userNutrientGoals = null;
     }
     return merged;
   }
@@ -435,6 +437,13 @@ class ConfigDataSource {
     await _update((c) => c.dailyWaterGoalMl = goalMl);
   }
 
+  /// Replaces the active profile's nutrient goals (#1316). An empty map is
+  /// kept as one: the user saved with no goal of their own for any
+  /// nutrient, which differs from null, never saved.
+  Future<void> setConfigUserNutrientGoals(Map<String, double> goals) async {
+    await _update((c) => c.userNutrientGoals = Map<String, double>.from(goals));
+  }
+
   /// Replaces every per-profile goal at once, as a restore from a backup
   /// does (#1363). One write, so the goals cannot end up half restored. A
   /// null clears that override and the app falls back to its default.
@@ -445,6 +454,7 @@ class ConfigDataSource {
     required double? fatGoalPct,
     required Map<String, int>? mealKcalSharesPct,
     required int? dailyWaterGoalMl,
+    required Map<String, double>? nutrientGoals,
   }) async {
     await _update((c) {
       c.userKcalAdjustment = kcalAdjustment;
@@ -455,6 +465,10 @@ class ConfigDataSource {
           ? null
           : Map<String, int>.from(mealKcalSharesPct);
       c.dailyWaterGoalMl = dailyWaterGoalMl;
+      // An empty map stays one: cleared, not never set (#1316).
+      c.userNutrientGoals = nutrientGoals == null
+          ? null
+          : Map<String, double>.from(nutrientGoals);
     });
   }
 

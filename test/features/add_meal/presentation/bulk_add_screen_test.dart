@@ -271,7 +271,7 @@ Future<BulkAddBloc> _registerWithFailingReader(
 
 /// What an interpreter has to throw for the screen to draw [kind]'s notice.
 ///
-/// A switch over the notice's own enum rather than a lookup by name: a sixth
+/// A switch over the notice's own enum rather than a lookup by name: a seventh
 /// failure that offers the Settings action cannot then be added without this
 /// answering for it, which is how the "every failure kind behaves the same"
 /// promise of #852 stays true rather than staying written down.
@@ -280,13 +280,14 @@ MealInterpreterFailure _throwsFor(MealTextModelFailure kind) => switch (kind) {
   MealTextModelFailure.unsupported => MealInterpreterFailure.unsupported,
   MealTextModelFailure.billing => MealInterpreterFailure.billing,
   MealTextModelFailure.timeout => MealInterpreterFailure.timeout,
+  MealTextModelFailure.cutOff => MealInterpreterFailure.cutOff,
   MealTextModelFailure.insecureDestination =>
     MealInterpreterFailure.insecureDestination,
 };
 
 /// Whether the photo failure [error] is one the AI settings dialog answers.
 ///
-/// A switch over the enum for the same reason [_throwsFor] is one: a ninth
+/// A switch over the enum for the same reason [_throwsFor] is one: a tenth
 /// photo failure cannot be added without saying here whether Settings is
 /// where its user should be sent, rather than inheriting an answer from a
 /// default it was never weighed against.
@@ -298,6 +299,7 @@ bool _offersSettings(BulkAddPhotoError error) => switch (error) {
   BulkAddPhotoError.unavailable ||
   BulkAddPhotoError.auth ||
   BulkAddPhotoError.unsupported ||
+  BulkAddPhotoError.cutOff ||
   BulkAddPhotoError.insecureDestination => true,
   BulkAddPhotoError.transient ||
   BulkAddPhotoError.camera ||
@@ -734,6 +736,40 @@ void main() {
     expect(find.textContaining('Toast'), findsWidgets);
   });
 
+  testWidgets('a cut-off reply says so, and not that the server is slow', (
+    tester,
+  ) async {
+    // #1723. The server answered in time; its answer was too long.
+    await _registerWithFailingReader(
+      {
+        'toast': [_meal('Toast')],
+      },
+      const MealInterpreterException(
+        'reply cut off before the tool call',
+        failure: MealInterpreterFailure.cutOff,
+      ),
+    );
+
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    await _parse(tester, '100g toast');
+
+    expect(find.text(l10nEn.bulkAddModelCutOffLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddModelTimedOutLabel), findsNothing);
+    expect(find.byIcon(Icons.wifi_off_rounded), findsNothing);
+    expect(find.textContaining('Toast'), findsWidgets);
+  });
+
+  testWidgets('a photo reply cut off does not blame the connection', (
+    tester,
+  ) async {
+    await _photoFailure(tester, BulkAddPhotoError.cutOff);
+
+    expect(find.text(l10nEn.bulkAddPhotoCutOffLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddPhotoFailedLabel), findsNothing);
+    expect(find.text(l10nEn.bulkAddPhotoUnsupportedLabel), findsNothing);
+  });
+
   testWidgets('the whole notice is readable at 2x on a narrow screen', (
     tester,
   ) async {
@@ -1161,7 +1197,7 @@ void main() {
   // enough down that the #830 device pass took several attempts to reach it
   // while looking for it. The action now names the control it is talking
   // about, and it does so identically for every failure that offers it,
-  // because all five are fixed in that one dialog.
+  // because all six are fixed in that one dialog.
   for (final kind in MealTextModelFailure.values) {
     testWidgets('the ${kind.name} notice asks for the AI settings by name', (
       tester,
@@ -2811,6 +2847,9 @@ void main() {
       expect(tray.items.map((i) => i.meal.name), ['Toast', 'Banana']);
       expect(tray.items.map((i) => i.amount), [200, 50]);
       expect(tray.items.first.amountLabel, '200 ${l10nEn.gramUnit}');
+      // What tapping the row reopens the detail screen with.
+      expect(tray.items.map((i) => i.quantity), [200, 50]);
+      expect(tray.items.map((i) => i.selectedUnit), ['g', 'g']);
       // Back where the list lives.
       expect(find.byType(BulkAddScreen), findsNothing);
     });
