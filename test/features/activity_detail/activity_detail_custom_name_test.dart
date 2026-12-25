@@ -150,7 +150,10 @@ void main() {
 
     tearDown(() async => locator.reset());
 
-    Future<void> pumpScreen(WidgetTester tester) async {
+    Future<void> pumpScreen(
+      WidgetTester tester, {
+      PhysicalActivityEntity activity = PhysicalActivityEntity.custom,
+    }) async {
       _ignoreListTileInkAssertion();
       await tester.pumpWidget(
         ChangeNotifierProvider<EnergyUnitProvider>(
@@ -161,7 +164,7 @@ void main() {
             onGenerateRoute: (settings) => MaterialPageRoute(
               settings: RouteSettings(
                 arguments: ActivityDetailScreenArguments(
-                  PhysicalActivityEntity.custom,
+                  activity,
                   DateTime(2026, 11, 9),
                 ),
               ),
@@ -195,6 +198,57 @@ void main() {
       await logWith(tester, '   ');
 
       expect(bloc.logged.single, same(PhysicalActivityEntity.custom));
+    });
+
+    testWidgets(
+      'a named entry from Recents becomes a template under its name',
+      (tester) async {
+        await pumpScreen(
+          tester,
+          activity: PhysicalActivityEntity.customNamed('Evening ride'),
+        );
+        await tester.enterText(_quantityField(), '250');
+        await tester.tap(find.byType(Checkbox));
+        await tester.pump();
+        await tester.tap(find.byIcon(Icons.add_rounded));
+        await tester.pump();
+
+        expect(bloc.logged.single.specificActivity, 'Evening ride');
+        expect(bloc.templates.map((t) => t.name), ['Evening ride']);
+      },
+    );
+
+    testWidgets('a typed name wins over the one from Recents', (tester) async {
+      // 'custom' is also what an unnamed entry is stored as.
+      for (final typed in ['Commute', 'custom']) {
+        await tester.pumpWidget(const SizedBox());
+        await pumpScreen(
+          tester,
+          activity: PhysicalActivityEntity.customNamed('Evening ride'),
+        );
+        await tester.enterText(_quantityField(), '250');
+        await tester.enterText(_nameField(), typed);
+        await tester.tap(find.byType(Checkbox));
+        await tester.pump();
+        await tester.tap(find.byIcon(Icons.add_rounded));
+        await tester.pump();
+
+        expect(bloc.logged.last.specificActivity, typed);
+        expect(bloc.templates.last.name, typed);
+      }
+    });
+
+    testWidgets('no template is saved without any name', (tester) async {
+      await pumpScreen(tester);
+      await tester.enterText(_quantityField(), '250');
+      await tester.enterText(_nameField(), '   ');
+      await tester.tap(find.byType(Checkbox));
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.add_rounded));
+      await tester.pump();
+
+      expect(bloc.logged, hasLength(1));
+      expect(bloc.templates, isEmpty);
     });
   });
 }

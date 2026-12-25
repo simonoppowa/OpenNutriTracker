@@ -81,6 +81,13 @@ class PhysicalActivityEntity extends Equatable {
     return PhysicalActivityEntity.customNamed(trimmed);
   }
 
+  /// The name a Custom activity was given, or null for an unnamed one and
+  /// for every compendium activity.
+  String? get customName =>
+      isCustom && specificActivity.isNotEmpty && specificActivity != 'custom'
+      ? specificActivity
+      : null;
+
   @override
   List<Object?> get props => [code, specificActivity, description, mets];
 

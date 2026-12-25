@@ -292,24 +292,27 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     // #512: the name typed for a Custom activity labels the logged entry
     // too, not only the optional template; a blank name keeps the
     // generic "Custom activity" label.
+    final loggedActivity = activityEntity.withCustomName(customName);
     final persisted = _activityDetailBloc.persistActivity(
       quantityForBloc,
       totalKcal,
-      activityEntity.withCustomName(customName),
+      loggedActivity,
       _day,
     );
 
     // #70 follow-up: optionally remember the Custom activity as a
     // template the user can recall next time. The checkbox is off by
     // default so we only persist when the user has explicitly opted in
-    // and provided a name to find it by later.
+    // and there is a name to find it by later: the one just typed, or the
+    // one an entry re-logged from Recents already has.
+    final templateName = customName ?? loggedActivity.customName;
     if (saveAsTemplate &&
         activityEntity.isCustom &&
-        customName != null &&
-        customName.isNotEmpty) {
+        templateName != null &&
+        templateName.isNotEmpty) {
       _activityDetailBloc.saveCustomActivityTemplate(
         CustomActivityTemplateEntity(
-          name: customName,
+          name: templateName,
           typicalKcal: totalKcal,
         ),
       );
