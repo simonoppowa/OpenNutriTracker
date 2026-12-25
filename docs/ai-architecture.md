@@ -166,12 +166,6 @@ reaches the log as a status code. One path above them is narrower: an interprete
 something no client constructs is a bug, and the use case logs that object and its stack trace
 before falling back to the parser.
 
-Not every failure is worth interrupting for. `auth`, `unsupported`, `billing`, `timeout` and
-`insecureDestination` produce a notice, because they are permanent until something changes — a
-mistyped key that fails silently forever is a bad afternoon, and it was found exactly that way on
-a device. A dropped connection or a rate limit produces nothing, because a notice that fires for
-blips is a notice people learn to ignore.
-
 **A 403 from OpenRouter is several different answers.** Flagged input, a spent budget, a missing
 permission and a workspace rule all arrive as one, and users report a region block that does too
 (#1710). The chat-completions client reads the documented fields of the error body, never its
@@ -180,6 +174,12 @@ cannot be read included, is `forbidden`. Its sentence blames neither the photo n
 nothing says which it was. On the typed path it shows the `unsupported` notice. The direct OpenAI
 client reports `forbidden` for every 403, which OpenAI documents as an unsupported region. The
 direct Anthropic client keeps `auth`, because Anthropic documents a key without permission.
+
+Not every failure is worth interrupting for. `auth`, `unsupported`, `billing`, `timeout` and
+`insecureDestination` produce a notice, because they are permanent until something changes — a
+mistyped key that fails silently forever is a bad afternoon, and it was found exactly that way on
+a device. A dropped connection or a rate limit produces nothing, because a notice that fires for
+blips is a notice people learn to ignore.
 
 **What travels with a request is a short list, and it is the same list every time.** The model id
 you picked; the system prompt; the line you typed, with the surrounding whitespace off; the tool —
