@@ -459,9 +459,9 @@ void main() {
       expect(await recent(), ['butter', 'milk', 'bread']);
 
       // The same with a box held open across the switch.
-      await db.openScopedBox<IntakeDBO>(HiveDBProvider.intakeBoxName, 'a');
+      await db.openScopedBox<IntakeDBO>(HiveDBProvider.intakeBoxName, '');
       await switchTo('a');
-      await db.closeScopedBox<IntakeDBO>(HiveDBProvider.intakeBoxName, 'a');
+      await db.closeScopedBox<IntakeDBO>(HiveDBProvider.intakeBoxName, '');
       expect(await recent(), ['milk', 'butter', 'bread']);
     });
   });
