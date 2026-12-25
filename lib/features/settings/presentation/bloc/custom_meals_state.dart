@@ -28,3 +28,17 @@ class CustomMealsMergedState extends CustomMealsLoadedState {
     required this.winnerDisplayName,
   });
 }
+
+/// Emitted after a bulk delete that could not remove every meal. [meals]
+/// still holds the ones that are left. Extends [CustomMealsLoadedState] for
+/// the same reason as [CustomMealsMergedState].
+class CustomMealsPartlyDeletedState extends CustomMealsLoadedState {
+  final int deletedCount;
+  final int selectedCount;
+
+  CustomMealsPartlyDeletedState({
+    required super.meals,
+    required this.deletedCount,
+    required this.selectedCount,
+  });
+}

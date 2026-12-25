@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_recipe_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -295,7 +296,8 @@ class _RecipesPageState extends State<RecipesPage>
                       )
                     : Column(
                         children: [
-                          if (_selectionMode) _buildSelectionBar(context),
+                          if (_selectionMode)
+                            _buildSelectionBar(context, filtered),
                           Expanded(
                             child: ListView.builder(
                               padding:
@@ -346,7 +348,7 @@ class _RecipesPageState extends State<RecipesPage>
     );
   }
 
-  Widget _buildSelectionBar(BuildContext context) {
+  Widget _buildSelectionBar(BuildContext context, List<RecipeEntity> shown) {
     final s = S.of(context);
     final accent = Theme.of(context).colorScheme.primary;
     return Container(
@@ -372,6 +374,15 @@ class _RecipesPageState extends State<RecipesPage>
                     color: accent,
                     fontWeight: FontWeight.w700,
                   ),
+            ),
+          ),
+          Semantics(
+            identifier: 'recipes-selection-all',
+            child: IconButton(
+              tooltip: MaterialLocalizations.of(context).selectAllButtonLabel,
+              icon: Icon(Icons.select_all_rounded, color: accent),
+              onPressed: () =>
+                  setState(() => _selectedIds.addAll(shown.map((r) => r.id))),
             ),
           ),
           IconButton(
