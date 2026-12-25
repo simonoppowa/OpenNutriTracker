@@ -33,6 +33,11 @@ class Ranges {
   static const double plausibleMinWeight = 30;
   static const double plausibleMaxWeight = 300;
 
+  /// The weekly weight-goal pace in kg the Profile dialog offers. A backup
+  /// with a pace outside it is rejected (#1395).
+  static const double minWeeklyWeightGoalKg = -1.0;
+  static const double maxWeeklyWeightGoalKg = 1.0;
+
   /// Soft floor below which a computed daily kcal goal is flagged as low
   /// enough that the app surfaces a non-blocking warning encouraging the
   /// user to consult a professional. Aligned with the commonly-cited

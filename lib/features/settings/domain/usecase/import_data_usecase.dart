@@ -17,6 +17,7 @@ import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
+import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
@@ -55,6 +56,9 @@ class ImportDataUsecase {
   final ConfigRepository _configRepository;
   final FavouriteMealRepository _favouriteMealRepository;
 
+  /// Null only in tests that do not look at the user's goal settings.
+  final UserRepository? _userRepository;
+
   /// Seam for tests: `FilePicker.pickFile` is static and needs a platform
   /// channel, so the picker outcomes (#1103: cancel, a pick without a
   /// path, a pick of the wrong file) can only be driven from here.
@@ -72,9 +76,11 @@ class ImportDataUsecase {
     this._customActivityTemplateRepository,
     this._configRepository,
     this._favouriteMealRepository, {
+    UserRepository? userRepository,
     PickImportFile pickFile = _pickAnyFile,
     RestoreTrackedDays? restoreTrackedDays,
-  }) : _pickFile = pickFile,
+  }) : _userRepository = userRepository,
+       _pickFile = pickFile,
        _restoreTrackedDays = restoreTrackedDays;
 
   /// Imports user activity, intake, tracked day, and (optionally) recipe,
@@ -204,6 +210,7 @@ class ImportDataUsecase {
           mealKcalSharesPct: goalSettings.mealKcalSharesPct,
           dailyWaterGoalMl: goalSettings.dailyWaterGoalMl,
         );
+        await _restoreUserGoalSettings(goalSettings);
       }
 
       final recipeDir = await UserImageStorage.ensureDirectory(
@@ -278,6 +285,24 @@ class ImportDataUsecase {
       startedOn: startedOn,
     );
     return imported ?? false;
+  }
+
+  /// Writes the weekly weight-goal pace and the calorie taper to the active
+  /// profile's user (#1395). One the backup does not carry stays as it is.
+  ///
+  /// Without a user there is nothing to write them to, and the body data a
+  /// user needs is not in the backup, so both are skipped.
+  Future<void> _restoreUserGoalSettings(GoalSettingsBackup goals) async {
+    final users = _userRepository;
+    final pace = goals.weeklyWeightGoal;
+    final taper = goals.caloriesTaperEnabled;
+    if (users == null || (pace == null && taper == null)) return;
+    if (!await users.hasUserData()) return;
+
+    final user = await users.getUserData();
+    if (pace != null) user.weeklyWeightGoalKg = pace.kgPerWeek;
+    if (taper != null) user.caloriesTaperEnabled = taper;
+    await users.updateUserData(user);
   }
 
   /// Writes the entries and the rows, then moves the rows from the
