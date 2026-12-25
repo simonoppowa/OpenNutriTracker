@@ -523,7 +523,7 @@ failed, no estimate is asked for.
 | Check | Why |
 |---|---|
 | all four numbers are there, are numbers, are finite and are not negative | a missing value would have to be stored as unknown or invented as 0 |
-| energy is above 0 and at most 5000 kcal | the amount of one food in one meal |
+| energy is above 0 and at most 5000 kcal, and no macro is above 5000 g | the amount of one food in one meal |
 | energy agrees with 4 × carbohydrates + 4 × protein + 9 × fat, within 25 % or 10 kcal | numbers that contradict each other are not an estimate |
 | with a stated weight, the macros weigh no more than the food and the energy is no more than pure fat has | the same, against the amount you gave |
 | the entry repeats the food's number and its name | an answer for the wrong row looks exactly like a right one |
@@ -539,6 +539,9 @@ like any other food with gaps.
 **A food you only counted is stored per serving.** You typed "2 kottu roti" and nobody weighed
 anything, so the app does not invent a weight: the entry is logged and edited in servings, and no
 screen offers it in grams.
+
+**A food you search for replaces the estimate**, and takes its numbers from the database like any
+other. If you picked the wrong one, *Undo* on the row brings the estimate back.
 
 **The mark is the entry's source.** `MealSourceEntity.aiEstimate` is stored with the food, and every
 place that shows the entry reads it from there: the review row, the *To log* list, the Diary,

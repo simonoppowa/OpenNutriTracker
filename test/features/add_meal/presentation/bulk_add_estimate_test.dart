@@ -211,6 +211,16 @@ Finder _button(String identifier) => find.descendant(
   matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
 );
 
+/// A button of the one row on screen, found by its words: the list is what
+/// carries an identifier, not its rows.
+Finder _rowButton(String label) => find.descendant(
+  of: find.bySemanticsIdentifier('bulk-add-row-list'),
+  matching: find.ancestor(
+    of: find.text(label),
+    matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+  ),
+);
+
 Finder _submit() => _button('bulk-add-submit');
 
 bool _enabled(WidgetTester tester, Finder button) =>
@@ -232,7 +242,7 @@ void main() {
     expect(find.text('2 Serving · 520 kcal'), findsOneWidget);
     expect(_enabled(tester, _submit()), isFalse);
 
-    await tester.tap(_button('bulk-add-estimate-use'));
+    await tester.tap(_rowButton(l10nEn.aiEstimateUseLabel));
     await tester.pumpAndSettle();
     // Still marked, as the food of the row now.
     expect(find.text(l10nEn.aiEstimateLabel), findsOneWidget);
@@ -254,7 +264,7 @@ void main() {
     expect(find.text(l10nEn.bulkAddNoMatchLabel), findsOneWidget);
     expect(find.text(l10nEn.aiEstimateLabel), findsNothing);
     expect(find.text(l10nEn.aiEstimatePendingLabel), findsNothing);
-    expect(_button('bulk-add-estimate-use'), findsNothing);
+    expect(_rowButton(l10nEn.aiEstimateUseLabel), findsNothing);
     expect(_enabled(tester, _submit()), isFalse);
   });
 
@@ -262,7 +272,7 @@ void main() {
     await _open(tester);
     await tester.tap(find.text(l10nEn.bulkAddSkipLabel));
     await tester.pumpAndSettle();
-    expect(_button('bulk-add-estimate-use'), findsNothing);
+    expect(_rowButton(l10nEn.aiEstimateUseLabel), findsNothing);
     expect(_enabled(tester, _submit()), isFalse);
   });
 
@@ -270,7 +280,7 @@ void main() {
     tester,
   ) async {
     final tray = await _open(tester);
-    await tester.tap(_button('bulk-add-estimate-edit'));
+    await tester.tap(_rowButton(l10nEn.aiEstimateEditLabel));
     await tester.pumpAndSettle();
 
     Finder field(String name) => find.descendant(
@@ -303,7 +313,7 @@ void main() {
 
   testWidgets('cancelling the edit accepts nothing', (tester) async {
     await _open(tester);
-    await tester.tap(_button('bulk-add-estimate-edit'));
+    await tester.tap(_rowButton(l10nEn.aiEstimateEditLabel));
     await tester.pumpAndSettle();
     await tester.tap(find.text(l10nEn.dialogCancelLabel));
     await tester.pumpAndSettle();
@@ -338,13 +348,13 @@ void main() {
       ..registerSingleton<FoodBloc>(_Foods());
 
     // Backing out of the search changes nothing.
-    await tester.tap(_button('bulk-add-estimate-search'));
+    await tester.tap(_rowButton(l10nEn.searchLabel));
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text(l10nEn.aiEstimateLabel), findsOneWidget);
 
-    await tester.tap(_button('bulk-add-estimate-search'));
+    await tester.tap(_rowButton(l10nEn.searchLabel));
     await tester.pumpAndSettle();
     await tester.tap(find.text(l10nEn.recentlyAddedLabel));
     await tester.pumpAndSettle();
@@ -352,7 +362,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Lentil soup'), findsOneWidget);
     expect(find.text(l10nEn.aiEstimateLabel), findsNothing);
-    expect(_button('bulk-add-estimate-use'), findsNothing);
+
+    // The wrong one: undo brings the offer back, and it can be done again.
+    await tester.tap(_rowButton(l10nEn.bulkAddUndoReplaceLabel));
+    await tester.pumpAndSettle();
+    expect(find.text('Lentil soup'), findsNothing);
+    expect(find.text(l10nEn.aiEstimateLabel), findsOneWidget);
+    expect(_rowButton(l10nEn.bulkAddUndoReplaceLabel), findsNothing);
+    await tester.tap(_rowButton(l10nEn.searchLabel));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10nEn.recentlyAddedLabel));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Lentil soup', findRichText: true));
+    await tester.pumpAndSettle();
+    expect(find.text('Lentil soup'), findsOneWidget);
+    expect(_rowButton(l10nEn.aiEstimateUseLabel), findsNothing);
 
     await tester.tap(_submit());
     await tester.pumpAndSettle();
@@ -362,7 +386,7 @@ void main() {
 
   testWidgets('in kJ, energy left alone does not drift', (tester) async {
     final tray = await _open(tester, kilojoules: true);
-    await tester.tap(_button('bulk-add-estimate-edit'));
+    await tester.tap(_rowButton(l10nEn.aiEstimateEditLabel));
     await tester.pumpAndSettle();
     expect(find.text(l10nEn.quickAddEnergyLabelKj), findsOneWidget);
     await tester.tap(_button('edit-estimate-use'));
@@ -380,7 +404,7 @@ void main() {
         0: MealEstimate(kcal: 5000, carbs: 500, fat: 200, protein: 300),
       },
     );
-    await tester.tap(_button('bulk-add-estimate-edit'));
+    await tester.tap(_rowButton(l10nEn.aiEstimateEditLabel));
     await tester.pumpAndSettle();
     await tester.tap(_button('edit-estimate-use'));
     await tester.pumpAndSettle();
@@ -406,9 +430,9 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(_button('bulk-add-estimate-edit'));
+    await tester.ensureVisible(_rowButton(l10nEn.aiEstimateEditLabel));
     await tester.pumpAndSettle();
-    await tester.tap(_button('bulk-add-estimate-edit'));
+    await tester.tap(_rowButton(l10nEn.aiEstimateEditLabel));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });

@@ -67,15 +67,6 @@ void main() {
     );
   });
 
-  test('a long list is cut to what one reply can hold', () async {
-    final api = _Api();
-    await EstimateMissedMealsUseCase(
-      _Credentials(_Selection()),
-      (_) => api,
-    ).estimate(_foods(maxEstimatedFoods + 5));
-    expect(api.asked, hasLength(maxEstimatedFoods));
-  });
-
   test('every failure is an absent estimate, and logs no food', () async {
     final logged = <String>[];
     final subscription = Logger.root.onRecord.listen(

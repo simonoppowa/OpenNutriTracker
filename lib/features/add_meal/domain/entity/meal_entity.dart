@@ -153,6 +153,10 @@ class MealEntity extends Equatable {
   /// hydration step in MealDetailBloc.
   final bool detailed;
 
+  /// True when a model estimated the numbers, which every screen that shows
+  /// the food has to say (#1640).
+  bool get isAiEstimate => source == MealSourceEntity.aiEstimate;
+
   /// The size one serving takes in a counted estimate, in the per-100 basis
   /// everything is stored in. A placeholder, not a weight.
   static const countedEstimateServing = 100.0;
@@ -161,7 +165,7 @@ class MealEntity extends Equatable {
   /// stated (#1640). Its amounts are shown as servings, because the 100 per
   /// serving underneath would read as a weight the app does not know.
   bool get isCountedEstimate =>
-      source == MealSourceEntity.aiEstimate &&
+      isAiEstimate &&
       servingQuantity == countedEstimateServing &&
       mealUnit == 'gml';
 

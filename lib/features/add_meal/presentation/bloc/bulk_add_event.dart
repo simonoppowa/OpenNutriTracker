@@ -140,6 +140,17 @@ class ReplaceRowFoodEvent extends BulkAddEvent {
   List<Object?> get props => [rowIndex, meal];
 }
 
+/// Take back a [ReplaceRowFoodEvent]: the row is a miss again, with its
+/// estimate.
+class UndoReplaceRowFoodEvent extends BulkAddEvent {
+  final int rowIndex;
+
+  const UndoReplaceRowFoodEvent(this.rowIndex);
+
+  @override
+  List<Object?> get props => [rowIndex];
+}
+
 class ToggleRowSkippedEvent extends BulkAddEvent {
   final int rowIndex;
 

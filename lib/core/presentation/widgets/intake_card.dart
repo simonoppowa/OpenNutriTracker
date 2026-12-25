@@ -14,7 +14,6 @@ import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
-import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/diary_sort_type.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -103,7 +102,7 @@ class IntakeCard extends StatelessWidget {
                         usesImperialUnits: usesImperialUnits,
                         textStyle: textTheme.bodySmall?.copyWith(color: palette.textMuted),
                       ),
-                      if (intake.meal.source == MealSourceEntity.aiEstimate)
+                      if (intake.meal.isAiEstimate)
                         const AiEstimateLabel(),
                     ],
                   ),

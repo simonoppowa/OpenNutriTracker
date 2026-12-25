@@ -103,6 +103,17 @@ void main() {
       );
     });
 
+    test('nor does a number too large to round', () {
+      final foods = [food('kottu roti'), food('shawarma plate')];
+      expect(
+        read([
+          entry(carbs: 1e308),
+          entry(item: 2, name: 'shawarma plate'),
+        ], foods).keys,
+        [1],
+      );
+    });
+
     test('two entries for one food contradict each other, so none is used', () {
       expect(read([entry(), entry(kcal: 540)]), isEmpty);
       expect(read([entry(), entry(kcal: 540), entry()]), isEmpty);

@@ -163,7 +163,7 @@ class SharedMealPreviewDialog extends StatelessWidget {
                                   context, item.energyKcal!)),
                         ],
                       ),
-                      if (item.meal?.source == MealSourceEntity.aiEstimate)
+                      if (item.meal?.isAiEstimate ?? false)
                         const AiEstimateLabel(),
                       if (item.meal == null)
                         Text(S.of(context).sharedMealUnavailableLabel),

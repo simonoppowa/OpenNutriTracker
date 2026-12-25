@@ -32,9 +32,7 @@ class EstimateMissedMealsUseCase {
       // feature may have been switched off or hidden in between.
       final selection = await _credentials.readSelection();
       if (selection == null) return const {};
-      return await _apiFactory(
-        selection,
-      ).requestEstimates(foods.take(maxEstimatedFoods).toList());
+      return await _apiFactory(selection).requestEstimates(foods);
     } on MealInterpreterException catch (e) {
       _log.info('No estimates: ${e.reason}');
     } catch (e, stackTrace) {

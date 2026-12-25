@@ -113,6 +113,36 @@ void main() {
     });
   }
 
+  test('a weighed estimate with a serving size is shared by weight', () {
+    final weighed = _weighed();
+    final meal = weighed.meal;
+    final item = SharedMealItem.fromIntakeEntity(
+      IntakeEntity(
+        id: 'sized',
+        unit: 'serving',
+        amount: 250,
+        type: IntakeTypeEntity.dinner,
+        meal: MealEntity(
+          code: meal.code,
+          name: meal.name,
+          url: null,
+          mealQuantity: null,
+          mealUnit: 'g',
+          servingQuantity: 250,
+          servingUnit: 'g',
+          servingSize: null,
+          nutriments: meal.nutriments,
+          source: meal.source,
+        ),
+        dateTime: DateTime(2026, 1, 1),
+      ),
+    );
+    // As "serving" the receiver would read it as 2.5 of the counted kind.
+    expect((item.amount, item.unit), (250, 'g'));
+    expect(item.toMealEntity().isCountedEstimate, isFalse);
+    expect(item.toMealEntity().isAiEstimate, isTrue);
+  });
+
   group('a backup and older apps', () {
     Map<String, dynamic> exported() =>
         jsonDecode(jsonEncode(MealDBO.fromMealEntity(_counted().meal)))

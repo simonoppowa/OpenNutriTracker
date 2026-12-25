@@ -173,7 +173,7 @@ class MealItemCard extends StatelessWidget {
       );
     }
 
-    if (mealEntity.source == MealSourceEntity.aiEstimate) {
+    if (mealEntity.isAiEstimate) {
       return const AiEstimateLabel();
     }
 

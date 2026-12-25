@@ -2,10 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
-import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_items_api.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_tool.dart';
-import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 
 /// Asks an OpenAI model for food items, reached directly.
 ///
@@ -23,7 +21,7 @@ import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 /// From GPT-5.4, tool calling is unsupported in Chat Completions with
 /// `reasoning: none`, so the alternative pays reasoning tokens on every meal
 /// line the user types. Settled in #681.
-class OpenAiMealItemsApi implements MealItemsApi {
+class OpenAiMealItemsApi with MealToolCalls {
   static final _log = Logger('OpenAiMealItemsApi');
 
   static const _endpoint = 'https://api.openai.com/v1/responses';
@@ -51,32 +49,7 @@ class OpenAiMealItemsApi implements MealItemsApi {
   });
 
   @override
-  Future<MealTextParseResult> requestItems({
-    required MealContent content,
-    required String system,
-  }) async => validateParsedMealItems(
-    mealItemsFromJson(
-      await _callTool(tool: mealItemsTool, content: content, system: system),
-    ),
-    // Only the typed path corroborates: a photograph states no units at
-    // all, and its own counts-only filter already drops them.
-    statedIn: content is MealTextContent ? content.text : null,
-  );
-
-  @override
-  Future<Map<int, MealEstimate>> requestEstimates(
-    List<ParsedMealItem> foods,
-  ) async => mealEstimatesFromJson(
-    await _callTool(
-      tool: mealEstimatesTool,
-      content: MealTextContent(mealEstimatesPrompt(foods)),
-      system: mealEstimatesSystemPrompt,
-    ),
-    foods,
-  );
-
-  /// Makes one forced call of [tool] and returns its raw `items`.
-  Future<Object?> _callTool({
+  Future<Object?> callTool({
     required MealTool tool,
     required MealContent content,
     required String system,

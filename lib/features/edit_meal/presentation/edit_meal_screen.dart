@@ -377,7 +377,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
           )
         else
           Center(child: _buildRemoteMealImage()),
-        if (_mealEntity.source == MealSourceEntity.aiEstimate) ...[
+        if (_mealEntity.isAiEstimate) ...[
           const SizedBox(height: 16),
           const Center(child: AiEstimateLabel()),
         ],

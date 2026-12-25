@@ -505,7 +505,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
               padding: const EdgeInsets.all(16.0),
               child: Column(
                 children: [
-                  if (meal.source == MealSourceEntity.aiEstimate)
+                  if (meal.isAiEstimate)
                     const Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: AiEstimateLabel(),

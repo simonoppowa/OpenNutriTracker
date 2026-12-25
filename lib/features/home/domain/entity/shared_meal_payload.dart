@@ -107,10 +107,16 @@ class SharedMealItem {
   });
 
   factory SharedMealItem.fromIntakeEntity(IntakeEntity intake) {
+    // A weighed estimate can be given a serving size in the food editor. The
+    // payload cannot carry it, and "serving" tells the receiver the counted
+    // kind, so it goes out in the weight or volume its amount is stored in.
+    final sizedServing = intake.meal.isAiEstimate &&
+        !intake.meal.isCountedEstimate &&
+        intake.unit == 'serving';
     return SharedMealItem(
       name: intake.meal.name,
       brands: intake.meal.brands,
-      unit: intake.unit,
+      unit: sizedServing ? intake.meal.mealUnit ?? 'g/ml' : intake.unit,
       amount: intake.amount,
       energyKcal100: intake.meal.nutriments.energyKcal100,
       carbohydrates100: intake.meal.nutriments.carbohydrates100,
@@ -247,7 +253,7 @@ class SharedMealRecipeItem {
 
 class SharedMealPayload {
   // v1: [version, offRefs, items]                — no source on items, no recipes
-  // v2: [version, offRefs, items, recipes]       — items carry source ('custom'|'fdc'),
+  // v2: [version, offRefs, items, recipes]       — items carry source ('custom'|'fdc'|'ai'),
   //                                                 recipes are full embedded recipe payloads
   static const int _currentVersion = 2;
   static const int _minSupportedVersion = 1;
@@ -283,6 +289,8 @@ class SharedMealPayload {
   ///                       RecipeRepository). Falls back to a custom
   ///                       SharedMealItem when the repository or recipe
   ///                       isn't found.
+  ///   - aiEstimate      → SharedMealItem with source='ai' (receiver keeps
+  ///                       the mark and saves nothing to a library)
   ///   - custom / other  → SharedMealItem with source='custom' (saved to
   ///                       CustomMealDataSource on receive)
   factory SharedMealPayload.fromIntakeList(

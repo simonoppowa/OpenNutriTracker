@@ -406,6 +406,72 @@ void main() {
       expect(row.willBeLogged, isFalse);
     });
 
+    test('is asked for no more foods than one reply can hold', () async {
+      final estimates = _FakeEstimates();
+      final bloc = _blocEstimating(estimates, [
+        for (var i = 0; i < maxEstimatedFoods + 5; i++)
+          ParsedMealItem(query: 'dish $i', quantity: 1, unit: null),
+      ]);
+      final state = await parse(bloc, 'x');
+      expect(estimates.asked.single, hasLength(maxEstimatedFoods));
+      expect(
+        state.rows.where((row) => row.estimatePending),
+        hasLength(maxEstimatedFoods),
+      );
+    });
+
+    test('a wrong pick can be taken back, estimate and all', () async {
+      final estimates = _FakeEstimates();
+      final bloc = _blocEstimating(estimates, [_roti]);
+      await estimatedRow(bloc, estimates);
+      await after(bloc, const UseRowEstimateEvent(0, _estimate));
+      final accepted = await after(bloc, const ChangeRowAmountEvent(0, '3'));
+      await after(bloc, ReplaceRowFoodEvent(0, meal('Rotini')));
+      await after(bloc, const ChangeRowAmountEvent(0, '80'));
+      final row = await after(bloc, const UndoReplaceRowFoodEvent(0));
+      expect(row, accepted);
+      expect((row.amountText, row.effectiveUnit), ('3', 'serving'));
+      expect(row.meal!.isAiEstimate, isTrue);
+      expect(row.beforeReplace, isNull);
+    });
+
+    test('taken back while the full record loads, it stays so', () async {
+      final gate = Completer<void>();
+      final estimates = _FakeEstimates();
+      final bloc = BulkAddBloc(
+        ResolveParsedMealsUseCase(
+          _FakeSearch(
+            const {},
+            fullRecords: {'Rotini': meal('Rotini', servingQuantity: 90)},
+            fullRecordGate: gate.future,
+          ),
+        ),
+        readerReturning([_roti]),
+        photoReaderWithoutKey(),
+        estimateMissedMeals: estimates,
+      );
+      await estimatedRow(bloc, estimates);
+      await after(
+        bloc,
+        ReplaceRowFoodEvent(0, meal('Rotini', detailed: false)),
+      );
+      await after(bloc, const UndoReplaceRowFoodEvent(0));
+      gate.complete();
+      await pumpEventQueue();
+      final row = (bloc.state as BulkAddLoadedState).rows.single;
+      expect(row.isResolved, isFalse);
+      expect(row.estimate, _estimate);
+    });
+
+    test('there is nothing to take back on a row nobody replaced', () async {
+      final estimates = _FakeEstimates();
+      final bloc = _blocEstimating(estimates, [_roti]);
+      final row = await estimatedRow(bloc, estimates);
+      bloc.add(const UndoReplaceRowFoodEvent(0));
+      await pumpEventQueue();
+      expect((bloc.state as BulkAddLoadedState).rows.single, row);
+    });
+
     group('a searched Open Food Facts food gets its full record', () {
       final hit = meal('Roti', mealUnit: 'g', detailed: false);
       final full = meal('Roti', mealUnit: 'g', servingQuantity: 180);

@@ -180,6 +180,12 @@ requests a feature they have not seen. Worth validating before building.
 
 ### 6. AI-assisted logging — a deliberate non-adoption, not an oversight
 
+**Update, 2026-12-24:** no longer the position. AI-assisted logging has shipped as an option that
+is off until the user sets it up, and #1640 allows one kind of model-estimated figure: for a food no
+database has, marked as an AI estimate and logged only once the user accepts it. See "A food no
+database has" in [`ai-architecture.md`](ai-architecture.md). The rest of this section is the
+reasoning as it stood before that.
+
 **Frequency:** #250 (10 reactions, closed *researched-not-shipping*
 2026-05-15) plus #599–#602 open.
 

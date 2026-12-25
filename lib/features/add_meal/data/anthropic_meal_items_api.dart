@@ -3,17 +3,15 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/utils/ai_model_catalogue.dart';
-import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_items_api.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_tool.dart';
-import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 
 /// Asks Claude directly, over the Messages API, for a list of food items.
 ///
 /// One of two [MealItemsApi] implementations. This one holds nothing but
 /// Anthropic's wire format: the prompts, the counts-only rule and
 /// [mealItemsToolSchema] live above the seam, shared with every provider.
-class AnthropicMealItemsApi implements MealItemsApi {
+class AnthropicMealItemsApi with MealToolCalls {
   static final _log = Logger('AnthropicMealItemsApi');
 
   static const _endpoint = 'https://api.anthropic.com/v1/messages';
@@ -59,32 +57,7 @@ class AnthropicMealItemsApi implements MealItemsApi {
 
   /// Sends one forced tool call and returns the validated items.
   @override
-  Future<MealTextParseResult> requestItems({
-    required MealContent content,
-    required String system,
-  }) async => validateParsedMealItems(
-    mealItemsFromJson(
-      await _callTool(tool: mealItemsTool, content: content, system: system),
-    ),
-    // Only the typed path corroborates: a photograph states no units at
-    // all, and its own counts-only filter already drops them.
-    statedIn: content is MealTextContent ? content.text : null,
-  );
-
-  @override
-  Future<Map<int, MealEstimate>> requestEstimates(
-    List<ParsedMealItem> foods,
-  ) async => mealEstimatesFromJson(
-    await _callTool(
-      tool: mealEstimatesTool,
-      content: MealTextContent(mealEstimatesPrompt(foods)),
-      system: mealEstimatesSystemPrompt,
-    ),
-    foods,
-  );
-
-  /// Makes one forced call of [tool] and returns its raw `items`.
-  Future<Object?> _callTool({
+  Future<Object?> callTool({
     required MealTool tool,
     required MealContent content,
     required String system,

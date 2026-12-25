@@ -99,8 +99,12 @@ class BulkAddRow extends Equatable {
   /// True while the model is being asked for [estimate].
   final bool estimatePending;
 
+  /// The row as it was before the user put a searched food in it, so that a
+  /// wrong pick can be taken back. Null on every other row.
+  final BulkAddRow? beforeReplace;
+
   /// True once the row's food is an estimate the user accepted.
-  bool get usesEstimate => meal?.source == MealSourceEntity.aiEstimate;
+  bool get usesEstimate => meal?.isAiEstimate ?? false;
 
   /// True while the amount and unit are still what the bloc derived, so
   /// re-deriving them against a newly picked candidate cannot overwrite
@@ -118,6 +122,7 @@ class BulkAddRow extends Equatable {
     this.fromPhoto = false,
     this.estimate,
     this.estimatePending = false,
+    this.beforeReplace,
   });
 
   bool get isResolved => resolved.isResolved;
@@ -391,18 +396,22 @@ class BulkAddRow extends Equatable {
   }
 
   /// Same row, different food. [estimate] is taken as given: null drops it.
-  BulkAddRow withFood(ResolvedMealItem resolved, {MealEstimate? estimate}) =>
-      BulkAddRow(
-        resolved: resolved,
-        selectedIndex: resolved.selectedIndex,
-        amountText: amountText,
-        unit: unit,
-        skipped: skipped,
-        unitChosenByUser: unitChosenByUser,
-        amountEditedByUser: amountEditedByUser,
-        fromPhoto: fromPhoto,
-        estimate: estimate,
-      );
+  BulkAddRow withFood(
+    ResolvedMealItem resolved, {
+    MealEstimate? estimate,
+    BulkAddRow? beforeReplace,
+  }) => BulkAddRow(
+    resolved: resolved,
+    selectedIndex: resolved.selectedIndex,
+    amountText: amountText,
+    unit: unit,
+    skipped: skipped,
+    unitChosenByUser: unitChosenByUser,
+    amountEditedByUser: amountEditedByUser,
+    fromPhoto: fromPhoto,
+    estimate: estimate,
+    beforeReplace: beforeReplace,
+  );
 
   BulkAddRow copyWith({
     int? selectedIndex,
@@ -424,6 +433,7 @@ class BulkAddRow extends Equatable {
     fromPhoto: fromPhoto,
     estimate: estimate ?? this.estimate,
     estimatePending: estimatePending ?? this.estimatePending,
+    beforeReplace: beforeReplace,
   );
 
   @override
@@ -442,6 +452,7 @@ class BulkAddRow extends Equatable {
     meal?.detailed,
     estimate,
     estimatePending,
+    beforeReplace,
   ];
 }
 
@@ -483,6 +494,10 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
     on<ToggleRowSkippedEvent>(_onToggleSkipped);
     on<UseRowEstimateEvent>(_onUseEstimate);
     on<ReplaceRowFoodEvent>(_onReplaceFood);
+    on<UndoReplaceRowFoodEvent>(
+      (event, emit) =>
+          _updateRow(event.rowIndex, emit, (row) => row.beforeReplace ?? row),
+    );
   }
 
   Future<void> _onParse(
@@ -892,6 +907,8 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
         selectedIndex: 0,
         confidence: 1,
       ),
+      // Settled, or an undo would wait for an answer that has come and gone.
+      beforeReplace: row.beforeReplace ?? row.copyWith(estimatePending: false),
     );
     // What the user typed stays, unless it was in a unit the new food does
     // not have: "2 servings" must not turn into 2 g.

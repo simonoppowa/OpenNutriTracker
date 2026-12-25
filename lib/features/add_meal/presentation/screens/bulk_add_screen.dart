@@ -470,8 +470,8 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
   /// This is the most-seen of them, and marking the quiet surfaces while
   /// leaving the loudest one bare would invert the emphasis.
   ///
-  /// It says nothing about where nutrition values come from. A model may
-  /// never produce them, and that guarantee is reassurance rather than
+  /// It says nothing about where nutrition values come from. That a model
+  /// only estimates foods no database has is reassurance rather than
   /// something that changes whether this tap leads anywhere — it belongs on
   /// the agreement, which is where it is.
   Widget _buildModelHint(BuildContext context) => FutureBuilder<bool>(
@@ -1181,7 +1181,8 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
   }
 
   /// The model's estimate for a row no database matched, and what can be
-  /// done with it. Nothing on every other row.
+  /// done with it, or the way back from a food searched for in its place.
+  /// Nothing on every other row.
   ///
   /// Its buttons are lines of their own under the row rather than more
   /// actions beside the name, which has no width to give them.
@@ -1192,6 +1193,15 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
       return Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Text(s.aiEstimatePendingLabel, style: style),
+      );
+    }
+    if (row.beforeReplace != null) {
+      return TextButton(
+        onPressed: () {
+          setState(() => _quantityErrors.remove(index));
+          _bloc.add(UndoReplaceRowFoodEvent(index));
+        },
+        child: Text(s.bulkAddUndoReplaceLabel),
       );
     }
     final estimate = row.estimate;
@@ -1223,26 +1233,17 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
           spacing: 8,
           children: [
             if (!row.usesEstimate)
-              Semantics(
-                identifier: 'bulk-add-estimate-use',
-                child: FilledButton.tonal(
-                  onPressed: () => _useEstimate(index, estimate),
-                  child: Text(s.aiEstimateUseLabel),
-                ),
+              FilledButton.tonal(
+                onPressed: () => _useEstimate(index, estimate),
+                child: Text(s.aiEstimateUseLabel),
               ),
-            Semantics(
-              identifier: 'bulk-add-estimate-edit',
-              child: TextButton(
-                onPressed: () => _editEstimate(index, row, estimate),
-                child: Text(s.aiEstimateEditLabel),
-              ),
+            TextButton(
+              onPressed: () => _editEstimate(index, row, estimate),
+              child: Text(s.aiEstimateEditLabel),
             ),
-            Semantics(
-              identifier: 'bulk-add-estimate-search',
-              child: TextButton(
-                onPressed: () => _searchFood(index),
-                child: Text(s.searchLabel),
-              ),
+            TextButton(
+              onPressed: () => _searchFood(index),
+              child: Text(s.searchLabel),
             ),
           ],
         ),

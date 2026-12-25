@@ -1,3 +1,4 @@
+import 'package:meta/meta.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_interpreter_exception.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_tool.dart';
@@ -249,4 +250,41 @@ abstract interface class MealItemsApi {
   /// else, so a photograph is never sent a second time. Raises as
   /// [requestItems] does.
   Future<Map<int, MealEstimate>> requestEstimates(List<ParsedMealItem> foods);
+}
+
+/// Both requests of a [MealItemsApi] over one forced tool call, which is all
+/// that differs between the providers.
+mixin MealToolCalls implements MealItemsApi {
+  /// Makes one forced call of [tool] and returns its raw `items`.
+  @protected
+  Future<Object?> callTool({
+    required MealTool tool,
+    required MealContent content,
+    required String system,
+  });
+
+  @override
+  Future<MealTextParseResult> requestItems({
+    required MealContent content,
+    required String system,
+  }) async => validateParsedMealItems(
+    mealItemsFromJson(
+      await callTool(tool: mealItemsTool, content: content, system: system),
+    ),
+    // Only the typed path corroborates: a photograph states no units at
+    // all, and its own counts-only filter already drops them.
+    statedIn: content is MealTextContent ? content.text : null,
+  );
+
+  @override
+  Future<Map<int, MealEstimate>> requestEstimates(
+    List<ParsedMealItem> foods,
+  ) async => mealEstimatesFromJson(
+    await callTool(
+      tool: mealEstimatesTool,
+      content: MealTextContent(mealEstimatesPrompt(foods)),
+      system: mealEstimatesSystemPrompt,
+    ),
+    foods,
+  );
 }

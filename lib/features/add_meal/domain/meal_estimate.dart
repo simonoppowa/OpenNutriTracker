@@ -202,7 +202,9 @@ String _normalized(String text) =>
 MealEstimate? _estimateFrom(Map<dynamic, dynamic> raw, ParsedMealItem food) {
   double? read(String key) {
     final value = raw[key];
-    return value is num && value.isFinite && value >= 0
+    // The top is far above any real macro. Without one, 1e308 overflows the
+    // rounding below and takes the whole reply down with it.
+    return value is num && value >= 0 && value <= _maxKcal
         ? value.toDouble()
         : null;
   }

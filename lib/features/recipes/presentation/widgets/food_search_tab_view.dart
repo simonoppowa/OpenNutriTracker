@@ -235,7 +235,7 @@ class _FoodSearchTabViewState extends State<FoodSearchTabView>
           // food, which has no place to say that part of it was estimated.
           final meals = [
             for (final meal in state.recentMeals)
-              if (meal.source != MealSourceEntity.aiEstimate) meal,
+              if (!meal.isAiEstimate) meal,
           ];
           if (meals.isEmpty) return const NoResultsWidget();
           return ListView.builder(

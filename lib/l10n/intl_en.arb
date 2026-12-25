@@ -1338,6 +1338,7 @@
   "voiceInputPermissionDenied": "Allow microphone and speech recognition access to dictate a meal.",
   "voiceInputUnavailable": "Speech recognition is not available on this device.",
   "bulkAddSubmitLabel": "{count, plural, =1{Log 1 item} other{Log {count} items}}",
+  "bulkAddUndoReplaceLabel": "Undo",
   "bulkAddNoMatchLabel": "Couldn't match this item",
   "bulkAddUncertainLabel": "Check this match",
   "bulkAddSkipLabel": "Skip",
