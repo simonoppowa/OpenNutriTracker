@@ -641,7 +641,7 @@ Future<void> initLocator() async {
     () => DeleteRecipeUseCase(locator(), locator()),
   );
   locator.registerLazySingleton(
-    () => GetRecentIngredientsUsecase(locator(), locator()),
+    () => GetRecentIngredientsUsecase(locator(), locator(), locator()),
   );
   locator.registerLazySingleton(
     () => MergeCustomMealsUseCase(locator(), locator(), locator(), locator()),

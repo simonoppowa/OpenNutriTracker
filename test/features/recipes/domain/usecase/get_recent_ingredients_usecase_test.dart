@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
@@ -23,6 +25,7 @@ import '../../../../helpers/hive_test_setup.dart';
 /// listed foods that had been logged as intakes.
 void main() {
   late Box<RecipeDBO> recipeBox;
+  late Box<MealDBO> customMealBox;
   late IntakeRepository intakeRepo;
   late RecipeRepository recipeRepo;
   late GetRecentIngredientsUsecase usecase;
@@ -31,12 +34,14 @@ void main() {
     final provider = FakeHiveDBProvider(
       intakeBox: intakeBox,
       recipeBox: recipeBox,
+      customMealBox: customMealBox,
     );
     final intakes = IntakeRepository(IntakeDataSource(provider));
     final recipes = RecipeRepository(RecipeDataSource(provider));
     return GetRecentIngredientsUsecase(
       GetIntakeUsecase(intakes, recipes),
       recipes,
+      CustomMealDataSource(provider),
     );
   }
 
@@ -45,6 +50,7 @@ void main() {
     Hive.init('.');
     registerHiveAdaptersOnce();
     recipeBox = await Hive.openBox<RecipeDBO>('recent_ingredients_recipe');
+    customMealBox = await Hive.openBox<MealDBO>('recent_ingredients_custom');
     final intakeBox = await Hive.openBox<IntakeDBO>(
       'recent_ingredients_intake',
     );
@@ -294,6 +300,61 @@ void main() {
     final offered = (await usecase.getRecentIngredients()).single;
     expect(offered.name, 'Discontinued bar');
     expect(offered.nutriments.energyKcal100, 420);
+  });
+
+  test('a custom meal corrected in the library is offered corrected', () async {
+    MealEntity granola(double kcal) => food(
+      'Granola',
+      code: 'custom-1',
+      source: MealSourceEntity.custom,
+      kcal: kcal,
+    );
+    await customMealBox.add(MealDBO.fromMealEntity(granola(500)));
+    // Logged after the correction, but the recipe that still holds the old
+    // copy was saved last.
+    await log('a', granola(500), DateTime(2026, 10, 3));
+    await recipeRepo.saveRecipe(
+      recipe('bowl', [granola(100)], updatedAt: DateTime(2026, 10, 5)),
+    );
+
+    final offered = (await usecase.getRecentIngredients()).single;
+    expect(offered.nutriments.energyKcal100, 500);
+  });
+
+  test('a product is not swapped for a custom meal with its barcode', () async {
+    await customMealBox.add(
+      MealDBO.fromMealEntity(
+        food('My oats', code: oats.code, source: MealSourceEntity.custom),
+      ),
+    );
+    await recipeRepo.saveRecipe(
+      recipe('porridge', [oats], updatedAt: DateTime(2026, 10, 1)),
+    );
+
+    expect(names(await usecase.getRecentIngredients()), ['Oats']);
+  });
+
+  test('the same food in several imported recipes is offered once', () async {
+    // The recipe importers give every ingredient an id of its own.
+    MealEntity imported(String id, {double kcal = 884}) => food(
+      'Olive oil',
+      code: id,
+      source: MealSourceEntity.custom,
+      kcal: kcal,
+    );
+    await recipeRepo.saveRecipe(
+      recipe('salad', [imported('id-1')], updatedAt: DateTime(2026, 10, 1)),
+    );
+    await recipeRepo.saveRecipe(
+      recipe('pasta', [
+        imported('id-2'),
+        imported('id-3', kcal: 820),
+      ], updatedAt: DateTime(2026, 10, 2)),
+    );
+
+    final offered = await usecase.getRecentIngredients();
+    expect(offered.map((meal) => meal.code), ['id-2', 'id-3']);
+    expect(offered.map((meal) => meal.nutriments.energyKcal100), [884, 820]);
   });
 
   test('a recipe used as an ingredient is offered as it is now', () async {
