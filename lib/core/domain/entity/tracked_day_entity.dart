@@ -6,6 +6,11 @@ class TrackedDayEntity extends Equatable {
   static const maxKcalDifferenceOverGoal = 500;
   static const maxKcalDifferenceUnderGoal = 1000;
 
+  static const defaultKcalLimits = (
+    over: maxKcalDifferenceOverGoal,
+    under: maxKcalDifferenceUnderGoal,
+  );
+
   final DateTime day;
   final double calorieGoal;
   final double caloriesTracked;
@@ -101,6 +106,11 @@ class TrackedDayEntity extends Equatable {
       (fatTracked ?? 0) != 0 ||
       (proteinTracked ?? 0) != 0;
 
+  /// The rule behind the rating colours below, for code without a
+  /// BuildContext (#533).
+  bool get isOnTrack =>
+      _hasExceededMaxKcalDifferenceGoal(calorieGoal, caloriesTracked);
+
   // TODO: make enum class for rating
   Color getCalendarDayRatingColor(BuildContext context) {
     if (_hasExceededMaxKcalDifferenceGoal(calorieGoal, caloriesTracked)) {
@@ -126,13 +136,17 @@ class TrackedDayEntity extends Equatable {
     }
   }
 
+  /// How far this day may end over or under its calorie goal. The rating
+  /// below reads them here, and so does the text that explains it (#1689).
+  ({int over, int under}) get kcalLimits => defaultKcalLimits;
+
   bool _hasExceededMaxKcalDifferenceGoal(double calorieGoal, caloriesTracked) {
     double difference = calorieGoal - caloriesTracked;
 
     if (calorieGoal < caloriesTracked) {
-      return difference.abs() < maxKcalDifferenceOverGoal;
+      return difference.abs() < kcalLimits.over;
     } else {
-      return difference < maxKcalDifferenceUnderGoal;
+      return difference < kcalLimits.under;
     }
   }
 

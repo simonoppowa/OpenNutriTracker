@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/day_rating_info_button.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
@@ -215,6 +216,17 @@ class _StreakCard extends StatelessWidget {
                 style: text.bodySmall?.copyWith(color: palette.textMuted),
               ),
             ],
+          ),
+          DayRatingInfoButton(
+            identifier: 'trends-streak-info',
+            trackedDay: days
+                .where((d) => DateUtils.isSameDay(d.day, today))
+                .firstOrNull,
+            latestTrackedDay: days.isEmpty
+                ? null
+                : days.reduce((a, b) => a.day.isAfter(b.day) ? a : b),
+            pastDate: null,
+            pointsToDiary: true,
           ),
         ],
       ),

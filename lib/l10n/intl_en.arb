@@ -504,6 +504,98 @@
   "trendsDaysOnTrack": "days on track this week",
   "trendsDayStreakLabel": "day streak",
   "trendsBestStreakLabel": "best",
+  "dayRatingInfoTitle": "Which days count?",
+  "@dayRatingInfoTitle": {
+    "description": "Title of the dialog, and tooltip of the info icon next to the day streak and the Diary's day total."
+  },
+  "dayRatingInfoRule": "A day counts towards your streak when the calories you logged are less than {under} below or less than {over} above that day's calorie goal. Logging food is not enough on its own.",
+  "@dayRatingInfoRule": {
+    "description": "The rule in the 'Which days count?' dialog. Neutral wording: no praise, no blame.",
+    "placeholders": {
+      "under": {
+        "type": "String",
+        "example": "1000 kcal"
+      },
+      "over": {
+        "type": "String",
+        "example": "500 kcal"
+      }
+    }
+  },
+  "dayRatingTodayLabel": "Today",
+  "@dayRatingTodayLabel": {
+    "description": "Heading over today's figures in the 'Which days count?' dialog."
+  },
+  "dayRatingCounts": "Counts: {logged} logged, goal {goal}.",
+  "@dayRatingCounts": {
+    "description": "Below the date in the 'Which days count?' dialog, for a day that counts towards the streak.",
+    "placeholders": {
+      "logged": {
+        "type": "String",
+        "example": "700 kcal"
+      },
+      "goal": {
+        "type": "String",
+        "example": "2000 kcal"
+      }
+    }
+  },
+  "dayRatingBelow": "Does not count: {logged} logged, {difference} below the goal of {goal}.",
+  "@dayRatingBelow": {
+    "description": "Below the date in the 'Which days count?' dialog. States figures only: no blame, no call to eat more.",
+    "placeholders": {
+      "logged": {
+        "type": "String",
+        "example": "700 kcal"
+      },
+      "difference": {
+        "type": "String",
+        "example": "1300 kcal"
+      },
+      "goal": {
+        "type": "String",
+        "example": "2000 kcal"
+      }
+    }
+  },
+  "dayRatingAbove": "Does not count: {logged} logged, {difference} above the goal of {goal}.",
+  "@dayRatingAbove": {
+    "description": "Below the date in the 'Which days count?' dialog. States figures only: no blame, no call to eat less.",
+    "placeholders": {
+      "logged": {
+        "type": "String",
+        "example": "2700 kcal"
+      },
+      "difference": {
+        "type": "String",
+        "example": "700 kcal"
+      },
+      "goal": {
+        "type": "String",
+        "example": "2000 kcal"
+      }
+    }
+  },
+  "dayRatingTodayOpen": "Today is not over, so this can still change.",
+  "@dayRatingTodayOpen": {
+    "description": "Follows today's figures in the 'Which days count?' dialog."
+  },
+  "dayRatingDotCounts": "Calendar dot of a day that counts",
+  "@dayRatingDotCounts": {
+    "description": "Next to a dot in the colour such a day has in the Diary calendar."
+  },
+  "dayRatingDotDoesNotCount": "Calendar dot of any other day with food logged",
+  "@dayRatingDotDoesNotCount": {
+    "description": "Next to a dot in the colour such a day has in the Diary calendar."
+  },
+  "dayRatingDiaryHint": "To look up another day, open it in the Diary.",
+  "@dayRatingDiaryHint": {
+    "description": "In the 'Which days count?' dialog on the Trends page. 'Diary' is the tab named by diaryLabel."
+  },
+  "dayRatingNeutralNote": "This only compares numbers. It does not say whether a day was good or bad.",
+  "@dayRatingNeutralNote": {
+    "description": "Last line of the 'Which days count?' dialog. Keep it neutral."
+  },
   "trendsPerWeekSuffix": "/week",
   "trendsWeeksToGoalLabel": "weeks to goal",
   "trendsWaterLabel": "Water",
