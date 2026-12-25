@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'dart:io';
-
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -1022,9 +1020,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
         ownerId: ownerId,
         sourcePath: picked.path,
       );
-      // Bust the in-memory Image.file cache so the new picture shows up
-      // immediately instead of redrawing previous bytes for this path.
-      FileImage(File(await UserImageStorage.absolutePath(relative))).evict();
+      await UserImage.photoChanged(relative);
       if (!mounted) return;
       setState(() {
         _localImagePath = relative;
@@ -1042,6 +1038,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
     final current = _localImagePath;
     if (current == null) return;
     await UserImageStorage.delete(current);
+    await UserImage.photoChanged(current);
     if (!mounted) return;
     setState(() {
       _localImagePath = null;

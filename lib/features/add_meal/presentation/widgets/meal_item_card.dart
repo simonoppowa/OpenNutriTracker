@@ -139,6 +139,7 @@ class MealItemCard extends StatelessWidget {
         borderRadius: radius,
         child: UserImage(
           storedPath: localImagePath,
+          thumbnail: true,
           width: Dimens.mealThumb,
           height: Dimens.mealThumb,
           fallback: _placeholderThumbnail(palette, accent, isRecipe, emoji),

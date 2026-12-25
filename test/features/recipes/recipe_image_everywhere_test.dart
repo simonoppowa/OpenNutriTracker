@@ -119,16 +119,21 @@ IntakeEntity _intake(MealEntity meal) => IntakeEntity(
   meal: meal,
 );
 
+/// The file an [Image] reads, through the resize a list row decodes with.
+String? _filePathOf(Widget w) {
+  if (w is! Image) return null;
+  final image = w.image;
+  final source = image is ResizeImage ? image.imageProvider : image;
+  return source is FileImage ? source.file.path : null;
+}
+
 Finder _fileImageAt(String path) => find.byWidgetPredicate(
-  (w) =>
-      w is Image &&
-      w.image is FileImage &&
-      (w.image as FileImage).file.path == path,
+  (w) => _filePathOf(w) == path,
   description: 'Image.file($path)',
 );
 
 final Finder _anyFileImage = find.byWidgetPredicate(
-  (w) => w is Image && w.image is FileImage,
+  (w) => _filePathOf(w) != null,
   description: 'any Image.file',
 );
 
@@ -356,6 +361,18 @@ void main() {
       await pumpRow(tester, _recipe().toMealEntity());
       expect(_fileImageAt(photoPath), findsOneWidget);
       expect(find.byIcon(Icons.menu_book_rounded), findsNothing);
+    });
+
+    testWidgets('a photo does not make the row an image to screen readers', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      writePhoto();
+      await pumpRow(tester, _recipe().toMealEntity());
+      final row = tester.getSemantics(find.byType(InkWell).first);
+      expect(row.label, contains('Lentil soup'));
+      expect(row.flagsCollection.isImage, isFalse);
+      semantics.dispose();
     });
 
     testWidgets('a recipe without a photo keeps the recipe placeholder', (

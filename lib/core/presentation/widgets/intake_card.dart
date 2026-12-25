@@ -191,6 +191,7 @@ class _Thumbnail extends StatelessWidget {
       // than an empty square (#675).
       content = UserImage(
         storedPath: intake.meal.localImagePath!,
+        thumbnail: true,
         fallback: _fallback(),
       );
     } else if (intake.meal.mainImageUrl != null) {
