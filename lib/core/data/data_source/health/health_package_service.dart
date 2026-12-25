@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' show max;
 
@@ -6,7 +7,9 @@ import 'package:logging/logging.dart';
 import 'package:meta/meta.dart';
 import 'package:opennutritracker/core/data/data_source/health/external_workout.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_connect_workout_reader.dart';
+import 'package:opennutritracker/core/data/data_source/health/health_export_records.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_service.dart';
+import 'package:opennutritracker/core/utils/answer_within.dart';
 
 /// Which platform's health store rules apply.
 ///
@@ -81,6 +84,40 @@ class HealthPackageService implements HealthService {
   /// personalised suggestion, and short enough that a stale composition from
   /// several years ago doesn't drive it.
   static const _bodyFatLookback = Duration(days: 365);
+
+  /// The nutrients a meal write carries. HealthKit asks the user per type,
+  /// so iOS requests exactly these rather than the plugin's whole nutrition
+  /// umbrella; Health Connect has one nutrition permission.
+  static const _mealNutrientTypes = [
+    HealthDataType.DIETARY_ENERGY_CONSUMED,
+    HealthDataType.DIETARY_CARBS_CONSUMED,
+    HealthDataType.DIETARY_PROTEIN_CONSUMED,
+    HealthDataType.DIETARY_FATS_CONSUMED,
+    HealthDataType.DIETARY_FIBER,
+    HealthDataType.DIETARY_SUGAR,
+    HealthDataType.DIETARY_FAT_SATURATED,
+    HealthDataType.DIETARY_SODIUM,
+  ];
+
+  List<HealthDataType> get _exportTypes => [
+    if (_platform == HealthTargetPlatform.ios)
+      ..._mealNutrientTypes
+    else
+      HealthDataType.NUTRITION,
+    HealthDataType.WATER,
+  ];
+
+  /// What an export may have left in the store.
+  ///
+  /// A HealthKit meal is a correlation over one sample per nutrient, and
+  /// deleting the correlation is not documented to delete those samples.
+  Set<HealthDataType> get _exportedTypes => {
+    HealthDataType.NUTRITION,
+    ..._exportTypes,
+  };
+
+  List<HealthDataAccess> get _exportWrites =>
+      List.filled(_exportTypes.length, HealthDataAccess.WRITE);
 
   static final _log = Logger('HealthPackageService');
   final Health _health;
@@ -304,6 +341,142 @@ class HealthPackageService implements HealthService {
     final value = latest?.value;
     if (value is! NumericHealthValue) return null;
     return _bodyFatAsPercent(value.numericValue.toDouble());
+  }
+
+  @override
+  Future<bool> requestExportPermissions() async {
+    final granted = await _health.requestAuthorization(
+      _exportTypes,
+      permissions: _exportWrites,
+    );
+    if (!granted) return false;
+    // Health Connect answers "was anything granted", so nutrition alone or
+    // hydration alone reads as success, and every day would then fail on the
+    // type left out.
+    return await hasExportPermissions();
+  }
+
+  @override
+  Future<bool> hasExportPermissions() async {
+    // Through the app's own channel on Android: the plugin's check takes the
+    // process down when Health Connect refuses the call (see
+    // HealthConnectWorkoutReader.hasWorkoutReadPermissions).
+    if (_platform == HealthTargetPlatform.android) {
+      return await _answer(_workoutReader.hasExportWritePermissions());
+    }
+    // iOS reports write grants, unlike read grants.
+    return await _answer(
+          _health.hasPermissions(_exportTypes, permissions: _exportWrites),
+        ) !=
+        false;
+  }
+
+  @override
+  Future<void> replaceExportedDay({
+    required DateTime from,
+    required DateTime to,
+    required List<ExportedMeal> meals,
+    required List<ExportedWater> water,
+  }) async {
+    for (final type in _exportedTypes) {
+      _check(
+        await _answer(_health.delete(type: type, startTime: from, endTime: to)),
+        'delete $type',
+      );
+    }
+    // Health Connect refuses an interval that ends when it starts; HealthKit
+    // takes a point sample as it is.
+    final span = _platform == HealthTargetPlatform.android
+        ? const Duration(seconds: 1)
+        : Duration.zero;
+    for (final meal in meals) {
+      // A HealthKit meal is made of its nutrient samples, so one with none
+      // has nothing to hold it.
+      if (_platform == HealthTargetPlatform.ios && !meal.hasNutrients) continue;
+      _check(
+        await _answer(
+          _health.writeMeal(
+            mealType: MealType.values.byName(meal.slot.name.toUpperCase()),
+            startTime: meal.time,
+            endTime: meal.time.add(span),
+            name: meal.name,
+            caloriesConsumed: meal.energyKcal,
+            carbohydrates: meal.carbsGram,
+            protein: meal.proteinGram,
+            fatTotal: meal.fatGram,
+            fiber: meal.fiberGram,
+            sugar: meal.sugarGram,
+            fatSaturated: meal.saturatedFatGram,
+            sodium: meal.sodiumGram,
+            recordingMethod: RecordingMethod.manual,
+          ),
+          writes: true,
+        ),
+        'write a meal',
+      );
+    }
+    for (final entry in water) {
+      // Litres on both platforms: Health Connect ignores the unit and takes
+      // litres, HealthKit honours it.
+      _check(
+        await _answer(
+          _health.writeHealthData(
+            value: entry.millilitres / 1000,
+            unit: HealthDataUnit.LITER,
+            type: HealthDataType.WATER,
+            startTime: entry.time,
+            endTime: entry.time.add(span),
+            recordingMethod: RecordingMethod.manual,
+          ),
+          writes: true,
+        ),
+        'write water',
+      );
+    }
+  }
+
+  @override
+  Future<void> clearExported({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final refused = <HealthDataType>[];
+    for (final type in _exportedTypes) {
+      try {
+        final deleted = await _answer(
+          _health.delete(type: type, startTime: from, endTime: to),
+        );
+        if (!deleted) refused.add(type);
+      } on HealthStoreSilentException {
+        // The next type would only wait as long.
+        rethrow;
+      } catch (error, stackTrace) {
+        _log.warning('Could not delete $type', error, stackTrace);
+        refused.add(type);
+      }
+    }
+    _check(refused.isEmpty, 'delete $refused');
+  }
+
+  /// How long one call to the store may go unanswered. An export holds up
+  /// every later one, so a call that never ends would stop them all until
+  /// the app is restarted.
+  @visibleForTesting
+  static Duration patience = const Duration(minutes: 2);
+
+  /// What [call] answers, or a [HealthStoreSilentException] if nothing.
+  static Future<T> _answer<T>(Future<T> call, {bool writes = false}) =>
+      answerWithin(
+        patience,
+        call,
+        onSilence: () => throw HealthStoreSilentException(
+          call.then((_) {}, onError: (_) {}),
+          mayWrite: writes,
+        ),
+      );
+
+  static void _check(bool success, String step) {
+    if (!success) throw StateError('The health store refused to $step');
   }
 
   /// Both platform bridges report workout energy in kilocalories, but the

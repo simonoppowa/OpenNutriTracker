@@ -36,17 +36,34 @@ class DeleteAllUserDataUsecase {
   /// depend on.
   final void Function()? _forgetTipRecord;
 
+  /// Removes what the profile of this id exported to the health store and
+  /// says whether all of it is gone. A callback for the same reason: the
+  /// export reads the diary this class wipes, and most of its tests have
+  /// neither a health store nor an export.
+  final Future<bool> Function(String profileId)? _clearHealthExport;
+
   DeleteAllUserDataUsecase(
     this._hiveDBProvider,
     this._reminders,
     this._aiCredentials, {
     CalorieWidgetStore? calorieWidgetStore,
     void Function()? forgetTipRecord,
-  }) : _calorieWidgetStore =
-           calorieWidgetStore ?? HomeWidgetCalorieStore(),
-       _forgetTipRecord = forgetTipRecord;
+    Future<bool> Function(String profileId)? clearHealthExport,
+  }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore(),
+       _forgetTipRecord = forgetTipRecord,
+       _clearHealthExport = clearHealthExport;
 
-  Future<void> deleteAll() async {
+  /// The profile wiped is the one active when this is called. Clearing the
+  /// health store can take seconds, and boxes are resolved through the
+  /// active profile, so a switch meanwhile would otherwise turn the wipe on
+  /// a profile nobody asked to wipe.
+  ///
+  /// Returns false when meals and water this profile exported may still be in
+  /// the health store, which the user then has to remove there. That never
+  /// stops the wipe.
+  Future<bool> deleteAll() async {
+    final profileId = _hiveDBProvider.activeProfileId;
+    final boxSuffix = _hiveDBProvider.activeBoxSuffix;
     _log.info('Clearing the active profile\'s Hive boxes on user request');
 
     // Before the boxes, not after, and in two halves — either alone leaves
@@ -59,6 +76,10 @@ class DeleteAllUserDataUsecase {
     // Settings; nothing here re-opens the SDK on its own.
     await Sentry.close();
 
+    // While the record of which days were exported can still be told apart
+    // by profile, and before the opt-in goes with the config box.
+    final exportCleared = await _clearHealthExport?.call(profileId) ?? true;
+
     // Only the active profile's own data is cleared. The shared content
     // libraries (custom meals, recipes, activity templates) and the shared
     // app settings belong to every profile, so they're deliberately left
@@ -68,7 +89,16 @@ class DeleteAllUserDataUsecase {
     // profile records it straight away, in the same locked step as the
     // clear: rows it writes from here on are keyed by it, not by the
     // midnight an unrecorded history is assumed to use (#1317).
-    await withTrackedDayLock(() async {
+    //
+    // Every switch takes the same lock, so which profile is active cannot
+    // change between the check and the clear.
+    final stillActive = await withTrackedDayLock(() async {
+      if (_hiveDBProvider.activeProfileId != profileId) {
+        // Its boxes are closed. Without them it is as a new profile is,
+        // which records its boundary when it is next switched to.
+        await _hiveDBProvider.deleteProfileBoxes(boxSuffix);
+        return false;
+      }
       await Future.wait([
         _hiveDBProvider.configBox.clear(),
         _hiveDBProvider.intakeBox.clear(),
@@ -81,14 +111,16 @@ class DeleteAllUserDataUsecase {
         _hiveDBProvider.favouriteMealBox.clear(),
       ]);
       await recordTrackedDayBoundary(ConfigDataSource(_hiveDBProvider));
+      return true;
     });
 
     // The iOS widget reads its own copy of today's figures from the App
     // Group, not from Hive, so it would keep showing the deleted profile
     // until the next day boundary. Best effort for the same reason as the
-    // reminder: a widget plugin failing must not keep the data.
+    // reminder: a widget plugin failing must not keep the data. After a
+    // switch it shows the profile switched to, which clears it itself.
     try {
-      await _calorieWidgetStore.clear();
+      if (stillActive) await _calorieWidgetStore.clear();
     } catch (error, stackTrace) {
       _log.severe(
         'Could not clear the home-screen widget; it may show the deleted '
@@ -117,6 +149,7 @@ class DeleteAllUserDataUsecase {
     // running tip jar forgets it first, so it cannot save it back.
     _forgetTipRecord?.call();
     await ConfigDataSource(_hiveDBProvider).clearHasLeftTip();
+    return exportCleared;
   }
 
   /// Stops the reminder in both of the places that keep it alive.

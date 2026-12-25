@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
+import 'package:opennutritracker/core/presentation/widgets/blocking_progress.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/profile/presentation/screens/profile_editor_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_display_name.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/profile_avatar.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/profile_switcher_sheet.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/health_sync_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class ManageProfilesScreen extends StatefulWidget {
@@ -95,6 +97,8 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
 
   Future<void> _onDelete(ProfileEntity profile) async {
     final s = S.of(context);
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -114,18 +118,25 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
     );
     if (confirmed != true) return;
 
-    // Deleting the active profile switches to another first, which routes
-    // away from this screen — so let the coordinator take over and stop.
     final wasActive = profile.id == _activeId;
-    await locator<DeleteProfileUsecase>().deleteProfile(profile);
-    if (!mounted) return;
-    if (wasActive) {
+    final exportCleared = await runBehindProgress(
+      navigator,
+      () => locator<DeleteProfileUsecase>().deleteProfile(profile),
+    );
+    if (!exportCleared) showHealthEntriesRemain(messenger, s);
+    // Deleting the active profile switches to another first. The coordinator
+    // reloads the tabs onto it and routes, so it is needed even if this
+    // screen is gone: the tabs would go on showing the deleted profile.
+    if (wasActive && navigator.mounted) {
       final fallback = locator<GetProfilesUsecase>().getActiveProfile();
       if (fallback != null) {
-        await locator<ProfileSwitchCoordinator>().switchTo(context, fallback);
+        await locator<ProfileSwitchCoordinator>().switchTo(
+          navigator.context,
+          fallback,
+        );
         return;
       }
     }
-    setState(_reload);
+    if (mounted) setState(_reload);
   }
 }

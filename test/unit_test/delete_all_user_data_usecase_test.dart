@@ -289,6 +289,41 @@ void main() {
     expect(await credentials.readModel(provider: AiProvider.ownServer), isNull);
   });
 
+  group('the health export', () {
+    DeleteAllUserDataUsecase withClear(Future<bool> Function(String) clear) =>
+        DeleteAllUserDataUsecase(
+          provider,
+          DailyReminderScheduler(
+            ConfigRepository(ConfigDataSource(provider)),
+            _SilentNotificationService(),
+          ),
+          credentials,
+          calorieWidgetStore: widgetStore,
+          clearHealthExport: clear,
+        );
+
+    test('is cleared for the active profile before its boxes are', () async {
+      await provider.trackedDay.put('2026-10-04', _row(DateTime(2026, 10, 4)));
+      final calls = <(String, bool)>[];
+
+      final cleared = await withClear((id) async {
+        calls.add((id, provider.trackedDay.isEmpty));
+        return true;
+      }).deleteAll();
+
+      expect(calls, [(provider.activeProfileId, false)]);
+      expect(cleared, isTrue);
+      expect(provider.trackedDay.isEmpty, isTrue);
+    });
+
+    test('left behind does not stop the wipe, and is reported', () async {
+      await provider.trackedDay.put('2026-10-04', _row(DateTime(2026, 10, 4)));
+
+      expect(await withClear((_) async => false).deleteAll(), isFalse);
+      expect(provider.trackedDay.isEmpty, isTrue);
+    });
+  });
+
   test('still clears the active profile boxes', () async {
     await configBox.put(
       'ConfigKey',

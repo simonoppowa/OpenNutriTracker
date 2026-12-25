@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/presentation/widgets/blocking_progress.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/demo/demo_seeder.dart';
+import 'package:opennutritracker/core/utils/hive_db_provider.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/health_sync_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// Persistent banner shown above every tab of `MainScreen` while the
@@ -95,6 +99,7 @@ class DemoModeBanner extends StatelessWidget {
   Future<void> _confirmSetUpProfile(BuildContext context) async {
     final l10n = S.of(context);
     final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -115,11 +120,15 @@ class DemoModeBanner extends StatelessWidget {
     if (confirmed != true) return;
     // StatelessWidget — use context.mounted (SettingsScreen uses State.mounted).
     if (!context.mounted) return;
-    await exitDemoMode();
-    if (!context.mounted) return;
-    navigator.pushNamedAndRemoveUntil(
-      NavigationOptions.onboardingRoute,
-      (_) => false,
-    );
+    final provider = locator<HiveDBProvider>();
+    final wiped = provider.activeProfileId;
+    final exportCleared = await runBehindProgress(navigator, exitDemoMode);
+    if (navigator.mounted && provider.activeProfileId == wiped) {
+      navigator.pushNamedAndRemoveUntil(
+        NavigationOptions.onboardingRoute,
+        (_) => false,
+      );
+    }
+    if (!exportCleared) showHealthEntriesRemain(messenger, l10n);
   }
 }

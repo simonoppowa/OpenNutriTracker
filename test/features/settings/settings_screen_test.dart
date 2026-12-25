@@ -6,7 +6,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecase.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/probe_ai_endpoint_usecase.dart';
@@ -18,6 +20,7 @@ import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/tip_jar_cubit.dart';
 import 'package:opennutritracker/features/settings/presentation/support/support_screen.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/health_sync_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/settings_rows.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/ai_assist_dialog.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
@@ -176,6 +179,20 @@ class _MemoryStorage implements FlutterSecureStorage {
 /// The runner is real; only the thing that would talk to a server is not.
 /// Nothing here presses the check, so it is never asked anything.
 class _FakeProber extends Fake implements AiEndpointProber {}
+
+class _FakeHiveDBProvider extends Fake implements HiveDBProvider {
+  @override
+  String activeProfileId = 'a';
+}
+
+/// A wipe the test ends, saying whether the health store is clean.
+class _FakeDeleteAllUserDataUsecase extends Fake
+    implements DeleteAllUserDataUsecase {
+  final wiped = Completer<bool>();
+
+  @override
+  Future<bool> deleteAll() => wiped.future;
+}
 
 void _register({FlutterSecureStorage? storage}) {
   final getIt = GetIt.instance;
@@ -558,5 +575,102 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(SupportScreen), findsOneWidget);
+  });
+
+  group('Delete all my data', () {
+    late _FakeDeleteAllUserDataUsecase wipe;
+    late _FakeHiveDBProvider provider;
+    final navigatorKey = GlobalKey<NavigatorState>();
+    final message = l10nEn.healthSyncEntriesRemainLabel(healthPlatformName);
+
+    Future<void> startWiping(WidgetTester tester) async {
+      wipe = _FakeDeleteAllUserDataUsecase();
+      provider = _FakeHiveDBProvider();
+      locator.registerSingleton<DeleteAllUserDataUsecase>(wipe);
+      locator.registerSingleton<HiveDBProvider>(provider);
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigatorKey,
+          localizationsDelegates: const [
+            S.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: S.supportedLocales,
+          home: const SettingsScreen(),
+          routes: {
+            NavigationOptions.onboardingRoute: (_) =>
+                const Scaffold(body: Text('onboarding')),
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      final tile = find.bySemanticsIdentifier('settings-delete-all-data');
+      await tester.scrollUntilVisible(
+        tile,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(tile);
+      await tester.pumpAndSettle();
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.settingsDeleteAllDataConfirmAction));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    for (final cleared in [false, true]) {
+      testWidgets(
+        cleared
+            ? 'ends on onboarding, with nothing to say'
+            : 'ends on onboarding, saying what the health store may still hold',
+        (tester) async {
+          await startWiping(tester);
+          expect(find.byType(CircularProgressIndicator), findsOneWidget);
+          await tester.binding.handlePopRoute();
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+          wipe.wiped.complete(cleared);
+          await tester.pumpAndSettle();
+          expect(find.text('onboarding'), findsOneWidget);
+          expect(find.text(message), cleared ? findsNothing : findsOneWidget);
+        },
+      );
+    }
+
+    testWidgets('ends on onboarding even if Settings is gone by then', (
+      tester,
+    ) async {
+      await startWiping(tester);
+      unawaited(
+        navigatorKey.currentState!.pushAndRemoveUntil(
+          MaterialPageRoute<void>(builder: (_) => const Scaffold()),
+          (_) => false,
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(SettingsScreen), findsNothing);
+
+      wipe.wiped.complete(false);
+      await tester.pumpAndSettle();
+      expect(find.text('onboarding'), findsOneWidget);
+      expect(find.text(message), findsOneWidget);
+    });
+
+    testWidgets('does not send a profile switched to meanwhile to '
+        'onboarding', (tester) async {
+      await startWiping(tester);
+      provider.activeProfileId = 'b';
+
+      wipe.wiped.complete(false);
+      await tester.pumpAndSettle();
+      expect(find.text('onboarding'), findsNothing);
+      expect(find.text(message), findsOneWidget);
+    });
   });
 }
