@@ -635,6 +635,42 @@ void main() {
       expect(find.textContaining(l10nEn.kcalLabel), findsNothing);
       expect(find.text(l10nEn.breakfastLabel), findsOneWidget);
     });
+
+    testWidgets('a meal with only 0 kcal foods still reads 0 when off', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        section(
+          target: 0,
+          intakeList: [
+            _buildIntake(
+              id: 'water',
+              amount: 100,
+              kcal100: 0,
+              carbs100: 0,
+              fat100: 0,
+              protein100: 0,
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+
+      // Only the header: the food's own card reads "0 kcal" as well.
+      final header = find
+          .ancestor(
+            of: find.text(l10nEn.breakfastLabel),
+            matching: find.byType(Row),
+          )
+          .first;
+      expect(
+        find.descendant(
+          of: header,
+          matching: find.text('0 ${l10nEn.kcalLabel}'),
+        ),
+        findsOneWidget,
+      );
+    });
   });
 
   testWidgets('a food without macros adds nothing to the meal totals', (
