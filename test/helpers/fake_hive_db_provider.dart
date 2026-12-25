@@ -18,7 +18,8 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 /// Test double for [HiveDBProvider]. Data sources now resolve their box
 /// through the provider, so unit tests inject the box(es) they need here.
 /// Accessing a box that wasn't provided throws, which keeps tests honest
-/// about what they actually touch.
+/// about what they actually touch. The user box is the one exception: without
+/// one, looking up the profile finds none, see [_NoUserBox].
 class FakeHiveDBProvider extends HiveDBProvider {
   final Box<ConfigDBO>? _configBox;
   final Box<ConfigDBO>? _appConfigBox;

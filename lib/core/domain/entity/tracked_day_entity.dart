@@ -11,8 +11,8 @@ class TrackedDayEntity extends Equatable {
   /// (#548). By default that goal adds 500 kcal to the calorie goal, so a day
   /// 500 under has no surplus left, just as a day 500 over has no deficit left
   /// when losing weight.
-  static const maxKcalDifferenceOverGoalGain = maxKcalDifferenceUnderGoal;
-  static const maxKcalDifferenceUnderGoalGain = maxKcalDifferenceOverGoal;
+  static const maxKcalDifferenceOverGoalWhenGaining = maxKcalDifferenceUnderGoal;
+  static const maxKcalDifferenceUnderGoalWhenGaining = maxKcalDifferenceOverGoal;
 
   final DateTime day;
   final double calorieGoal;
@@ -146,14 +146,17 @@ class TrackedDayEntity extends Equatable {
 
   bool _hasExceededMaxKcalDifferenceGoal(double calorieGoal, caloriesTracked) {
     double difference = calorieGoal - caloriesTracked;
-    final gains = weightGoal == UserWeightGoalEntity.gainWeight;
+    final (maxOver, maxUnder) = weightGoal == UserWeightGoalEntity.gainWeight
+        ? (
+            maxKcalDifferenceOverGoalWhenGaining,
+            maxKcalDifferenceUnderGoalWhenGaining,
+          )
+        : (maxKcalDifferenceOverGoal, maxKcalDifferenceUnderGoal);
 
     if (calorieGoal < caloriesTracked) {
-      return difference.abs() <
-          (gains ? maxKcalDifferenceOverGoalGain : maxKcalDifferenceOverGoal);
+      return difference.abs() < maxOver;
     } else {
-      return difference <
-          (gains ? maxKcalDifferenceUnderGoalGain : maxKcalDifferenceUnderGoal);
+      return difference < maxUnder;
     }
   }
 

@@ -65,10 +65,11 @@ TrackedDayEntity _day(
   UserWeightGoalEntity? goal,
   double difference, {
   DateTime? day,
+  double goalKcal = _goalKcal,
 }) => TrackedDayEntity(
   day: day ?? DateTime(2026, 8, 20),
-  calorieGoal: _goalKcal,
-  caloriesTracked: _goalKcal + difference,
+  calorieGoal: goalKcal,
+  caloriesTracked: goalKcal + difference,
   weightGoal: goal,
 );
 
@@ -146,6 +147,22 @@ void main() {
           day.getRatingDayTextColor(context),
           onTrack ? _scheme.onSecondaryContainer : _scheme.onErrorContainer,
           reason: reason,
+        );
+      }
+
+      // A calorie goal of 0 is rated by the same limits: only over is possible.
+      for (final (goal, tracked, onTrack) in const [
+        (UserWeightGoalEntity.gainWeight, 0.0, true),
+        (UserWeightGoalEntity.gainWeight, 999.0, true),
+        (UserWeightGoalEntity.gainWeight, 1000.0, false),
+        (UserWeightGoalEntity.loseWeight, 0.0, true),
+        (UserWeightGoalEntity.loseWeight, 499.0, true),
+        (UserWeightGoalEntity.loseWeight, 500.0, false),
+      ]) {
+        expect(
+          _day(goal, tracked, goalKcal: 0).getCalendarDayRatingColor(context),
+          onTrack ? _scheme.primary : _scheme.error,
+          reason: '${goal.name}, $tracked kcal on a goal of 0',
         );
       }
     },
