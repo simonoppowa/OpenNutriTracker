@@ -32,6 +32,7 @@ const shippedLocales = <String, String>{
   'zh': '中文',
   'pl': 'Polski',
   'sk': 'Slovenčina',
+  'fr': 'Français',
   'hu': 'Magyar',
   'es': 'Español',
   'ru': 'Русский',
