@@ -13,6 +13,8 @@ import 'package:opennutritracker/features/add_meal/domain/usecase/probe_ai_endpo
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:opennutritracker/features/diary_import/domain/usecase/import_diary_history_usecase.dart';
+import 'package:opennutritracker/features/diary_import/presentation/diary_import_screen.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
@@ -79,6 +81,9 @@ class _FakeTrendsBloc extends Fake implements TrendsBloc {
   @override
   void add(TrendsEvent event) {}
 }
+
+class _FakeImportDiaryHistoryUsecase extends Fake
+    implements ImportDiaryHistoryUsecase {}
 
 /// Nothing is configured, which is the state a user arrives in from a
 /// rejected key or a refused destination.
@@ -331,6 +336,26 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AiAssistDialog), findsOneWidget);
+  });
+
+  testWidgets('the diary import opens from its tile (#1641)', (tester) async {
+    locator.registerSingleton<ImportDiaryHistoryUsecase>(
+      _FakeImportDiaryHistoryUsecase(),
+    );
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    final tile = find.bySemanticsIdentifier('settings-diary-import');
+    await tester.scrollUntilVisible(
+      tile,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(find.byType(DiaryImportScreen), findsOneWidget);
   });
 
   testWidgets('opened from its own tile, the dialog closes back onto '

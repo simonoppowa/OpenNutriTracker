@@ -254,6 +254,7 @@ lib/
   features/       # One folder per screen/flow
     home/         # Dashboard with daily kcal/macro summary, water chip, fasting chip
     diary/        # Calendar-based food diary, micronutrient panel, sort controls
+    diary_import/ # Diary history from a MyFitnessPal export
     profile/      # User stats, BMI, goals, weight history chart
     add_meal/     # Food search (text + barcode) and meal logging
     meal_detail/  # Nutritional detail view for a food item, with daily kcal banner
@@ -337,6 +338,10 @@ Calculation utilities live in `lib/core/utils/calc/`:
 ### Data export / import
 
 Settings screen exports to a `.zip` in one format, never both. The JSON bundle (canonical, re-importable) holds intakes, activities, tracked days, recipes, favourites, the weight log, custom activity templates, `goal_settings.json`, the day boundary and user-attached photos. The CSV bundle (flat, for spreadsheets) holds only intakes, activities, tracked days and the day boundary. User profile data (height, birthday, PAL, goal) and device-wide preferences are intentionally **not** included. Import accepts the same zip: it rejects the whole zip before writing anything if a required file is missing or a file does not parse, then upserts intakes, activities and recipes by `id`, custom activity templates by name and favourites by food (`source` plus `code`, or `name`), and replaces by day for tracked days and the weight log, so importing the same zip twice changes nothing. See [`docs/export-format.md`](docs/export-format.md) for the full schema and merge rules. Settings → Import also supports a pasted JSON blob for ad-hoc meal imports.
+
+Settings → Import from MyFitnessPal (`lib/features/diary_import/`) adds the meals of another app's export to the diary. [`docs/diary-import.md`](docs/diary-import.md) holds the file format, the source of each fact about it and the rules.
+
+A tracked day with `calorieGoal` 0 has **no goal**: its past day was imported and the file does not say what the goal was. Check `TrackedDayDBO.hasNoGoal` / `TrackedDayEntity.hasGoal` before you rate a day or change its goal.
 
 ## GitHub issue and PR templates
 
