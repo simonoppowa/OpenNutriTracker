@@ -16,8 +16,9 @@ import 'package:opennutritracker/features/scanner/scanner_screen.dart';
 
 /// Opens what a button on an Android home-screen widget asks for (#832).
 ///
-/// Always on top of the screen the app shows, never instead of it, so
-/// nothing typed there is lost. What is already open is not opened twice.
+/// On top of the screen the app shows, so nothing typed there is lost. Only
+/// the bare barcode scanner gives way. What the app already shows for the same
+/// day and meal is not opened a second time.
 class QuickActionOpener {
   bool _opening = false;
 
@@ -45,28 +46,36 @@ class QuickActionOpener {
     final config = await locator<GetConfigUsecase>().getConfig();
     if (!context.mounted) return;
     final navigator = Navigator.of(context);
-
-    // Two camera previews cannot run at once.
-    if (_isShown<MobileScanner>(navigator)) {
-      final top = _topRoute(navigator);
-      // For a scan the camera is already there. For food, only the bare
-      // barcode scanner is closed, since nothing is typed on it; a dialog
-      // over it or another camera screen stays as the user left it.
-      if (scan || top.settings.name != NavigationOptions.scannerRoute) return;
-      navigator.removeRoute(top);
-    }
-    final top = _topRoute(navigator);
-    if (!scan && top.settings.name == NavigationOptions.addMealRoute) return;
-
     // The meal the + button suggests at this time.
     final now = DateTime.now();
     final meal = MealTypeSuggester.suggestFromTime(
       now,
       mealSharesPct: config.mealKcalSharesPct,
     );
-    if (!top.isFirst && top is! QuickActionBaseRoute) {
-      navigator.push(QuickActionBaseRoute());
-    }
+
+    // A screen left open for yesterday or another meal would log there.
+    bool isForNow(Route<dynamic> route) => switch (route.settings.arguments) {
+      AddMealScreenArguments(:final mealType, :final day) =>
+        !scan &&
+            mealType.getIntakeType() == meal &&
+            DateUtils.isSameDay(day, now),
+      ScannerScreenArguments(
+        pickMode: false,
+        :final intakeTypeEntity,
+        :final day,
+      ) =>
+        scan &&
+            intakeTypeEntity == meal &&
+            DateUtils.isSameDay(day, now) &&
+            _isShown<MobileScanner>(navigator),
+      _ => false,
+    };
+
+    if (isForNow(_topRoute(navigator)) || !_leaveScanner(navigator)) return;
+    final top = _topRoute(navigator);
+    if (isForNow(top)) return;
+
+    if (!top.isFirst) navigator.push(QuickActionBaseRoute());
     if (scan) {
       navigator.pushNamed(
         NavigationOptions.scannerRoute,
@@ -85,7 +94,10 @@ class QuickActionOpener {
 
   Future<void> _openWater(BuildContext context) async {
     final config = await locator<GetConfigUsecase>().getConfig();
-    if (!context.mounted || _isShown<LogWaterDialog>(Navigator.of(context))) {
+    if (!context.mounted) return;
+    final navigator = Navigator.of(context);
+    if (!_leaveScanner(navigator) ||
+        _isShown<LogWaterDialog>(navigator, onTop: true)) {
       return;
     }
     showDialog<void>(
@@ -98,7 +110,10 @@ class QuickActionOpener {
   Future<void> _openWeight(BuildContext context) async {
     final config = await locator<GetConfigUsecase>().getConfig();
     final user = await locator<GetUserUsecase>().getUserData();
-    if (!context.mounted || _isShown<SetWeightDialog>(Navigator.of(context))) {
+    if (!context.mounted) return;
+    final navigator = Navigator.of(context);
+    if (!_leaveScanner(navigator) ||
+        _isShown<SetWeightDialog>(navigator, onTop: true)) {
       return;
     }
     QuickWeightWidget.logWeight(
@@ -106,6 +121,26 @@ class QuickActionOpener {
       weightKg: user.weightKG,
       bodyWeightUnit: config.bodyWeightUnit,
     );
+  }
+
+  /// Closes the barcode scanner if it is on top, or says no when nothing may
+  /// be opened over the screens as they are.
+  ///
+  /// A scanner goes on under a covering screen: once it has a product, it
+  /// replaces or closes whatever is on top. So it is never covered. Nothing
+  /// is typed on the bare scanner, but a dialog over it may hold a code, and
+  /// another camera screen may be in the middle of an import; both stay.
+  static bool _leaveScanner(NavigatorState navigator) {
+    final top = _topRoute(navigator);
+    if (top.settings.name != NavigationOptions.scannerRoute) {
+      return !_isShown<MobileScanner>(navigator) &&
+          !_isShown<ScannerScreen>(navigator);
+    }
+    navigator.removeRoute(top);
+    // Its floor only removes itself when the screen above is popped.
+    final below = _topRoute(navigator);
+    if (below is QuickActionBaseRoute) navigator.removeRoute(below);
+    return true;
   }
 
   static Route<dynamic> _topRoute(NavigatorState navigator) {
@@ -117,12 +152,18 @@ class QuickActionOpener {
     return top;
   }
 
-  /// Whether a [T] is on any screen of [navigator], covered ones included.
-  static bool _isShown<T extends Widget>(NavigatorState navigator) {
+  /// Whether a [T] is on any screen of [navigator], covered ones included,
+  /// or with [onTop] only on the uppermost one.
+  static bool _isShown<T extends Widget>(
+    NavigatorState navigator, {
+    bool onTop = false,
+  }) {
     var found = false;
     void visit(Element element) {
       if (found) return;
-      found = element.widget is T;
+      found =
+          element.widget is T &&
+          (!onTop || (ModalRoute.of(element)?.isCurrent ?? false));
       element.visitChildren(visit);
     }
 

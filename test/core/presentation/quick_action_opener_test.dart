@@ -67,8 +67,12 @@ void main() {
   late QuickActionOpener opener;
   late BuildContext mainContext;
 
+  /// What the scanner route shows: the camera, or a running lookup.
+  late Widget scannerBody;
+
   setUp(() {
     pending = null;
+    scannerBody = const _Camera();
     config = _Config();
     user = _User();
     opener = QuickActionOpener();
@@ -90,7 +94,7 @@ void main() {
   Widget screen(String name) => Scaffold(
     appBar: AppBar(title: Text(name)),
     body: name == NavigationOptions.scannerRoute
-        ? const _Camera()
+        ? scannerBody
         : const SizedBox(),
   );
 
@@ -387,7 +391,7 @@ void main() {
   });
 
   group('while a camera is open', () {
-    testWidgets('scan leaves a code half typed over the scanner alone', (
+    testWidgets('a code half typed over the scanner stays as it is', (
       tester,
     ) async {
       final navigator = await pumpApp(tester);
@@ -399,10 +403,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), '4001');
 
-      for (final action in ['scan', 'food']) {
+      for (final action in ['scan', 'food', 'water', 'weight']) {
         await tapWidget(tester, action);
         expect(stack(navigator), ['main', 'scanner'], reason: action);
         expect(find.text('4001'), findsOneWidget, reason: action);
+        expect(find.byType(Dialog), findsOneWidget, reason: action);
       }
     });
 
@@ -419,11 +424,159 @@ void main() {
       tester,
     ) async {
       final navigator = await pumpApp(tester);
-      navigator.pushNamed(NavigationOptions.addMealRoute);
+      await tapWidget(tester, 'food');
       navigator.pushNamed(NavigationOptions.scannerRoute);
       await tester.pumpAndSettle();
       await tapWidget(tester, 'food');
       expect(stack(navigator), ['main', 'addMeal']);
     });
+
+    // Once it has a product, a covered scanner replaces or closes whatever
+    // is on top, here what the button just opened.
+    for (final (what, body) in [
+      ('the camera', const _Camera()),
+      ('a running lookup', const SizedBox()),
+    ]) {
+      for (final (action, dialog) in [
+        ('food', null),
+        ('water', LogWaterDialog),
+        ('weight', SetWeightDialog),
+      ]) {
+        testWidgets('$action does not cover $what', (tester) async {
+          scannerBody = body;
+          final navigator = await pumpApp(tester);
+          await openFormWithText(tester, navigator);
+          await tapWidget(tester, 'scan');
+          expect(stack(navigator), ['main', 'scanner']);
+
+          await tapWidget(tester, action);
+          expect(stack(navigator), ['main', if (dialog == null) 'addMeal']);
+          if (dialog != null) expect(find.byType(dialog), findsOneWidget);
+
+          navigator.pop();
+          await tester.pumpAndSettle();
+          expect(find.text('half a soup'), findsOneWidget);
+          expect(QuickActionBaseRoute.isOpen, isFalse);
+        });
+      }
+    }
+
+    testWidgets('scan replaces a scanner that picks an ingredient', (
+      tester,
+    ) async {
+      final navigator = await pumpApp(tester);
+      await openFormWithText(tester, navigator);
+      navigator.pushNamed(
+        NavigationOptions.scannerRoute,
+        arguments: ScannerScreenArguments.pick(),
+      );
+      await tester.pumpAndSettle();
+      await tapWidget(tester, 'scan');
+
+      expect(stack(navigator), ['main', 'scanner']);
+      final args =
+          ModalRoute.of(
+                tester.element(find.byType(_Camera)),
+              )!.settings.arguments!
+              as ScannerScreenArguments;
+      expect(args.pickMode, isFalse);
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('half a soup'), findsOneWidget);
+    });
+
+    testWidgets('another camera screen stays as it is', (tester) async {
+      final navigator = await pumpApp(tester);
+      navigator.push(MaterialPageRoute<void>(builder: (_) => screen('import')));
+      navigator.push(MaterialPageRoute<void>(builder: (_) => const _Camera()));
+      await tester.pumpAndSettle();
+      for (final action in ['scan', 'food', 'water', 'weight']) {
+        await tapWidget(tester, action);
+        expect(find.text('camera'), findsOneWidget, reason: action);
+        expect(stack(navigator), ['main', 'import'], reason: action);
+        expect(find.byType(Dialog), findsNothing, reason: action);
+      }
+    });
+  });
+
+  group('a screen left open', () {
+    final now = DateTime.now();
+    final meal = AddMealExtension.fromIntakeTypeEntity(
+      MealTypeSuggester.suggestFromTime(now),
+    );
+    final otherMeal = AddMealType.values.firstWhere((type) => type != meal);
+
+    for (final (what, type, day) in [
+      ('yesterday', meal, DateTime(now.year, now.month, now.day - 1)),
+      ('another meal', otherMeal, now),
+    ]) {
+      testWidgets('for $what does not take the food', (tester) async {
+        final navigator = await pumpApp(tester);
+        navigator.pushNamed(
+          NavigationOptions.addMealRoute,
+          arguments: AddMealScreenArguments(type, day),
+        );
+        await tester.pumpAndSettle();
+        await tapWidget(tester, 'food');
+        expect(stack(navigator), ['main', 'addMeal', 'addMeal']);
+
+        // It may hold a search or a list, so it is still there below.
+        navigator.pop();
+        await tester.pumpAndSettle();
+        expect(stack(navigator), ['main', 'addMeal']);
+      });
+
+      testWidgets('for $what does not take the scan', (tester) async {
+        final navigator = await pumpApp(tester);
+        navigator.pushNamed(
+          NavigationOptions.scannerRoute,
+          arguments: ScannerScreenArguments(day, type.getIntakeType()),
+        );
+        await tester.pumpAndSettle();
+        await tapWidget(tester, 'scan');
+        expect(stack(navigator), ['main', 'scanner']);
+        final args =
+            ModalRoute.of(
+                  tester.element(find.byType(_Camera)),
+                )!.settings.arguments!
+                as ScannerScreenArguments;
+        expect(DateUtils.isSameDay(args.day, DateTime.now()), isTrue);
+        expect(args.intakeTypeEntity, meal.getIntakeType());
+      });
+    }
+  });
+
+  group('one button after the other', () {
+    testWidgets('food, scan, food does not pile up', (tester) async {
+      final navigator = await pumpApp(tester);
+      for (final action in ['food', 'scan', 'food', 'scan', 'food']) {
+        await tapWidget(tester, action);
+      }
+      expect(stack(navigator), ['main', 'addMeal']);
+      expect(QuickActionBaseRoute.isOpen, isFalse);
+    });
+
+    for (final (action, dialog) in [
+      ('water', LogWaterDialog),
+      ('weight', SetWeightDialog),
+    ]) {
+      testWidgets('$action shows its entry again after scan', (tester) async {
+        final navigator = await pumpApp(tester);
+        await tapWidget(tester, action);
+        await tapWidget(tester, 'scan');
+        await tapWidget(tester, action);
+        expect(stack(navigator), ['main']);
+        expect(find.byType(dialog).hitTestable(), findsOneWidget);
+      });
+
+      testWidgets('$action is not lost under add-food', (tester) async {
+        final navigator = await pumpApp(tester);
+        await tapWidget(tester, action);
+        await tapWidget(tester, 'food');
+        await tapWidget(tester, action);
+        expect(stack(navigator), ['main', 'addMeal']);
+        expect(find.byType(dialog).hitTestable(), findsOneWidget);
+      });
+    }
   });
 }
