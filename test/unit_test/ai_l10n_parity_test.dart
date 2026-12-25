@@ -127,9 +127,12 @@ void main() {
     // Only where the key has landed: a locale that has not received it yet
     // shows English by fallback, which is #1188's policy, not this bug.
     final translated = locales.where((l) => l != 'en');
+    // Real translations that happen to be spelled like the English.
+    const sameWord = {('fr', 'aiAssistProbePhotoLabel')}; // "Photos"
     var checked = 0;
     for (final key in touched) {
       for (final locale in translated.where((l) => arb[l]!.containsKey(key))) {
+        if (sameWord.contains((locale, key))) continue;
         expect(
           arb[locale]![key],
           isNot(arb['en']![key]),
