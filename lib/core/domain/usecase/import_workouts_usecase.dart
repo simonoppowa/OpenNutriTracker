@@ -97,7 +97,17 @@ class ImportWorkoutsUsecase {
     this._hiveDBProvider,
   );
 
+  /// How many workouts already on file the last run corrected because the
+  /// health store now reports a different energy for them. Not part of what
+  /// [importNow] returns, which the user reads as "workouts imported", but a
+  /// diary on screen has to reload for these too.
+  int get energyUpdates => _energyUpdates;
+  int _energyUpdates = 0;
+
   /// Runs an import if one is due, swallowing failures.
+  ///
+  /// Returns how many diary rows changed: workouts imported plus
+  /// [energyUpdates]. Zero means there is nothing to reload.
   ///
   /// This is the background entry point — app start and app resume — where
   /// there is no user waiting on an answer and nowhere to show an error, so a
@@ -115,7 +125,7 @@ class ImportWorkoutsUsecase {
       final inFlight = _inFlight;
       if (inFlight != null &&
           _inFlightProfileId == _hiveDBProvider.activeProfileId) {
-        return await inFlight;
+        return await inFlight + _energyUpdates;
       }
       final config = await _configRepository.getConfig();
       if (!config.healthImportEnabled) return 0;
@@ -124,7 +134,7 @@ class ImportWorkoutsUsecase {
           clock().difference(lastImportAt) < minimumInterval) {
         return 0;
       }
-      return await importNow();
+      return await importNow() + _energyUpdates;
     } catch (error, stackTrace) {
       if (HealthConnectWorkoutReader.isRateLimited(error)) {
         // Not a fault in the import: Health Connect is metering this app.
@@ -171,6 +181,7 @@ class ImportWorkoutsUsecase {
   }
 
   Future<int> _import() async {
+    _energyUpdates = 0;
     final profileId = _hiveDBProvider.activeProfileId;
     final config = await _configRepository.getConfig();
     if (!config.healthImportEnabled) return 0;
@@ -204,8 +215,21 @@ class ImportWorkoutsUsecase {
     };
 
     var imported = 0;
+    var notImportable = 0;
+    var alreadyOnFile = 0;
     for (final workout in workouts) {
-      if (!_isImportable(workout) || !seenIds.add(workout.id)) continue;
+      if (!_isImportable(workout)) {
+        notImportable++;
+        continue;
+      }
+      if (!seenIds.add(workout.id)) {
+        if (await _refreshEnergy(workout, profileId)) {
+          _energyUpdates++;
+        } else {
+          alreadyOnFile++;
+        }
+        continue;
+      }
       // Re-checked per workout rather than once before the loop: logging an
       // activity is itself several awaits, so a long import has a switch
       // window between every row. Rows already written went to the right
@@ -256,11 +280,76 @@ class ImportWorkoutsUsecase {
         overlapTolerance: overlapTolerance,
       ),
     );
-    if (imported > 0) {
-      _log.info('Imported $imported workout(s) from the platform health store');
-    }
+    _logOutcome(
+      read: workouts.length,
+      imported: imported,
+      updated: _energyUpdates,
+      notImportable: notImportable,
+      alreadyOnFile: alreadyOnFile,
+    );
     return imported;
   }
+
+  /// Brings the row filed for [workout] in line with the energy the health
+  /// store reports now, and returns whether it changed.
+  ///
+  /// A session can reach the health store before all of its calories have, so
+  /// a run in between files a fraction of them. The window of every run
+  /// reaches back [overlapTolerance], which is when the rest is seen.
+  ///
+  /// A row the user edited is left alone. An edit always writes the duration:
+  /// the new one, or 0 for a Custom activity, whose dialog asks for kcal (see
+  /// `UpdateUserActivityUsecase`). The import writes the session's own length,
+  /// so a row still holding exactly that was not edited.
+  Future<bool> _refreshEnergy(ExternalWorkout workout, String profileId) =>
+      withTrackedDayLock(() async {
+        // Under the lock for the same reasons as a new workout: the profile,
+        // the row and the day boundary can all change while waiting for it.
+        if (!_stillOnProfile(profileId)) return false;
+        final rows = await _userActivityRepository
+            .getUserActivitiesByExternalId(workout.id);
+        // None: the workout was deleted. Several: an old import doubled it,
+        // and which of them its day was credited for is not on record.
+        if (rows.length != 1) return false;
+        final row = rows.single;
+        final reportedBefore = row.sourceReportedKcal;
+        if (reportedBefore == null || reportedBefore <= 0) return false;
+        final edited =
+            (row.duration - _durationMinutes(workout)).abs() >
+            _durationToleranceMinutes;
+        if (edited) return false;
+        final reportedNow = workout.energyBurnedKcal!;
+        if ((reportedNow - reportedBefore).abs() < _minEnergyChangeKcal) {
+          return false;
+        }
+        // At the credit share the row was filed with. Moving the slider does
+        // not change workouts already on file, and neither should this.
+        final creditedKcal = row.burnedKcal * reportedNow / reportedBefore;
+        await _userActivityRepository.updateUserActivity(
+          row.id,
+          row.duration,
+          creditedKcal,
+          userKcal: creditedKcal,
+          sourceReportedKcal: reportedNow,
+        );
+        final offsetMinutes =
+            (await _configRepository.getConfig()).dayStartOffsetTotalMinutes;
+        await _logUserActivityUsecase.changeDayGoals(
+          DayBoundaryCalc.logicalDayOfMinutes(row.date, offsetMinutes),
+          creditedKcal - row.burnedKcal,
+        );
+        return true;
+      });
+
+  static double _durationMinutes(ExternalWorkout workout) =>
+      workout.end.difference(workout.start).inSeconds / 60;
+
+  /// Half a second. Durations are filed in whole seconds, so anything beyond
+  /// rounding is a different length.
+  static const _durationToleranceMinutes = 1 / 120;
+
+  /// Below this a changed figure would not show anywhere.
+  static const _minEnergyChangeKcal = 0.5;
 
   /// Whether the run that started under [profileId] may still write.
   ///
@@ -282,6 +371,33 @@ class ImportWorkoutsUsecase {
     return false;
   }
 
+  /// One line per finished run, in counts only: no workout's type, time or
+  /// energy reaches the log.
+  ///
+  /// Written for every run, an empty one included, because a run that files
+  /// nothing looks the same from outside whatever the reason. The device pass
+  /// for #948 saw "Last import" stamped, no workout in the Diary and nothing
+  /// in logcat, and could not tell an empty window from workouts dropped for
+  /// having no energy.
+  void _logOutcome({
+    required int read,
+    required int imported,
+    required int updated,
+    required int notImportable,
+    required int alreadyOnFile,
+  }) {
+    if (read == 0) {
+      _log.info('Workout import read 0 workout(s)');
+      return;
+    }
+    _log.info(
+      'Workout import read $read workout(s): $imported imported, '
+      '$updated updated, '
+      '$notImportable without energy or duration, '
+      '$alreadyOnFile already imported or deleted',
+    );
+  }
+
   /// A workout the app can turn into a meaningful diary row: it lasted some
   /// time, and the device attributed some energy to it. Anything else would
   /// land as a zero-calorie entry that only adds noise.
@@ -300,7 +416,7 @@ class ImportWorkoutsUsecase {
         reportedKcal * config.effectiveHealthWorkoutKcalMultiplier;
     return UserActivityEntity(
       IdGenerator.getUniqueID(),
-      workout.end.difference(workout.start).inSeconds / 60,
+      _durationMinutes(workout),
       creditedKcal,
       workout.start,
       _physicalActivityFor(workout, activityByCode),
