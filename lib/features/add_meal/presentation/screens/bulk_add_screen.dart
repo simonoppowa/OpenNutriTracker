@@ -1066,12 +1066,14 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                 ),
             ];
 
-            // Shown in one of two places below, never in both.
-            final checkAmount = Text(
-              S.of(context).bulkAddCheckAmountLabel,
+            Widget amountNote(String text) => Text(
+              text,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.tertiary,
               ),
+            );
+            final checkAmount = amountNote(
+              S.of(context).bulkAddCheckAmountLabel,
             );
             // The name opens the other matches, and nothing showed it
             // (#1596). Only said when there is another food to choose.
@@ -1141,10 +1143,10 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                         color: theme.colorScheme.tertiary,
                       ),
                     )
-                  // A bare count the app could not interpret. Shown
-                  // below a doubtful match, because a wrong food
+                  // A unit the app replaced without changing the amount.
+                  // Shown below a doubtful match, because a wrong food
                   // matters more than a wrong unit on the right one.
-                  else if (row.amountNeedsCheck)
+                  else if (row.amountNeedsCheck && !row.amountWouldBeWrong)
                     checkAmount
                   // Last, and the quietest of the four. The others say
                   // something is probably wrong; this only says the number
@@ -1159,8 +1161,13 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                     ),
                   // Beside a doubtful match rather than behind it: agreeing
                   // with the food would leave its amount looking settled.
-                  // Never together with the two amount lines above.
-                  if (row.servingIsAssumed) checkAmount,
+                  // Never together with the two amount lines above. A row
+                  // the button leaves out says so in its own words, or
+                  // nothing tells it from the marked rows that are counted.
+                  if (row.amountWouldBeWrong)
+                    amountNote(S.of(context).bulkAddLeftOutLabel)
+                  else if (row.servingIsAssumed)
+                    checkAmount,
                 ],
               ),
             );

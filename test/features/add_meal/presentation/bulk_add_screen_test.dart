@@ -1855,7 +1855,7 @@ void main() {
     await tester.pumpWidget(_app());
     await _parse(tester, '2 eggs');
 
-    expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsOneWidget);
   });
 
   testWidgets('a flagged row is not written by Save all', (tester) async {
@@ -1870,12 +1870,63 @@ void main() {
     await tester.pumpWidget(_app());
     await _parse(tester, '100g toast, 2 eggs');
 
-    expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsNothing);
 
     await tester.tap(_submitButton());
     await tester.pumpAndSettle();
 
     expect(_mealDetailBloc.writes.map((w) => w.mealName), ['Toast']);
+  });
+
+  testWidgets('a row that is left out says so, a counted one does not', (
+    tester,
+  ) async {
+    // Both carried the same words, so nothing on the screen told which row
+    // the button would write. Found on a Pixel 6.
+    await _register({
+      'käse': [_meal('Käse', servingQuantity: 100, servingSize: '100 g')],
+      'eggs': [_meal('Egg')],
+    });
+    await tester.pumpWidget(_app());
+    await _parse(tester, '2 käse, 2 eggs');
+
+    expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text(l10nEn.bulkAddLeftOutLabel)).dy,
+      greaterThan(tester.getTopLeft(find.text('Egg')).dy),
+    );
+    expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
+  });
+
+  testWidgets('a doubtful match that is left out says both', (tester) async {
+    // "Check this match" alone reads as if agreeing with the food were
+    // enough, and the row would still be missing from the batch.
+    await _register({
+      'käse': [_meal('Käse Sahne Torte Backmischung Zitrone Extra')],
+    });
+    await tester.pumpWidget(_app());
+    await _parse(tester, '2 käse');
+
+    expect(find.text(l10nEn.bulkAddUncertainLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsNothing);
+  });
+
+  testWidgets('a substituted unit that changes nothing is still counted', (
+    tester,
+  ) async {
+    // 200 ml on a record measured in grams is 200 g/ml: marked, and written.
+    await _register({
+      'milch': [_meal('Milch', mealUnit: 'g')],
+    });
+    await tester.pumpWidget(_app());
+    await _parse(tester, '200ml milch');
+
+    expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsNothing);
+    expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
   });
 
   testWidgets('choosing a unit lets a flagged row be written', (tester) async {
@@ -1892,6 +1943,7 @@ void main() {
     await tester.tap(find.text('g').last);
     await tester.pumpAndSettle();
 
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsNothing);
     expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsNothing);
 
     await tester.tap(_submitButton());
@@ -2079,7 +2131,7 @@ void main() {
     await tester.pumpWidget(_app());
     await _parse(tester, '2 spiegeleier');
 
-    expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsOneWidget);
     expect(find.text('Haribo'), findsOneWidget);
   });
 
@@ -2202,6 +2254,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Egg, boxed'), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsNothing);
     expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsNothing);
   });
 
