@@ -157,7 +157,9 @@ const _blsCoffee = _Food(
 
 /// Twenty-five FDC records titled "Kaffee", each with a portion, so each
 /// scores 1.0 on the resolver's page and outranks [_blsCoffee]. They come
-/// first in the backend's order, as portion-bearing rows do.
+/// first in the backend's order, as portion-bearing rows do. Their names are
+/// about equally short, so the resolver's page keeps all of them, past
+/// [SPConst.maxNumberOfItems] (#1231).
 final _fdcCoffees = [
   for (var i = 0; i < 25; i++)
     _Food(
@@ -414,8 +416,10 @@ void main() {
           forResolution: true,
         );
 
-        expect(results, hasLength(SPConst.maxNumberOfItems));
-        expect(results.map((r) => r.foodId), isNot(contains(_blsCoffee.id)));
+        expect(
+          results.map((r) => r.foodId),
+          unorderedEquals(_fdcCoffees.map((food) => food.id)),
+        );
         expect(
           results.every((r) => _fdcSources.contains(r.source)),
           isTrue,
@@ -425,10 +429,10 @@ void main() {
     );
 
     test(
-      'every enabled source: unchanged — one summary fetch for the twenty',
+      'every enabled source: unchanged — one summary fetch for the page',
       () async {
         // No filter to apply, so nothing is fetched early: the page is cut
-        // from the whole pool and only its twenty ids are asked for, as
+        // from the whole pool and only the page's ids are asked for, as
         // before. Under the penalty the portion-bearing FDC rows win, which
         // is the resolver's existing rule and not what #1272 is about.
         final backend = serve([..._fdcCoffees, _blsCoffee]);
@@ -438,14 +442,14 @@ void main() {
           forResolution: true,
         );
 
-        expect(results, hasLength(SPConst.maxNumberOfItems));
-        expect(results.map((r) => r.foodId), isNot(contains(_blsCoffee.id)));
+        final page = unorderedEquals(_fdcCoffees.map((food) => food.id));
+        expect(results.map((r) => r.foodId), page);
         final summaryCalls = [
           for (final call in backend.calls)
             if (call.fn == SPConst.foodSummaryByIdsFn) call.body,
         ];
         expect(summaryCalls, hasLength(1));
-        expect(summaryCalls.single['ids'], hasLength(SPConst.maxNumberOfItems));
+        expect(summaryCalls.single['ids'], page);
         expect(summaryCalls.single['sources'], isNull);
       },
     );
