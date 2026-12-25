@@ -27,6 +27,7 @@ class TrendsLoaded extends TrendsState {
   final int waterGoalMl;
   // #1306: water amounts follow the food unit preference (ml / fl oz).
   final bool usesImperialFoodUnits;
+  final List<TrendsChart> chartOrder; // #531
 
   const TrendsLoaded({
     required this.rangeDays,
@@ -39,6 +40,7 @@ class TrendsLoaded extends TrendsState {
     required this.waterByDay,
     required this.waterGoalMl,
     this.usesImperialFoodUnits = false,
+    this.chartOrder = TrendsChart.values,
   });
 
   @override
@@ -53,6 +55,7 @@ class TrendsLoaded extends TrendsState {
         waterByDay,
         waterGoalMl,
         usesImperialFoodUnits,
+        chartOrder,
       ];
 }
 

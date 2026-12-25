@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 
 class ConfigEntity extends Equatable {
@@ -56,6 +57,9 @@ class ConfigEntity extends Equatable {
   // falls back to the default, which is currently "visible" for every
   // nutrient — see [isNutrientVisible].
   final Map<String, bool> nutrientPanelVisibility;
+
+  /// #531: every chart on the Trends page once, in the order to show them.
+  final List<TrendsChart> trendsChartOrder;
   final int dayStartOffsetHours; // #139: 0-23, default 0 (wall-clock midnight)
   final int
   dayStartOffsetMinutes; // #139 follow-up: 0-59, composes additively with hours
@@ -254,6 +258,7 @@ class ConfigEntity extends Equatable {
     this.mealKcalSharesPct = defaultMealKcalSharesPct,
     this.diarySortPreferences,
     this.nutrientPanelVisibility = const <String, bool>{},
+    this.trendsChartOrder = TrendsChart.values,
     this.dayStartOffsetHours = 0,
     this.dayStartOffsetMinutes = 0,
     this.dailyWaterGoalMl,
@@ -368,6 +373,7 @@ class ConfigEntity extends Equatable {
     diarySortPreferences: dbo.diarySortPreferences,
     nutrientPanelVisibility:
         dbo.nutrientPanelVisibility ?? const <String, bool>{},
+    trendsChartOrder: TrendsChart.resolveOrder(dbo.trendsChartOrder),
     dayStartOffsetHours: _normaliseOffsetHours(dbo.dayStartOffsetHours),
     dayStartOffsetMinutes: _normaliseOffsetMinutes(dbo.dayStartOffsetMinutes),
     dailyWaterGoalMl: _normaliseWaterGoal(dbo.dailyWaterGoalMl),
@@ -481,6 +487,7 @@ class ConfigEntity extends Equatable {
     mealKcalSharesPct,
     diarySortPreferences,
     nutrientPanelVisibility,
+    trendsChartOrder,
     dayStartOffsetHours,
     dayStartOffsetMinutes,
     dailyWaterGoalMl,

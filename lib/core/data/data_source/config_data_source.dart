@@ -333,6 +333,10 @@ class ConfigDataSource {
     );
   }
 
+  Future<void> setConfigTrendsChartOrder(List<String> chartNames) async {
+    await _update((c) => c.trendsChartOrder = List.of(chartNames));
+  }
+
   Future<void> setConfigDayStartOffsetHours(int hours) async {
     await _update((c) => c.dayStartOffsetHours = hours);
   }

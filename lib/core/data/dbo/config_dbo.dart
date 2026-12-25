@@ -220,6 +220,14 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // #531: the user's order of the charts on the Trends page, as `TrendsChart`
+  // names. Null means the default order; `TrendsChart.resolveOrder` says how
+  // unknown and missing names are read. Device-wide like the other view
+  // settings, so it is absent from the personal-field overlay in
+  // `ConfigDataSource._readMerged` and from the backup's
+  // `goal_settings.json`. Field 68 because open changes claim 43 to 67.
+  @HiveField(68)
+  List<String>? trendsChartOrder;
 
   ConfigDBO(
     this.hasAcceptedDisclaimer,
@@ -262,6 +270,7 @@ class ConfigDBO extends HiveObject {
     this.trackedDaysOffsetMinutes,
     this.localeSyncSeeded,
     this.hasLeftTip,
+    this.trendsChartOrder,
   });
 
   factory ConfigDBO.empty() =>

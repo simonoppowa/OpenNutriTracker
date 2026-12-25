@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 
 class ConfigRepository {
   final ConfigDataSource _configDataSource;
@@ -184,6 +185,12 @@ class ConfigRepository {
     Map<String, bool> visibility,
   ) async {
     await _configDataSource.setConfigNutrientPanelVisibility(visibility);
+  }
+
+  Future<void> setConfigTrendsChartOrder(List<TrendsChart> order) async {
+    await _configDataSource.setConfigTrendsChartOrder([
+      for (final chart in order) chart.name,
+    ]);
   }
 
   Future<void> setConfigDailyWaterGoalMl(int goalMl) async {
