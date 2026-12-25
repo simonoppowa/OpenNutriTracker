@@ -354,10 +354,7 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                       ),
                     ),
                     childWhenDragging: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: Dimens.spacing16,
-                        vertical: spacing.rowGap,
-                      ),
+                      padding: spacing.rowMargin,
                       child: Container(
                         height: spacing.draggedRow,
                         decoration: BoxDecoration(

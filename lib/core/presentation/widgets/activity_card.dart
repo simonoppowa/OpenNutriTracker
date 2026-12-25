@@ -36,10 +36,7 @@ class ActivityCard extends StatelessWidget {
     final spacing = DaySpacing.of(context);
 
     final card = Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: Dimens.spacing16,
-        vertical: spacing.rowGap,
-      ),
+      padding: spacing.rowMargin,
       child: Material(
         color: Colors.transparent,
         child: InkWell(

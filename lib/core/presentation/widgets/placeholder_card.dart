@@ -34,10 +34,7 @@ class PlaceholderCard extends StatelessWidget {
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final spacing = DaySpacing.of(context);
     return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: Dimens.spacing16,
-        vertical: spacing.rowGap,
-      ),
+      padding: spacing.rowMargin,
       child: Semantics(
         identifier: semanticIdentifier,
         button: true,

@@ -1,12 +1,13 @@
 import 'package:flutter/widgets.dart';
+import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
 
 /// The heights and vertical gaps of the cards and rows that show a day on
 /// Home and in the Diary, for the normal and the compact layout (#1758).
 ///
-/// Only vertical values live here. Side margins, text sizes and the size of
-/// buttons are the same in both layouts, so names keep their room, numbers
-/// keep their right edge, and tap targets stay at least 48 dp high.
+/// Side margins, text sizes and icon buttons are the same in both layouts, so
+/// numbers keep their right edge. Everything that takes a tap must stay at
+/// least 48 dp high.
 class DaySpacing {
   /// Above and below every row.
   final double rowGap;
@@ -14,7 +15,7 @@ class DaySpacing {
   /// Inside a food or activity row, above and below its content.
   final double rowPadding;
 
-  /// The square picture or icon that starts a row.
+  /// The width and height of the picture or icon that starts a row.
   final double thumb;
 
   /// Inside the "+" row at the end of a section. It is 26 plus twice this
@@ -24,19 +25,24 @@ class DaySpacing {
   /// The gap a food row leaves while it is dragged.
   final double draggedRow;
 
-  /// Above and below the header of a meal, and above that of the activities.
+  /// Above the header of a meal and of the activities, and below both.
   final double mealHeaderTop;
   final double activityHeaderTop;
   final double headerBottom;
 
-  /// The overview: Home's calorie card and the Diary's day card.
+  /// Home's calorie card: above it, and inside it at the top and the bottom.
   final double overviewTop;
   final double cardTop;
   final double cardBottom;
+
+  /// Inside the Diary's day card, at the top and the bottom.
   final double dayCardPadding;
+
+  /// Between the two parts of Home's calorie card and of the Diary's day card.
   final double cardGap;
 
-  /// Home's three macro tiles, and the gap between them and the card above.
+  /// Home's three macro tiles: above them, inside them at the top and the
+  /// bottom, and above and below their bar.
   final double tilesTop;
   final double tilePadding;
   final double tileGap;
@@ -97,6 +103,10 @@ class DaySpacing {
     tilePadding: 10,
     tileGap: 6,
   );
+
+  /// Around every row.
+  EdgeInsets get rowMargin =>
+      EdgeInsets.symmetric(horizontal: Dimens.spacing16, vertical: rowGap);
 
   /// The values for the layout the user chose. Watches the setting, so call
   /// it in build only.

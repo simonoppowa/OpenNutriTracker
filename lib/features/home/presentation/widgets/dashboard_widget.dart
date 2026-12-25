@@ -90,11 +90,21 @@ class _DashboardWidgetState extends State<DashboardWidget> {
         : Theme.of(context).colorScheme.primary;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(Dimens.spacing16, spacing.overviewTop, Dimens.spacing16, Dimens.spacing4),
+      padding: EdgeInsets.fromLTRB(
+        Dimens.spacing16,
+        spacing.overviewTop,
+        Dimens.spacing16,
+        Dimens.spacing4,
+      ),
       child: Column(
         children: [
           AppCard(
-            padding: EdgeInsets.fromLTRB(Dimens.spacing24, spacing.cardTop, Dimens.spacing24, spacing.cardBottom),
+            padding: EdgeInsets.fromLTRB(
+              Dimens.spacing24,
+              spacing.cardTop,
+              Dimens.spacing24,
+              spacing.cardBottom,
+            ),
             child: Column(
               children: [
                 Row(
@@ -279,7 +289,10 @@ class _MacroTile extends StatelessWidget {
     final pct = (goal <= 0) ? 0.0 : (intake / goal).clamp(0.0, 1.0);
     return AppCard(
       borderRadius: Dimens.radiusM,
-      padding: EdgeInsets.symmetric(horizontal: Dimens.spacing16, vertical: spacing.tilePadding),
+      padding: EdgeInsets.symmetric(
+        horizontal: Dimens.spacing16,
+        vertical: spacing.tilePadding,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

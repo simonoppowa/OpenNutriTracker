@@ -61,10 +61,7 @@ class IntakeCard extends StatelessWidget {
             decimalDigits: 1,
           ).format(macro.$1);
     return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: Dimens.spacing16,
-        vertical: spacing.rowGap,
-      ),
+      padding: spacing.rowMargin,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
