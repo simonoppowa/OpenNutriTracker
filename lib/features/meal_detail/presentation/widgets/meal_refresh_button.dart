@@ -17,7 +17,7 @@ class MealRefreshButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!RefreshMealEvent.appliesTo(meal)) return const SizedBox.shrink();
+    if (!meal.hasOffBarcode) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
     return BlocBuilder<MealDetailBloc, MealDetailState>(

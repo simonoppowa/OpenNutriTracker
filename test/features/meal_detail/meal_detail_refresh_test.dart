@@ -195,7 +195,7 @@ void main() {
     expect(bloc.state.totalKcal, 20);
     expect(cache.byCode[_code]!.nutriments.energyKcal100, 40);
     expect(cache.byCode, hasLength(1));
-    expect(find.text(l10nEn.itemUpdatedSnackbar), findsOneWidget);
+    expect(find.text(l10nEn.mealDetailRefreshedSnackbar), findsOneWidget);
     expect(enabled(tester), isTrue);
   });
 
@@ -307,7 +307,7 @@ void main() {
     products.last.complete(_product(kcal: 40, without: ['fat_100g']));
     await tester.pumpAndSettle();
 
-    expect(find.text(l10nEn.itemUpdatedSnackbar), findsOneWidget);
+    expect(find.text(l10nEn.mealDetailRefreshedSnackbar), findsOneWidget);
     expect(shown(tester).nutriments.energyKcal100, 40);
     expect(cache.byCode[_code]!.nutriments.energyKcal100, 40);
   });
@@ -363,7 +363,7 @@ void main() {
     products.last.complete(_product(kcal: 40));
     await tester.pumpAndSettle();
 
-    expect(find.text(l10nEn.itemUpdatedSnackbar), findsOneWidget);
+    expect(find.text(l10nEn.mealDetailRefreshedSnackbar), findsOneWidget);
     expect(shown(tester).nutriments.energyKcal100, 40);
   });
 
@@ -383,6 +383,58 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  for (final (what, finish, message, kcal) in [
+    (
+      'an update',
+      (Completer<OFFProductDTO> lookup) => lookup.complete(_product(kcal: 40)),
+      l10nEn.mealDetailRefreshedSnackbar,
+      40,
+    ),
+    (
+      'a failure',
+      (Completer<OFFProductDTO> lookup) =>
+          lookup.completeError(const SocketException('offline')),
+      l10nEn.errorFetchingProductData,
+      90,
+    ),
+  ]) {
+    testWidgets('$what is reported on the page, not on one opened over it', (
+      tester,
+    ) async {
+      await open(tester, _meal(_product()));
+      await tapRefresh(tester);
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('page over it')),
+        ),
+      );
+      // Not pumpAndSettle: the button's spinner never settles.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      finish(products.last);
+      await tester.pumpAndSettle();
+      expect(find.text('page over it'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(find.text(message), findsOneWidget);
+      expect(shown(tester).nutriments.energyKcal100, kcal);
+
+      // Said once: a further page over it does not bring it back.
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      navigator.push(MaterialPageRoute<void>(builder: (_) => const Scaffold()));
+      await tester.pumpAndSettle();
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+    });
+  }
 
   testWidgets('leaving the page before it fails is quiet', (tester) async {
     await open(tester, _meal(_product()));
@@ -513,44 +565,24 @@ void main() {
   });
 }
 
-class _FakeGetConfigUsecase implements GetConfigUsecase {
+class _FakeGetConfigUsecase extends Fake implements GetConfigUsecase {
   @override
   Future<ConfigEntity> getConfig() async =>
       const ConfigEntity(true, true, false, AppThemeEntity.system);
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }
 
-class _FakeAddIntakeUsecase implements AddIntakeUsecase {
+class _FakeAddIntakeUsecase extends Fake implements AddIntakeUsecase {
   @override
   Future<void> addIntake(IntakeEntity intakeEntity) async {}
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }
 
-class _FakeAddTrackedDayUsecase implements AddTrackedDayUsecase {
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('Unexpected call: ${invocation.memberName}');
-}
+class _FakeAddTrackedDayUsecase extends Fake implements AddTrackedDayUsecase {}
 
-class _FakeGetKcalGoalUsecase implements GetKcalGoalUsecase {
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('Unexpected call: ${invocation.memberName}');
-}
+class _FakeGetKcalGoalUsecase extends Fake implements GetKcalGoalUsecase {}
 
-class _FakeGetMacroGoalUsecase implements GetMacroGoalUsecase {
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('Unexpected call: ${invocation.memberName}');
-}
+class _FakeGetMacroGoalUsecase extends Fake implements GetMacroGoalUsecase {}
 
-class _FakeGetTrackedDayUsecase implements GetTrackedDayUsecase {
+class _FakeGetTrackedDayUsecase extends Fake implements GetTrackedDayUsecase {
   @override
   Future<TrackedDayEntity?> getTrackedDay(DateTime day) async =>
       TrackedDayEntity(
@@ -564,15 +596,11 @@ class _FakeGetTrackedDayUsecase implements GetTrackedDayUsecase {
         proteinGoal: 120,
         proteinTracked: 50,
       );
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }
 
 /// Each lookup answers with the next future the test queued, parsed the way
 /// the real repository parses it.
-class _FakeProductsRepository implements ProductsRepository {
+class _FakeProductsRepository extends Fake implements ProductsRepository {
   final lookups = <Completer<OFFProductDTO>>[];
   final barcodes = <String>[];
 
@@ -591,13 +619,9 @@ class _FakeProductsRepository implements ProductsRepository {
       knownName: knownName,
     );
   }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }
 
-class _FakeCache implements RemoteSearchCacheDataSource {
+class _FakeCache extends Fake implements RemoteSearchCacheDataSource {
   final byCode = <String, MealDBO>{};
   final touched = <String>[];
   Object? writeError;
@@ -614,49 +638,25 @@ class _FakeCache implements RemoteSearchCacheDataSource {
 
   @override
   Future<void> touch(String code) async => touched.add(code);
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }
 
-class _FailingFavourites implements ToggleFavouriteMealUsecase {
+class _FailingFavourites extends Fake implements ToggleFavouriteMealUsecase {
   @override
   Future<void> refreshDetailedSnapshot(MealEntity meal) async =>
       throw const FileSystemException('disk full');
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }
 
-class _FakeGetIntakeUsecase implements GetIntakeUsecase {
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('Unexpected call: ${invocation.memberName}');
-}
+class _FakeGetIntakeUsecase extends Fake implements GetIntakeUsecase {}
 
-class _FakeHomeBloc implements HomeBloc {
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('Unexpected call: ${invocation.memberName}');
-}
+class _FakeHomeBloc extends Fake implements HomeBloc {}
 
-class _FakeDiaryBloc implements DiaryBloc {
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('Unexpected call: ${invocation.memberName}');
-}
+class _FakeDiaryBloc extends Fake implements DiaryBloc {}
 
-class _FakeCalendarDayBloc implements CalendarDayBloc {
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('Unexpected call: ${invocation.memberName}');
-}
+class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {}
 
 /// The screen renders a [CachedNetworkImage] for the product photo; an
 /// empty stream sends it straight to its placeholder.
-class _FakeCacheManager implements CacheManager {
+class _FakeCacheManager extends Fake implements CacheManager {
   @override
   Stream<FileResponse> getFileStream(
     String url, {
@@ -664,8 +664,4 @@ class _FakeCacheManager implements CacheManager {
     Map<String, String>? headers,
     bool withProgress = false,
   }) => const Stream<FileResponse>.empty();
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }

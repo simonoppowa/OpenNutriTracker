@@ -6,17 +6,21 @@ part of 'meal_detail_bloc.dart';
 /// equality covers only the code and the name, and would call a product
 /// whose figures were corrected the same as before. Not const for the same
 /// reason, as two equal const objects are one object.
-class MealRefreshResult {
-  /// The fresh record, or null when the old one was kept.
-  final MealEntity? meal;
+sealed class MealRefreshResult {}
 
-  /// Open Food Facts answered that it has no such product (any more).
-  final bool notFound;
+class MealRefreshed extends MealRefreshResult {
+  /// The fresh record.
+  final MealEntity meal;
 
-  MealRefreshResult.updated(MealEntity this.meal) : notFound = false;
-
-  MealRefreshResult.failed({this.notFound = false}) : meal = null;
+  MealRefreshed(this.meal);
 }
+
+/// Open Food Facts answered that it has no such product (any more). The old
+/// record was kept.
+class MealRefreshNotFound extends MealRefreshResult {}
+
+/// The old record was kept.
+class MealRefreshFailed extends MealRefreshResult {}
 
 abstract class MealDetailState extends Equatable {
   final String totalQuantityConverted;

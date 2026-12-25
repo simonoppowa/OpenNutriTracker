@@ -164,21 +164,19 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
 
     on<RefreshMealEvent>((event, emit) async {
       final meal = event.meal;
-      if (state.isRefreshing || !RefreshMealEvent.appliesTo(meal)) return;
+      if (state.isRefreshing || !meal.hasOffBarcode) return;
 
       emit(state.copyWith(isRefreshing: true));
       MealRefreshResult result;
       try {
         // Named the way a scan names it, not with the old name standing in:
         // the name may be what was corrected.
-        result = MealRefreshResult.updated(
-          await _fetchAndStoreFreshOffMeal(meal, meal.code!),
-        );
+        result = MealRefreshed(await _fetchAndStoreFreshOffMeal(meal));
       } catch (e, st) {
         log.warning('OFF refresh failed for ${meal.code}', e, st);
-        result = MealRefreshResult.failed(
-          notFound: e is ProductNotFoundException,
-        );
+        result = e is ProductNotFoundException
+            ? MealRefreshNotFound()
+            : MealRefreshFailed();
       }
       // Leaving the page does not stop the fetch: the cache has the fresh
       // record for the next time either way.
@@ -255,7 +253,7 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
     try {
       // The logged name stands in where OFF has none in the app's
       // language, so the cache and a favourite keep it (#1475).
-      await _fetchAndStoreFreshOffMeal(meal, code, knownName: meal.name);
+      await _fetchAndStoreFreshOffMeal(meal, preferOldName: true);
     } catch (e, st) {
       log.warning(
         'Background OFF refresh failed for $code; touching cache instead',
@@ -275,16 +273,16 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
   /// them all: a record emptied there must not cost the user a food they can
   /// log. Throws too when the cache write fails. A favourite that cannot be
   /// updated is only logged.
-  /// [knownName] stands in for a name OFF lacks in the app's language; a
-  /// product without any name keeps [meal]'s.
+  /// With [preferOldName], [meal]'s name stands in for one OFF lacks in the
+  /// app's language; a product without any name always keeps it.
   Future<MealEntity> _fetchAndStoreFreshOffMeal(
-    MealEntity meal,
-    String code, {
-    String? knownName,
+    MealEntity meal, {
+    bool preferOldName = false,
   }) async {
+    final code = meal.code!;
     var fresh = await _productsRepository.getOFFProductByBarcode(
       code,
-      knownName: knownName,
+      knownName: preferOldName ? meal.name : null,
     );
     if (_hasRequiredFigures(meal) && !_hasRequiredFigures(fresh)) {
       throw StateError('The fresh record of $code lacks required figures');

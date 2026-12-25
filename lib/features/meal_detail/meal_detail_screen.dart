@@ -89,6 +89,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   static const double _collapseScrollThreshold = 144.0;
   bool _showAppBarTitle = false;
 
+  /// How a refresh ended, until the user has been told.
+  MealRefreshResult? _unreportedRefresh;
+
   @override
   void initState() {
     _mealDetailBloc = locator<MealDetailBloc>();
@@ -164,6 +167,13 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     _mealDetailBloc.add(LoadDailyTotalsEvent(_day));
 
     _applyInitialSelection();
+
+    if (_unreportedRefresh != null) {
+      // A snackbar cannot be shown while the tree is being built.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _reportRefresh();
+      });
+    }
 
     super.didChangeDependencies();
   }
@@ -286,10 +296,11 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     }
   }
 
-  /// Apply the hydrated full product to the screen. If the user hasn't touched
-  /// the quantity/unit yet, re-pick the defaults (so serving becomes the
-  /// default now that serving data exists); otherwise just recompute totals
-  /// against the fuller nutriments while keeping the user's selection.
+  /// Apply the full product, hydrated or refreshed, to the screen. If the
+  /// user hasn't touched the quantity/unit yet, re-pick the defaults (so
+  /// serving becomes the default now that serving data exists); otherwise
+  /// just recompute totals against the fuller nutriments while keeping the
+  /// user's selection.
   void _onMealHydrated(MealEntity full) {
     final previous = _mealDetailBloc.state;
     setState(() => meal = full);
@@ -333,24 +344,31 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   /// Shows the record a refresh fetched (#677), keeping an amount the user
   /// picked, and says how the refresh ended. A failed one changes nothing.
   void _onRefreshEnded(MealRefreshResult result) {
-    final fresh = result.meal;
-    if (fresh != null) _onMealHydrated(fresh);
+    if (result is MealRefreshed) _onMealHydrated(result.meal);
+    _unreportedRefresh = result;
+    _reportRefresh();
+  }
+
+  /// Waits while something is open over the page: over the edit form, which
+  /// still holds the old figures, "updated" would be about the wrong page.
+  /// [didChangeDependencies] runs again when the page is back on top.
+  void _reportRefresh() {
+    final result = _unreportedRefresh;
+    if (result == null || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    _unreportedRefresh = null;
+
     final s = S.of(context);
+    // It covers Add, which is what comes next after a correction, so success
+    // is said for a shorter time than usual.
+    final (message, seconds) = switch (result) {
+      MealRefreshed() => (s.mealDetailRefreshedSnackbar, 2),
+      MealRefreshNotFound() => (s.errorProductNotFound, 4),
+      MealRefreshFailed() => (s.errorFetchingProductData, 4),
+    };
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
-          // It covers Add, which is what comes next after a correction. A
-          // failure stays for the usual time.
-          duration: Duration(seconds: fresh != null ? 2 : 4),
-          content: Text(
-            fresh != null
-                ? s.itemUpdatedSnackbar
-                : result.notFound
-                ? s.errorProductNotFound
-                : s.errorFetchingProductData,
-          ),
-        ),
+        SnackBar(duration: Duration(seconds: seconds), content: Text(message)),
       );
   }
 
