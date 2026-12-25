@@ -113,6 +113,7 @@ class SPConst {
     'frida': 'Danish Food Composition Database (DTU)',
     'mvt': 'Matvaretabellen (Mattilsynet)',
     'slv': 'Livsmedelsdatabasen (Livsmedelsverket)',
+    'tfda': 'Taiwan Food Nutrient Composition Dataset (TFDA)',
   };
 
   /// Compact source labels for chips on list items, where the full
@@ -130,6 +131,7 @@ class SPConst {
     'frida': 'DTU FCDB',
     'mvt': 'Matvaretabellen',
     'slv': 'Livsmedelsverket',
+    'tfda': 'TFDA',
   };
 
   /// Sources offered in Settings → Food databases. INDB and TBCA exist in
@@ -163,6 +165,32 @@ class SPConst {
     'frida': 'https://fcdb.fooddata.dk',
     'mvt': 'https://www.matvaretabellen.no',
     'slv': 'https://soknaringsinnehall.livsmedelsverket.se',
+    'tfda': 'https://data.gov.tw/dataset/8543',
+  };
+
+  /// Sources the app can name but leaves out of the list a search sends once
+  /// the user has switched a database off. Without this, naming a source
+  /// here would add it to those searches. A search without a list still gets
+  /// every source the backend holds. Remove a code when it joins
+  /// [settingsSelectableFoodSources].
+  static const foodSourcesNotRequested = {'tfda'};
+
+  /// Statements a source's licence asks to be shown with its foods, keyed by
+  /// food_source.code. Legal text: shown as-is in every app language.
+  ///
+  /// TFDA: "Exhibit - Attribution" of the Open Government Data License 1.0
+  /// (https://data.gov.tw/license, section 3.2). The year and the version
+  /// date are those of the imported release, so keep them equal to
+  /// food_source.license_note in the backend.
+  static const foodSourceAttributions = <String, String>{
+    'tfda':
+        'Taiwan Food and Drug Administration, Ministry of Health and Welfare '
+        '(衛生福利部食品藥物管理署) 2026 食品營養成分資料集 '
+        '(food nutrient composition dataset), data.gov.tw no. 8543, '
+        'version of 2026-10-05. The Open Data is made available to the '
+        'public under the Open Government Data License, User can make use of '
+        'it when complying to the condition and obligation of its terms. '
+        'Open Government Data License: https://data.gov.tw/license',
   };
 
   /// BCP 47 locale used in food_translation for [language], or null when

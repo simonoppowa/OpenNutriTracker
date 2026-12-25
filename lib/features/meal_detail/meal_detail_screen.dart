@@ -23,6 +23,7 @@ import 'package:opennutritracker/features/meal_detail/presentation/widgets/daily
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_bottom_sheet.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_macro_nutrients.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_nutriments_table.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/widgets/food_source_attribution.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_info_button.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_placeholder.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_title_expanded.dart';
@@ -577,6 +578,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                     source: meal.source,
                     backendSource: meal.backendSource,
                   ),
+                  FoodSourceAttribution(backendSource: meal.backendSource),
                   meal.source == MealSourceEntity.off
                       ? const Column(
                           children: [SizedBox(height: 32), OffDisclaimer()],
