@@ -1607,6 +1607,6 @@
   "dailyTotalsErrorServer": "The server reported an internal error or is overloaded.",
   "dailyTotalsErrorTargetMissing": "The saved address is no longer on this device. Enter it again.",
   "dailyTotalsErrorFailed": "The totals could not be read or sent.",
-  "dailyTotalsTimingNote": "The app sends about 10 seconds after a change, or when you leave the app. If the server cannot be reached, it tries again a few times, and then after the next change or when you open the app again. With the app closed, nothing is sent.",
+  "dailyTotalsTimingNote": "The app sends about 10 seconds after a change, or when you leave the app. If the server cannot be reached, it tries again a few times, and then after the next change or when you leave the app or open it again. With several profiles, it also sends today's totals when the app starts and when you switch profiles. With the app closed, nothing is sent.",
   "dailyTotalsProfileNote": "This applies to the current profile only. Turning it off, resetting the profile or deleting it removes the address and the secret from this device."
 }

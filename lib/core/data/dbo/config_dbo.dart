@@ -230,7 +230,7 @@ class ConfigDBO extends HiveObject {
   @HiveField(74)
   bool? dailyTotalsEnabled;
   // How that is going (last success, last error, days still to send), as
-  // `DailyTotalsState` reads and writes it. Per-profile like the switch.
+  // `DailyTotalsStatusEntity` reads and writes it. Per-profile like the switch.
   @HiveField(75)
   Map<String, String>? dailyTotalsState;
 

@@ -10,6 +10,10 @@ import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/profile_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/physical_activity_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_gender_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_pal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/data/repository/profile_repository.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart';
@@ -17,7 +21,7 @@ import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/secure_app_storage_provider.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/settings/data/daily_totals_target_storage.dart';
-import 'package:opennutritracker/features/settings/domain/entity/daily_totals_state.dart';
+import 'package:opennutritracker/features/settings/domain/entity/daily_totals_status_entity.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
 
 import '../../../fixture/physical_activity_entity_fixtures.dart';
@@ -81,7 +85,7 @@ void main() {
     await h.service.sendNow();
     await settle();
 
-    expect(h.service.state, const DailyTotalsState());
+    expect(h.service.state, const DailyTotalsStatusEntity());
     expect(receiver.requests, isEmpty);
     expect(h.keystore.store, isEmpty);
   });
@@ -133,6 +137,66 @@ void main() {
     expect(receiver.dates.last, yesterday);
     expect(receiver.bodies.last['water_ml'], 0);
   });
+
+  test('goals and the start of the day are sent on a day without a '
+      'row, other settings not', () async {
+    h.service = h.newService(delay: const Duration(milliseconds: 20))..start();
+    await h.turnOn(receiver.url);
+    final config = ConfigDataSource(h.db);
+
+    await config.setConfigDayStartOffset(4, 0);
+    await h.until(() => receiver.bodies.length == 2);
+    expect(receiver.bodies.last['day_starts_at'], '04:00');
+
+    await config.setConfigKcalAdjustment(-200);
+    await h.until(() => receiver.bodies.length == 3);
+
+    await h.db.userBox.put(
+      'user',
+      UserDBO(
+        birthday: DateTime(1990, 6, 15),
+        heightCM: 175,
+        weightKG: 62,
+        gender: UserGenderDBO.male,
+        goal: UserWeightGoalDBO.maintainWeight,
+        pal: UserPALDBO.active,
+      ),
+    );
+    await h.until(() => receiver.bodies.length == 4);
+    expect(receiver.dates.toSet(), {today});
+
+    // Neither another setting nor the service's own state starts a delivery.
+    await config.setConfigDisclaimer(true);
+    await settle();
+    await settle();
+    expect(receiver.bodies, hasLength(4));
+  });
+
+  test(
+    'a change marked only after a delivery looked keeps its timer',
+    () async {
+      h.service = h.newService(delay: const Duration(milliseconds: 100))
+        ..start();
+      addTearDown(returnToApp);
+      lifecycle([AppLifecycleState.resumed]);
+      await h.turnOn(receiver.url);
+
+      final writing = Completer<void>();
+      final written = withTrackedDayLock(() async {
+        await writing.future;
+        await h.db.logDay(yesterday, 42);
+        await settle();
+      });
+      // Finds nothing pending yet, and waits for the write.
+      leaveApp();
+      await settle();
+      writing.complete();
+      await written;
+
+      await h.until(() => receiver.bodies.length == 2);
+      expect(receiver.dates.last, yesterday);
+    },
+  );
 
   test('sends no history: only today and the six days before', () async {
     h.service.start();
@@ -311,6 +375,19 @@ void main() {
     expect(h.service.state.pending, isEmpty);
   });
 
+  test('disposed during a delivery, it ends without an error', () async {
+    h.service.start();
+    receiver.gate = Completer();
+    await h.service.turnOn(DailyTotalsTarget(url: receiver.url));
+    await h.until(() => receiver.requests.isNotEmpty);
+    h.service.dispose();
+    receiver.gate!.complete();
+    await settle();
+
+    // For the tear-down, which disposes the last one.
+    h.service = h.newService();
+  });
+
   test('a restart sends what the last run did not', () async {
     h.service.start();
     await h.turnOn(receiver.url);
@@ -321,6 +398,23 @@ void main() {
     h.service = h.newService(delay: Duration.zero)..start();
     await h.until(() => receiver.bodies.length == 2);
     expect(receiver.dates.last, yesterday);
+  });
+
+  test('a corrected secret also gets the days the old one did not', () async {
+    h.service.start();
+    await h.turnOn(receiver.url, secret: 'old');
+    receiver.status = 401;
+    await h.db.logDay(yesterday, 77);
+    await settle();
+    await h.service.sendNow();
+    expect(h.service.state.pending, {yesterday, today});
+
+    receiver
+      ..status = 204
+      ..bodies.clear();
+    await h.turnOn(receiver.url, secret: 'new');
+    await h.until(() => h.service.state.pending.isEmpty);
+    expect(receiver.dates, [today, yesterday]);
   });
 
   test('a new address gets no secret or status of the old one', () async {
@@ -351,7 +445,7 @@ void main() {
         receiver.gate!.complete();
 
         expect(h.keystore.store, isEmpty);
-        expect(h.service.state, const DailyTotalsState());
+        expect(h.service.state, const DailyTotalsStatusEntity());
         expect(storedConfig(h.db, 'a')!.dailyTotalsState, isNull);
         await h.db.logDay(today, 5);
         await h.service.sendNow();

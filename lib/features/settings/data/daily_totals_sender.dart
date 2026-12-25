@@ -5,7 +5,7 @@ import 'dart:io' show TlsException;
 import 'package:http/http.dart' as http;
 import 'package:opennutritracker/core/utils/plaintext_destination_guard.dart';
 import 'package:opennutritracker/features/settings/data/daily_totals_target_storage.dart';
-import 'package:opennutritracker/features/settings/domain/entity/daily_totals_state.dart';
+import 'package:opennutritracker/features/settings/domain/entity/daily_totals_status_entity.dart';
 
 /// Carries only the reason. The error behind it can name the address, so it
 /// is never kept.

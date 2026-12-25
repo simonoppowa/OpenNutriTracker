@@ -8,7 +8,7 @@ import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/features/settings/data/daily_totals_sender.dart';
 import 'package:opennutritracker/features/settings/data/daily_totals_target_storage.dart';
 import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
-import 'package:opennutritracker/features/settings/domain/entity/daily_totals_state.dart';
+import 'package:opennutritracker/features/settings/domain/entity/daily_totals_status_entity.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/daily_totals_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -28,16 +28,16 @@ class _FakeService extends DailyTotalsService {
         () => throw UnimplementedError(),
       );
 
-  DailyTotalsState current = const DailyTotalsState();
+  DailyTotalsStatusEntity current = const DailyTotalsStatusEntity();
   DailyTotalsTarget? saved;
   bool allowed = true;
   bool broken = false;
   int sends = 0;
 
   @override
-  DailyTotalsState get state => current;
+  DailyTotalsStatusEntity get state => current;
 
-  void show(DailyTotalsState state) {
+  void show(DailyTotalsStatusEntity state) {
     current = state;
     notifyListeners();
   }
@@ -55,14 +55,14 @@ class _FakeService extends DailyTotalsService {
   Future<void> turnOn(DailyTotalsTarget target) async {
     if (broken) throw Exception('keystore');
     saved = target;
-    show(const DailyTotalsState(enabled: true));
+    show(const DailyTotalsStatusEntity(enabled: true));
   }
 
   @override
   Future<void> turnOff() async {
     if (broken) throw Exception('keystore');
     saved = null;
-    show(const DailyTotalsState());
+    show(const DailyTotalsStatusEntity());
   }
 
   @override
@@ -165,7 +165,7 @@ void main() {
           url: Uri.parse('https://dash.example:8443/a'),
           secret: 's3cret',
         )
-        ..current = const DailyTotalsState(enabled: true);
+        ..current = const DailyTotalsStatusEntity(enabled: true);
       await tester.pumpWidget(const SizedBox());
       final s = await pump(tester);
       expect(find.text(s.dailyTotalsSecretKeepHelper), findsOneWidget);
@@ -192,7 +192,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(s.dailyTotalsSaveFailed), findsOneWidget);
 
-    service.show(const DailyTotalsState(enabled: true));
+    service.show(const DailyTotalsStatusEntity(enabled: true));
     await tester.pumpAndSettle(const Duration(seconds: 5));
     await tester.tap(find.text(s.dailyTotalsTurnOffLabel));
     await tester.pumpAndSettle();
@@ -200,7 +200,7 @@ void main() {
   });
 
   testWidgets('shows the last success next to the last error', (tester) async {
-    service.current = DailyTotalsState(
+    service.current = DailyTotalsStatusEntity(
       enabled: true,
       lastSuccess: DateTime(2026, 12, 24, 18, 30),
       lastError: DailyTotalsError.redirected,
@@ -225,7 +225,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     for (final error in DailyTotalsError.values) {
-      service.show(DailyTotalsState(enabled: true, lastError: error));
+      service.show(DailyTotalsStatusEntity(enabled: true, lastError: error));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
@@ -244,7 +244,10 @@ void main() {
     );
     expect(find.text(s.dailyTotalsOffLabel), findsOneWidget);
     service.show(
-      DailyTotalsState(enabled: true, lastSuccess: DateTime(2026, 12, 24)),
+      DailyTotalsStatusEntity(
+        enabled: true,
+        lastSuccess: DateTime(2026, 12, 24),
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('Dec 24, 2026'), findsOneWidget);

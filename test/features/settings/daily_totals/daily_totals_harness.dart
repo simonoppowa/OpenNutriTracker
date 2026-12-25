@@ -11,6 +11,7 @@ import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/profile_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
 import 'package:opennutritracker/core/data/repository/profile_repository.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
@@ -142,6 +143,7 @@ class TotalsTestDb extends FakeHiveDBProvider {
   final days = <String, Box<TrackedDayDBO>>{};
   final water = <String, Box<WaterIntakeDBO>>{};
   final activities = <String, Box<UserActivityDBO>>{};
+  final users = <String, Box<UserDBO>>{};
 
   TotalsTestDb._({required super.appConfigBox, required super.profileBox})
     : super(activeProfileId: 'a');
@@ -158,6 +160,7 @@ class TotalsTestDb extends FakeHiveDBProvider {
       db.days[id] = await box<TrackedDayDBO>('days_$id');
       db.water[id] = await box<WaterIntakeDBO>('water_$id');
       db.activities[id] = await box<UserActivityDBO>('activities_$id');
+      db.users[id] = await box<UserDBO>('users_$id');
       await db.profileBox.put(
         id,
         ProfileDBO.fromProfileEntity(testProfile(id)),
@@ -177,6 +180,8 @@ class TotalsTestDb extends FakeHiveDBProvider {
   Box<WaterIntakeDBO> get waterIntakeBox => water[activeProfileId]!;
   @override
   Box<UserActivityDBO> get userActivityBox => activities[activeProfileId]!;
+  @override
+  Box<UserDBO> get userBox => users[activeProfileId]!;
 
   @override
   Future<void> switchProfile(String profileId, String boxSuffix) async {

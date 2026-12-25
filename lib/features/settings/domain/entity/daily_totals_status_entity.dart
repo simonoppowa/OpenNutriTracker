@@ -49,7 +49,7 @@ enum DailyTotalsError {
 }
 
 /// Whether one profile sends its daily totals, and how that is going (#1674).
-class DailyTotalsState extends Equatable {
+class DailyTotalsStatusEntity extends Equatable {
   final bool enabled;
   final DateTime? lastSuccess;
   final DailyTotalsError? lastError;
@@ -58,7 +58,7 @@ class DailyTotalsState extends Equatable {
   /// Stored, so a change survives the app being closed before it was sent.
   final Set<String> pending;
 
-  const DailyTotalsState({
+  const DailyTotalsStatusEntity({
     this.enabled = false,
     this.lastSuccess,
     this.lastError,
@@ -69,13 +69,13 @@ class DailyTotalsState extends Equatable {
 
   /// Tolerates anything a stored map may hold: a value that does not parse
   /// reads as absent.
-  factory DailyTotalsState.fromStored(
+  factory DailyTotalsStatusEntity.fromStored(
     bool? enabled,
     Map<String, String>? state,
   ) {
-    if (enabled != true) return const DailyTotalsState();
+    if (enabled != true) return const DailyTotalsStatusEntity();
     final error = state?['error'];
-    return DailyTotalsState(
+    return DailyTotalsStatusEntity(
       enabled: true,
       lastSuccess: DateTime.tryParse(state?['lastSuccess'] ?? ''),
       lastError: error == null ? null : DailyTotalsError.fromCode(error),
@@ -96,22 +96,30 @@ class DailyTotalsState extends Equatable {
     return state.isEmpty ? null : state;
   }
 
-  DailyTotalsState withPending(Set<String> pending) => DailyTotalsState(
+  DailyTotalsStatusEntity withPending(Set<String> pending) =>
+      DailyTotalsStatusEntity(
+        enabled: enabled,
+        lastSuccess: lastSuccess,
+        lastError: lastError,
+        pending: pending,
+      );
+
+  DailyTotalsStatusEntity failed(DailyTotalsError error) =>
+      DailyTotalsStatusEntity(
+        enabled: enabled,
+        lastSuccess: lastSuccess,
+        lastError: error,
+        pending: pending,
+      );
+
+  DailyTotalsStatusEntity sent({
+    required DateTime at,
+    required Set<String> pending,
+  }) => DailyTotalsStatusEntity(
     enabled: enabled,
-    lastSuccess: lastSuccess,
-    lastError: lastError,
+    lastSuccess: at,
     pending: pending,
   );
-
-  DailyTotalsState failed(DailyTotalsError error) => DailyTotalsState(
-    enabled: enabled,
-    lastSuccess: lastSuccess,
-    lastError: error,
-    pending: pending,
-  );
-
-  DailyTotalsState sent({required DateTime at, required Set<String> pending}) =>
-      DailyTotalsState(enabled: enabled, lastSuccess: at, pending: pending);
 
   @override
   List<Object?> get props => [enabled, lastSuccess, lastError, pending];

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/features/settings/data/daily_totals_target_storage.dart';
-import 'package:opennutritracker/features/settings/domain/entity/daily_totals_state.dart';
+import 'package:opennutritracker/features/settings/domain/entity/daily_totals_status_entity.dart';
 
 import 'daily_totals_harness.dart';
 
@@ -83,26 +83,31 @@ void main() {
 
   group('the stored state', () {
     test('survives a round trip', () {
-      final state = DailyTotalsState(
+      final state = DailyTotalsStatusEntity(
         enabled: true,
         lastSuccess: DateTime(2026, 12, 24, 18),
         lastError: DailyTotalsError.timeout,
         pending: const {'2026-12-24', '2026-12-23'},
       );
-      expect(DailyTotalsState.fromStored(true, state.toStored()), state);
+      expect(DailyTotalsStatusEntity.fromStored(true, state.toStored()), state);
     });
 
     test('is off and empty for a profile that predates it', () {
-      expect(DailyTotalsState.fromStored(null, null), const DailyTotalsState());
       expect(
-        DailyTotalsState.fromStored(null, const {'pending': '2026-12-24'}),
-        const DailyTotalsState(),
+        DailyTotalsStatusEntity.fromStored(null, null),
+        const DailyTotalsStatusEntity(),
       );
-      expect(const DailyTotalsState(enabled: true).toStored(), isNull);
+      expect(
+        DailyTotalsStatusEntity.fromStored(null, const {
+          'pending': '2026-12-24',
+        }),
+        const DailyTotalsStatusEntity(),
+      );
+      expect(const DailyTotalsStatusEntity(enabled: true).toStored(), isNull);
     });
 
     test('ignores what it cannot read', () {
-      final state = DailyTotalsState.fromStored(true, const {
+      final state = DailyTotalsStatusEntity.fromStored(true, const {
         'lastSuccess': 'yesterday',
         'error': 'from_a_newer_build',
         'pending': ',2026-12-24,x,2026-1-1',

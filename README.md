@@ -152,7 +152,7 @@ This is the one row you can falsify yourself: your own server's access log settl
 
 | Destination | When | What is sent |
 | :-- | :-- | :-- |
-| **The address you entered, and nothing else** | When you turn it on, when you press *Send now*, and after a change to today or one of the 6 days before | The totals of that day: date, when your day starts, energy, macros, their goals, and water. No food names, profile name, body data or ID. [The full format](docs/daily-totals-format.md) |
+| **The address you entered, and nothing else** | When you turn it on, when you press *Send now*, and after a change to today or one of the 6 days before. With several profiles, also when the app starts and when you switch profiles | The totals of that day: date, when your day starts, energy, macros, their goals, and water. No food names, profile name, body data or ID. [The full format](docs/daily-totals-format.md) |
 
 **AI meal assistance is marked Experimental**, and that is a claim about stability rather than accuracy: the feature may change or be removed, and the providers and models offered may change with it. It stops being experimental when two things hold — a model has been screened against a real corpus of photographs containing no food ([#719](https://github.com/simonoppowa/OpenNutriTracker/issues/719) ran on five images, only one of them a photograph), and one release cycle passes with no provider or model dropped from the curated list. Until both are true the label stays, so that removing it is something you can check rather than something that felt right.
 

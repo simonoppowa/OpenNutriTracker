@@ -10,12 +10,18 @@ void main() {
     TrackedDayDBO? row,
     TrackedDayGoals? emptyDayGoals,
     double importedWorkoutKcal = 0,
+    ({double? carbs, double? fat, double? protein}) macroSplit = (
+      carbs: null,
+      fat: null,
+      protein: null,
+    ),
   }) => dailyTotalsPayload(
     day: '2026-12-24',
     dayStartMinutes: 4 * 60 + 5,
     row: row,
     emptyDayGoals: emptyDayGoals,
     importedWorkoutKcal: importedWorkoutKcal,
+    macroSplit: macroSplit,
     waterMl: 750,
   );
 
@@ -44,8 +50,42 @@ void main() {
       importedWorkoutKcal: 500,
     );
     expect(sent['energy_goal_kcal'], 2000);
-    expect(sent['carbs_goal_g'], 240.0);
-    expect(sent['protein_goal_g'], 60.0);
+    expect(sent['carbs_goal_g'], 300.0);
+    expect(sent['fat_goal_g'], 55.6);
+    expect(sent['protein_goal_g'], 75.0);
+  });
+
+  test('with an own macro split, too, no imported energy is left', () {
+    // 2000 kcal at 10/60/30 percent, and 500 kcal from Health Connect added
+    // the way the import adds them: at the default split.
+    final added = TrackedDayDBO(
+      day: DateTime(2026, 12, 24),
+      calorieGoal: 2500,
+      caloriesTracked: 0,
+      carbsGoal: 50.0 + 75,
+      fatGoal: 2000 * 0.6 / 9 + 500 * 0.25 / 9,
+      proteinGoal: 150.0 + 18.75,
+    );
+    // The same day after the user saved their goals again.
+    final recalculated = TrackedDayDBO(
+      day: DateTime(2026, 12, 24),
+      calorieGoal: 2500,
+      caloriesTracked: 0,
+      carbsGoal: 62.5,
+      fatGoal: 2500 * 0.6 / 9,
+      proteinGoal: 187.5,
+    );
+    for (final row in [added, recalculated]) {
+      final sent = payload(
+        row: row,
+        importedWorkoutKcal: 500,
+        macroSplit: (carbs: 0.1, fat: 0.6, protein: 0.3),
+      );
+      expect(sent['energy_goal_kcal'], 2000);
+      expect(sent['carbs_goal_g'], 50.0);
+      expect(sent['fat_goal_g'], 133.3);
+      expect(sent['protein_goal_g'], 150.0);
+    }
   });
 
   test('never sends a negative goal', () {

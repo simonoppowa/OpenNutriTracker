@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/repository/profile_repository.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
@@ -15,7 +16,7 @@ import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
 import 'package:opennutritracker/features/settings/data/daily_totals_sender.dart';
 import 'package:opennutritracker/features/settings/data/daily_totals_target_storage.dart';
 import 'package:opennutritracker/features/settings/domain/daily_totals_payload.dart';
-import 'package:opennutritracker/features/settings/domain/entity/daily_totals_state.dart';
+import 'package:opennutritracker/features/settings/domain/entity/daily_totals_status_entity.dart';
 import 'package:synchronized/synchronized.dart';
 
 /// Sends the totals of a day to an address the user entered, off by default
@@ -69,6 +70,7 @@ class DailyTotalsService extends ChangeNotifier {
   AppLifecycleListener? _lifecycle;
   Timer? _timer;
   bool _started = false;
+  bool _disposed = false;
   bool _isSending = false;
   int _retries = 0;
 
@@ -79,7 +81,7 @@ class DailyTotalsService extends ChangeNotifier {
   /// Days that changed since their totals were last read for sending.
   final _changed = <String>{};
 
-  DailyTotalsState _state = const DailyTotalsState();
+  DailyTotalsStatusEntity _state = const DailyTotalsStatusEntity();
 
   DailyTotalsService(
     this._hive,
@@ -97,7 +99,7 @@ class DailyTotalsService extends ChangeNotifier {
   });
 
   /// The active profile's setting.
-  DailyTotalsState get state => _state;
+  DailyTotalsStatusEntity get state => _state;
 
   bool get isSending => _isSending;
 
@@ -119,11 +121,18 @@ class DailyTotalsService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _hive.removeListener(_followActiveProfile);
     _lifecycle?.dispose();
-    _timer?.cancel();
+    _stopRun();
     _stopWatching();
     super.dispose();
+  }
+
+  /// A delivery can still be ending when the service is disposed.
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
   }
 
   void _followActiveProfile() => _zone.run(() {
@@ -163,7 +172,11 @@ class DailyTotalsService extends ChangeNotifier {
     try {
       stored = await _save(
         profileId,
-        (_) => DailyTotalsState(enabled: true, pending: {_today()}),
+        // Days the old address or secret did not get through with stay.
+        (current) => DailyTotalsStatusEntity(
+          enabled: true,
+          pending: {...current.pending, _today()},
+        ),
       );
     } finally {
       // Without the switch nothing would ever remove the address again.
@@ -184,7 +197,7 @@ class DailyTotalsService extends ChangeNotifier {
     _stopRun();
     _stopWatching();
     try {
-      await _save(profileId, (_) => const DailyTotalsState());
+      await _save(profileId, (_) => const DailyTotalsStatusEntity());
     } finally {
       await _targets.delete(profileId);
     }
@@ -227,6 +240,7 @@ class DailyTotalsService extends ChangeNotifier {
     _stopWatching();
     if (!_state.enabled) return;
     final profileId = _hive.activeProfileId;
+    var settings = _settingsOf(_config.getConfigNow());
     _boxes
       ..add(
         _hive.trackedDayBox.watch().listen(
@@ -239,8 +253,31 @@ class DailyTotalsService extends ChangeNotifier {
           final at = event.value?.dateTime;
           if (at is DateTime) _onChange(profileId, () => _waterDay(at));
         }),
+      )
+      // A day without a row takes its goals from the profile, and no row
+      // changes when only the start of the day does.
+      ..add(_hive.userBox.watch().listen((_) => _onChange(profileId, _today)))
+      ..add(
+        _hive.configBox.watch().listen((event) {
+          final config = event.value;
+          if (config is! ConfigDBO) return;
+          final now = _settingsOf(config);
+          // This service stores its state in the same box.
+          if (now == settings) return;
+          settings = now;
+          _onChange(profileId, _today);
+        }),
       );
   }
+
+  /// The settings that change what is sent for today.
+  static Object _settingsOf(ConfigDBO config) => (
+    ConfigEntity.fromConfigDBO(config).dayStartOffsetTotalMinutes,
+    config.userKcalAdjustment,
+    config.userCarbGoalPct,
+    config.userFatGoalPct,
+    config.userProteinGoalPct,
+  );
 
   void _stopWatching() {
     for (final box in _boxes) {
@@ -281,9 +318,9 @@ class DailyTotalsService extends ChangeNotifier {
 
   // --- State --------------------------------------------------------------
 
-  DailyTotalsState _read() {
+  DailyTotalsStatusEntity _read() {
     final config = _config.getConfigNow();
-    return DailyTotalsState.fromStored(
+    return DailyTotalsStatusEntity.fromStored(
       config.dailyTotalsEnabled,
       config.dailyTotalsState,
     );
@@ -293,7 +330,7 @@ class DailyTotalsService extends ChangeNotifier {
   /// become the active one.
   Future<bool> _save(
     String profileId,
-    DailyTotalsState Function(DailyTotalsState current) change,
+    DailyTotalsStatusEntity Function(DailyTotalsStatusEntity current) change,
   ) => withTrackedDayLock(() async {
     if (_hive.activeProfileId != profileId) return false;
     final current = _read();
@@ -340,12 +377,14 @@ class DailyTotalsService extends ChangeNotifier {
   /// Sends every pending day that has come. Never throws.
   Future<void> _send() => _running.synchronized(() async {
     if (!_state.enabled) return;
+    // Before the wait below: a change noticed during it is marked only after
+    // it, and needs its own timer.
+    _timer?.cancel();
     // Behind a change that is still being marked, and behind a profile switch
     // that is under way.
     await withTrackedDayLock(() async {});
     final generation = _generation;
     final profileId = _hive.activeProfileId;
-    _timer?.cancel();
     if (!_state.enabled || _state.pending.isEmpty) return;
     bool isCurrent() =>
         generation == _generation && profileId == _hive.activeProfileId;
@@ -447,6 +486,7 @@ class DailyTotalsService extends ChangeNotifier {
 
   Future<Map<String, Object?>> _payload(String day) async {
     final offset = _offset;
+    final config = _config.getConfigNow();
     final row = _hive.trackedDayBox.get(day);
     var importedKcal = 0.0;
     for (final activity in _hive.userActivityBox.values) {
@@ -467,6 +507,11 @@ class DailyTotalsService extends ChangeNotifier {
           ? await _currentGoals()
           : null,
       importedWorkoutKcal: importedKcal,
+      macroSplit: (
+        carbs: config.userCarbGoalPct,
+        fat: config.userFatGoalPct,
+        protein: config.userProteinGoalPct,
+      ),
       waterMl: _hive.waterIntakeBox.values
           .where((entry) => _waterDay(entry.dateTime) == day)
           .fold(0, (sum, entry) => sum + entry.amountMl),

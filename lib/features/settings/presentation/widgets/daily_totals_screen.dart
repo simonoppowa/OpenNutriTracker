@@ -4,10 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/settings/data/daily_totals_target_storage.dart';
 import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
-import 'package:opennutritracker/features/settings/domain/entity/daily_totals_state.dart';
+import 'package:opennutritracker/features/settings/domain/entity/daily_totals_status_entity.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/settings_rows.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -106,8 +107,7 @@ class _DailyTotalsScreenState extends State<DailyTotalsScreen> {
     final saved = _saved?.url;
     return saved != null &&
             saved.scheme == url.scheme &&
-            saved.host == url.host &&
-            saved.port == url.port
+            AiCredentialStorage.sameServer('$saved', '$url')
         ? _saved!.secret
         : null;
   }
@@ -375,7 +375,7 @@ class _Payload extends StatelessWidget {
   );
 }
 
-String _lastSent(BuildContext context, DailyTotalsState state) {
+String _lastSent(BuildContext context, DailyTotalsStatusEntity state) {
   final at = state.lastSuccess;
   if (at == null) return S.of(context).dailyTotalsNeverSentLabel;
   final locale = Localizations.localeOf(context).toLanguageTag();

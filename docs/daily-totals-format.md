@@ -49,8 +49,9 @@ which only water was logged.
 **Workouts from Apple Health and Health Connect are not in the goals.** The app
 raises a day's goals by the energy of a workout. For imported workouts this
 page's goals leave that out, because nothing read from those two leaves the
-phone. They are then lower than the ones the app shows. If you use your own
-macro split, the macro goals can be off by a few grams on such a day.
+phone. They are then lower than the ones the app shows. On such a day the macro
+goals are worked out from the remaining energy goal and your current macro
+split.
 
 ## Store it by date: the last one replaces
 
@@ -72,8 +73,9 @@ Nothing in the JSON tells them apart.
   history. A meal planned for a later day is sent once that day has come and you
   open the app.
 - When you turn it on, and when you press **Send now**: today.
-- With several profiles, today is sent whenever a profile becomes the active
-  one. Changes to a profile that is not active are not sent until then.
+- With several profiles, today is sent whenever the app starts or a profile
+  becomes the active one, even without a change. Changes to a profile that is
+  not active are not sent until then.
 - Never while the app is closed. There is no background service.
 
 ## What to answer
@@ -89,9 +91,9 @@ seconds.
 | Any other `4xx` | Nothing more |
 
 In every case but the first the day stays marked as unsent and is tried again
-after the next change, when the app is opened again, or with **Send now**. After
-6 days it is dropped. The settings page shows the last success and the last
-error.
+after the next change, when you leave the app or open it again, or with **Send
+now**. After 6 days it is dropped. The settings page shows the last success and
+the last error.
 
 ## Which addresses work
 
@@ -113,9 +115,9 @@ have the same one and would receive both. `https` avoids both problems.
 ## What is stored, and where
 
 The address and the secret are in the Android Keystore / iOS Keychain. They are
-not in any export or backup. Turning the setting off, resetting the profile or
-deleting it removes them from the phone. What your server has already received
-stays there.
+not in any export the app makes. Turning the setting off, resetting the profile
+or deleting it removes them from the phone. What your server has already
+received stays there.
 
 ## Try it
 
