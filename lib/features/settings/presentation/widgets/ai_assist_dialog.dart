@@ -1396,6 +1396,7 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
         switch (_rowStateFor(_probe.text)) {
           _ProbeRowState.passed => s.aiAssistProbePassedLabel,
           _ProbeRowState.failed => s.aiAssistProbeTextFailedLabel,
+          _ProbeRowState.cutOff => s.aiAssistProbeCutOffLabel,
           _ProbeRowState.noAnswer => s.aiAssistProbeNoAnswerLabel,
           _ProbeRowState.neverChecked => s.aiAssistProbeUnknownLabel,
         },
@@ -1410,6 +1411,7 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
         switch (_rowStateFor(_probe.photo)) {
           _ProbeRowState.passed => s.aiAssistProbePassedLabel,
           _ProbeRowState.failed => s.aiAssistProbePhotoFailedLabel,
+          _ProbeRowState.cutOff => s.aiAssistProbeCutOffLabel,
           _ProbeRowState.noAnswer => s.aiAssistProbeNoAnswerLabel,
           _ProbeRowState.neverChecked => s.aiAssistProbeUnknownLabel,
         },
@@ -1451,6 +1453,7 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
   _ProbeRowState _rowStateFor(AiCapability capability) => switch (capability) {
     AiCapability.passed => _ProbeRowState.passed,
     AiCapability.failed => _ProbeRowState.failed,
+    AiCapability.cutOff => _ProbeRowState.cutOff,
     AiCapability.unknown => _probe.checked
         ? _ProbeRowState.noAnswer
         : _ProbeRowState.neverChecked,
@@ -1473,7 +1476,7 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(
-          // **Never `failed`'s icon for the two inconclusive states.** "We
+          // **Never `failed`'s icon for the inconclusive states.** "We
           // have not asked" and "we asked and it cannot" are different
           // states, and the first is not an error: nothing went wrong, there
           // is nothing to dismiss, and the answer is the button below rather
@@ -1484,16 +1487,18 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
             _ProbeRowState.passed => Icons.check_circle_outline_rounded,
             _ProbeRowState.failed => Icons.error_outline_rounded,
             _ProbeRowState.noAnswer => Icons.sync_problem_rounded,
+            _ProbeRowState.cutOff => Icons.content_cut_rounded,
             _ProbeRowState.neverChecked => Icons.help_outline_rounded,
           },
           size: 18,
-          // A different shape *and* a different weight for the two
+          // A different shape *and* a different weight for the
           // inconclusive rows, so "we asked and got nothing" is not one
           // glyph's difference away from "nobody has asked" at a glance.
           color: switch (state) {
             _ProbeRowState.passed => theme.colorScheme.primary,
             _ProbeRowState.failed => theme.colorScheme.error,
-            _ProbeRowState.noAnswer => theme.colorScheme.onSurface,
+            _ProbeRowState.noAnswer ||
+            _ProbeRowState.cutOff => theme.colorScheme.onSurface,
             _ProbeRowState.neverChecked => theme.colorScheme.onSurfaceVariant,
           },
         ),
@@ -1753,13 +1758,12 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
   }
 }
 
-/// The four sentences one capability row can carry, over three stored values.
+/// The five sentences one capability row can carry, over four stored values.
 ///
-/// [AiCapability] deliberately has three members and keeps them (#850 is a
-/// rendering bug, not a state-model one). This is where the extra distinction
-/// lives, because it is only a distinction *in front of a user*: nothing
-/// downstream — not the camera gate, not the storage merge — treats a check
-/// that learned nothing differently from one that never ran.
+/// #850 split [AiCapability.unknown] here and not in what is stored, because
+/// it is only a distinction *in front of a user*: nothing downstream — not the
+/// camera gate, not the storage merge — treats a check that learned nothing
+/// differently from one that never ran.
 enum _ProbeRowState {
   /// The endpoint answered with items.
   passed,
@@ -1770,6 +1774,11 @@ enum _ProbeRowState {
   /// A check ran against this destination and came back with no verdict.
   /// Almost always a timeout, and the four minutes were real.
   noAnswer,
+
+  /// The model reached the cap on its reply before it answered (#1723).
+  /// Stored, unlike [noAnswer]: only the check knows it, and the dialog reads
+  /// its answer back from storage.
+  cutOff,
 
   /// Nothing has ever been asked.
   neverChecked,

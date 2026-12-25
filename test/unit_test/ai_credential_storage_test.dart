@@ -1433,6 +1433,142 @@ void main() {
       });
     });
 
+    group('a Mistral verdict recorded before #1723', () {
+      // Before #1723 the reply was capped at 1024 tokens, thinking included,
+      // and a model cut off while thinking was recorded as `failed`.
+      const probeSlot = 'AiProbeTag.ownServer';
+      const mistral = 'https://api.mistral.ai/v1/chat/completions';
+
+      Future<void> configure(String endpoint) async {
+        await storage.setActiveProvider(AiProvider.ownServer);
+        await storage.writeOwnServerConfiguration(
+          endpoint: endpoint,
+          model: 'some-model',
+          provider: AiProvider.ownServer,
+        );
+      }
+
+      Future<AiEndpointProbe> record(AiCapability photo) async {
+        await storage.writeProbe(
+          AiEndpointProbe(
+            text: AiCapability.passed,
+            photo: photo,
+            checked: true,
+          ),
+          provider: AiProvider.ownServer,
+        );
+        return storage.readProbe(provider: AiProvider.ownServer);
+      }
+
+      test('keeps its passes and forgets its failures', () async {
+        for (final endpoint in [
+          mistral,
+          'https://api.eu.mistral.ai/v1',
+          'https://api.us.mistral.ai',
+        ]) {
+          await configure(endpoint);
+          backing.store[probeSlot] = 'pfc';
+          var probe = await storage.readProbe(provider: AiProvider.ownServer);
+          expect(probe.text, AiCapability.passed, reason: endpoint);
+          expect(probe.photo, AiCapability.unknown, reason: endpoint);
+          expect(probe.checked, isTrue, reason: endpoint);
+
+          backing.store[probeSlot] = 'ppc';
+          probe = await storage.readProbe(provider: AiProvider.ownServer);
+          expect(probe.photo, AiCapability.passed, reason: endpoint);
+        }
+      });
+
+      test('an inconclusive check does not bring the failure back', () async {
+        for (final photo in [AiCapability.unknown, AiCapability.cutOff]) {
+          await configure(mistral);
+          backing.store[probeSlot] = 'pfc';
+
+          expect((await record(photo)).photo, photo);
+        }
+      });
+
+      test('a model that cannot read photos still ends as failed', () async {
+        await configure(mistral);
+        backing.store[probeSlot] = 'pfc';
+
+        expect((await record(AiCapability.failed)).photo, AiCapability.failed);
+        expect(backing.store[probeSlot], 'pfcm');
+
+        // And stays so: this failure was recorded after the fix.
+        for (final later in [AiCapability.unknown, AiCapability.cutOff]) {
+          expect((await record(later)).photo, AiCapability.failed);
+        }
+        expect((await record(AiCapability.passed)).photo, AiCapability.passed);
+      });
+
+      test('a look-alike host keeps its verdict exactly', () async {
+        await configure('https://api.mistral.ai.example.org/v1');
+        backing.store[probeSlot] = 'pfc';
+
+        final probe = await storage.readProbe(provider: AiProvider.ownServer);
+        expect(probe.photo, AiCapability.failed);
+        await record(AiCapability.unknown);
+        expect(backing.store[probeSlot], 'pfc', reason: 'no mark, no change');
+      });
+    });
+
+    group('a reply cut off at its length limit (#1723)', () {
+      const probeSlot = 'AiProbeTag.ownServer';
+
+      Future<AiCapability> photoAfter(
+        String stored,
+        AiEndpointProbe now,
+      ) async {
+        await storage.setActiveProvider(AiProvider.ownServer);
+        await storage.writeOwnServerConfiguration(
+          endpoint: 'http://192.168.1.5:11434',
+          model: 'some-model',
+          provider: AiProvider.ownServer,
+        );
+        backing.store[probeSlot] = stored;
+        await storage.writeProbe(now, provider: AiProvider.ownServer);
+        return (await storage.readProbe(provider: AiProvider.ownServer)).photo;
+      }
+
+      AiEndpointProbe check(AiCapability photo) => AiEndpointProbe(
+        text: AiCapability.passed,
+        photo: photo,
+        checked: true,
+      );
+
+      test('never costs a pass', () async {
+        expect(
+          await photoAfter('ppc', check(AiCapability.cutOff)),
+          AiCapability.passed,
+        );
+      });
+
+      test('replaces a failure that may have been one itself', () async {
+        expect(
+          await photoAfter('pfc', check(AiCapability.cutOff)),
+          AiCapability.cutOff,
+        );
+      });
+
+      test('gives way to whatever the next check finds', () async {
+        for (final next in [
+          AiCapability.passed,
+          AiCapability.failed,
+          AiCapability.unknown,
+        ]) {
+          expect(await photoAfter('plc', check(next)), next);
+        }
+      });
+
+      test('is left alone by a write that did not check', () async {
+        expect(
+          await photoAfter('plc', AiEndpointProbe.unknown),
+          AiCapability.cutOff,
+        );
+      });
+    });
+
     test('the destination is named without the credential in it', () async {
       // `Uri.authority` is `userInfo@host:port`, so a server behind basic
       // auth put the password into the disclosure paragraph and onto the
