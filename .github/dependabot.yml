@@ -33,6 +33,12 @@ updates:
       pub:
         patterns:
           - "*"
+    # 10.3.4 cannot read the Hive key that app 1.1.0 and older stored, and
+    # 11 drops the Android options that hold it for every release so far.
+    # Drop this once #1210 has shipped in a release and the app moves to 11.
+    ignore:
+      - dependency-name: "flutter_secure_storage"
+        versions: [">=10.3.4"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
