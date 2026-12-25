@@ -79,14 +79,13 @@ class _AddMealScreenState extends State<AddMealScreen> {
   final _quickAdding = <String>{};
 
   // Single smart search: one field, one results list, and source-filter chips.
-  // Opens on Recent (fast re-logging); typing searches Products by default,
-  // with Food / Recent a chip away.
+  // Opens on Recent (fast re-logging), which typing filters; "Search all"
+  // and the other chips are one tap away (#576).
   _SearchSource _source = _SearchSource.recent;
 
-  // #576: once the user explicitly taps the Recent chip, typing should keep
-  // filtering Recent instead of silently jumping to All (the default-Recent
-  // case still upgrades to All on first keystroke, matching existing
-  // behavior for someone who never touched the chips).
+  // #576: once the user explicitly taps the Recent chip, typing keeps
+  // filtering it even while there is nothing to filter, which is the one
+  // case where Recent as the opening default gives way to All.
   bool _stickOnRecent = false;
 
   @override
@@ -330,7 +329,9 @@ class _AddMealScreenState extends State<AddMealScreen> {
   }
 
   void _onRecentMealsRefreshButtonPressed() {
-    _recentMealBloc.add(const LoadRecentMealEvent(searchString: ""));
+    _recentMealBloc.add(
+      LoadRecentMealEvent(searchString: _searchStringListener.value.trim()),
+    );
   }
 
   void _onFavouritesRefreshButtonPressed() {
@@ -339,22 +340,30 @@ class _AddMealScreenState extends State<AddMealScreen> {
     );
   }
 
-  /// Resolves the source to search for a query: an empty query always returns
-  /// to Recent; a non-empty query searches Products by default, unless the user
-  /// has explicitly chosen Food. Keeps the chip selection and the results in sync.
-  /// Favourites is the exception — a chosen list the query filters, so typing
-  /// or clearing the field keeps the user on it.
+  /// Resolves the source to search for a query: an empty query returns to
+  /// Recent, and typing keeps the selected source. Keeps the chip selection
+  /// and the results in sync. Two exceptions: Favourites is a chosen list, so
+  /// clearing the field keeps the user on it too, and Recent gives way to All
+  /// when it has nothing to filter (see [_recentHasNothingToFilter]).
   _SearchSource _resolveSource(String trimmed) {
     if (_source == _SearchSource.favourites) return _SearchSource.favourites;
     if (trimmed.isEmpty) return _SearchSource.recent;
     if (_source == _SearchSource.recent) {
-      // Typing searches every source at once (All) by default — unless the
-      // user explicitly chose the Recent chip, in which case it stays put
-      // and filters recent history instead (#576).
-      return _stickOnRecent ? _SearchSource.recent : _SearchSource.all;
+      return _stickOnRecent || !_recentHasNothingToFilter
+          ? _SearchSource.recent
+          : _SearchSource.all;
     }
     // An explicit Products / Food choice narrows that merged list.
     return _source;
+  }
+
+  /// True when filtering Recent could only ever come up empty: nothing is
+  /// logged yet, or the history could not be read. A new user's first search
+  /// would otherwise be a "No results found" (#576).
+  bool get _recentHasNothingToFilter {
+    final state = _recentMealBloc.state;
+    return state is RecentMealFailedState ||
+        (state is RecentMealLoadedState && state.historyIsEmpty);
   }
 
   bool _searchesProducts(_SearchSource s) =>
@@ -366,8 +375,10 @@ class _AddMealScreenState extends State<AddMealScreen> {
     final trimmed = inputText.trim();
     final source = _resolveSource(trimmed);
     if (source != _source) setState(() => _source = source);
-    // A scannable barcode jumps straight to the scanner (product sources only).
-    if (_searchesProducts(source) && isValidBarcodeCheckDigit(trimmed)) {
+    // A scannable barcode jumps straight to the scanner. From Recent too: it
+    // is the source the screen opens on, and it matches names, not barcodes.
+    if ((_searchesProducts(source) || source == _SearchSource.recent) &&
+        isValidBarcodeCheckDigit(trimmed)) {
       Navigator.of(context).pushNamed(
         NavigationOptions.scannerRoute,
         arguments: ScannerScreenArguments(
@@ -386,7 +397,9 @@ class _AddMealScreenState extends State<AddMealScreen> {
       _foodBloc.add(LoadFoodEvent(searchString: inputText));
     }
     if (source == _SearchSource.recent) {
-      _recentMealBloc.add(LoadRecentMealEvent(searchString: inputText));
+      // Trimmed, as the other sources do it themselves: phone keyboards add
+      // a space after an accepted suggestion.
+      _recentMealBloc.add(LoadRecentMealEvent(searchString: trimmed));
     }
     if (source == _SearchSource.favourites) {
       _favouriteMealBloc.add(LoadFavouriteMealEvent(searchString: inputText));
@@ -409,9 +422,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
     if (source == _SearchSource.recent) {
       // Filters the history already in memory rather than re-reading the
       // whole intake box on every keystroke.
-      _recentMealBloc.add(
-        RecentMealSearchChangedEvent(searchString: inputText),
-      );
+      _recentMealBloc.add(RecentMealSearchChangedEvent(searchString: trimmed));
     }
     if (source == _SearchSource.favourites) {
       _favouriteMealBloc.add(LoadFavouriteMealEvent(searchString: inputText));
@@ -431,15 +442,15 @@ class _AddMealScreenState extends State<AddMealScreen> {
       _foodBloc.add(LoadFoodEvent(searchString: query));
     }
     if (source == _SearchSource.recent) {
-      _recentMealBloc.add(LoadRecentMealEvent(searchString: query));
+      _recentMealBloc.add(LoadRecentMealEvent(searchString: query.trim()));
     }
     if (source == _SearchSource.favourites) {
       _favouriteMealBloc.add(LoadFavouriteMealEvent(searchString: query));
     }
   }
 
-  // #576: "Search all" CTA on an empty filtered-Recent result — switches to
-  // the All chip without the user having to find and tap it themselves.
+  // #576: "Search all" CTA on a filtered-Recent result — switches to the All
+  // chip without the user having to find and tap it themselves.
   void _onSearchAllPressed() => _selectSource(_SearchSource.all);
 
   Widget _buildSourceChips(BuildContext context, AppPalette palette) {
@@ -786,13 +797,23 @@ class _AddMealScreenState extends State<AddMealScreen> {
                 child: CircularProgressIndicator(),
               );
             } else if (state is RecentMealLoadedState) {
+              // All skips queries below minQueryLength, so only offer it
+              // once the query is long enough to actually search.
+              final onSearchAll = query.trim().length >= minQueryLength
+                  ? _onSearchAllPressed
+                  : null;
               if (state.recentMeals.isNotEmpty) {
                 return Semantics(
                   identifier: 'add-meal-recent-list',
                   container: true,
                   child: ListView.builder(
-                    itemCount: state.recentMeals.length,
+                    itemCount:
+                        state.recentMeals.length +
+                        (onSearchAll == null ? 0 : 1),
                     itemBuilder: (context, index) {
+                      if (index == state.recentMeals.length) {
+                        return _searchAllRow(onSearchAll!);
+                      }
                       return _mealCard(
                         state.recentMeals[index],
                         state.usesImperialUnits,
@@ -815,12 +836,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
                 onScanBarcode: _onBarcodeIconPressed,
                 onCreateCustomFood: () =>
                     _onCustomAddButtonPressed(state.usesImperialUnits),
-                // All skips queries below minQueryLength, so only offer it
-                // once the query is long enough to actually search.
-                onSearchAll:
-                    _stickOnRecent && query.trim().length >= minQueryLength
-                    ? _onSearchAllPressed
-                    : null,
+                onSearchAll: onSearchAll,
               );
             } else if (state is RecentMealFailedState) {
               return ErrorDialog(
@@ -833,6 +849,22 @@ class _AddMealScreenState extends State<AddMealScreen> {
         );
     }
   }
+
+  /// The way on from recent matches that are not the food being looked for:
+  /// without it, a short list looks like all there is (#576).
+  Widget _searchAllRow(VoidCallback onPressed) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: Dimens.spacing8),
+    child: Center(
+      child: Semantics(
+        identifier: 'add-meal-recent-search-all',
+        child: OutlinedButton.icon(
+          onPressed: onPressed,
+          icon: const Icon(Icons.manage_search_rounded),
+          label: Text(S.of(context).noResultsSearchAll),
+        ),
+      ),
+    ),
+  );
 
   Widget _buildFavouriteResults(BuildContext context, String query) {
     return BlocBuilder<FavouriteMealBloc, FavouriteMealState>(
