@@ -98,6 +98,7 @@ class _KeptBarcodesScreenState extends State<KeptBarcodesScreen>
                 Expanded(
                   child: Semantics(
                     identifier: 'kept-barcodes-list',
+                    container: true,
                     child: ListView.builder(
                       itemCount: state.barcodes.length,
                       itemBuilder: (context, index) =>

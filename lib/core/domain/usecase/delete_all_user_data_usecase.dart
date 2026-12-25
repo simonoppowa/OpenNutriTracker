@@ -42,7 +42,8 @@ class DeleteAllUserDataUsecase {
     this._aiCredentials, {
     CalorieWidgetStore? calorieWidgetStore,
     void Function()? forgetTipRecord,
-  }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore(),
+  }) : _calorieWidgetStore =
+           calorieWidgetStore ?? HomeWidgetCalorieStore(),
        _forgetTipRecord = forgetTipRecord;
 
   Future<void> deleteAll() async {
