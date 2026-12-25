@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
@@ -91,5 +92,37 @@ void main() {
 
       expect(find.byIcon(Icons.restaurant_rounded), findsOneWidget);
     });
+
+    // The thumbnail does not grow with the text size, and clips.
+    for (final scale in [1.0, 2.0, 3.1]) {
+      testWidgets('the emoji fits its thumbnail at text size $scale', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MediaQuery.withClampedTextScaling(
+            minScaleFactor: scale,
+            maxScaleFactor: scale,
+            child: _card(_intake(milk, MealSourceEntity.fdc)),
+          ),
+        );
+        await tester.pump();
+
+        final emoji = tester.getRect(find.text(resolveFoodEmoji(milk)!));
+        final thumbnail = tester.getRect(
+          find.descendant(
+            of: find.byType(IntakeCard),
+            matching: find.byType(ClipRRect),
+          ),
+        );
+        expect(thumbnail.expandToInclude(emoji), thumbnail);
+        final glyphs = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.text(resolveFoodEmoji(milk)!),
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(glyphs.textSize.height, lessThanOrEqualTo(thumbnail.height));
+      });
+    }
   });
 }

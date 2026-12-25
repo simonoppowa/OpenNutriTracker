@@ -225,7 +225,13 @@ class _Thumbnail extends StatelessWidget {
       alignment: Alignment.center,
       child: emoji != null
           ? ExcludeSemantics(
-              child: Text(emoji, style: const TextStyle(fontSize: 26)),
+              // A picture, not text: at a large system font it would outgrow
+              // the fixed thumbnail and be cut off.
+              child: Text(
+                emoji,
+                style: const TextStyle(fontSize: 26),
+                textScaler: TextScaler.noScaling,
+              ),
             )
           : Icon(Icons.restaurant_rounded, color: palette.textMuted, size: 24),
     );
