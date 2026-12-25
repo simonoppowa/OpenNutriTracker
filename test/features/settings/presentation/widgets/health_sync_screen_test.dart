@@ -1,5 +1,6 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/data/repository/health_import_repository.dart';
@@ -298,6 +299,61 @@ void main() {
     expect(_byIdentifier('health-sync-kcal-multiplier'), findsOneWidget);
     expect(_byIdentifier('health-sync-sources'), findsOneWidget);
     expect(_byIdentifier('health-sync-apply-suggestion'), findsOneWidget);
+  });
+
+  // #1756: people expect the movement collected over the day to count, and
+  // the activity level that already covers it is on another screen.
+  for (final available in [true, false]) {
+    testWidgets('says that everyday movement is part of the activity level '
+        '(available: $available)', (tester) async {
+      storeConfig(healthImportEnabled: false);
+      healthImportRepository.available = available;
+
+      await pumpScreen(tester);
+
+      final note = find.text(
+        l10nEn.healthSyncEverydayMovementNote(healthPlatformName),
+      );
+      expect(note, findsOneWidget);
+      expect(
+        tester.getTopLeft(note).dy,
+        greaterThanOrEqualTo(
+          tester.getBottomLeft(_byIdentifier('health-sync-auto-import')).dy,
+        ),
+        reason: 'the question comes up at the import switch',
+      );
+      expect(
+        tester.getBottomLeft(note).dy,
+        lessThan(
+          tester.getTopLeft(find.text(l10nEn.healthSyncKcalMultiplierLabel)).dy,
+        ),
+      );
+    });
+  }
+
+  testWidgets('the everyday movement note is readable on a small screen at '
+      '200 % text and by a screen reader', (tester) async {
+    final semantics = tester.ensureSemantics();
+    storeConfig(healthImportEnabled: true);
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await tester.pumpWidget(_wrap(const HealthSyncScreen()));
+    await tester.pumpAndSettle();
+    final text = l10nEn.healthSyncEverydayMovementNote(healthPlatformName);
+    await tester.scrollUntilVisible(find.text(text), 100);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.renderObject<RenderParagraph>(find.text(text)).didExceedMaxLines,
+      isFalse,
+    );
+    // Its own node, so the switch above keeps a short announcement.
+    expect(find.bySemanticsLabel(text), findsOneWidget);
+    semantics.dispose();
   });
 
   testWidgets('the credit section title cannot overflow its row', (
