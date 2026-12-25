@@ -11,11 +11,9 @@ import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
-import java.text.SimpleDateFormat
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
-import java.util.Date
-import java.util.Locale
 import org.json.JSONObject
 
 /**
@@ -25,8 +23,8 @@ import org.json.JSONObject
  * (`CalorieWidgetSnapshot` in lib/core/utils/widget): one JSON string
  * under `ont_calorie_snapshot` in the plugin's shared-preferences file,
  * plus translated labels under `ont_calorie_labels`. The day boundary
- * matches `DayBoundaryCalc`: subtract the offset, then take the local
- * Gregorian day. When that day no longer matches the snapshot's, the
+ * matches `DayBoundaryCalc`: take the offset off the local clock reading,
+ * then its Gregorian day. When that day no longer matches the snapshot's, the
  * widget shows its placeholder instead of yesterday's intake.
  */
 class CalorieWidgetProvider : AppWidgetProvider() {
@@ -60,7 +58,8 @@ private class WidgetView private constructor(
     private val goalKcal: Int = snapshot?.optInt("goal", 0) ?: 0
 
     /** Same rule as `DayBoundaryCalc` on the Dart side and the iOS
-     * extension: subtract the offset, then take the local Gregorian day. */
+     * extension: take the offset off the clock reading, not off elapsed
+     * time, so a clock change the same night does not move the boundary. */
     private val isCurrent: Boolean
         get() {
             if (snapshot == null) return false
@@ -71,9 +70,8 @@ private class WidgetView private constructor(
             if (storedDay.isEmpty()) return false
             val offset = snapshot.optInt("offsetMinutes", 0)
             if (offset < 0 || offset >= 24 * 60) return false
-            val shifted = Date(System.currentTimeMillis() - offset * 60_000L)
-            val format = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-            return format.format(shifted) == storedDay
+            val shifted = LocalDateTime.now().minusMinutes(offset.toLong())
+            return shifted.toLocalDate().toString() == storedDay
         }
 
     /** Figure labels live inside the snapshot JSON under `labels`,
@@ -145,22 +143,22 @@ private class WidgetView private constructor(
         }
     }
 
-    /** The end of the snapshot's logical day: the next date's start in the
-     * device's zone, plus the offset. Same rule as `nextBoundary()` on the
-     * Dart side. `atStartOfDay` is what makes DST edges right: a midnight a
-     * change skips resolves to the first moment that exists, and one it
-     * repeats to the earlier of the two, which is when `isCurrent` already
-     * rejects the snapshot. Calendar arithmetic got both wrong by an hour. */
+    /** The end of the snapshot's logical day: when the clock in the device's
+     * zone reads the offset on the next date. Same rule as `nextBoundary()`
+     * on the Dart side. A boundary a clock change skips resolves to the
+     * change itself, the first moment past it, and one it repeats to the
+     * earlier of the two, which is when `isCurrent` already rejects the
+     * snapshot. */
     private fun dayEndMillis(): Long? {
         val day = snapshot?.optString("day", "").orEmpty()
         val date = runCatching { LocalDate.parse(day) }.getOrNull() ?: return null
         val offset = snapshot?.optInt("offsetMinutes", 0) ?: 0
-        return date.plusDays(1)
-            .atStartOfDay(ZoneId.systemDefault())
-            .toInstant()
-            // The offset in absolute minutes, as `isCurrent` subtracts it,
-            // and a second past the boundary so the update reads the new day.
-            .plusSeconds(offset * 60L + 1)
+        val zone = ZoneId.systemDefault()
+        val end = date.plusDays(1).atStartOfDay().plusMinutes(offset.toLong())
+        val skipped = zone.rules.getTransition(end)?.takeIf { it.isGap }
+        return (skipped?.instant ?: end.atZone(zone).toInstant())
+            // A second past the boundary, so the update reads the new day.
+            .plusSeconds(1)
             .toEpochMilli()
     }
 
