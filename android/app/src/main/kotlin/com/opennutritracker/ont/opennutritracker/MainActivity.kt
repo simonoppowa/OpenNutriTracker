@@ -3,6 +3,7 @@ package com.opennutritracker.ont.opennutritracker
 import android.app.LocaleManager
 import android.content.Intent
 import android.os.Build
+import android.os.Bundle
 import android.os.LocaleList
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -44,6 +45,26 @@ class MainActivity : FlutterFragmentActivity() {
      */
     private var healthRationalePending = false
 
+    private val waterEntryChannelName = "com.opennutritracker/water_entry"
+
+    /** Whether the water widget was tapped and Dart has not picked it up yet.
+     * A flag that Dart pulls, for the reason given at [healthRationalePending]. */
+    private var waterEntryPending = false
+
+    /**
+     * Only a fresh start counts as a tap. Android hands a recreated activity
+     * the intent it was first started with, both when it restores a killed
+     * process and when the user returns from Recents, and neither asks for
+     * the water entry again.
+     */
+    override fun onCreate(savedInstanceState: Bundle?) {
+        val fromRecents =
+            (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        waterEntryPending =
+            savedInstanceState == null && !fromRecents && isWaterEntryIntent(intent)
+        super.onCreate(savedInstanceState)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
@@ -61,6 +82,17 @@ class MainActivity : FlutterFragmentActivity() {
                     "consumePendingRequest" -> {
                         result.success(healthRationalePending)
                         healthRationalePending = false
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, waterEntryChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "consumePendingRequest" -> {
+                        result.success(waterEntryPending)
+                        waterEntryPending = false
                     }
                     else -> result.notImplemented()
                 }
@@ -195,6 +227,9 @@ class MainActivity : FlutterFragmentActivity() {
         if (isHealthRationaleIntent(intent)) {
             healthRationalePending = true
         }
+        if (isWaterEntryIntent(intent)) {
+            waterEntryPending = true
+        }
     }
 
     override fun onDestroy() {
@@ -217,6 +252,9 @@ class MainActivity : FlutterFragmentActivity() {
             ACTION_SHOW_PERMISSIONS_RATIONALE, ACTION_VIEW_PERMISSION_USAGE -> true
             else -> false
         }
+
+    private fun isWaterEntryIntent(intent: Intent?): Boolean =
+        intent?.action == WaterWidgetProvider.ACTION_LOG_WATER
 
     /**
      * The language the user picked in Android's settings, or null when they

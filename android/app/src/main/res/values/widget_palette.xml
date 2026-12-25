@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AppPalette.light (lib/core/styles/app_palette.dart) for the
+         home-screen widgets. AppPalette.dark is in values-night. -->
+    <color name="widget_surface">#FFFFFF</color>
+    <color name="widget_border">#E7E1D6</color>
+    <color name="widget_track">#EFEAE1</color>
+    <color name="widget_text">#2B2A27</color>
+    <color name="widget_text_muted">#6E685E</color>
+    <color name="widget_accent">#0E7A4D</color>
+    <color name="widget_water">#1F8E80</color>
+</resources>
