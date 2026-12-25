@@ -60,6 +60,264 @@ const _longGermanDay = <IntakeTypeEntity, List<String>>{
   IntakeTypeEntity.snack: ['Johannisbeerschorle, ungesüßt'],
 };
 
+/// The top of every text and icon at 393 dp and 1x text, also measured on
+/// `develop`. It pins the gaps inside the cards, which [_before] cannot see.
+const _textTopsBefore = {
+  DayScreen.home: [
+    82.5,
+    81,
+    84,
+    82.5,
+    81,
+    82.5,
+    160,
+    194,
+    218,
+    160,
+    194,
+    218,
+    312,
+    312,
+    348,
+    312,
+    348,
+    312,
+    348,
+    350,
+    485,
+    534,
+    485,
+    534,
+    485,
+    534,
+    600,
+    598.5,
+    600,
+    675,
+    667.5,
+    689.5,
+    678.5,
+    746,
+    822,
+    818.5,
+    815,
+    820,
+    895,
+    887.5,
+    909.5,
+    898.5,
+    895,
+    981,
+    973.5,
+    995.5,
+    984.5,
+    981,
+    1067,
+    1059.5,
+    1081.5,
+    1070.5,
+    1067,
+    1138,
+    1214,
+    1210.5,
+    1207,
+    1212,
+    1287,
+    1279.5,
+    1301.5,
+    1290.5,
+    1287,
+    1373,
+    1365.5,
+    1387.5,
+    1376.5,
+    1373,
+    1444,
+    1520,
+    1516.5,
+    1513,
+    1518,
+    1593,
+    1585.5,
+    1607.5,
+    1596.5,
+    1593,
+    1679,
+    1671.5,
+    1693.5,
+    1682.5,
+    1679,
+    1765,
+    1757.5,
+    1779.5,
+    1768.5,
+    1765,
+    1836,
+    1912,
+    1908.5,
+    1905,
+    1910,
+    1985,
+    1977.5,
+    1999.5,
+    1988.5,
+    1985,
+    2071,
+    2063.5,
+    2085.5,
+    2074.5,
+    2071,
+    2142,
+  ],
+  DayScreen.diary: [
+    97,
+    98,
+    97,
+    143,
+    143,
+    143,
+    143,
+    143,
+    143,
+    143,
+    176,
+    176,
+    176,
+    176,
+    176,
+    176,
+    176,
+    228,
+    228,
+    228,
+    228,
+    228,
+    228,
+    228,
+    280,
+    280,
+    280,
+    280,
+    280,
+    280,
+    280,
+    332,
+    332,
+    332,
+    332,
+    332,
+    332,
+    332,
+    384,
+    384,
+    384,
+    384,
+    384,
+    384,
+    384,
+    436,
+    436,
+    436,
+    436,
+    436,
+    436,
+    436,
+    505,
+    577,
+    636,
+    656,
+    636,
+    656,
+    636,
+    656,
+    723,
+    724,
+    723,
+    804,
+    802.5,
+    804,
+    879,
+    871.5,
+    893.5,
+    882.5,
+    950,
+    1026,
+    1022.5,
+    1019,
+    1024,
+    1024,
+    1099,
+    1091.5,
+    1113.5,
+    1102.5,
+    1099,
+    1185,
+    1177.5,
+    1199.5,
+    1188.5,
+    1185,
+    1271,
+    1263.5,
+    1285.5,
+    1274.5,
+    1271,
+    1342,
+    1418,
+    1414.5,
+    1411,
+    1416,
+    1416,
+    1491,
+    1483.5,
+    1505.5,
+    1494.5,
+    1491,
+    1577,
+    1569.5,
+    1591.5,
+    1580.5,
+    1577,
+    1648,
+    1724,
+    1720.5,
+    1717,
+    1722,
+    1722,
+    1797,
+    1789.5,
+    1811.5,
+    1800.5,
+    1797,
+    1883,
+    1875.5,
+    1897.5,
+    1886.5,
+    1883,
+    1969,
+    1961.5,
+    1983.5,
+    1972.5,
+    1969,
+    2040,
+    2116,
+    2112.5,
+    2109,
+    2114,
+    2114,
+    2189,
+    2181.5,
+    2203.5,
+    2192.5,
+    2189,
+    2275,
+    2267.5,
+    2289.5,
+    2278.5,
+    2275,
+    2346,
+  ],
+};
+
 /// Tall enough to build the whole day at once.
 Size _tall(Size size) => Size(size.width, 5000);
 
@@ -108,8 +366,26 @@ void main() {
     }
   });
 
+  for (final MapEntry(key: screen, value: expected)
+      in _textTopsBefore.entries) {
+    testWidgets('switched off, no text moves on ${screen.name}', (
+      tester,
+    ) async {
+      await pumpDayScreen(tester, screen, size: _tall(const Size(393, 852)));
+      expect([
+        for (final text in _paragraphsIn(find.byType(MaterialApp)).evaluate())
+          double.parse(
+            (text.renderObject! as RenderBox)
+                .localToGlobal(Offset.zero)
+                .dy
+                .toStringAsFixed(2),
+          ),
+      ], expected);
+    });
+  }
+
   group('switched on', () {
-    // The figures in the pull request: the same ten foods and one activity.
+    // The same ten foods and one activity in both layouts.
     for (final (screen, before, after) in [
       (DayScreen.home, 1458.0, 1020.0),
       (DayScreen.diary, 1646.0, 1244.0),
@@ -232,30 +508,39 @@ void main() {
         }
       }
 
-      testWidgets('numbers keep their right edge on ${screen.name}', (
-        tester,
-      ) async {
-        Future<Set<double>> rightEdges({required bool compact}) async {
-          await pumpDayScreen(
-            tester,
-            screen,
-            size: _tall(const Size(393, 852)),
-            compact: compact,
-          );
-          final energies = find.descendant(
-            of: find.byType(IntakeCard),
-            matching: find.text('180 kcal'),
-          );
-          expect(energies, findsNWidgets(10));
-          return {
-            for (var i = 0; i < 10; i++) tester.getRect(energies.at(i)).right,
-          };
-        }
+      for (final (size, textScale, locale) in const [
+        (Size(393, 852), 1.0, Locale('en')),
+        (Size(320, 568), 1.0, Locale('de')),
+        (Size(320, 568), 2.0, Locale('de')),
+      ]) {
+        testWidgets('numbers keep their right edge on ${screen.name}, $size at '
+            '${textScale}x text in $locale', (tester) async {
+          // The food rows, the activity row and the four section headers.
+          Future<List<double>> rightEdges({required bool compact}) async {
+            await pumpDayScreen(
+              tester,
+              screen,
+              size: _tall(size),
+              textScale: textScale,
+              compact: compact,
+              locale: locale,
+            );
+            final numbers = find.descendant(
+              of: find.byWidgetPredicate(
+                (w) => w is IntakeVerticalList || w is ActivityVerticalList,
+              ),
+              matching: find.textContaining('kcal'),
+            );
+            expect(numbers, findsNWidgets(15));
+            return [
+              for (var i = 0; i < 15; i++) tester.getRect(numbers.at(i)).right,
+            ];
+          }
 
-        final normal = await rightEdges(compact: false);
-        expect(normal, hasLength(1));
-        expect(await rightEdges(compact: true), normal);
-      });
+          final normal = await rightEdges(compact: false);
+          expect(await rightEdges(compact: true), normal);
+        });
+      }
 
       testWidgets('an empty day fits on ${screen.name}', (tester) async {
         await pumpDayScreen(
@@ -299,15 +584,17 @@ void main() {
         expect(await scrollDistance(tester), normal);
       });
     }
+  });
 
-    testWidgets('a dragged food leaves a gap as high as its row', (
-      tester,
-    ) async {
+  // The normal gap has always been two short of the row.
+  for (final (compact, jump) in [(false, 2.0), (true, 0.0)]) {
+    testWidgets('a dragged food moves the next one up by $jump, compact: '
+        '$compact', (tester) async {
       await pumpDayScreen(
         tester,
         DayScreen.home,
         size: _tall(const Size(393, 852)),
-        compact: true,
+        compact: compact,
       );
       final second = find.widgetWithText(IntakeCard, 'Banana');
       final before = tester.getRect(second);
@@ -316,11 +603,11 @@ void main() {
       );
       await tester.pump(const Duration(seconds: 1));
       await tester.pump();
-      expect(tester.getRect(second), before);
+      expect(tester.getRect(second), before.translate(0, -jump));
       // Dropped where nothing takes it.
       await drag.moveTo(const Offset(20, 20));
       await drag.up();
       await tester.pumpAndSettle();
     });
-  });
+  }
 }

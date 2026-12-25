@@ -145,7 +145,7 @@ IntakeEntity _intake(IntakeTypeEntity type, int index, String name) =>
 /// Shows [screen] between the bars that MainScreen puts around it, and
 /// returns the setting so that a test can switch it.
 ///
-/// Without [compact] there is no setting above the page at all.
+/// With [compact] null there is no setting above the page at all.
 Future<CompactLayoutProvider> pumpDayScreen(
   WidgetTester tester,
   DayScreen screen, {
