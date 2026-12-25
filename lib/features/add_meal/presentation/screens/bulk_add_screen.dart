@@ -14,6 +14,7 @@ import 'package:opennutritracker/core/utils/navigation_predicates.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
 import 'package:opennutritracker/core/utils/ai_model_catalogue.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_photo_interpreter.dart';
@@ -675,14 +676,15 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
           BulkAddPhotoError.insecureDestination =>
             S.of(context).bulkAddModelInsecureServerLabel,
           BulkAddPhotoError.billing => S.of(context).bulkAddPhotoNoCreditLabel,
+          BulkAddPhotoError.cutOff => S.of(context).bulkAddPhotoCutOffLabel,
         },
-        // #992. Three of these sentences send the user to Settings by name and
-        // the fourth is answered there too, but only the *text* path ever
+        // #992. Four of these sentences send the user to Settings by name and
+        // the fifth is answered there too, but only the *text* path ever
         // carried a way in — the photo path said "check it in Settings" and
         // left the user to find it, which is the hunt #852 already fixed once,
         // in the same dialog, for the same failures.
         //
-        // Exhaustive, and deliberately not a `_ => null` default: a ninth photo
+        // Exhaustive, and deliberately not a `_ => null` default: a tenth photo
         // failure has to say here whether Settings answers it, rather than
         // inheriting silence from a case nobody weighed it against.
         //
@@ -696,6 +698,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
           BulkAddPhotoError.unavailable ||
           BulkAddPhotoError.auth ||
           BulkAddPhotoError.unsupported ||
+          BulkAddPhotoError.cutOff ||
           BulkAddPhotoError.insecureDestination => () => _openAiSettings(
             context,
           ),
@@ -773,6 +776,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
           // Not a network glyph, for the same reason the sentence is not
           // about a network: the connection was fine and the clock ran out.
           MealTextModelFailure.timeout => Icons.timer_off_rounded,
+          MealTextModelFailure.cutOff => Icons.content_cut_rounded,
           // A lock, not a broken plug. Nothing failed to connect — the app
           // declined to send in the clear.
           MealTextModelFailure.insecureDestination => Icons.lock_outline,
@@ -786,6 +790,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
             S.of(context).bulkAddModelNoCreditLabel,
           MealTextModelFailure.timeout =>
             S.of(context).bulkAddModelTimedOutLabel,
+          MealTextModelFailure.cutOff => S.of(context).bulkAddModelCutOffLabel,
           MealTextModelFailure.insecureDestination =>
             S.of(context).bulkAddModelInsecureServerLabel,
         },
@@ -802,8 +807,8 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
         // below it, so the recovery from "your server did not answer in
         // time" used to end in a hunt through a long list. The failure kind
         // does not appear here on purpose: the auth, unsupported, billing,
-        // timeout and insecure-destination cases are all fixed in this one
-        // dialog, so they all ask for the same thing.
+        // timeout, cut-off and insecure-destination cases are all fixed in
+        // this one dialog, so they all ask for the same thing.
         action: () => _openAiSettings(context),
       );
     }
@@ -1855,6 +1860,8 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
             amountLabel:
                 '${write.row.amountText.trim()} '
                 '${_unitLabel(context, write.row.effectiveUnit, write.row)}',
+            quantity: write.row.amountText.toLenientDoubleOrNull(),
+            selectedUnit: write.row.effectiveUnit,
           ),
       ]);
       setState(() => _quantityErrors.clear());

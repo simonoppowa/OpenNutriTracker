@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +27,7 @@ import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_toggle_bloc.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_bloc.dart';
@@ -33,6 +36,8 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:provider/provider.dart';
 
 import '../../../helpers/fake_favourites.dart';
@@ -130,7 +135,12 @@ void main() {
 
   /// Pumps `[main, mealDetail]` — the stack a recipe Log leaves behind —
   /// with the real meal-detail screen on top, and returns its navigator.
-  Future<NavigatorState> pumpRecipeLogStack(WidgetTester tester) async {
+  Future<NavigatorState> pumpRecipeLogStack(
+    WidgetTester tester, {
+    LogTray? logTray,
+    LogTrayItem? editingTrayItem,
+    RecipeEntity? shown,
+  }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -161,10 +171,12 @@ void main() {
               RouteSettings(
                 name: NavigationOptions.mealDetailRoute,
                 arguments: MealDetailScreenArguments(
-                  recipe.toMealEntity(),
+                  (shown ?? recipe).toMealEntity(),
                   IntakeTypeEntity.dinner,
                   day,
                   false,
+                  logTray: logTray,
+                  editingTrayItem: editingTrayItem,
                 ),
               ),
             ),
@@ -221,6 +233,89 @@ void main() {
       );
     },
   );
+
+  // #675: a recipe's photo showed in the Recipes list only. Through the
+  // whole log path — meal detail, its edit pencil, the save and Add — the
+  // photo is on screen and lands on the entry the diary card renders.
+  testWidgets(
+    'a recipe photo shows in Edit Meal and stays on the logged entry',
+    (tester) async {
+      final documents = Directory.systemTemp.createTempSync('ont_675_edit_');
+      addTearDown(() => documents.deleteSync(recursive: true));
+      final previous = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _FakePathProvider(documents.path);
+      addTearDown(() => PathProviderPlatform.instance = previous);
+      const slug = 'recipe_images/a3f1c0de-0000-4000-8000-000000000001.webp';
+      final photo = File('${documents.path}/$slug')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync([0]);
+      final photoFinder = find.byWidgetPredicate(
+        (w) =>
+            w is Image &&
+            w.image is FileImage &&
+            (w.image as FileImage).file.path == photo.path,
+      );
+
+      await pumpRecipeLogStack(tester, shown: recipe.copyWith(imagePath: slug));
+      expect(photoFinder, findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.edit_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text(l10nEn.editMealLabel), findsOneWidget);
+      expect(photoFinder, findsOneWidget);
+
+      await tester.tap(
+        find.widgetWithText(FilledButton, l10nEn.buttonSaveLabel),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, l10nEn.addLabel));
+      await tester.pumpAndSettle();
+
+      expect(loggedIntakes.single.meal.localImagePath, slug);
+      // The recipe's photo is shown, never handed to the custom-meal picker,
+      // so nothing on this path can delete it.
+      expect(photo.existsSync(), isTrue);
+    },
+  );
+
+  // A To-log row reopened on meal detail, then corrected through the edit
+  // pencil: the detail screen the save lands on still edits that row.
+  testWidgets('correcting a To-log row\'s food still saves over that row', (
+    tester,
+  ) async {
+    final tray = LogTray();
+    addTearDown(tray.dispose);
+    final row = LogTrayItem(
+      meal: recipe.toMealEntity(),
+      unit: 'g/ml',
+      amount: 250,
+      amountLabel: '250 g/ml',
+      quantity: 250,
+      selectedUnit: 'g/ml',
+    );
+    tray.add(row);
+    await pumpRecipeLogStack(tester, logTray: tray, editingTrayItem: row);
+
+    await tester.tap(find.byIcon(Icons.edit_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, l10nEn.buttonSaveLabel));
+    await tester.pumpAndSettle();
+    expect(find.text(l10nEn.editMealLabel), findsNothing);
+
+    // Back on meal detail: still the row's amount, and still Save.
+    expect(
+      find.widgetWithText(FilledButton, l10nEn.addToListLabel),
+      findsNothing,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, l10nEn.buttonSaveLabel));
+    await tester.pumpAndSettle();
+
+    expect(loggedIntakes, isEmpty);
+    expect(tray.length, 1);
+    expect(identical(tray.items.single, row), isFalse);
+    expect(tray.items.single.amount, 250);
+    expect(tray.items.single.quantity, 250);
+  });
 }
 
 class _FakeGetConfigUsecase implements GetConfigUsecase {
@@ -398,4 +493,14 @@ class _FakeCacheManager implements CacheManager {
 class _FakeFavouriteMealRepository implements FavouriteMealRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakePathProvider extends PathProviderPlatform
+    with MockPlatformInterfaceMixin {
+  _FakePathProvider(this.documentsPath);
+
+  final String documentsPath;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => documentsPath;
 }

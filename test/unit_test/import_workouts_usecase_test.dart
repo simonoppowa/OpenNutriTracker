@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +42,7 @@ import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.d
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
+import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
 
@@ -253,6 +255,57 @@ void main() {
     await Hive.close();
     await Hive.deleteFromDisk();
   });
+
+  // #1309: a backup wrote only the clock a workout was logged on, so one
+  // logged in UTC−3 and restored in another zone moved by the difference.
+  // Near the start of the window that put it outside, where the import did
+  // not recognise it and filed it, and its credit, again.
+  for (final (format, restore) in [
+    (
+      'JSON',
+      (UserActivityDBO a) =>
+          UserActivityDBO.fromJson(jsonDecode(jsonEncode(a.toJson()))),
+    ),
+    (
+      'CSV',
+      (UserActivityDBO a) => CsvDataExporter.parseUserActivitiesFromCsv(
+        CsvDataExporter.userActivitiesToCsv([a]),
+      ).single,
+    ),
+  ]) {
+    test('a workout restored from $format after travel is not imported '
+        'again', () async {
+      // Each zone moves it one way or the other in the test's own zone.
+      for (final offset in [-11 * 60, -180, 13 * 60]) {
+        await activityBox.clear();
+        // Ten minutes inside the window.
+        final from = now.subtract(ImportWorkoutsUsecase.overlapTolerance);
+        await configDataSource.setConfigHealthLastImportAt(now);
+        final start = from.add(const Duration(minutes: 10));
+        healthService.workouts = [_workout(start: start)];
+        expect(await usecase.importNow(), 1);
+
+        final filed = activityBox.values.single;
+        final logged = UserActivityDBO(
+          filed.id,
+          filed.duration,
+          filed.burnedKcal,
+          filed.date,
+          filed.physicalActivityDBO,
+          userKcal: filed.userKcal,
+          externalId: filed.externalId,
+          sourceReportedKcal: filed.sourceReportedKcal,
+          loggedUtcOffsetMinutes: offset,
+        );
+        await userActivityRepository.upsertAllUserActivityDBOs([
+          restore(logged),
+        ]);
+
+        expect(await usecase.importNow(), 0, reason: 'offset $offset');
+        expect(activityBox.length, 1);
+      }
+    });
+  }
 
   group('ImportWorkoutsUsecase budget invariant', () {
     test(
