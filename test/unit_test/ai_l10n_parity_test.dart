@@ -33,6 +33,10 @@ void main() {
     'aiAssistDisclosureOpenRouter',
     // #774.
     'bulkAddModelTimedOutLabel',
+    // #1723.
+    'bulkAddModelCutOffLabel',
+    'bulkAddPhotoCutOffLabel',
+    'aiAssistProbeCutOffLabel',
     // #758.
     'bulkAddModelInsecureServerLabel',
     // #756
@@ -366,6 +370,7 @@ void main() {
         // answer" are a hair apart in English and closer still once a
         // translator is working from the English alone.
         'aiAssistProbeNoAnswerLabel',
+        'aiAssistProbeCutOffLabel',
       ]) {
         expect(
           unknown,
@@ -389,6 +394,7 @@ void main() {
         'aiAssistProbePassedLabel',
         'aiAssistProbeTextFailedLabel',
         'aiAssistProbePhotoFailedLabel',
+        'aiAssistProbeCutOffLabel',
       ]) {
         expect(
           noAnswer,

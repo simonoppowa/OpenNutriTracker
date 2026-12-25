@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/l10n/shipped_locales.dart';
+import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -35,9 +36,20 @@ import '../../helpers/test_l10n.dart';
 /// real one renders — and skips Hive, `package_info`, and the cache size
 /// read, none of which are what these tests are about.
 class _FakeSettingsBloc extends Fake implements SettingsBloc {
+  _FakeSettingsBloc({this.accentColor, this.useMaterialYou = false});
+
+  final int? accentColor;
+  final bool useMaterialYou;
+
   @override
-  SettingsState get state =>
-      const SettingsLoadedState('1.0.0', false, AppThemeEntity.system, false);
+  SettingsState get state => SettingsLoadedState(
+    '1.0.0',
+    false,
+    AppThemeEntity.system,
+    false,
+    accentColor: accentColor,
+    useMaterialYou: useMaterialYou,
+  );
 
   @override
   Stream<SettingsState> get stream => const Stream<SettingsState>.empty();
@@ -271,6 +283,41 @@ void main() {
       );
     });
   });
+
+  for (final (accent, materialYou, subtitle) in [
+    (originalGreen.toARGB32(), false, l10nEn.settingsAccentOriginalGreen),
+    (0xFFE53935, false, l10nEn.settingsAccentSubtitleCustom),
+    (null, false, l10nEn.settingsAccentSubtitleDefault),
+    (
+      originalGreen.toARGB32(),
+      true,
+      l10nEn.settingsAccentSubtitleMaterialYou,
+    ),
+  ]) {
+    testWidgets('the accent row says "$subtitle" (#523)', (tester) async {
+      // Tall, so the lazy list builds the row.
+      tester.view.physicalSize = const Size(1200, 6000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await locator.unregister<SettingsBloc>();
+      locator.registerSingleton<SettingsBloc>(
+        _FakeSettingsBloc(accentColor: accent, useMaterialYou: materialYou),
+      );
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text(l10nEn.settingsAccentColourTitle),
+            matching: find.byType(SettingsTile),
+          ),
+          matching: find.text(subtitle),
+        ),
+        findsOneWidget,
+      );
+    });
+  }
 
   testWidgets('the AI row is nowhere near the top of a plain Settings', (
     tester,
