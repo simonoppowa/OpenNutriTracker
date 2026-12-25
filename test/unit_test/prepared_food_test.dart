@@ -283,6 +283,36 @@ void main() {
     expect(await left(), 4);
   });
 
+  test('moving the entry to another meal keeps the portion eaten', () async {
+    final food = await cook();
+    final id = await eatPortions(food, 1);
+    final entry = (await intakes.getIntakeById(id!))!;
+
+    // What a drag on Home does: store it anew, then delete the old one.
+    await prepared.followMovedIntake(id, 'moved');
+    expect(await left(), 3);
+    await intakes.addIntake(
+      IntakeEntity(
+        id: 'moved',
+        unit: entry.unit,
+        amount: entry.amount,
+        type: IntakeTypeEntity.dinner,
+        meal: entry.meal,
+        dateTime: entry.dateTime,
+      ),
+    );
+    await intakes.deleteIntake(entry);
+    expect(await left(), 3);
+
+    // Deleting the moved entry puts the portion back, as before the move.
+    await intakes.deleteIntake((await intakes.getIntakeById('moved'))!);
+    expect(await left(), 4);
+
+    // An entry that has nothing to do with prepared food changes nothing.
+    await prepared.followMovedIntake('other', 'elsewhere');
+    expect(preparedBox.get(food.id)!.intakeIds, [id, 'moved']);
+  });
+
   group('a failure in between', () {
     test('the day update fails: nothing logged, no portion lost', () async {
       final food = await cook();
@@ -404,7 +434,7 @@ void main() {
     expect(intakeBox.length, 1);
     expect(await prepared.removePreparedFood(food.id), isNull);
 
-    await prepared.restorePreparedFood(removed!);
+    await removed!();
     expect(await left(), 3);
   });
 

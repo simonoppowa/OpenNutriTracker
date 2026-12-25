@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
-import 'package:opennutritracker/core/data/dbo/prepared_food_dbo.dart';
 import 'package:opennutritracker/core/data/repository/prepared_food_repository.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
@@ -82,21 +81,13 @@ class _FakePreparedFood extends Fake implements PreparedFoodRepository {
     required double portions,
   }) async {}
 
-  PreparedFoodEntity? _removed;
-
   @override
-  Future<PreparedFoodDBO?> removePreparedFood(String id) async {
-    _removed = foods.single;
+  Future<Future<void> Function()?> removePreparedFood(String id) async {
+    final removed = foods;
     foods = [];
-    return _FakeDBO();
+    return () async => foods = removed;
   }
-
-  @override
-  Future<void> restorePreparedFood(PreparedFoodDBO food) async =>
-      foods = [_removed!];
 }
-
-class _FakeDBO extends Fake implements PreparedFoodDBO {}
 
 class _FakeConfig extends Fake implements GetConfigUsecase {
   @override

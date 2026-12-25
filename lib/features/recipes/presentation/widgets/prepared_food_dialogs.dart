@@ -8,6 +8,13 @@ import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.da
 import 'package:opennutritracker/features/recipes/util/portion_amount.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
+/// The unit a portion of [meal] is shown in; `portionUnit` is the stored one.
+String portionUnitLabel(S s, MealEntity meal) => meal.isLiquid
+    ? s.milliliterUnit
+    : meal.isSolid
+    ? s.gramUnit
+    : s.gramMilliliterUnit;
+
 /// Asks how many portions of [meal] were cooked and how large one is.
 ///
 /// A recipe with a number of servings starts on that many portions of one
@@ -101,7 +108,7 @@ class _PrepareFoodDialogState extends State<PrepareFoodDialog> {
               child: _AmountField(
                 controller: _size,
                 label: s.preparedFoodPortionSizeLabel(
-                  PreparedFoodEntity.portionUnitOf(widget.meal),
+                  portionUnitLabel(s, widget.meal),
                 ),
                 onChanged: (_) => _sharedTotal = null,
               ),

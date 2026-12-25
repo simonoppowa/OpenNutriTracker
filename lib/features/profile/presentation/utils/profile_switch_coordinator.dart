@@ -10,6 +10,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
@@ -86,6 +87,7 @@ class ProfileSwitchCoordinator {
     locator<ProfileBloc>().add(LoadProfileEvent());
     locator<RecipesBloc>().add(LoadRecipesEvent());
     locator<CustomMealsBloc>().add(LoadCustomMealsEvent());
+    locator<PreparedFoodBloc>().add(const LoadPreparedFoodEvent());
     locator<SettingsBloc>().add(LoadSettingsEvent());
   }
 }

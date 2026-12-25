@@ -21,10 +21,8 @@ class PreparedFoodEntity extends Equatable {
     required this.portionSize,
   });
 
-  /// The unit a portion is measured and logged in.
-  String get portionUnit => portionUnitOf(meal);
-
-  static String portionUnitOf(MealEntity meal) => meal.isLiquid
+  /// The unit stored with an entry logged from this food.
+  String get portionUnit => meal.isLiquid
       ? 'ml'
       : meal.isSolid
       ? 'g'

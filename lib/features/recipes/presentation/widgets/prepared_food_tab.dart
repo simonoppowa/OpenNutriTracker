@@ -1,3 +1,4 @@
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
@@ -84,7 +85,7 @@ class PreparedFoodTab extends StatelessWidget {
     );
     final size = s.preparedFoodPortionSizeValue(
       formatPortionAmount(food.portionSize),
-      food.portionUnit,
+      portionUnitLabel(s, food.meal),
     );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: Dimens.spacing4),
@@ -96,9 +97,10 @@ class PreparedFoodTab extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  AutoSizeText(
                     food.meal.name ?? '',
                     maxLines: 1,
+                    minFontSize: 12,
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
@@ -172,14 +174,16 @@ class PreparedFoodTab extends StatelessWidget {
     final loggedId = intakeId;
     _show(
       messenger,
-      s.preparedFoodEatenLabel(mealName),
-      undoLabel: s.preparedFoodUndoLabel,
-      onUndo: () => _undo(
-        messenger,
-        s,
-        () => locator<UndoLoggedIntakeUsecase>().undo(
-          loggedId,
-          startedOn: startedOn,
+      s.quickAddAddedSnack(mealName),
+      action: SnackBarAction(
+        label: s.preparedFoodUndoLabel,
+        onPressed: () => _undo(
+          messenger,
+          s,
+          () => locator<UndoLoggedIntakeUsecase>().undo(
+            loggedId,
+            startedOn: startedOn,
+          ),
         ),
       ),
     );
@@ -191,23 +195,25 @@ class PreparedFoodTab extends StatelessWidget {
     final startedOn = ProfileStamp.now();
     final repository = locator<PreparedFoodRepository>();
     try {
-      final removed = await withTrackedDayLockOnProfile(
+      final restore = await withTrackedDayLockOnProfile(
         () => repository.removePreparedFood(food.id),
         startedOn: startedOn,
       );
       _reload();
-      if (removed == null) return;
+      if (restore == null) return;
       _show(
         messenger,
         s.preparedFoodRemovedLabel,
-        undoLabel: s.preparedFoodUndoLabel,
-        onUndo: () => _undo(messenger, s, () async {
-          final restored = await withTrackedDayLockOnProfile(() async {
-            await repository.restorePreparedFood(removed);
-            return true;
-          }, startedOn: startedOn);
-          return restored ?? false;
-        }),
+        action: SnackBarAction(
+          label: s.preparedFoodUndoLabel,
+          onPressed: () => _undo(messenger, s, () async {
+            final restored = await withTrackedDayLockOnProfile(() async {
+              await restore();
+              return true;
+            }, startedOn: startedOn);
+            return restored ?? false;
+          }),
+        ),
       );
     } catch (e, st) {
       _log.severe('Could not remove prepared food', e, st);
@@ -240,8 +246,7 @@ class PreparedFoodTab extends StatelessWidget {
   static void _show(
     ScaffoldMessengerState messenger,
     String text, {
-    String? undoLabel,
-    VoidCallback? onUndo,
+    SnackBarAction? action,
   }) {
     messenger
       ..hideCurrentSnackBar()
@@ -250,9 +255,7 @@ class PreparedFoodTab extends StatelessWidget {
           content: Text(text),
           // With an action a snackbar would otherwise stay until dismissed.
           persist: false,
-          action: undoLabel != null && onUndo != null
-              ? SnackBarAction(label: undoLabel, onPressed: onUndo)
-              : null,
+          action: action,
         ),
       );
   }

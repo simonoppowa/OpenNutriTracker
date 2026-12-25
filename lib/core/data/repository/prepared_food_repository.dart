@@ -85,6 +85,18 @@ class PreparedFoodRepository {
     );
   }
 
+  /// Names [toIntakeId] as well wherever [fromIntakeId] is named: moving an
+  /// entry to another meal stores it anew and deletes the old one. Call it
+  /// before either, so the portion stays eaten.
+  Future<void> followMovedIntake(String fromIntakeId, String toIntakeId) async {
+    for (final food in _preparedFoodDataSource.getAll()) {
+      if (!food.intakeIds.contains(fromIntakeId)) continue;
+      await _preparedFoodDataSource.put(
+        food.copyWith(intakeIds: [...food.intakeIds, toIntakeId]),
+      );
+    }
+  }
+
   /// Keeps the portions eaten as [intakeIds] counted as eaten although those
   /// entries are about to be deleted. For a deletion that is not about the
   /// portions, such as deleting a custom meal with all its entries.
@@ -107,17 +119,14 @@ class PreparedFoodRepository {
     }
   }
 
-  /// Takes the food off the list and returns what [restorePreparedFood]
-  /// needs to put it back. Diary entries stay.
-  Future<PreparedFoodDBO?> removePreparedFood(String id) async {
+  /// Takes the food off the list and returns a call that puts it back, or
+  /// null when it was not there. Diary entries stay.
+  Future<Future<void> Function()?> removePreparedFood(String id) async {
     final food = _preparedFoodDataSource.get(id);
     if (food == null) return null;
     await _preparedFoodDataSource.delete(id);
-    return food.copyWith();
+    return () => _preparedFoodDataSource.put(food.copyWith());
   }
-
-  Future<void> restorePreparedFood(PreparedFoodDBO food) =>
-      _preparedFoodDataSource.put(food.copyWith());
 
   /// Deletes food that was used up more than [keepUsedUpFor] ago.
   Future<void> deleteLongUsedUp() async {

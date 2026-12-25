@@ -1596,11 +1596,6 @@
   },
   "preparedFoodKeptLabel": "Kept under Prepared. It counts once you eat it.",
   "preparedFoodEatLabel": "Eat",
-  "preparedFoodEatenLabel": "Added to {meal}",
-  "@preparedFoodEatenLabel": {
-    "description": "Shown after a prepared portion was logged. meal is Breakfast, Lunch, Dinner or Snack.",
-    "placeholders": {"meal": {"type": "String"}}
-  },
   "preparedFoodRemoveLabel": "Remove from prepared food",
   "preparedFoodRemovedLabel": "Removed from prepared food",
   "preparedFoodUndoLabel": "Undo",
