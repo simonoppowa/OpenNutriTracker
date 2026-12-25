@@ -243,6 +243,46 @@ void main() {
       );
     });
 
+    test('raw keeps its place over a sibling with more portions', () {
+      // Two letters shorter than "baked" and "dried", so without a place of
+      // its own the plain food lost to whichever is counted in more ways.
+      const apple = [
+        ('Apple, baked', 7),
+        ('Apple, dried', 5),
+        ('Apple, raw', 2),
+      ];
+      const apfel = [('Apfel, Mus', 7), ('Apfel, roh', 2)];
+      for (final flagged in [true, false]) {
+        expect(_resolve('apple', apple, flagged: flagged).first, 'Apple, raw');
+        expect(
+          _resolve('Apfel', apfel, german: true, flagged: flagged).first,
+          'Apfel, roh',
+        );
+      }
+      // NFS is still ahead of it, and raw behind another word is a variant.
+      expect(
+        _resolve('beef', const [('Beef, raw', 9), ('Beef, NFS', 2)]).first,
+        'Beef, NFS',
+      );
+      expect(
+        _resolve('kale', const [
+          ('Kale, aa raw', 2),
+          ('Kale, cooked', 5),
+        ]).first,
+        'Kale, cooked',
+      );
+    });
+
+    test('two characters are a word in Chinese, not a letter or two', () {
+      expect(
+        _resolve('土豆', const [
+          ('土豆, 炸薯条', 7),
+          ('土豆, 烤的', 4),
+        ], german: true).first,
+        '土豆, 烤的',
+      );
+    });
+
     test('siblings with no portions at all fall back to the shortest', () {
       expect(
         _resolve('coffee', const [('Coffee, brewed', 0), ('Coffee, Latte', 0)]),
@@ -298,6 +338,43 @@ void main() {
 
       expect(names.first, 'Fisch, Lachs, NFS');
       expect(names, contains(_cannedLachs));
+    });
+
+    test('the plural finds the plain fish too', () {
+      // "2 kleine Lachse"; the query need not be the title letter for
+      // letter, but both records have to be the same food.
+      for (final flagged in [true, false]) {
+        expect(
+          _resolve('Lachse', _lachs, german: true, flagged: flagged).first,
+          'Fisch, Lachs, NFS',
+        );
+        expect(
+          _resolve(
+            'Lachse',
+            [
+              for (var i = 10; i < 30; i++) ('Lachs, in Dosen, Marke $i', 0),
+              ('Fisch, Lachs, NFS', 3),
+            ],
+            german: true,
+            flagged: flagged,
+          ).first,
+          'Fisch, Lachs, NFS',
+        );
+      }
+      expect(
+        _resolve('Lachse', const [
+          (_cannedLachs, 0),
+          ('Fisch, Lachsforelle, NFS', 3),
+        ], german: true).first,
+        _cannedLachs,
+      );
+      expect(
+        _resolve('canned salmon', const [
+          (_cannedSalmon, 0),
+          ('Fish, salmon, NFS', 3),
+        ]).first,
+        _cannedSalmon,
+      );
     });
 
     test('the pick is settled, not flagged as a guess', () {

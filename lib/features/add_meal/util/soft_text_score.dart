@@ -51,6 +51,10 @@ final _unspacedScript = RegExp(
   unicode: true,
 );
 
+/// True when [text] has characters of a script written without spaces, in
+/// which one or two of them are a word.
+bool isUnspaced(String text) => _unspacedScript.hasMatch(text);
+
 /// The character pairs in [text], or the text itself when it is too short
 /// to have any.
 Set<String> _bigrams(String text) {

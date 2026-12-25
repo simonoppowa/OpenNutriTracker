@@ -109,11 +109,15 @@ const noPortionsPenalty = 0.15;
 /// inside it,
 /// and further out they pick the dish over the staple: at four, "green
 /// tea" moves from "Tea, hot, leaf, green" (5 portions) to "Tea, iced,
-/// bottled, green" (11).
+/// bottled, green" (11). A name in a script without spaces has no such
+/// window, because two characters there are a word.
 const _nearLength = 2;
 
 /// FNDDS's "not further specified", which the translations keep as it is.
 const _notFurtherSpecified = 'nfs';
+
+/// How the backend's names say "raw", in English and in German.
+const _raw = {'raw', 'roh'};
 
 /// The heading the survey files its fish under, as the backend's names
 /// spell it: English, and German, the one language it is translated into.
@@ -257,10 +261,12 @@ List<MealEntity> rankForResolution(
 /// The survey files its fish under one heading: its salmon is "Fish,
 /// salmon, NFS", titled "Fish", 0.667 on `salmon`. The SR Legacy "Salmon,
 /// sockeye, canned, total can contents" has the exact title, so it leads
-/// at 0.85 with no portion to log.
+/// at 0.85 with no portion to log. On the plural `Lachse` the title is
+/// still all the query names ([_onlyNames]).
 ///
-/// Only that record takes the lead ([_isPlainFish]), and only with a
-/// portion and fewer words than the leader. Any other heading may be a
+/// Only that record takes the lead ([_plainFish]), and only for the food
+/// the leader is titled as, with a portion and with fewer words than the
+/// leader. Any other heading may be a
 /// dish: "Pie, rhubarb" and "Cookie, chocolate, NFS" look the same as the
 /// fish does, and with "Rhubarb, raw" missing from the list the pie won
 /// over "Rhubarb, frozen, uncooked". The rest of the order, and every
@@ -268,9 +274,8 @@ List<MealEntity> rankForResolution(
 List<MealEntity> _preferPlainFish(List<MealEntity> ranked, String query) {
   if (ranked.isEmpty) return ranked;
   final leader = ranked.first;
-  final queryTokens = tokenize(query);
-  if (!_hasNoPortion(leader) ||
-      !_sameTokens(tokenize(leader.scoringName), queryTokens)) {
+  final food = tokenize(leader.scoringName);
+  if (!_hasNoPortion(leader) || !_onlyNames(tokenize(query), food)) {
     return ranked;
   }
 
@@ -278,7 +283,7 @@ List<MealEntity> _preferPlainFish(List<MealEntity> ranked, String query) {
     (meal) =>
         meal.source == MealSourceEntity.fdc &&
         meal.portions.isNotEmpty &&
-        _isPlainFish(meal.name, queryTokens),
+        _sameTokens(_plainFish(meal.name), food),
   );
   if (fish == null ||
       tokenize(fish.name).length >= tokenize(leader.name).length) {
@@ -291,16 +296,27 @@ List<MealEntity> _preferPlainFish(List<MealEntity> ranked, String query) {
   ];
 }
 
-/// True for "Fish, salmon, NFS" on `salmon`: the fish heading, the query,
-/// the marker, and nothing else.
-bool _isPlainFish(String? name, Set<String> queryTokens) {
+/// The fish [name] is the survey's plain record of — `salmon` for "Fish,
+/// salmon, NFS": the heading, the fish, the marker, and nothing else — or
+/// nothing when it is no such record.
+Set<String> _plainFish(String? name) {
   final parts = [for (final part in (name ?? '').split(',')) tokenize(part)];
-  return parts.length == 3 &&
+  final isPlain =
+      parts.length == 3 &&
       parts[0].length == 1 &&
       _fishHeadings.contains(parts[0].single) &&
-      _sameTokens(parts[1], queryTokens) &&
       _sameTokens(parts[2], const {_notFurtherSpecified});
+  return isPlain ? parts[1] : const {};
 }
+
+/// True when every one of [queryTokens] is a word of [food], give or take
+/// an inflection: `lachse` for "Lachs", and not `canned salmon` for
+/// "Salmon".
+bool _onlyNames(Set<String> queryTokens, Set<String> food) =>
+    food.isNotEmpty &&
+    queryTokens.every(
+      (token) => food.any((word) => tokenSimilarity(token, word) > 0),
+    );
 
 bool _sameTokens(Set<String> a, Set<String> b) =>
     const SetEquality<String>().equals(a, b);
@@ -356,7 +372,7 @@ List<T> pageForResolution<T>(
     for (final (index, entry) in ordered.indexed)
       if (index < kept ||
           hasPortion(entry.item) != false &&
-              _isPlainFish(name(entry.item), queryTokens))
+              _onlyNames(queryTokens, _plainFish(name(entry.item))))
         entry.item,
   ];
 }
@@ -366,12 +382,14 @@ List<T> pageForResolution<T>(
 ///
 /// Backend siblings — one score, one title — within [_nearLength] of the
 /// shortest of them count as equally short (#1231), and among those the
-/// one marked [_notFurtherSpecified] goes first, then the portions, then
-/// the exact length. So "Coffee, brewed" (14 characters, 7 portions) is
-/// ahead of "Coffee, Latte" (13, 5) and "Coffee, Cuban" (13, 2). The marker
-/// is read after the score and the length, never before: without it
+/// one marked [_notFurtherSpecified] goes first, then the one that is only
+/// [_raw], then the portions, then the exact length. So "Coffee, brewed"
+/// (14 characters, 7 portions) is ahead of "Coffee, Latte" (13, 5) and
+/// "Coffee, Cuban" (13, 2). The marker is read after the score and the length, never before: without it
 /// "Muffin, fruit" (7) would take "Muffin, NFS" (5), and read first it
-/// chases long names such as "Chicken, meatless, NFS" (#1164).
+/// chases long names such as "Chicken, meatless, NFS" (#1164). Raw has its
+/// place because "baked" and "dried" are just two letters longer, and
+/// "Apple, baked" must not win by being counted in more ways.
 ///
 /// The tie-break exists because the text score cannot tell siblings apart
 /// on a query that names only their family. Backend records are scored on
@@ -523,11 +541,8 @@ List<({T item, double score, int length})> _ordered<T>(
       (
         item: item,
         score: key.score,
-        length: _sortLength(nameLength, shortest[family]),
-        marker:
-            key.fromBackend && tokenize(key.name).contains(_notFurtherSpecified)
-            ? 0
-            : 1,
+        length: _sortLength(key.name ?? '', shortest[family]),
+        marker: key.fromBackend ? _markerRank(key.name ?? '') : 2,
         portions: key.portions,
         nameLength: nameLength,
       ),
@@ -556,8 +571,18 @@ List<({T item, double score, int length})> _ordered<T>(
   ];
 }
 
-/// The length a name of [length] is sorted by: [shortest], the shortest of
-/// its backend siblings, when it is within [_nearLength] of it, and its
-/// own otherwise. Null [shortest] is a record with no backend siblings.
-int _sortLength(int length, int? shortest) =>
-    shortest != null && length <= shortest + _nearLength ? shortest : length;
+/// Where a backend [name] stands among equally short siblings: marked
+/// [_notFurtherSpecified], then its title and [_raw] alone, then the rest.
+int _markerRank(String name) {
+  if (tokenize(name).contains(_notFurtherSpecified)) return 0;
+  final qualifiers = tokenize(deriveQualifiers(name));
+  return qualifiers.length == 1 && _raw.contains(qualifiers.single) ? 1 : 2;
+}
+
+/// The length [name] is sorted by: [shortest], the shortest of its backend
+/// siblings, when it is within [_nearLength] of it, and its own otherwise.
+/// Null [shortest] is a record with no backend siblings.
+int _sortLength(String name, int? shortest) {
+  if (shortest == null || isUnspaced(name)) return name.length;
+  return name.length <= shortest + _nearLength ? shortest : name.length;
+}
