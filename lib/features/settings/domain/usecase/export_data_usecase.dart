@@ -80,7 +80,6 @@ class ExportDataUsecase {
     String customActivityTemplateJsonFileName, {
     ExportFormat format = ExportFormat.json,
     String favouriteJsonFileName = 'user_favourites.json',
-    String bodyFatLogJsonFileName = 'body_fat_log.json',
     String userActivityCsvFileName = 'user_activity.csv',
     String userIntakeCsvFileName = 'user_intake.csv',
     String trackedDayCsvFileName = 'user_tracked_day.csv',
@@ -96,7 +95,6 @@ class ExportDataUsecase {
       customActivityTemplateJsonFileName: customActivityTemplateJsonFileName,
       goalSettingsJsonFileName: goalSettingsJsonFileName,
       favouriteJsonFileName: favouriteJsonFileName,
-      bodyFatLogJsonFileName: bodyFatLogJsonFileName,
       userActivityCsvFileName: userActivityCsvFileName,
       userIntakeCsvFileName: userIntakeCsvFileName,
       trackedDayCsvFileName: trackedDayCsvFileName,
@@ -160,7 +158,6 @@ class ExportDataUsecase {
     required String customActivityTemplateJsonFileName,
     String goalSettingsJsonFileName = 'goal_settings.json',
     String favouriteJsonFileName = 'user_favourites.json',
-    String bodyFatLogJsonFileName = 'body_fat_log.json',
     String userActivityCsvFileName = 'user_activity.csv',
     String userIntakeCsvFileName = 'user_intake.csv',
     String trackedDayCsvFileName = 'user_tracked_day.csv',
@@ -307,7 +304,7 @@ class ExportDataUsecase {
           );
           archive.addFile(
             ArchiveFile(
-              bodyFatLogJsonFileName,
+              BodyFatLogRepository.backupFileName,
               bodyFatLogBytes.length,
               bodyFatLogBytes,
             ),

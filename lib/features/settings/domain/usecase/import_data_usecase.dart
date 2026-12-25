@@ -104,7 +104,6 @@ class ImportDataUsecase {
     String customActivityTemplateJsonFileName, {
     String goalSettingsJsonFileName = 'goal_settings.json',
     String favouriteJsonFileName = 'user_favourites.json',
-    String bodyFatLogJsonFileName = 'body_fat_log.json',
   }) async {
     final startedOn = ProfileStamp.now();
     final archive = await _pickAndDecodeArchive();
@@ -150,7 +149,9 @@ class ImportDataUsecase {
         : _decodeJsonList(weightLogFile, WeightLogDBO.fromJson);
 
     // The body fat log (#1287), absent from zips written before it existed.
-    final bodyFatLogFile = archive.findFile(bodyFatLogJsonFileName);
+    final bodyFatLogFile = archive.findFile(
+      BodyFatLogRepository.backupFileName,
+    );
     final bodyFatLogDBOs = bodyFatLogFile == null
         ? null
         : _decodeJsonList(bodyFatLogFile, BodyFatLogDBO.fromJson);

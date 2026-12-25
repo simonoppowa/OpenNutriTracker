@@ -3,6 +3,9 @@ import 'package:opennutritracker/core/data/dbo/body_fat_log_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/body_fat_log_entity.dart';
 
 class BodyFatLogRepository {
+  /// The log's file in a JSON backup, see `docs/export-format.md`.
+  static const backupFileName = 'body_fat_log.json';
+
   final BodyFatLogDataSource _dataSource;
 
   BodyFatLogRepository(this._dataSource);
