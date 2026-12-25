@@ -154,16 +154,12 @@ List<double> _waterYs(WidgetTester tester) => tester
     .toList();
 
 void _expectEveryDayOnce(WidgetTester tester) {
-  expect(
-    _calorieYs(tester),
-    [for (var i = 0; i < _windowDays; i++) _goalKcal + i],
-    reason: 'one calorie point per calendar day, none skipped or doubled',
-  );
-  expect(
-    _waterYs(tester),
-    [for (var i = 0; i < _windowDays; i++) 100.0 + i],
-    reason: 'one water point per calendar day, none skipped or doubled',
-  );
+  expect(_calorieYs(tester), [
+    for (var i = 0; i < _windowDays; i++) _goalKcal + i,
+  ], reason: 'one calorie point per calendar day, none skipped or doubled');
+  expect(_waterYs(tester), [
+    for (var i = 0; i < _windowDays; i++) 100.0 + i,
+  ], reason: 'one water point per calendar day, none skipped or doubled');
   // Every window day is on track: the streak runs the whole window, and this
   // week holds exactly seven days, level with the prior week (no chip).
   expect(find.text('$_windowDays'), findsOneWidget);
@@ -200,43 +196,35 @@ void main() {
     expect(find.text('0'), findsOneWidget, reason: 'no streak');
   });
 
-  group(
-    'window spanning an autumn fall-back',
-    () {
-      // Europe/Berlin fell back on 2025-10-26: 2025-10-01 .. 2025-10-30, with
-      // the week 2025-10-24 .. 2025-10-30 across it too.
-      testWidgets('plots every calendar day once and starts the week right', (
+  group('window spanning an autumn fall-back', () {
+    // Europe/Berlin fell back on 2025-10-26: 2025-10-01 .. 2025-10-30, with
+    // the week 2025-10-24 .. 2025-10-30 across it too.
+    testWidgets('plots every calendar day once and starts the week right', (
+      tester,
+    ) async {
+      TrendsPage.clock = () => DateTime(2025, 10, 30, 9);
+      await _pump(
         tester,
-      ) async {
-        TrendsPage.clock = () => DateTime(2025, 10, 30, 9);
-        await _pump(
-          tester,
-          _everyDay(DateTime(2025, 10, 1), DateTime(2025, 10, 30)),
-        );
-        _expectEveryDayOnce(tester);
-      });
-    },
-    skip: _skipUnless(DateTime(2025, 10, 26), 25, 'autumn fall-back'),
-  );
+        _everyDay(DateTime(2025, 10, 1), DateTime(2025, 10, 30)),
+      );
+      _expectEveryDayOnce(tester);
+    });
+  }, skip: _skipUnless(DateTime(2025, 10, 26), 25, 'autumn fall-back'));
 
-  group(
-    'window spanning a spring-forward',
-    () {
-      // Europe/Berlin springs forward on 2026-03-29: 2026-03-04 .. 2026-04-02,
-      // with the week 2026-03-27 .. 2026-04-02 across it too. The 24-hour
-      // form skips Mar 28's key, starts the week on Mar 26 (eight days) and
-      // cuts the streak a day short.
-      testWidgets('plots every calendar day once and starts the week right', (
+  group('window spanning a spring-forward', () {
+    // Europe/Berlin springs forward on 2026-03-29: 2026-03-04 .. 2026-04-02,
+    // with the week 2026-03-27 .. 2026-04-02 across it too. The 24-hour
+    // form skips Mar 28's key, starts the week on Mar 26 (eight days) and
+    // cuts the streak a day short.
+    testWidgets('plots every calendar day once and starts the week right', (
+      tester,
+    ) async {
+      TrendsPage.clock = () => DateTime(2026, 4, 2, 9);
+      await _pump(
         tester,
-      ) async {
-        TrendsPage.clock = () => DateTime(2026, 4, 2, 9);
-        await _pump(
-          tester,
-          _everyDay(DateTime(2026, 3, 4), DateTime(2026, 4, 2)),
-        );
-        _expectEveryDayOnce(tester);
-      });
-    },
-    skip: _skipUnless(DateTime(2026, 3, 29), 23, 'spring-forward'),
-  );
+        _everyDay(DateTime(2026, 3, 4), DateTime(2026, 4, 2)),
+      );
+      _expectEveryDayOnce(tester);
+    });
+  }, skip: _skipUnless(DateTime(2026, 3, 29), 23, 'spring-forward'));
 }

@@ -58,25 +58,17 @@ void main() {
     _expectCalendarDays(DateTime(2026, 6, 15), 30);
   });
 
-  group(
-    'history spanning an autumn fall-back',
-    () {
-      // Europe/Berlin fell back on 2025-10-26: 2025-10-12 .. 2025-11-10.
-      test('every entry sits on a calendar midnight', () {
-        _expectCalendarDays(DateTime(2025, 11, 10), 30);
-      });
-    },
-    skip: _skipUnless(DateTime(2025, 10, 26), 25, 'autumn fall-back'),
-  );
+  group('history spanning an autumn fall-back', () {
+    // Europe/Berlin fell back on 2025-10-26: 2025-10-12 .. 2025-11-10.
+    test('every entry sits on a calendar midnight', () {
+      _expectCalendarDays(DateTime(2025, 11, 10), 30);
+    });
+  }, skip: _skipUnless(DateTime(2025, 10, 26), 25, 'autumn fall-back'));
 
-  group(
-    'history spanning a spring-forward',
-    () {
-      // Europe/Berlin springs forward on 2026-03-29: 2026-03-12 .. 2026-04-10.
-      test('every entry sits on a calendar midnight', () {
-        _expectCalendarDays(DateTime(2026, 4, 10), 30);
-      });
-    },
-    skip: _skipUnless(DateTime(2026, 3, 29), 23, 'spring-forward'),
-  );
+  group('history spanning a spring-forward', () {
+    // Europe/Berlin springs forward on 2026-03-29: 2026-03-12 .. 2026-04-10.
+    test('every entry sits on a calendar midnight', () {
+      _expectCalendarDays(DateTime(2026, 4, 10), 30);
+    });
+  }, skip: _skipUnless(DateTime(2026, 3, 29), 23, 'spring-forward'));
 }
