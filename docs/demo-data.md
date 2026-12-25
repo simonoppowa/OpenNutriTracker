@@ -28,7 +28,9 @@ shipped-in-every-build feature:
   second profile leaves the first one's banner alone — cleared for free by
   `DeleteAllUserDataUsecase.deleteAll()` (which already wipes the whole
   config box) and defensively re-cleared when real onboarding completes
-  (`OnboardingBloc.saveOnboardingData`).
+  (`OnboardingBloc.saveOnboardingData`). Older builds kept it in the app box
+  and copied it between profiles; `ConfigDataSource.dropStaleDemoFlags`
+  cleans that up once, at the first start after the update.
 
 Both callers share [`lib/core/utils/demo/`](../lib/core/utils/demo/) — this
 is **not** dev-only, since the onboarding flow needs it in every build:

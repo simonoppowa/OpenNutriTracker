@@ -2,6 +2,7 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/dbo/app_theme_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/utils/demo/demo_profile_name.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 
 /// Reads and writes the app config, which is split across two boxes:
@@ -100,8 +101,14 @@ class ConfigDataSource {
   /// switch to land between them, writing the two halves of one config into
   /// two different profiles (#944). Resolving and starting both in the same
   /// synchronous step closes it.
+  ///
+  /// The app box's copy leaves `isDemoData` out: a value there is how
+  /// [dropStaleDemoFlags] knows an older build wrote it.
   Future<void> _writeBoth(ConfigDBO config) async {
-    final app = _appBox.put(_configKey, ConfigDBO.fromJson(config.toJson()));
+    final app = _appBox.put(
+      _configKey,
+      ConfigDBO.fromJson(config.toJson())..isDemoData = null,
+    );
     final profile = _profileBox.put(
       _configKey,
       ConfigDBO.fromJson(config.toJson()),
@@ -129,8 +136,65 @@ class ConfigDataSource {
     if (_appBox.containsKey(_configKey)) return;
     final profile = _profileBox.get(_configKey);
     if (profile != null) {
-      await _appBox.put(_configKey, ConfigDBO.fromJson(profile.toJson()));
+      await _appBox.put(
+        _configKey,
+        ConfigDBO.fromJson(profile.toJson())..isDemoData = null,
+      );
     }
+  }
+
+  /// One-time upgrade path for the demo flag. Older builds read it from the
+  /// shared app box, and every settings write copied what they read into
+  /// the active profile's box. A profile with real data could so end up
+  /// with a `true` of its own, which nothing read until now, and would show
+  /// the demo banner, whose button wipes the profile.
+  ///
+  /// Only a profile that still carries the name the seeder gave it keeps
+  /// its flag. A demo profile the user renamed loses its banner, which is
+  /// the safe way to be wrong. Runs while the app box holds a value, which
+  /// this build never writes, and clears that value last, so an interrupted
+  /// run starts over.
+  Future<void> dropStaleDemoFlags() async {
+    if (_appBox.get(_configKey)?.isDemoData == null) return;
+    for (final profile in _db.profileBox.values.toList()) {
+      if (profile.name == demoProfileName) continue;
+      if (profile.id == _db.activeProfileId) {
+        await _dropDemoFlag(_profileBox);
+        continue;
+      }
+      try {
+        final box = await _db.openScopedBox<ConfigDBO>(
+          HiveDBProvider.configBoxName,
+          profile.boxSuffix,
+        );
+        try {
+          await _dropDemoFlag(box);
+        } finally {
+          await _db.closeScopedBox<ConfigDBO>(
+            HiveDBProvider.configBoxName,
+            profile.boxSuffix,
+          );
+        }
+      } catch (error, stackTrace) {
+        // Another profile's unreadable box must not stop the app starting
+        // on this one.
+        _log.warning(
+          'Could not check a profile for a stale demo flag',
+          error,
+          stackTrace,
+        );
+      }
+    }
+    await _updateAppOnly((c) => c.isDemoData = null);
+  }
+
+  Future<void> _dropDemoFlag(Box<ConfigDBO> box) async {
+    final stored = box.get(_configKey);
+    if (stored?.isDemoData != true) return;
+    await box.put(
+      _configKey,
+      ConfigDBO.fromJson(stored!.toJson())..isDemoData = false,
+    );
   }
 
   Future<void> addConfig(ConfigDBO configDBO) async {
