@@ -22,12 +22,17 @@ class AddItemBottomSheet extends StatelessWidget {
   /// already committed to a meal type.
   final IntakeTypeEntity? suggestedType;
 
+  /// Opens the weight entry. When set, a Weight tile leads the list; the
+  /// sheet closes before this is called. Set only on the Trends tab (#531).
+  final VoidCallback? onAddWeight;
+
   const AddItemBottomSheet({
     super.key,
     required this.day,
     this.showActivityTracking = true,
     this.usesImperialUnits = false,
     this.suggestedType,
+    this.onAddWeight,
   });
 
   @override
@@ -48,6 +53,25 @@ class AddItemBottomSheet extends StatelessWidget {
                     ),
               ),
             ),
+            if (onAddWeight != null) ...[
+              Semantics(
+                identifier: 'add-item-weight',
+                child: ListTile(
+                  title: Text(
+                    S.of(context).weightHistoryWeightLabel,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                  ),
+                  leading: const Icon(Icons.monitor_weight_outlined),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    onAddWeight!();
+                  },
+                ),
+              ),
+              const Divider(indent: 16, endIndent: 16),
+            ],
             _buildRecentSection(context),
           if (showActivityTracking) ...[
             Semantics(

@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/presentation/widgets/home_appbar.dart';
 import 'package:opennutritracker/features/home/home_page.dart';
 import 'package:opennutritracker/core/presentation/widgets/main_appbar.dart';
 import 'package:opennutritracker/features/profile/profile_page.dart';
+import 'package:opennutritracker/features/trends/presentation/log_weight.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -208,12 +209,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   Future<void> _onFabPressed(BuildContext context) async {
     final config = await locator<GetConfigUsecase>().getConfig();
     if (!context.mounted) return;
+    final onTrends = _bodyPages[_selectedPageIndex] is TrendsPage;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       // A tall sheet (large font) stops below the status bar.
       useSafeArea: true,
-      builder: (BuildContext context) {
+      builder: (_) {
         return AddItemBottomSheet(
           day: DateTime.now(),
           showActivityTracking: config.showActivityTracking,
@@ -222,6 +224,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             DateTime.now(),
             mealSharesPct: config.mealKcalSharesPct,
           ),
+          // #531: on Trends the weight leads the sheet, food stays below it.
+          onAddWeight: onTrends
+              ? () => logWeightFromTrends(context, config.bodyWeightUnit)
+              : null,
         );
       },
     );
