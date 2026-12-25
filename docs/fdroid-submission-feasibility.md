@@ -18,6 +18,8 @@ Checked again on `develop` at version `2.7.0+69`. This section is current; every
 
 Play Billing matters on its own: `com.android.billingclient:billing:9.1.0` depends on `play-services-base`, `play-services-location` and `transport-backend-cct`, so replacing only the scanner leaves Play Services in the APK.
 
+No other proprietary library, prebuilt binary or Maven repository stands in the way. Every Android plugin in the lockfile was checked, including `health`, `home_widget` and `speech_to_text`, which came after the first review. The plugins bundle nothing but Gradle wrapper jars, which `scandelete` removes. Of the native libraries in the APK only `libbarhopper_v3.so` is proprietary, and it belongs to ML Kit; the others come from Flutter, AndroidX, Sentry and `jni`.
+
 Labels that do not block inclusion:
 
 - `NonFreeNet` or `TetheredNet` for the Supabase food search is likely. The optional AI providers may add to it.
