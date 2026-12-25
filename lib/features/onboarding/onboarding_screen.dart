@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:introduction_screen/introduction_screen.dart';
@@ -7,6 +9,7 @@ import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
+import 'package:opennutritracker/core/utils/app_shortcut/app_shortcut_channel.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/notification_service.dart';
@@ -72,8 +75,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// that page reveals the errors for fields the user never left.
   final _bodyMeasurementsShowErrors = ValueNotifier<int>(0);
 
+  /// There is no profile to log to yet, so a shortcut (#1414) only opens the
+  /// app. Its values are dropped here, or the main screen would offer them
+  /// for the profile that comes out of onboarding.
+  late final StreamSubscription<void> _shortcutArrivals;
+
   @override
   void initState() {
+    _shortcutArrivals = AppShortcutChannel.arrivals.listen(
+      (_) => AppShortcutChannel.takePendingRequests(),
+    );
+    AppShortcutChannel.takePendingRequests();
     _onboardingBloc = locator<OnboardingBloc>();
     // The bloc is a singleton and its state persists, so a second trip
     // through onboarding (adding a profile) used to skip loading entirely:
@@ -87,6 +99,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   void dispose() {
+    _shortcutArrivals.cancel();
     _bodyMeasurementsShowErrors.dispose();
     super.dispose();
   }

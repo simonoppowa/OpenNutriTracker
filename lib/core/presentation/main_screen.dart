@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/presentation/app_shortcut_opener.dart';
 import 'package:opennutritracker/core/presentation/widgets/add_item_bottom_sheet.dart';
 import 'package:opennutritracker/core/presentation/widgets/demo_mode_banner.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/utils/app_shortcut/app_shortcut_channel.dart';
 import 'package:opennutritracker/core/utils/health_rationale_service.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/meal_type_suggester.dart';
@@ -31,6 +35,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   /// screen twice — but it would spend two channel round trips finding out.
   bool _checkingHealthRationale = false;
 
+  /// Shortcuts and Siri actions that run while the app is open (#1414).
+  late final StreamSubscription<void> _shortcutArrivals;
+
   late List<Widget> _bodyPages;
   late List<PreferredSizeWidget> _appbarPages;
 
@@ -38,11 +45,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _shortcutArrivals = AppShortcutChannel.arrivals.listen((_) {
+      if (mounted) AppShortcutOpener.openPending(context);
+    });
     _loadConfigDrivenUi();
   }
 
   @override
   void dispose() {
+    _shortcutArrivals.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -77,6 +88,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() => _isDemoData = config.isDemoData);
     await _maybeOpenHealthRationale();
+    // One that started the app, or ran while no main screen was there.
+    if (mounted) await AppShortcutOpener.openPending(context);
   }
 
   /// Opens the health-sync screen when Health Connect asked the app to explain

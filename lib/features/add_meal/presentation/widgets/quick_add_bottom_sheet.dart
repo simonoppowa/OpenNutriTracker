@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/utils/app_shortcut/app_shortcut_request.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
@@ -12,6 +13,7 @@ import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/navigation_predicates.dart';
 import 'package:opennutritracker/core/utils/sheet_bottom_inset.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
@@ -42,12 +44,21 @@ class QuickAddBottomSheet extends StatefulWidget {
   /// which logging on its own would leave and lose.
   final bool addsToListOnly;
 
+  /// Close only this sheet after logging, instead of leaving for home.
+  final bool returnsToCaller;
+
+  /// What a shortcut filled in (#1414). The title then names the meal too,
+  /// which no screen before this one has.
+  final QuickAddShortcutRequest? prefill;
+
   const QuickAddBottomSheet({
     super.key,
     required this.intakeType,
     required this.day,
     this.logTray,
     this.addsToListOnly = false,
+    this.returnsToCaller = false,
+    this.prefill,
   });
 
   @override
@@ -68,6 +79,8 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   @override
   void initState() {
     super.initState();
+    final prefill = widget.prefill;
+    if (prefill != null) _fillIn(prefill);
     _titleController.addListener(_onRequiredFieldChanged);
     _energyController.addListener(_onRequiredFieldChanged);
     // The button reads "Add" or "Add to list" from the list's state, which
@@ -87,6 +100,23 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     _proteinController.dispose();
     super.dispose();
   }
+
+  void _fillIn(QuickAddShortcutRequest prefill) {
+    final usesKj = context.read<EnergyUnitProvider>().usesKilojoules;
+    final kcal = prefill.energyKcal;
+    _titleController.text = prefill.name;
+    _energyController.text = _fieldText(
+      kcal != null && usesKj ? UnitCalc.kcalToKj(kcal) : kcal,
+    );
+    _carbsController.text = _fieldText(prefill.carbs);
+    _fatController.text = _fieldText(prefill.fat);
+    _proteinController.text = _fieldText(prefill.protein);
+  }
+
+  /// With at most the two decimals the fields accept, and no trailing zeros.
+  static String _fieldText(double? value) => value == null
+      ? ''
+      : value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
 
   void _onRequiredFieldChanged() => setState(() {});
 
@@ -170,10 +200,14 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       // removes every route (including this sheet's), so reading from
       // context afterwards would be looking up a deactivated widget.
       final addedMessage = S.of(context).quickAddAddedSnack(mealTypeLabel);
-      Navigator.of(context, rootNavigator: true).pushNamedAndRemoveUntil(
-        NavigationOptions.mainRoute,
-        (route) => false,
-      );
+      if (widget.returnsToCaller) {
+        closeOwnRoute(context);
+      } else {
+        Navigator.of(context, rootNavigator: true).pushNamedAndRemoveUntil(
+          NavigationOptions.mainRoute,
+          (route) => false,
+        );
+      }
       scaffoldMessenger.showSnackBar(
         SnackBar(
           content: Text(addedMessage),
@@ -281,18 +315,32 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: Text(
-                s.quickAddBottomSheetTitle,
+                widget.prefill == null
+                    ? s.quickAddBottomSheetTitle
+                    : '${_intakeTypeLabel(context, widget.intakeType)} · '
+                          '${s.quickAddBottomSheetTitle}',
                 style: Theme.of(context).textTheme.titleLarge,
                 textAlign: TextAlign.center,
               ),
             ),
+            if (widget.prefill?.hasUnusedValues ?? false)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Text(
+                  s.shortcutValuesUnusedNotice,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ),
             _field(
               controller: _titleController,
               identifier: 'quick-add-title',
               label: s.quickAddTitleHint,
               isRequired: true,
               numeric: false,
-              autofocus: true,
+              // Filled in, there is something to read before typing.
+              autofocus: widget.prefill == null,
             ),
             _field(
               controller: _energyController,

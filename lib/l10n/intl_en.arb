@@ -1590,5 +1590,13 @@
   "removeIngredientLabel": "Remove ingredient",
   "@removeIngredientLabel": {
     "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
+  },
+  "shortcutValuesUnusedNotice": "Some values from the shortcut couldn't be used. Please check the entry.",
+  "@shortcutValuesUnusedNotice": {
+    "description": "Shown on a food entry that Apple Shortcuts or Siri filled in, when a value was out of range or not a number, or a text was too long and was cut."
+  },
+  "shortcutCameraOpenSnack": "Close the camera, then run the shortcut again.",
+  "@shortcutCameraOpenSnack": {
+    "description": "Shown when an Apple Shortcuts or Siri action runs while a scanner screen is open in the app."
   }
 }
