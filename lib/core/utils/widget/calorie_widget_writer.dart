@@ -93,17 +93,15 @@ class HomeWidgetCalorieStore implements CalorieWidgetStore {
   }
 
   @override
-  Future<void> writeWater(
-    WaterWidgetSnapshot water,
-    S s, {
-    int? generation,
-  }) => _serially(() async {
-    if (generation != null && generation != _generation) return;
-    await _saveWater({
-      WaterWidgetSnapshot.labelsStorageKey: WaterWidgetSnapshot.encodeLabels(s),
-      WaterWidgetSnapshot.storageKey: water.encode(s),
-    });
-  });
+  Future<void> writeWater(WaterWidgetSnapshot water, S s, {int? generation}) =>
+      _serially(() async {
+        if (generation != null && generation != _generation) return;
+        await _saveWater({
+          WaterWidgetSnapshot.labelsStorageKey:
+              WaterWidgetSnapshot.encodeLabels(s),
+          WaterWidgetSnapshot.storageKey: water.encode(s),
+        });
+      });
 
   /// Without a stored snapshot (before the first Home load, or after a
   /// wipe) only the language-only labels are written; the figure labels
