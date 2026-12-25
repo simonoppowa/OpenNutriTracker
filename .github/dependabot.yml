@@ -41,6 +41,10 @@ updates:
       - dependency-name: "build_runner"
       - dependency-name: "hive_ce_generator"
       - dependency-name: "mockito"
+      # Version 11 drops the Android options that hold the Hive key, so it
+      # must not land until #1210 has shipped in a release. Drop it then.
+      - dependency-name: "flutter_secure_storage"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
