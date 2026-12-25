@@ -1,6 +1,5 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
-import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class UserBMIEntity extends Equatable {
@@ -74,26 +73,5 @@ enum UserNutritionalStatus {
         break;
     }
     return riskStatus;
-  }
-
-  /// The fixed colour of this category (#522). It is read from the built-in
-  /// palettes and not from the theme's `primary`, which carries the user's
-  /// accent. The three obesity classes share the error red; their names tell
-  /// them apart, so never show this colour without [getName].
-  Color getColor(Brightness brightness) {
-    final isDark = brightness == Brightness.dark;
-    final palette = isDark ? AppPalette.dark : AppPalette.light;
-    switch (this) {
-      case UserNutritionalStatus.underWeight:
-        return isDark ? const Color(0xFF7FB6F0) : const Color(0xFF2F6FB0);
-      case UserNutritionalStatus.normalWeight:
-        return palette.accent;
-      case UserNutritionalStatus.preObesity:
-        return palette.carbsColor;
-      case UserNutritionalStatus.obesityClassI:
-      case UserNutritionalStatus.obesityClassII:
-      case UserNutritionalStatus.obesityClassIII:
-        return palette.colorScheme.error;
-    }
   }
 }

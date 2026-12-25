@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/styles/accent_colors.dart';
@@ -9,12 +7,7 @@ import 'package:opennutritracker/core/utils/calc/bmi_calc.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/bmi_overview.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
-/// WCAG 2.x contrast ratio.
-double _contrast(Color a, Color b) {
-  final la = a.computeLuminance();
-  final lb = b.computeLuminance();
-  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
-}
+import '../../../../helpers/contrast.dart';
 
 const _blue = (Color(0xFF2F6FB0), Color(0xFF7FB6F0));
 const _green = (Color(0xFF0E7A4D), Color(0xFF34D08A));
@@ -102,14 +95,14 @@ void main() {
           await _pump(tester, bmi, base);
           final ring = _ring(tester);
           expect(
-            _contrast((ring.border! as Border).top.color, base.canvas),
+            contrastRatio((ring.border! as Border).top.color, base.canvas),
             greaterThanOrEqualTo(3),
             reason: 'ring on canvas at $bmi',
           );
           final fill = Color.alphaBlend(ring.color!, base.canvas);
           for (final text in ['$bmi', 'BMI']) {
             expect(
-              _contrast(
+              contrastRatio(
                 tester.widget<Text>(find.text(text)).style!.color!,
                 fill,
               ),

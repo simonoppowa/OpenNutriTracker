@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/bmi_category_color.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/bmi_info_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 

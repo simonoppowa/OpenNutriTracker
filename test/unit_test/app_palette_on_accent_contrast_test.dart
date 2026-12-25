@@ -5,13 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 
-/// WCAG 2.x contrast ratio, computed here rather than borrowed from the code
-/// under test so the test checks the formula, not itself.
-double _contrast(Color a, Color b) {
-  final la = a.computeLuminance();
-  final lb = b.computeLuminance();
-  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
-}
+import '../helpers/contrast.dart';
 
 const _white = Color(0xFFFFFFFF);
 const _ink = Color(0xFF20201C);
@@ -22,7 +16,7 @@ String _hex(Color c) => '0x${c.toARGB32().toRadixString(16).toUpperCase()}';
 
 void _expectReadable(AppPalette base, Color accent) {
   final onAccent = base.withAccent(accent).onAccent;
-  final chosen = _contrast(onAccent, accent);
+  final chosen = contrastRatio(onAccent, accent);
   expect(
     chosen,
     greaterThanOrEqualTo(_wcagAa),
@@ -33,8 +27,8 @@ void _expectReadable(AppPalette base, Color accent) {
 
   // The warm ink is preferred; black only stands in when neither white nor
   // the ink reaches AA.
-  final white = _contrast(_white, accent);
-  final ink = _contrast(_ink, accent);
+  final white = contrastRatio(_white, accent);
+  final ink = contrastRatio(_ink, accent);
   final warmReachesAa = math.max(white, ink) >= _wcagAa;
   if (warmReachesAa) {
     expect(
