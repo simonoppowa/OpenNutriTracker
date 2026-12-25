@@ -19,6 +19,7 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_photo_interpreter.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_text_usecase.dart';
+import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/bulk_add_bloc.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_photo_encoder.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_label.dart';
@@ -45,12 +46,18 @@ class BulkAddScreenArguments {
   /// copy of the field they just filled in.
   final String? initialText;
 
+  /// Whether [initialText] is matched at once. False leaves it in the field
+  /// for the user to read first and search.
+  final bool searchInitialText;
+
   /// Opened from the Snap meal tile: go straight to the camera, or to the AI
   /// setup when no model that can read a photo is configured yet.
   final bool startWithPhoto;
 
   /// The add-food screen's "To log" list. With one, the button puts the
-  /// checked rows on it and returns there instead of logging them.
+  /// checked rows on it and returns there instead of logging them. Without
+  /// one (a shortcut, #1414), it logs them and closes this screen, and the
+  /// title names the meal, which no screen before this one has.
   final LogTray? logTray;
 
   const BulkAddScreenArguments(
@@ -58,6 +65,7 @@ class BulkAddScreenArguments {
     this.day,
     this.usesImperialUnits, {
     this.initialText,
+    this.searchInitialText = true,
     this.startWithPhoto = false,
     this.logTray,
   });
@@ -319,9 +327,11 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
       final initialText = _args.initialText;
       if (initialText != null && initialText.trim().isNotEmpty) {
         _textController.text = initialText;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _onParsePressed();
-        });
+        if (_args.searchInitialText) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _onParsePressed();
+          });
+        }
       } else if (_args.startWithPhoto) {
         WidgetsBinding.instance.addPostFrameCallback(
           (_) => unawaited(_startWithPhoto()),
@@ -372,11 +382,16 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
         // photographed.
         title: BlocBuilder<BulkAddBloc, BulkAddState>(
           bloc: _bloc,
-          builder: (context, state) => Text(
-            state is BulkAddLoadedState && state.rows.isNotEmpty
+          builder: (context, state) {
+            final title = state is BulkAddLoadedState && state.rows.isNotEmpty
                 ? S.of(context).bulkAddReviewTitle
-                : S.of(context).bulkAddTitle,
-          ),
+                : S.of(context).bulkAddTitle;
+            if (_args.logTray != null) return Text(title);
+            final meal = AddMealExtension.fromIntakeTypeEntity(
+              _args.intakeTypeEntity,
+            ).getTypeName(context);
+            return Text('$meal · $title');
+          },
         ),
         actions: [
           // Only offered when the user has a key enabled. There is no
@@ -1763,6 +1778,8 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
         // The reviewed rows join the list only when the batch is confirmed,
         // so logging this entry on its own would leave and lose them.
         addsToListOnly: true,
+        // Without a list it does log on its own, and comes back to the rows.
+        returnsToCaller: true,
       ),
     );
   }
@@ -1916,8 +1933,6 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(S.of(context).infoAddedIntakeLabel)));
-    Navigator.of(
-      context,
-    ).popUntil(ModalRoute.withName(NavigationOptions.mainRoute));
+    closeOwnRoute(context);
   }
 }
