@@ -411,8 +411,8 @@ One thing #575 gets right and is worth repeating: do **not** commit F-Droid buil
 
    ```yaml
    Builds:
-     - versionName: 2.7.0
-       versionCode: 69
+     - versionName: <next release>
+       versionCode: <its build number>
        commit: <full sha of a release that contains NoTipStore and a free scanner>
        srclibs:
          - flutter@stable

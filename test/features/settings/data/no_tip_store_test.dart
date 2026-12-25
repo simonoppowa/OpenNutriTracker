@@ -21,6 +21,8 @@ void main() {
 
     test('start-up finds nothing to recover and records no tip', () async {
       await tipJar.start();
+      // Purchases are handled after start() returns.
+      await Future<void>.delayed(Duration.zero);
 
       expect(config.writes, 0);
     });
