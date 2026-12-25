@@ -307,8 +307,13 @@ Future<void> initLocator() async {
     () => RecipeBuilderBloc(locator(), locator()),
   );
   locator.registerFactoryParam<RecipeImportReviewBloc, SchemaOrgRecipe, void>(
-    (recipe, _) =>
-        RecipeImportReviewBloc(locator(), locator(), locator(), locator(), recipe),
+    (recipe, _) => RecipeImportReviewBloc(
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      recipe,
+    ),
   );
   locator.registerFactory<RecipeDetailBloc>(
     () => RecipeDetailBloc(locator(), locator()),
