@@ -24,6 +24,7 @@ import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
+import 'package:opennutritracker/features/settings/domain/health_deletions_backup.dart';
 import 'package:opennutritracker/features/settings/domain/tracked_day_boundary_record.dart';
 
 /// The two export shapes available from Settings → Export / Import App Data.
@@ -62,8 +63,8 @@ class ExportDataUsecase {
   /// JSON export contains JSON files only and is what the app re-imports
   /// from. CSV export contains CSV files only and is intended for
   /// opening in a spreadsheet — recipes, photos, the weight log, Custom
-  /// activity templates, goal settings and favourites are omitted from CSV
-  /// because their shape doesn't flatten cleanly. A user who wants both can
+  /// activity templates, goal settings, health deletions and favourites are
+  /// omitted from CSV because their shape doesn't flatten cleanly. A user who wants both can
   /// run the export twice. See `docs/export-format.md` for the schema.
   Future<bool> exportData(
     String exportZipFileName,
@@ -321,6 +322,26 @@ class ExportDataUsecase {
             goalSettingsBytes,
           ),
         );
+
+        // The health records the user deleted (#1422), so the health import
+        // does not bring them back after a restore. Left out when there are
+        // none, which reads the same as a bundle from before the file.
+        final healthDeletions = HealthDeletionsBackup.toJson(
+          await _configRepository.getConfigHealthDeletedWorkouts(),
+          now: DateTime.now(),
+          lastImportAt:
+              (await _configRepository.getConfigDBO()).healthLastImportAt,
+        );
+        if (healthDeletions != null) {
+          final bytes = utf8.encode(healthDeletions);
+          archive.addFile(
+            ArchiveFile(
+              HealthDeletionsBackup.jsonFileName,
+              bytes.length,
+              bytes,
+            ),
+          );
+        }
       }
     });
 

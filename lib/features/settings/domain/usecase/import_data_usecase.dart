@@ -25,6 +25,7 @@ import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
+import 'package:opennutritracker/features/settings/domain/health_deletions_backup.dart';
 import 'package:opennutritracker/features/settings/domain/tracked_day_boundary_record.dart';
 
 /// Opens the system file picker for a single file of any type and resolves
@@ -78,10 +79,11 @@ class ImportDataUsecase {
        _restoreTrackedDays = restoreTrackedDays;
 
   /// Imports user activity, intake, tracked day, and (optionally) recipe,
-  /// weight log, Custom activity template, goal settings and favourites
-  /// data from a zip file containing JSON files. Recipe, weight log,
-  /// template, goal settings and favourites files are treated as optional
-  /// so zips exported by older versions still import.
+  /// weight log, Custom activity template, goal settings, health deletions
+  /// and favourites data from a zip file containing JSON files. Recipe,
+  /// weight log, template, goal settings, health deletions and favourites
+  /// files are treated as optional so zips exported by older versions still
+  /// import.
   ///
   /// Returns true when the import completed. Throws an
   /// [ExportImportFailure] whose reason says what went wrong — including
@@ -168,12 +170,41 @@ class ImportDataUsecase {
             ),
           );
 
+    // The health records deleted before the backup (#1422), absent from
+    // zips written before they were exported or without any deletion.
+    final healthDeletionsFile = archive.findFile(
+      HealthDeletionsBackup.jsonFileName,
+    );
+    final healthDeletions = healthDeletionsFile == null
+        ? null
+        : ExportImportFailure.guardSync(
+            ExportImportFailureReason.unreadableOrWrongFormat,
+            'Could not parse ${healthDeletionsFile.name}',
+            () => HealthDeletionsBackup.fromJson(
+              utf8.decode(healthDeletionsFile.content as List<int>),
+            ),
+          );
+
     final keyedBy = _decodeBoundary(
       archive.findFile(TrackedDayBoundaryRecord.jsonFileName),
       TrackedDayBoundaryRecord.fromJson,
     );
 
     final imported = await withTrackedDayLockOnProfile(() async {
+      if (healthDeletions != null) {
+        // First, so a write that fails further down cannot leave a restored
+        // diary whose deleted workouts the health import would bring back.
+        // They only steer that import: a workout already in the diary, or
+        // restored by this archive, stays.
+        await _configRepository.mergeConfigHealthDeletedWorkouts(
+          HealthDeletionsBackup.stillUseful(
+            healthDeletions,
+            now: DateTime.now(),
+            lastImportAt:
+                (await _configRepository.getConfigDBO()).healthLastImportAt,
+          ),
+        );
+      }
       await _writeEntriesAndRows(
         userActivityDBOs,
         intakeDBOs,

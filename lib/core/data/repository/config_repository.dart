@@ -236,6 +236,16 @@ class ConfigRepository {
     );
   }
 
+  Future<Map<String, DateTime>> getConfigHealthDeletedWorkouts() async {
+    return await _configDataSource.getConfigHealthDeletedWorkouts();
+  }
+
+  Future<void> mergeConfigHealthDeletedWorkouts(
+    Map<String, DateTime> restored,
+  ) async {
+    await _configDataSource.mergeConfigHealthDeletedWorkouts(restored);
+  }
+
   Future<void> pruneConfigHealthDeletedWorkouts(DateTime cutoff) async {
     await _configDataSource.pruneConfigHealthDeletedWorkouts(cutoff);
   }

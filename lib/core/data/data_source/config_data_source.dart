@@ -456,6 +456,29 @@ class ConfigDataSource {
     });
   }
 
+  /// Every deletion on record, with any undated legacy ids folded in — what
+  /// a backup has to carry (#1422).
+  Future<Map<String, DateTime>> getConfigHealthDeletedWorkouts() async =>
+      _mergedDeletedWorkouts(_readMerged());
+
+  /// Adds the deletions of a restored backup to the ones on this device
+  /// (#1422). Nothing already here is dropped, and a key known to both keeps
+  /// the later date, which is the one that protects for longer.
+  Future<void> mergeConfigHealthDeletedWorkouts(
+    Map<String, DateTime> restored,
+  ) async {
+    if (restored.isEmpty) return;
+    await _update((c) {
+      final merged = {..._mergedDeletedWorkouts(c)};
+      for (final MapEntry(:key, :value) in restored.entries) {
+        final current = merged[key];
+        if (current == null || value.isAfter(current)) merged[key] = value;
+      }
+      c.healthDeletedWorkouts = merged;
+      c.healthDeletedExternalIds = null;
+    });
+  }
+
   /// Drops tombstones for workouts that started before [cutoff].
   ///
   /// Those can never match again — the platform will not return them for any
