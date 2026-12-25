@@ -263,12 +263,17 @@ class _PreviewView extends StatelessWidget {
                   color: colors.secondary,
                   text: s.diaryImportOldDaysNote(oldDays),
                 ),
-              if (problems.isNotEmpty)
+              if (problems.isNotEmpty) ...[
+                const SizedBox(height: Dimens.spacing12),
                 Semantics(
                   identifier: 'diary-import-problems',
                   child: ExpansionTile(
                     tilePadding: EdgeInsets.zero,
                     expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                    expandedAlignment: Alignment.centerLeft,
+                    childrenPadding: const EdgeInsets.only(
+                      bottom: Dimens.spacing12,
+                    ),
                     title: Text(s.diaryImportProblemsTitle(problems.length)),
                     children: [
                       for (final problem in problems.take(_shownProblems))
@@ -287,6 +292,7 @@ class _PreviewView extends StatelessWidget {
                     ],
                   ),
                 ),
+              ],
               if (mealNames.isNotEmpty) ...[
                 const SizedBox(height: Dimens.spacing16),
                 Text(s.diaryImportMealsTitle, style: textTheme.titleMedium),
