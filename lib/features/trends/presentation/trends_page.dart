@@ -67,6 +67,7 @@ class _TrendsView extends StatelessWidget {
             _StreakCard(
               days: state.days,
               priorWeek: state.priorWeek,
+              dayBeforeWindow: state.dayBeforeWindow,
               rangeDays: state.windowDays,
               palette: palette,
             ),
@@ -133,11 +134,13 @@ class _RangeSelector extends StatelessWidget {
 class _StreakCard extends StatelessWidget {
   final List<TrackedDayEntity> days;
   final List<TrackedDayEntity> priorWeek;
+  final TrackedDayEntity? dayBeforeWindow;
   final int rangeDays;
   final AppPalette palette;
   const _StreakCard({
     required this.days,
     required this.priorWeek,
+    required this.dayBeforeWindow,
     required this.rangeDays,
     required this.palette,
   });
@@ -161,7 +164,13 @@ class _StreakCard extends StatelessWidget {
       for (final d in days)
         if (onTrack(d)) DateTime(d.day.year, d.day.month, d.day.day),
     };
-    final stats = streakStats(onTrackDays, windowStart, today);
+    final before = dayBeforeWindow;
+    final stats = streakStats({
+      ...onTrackDays,
+      if (before != null && onTrack(before))
+        DateTime(before.day.year, before.day.month, before.day.day),
+    }, windowStart, today);
+    final streakColor = stats.todayOpen ? palette.textMuted : accent;
 
     // Week-over-week on-track delta (this week vs the prior week).
     // Suppress the chip when the prior week is empty — a new user with
@@ -183,17 +192,25 @@ class _StreakCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(Dimens.spacing12),
             decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.16), shape: BoxShape.circle),
+                color: streakColor.withValues(alpha: 0.16),
+                shape: BoxShape.circle),
             child: Icon(Icons.local_fire_department_rounded,
-                color: accent, size: 28),
+                color: streakColor, size: 28),
           ),
           const SizedBox(width: Dimens.spacing16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${stats.current}', style: text.headlineSmall),
+                Text('${stats.current}',
+                    style: text.headlineSmall?.copyWith(
+                        color: stats.todayOpen ? palette.textMuted : null)),
                 Text(S.of(context).trendsDayStreakLabel,
+                    // The grey alone says nothing to a screen reader.
+                    semanticsLabel: stats.todayOpen
+                        ? '${S.of(context).trendsDayStreakLabel}, '
+                            '${S.of(context).trendsStreakTodayOpenLabel}'
+                        : null,
                     style: text.bodyMedium?.copyWith(color: palette.textMuted)),
               ],
             ),
