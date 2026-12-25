@@ -204,7 +204,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                 decoration: InputDecoration(
                   labelText: S.of(context).recipeServingsCountLabel,
                   helperText: S.of(context).recipeServingsCountHelper,
-                  helperMaxLines: 2,
+                  helperMaxLines: 4,
                   border: fieldBorder,
                   enabledBorder: fieldBorder,
                 ),
