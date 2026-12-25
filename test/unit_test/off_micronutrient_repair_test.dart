@@ -645,14 +645,16 @@ void main() {
     });
 
     test('a user_intake.csv without the version column is scaled', () {
+      // A pre-#1152 export had neither `meal_data_version` nor any column
+      // appended after it (#1309, #705).
       final legacyColumns = CsvDataExporter.intakeColumns
           .takeWhile((c) => c != 'meal_data_version')
           .toList();
       final csv = CsvDataExporter.intakesToCsv([
         _intake('old', _meal(source: MealSourceDBO.off)),
       ]);
-      // Drop the trailing columns the old exporter did not have; the last,
-      // the offset of #1309, holds no comma either.
+      // Drop the trailing columns the old exporter did not have; none of
+      // them (#1309 offset, #705 flag) holds a comma.
       final legacyCsv = csv
           .split('\n')
           .map(
