@@ -2,6 +2,9 @@ import 'package:equatable/equatable.dart';
 import 'package:opennutritracker/core/data/dbo/kept_barcode_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 
+/// An amount typed before the food was known: in oz / fl oz, or in g / ml.
+typedef TypedAmount = ({double value, bool inOunces});
+
 /// A barcode on the "look up later" list (#1692).
 class KeptBarcodeEntity extends Equatable {
   /// The row's key in the active profile's box. The same code can be on the
@@ -33,6 +36,11 @@ class KeptBarcodeEntity extends Equatable {
         amount: dbo.amount,
         amountInOunces: dbo.amountInOunces ?? false,
       );
+
+  TypedAmount? get typedAmount => switch (amount) {
+    final value? => (value: value, inOunces: amountInOunces),
+    null => null,
+  };
 
   @override
   List<Object?> get props => [

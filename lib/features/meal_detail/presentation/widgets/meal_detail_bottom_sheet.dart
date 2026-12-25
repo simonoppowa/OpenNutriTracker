@@ -52,6 +52,9 @@ class MealDetailBottomSheet extends StatefulWidget {
   /// takes it off that list and returns there.
   final KeptBarcodeEntity? keptBarcode;
 
+  /// The most of one food that can be logged at once (#210).
+  static const maxAmount = 10000;
+
   const MealDetailBottomSheet({
     super.key,
     required this.product,
@@ -433,8 +436,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       return;
     }
 
-    // Reasonable maximum limit per meal (#210)
-    if (quantity > 10000) {
+    if (quantity > MealDetailBottomSheet.maxAmount) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -520,9 +522,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(S.of(context).infoAddedIntakeLabel)));
-    Navigator.of(
-      context,
-    ).popUntil(
+    Navigator.of(context).popUntil(
       namedRouteOrFirst(
         widget.keptBarcode == null
             ? NavigationOptions.mainRoute

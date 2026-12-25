@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/kept_barcode_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
 import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
@@ -106,6 +107,33 @@ void main() {
     await db.deleteProfileBoxes('p2');
 
     expect(await Hive.boxExists('KeptBarcodeBox_p2'), isFalse);
+    expect(kept.getAll(), hasLength(1));
+  });
+
+  test('an install from before the list opens with an empty one', () async {
+    await db.waterIntakeBox.put(
+      'glass',
+      WaterIntakeDBO(
+        id: 'glass',
+        dateTime: DateTime(2026, 12, 24),
+        amountMl: 250,
+      ),
+    );
+    await keep(DateTime(2026, 12, 24));
+    await Hive.close();
+    final files = dir
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.path.toLowerCase().contains('keptbarcodebox'));
+    expect(files, isNotEmpty);
+    for (final file in files.toList()) {
+      file.deleteSync();
+    }
+    await start();
+
+    expect(kept.getAll(), isEmpty);
+    expect(db.waterIntakeBox.length, 1);
+    await keep(DateTime(2026, 12, 25));
     expect(kept.getAll(), hasLength(1));
   });
 }

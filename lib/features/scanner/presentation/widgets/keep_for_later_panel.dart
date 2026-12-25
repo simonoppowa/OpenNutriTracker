@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_bottom_sheet.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// Offers to put the scanned barcode on the "look up later" list, with an
@@ -25,22 +26,27 @@ class KeepForLaterPanel extends StatefulWidget {
     required this.onKeep,
   });
 
+  /// The amount in [text], or null when there is none that can be logged.
+  static double? parseAmount(String text) {
+    final amount = text.trim().toLenientDoubleOrNull();
+    if (amount == null) return null;
+    // Written so that NaN, which compares false with everything, is refused.
+    return amount > 0 && amount <= MealDetailBottomSheet.maxAmount
+        ? amount
+        : null;
+  }
+
   @override
   State<KeepForLaterPanel> createState() => _KeepForLaterPanelState();
 }
 
 class _KeepForLaterPanelState extends State<KeepForLaterPanel> {
-  /// The most the detail screen logs at once (#210).
-  static const _maxAmount = 10000;
-
   bool _isInvalid = false;
 
   void _onKeepPressed() {
-    final text = widget.amountController.text.trim();
-    final amount = text.toLenientDoubleOrNull();
-    // Written so that NaN, which compares false with everything, is refused.
-    final isValid =
-        text.isEmpty || (amount != null && amount > 0 && amount <= _maxAmount);
+    final text = widget.amountController.text;
+    final amount = KeepForLaterPanel.parseAmount(text);
+    final isValid = amount != null || text.trim().isEmpty;
     setState(() => _isInvalid = !isValid);
     if (isValid) widget.onKeep(amount, widget.usesImperialUnits);
   }

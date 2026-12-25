@@ -129,6 +129,17 @@ void main() {
       },
     );
 
+    test('a 12-digit code finds what is stored under its 13-digit form', () {
+      cachedOffMealDataSource.entries.add(
+        _offCacheDbo(code: '0049000006346', name: 'Cached'),
+      );
+
+      expect(useCase.findStored('049000006346')?.name, 'Cached');
+      expect(useCase.findStored('149000006346'), isNull);
+      // Only a UPC-A code is the same code with a zero in front.
+      expect(useCase.findStored('49000006346'), isNull);
+    });
+
     test('caches the OFF result on a successful network lookup', () async {
       repo.barcodeResult = MealEntity(
         code: '9999',

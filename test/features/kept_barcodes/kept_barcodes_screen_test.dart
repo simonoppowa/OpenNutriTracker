@@ -56,12 +56,14 @@ void main() {
   late FakeBarcodeSearch search;
   late List<IntakeEntity> logged;
   late _FakeAddIntake addIntake;
+  late _FakeProductsRepository products;
 
   setUp(() {
     kept = FakeKeptBarcodeRepository();
     search = FakeBarcodeSearch();
     logged = [];
     addIntake = _FakeAddIntake(logged);
+    products = _FakeProductsRepository();
     getIt
       ..registerSingleton<KeptBarcodeRepository>(kept)
       ..registerFactory<KeptBarcodesBloc>(
@@ -74,7 +76,7 @@ void main() {
           _FakeGetKcalGoal(),
           _FakeGetMacroGoal(),
           _FakeGetTrackedDay(),
-          _FakeProductsRepository(),
+          products,
           _FakeCache(),
         ),
       )
@@ -233,6 +235,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(logged, hasLength(1));
     expect(kept.getAll(), isEmpty);
+    // The list has paced its own requests; logging adds none.
+    expect(products.requests, isEmpty);
   });
 
   testWidgets('a row that cannot be removed does not undo the log', (
@@ -424,7 +428,18 @@ class _FakeGetKcalGoal extends Fake implements GetKcalGoalUsecase {}
 
 class _FakeGetMacroGoal extends Fake implements GetMacroGoalUsecase {}
 
-class _FakeProductsRepository extends Fake implements ProductsRepository {}
+class _FakeProductsRepository extends Fake implements ProductsRepository {
+  final requests = <String>[];
+
+  @override
+  Future<MealEntity> getOFFProductByBarcode(
+    String barcode, {
+    String? knownName,
+  }) async {
+    requests.add(barcode);
+    return offProduct(barcode);
+  }
+}
 
 class _FakeFavouriteRepository extends Fake implements FavouriteMealRepository {
   @override

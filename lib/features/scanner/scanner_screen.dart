@@ -147,6 +147,10 @@ class _ScannerScreenState extends State<ScannerScreen>
                 Navigator.of(context).pop(state.product);
                 return;
               }
+              // Typed while the lookup was still running.
+              final amount = KeepForLaterPanel.parseAmount(
+                _keptAmountController.text,
+              );
               Navigator.of(context).pushReplacementNamed(
                 NavigationOptions.mealDetailRoute,
                 arguments: MealDetailScreenArguments(
@@ -155,6 +159,9 @@ class _ScannerScreenState extends State<ScannerScreen>
                   _day!,
                   state.usesImperialUnits,
                   logTray: _logTray,
+                  typedAmount: amount == null
+                      ? null
+                      : (value: amount, inOunces: state.usesImperialUnits),
                 ),
               );
             });

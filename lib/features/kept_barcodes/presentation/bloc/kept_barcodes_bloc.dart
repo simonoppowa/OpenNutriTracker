@@ -31,14 +31,27 @@ class KeptBarcodesBloc extends Bloc<KeptBarcodesEvent, KeptBarcodesState> {
   final GetConfigUsecase _getConfig;
   final LookUpPacer _pacer;
 
+  /// How long the list waits for one product. The request and its retries can
+  /// take three minutes on a bad connection, with every other row behind it.
+  /// An answer that comes later is still stored, and the next look finds it.
+  final Duration lookUpTimeout;
+
+  /// What the data source sends after a first request that failed.
+  static const _retries = 2;
+
   /// Set by the screen; false while the app is in the background.
   bool isAppInFront = true;
 
   bool _isRunning = false;
   StreamSubscription<void>? _changes;
 
-  KeptBarcodesBloc(this._repository, this._search, this._getConfig, this._pacer)
-    : super(const KeptBarcodesState()) {
+  KeptBarcodesBloc(
+    this._repository,
+    this._search,
+    this._getConfig,
+    this._pacer, {
+    this.lookUpTimeout = const Duration(seconds: 30),
+  }) : super(const KeptBarcodesState()) {
     on<RefreshKeptBarcodesEvent>((_, emit) => _refresh(emit));
     on<LookUpKeptBarcodesEvent>(_onLookUp);
     _changes = _repository.watch().listen((_) {
@@ -49,14 +62,14 @@ class KeptBarcodesBloc extends Bloc<KeptBarcodesEvent, KeptBarcodesState> {
   Future<void> remove(KeptBarcodeEntity barcode) =>
       _repository.remove(barcode.id);
 
-  /// Re-reads the rows and what the device has stored for them.
+  /// Re-reads the rows and what the device has stored for them. That goes
+  /// for a found food too: it can have been corrected since.
   void _refresh(Emitter<KeptBarcodesState> emit) {
     final barcodes = _repository.getAll();
     final lookUps = {
       for (final barcode in barcodes) barcode.barcode: state.lookUpOf(barcode),
     };
-    for (final MapEntry(key: code, value: lookUp) in lookUps.entries.toList()) {
-      if (lookUp.status == KeptLookUpStatus.found) continue;
+    for (final code in lookUps.keys.toList()) {
       final stored = _search.findStored(code);
       if (stored != null) {
         lookUps[code] = KeptLookUp(KeptLookUpStatus.found, stored);
@@ -134,7 +147,9 @@ class KeptBarcodesBloc extends Bloc<KeptBarcodesEvent, KeptBarcodesState> {
       KeptLookUp result;
       KeptLookUpProblem? problem;
       try {
-        final meal = await _search.searchProductByBarcode(code);
+        final meal = await _search
+            .searchProductByBarcode(code)
+            .timeout(lookUpTimeout);
         result = KeptLookUp(KeptLookUpStatus.found, meal);
       } on ProductNotFoundException {
         result = const KeptLookUp(KeptLookUpStatus.notFound);
@@ -147,6 +162,8 @@ class KeptBarcodesBloc extends Bloc<KeptBarcodesEvent, KeptBarcodesState> {
         result = problem == null
             ? const KeptLookUp(KeptLookUpStatus.failed)
             : KeptLookUp.waiting;
+        // Offline, the retries never got to Open Food Facts.
+        if (problem != KeptLookUpProblem.offline) _pacer.record(_retries);
         if (problem == null) {
           _log.warning('Could not read the product $code', error, stackTrace);
         }

@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/data/repository/kept_barcode_repository.da
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/scanner/data/product_not_found_exception.dart';
 import 'package:opennutritracker/features/scanner/presentation/scanner_bloc.dart';
 import 'package:opennutritracker/features/scanner/presentation/widgets/scanner_loading_view.dart';
@@ -26,7 +27,10 @@ void main() {
   late FakeKeptBarcodeRepository kept;
   late FakeBarcodeSearch search;
 
+  MealDetailScreenArguments? opened;
+
   setUp(() {
+    opened = null;
     kept = FakeKeptBarcodeRepository();
     search = FakeBarcodeSearch();
     getIt.registerSingleton<KeptBarcodeRepository>(kept);
@@ -56,7 +60,10 @@ void main() {
         onGenerateRoute: (settings) =>
             settings.name == NavigationOptions.mealDetailRoute
             ? MaterialPageRoute(
-                builder: (_) => const Scaffold(body: Text('meal-detail')),
+                builder: (_) {
+                  opened = settings.arguments as MealDetailScreenArguments;
+                  return const Scaffold(body: Text('meal-detail'));
+                },
               )
             : null,
         home: Builder(
@@ -228,6 +235,28 @@ void main() {
 
       expect(find.text('meal-detail'), findsOneWidget);
     });
+
+    for (final (typed, imperial, expected) in [
+      ('150', false, (value: 150.0, inOunces: false)),
+      ('5', true, (value: 5.0, inOunces: true)),
+      ('0', false, null),
+      ('', false, null),
+    ]) {
+      testWidgets('hands the amount "$typed" to the detail screen when the '
+          'lookup then succeeds (imperial: $imperial)', (tester) async {
+        final answer = Completer<MealEntity>();
+        await scan(tester, answer.future, imperial: imperial);
+        await tester.pump(ScannerLoadingView.offerAfter);
+        await tester.enterText(find.byType(TextField), typed);
+
+        answer.complete(offProduct(barcode));
+        await tester.pumpAndSettle();
+
+        expect(opened!.typedAmount, expected);
+        expect(opened!.keptBarcode, isNull);
+        expect(kept.getAll(), isEmpty);
+      });
+    }
 
     testWidgets('keeps a typed amount when the lookup then fails', (
       tester,

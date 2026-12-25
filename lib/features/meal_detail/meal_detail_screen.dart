@@ -58,6 +58,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   LogTray? _logTray;
   LogTrayItem? _editingTrayItem;
   KeptBarcodeEntity? _keptBarcode;
+  TypedAmount? _typedAmount;
   bool _showMicronutrients = false;
   // #1126: preloaded from `ConfigEntity.defaultToRawFoodUnits`. False keeps
   // the pre-existing "serving wins whenever one exists" default; true
@@ -155,6 +156,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       _logTray = args.logTray;
       _editingTrayItem = args.editingTrayItem;
       _keptBarcode = args.keptBarcode;
+      if (_keptBarcode != null) _mealDetailBloc.readsAgainAfterLog = false;
+      _typedAmount = args.typedAmount ?? args.keptBarcode?.typedAmount;
       _argumentsRead = true;
       _applyEditedSelection();
 
@@ -190,8 +193,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
         unit = _baseUnitFor(meal);
         quantity = item.amount;
       }
-    } else if (_keptBarcode case final kept? when kept.amount != null) {
-      (unit, quantity) = _amountOf(kept);
+    } else if (_typedAmount case final typed?) {
+      (unit, quantity) = _amountOf(typed);
     } else {
       return;
     }
@@ -213,12 +216,12 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     );
   }
 
-  /// The amount of [kept] in a unit the dropdown offers for [meal]. Ounces
+  /// The amount of [typed] in a unit the dropdown offers for [meal]. Ounces
   /// become oz or fl oz with the food's shape; a food whose shape is unknown
   /// is measured in g/ml only.
-  (String, double) _amountOf(KeptBarcodeEntity kept) {
-    final amount = kept.amount!;
-    if (!kept.amountInOunces) return (_baseUnitFor(meal), amount);
+  (String, double) _amountOf(TypedAmount typed) {
+    final amount = typed.value;
+    if (!typed.inOunces) return (_baseUnitFor(meal), amount);
     if (meal.isLiquid) return (UnitDropdownItem.flOz.toString(), amount);
     if (meal.isSolid) return (UnitDropdownItem.oz.toString(), amount);
     return (UnitDropdownItem.gml.toString(), UnitCalc.ozToG(amount));
@@ -670,6 +673,10 @@ class MealDetailScreenArguments {
   /// returns there.
   final KeptBarcodeEntity? keptBarcode;
 
+  /// Typed on the scanner before the food was known; the screen starts with
+  /// it.
+  final TypedAmount? typedAmount;
+
   MealDetailScreenArguments(
     this.mealEntity,
     this.intakeTypeEntity,
@@ -678,6 +685,7 @@ class MealDetailScreenArguments {
     this.logTray,
     this.editingTrayItem,
     this.keptBarcode,
+    this.typedAmount,
   });
 }
 

@@ -15,13 +15,17 @@ void main() {
   late FakeBarcodeSearch search;
   late KeptBarcodesBloc bloc;
 
-  KeptBarcodesBloc build({LookUpPacer? pacer, FakeGetConfig? config}) =>
-      KeptBarcodesBloc(
-        kept,
-        search,
-        config ?? FakeGetConfig(),
-        pacer ?? LookUpPacer(),
-      );
+  KeptBarcodesBloc build({
+    LookUpPacer? pacer,
+    FakeGetConfig? config,
+    Duration timeout = const Duration(seconds: 30),
+  }) => KeptBarcodesBloc(
+    kept,
+    search,
+    config ?? FakeGetConfig(),
+    pacer ?? LookUpPacer(),
+    lookUpTimeout: timeout,
+  );
 
   setUp(() {
     kept = FakeKeptBarcodeRepository();
@@ -180,6 +184,59 @@ void main() {
 
     expect(bloc.state.barcodes, isEmpty);
     expect(bloc.state.lookUps, isEmpty);
+  });
+
+  test('a food corrected after it was found is shown corrected', () async {
+    await keep('1');
+    await keep('1');
+    search.answers['1'] = offProduct('1', name: 'First');
+    await lookUp();
+    expect(bloc.state.lookUps['1']!.meal!.name, 'First');
+
+    search.stored['1'] = offProduct('1', name: 'Corrected');
+    bloc.add(const RefreshKeptBarcodesEvent());
+    await pumpEventQueue();
+
+    expect(bloc.state.lookUps['1']!.meal!.name, 'Corrected');
+    expect(search.requests, ['1']);
+  });
+
+  test('a lookup that hangs ends the run like a missing connection, and its '
+      'late answer is found on the next look', () async {
+    await bloc.close();
+    bloc = build(timeout: const Duration(milliseconds: 50));
+    await keep('1');
+    await keep('2');
+    final answer = Completer<MealEntity>();
+    search.answers['1'] = answer.future;
+    final stopped = bloc.stream.firstWhere((state) => state.problem != null);
+    bloc.add(const LookUpKeptBarcodesEvent());
+    await stopped.timeout(const Duration(seconds: 10));
+
+    expect(bloc.state.problem, KeptLookUpProblem.offline);
+    expect(statusOf('1'), KeptLookUpStatus.waiting);
+    expect(search.requests, ['1']);
+
+    search.stored['1'] = offProduct('1');
+    answer.complete(offProduct('1'));
+    search.answers['2'] = offProduct('2');
+    await lookUp(retry: true);
+    expect(statusOf('1'), KeptLookUpStatus.found);
+    expect(statusOf('2'), KeptLookUpStatus.found);
+    expect(search.requests, ['1', '2']);
+  });
+
+  test('the retries behind a failed lookup count towards the limit', () async {
+    await bloc.close();
+    bloc = build(pacer: LookUpPacer(perMinute: 6));
+    for (final code in ['1', '2', '3']) {
+      await keep(code);
+      search.answers[code] = const FormatException('not JSON');
+    }
+    await lookUp();
+
+    expect(search.requests, ['1', '2']);
+    expect(bloc.state.isPaced, isTrue);
   });
 
   test('leaving the list stops the run', () async {

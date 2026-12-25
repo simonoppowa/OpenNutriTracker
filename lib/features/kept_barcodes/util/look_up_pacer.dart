@@ -28,6 +28,9 @@ class LookUpPacer {
     return window - now.difference(_requests.first);
   }
 
-  /// Counts a request that is about to be made.
-  void record() => _requests.add(_now());
+  /// Counts [requests] made now.
+  void record([int requests = 1]) {
+    final now = _now();
+    _requests.addAll(Iterable.generate(requests, (_) => now));
+  }
 }
