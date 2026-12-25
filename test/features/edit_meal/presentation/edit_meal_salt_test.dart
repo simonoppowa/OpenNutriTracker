@@ -216,6 +216,35 @@ void main() {
     expect(await saveAndReadSodium(tester), stored);
   });
 
+  testWidgets('a zero typed over a trace of sodium is saved as zero', (
+    tester,
+  ) async {
+    await pumpEditor(tester, sodium100: 0.15);
+    expect(textOf(tester, saltField), '0');
+
+    await tester.enterText(saltField, '');
+    await tester.enterText(saltField, '0');
+
+    expect(await saveAndReadSodium(tester), 0);
+  });
+
+  testWidgets('a trace of sodium that is not touched is kept', (tester) async {
+    await pumpEditor(tester, sodium100: 0.15);
+
+    expect(await saveAndReadSodium(tester), 0.15);
+  });
+
+  testWidgets('an amount too long for plain digits keeps its size', (
+    tester,
+  ) async {
+    await pumpEditor(tester);
+
+    // 2.5e27 g: Dart writes a double from 1e21 on with an exponent.
+    await tester.enterText(saltField, '25${'0' * 26}');
+
+    expect(double.parse(textOf(tester, sodiumField)), closeTo(1e30, 1e15));
+  });
+
   testWidgets('salt that is not an amount leaves sodium alone', (tester) async {
     await pumpEditor(tester, sodium100: 480);
 

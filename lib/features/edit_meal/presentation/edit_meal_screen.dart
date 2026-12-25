@@ -586,7 +586,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
           const SizedBox(height: 16),
           SaltField(
             sodiumController: _sodiumTextController,
-            helperText: perQtyHelper,
+            decoration: _microDecoration(S.of(context).saltLabel, 'g', perQtyHelper),
           ),
           const SizedBox(height: 16),
           _buildMicroField(_calciumTextController, S.of(context).calciumLabel, 'mg', perQtyHelper),
@@ -625,15 +625,21 @@ class _EditMealScreenState extends State<EditMealScreen> {
     return TextFormField(
       controller: controller,
       inputFormatters: CustomTextInputFormatter.doubleOnly(),
-      decoration: InputDecoration(
-        labelText: label,
-        suffixText: unit,
-        helperText: helperText,
-        border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM),
-      ),
+      decoration: _microDecoration(label, unit, helperText),
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
     );
   }
+
+  InputDecoration _microDecoration(
+    String label,
+    String unit,
+    String? helperText,
+  ) => InputDecoration(
+    labelText: label,
+    suffixText: unit,
+    helperText: helperText,
+    border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM),
+  );
 
   /// Returns "0" for empty / whitespace-only text, otherwise the original
   /// string. Used on the Simple-mode save path so a blank macro field is

@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
-import 'package:opennutritracker/generated/l10n.dart';
 
 /// Salt in grams, for food labels that state salt instead of sodium (#846).
 ///
@@ -14,9 +12,13 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// reformatted, and a food that is opened and saved keeps its sodium exactly.
 class SaltField extends StatefulWidget {
   final TextEditingController sodiumController;
-  final String? helperText;
+  final InputDecoration decoration;
 
-  const SaltField({super.key, required this.sodiumController, this.helperText});
+  const SaltField({
+    super.key,
+    required this.sodiumController,
+    required this.decoration,
+  });
 
   @override
   State<SaltField> createState() => _SaltFieldState();
@@ -26,7 +28,8 @@ class _SaltFieldState extends State<SaltField> {
   /// 1 mg of salt, finer than any label states it.
   static const _saltDecimals = 3;
 
-  /// What the sodium field accepts.
+  /// What the sodium field accepts: the [CustomTextInputFormatter.doubleOnly]
+  /// default.
   static const _sodiumDecimals = 2;
 
   final _saltController = TextEditingController();
@@ -36,7 +39,8 @@ class _SaltFieldState extends State<SaltField> {
   String? _knownSodium;
 
   /// The last salt shown for a sodium text, and that text. Salt is rounded,
-  /// so typing the shown amount back restores the sodium it stood for.
+  /// so typing the shown amount back restores the sodium it stood for. Null
+  /// for 0, which means none when it is typed, not a trace that rounds to it.
   ({String salt, String sodium})? _shown;
 
   @override
@@ -66,7 +70,7 @@ class _SaltFieldState extends State<SaltField> {
     // Not a number yet (a lone "."): wait for the next keystroke.
     if (sodiumMg == null) return;
     final saltText = _format(UnitCalc.sodiumMgToSaltG(sodiumMg), _saltDecimals);
-    _shown = (salt: saltText, sodium: sodiumText);
+    _shown = saltText == '0' ? null : (salt: saltText, sodium: sodiumText);
     _saltController.text = saltText;
   }
 
@@ -90,9 +94,13 @@ class _SaltFieldState extends State<SaltField> {
     return value == null || value < 0 ? null : value;
   }
 
+  /// Zeros that end a decimal part. Not those of a whole number, nor of the
+  /// exponent Dart writes from 1e21 on.
+  static final _trailingZeros = RegExp(r'\.0+$|(?<=\.\d+)0+$');
+
   /// [value] with at most [decimals] places and no trailing zeros.
   static String _format(double value, int decimals) =>
-      value.toStringAsFixed(decimals).replaceFirst(RegExp(r'\.?0+$'), '');
+      value.toStringAsFixed(decimals).replaceFirst(_trailingZeros, '');
 
   @override
   Widget build(BuildContext context) {
@@ -104,12 +112,7 @@ class _SaltFieldState extends State<SaltField> {
         inputFormatters: CustomTextInputFormatter.doubleOnly(
           maxDecimals: _saltDecimals,
         ),
-        decoration: InputDecoration(
-          labelText: S.of(context).saltLabel,
-          suffixText: 'g',
-          helperText: widget.helperText,
-          border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM),
-        ),
+        decoration: widget.decoration,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
       ),
     );
