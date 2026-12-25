@@ -259,11 +259,11 @@ void main() {
     }
 
     await openOn(DateTime(2026, 6, 16));
-    expect(find.text(l10nEn.dayRatingTodayOpen), findsNothing);
+    expect(find.text(l10nEn.dayRatingDayOpen), findsNothing);
     await tester.tap(find.text(l10nEn.dialogOKLabel));
     await tester.pumpAndSettle();
 
     await openOn(DateTime(2026, 6, 15));
-    expect(find.text(l10nEn.dayRatingTodayOpen), findsOneWidget);
+    expect(find.text(l10nEn.dayRatingDayOpen), findsOneWidget);
   });
 }

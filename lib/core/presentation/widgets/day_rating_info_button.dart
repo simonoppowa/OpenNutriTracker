@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -10,16 +11,17 @@ import 'package:opennutritracker/generated/l10n.dart';
 class DayRatingInfoButton extends StatelessWidget {
   final String identifier;
 
-  /// The day to explain, or null when it has no row because nothing is
-  /// logged on it.
+  /// The day to explain, or null when it has no row.
   final TrackedDayEntity? trackedDay;
 
   /// Where the limits in the text come from while [trackedDay] is null: the
-  /// latest day that has a row.
+  /// latest loaded day that has a row.
   final TrackedDayEntity? latestTrackedDay;
 
-  /// The date to name, or null for today, which can still change.
-  final DateTime? pastDate;
+  /// The date of the day to explain, and today's. A day that is not over yet
+  /// can still change; the Diary also takes entries for days to come.
+  final DateTime date;
+  final DateTime today;
 
   /// Adds where to look up other days. For places that show no single day.
   final bool pointsToDiary;
@@ -29,7 +31,8 @@ class DayRatingInfoButton extends StatelessWidget {
     required this.identifier,
     required this.trackedDay,
     this.latestTrackedDay,
-    required this.pastDate,
+    required this.date,
+    required this.today,
     this.pointsToDiary = false,
   });
 
@@ -65,7 +68,7 @@ class _DayRatingInfoDialog extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final day = info.trackedDay;
-    final pastDate = info.pastDate;
+    final isToday = DateUtils.isSameDay(info.date, info.today);
     final limits =
         (day ?? info.latestTrackedDay)?.kcalLimits ??
         TrackedDayEntity.defaultKcalLimits;
@@ -80,13 +83,14 @@ class _DayRatingInfoDialog extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              pastDate == null
+              isToday
                   ? s.dayRatingTodayLabel
-                  : MaterialLocalizations.of(context).formatFullDate(pastDate),
+                  : MaterialLocalizations.of(context).formatFullDate(info.date),
               style: text.titleSmall,
             ),
             Text(day == null ? s.nothingAddedLabel : _status(context, day)),
-            if (pastDate == null) Text(s.dayRatingTodayOpen),
+            if (CalendarDayCalc.daysBetween(info.today, info.date) >= 0)
+              Text(s.dayRatingDayOpen),
             gap,
             Text(
               s.dayRatingInfoRule(
@@ -116,6 +120,10 @@ class _DayRatingInfoDialog extends StatelessWidget {
 
   String _status(BuildContext context, TrackedDayEntity day) {
     final s = S.of(context);
+    // With a calorie goal under the lower limit the rule also counts a day
+    // without any food. Said as "counts", that would read as approval.
+    if (day.isOnTrack && !day.hasConsumed) return s.nothingAddedLabel;
+
     final logged = EnergyDisplay.formatWithUnit(context, day.caloriesTracked);
     final goal = EnergyDisplay.formatWithUnit(context, day.calorieGoal);
     if (day.isOnTrack) return s.dayRatingCounts(logged, goal);

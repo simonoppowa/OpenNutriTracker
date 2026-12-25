@@ -150,7 +150,6 @@ class _StreakCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
-    final errorColor = Theme.of(context).colorScheme.error;
     final text = Theme.of(context).textTheme;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -159,8 +158,7 @@ class _StreakCard extends StatelessWidget {
     final weekEnd = today;
     final weekStart = weekEnd.subtract(const Duration(days: 6));
 
-    bool onTrack(TrackedDayEntity d) =>
-        d.getCalendarDayRatingColor(context) != errorColor;
+    bool onTrack(TrackedDayEntity d) => d.isOnTrack;
 
     final onTrackDays = <DateTime>{
       for (final d in days)
@@ -225,7 +223,8 @@ class _StreakCard extends StatelessWidget {
             latestTrackedDay: days.isEmpty
                 ? null
                 : days.reduce((a, b) => a.day.isAfter(b.day) ? a : b),
-            pastDate: null,
+            date: today,
+            today: today,
             pointsToDiary: true,
           ),
         ],

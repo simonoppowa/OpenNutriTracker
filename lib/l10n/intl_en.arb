@@ -576,9 +576,9 @@
       }
     }
   },
-  "dayRatingTodayOpen": "Today is not over, so this can still change.",
-  "@dayRatingTodayOpen": {
-    "description": "Follows today's figures in the 'Which days count?' dialog."
+  "dayRatingDayOpen": "This day is not over, so this can still change.",
+  "@dayRatingDayOpen": {
+    "description": "Follows the figures of today, or of a day to come, in the 'Which days count?' dialog."
   },
   "dayRatingDotCounts": "Calendar dot of a day that counts",
   "@dayRatingDotCounts": {

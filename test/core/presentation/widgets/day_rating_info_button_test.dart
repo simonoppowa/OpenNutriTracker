@@ -12,6 +12,7 @@ import '../../../helpers/test_l10n.dart';
 // does or does not.
 
 final _date = DateTime(2026, 6, 15);
+final _dayAfter = DateTime(2026, 6, 16);
 
 TrackedDayEntity _day(double kcal, {double goal = 2000}) =>
     TrackedDayEntity(day: _date, calorieGoal: goal, caloriesTracked: kcal);
@@ -29,7 +30,7 @@ Future<void> _open(
   WidgetTester tester, {
   TrackedDayEntity? day,
   TrackedDayEntity? latest,
-  DateTime? pastDate,
+  DateTime? today,
   bool kilojoules = false,
 }) async {
   await tester.pumpWidget(
@@ -43,7 +44,8 @@ Future<void> _open(
             identifier: 'info',
             trackedDay: day,
             latestTrackedDay: latest,
-            pastDate: pastDate,
+            date: _date,
+            today: today ?? _date,
           ),
         ),
       ),
@@ -64,7 +66,7 @@ void main() {
   testWidgets('a past day below the goal: figures, rule, no word on today', (
     tester,
   ) async {
-    await _open(tester, day: _day(700), pastDate: _date);
+    await _open(tester, day: _day(700), today: _dayAfter);
 
     expect(find.text('Monday, June 15, 2026'), findsOneWidget);
     expect(
@@ -76,11 +78,11 @@ void main() {
       findsOneWidget,
     );
     expect(find.text(l10nEn.dayRatingNeutralNote), findsOneWidget);
-    expect(find.text(l10nEn.dayRatingTodayOpen), findsNothing);
+    expect(find.text(l10nEn.dayRatingDayOpen), findsNothing);
   });
 
   testWidgets('a day above the goal says by how much', (tester) async {
-    await _open(tester, day: _day(2700), pastDate: _date);
+    await _open(tester, day: _day(2700), today: _dayAfter);
     expect(
       find.text(l10nEn.dayRatingAbove('2700 kcal', '700 kcal', '2000 kcal')),
       findsOneWidget,
@@ -88,7 +90,7 @@ void main() {
   });
 
   testWidgets('a day that counts says so', (tester) async {
-    await _open(tester, day: _day(1900), pastDate: _date);
+    await _open(tester, day: _day(1900), today: _dayAfter);
     expect(
       find.text(l10nEn.dayRatingCounts('1900 kcal', '2000 kcal')),
       findsOneWidget,
@@ -99,11 +101,25 @@ void main() {
     for (final kcal in [300.0, 1900.0]) {
       await _open(tester, day: _day(kcal));
       expect(find.text(l10nEn.dayRatingTodayLabel), findsOneWidget);
-      expect(find.text(l10nEn.dayRatingTodayOpen), findsOneWidget);
+      expect(find.text(l10nEn.dayRatingDayOpen), findsOneWidget);
       await tester.tap(find.text(l10nEn.dialogOKLabel));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
     }
+  });
+
+  testWidgets('a day to come is named and can still change', (tester) async {
+    await _open(tester, day: _day(300), today: DateTime(2026, 6, 14));
+    expect(find.text('Monday, June 15, 2026'), findsOneWidget);
+    expect(find.text(l10nEn.dayRatingDayOpen), findsOneWidget);
+  });
+
+  testWidgets('a low goal does not make a day without food "count"', (
+    tester,
+  ) async {
+    await _open(tester, day: _day(0, goal: 800), today: _dayAfter);
+    expect(find.text(l10nEn.nothingAddedLabel), findsOneWidget);
+    expect(find.textContaining('Counts'), findsNothing);
   });
 
   testWidgets('nothing logged at all still gives the rule', (tester) async {
@@ -120,7 +136,7 @@ void main() {
   ) async {
     final rule = l10nEn.dayRatingInfoRule('500 kcal', '1000 kcal');
 
-    await _open(tester, day: _DayWithOtherLimits(1400), pastDate: _date);
+    await _open(tester, day: _DayWithOtherLimits(1400), today: _dayAfter);
     expect(find.text(rule), findsOneWidget);
     expect(
       find.text(l10nEn.dayRatingBelow('1400 kcal', '600 kcal', '2000 kcal')),
@@ -137,7 +153,7 @@ void main() {
     await _open(
       tester,
       day: _day(700.3, goal: 2000.4),
-      pastDate: _date,
+      today: _dayAfter,
       kilojoules: true,
     );
     expect(

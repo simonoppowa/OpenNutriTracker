@@ -101,7 +101,7 @@ void main() {
       find.text(l10nEn.dayRatingBelow('700 kcal', '1300 kcal', '2000 kcal')),
       findsOneWidget,
     );
-    expect(find.text(l10nEn.dayRatingTodayOpen), findsOneWidget);
+    expect(find.text(l10nEn.dayRatingDayOpen), findsOneWidget);
     expect(find.text(l10nEn.dayRatingDiaryHint), findsOneWidget);
   });
 

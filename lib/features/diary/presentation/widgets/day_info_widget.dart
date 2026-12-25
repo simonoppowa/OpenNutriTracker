@@ -1,3 +1,4 @@
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
@@ -239,9 +240,12 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                                         ?.getRatingDayTextBackgroundColor(context),
                                     borderRadius: Dimens.borderRadiusM,
                                   ),
-                                  child: Text(
+                                  child: AutoSizeText(
                                     _getCaloriesTrackedDisplayString(
                                         context, trackedDay),
+                                    maxLines: 1,
+                                    minFontSize: 12,
+                                    overflow: TextOverflow.ellipsis,
                                     style: textTheme.titleLarge?.copyWith(
                                       color: widget.trackedDayEntity
                                           ?.getRatingDayTextColor(context),
@@ -253,9 +257,8 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                               DayRatingInfoButton(
                                 identifier: 'diary-day-rating-info',
                                 trackedDay: trackedDay,
-                                pastDate: _showsCurrentDay
-                                    ? null
-                                    : widget.selectedDay,
+                                date: widget.selectedDay,
+                                today: widget.currentDay,
                               ),
                             ],
                           ),
