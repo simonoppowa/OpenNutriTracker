@@ -59,6 +59,7 @@ import 'package:opennutritracker/features/fasting/presentation/bloc/fasting_bloc
 import 'package:opennutritracker/features/home/home_page.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
+import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
@@ -82,6 +83,15 @@ class _FakeDeleteWater extends Fake implements DeleteWaterIntakeUsecase {}
 class _NoImport extends Fake implements ImportWorkoutsUsecase {
   @override
   Future<int> importIfDue() async => 0;
+}
+
+class _TrendsBloc extends Fake implements TrendsBloc {
+  int refreshes = 0;
+
+  @override
+  void add(TrendsEvent event) {
+    if (event is RefreshTrendsEvent) refreshes++;
+  }
 }
 
 class _NoFasting extends Fake implements FastingBloc {
@@ -183,6 +193,7 @@ void main() {
   var tag = 0;
   late Box<IntakeDBO> intakeBox;
   late Box<TrackedDayDBO> dayBox;
+  late _TrendsBloc trends;
 
   setUpAll(registerHiveAdaptersOnce);
   tearDown(locator.reset);
@@ -244,6 +255,7 @@ void main() {
       ..registerSingleton<StepIntakeServingUsecase>(
         StepIntakeServingUsecase(intakes, days),
       )
+      ..registerSingleton<TrendsBloc>(trends = _TrendsBloc())
       ..registerSingleton<DiaryBloc>(DiaryBloc(getDay, getConfig, getIntake))
       ..registerSingleton<CalendarDayBloc>(
         CalendarDayBloc(
@@ -344,6 +356,7 @@ void main() {
       expect(amountOf('Bread'), 90);
       expect(amountOf('Cheese'), 20);
       expect(kcalToday(), closeTo(220, 1e-9));
+      expect(trends.refreshes, 6);
       expect(find.text('9 servings'), findsOneWidget);
       expect(find.text('90 g'), findsOneWidget);
       expect(find.textContaining('220'), findsWidgets);
@@ -389,6 +402,23 @@ void main() {
     expect(amountOf('Bread'), 30);
     expect(top('Bread'), lessThan(top('Cheese')));
 
+    // Opening an entry ends the hold, so that an edit sorts the list.
+    await tester.tap(find.text('Bread'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EditDialog), findsOneWidget);
+    expect(top('Cheese'), lessThan(top('Bread')));
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+
+    // From 60 to 120 kcal, past Cheese's 100.
+    final next = tester.getCenter(button('Bread', 'add'));
+    for (var i = 0; i < 3; i++) {
+      await tester.tapAt(next);
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(amountOf('Bread'), 60);
+    expect(top('Cheese'), lessThan(top('Bread')));
+
     // Picking the sort again puts the list in order.
     await tester.tap(find.bySemanticsIdentifier('diary-section-sort-menu'));
     await tester.pumpAndSettle();
@@ -399,7 +429,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(top('Cheese'), lessThan(top('Bread')));
+    expect(top('Bread'), lessThan(top('Cheese')));
   });
 
   testWidgets('a step that cannot be saved says so', (tester) async {

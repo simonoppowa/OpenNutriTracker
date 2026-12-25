@@ -86,6 +86,22 @@ class _FailingTrackedDays extends TrackedDayRepository {
   }
 }
 
+/// Cannot put an amount back once a step has been saved.
+class _FailingIntakes extends IntakeRepository {
+  var _writes = 0;
+
+  _FailingIntakes(super.dataSource);
+
+  @override
+  Future<IntakeEntity?> updateIntake(
+    String intakeId,
+    Map<String, dynamic> fields,
+  ) {
+    if (++_writes > 1) throw StateError('disk full');
+    return super.updateIntake(intakeId, fields);
+  }
+}
+
 void main() {
   group('ServingStepCalc', () {
     test('a step is the serving size, whatever unit was logged', () {
@@ -124,7 +140,9 @@ void main() {
       expect(less(16), 8);
       expect(less(12), 4, reason: 'one and a half servings leave a half');
       expect(less(8), isNull);
-      expect(less(8.004), isNull, reason: 'would show as 0');
+      expect(less(8.1), isNull, reason: 'the last serving, logged as an ounce');
+      expect(less(8.7), isNull);
+      expect(less(9), 1);
       expect(less(5), isNull);
       expect(less(0), isNull);
     });
@@ -283,6 +301,16 @@ void main() {
       await usecase.step('bread', add: true);
       expect(amount(), 16);
       expectTotals(1020, 104, 40.16, 60.8);
+    });
+
+    test('the totals go back even when the amount cannot', () async {
+      usecase = StepIntakeServingUsecase(
+        _FailingIntakes(IntakeDataSource(db)),
+        _FailingTrackedDays(TrackedDayDataSource(db)),
+      );
+      await log(_intake(8));
+      await expectLater(usecase.step('bread', add: true), throwsStateError);
+      expectTotals(1000, 100, 40, 60);
     });
 
     test('a tap overtaken by a profile switch changes nothing', () async {

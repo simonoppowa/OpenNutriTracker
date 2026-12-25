@@ -67,17 +67,22 @@ class StepIntakeServingUsecase {
   /// the caller gets the original error either way.
   Future<void> _rollBack(IntakeEntity intake, TrackedDayEntity? before) async {
     try {
-      await _intakeRepository.updateIntake(intake.id, {
-        'amount': intake.amount,
-      });
-      if (before == null) return;
-      await _trackedDayRepository.reconcileDayTracked(
-        intake.dateTime,
-        before.caloriesTracked,
-        before.carbsTracked ?? 0,
-        before.fatTracked ?? 0,
-        before.proteinTracked ?? 0,
-      );
+      try {
+        await _intakeRepository.updateIntake(intake.id, {
+          'amount': intake.amount,
+        });
+      } finally {
+        // Also when the amount could not be put back.
+        if (before != null) {
+          await _trackedDayRepository.reconcileDayTracked(
+            intake.dateTime,
+            before.caloriesTracked,
+            before.carbsTracked ?? 0,
+            before.fatTracked ?? 0,
+            before.proteinTracked ?? 0,
+          );
+        }
+      }
     } catch (e, st) {
       _log.severe('Rolling back a failed serving step failed', e, st);
     }

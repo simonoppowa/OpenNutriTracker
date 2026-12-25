@@ -186,6 +186,11 @@ void main() {
         isSemantics(label: label, isButton: true, hasTapAction: true),
       );
     }
+    expect(
+      tester.getSemantics(find.text('2 servings')),
+      isSemantics(label: '2 servings'),
+      reason: 'read on its own, not as part of what is around it',
+    );
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     handle.dispose();

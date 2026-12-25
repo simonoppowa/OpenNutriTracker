@@ -16,6 +16,7 @@ import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/vertical_list_popup_menu_selections.dart';
@@ -107,7 +108,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
   ///
   /// Sorted by energy or a macro, a stepped row would move, and the next of
   /// a few quick taps would land on another food. So the rows stay where
-  /// they are until the list is sorted anew or lists other entries.
+  /// they are until the list is sorted anew, lists other entries, or one of
+  /// them is opened for editing.
   List<String>? _heldOrder;
 
   @override
@@ -404,7 +406,9 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                       key: ValueKey(intakeEntity.id),
                       intake: intakeEntity,
                       onItemLongPressed: widget.onItemLongPressedCallback,
-                      onItemTapped: widget.onItemTappedCallback,
+                      onItemTapped: widget.onItemTappedCallback == null
+                          ? null
+                          : _onItemTapped,
                       onShare: () => _shareIntakes(
                         [intakeEntity],
                         title: S.of(context).shareFoodLabel,
@@ -507,6 +511,12 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
         arguments: AddMealScreenArguments(widget.addMealType, widget.day));
   }
 
+  void _onItemTapped(BuildContext context, IntakeEntity intake, bool imperial) {
+    // An edit moves the row to its place again, as it does without a hold.
+    if (_heldOrder != null) setState(() => _heldOrder = null);
+    widget.onItemTappedCallback?.call(context, intake, imperial);
+  }
+
   Future<void> _onServingStep(IntakeEntity intake, {required bool add}) async {
     _heldOrder ??= [for (final row in widget.intakeList) row.id];
     try {
@@ -519,7 +529,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
         );
       }
     }
-    _reloadHomeAndDiary();
+    locator<HomeBloc>().add(const LoadItemsEvent());
+    reloadDiaryAndTrends();
   }
 
   Future<void> _onItemDropped(IntakeEntity entity) async {
@@ -535,10 +546,6 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
       await _homeBloc.deleteIntakeItem(entity);
     });
 
-    _reloadHomeAndDiary();
-  }
-
-  void _reloadHomeAndDiary() {
     // Refresh Home Page
     locator<HomeBloc>().add(const LoadItemsEvent());
 

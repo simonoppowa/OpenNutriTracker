@@ -248,12 +248,17 @@ class _ServingStepper extends StatelessWidget {
           Flexible(
             // A tap between the buttons is a tap on the entry.
             child: IgnorePointer(
-              child: Text(
-                _servings(context),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: palette.textMuted,
+              // Its own node: a screen reader would else read it as part of
+              // the meal's header.
+              child: Semantics(
+                container: true,
+                child: Text(
+                  _servings(context),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: palette.textMuted,
+                  ),
                 ),
               ),
             ),
