@@ -13,10 +13,7 @@ import 'package:path_provider/path_provider.dart';
 /// A saved copy: its size, and the files that are not in it.
 typedef SavedDataFiles = ({int bytes, List<String> missing});
 
-/// What Hive's own checksums say about a box file: [records] intact from the
-/// start up to [intactBytes], then damage, then at least [recordsAfter]
-/// intact ones that can be found by following the record lengths.
-typedef BoxFileCheck = ({int records, int intactBytes, int recordsAfter});
+typedef _DataFile = ({File file, int bytes});
 
 enum DataFilesCopyFailure { noFiles, unreadable, tooLarge }
 
@@ -59,6 +56,10 @@ class DataFilesCopy {
       '${name.toLowerCase()}.hive',
   };
 
+  /// The longest record looked for behind damage, where any four bytes can
+  /// look like a length. Real ones are far shorter: photos are own files.
+  static const _maxSearchedBytes = 1 << 20;
+
   static final _log = Logger('DataFilesCopy');
 
   /// Why the boxes could not be opened, for the report.
@@ -87,8 +88,8 @@ class DataFilesCopy {
 
   /// Null when the user closed the save dialog without saving.
   Future<SavedDataFiles?> save() async {
-    final files = await _findFiles();
-    if (files.isEmpty) {
+    final (:files, :unlisted) = await _findFiles();
+    if (files.isEmpty && unlisted.isEmpty) {
       throw const DataFilesCopyException(DataFilesCopyFailure.noFiles);
     }
 
@@ -96,11 +97,14 @@ class DataFilesCopy {
       ..writeln('OpenNutriTracker data files')
       ..writeln('Saved: ${DateTime.now().toUtc().toIso8601String()}')
       ..writeln('Error code: $errorCode');
-    final missing = <String>[];
+    final missing = [...unlisted];
+    for (final name in unlisted) {
+      report.writeln('$name: folder could not be read');
+    }
     if (_totalBytes(files) > maxBytes) {
-      for (final name in _cacheFiles) {
-        final file = files.remove(name);
-        if (file == null) continue;
+      for (final name in files.keys.toList()) {
+        if (!_cacheFiles.contains(name.split('/').last)) continue;
+        final file = files.remove(name)!;
         missing.add(name);
         report.writeln(
           '$name: ${file.bytes} bytes, left out because of the size (only '
@@ -148,32 +152,43 @@ class DataFilesCopy {
     return (bytes: zip.length, missing: missing);
   }
 
-  /// Every box file by its path below the documents folder, sorted. `.hivec`
-  /// is a box Hive was rewriting when the app stopped. Folders are searched
-  /// too, for copies a repair kept.
-  Future<Map<String, ({File file, int bytes})>> _findFiles() async {
+  /// Every box file by its path below the documents folder, sorted, and the
+  /// folders that could not be listed. `.hivec` is a box Hive was rewriting
+  /// when the app stopped. Folders are searched too, for copies a repair kept.
+  Future<({Map<String, _DataFile> files, List<String> unlisted})>
+  _findFiles() async {
     final root = await getApplicationDocumentsDirectory();
-    if (!await root.exists()) return {};
-    final files = <String, ({File file, int bytes})>{};
+    final files = <String, _DataFile>{};
+    final unlisted = <String>[];
+    if (!await root.exists()) return (files: files, unlisted: unlisted);
+    String nameOf(String path) => path.substring(root.path.length + 1);
     final entities = root
         .list(recursive: true, followLinks: false)
         // One folder that cannot be listed must not stop the others.
         .handleError(
-          (Object error) => _log.warning('Could not list a folder.', error),
-          test: (e) => e is FileSystemException && e.path != root.path,
+          (Object error) {
+            _log.warning('Could not list a folder.', error);
+            unlisted.add(nameOf((error as FileSystemException).path!));
+          },
+          test: (e) =>
+              e is FileSystemException &&
+              (e.path?.startsWith('${root.path}/') ?? false),
         );
     await for (final entity in entities) {
       if (entity is! File) continue;
-      final name = entity.path.substring(root.path.length + 1);
+      final name = nameOf(entity.path);
       if (!name.endsWith('.hive') && !name.endsWith('.hivec')) continue;
       files[name] = (file: entity, bytes: (await entity.stat()).size);
     }
-    return Map.fromEntries(
-      files.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),
+    return (
+      files: Map.fromEntries(
+        files.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),
+      ),
+      unlisted: unlisted..sort(),
     );
   }
 
-  static int _totalBytes(Map<String, ({File file, int bytes})> files) =>
+  static int _totalBytes(Map<String, _DataFile> files) =>
       files.values.fold(0, (sum, file) => sum + file.bytes);
 
   /// Null when there is no usable key; the files are then saved unchecked.
@@ -200,44 +215,67 @@ class DataFilesCopy {
     final end = zeros < 8 ? '' : ', the last $zeros bytes are zeros';
     if (keyCrc == null) return '$size, not checked: no usable key$end';
 
-    final check = checkBox(bytes, keyCrc);
-    if (check.intactBytes == bytes.length) {
-      return '$size, intact, ${check.records} records';
-    }
-    if (check.records == 0 && check.recordsAfter == 0) {
-      return '$size, no record can be read with the key on this phone$end';
-    }
-    return '$size, damaged after ${check.records} records at byte '
-        '${check.intactBytes}, at least ${check.recordsAfter} intact records '
-        'after that$end';
-  }
-
-  /// Checks each record's checksum, which is seeded with the key. A record is
-  /// its own length (uint32), its content and the checksum (uint32).
-  static BoxFileCheck checkBox(Uint8List bytes, int keyCrc) {
-    final data = ByteData.sublistView(bytes);
     var records = 0;
     var recordsAfter = 0;
     int? damagedAt;
     var offset = 0;
-    while (offset + 8 <= bytes.length) {
-      final length = data.getUint32(offset, Endian.little);
-      if (length < 8 || length > bytes.length - offset) break;
-      final crcAt = offset + length - 4;
-      final crc = getCrc32(Uint8List.sublistView(bytes, offset, crcAt), keyCrc);
-      if (crc != data.getUint32(crcAt, Endian.little)) {
+    while (offset < bytes.length) {
+      final length = _recordLength(
+        bytes,
+        offset,
+        keyCrc,
+        maxLength: damagedAt == null ? bytes.length : _maxSearchedBytes,
+      );
+      if (length == null) {
         damagedAt ??= offset;
-      } else if (damagedAt == null) {
-        records++;
-      } else {
-        recordsAfter++;
+        // The length of a damaged record cannot be trusted, so the next intact
+        // one is looked for at every byte.
+        offset++;
+        continue;
       }
+      damagedAt == null ? records++ : recordsAfter++;
       offset += length;
     }
-    return (
-      records: records,
-      intactBytes: damagedAt ?? offset,
-      recordsAfter: recordsAfter,
-    );
+
+    if (damagedAt == null) return '$size, intact, $records records';
+    if (records == 0 && recordsAfter == 0) {
+      return '$size, no record can be read with the key on this phone$end';
+    }
+    final after = recordsAfter == 0
+        ? 'no intact record found after that'
+        : 'at least $recordsAfter intact records after that';
+    return '$size, damaged after $records records at byte $damagedAt, '
+        '$after$end';
+  }
+
+  /// The length of the intact record at [start], or null when there is none.
+  ///
+  /// A record is its own length (uint32), its key (type 0 and a uint32, or
+  /// type 1, a byte count and the text), its value (nothing for a deletion,
+  /// else a 16-byte IV and whole 16-byte AES blocks) and a checksum seeded
+  /// with the key. Checking that shape first keeps a search fast: almost no
+  /// other offset gets as far as the checksum.
+  static int? _recordLength(
+    Uint8List bytes,
+    int start,
+    int keyCrc, {
+    required int maxLength,
+  }) {
+    // The shortest record deletes a key of one character.
+    if (start + 11 > bytes.length) return null;
+    final keyType = bytes[start + 4];
+    if (keyType > 1) return null;
+    final data = ByteData.sublistView(bytes);
+    final length = data.getUint32(start, Endian.little);
+    if (length < 11 || length > maxLength) return null;
+    if (length > bytes.length - start) return null;
+    final keyLength = keyType == 0 ? 5 : 2 + bytes[start + 5];
+    final valueLength = length - 8 - keyLength;
+    if (valueLength != 0 && (valueLength < 32 || valueLength % 16 != 0)) {
+      return null;
+    }
+    final crcAt = start + length - 4;
+    final crc = getCrc32(Uint8List.sublistView(bytes, start, crcAt), keyCrc);
+    return crc == data.getUint32(crcAt, Endian.little) ? length : null;
   }
 }

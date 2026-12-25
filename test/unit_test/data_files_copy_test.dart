@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:archive/archive.dart';
 import 'package:flutter/services.dart';
@@ -41,6 +42,7 @@ void main() {
 
   tearDown(() async {
     await Hive.close();
+    await Process.run('chmod', ['-R', 'u+rwX', dir.path]);
     await dir.delete(recursive: true);
   });
 
@@ -194,13 +196,86 @@ void main() {
       );
     });
 
+    for (final (what, damage) in <(String, void Function(int))>[
+      ('one flipped bit', (at) => bytes[at + 3] ^= 0x40),
+      ('zeros', (at) => bytes.fillRange(at, at + 4, 0)),
+      (
+        'zeros over the whole record',
+        (at) {
+          bytes.fillRange(at, at + frame, 0);
+        },
+      ),
+    ]) {
+      test('a damaged record length ($what) hides neither the records after '
+          'it nor that the key fits', () {
+        damage(frame * 2);
+        expect(
+          describe(),
+          '${bytes.length} bytes, damaged after 2 records at byte '
+          '${frame * 2}, at least 2 intact records after that',
+        );
+        damage(0);
+        expect(
+          describe(),
+          '${bytes.length} bytes, damaged after 0 records at byte 0, at least '
+          '3 intact records after that',
+        );
+      });
+    }
+
+    test('a record above the search limit is not called damaged', () async {
+      final box = await Hive.openBox<String>(
+        'long',
+        encryptionCipher: HiveAesCipher(key),
+        path: dir.path,
+      );
+      await box.put('k', 'x' * (2 << 20));
+      await box.close();
+
+      expect(
+        DataFilesCopy.describe(await file('long.hive').readAsBytes(), keyCrc),
+        endsWith('intact, 1 records'),
+      );
+    });
+
+    test('finds deletions and numbered records after the damage', () async {
+      final box = await Hive.openBox<String>(
+        'numbered',
+        encryptionCipher: HiveAesCipher(key),
+        path: dir.path,
+      );
+      await box.addAll(['a', 'b']);
+      await box.delete(0);
+      await box.close();
+      final numbered = await file('numbered.hive').readAsBytes();
+      numbered.fillRange(0, 4, 0);
+
+      expect(
+        DataFilesCopy.describe(numbered, keyCrc),
+        endsWith('at least 2 intact records after that'),
+      );
+    });
+
+    test('a large file with another key is checked fast', () {
+      final random = Random(1);
+      final large = Uint8List.fromList(
+        List.generate(32 << 20, (_) => random.nextInt(256)),
+      );
+      final watch = Stopwatch()..start();
+      expect(
+        DataFilesCopy.describe(large, keyCrc),
+        contains('no record can be read'),
+      );
+      expect(watch.elapsed, lessThan(const Duration(seconds: 10)));
+    });
+
     test('writes lost at the end', () {
       bytes.fillRange(frame * 4 + 6, bytes.length, 0);
       expect(
         describe(),
         '${bytes.length} bytes, damaged after 4 records at byte ${frame * 4}, '
-        'at least 0 intact records after that, the last ${frame - 6} bytes '
-        'are zeros',
+        'no intact record found after that, the last ${frame - 6} bytes are '
+        'zeros',
       );
     });
 
@@ -209,7 +284,7 @@ void main() {
       expect(
         DataFilesCopy.describe(cut, keyCrc),
         '${cut.length} bytes, damaged after 4 records at byte ${frame * 4}, '
-        'at least 0 intact records after that',
+        'no intact record found after that',
       );
     });
 
@@ -277,6 +352,17 @@ void main() {
     expect(report(), contains('userbox.hive: ${bytes.length} bytes, could '));
   });
 
+  test('a folder that cannot be listed is named', () async {
+    await writeBox('intakebox');
+    final folder = await Directory('${dir.path}/damaged-1').create();
+    await Process.run('chmod', ['000', folder.path]);
+
+    final result = await copy().save();
+
+    expect(result!.missing, ['damaged-1']);
+    expect(report(), contains('damaged-1: folder could not be read'));
+  });
+
   test('a file that disappears before it is read is named', () async {
     await writeBox('intakebox');
     await writeBox('userbox');
@@ -307,12 +393,15 @@ void main() {
     final bytes = await writeBox('intakebox');
     await writeBox('cachedoffmealbox');
     await writeBox('cachedoffmealtimestampsbox');
+    await Directory('${dir.path}/damaged-1').create();
+    await file('damaged-1/cachedoffmealbox.hive').writeAsBytes(bytes);
 
     final result = await copy(maxBytes: bytes.length).save();
 
     expect(result!.missing, [
       'cachedoffmealbox.hive',
       'cachedoffmealtimestampsbox.hive',
+      'damaged-1/cachedoffmealbox.hive',
     ]);
     expect(unzip().keys, ['intakebox.hive', 'report.txt']);
     expect(report(), contains('left out because of the size'));

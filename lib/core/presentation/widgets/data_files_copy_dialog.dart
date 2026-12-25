@@ -68,8 +68,10 @@ class _DataFilesCopyDialogState extends State<_DataFilesCopyDialog> {
 
   /// In the decimal units Android and iOS show for files.
   static String _size(S s, int bytes) => bytes < 1000 * 1000
-      ? '${(bytes / 1000).ceil()} kB'
-      : '${NumberFormat('0.0', s.localeName).format(bytes / 1000000)} MB';
+      ? s.fileSizeKilobytes('${(bytes / 1000).ceil()}')
+      : s.fileSizeMegabytes(
+          NumberFormat('0.0', s.localeName).format(bytes / 1000000),
+        );
 
   @override
   Widget build(BuildContext context) {

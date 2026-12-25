@@ -12,8 +12,9 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 /// The ways a start can end on the recovery screen (#1628), on real encrypted
-/// box files. What they share: the app never changes the damaged file, so
-/// what was readable before the start is readable after it.
+/// box files. What they share: the app never changes the damaged `.hive` file,
+/// so what was readable in it before the start is readable after it. (Hive
+/// does delete a `.hivec` left next to it by an interrupted compaction.)
 class _FakePathProvider extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
   _FakePathProvider(this.documentsPath);
@@ -133,11 +134,23 @@ void main() {
     expect(await file.readAsBytes(), bytes);
   });
 
-  test('a write cut short by a full disk, with a shorter one after it, '
-      'leaves a box that does not open', () async {
+  test('a box whose last write was lost to a power cut does not open and is '
+      'left as it was', () async {
     final bytes = await writeBox(HiveDBProvider.recipeBoxName);
-    // Hive goes back to the old end after a failed write but does not cut
-    // the file, so the rest of the half-written record stays behind the next.
+    bytes.fillRange(bytes.length - 20, bytes.length, 0);
+    final file = boxFile(HiveDBProvider.recipeBoxName);
+    await file.writeAsBytes(bytes);
+
+    // The code differs once a box damaged at its end can be repaired.
+    await startFails();
+    expect(await file.readAsBytes(), bytes);
+  });
+
+  test('stray bytes after the last record leave a box that does not '
+      'open', () async {
+    final bytes = await writeBox(HiveDBProvider.recipeBoxName);
+    // What a write that failed halfway, on a full disk, can leave behind:
+    // Hive then goes back to the old end but does not cut the file.
     final file = boxFile(HiveDBProvider.recipeBoxName);
     final damaged = Uint8List.fromList([...bytes, ...List.filled(90, 0xAB)]);
     await file.writeAsBytes(damaged);

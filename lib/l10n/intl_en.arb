@@ -1625,5 +1625,25 @@
         "example": "212 MB"
       }
     }
+  },
+  "fileSizeKilobytes": "{size} kB",
+  "@fileSizeKilobytes": {
+    "description": "A file size, as shown by the phone's file manager.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "12"
+      }
+    }
+  },
+  "fileSizeMegabytes": "{size} MB",
+  "@fileSizeMegabytes": {
+    "description": "A file size, as shown by the phone's file manager.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "4.2"
+      }
+    }
   }
 }
