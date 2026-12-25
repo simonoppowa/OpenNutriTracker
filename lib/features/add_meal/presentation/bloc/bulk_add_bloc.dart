@@ -385,6 +385,14 @@ class BulkAddRow extends Equatable {
         convertQuantityToBaseUnit(quantity, effectiveUnit, food);
   }
 
+  /// True when the row is left out because its count is past what the recipe
+  /// makes ([countExceedsRecipe]). The one case of [amountWouldBeWrong] that
+  /// a corrected amount settles; every other needs a unit.
+  bool get countIsPastRecipe =>
+      amountWouldBeWrong &&
+      resolved.parsed.unit == null &&
+      countExceedsRecipe(meal, _servingsCount);
+
   /// Rows that will actually be written when the user confirms.
   ///
   /// [amountWouldBeWrong] excludes rather than merely annotates: an amount

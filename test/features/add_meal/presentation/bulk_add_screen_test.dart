@@ -1914,6 +1914,89 @@ void main() {
     expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsNothing);
   });
 
+  testWidgets('a left-out row asks for the unit, which is what includes it', (
+    tester,
+  ) async {
+    // It asked for the amount too, but 120 typed over the 2 changed nothing.
+    await _register({
+      'eggs': [_meal('Egg')],
+    });
+    await tester.pumpWidget(_app());
+    await _parse(tester, '2 eggs');
+
+    await tester.enterText(find.widgetWithText(TextField, '2').last, '120');
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Not included yet: choose the unit for this amount'),
+      findsOneWidget,
+    );
+    expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsNothing);
+
+    await tester.tap(find.byType(DropdownButton<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('g').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Not included yet'), findsNothing);
+    expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
+  });
+
+  testWidgets('a count past the recipe asks for the amount instead', (
+    tester,
+  ) async {
+    // Here a lower amount does include the row.
+    await _register({
+      'pelmeni': [
+        MealEntity(
+          code: 'pelmeni',
+          name: 'Pelmeni',
+          url: null,
+          mealQuantity: '1200.0',
+          mealUnit: 'g',
+          servingQuantity: 200,
+          servingUnit: 'g',
+          servingSize: '6 servings',
+          source: MealSourceEntity.recipe,
+          nutriments: MealNutrimentsEntity.empty(),
+        ),
+      ],
+    });
+    await tester.pumpWidget(_app());
+    await _parse(tester, '14 pelmeni');
+    final label = find.text(
+      'Not included yet: check the amount, it is more than the recipe makes',
+    );
+
+    for (final (amount, leftOut) in [('9', true), ('5', false)]) {
+      expect(label, findsOneWidget);
+      expect(find.textContaining('Not included yet'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, amount);
+      await tester.pumpAndSettle();
+      expect(label, leftOut ? findsOneWidget : findsNothing);
+      expect(
+        find.text(l10nEn.bulkAddSubmitLabel(1)),
+        leftOut ? findsNothing : findsOneWidget,
+      );
+    }
+  });
+
+  testWidgets('a skipped row does not ask for a unit', (tester) async {
+    // Its unit is hidden, and the skip is why it is not included.
+    await _register({
+      'eggs': [_meal('Egg')],
+    });
+    await tester.pumpWidget(_app());
+    await _parse(tester, '2 eggs');
+
+    await tester.tap(find.text(l10nEn.bulkAddSkipLabel));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Not included yet'), findsNothing);
+    expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsNothing);
+
+    await tester.tap(find.text(l10nEn.bulkAddIncludeLabel));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Not included yet'), findsOneWidget);
+  });
+
   testWidgets('a substituted unit that changes nothing is still counted', (
     tester,
   ) async {

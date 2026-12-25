@@ -1164,9 +1164,16 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                   // Never together with the two amount lines above. A row
                   // the button leaves out says so in its own words, or
                   // nothing tells it from the marked rows that are counted.
-                  if (row.amountWouldBeWrong)
-                    amountNote(S.of(context).bulkAddLeftOutLabel)
-                  else if (row.servingIsAssumed)
+                  // It names what includes the row, so a skipped one, with
+                  // its amount and unit hidden, does not carry it.
+                  if (row.amountWouldBeWrong) ...[
+                    if (!row.skipped)
+                      amountNote(
+                        row.countIsPastRecipe
+                            ? S.of(context).bulkAddLeftOutRecipeLabel
+                            : S.of(context).bulkAddLeftOutLabel,
+                      ),
+                  ] else if (row.servingIsAssumed)
                     checkAmount,
                 ],
               ),
