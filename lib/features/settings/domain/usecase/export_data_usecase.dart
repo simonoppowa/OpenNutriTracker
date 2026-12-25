@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive_io.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:meta/meta.dart';
+import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
@@ -309,9 +310,8 @@ class ExportDataUsecase {
 
         // The profile's goal settings (#1363), so a restore after a reset or
         // a reinstall brings back the goals and not just the diary.
-        final goalSettings = GoalSettingsBackup.fromConfigDBO(
-          await _configRepository.getConfigDBO(),
-        );
+        final config = await _configRepository.getConfigDBO();
+        final goalSettings = GoalSettingsBackup.fromConfigDBO(config);
         final goalSettingsBytes = utf8.encode(
           jsonEncode(goalSettings.toJson()),
         );
@@ -327,10 +327,9 @@ class ExportDataUsecase {
         // does not bring them back after a restore. Left out when there are
         // none, which reads the same as a bundle from before the file.
         final healthDeletions = HealthDeletionsBackup.toJson(
-          await _configRepository.getConfigHealthDeletedWorkouts(),
+          ConfigDataSource.datedHealthDeletions(config),
           now: DateTime.now(),
-          lastImportAt:
-              (await _configRepository.getConfigDBO()).healthLastImportAt,
+          lastImportAt: config.healthLastImportAt,
         );
         if (healthDeletions != null) {
           final bytes = utf8.encode(healthDeletions);

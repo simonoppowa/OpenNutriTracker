@@ -449,17 +449,12 @@ class ConfigDataSource {
     DateTime startedAt,
   ) async {
     await _update((c) {
-      final current = _mergedDeletedWorkouts(c);
+      final current = datedHealthDeletions(c);
       if (current[externalId] == startedAt) return;
       c.healthDeletedWorkouts = {...current, externalId: startedAt};
       c.healthDeletedExternalIds = null;
     });
   }
-
-  /// Every deletion on record, with any undated legacy ids folded in — what
-  /// a backup has to carry (#1422).
-  Future<Map<String, DateTime>> getConfigHealthDeletedWorkouts() async =>
-      _mergedDeletedWorkouts(_readMerged());
 
   /// Adds the deletions of a restored backup to the ones on this device
   /// (#1422). Nothing already here is dropped, and a key known to both keeps
@@ -469,7 +464,7 @@ class ConfigDataSource {
   ) async {
     if (restored.isEmpty) return;
     await _update((c) {
-      final merged = {..._mergedDeletedWorkouts(c)};
+      final merged = {...datedHealthDeletions(c)};
       for (final MapEntry(:key, :value) in restored.entries) {
         final current = merged[key];
         if (current == null || value.isAfter(current)) merged[key] = value;
@@ -488,7 +483,7 @@ class ConfigDataSource {
   /// costs no write.
   Future<void> pruneConfigHealthDeletedWorkouts(DateTime cutoff) async {
     await _update((c) {
-      final current = _mergedDeletedWorkouts(c);
+      final current = datedHealthDeletions(c);
       final kept = <String, DateTime>{
         for (final entry in current.entries)
           if (!entry.value.isBefore(cutoff)) entry.key: entry.value,
@@ -510,7 +505,7 @@ class ConfigDataSource {
   ///
   /// Only pre-release installs can carry any: #651 has not shipped. This can
   /// be deleted once 2.1.0 is out and no dev build predates it.
-  static Map<String, DateTime> _mergedDeletedWorkouts(ConfigDBO config) {
+  static Map<String, DateTime> datedHealthDeletions(ConfigDBO config) {
     final dated = config.healthDeletedWorkouts ?? const <String, DateTime>{};
     final legacy = config.healthDeletedExternalIds;
     if (legacy == null || legacy.isEmpty) return dated;
