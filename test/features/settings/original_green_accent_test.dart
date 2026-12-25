@@ -171,6 +171,48 @@ void main() {
       );
     });
 
+    testWidgets('the custom dialog previews what the app shows ($mode)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final bloc = _FakeSettingsBloc()..savedAccent = _light.toARGB32();
+      locator.registerSingleton<SettingsBloc>(bloc);
+      final theme = ThemeModeProvider(appTheme: AppThemeEntity.system);
+      await tester.pumpWidget(_app(theme, palette, const AccentColourScreen()));
+      await tester.pumpAndSettle();
+      final l10n = S.of(tester.element(find.byType(AccentColourScreen)));
+      await tester.tap(find.text(l10n.settingsAccentCustomColour));
+      await tester.pumpAndSettle();
+
+      Color preview() => tester
+          .widgetList<Container>(
+            find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(Container),
+            ),
+          )
+          .map((c) => c.decoration)
+          .whereType<BoxDecoration>()
+          .singleWhere((d) => d.shape == BoxShape.circle)
+          .color!;
+
+      expect(preview(), shown);
+      // Any other colour is shown as typed.
+      await tester.enterText(find.byType(TextField), 'FF5733');
+      await tester.pump();
+      expect(preview(), const Color(0xFFFF5733));
+
+      // The stored value is the typed one, never the dark shade.
+      await tester.enterText(find.byType(TextField), '006E2B');
+      await tester.pump();
+      expect(preview(), shown);
+      await tester.tap(find.text(l10n.dialogOKLabel));
+      await tester.pumpAndSettle();
+      expect(bloc.savedAccent, _light.toARGB32());
+    });
+
     testWidgets('onboarding offers and reports it ($mode)', (tester) async {
       tester.view.physicalSize = const Size(1200, 3000);
       tester.view.devicePixelRatio = 1;
@@ -199,6 +241,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(find.bySemanticsIdentifier('onboarding-accent-list'), findsOne);
       expect(_swatchColor(tester), shown);
       await tester.tap(find.byTooltip(_label));
       await tester.pumpAndSettle();

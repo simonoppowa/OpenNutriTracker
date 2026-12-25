@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/section_group.dart';
 import 'package:opennutritracker/core/presentation/ai_assist_summary.dart';
+import 'package:opennutritracker/core/presentation/widgets/accent_preset_tooltip.dart';
 import 'package:opennutritracker/core/presentation/widgets/badged_title.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
@@ -185,38 +186,42 @@ class _OnboardingOtherOptionsPageBodyState
     final materialYouSelected = _useMaterialYou && _accentColor == null;
     return SizedBox(
       height: 44,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: [
-          if (isAndroid)
-            Padding(
-              padding: const EdgeInsets.only(right: 8.0),
-              child: Tooltip(
-                message: S.of(context).settingsMaterialYouTitle,
-                child: _swatch(
-                  context,
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  selected: materialYouSelected,
-                  onTap: _onMaterialYouSelected,
-                  child: Icon(
-                    Icons.auto_awesome_rounded,
-                    size: 20,
-                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+      child: Semantics(
+        identifier: 'onboarding-accent-list',
+        container: true,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            if (isAndroid)
+              Padding(
+                padding: const EdgeInsets.only(right: 8.0),
+                child: Tooltip(
+                  message: S.of(context).settingsMaterialYouTitle,
+                  child: _swatch(
+                    context,
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    selected: materialYouSelected,
+                    onTap: _onMaterialYouSelected,
+                    child: Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.onPrimaryContainer,
+                    ),
                   ),
                 ),
               ),
-            ),
-          for (final color in accentPresetColors)
-            Padding(
-              padding: const EdgeInsets.only(right: 8.0),
-              child: _presetSwatch(
-                context,
-                color,
-                selected: !materialYouSelected &&
-                    _accentColor == color.toARGB32(),
+            for (final color in accentPresetColors)
+              Padding(
+                padding: const EdgeInsets.only(right: 8.0),
+                child: _presetSwatch(
+                  context,
+                  color,
+                  selected: !materialYouSelected &&
+                      _accentColor == color.toARGB32(),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -226,19 +231,17 @@ class _OnboardingOtherOptionsPageBodyState
     Color preset, {
     required bool selected,
   }) {
-    final swatch = _swatch(
-      context,
-      color: resolveAccentColor(
-        preset.toARGB32(),
-        Theme.of(context).brightness,
+    return AccentPresetTooltip(
+      preset: preset,
+      child: _swatch(
+        context,
+        color: resolveAccentColor(
+          preset.toARGB32(),
+          Theme.of(context).brightness,
+        ),
+        selected: selected,
+        onTap: () => _onAccentColorSelected(preset),
       ),
-      selected: selected,
-      onTap: () => _onAccentColorSelected(preset),
-    );
-    if (preset != originalGreen) return swatch;
-    return Tooltip(
-      message: S.of(context).settingsAccentOriginalGreen,
-      child: swatch,
     );
   }
 
