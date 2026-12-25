@@ -15,7 +15,7 @@ Future<List<NamedActivity>> namedActivities(
   String language,
 ) async {
   late List<NamedActivity> result;
-  final dbos = await PhysicalActivityDataSource().getPhysicalActivityList();
+  final dbos = PhysicalActivityDataSource().getPhysicalActivityList();
   await tester.pumpWidget(
     ChangeNotifierProvider(
       create: (_) => EnergyUnitProvider(),

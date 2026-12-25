@@ -1325,6 +1325,33 @@
   "quickAddActivityEnergyLabelKcal": "Energy burned (kcal)",
   "quickAddActivityEnergyLabelKj": "Energy burned (kJ)",
   "quickAddActivityAddedSnack": "Activity added",
+  "describeActivityInputHint": "45 min running, 20 min yoga",
+  "@describeActivityInputHint": {
+    "description": "Example in the field that reads typed activities. Use the names this language gives to 'running' (paRunningGeneral) and 'yoga' (paYoga), so the example works when typed."
+  },
+  "describeActivityChooseLabel": "Choose an activity",
+  "describeActivitySeveralMatchesLabel": "Several activities match. Choose one.",
+  "describeActivityDistanceLabel": "A distance is not a time. Enter the minutes.",
+  "describeActivityTimeUnclearLabel": "Couldn't read the time. Enter the minutes.",
+  "describeActivityClockLabel": "Read as hours:minutes. Check the time.",
+  "describeActivityOpenRowsLabel": "Complete or remove the open rows first.",
+  "describeActivitySavedLabel": "Saved",
+  "@describeActivitySavedLabel": {
+    "description": "Marks an activity that is already in the diary while others of the same list are not."
+  },
+  "describeActivitySavedWithoutGoalLabel": "Saved, but the day's calorie goal may not include it",
+  "describeActivityNotSavedLabel": "Not saved. Try again.",
+  "describeActivityPartlySavedLabel": "{saved} of {total} activities saved",
+  "@describeActivityPartlySavedLabel": {
+    "placeholders": {
+      "saved": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "quickAddActivityNameLabel": "Name (optional)",
   "scannerLockOrientationTooltip": "Lock to portrait",
   "scannerUnlockOrientationTooltip": "Allow rotation",
