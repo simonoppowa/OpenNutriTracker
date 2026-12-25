@@ -72,8 +72,8 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
           favouriteJsonFileName: favouriteJsonFileName,
         );
 
-        if (result) {
-          emit(ExportImportSuccess());
+        if (result != null) {
+          emit(ExportImportSuccess(savedFileName: result.fileName));
         } else {
           emit(ExportImportInitial());
         }
@@ -249,8 +249,10 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
   /// the profile the backup came from. Both are recomputed here, before
   /// the screens reload. Past days keep the goals they were logged with.
   ///
-  /// "Today" is the logical day, resolved once so both writes land on the
-  /// same row.
+  /// "Today" is the logical day, as in the goal dialogs (#1382): with the
+  /// day boundary moved past midnight, an import between midnight and the
+  /// boundary still refreshes the day Home and the Diary show (#1394).
+  /// Resolved once, so both writes land on the same row.
   Future<void> _syncTodayGoals() async {
     try {
       final day = await _settingsBloc.getCurrentLogicalDay();
