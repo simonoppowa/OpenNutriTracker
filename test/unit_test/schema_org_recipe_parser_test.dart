@@ -1,0 +1,310 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/utils/json_recipe_importer.dart';
+import 'package:opennutritracker/core/utils/schema_org_recipe_parser.dart';
+
+// #503. Hand-written samples in the shapes the tools were checked to write:
+// Nextcloud Cookbook (one Recipe object), RecipeSage ({"recipes": [...]}),
+// a web page's @graph, and Mealie's own JSON.
+
+const _nextcloud = '''
+{
+  "@context": "http://schema.org",
+  "@type": "Recipe",
+  "name": "Baked bananas",
+  "description": "Quick dessert",
+  "image": "http://example.com/image.jpg",
+  "recipeYield": 4,
+  "recipeIngredient": ["100g ripe bananas", "2 EL Olivenöl"],
+  "recipeInstructions": ["Peel the bananas"],
+  "nutrition": {
+    "@type": "NutritionInformation",
+    "calories": "650 kcal",
+    "carbohydrateContent": "300 g",
+    "fatContent": "45 g",
+    "proteinContent": "80 g",
+    "fiberContent": "500 mg",
+    "servingSize": "One plate (350 g)"
+  }
+}
+''';
+
+const _recipeSage = '''
+{"recipes": [
+  {"@context": "http://schema.org", "@type": "Recipe", "name": "Soup",
+   "recipeYield": ["6", "6 bowls"], "recipeIngredient": ["1 cup lentils", null]},
+  {"@context": "http://schema.org", "@type": "Recipe", "name": "Bread",
+   "recipeYield": "1 loaf", "recipeIngredient": ["500 g flour"], "nutrition": []}
+]}
+''';
+
+const _graph = '''
+{"@context": "https://schema.org", "@graph": [
+  {"@type": "WebSite", "name": "My blog"},
+  {"@type": ["Recipe", "NewsArticle"], "name": "Salad",
+   "recipeYield": "4-6 servings", "recipeIngredient": "1 lettuce\\n2 tomatoes"}
+]}
+''';
+
+const _mealie = '''
+{
+  "id": "x", "slug": "pancakes", "name": "Pancakes",
+  "recipeServings": 3.0, "recipeYield": "12 pancakes",
+  "recipeIngredient": [
+    {"title": "Batter", "quantity": 0, "unit": null, "food": null, "note": ""},
+    {"quantity": 1.5, "unit": {"name": "cup"}, "food": {"name": "flour"},
+     "note": "sifted", "display": "1 ¹/₂ cups flour sifted"},
+    {"quantity": 1.0, "unit": null, "food": null, "note": "200 ml milk"},
+    {"quantity": 2.0, "unit": null, "food": null, "note": "eggs"},
+    {"quantity": 0.3333333, "unit": "teaspoon", "food": {"name": "salt"}}
+  ],
+  "nutrition": {"calories": "240", "fatContent": "", "proteinContent": null}
+}
+''';
+
+RecipeFileContent _parse(String json) => SchemaOrgRecipeParser.parse(json)!;
+
+SchemaOrgRecipe _withFields(Map<String, Object?> fields) => _parse(
+  jsonEncode({
+    '@type': 'Recipe',
+    'name': 'X',
+    'recipeIngredient': ['1 egg'],
+    ...fields,
+  }),
+).recipes.single;
+
+SourceNutrition? _nutrition(Map<String, Object?> fields) =>
+    _withFields({'nutrition': fields}).nutrition;
+
+void main() {
+  group('supported shapes', () {
+    test('one schema.org Recipe', () {
+      final recipe = _parse(_nextcloud).recipes.single;
+
+      expect(recipe.name, 'Baked bananas');
+      expect(recipe.description, 'Quick dessert');
+      expect(recipe.servings, 4);
+      expect(recipe.ingredients, ['100g ripe bananas', '2 EL Olivenöl']);
+      expect(recipe.nutrition!.kcal, 650);
+      expect(recipe.nutrition!.carbs, 300);
+      expect(recipe.nutrition!.fiber, 0.5);
+      expect(recipe.nutrition!.sugars, isNull);
+      expect(recipe.nutrition!.servingWeight, 350);
+    });
+
+    test('RecipeSage export with several recipes', () {
+      final content = _parse(_recipeSage);
+
+      expect(content.recipes.map((r) => r.name), ['Soup', 'Bread']);
+      expect(content.recipes.first.servings, 6);
+      expect(content.recipes.first.ingredients, ['1 cup lentils']);
+      expect(content.recipes.last.servings, 1);
+      expect(content.recipes.last.yieldText, '1 loaf');
+      expect(content.recipes.last.nutrition, isNull);
+      expect(content.problems, isEmpty);
+    });
+
+    test('@graph beside other page data', () {
+      final content = _parse(_graph);
+
+      expect(content.problems, isEmpty);
+      expect(content.recipes.single.ingredients, ['1 lettuce', '2 tomatoes']);
+      // Not one number, so nothing is prefilled.
+      expect(content.recipes.single.servings, isNull);
+      expect(content.recipes.single.yieldText, '4-6 servings');
+    });
+
+    test('Mealie JSON with ingredient objects', () {
+      final recipe = _parse(_mealie).recipes.single;
+
+      expect(recipe.servings, 3);
+      expect(recipe.yieldText, '12 pancakes');
+      expect(recipe.ingredients, [
+        '1.50 cup flour, sifted',
+        '200 ml milk',
+        '2 eggs',
+        '0.33 teaspoon salt',
+      ]);
+      expect(recipe.nutrition!.kcal, 240);
+      expect(recipe.nutrition!.fat, isNull);
+    });
+
+    test('a plain list and full type URLs', () {
+      final content = _parse(
+        '[{"@type": "https://schema.org/Recipe", "name": "A",'
+        ' "recipeIngredient": ["1 egg"]}]',
+      );
+      expect(content.recipes.single.name, 'A');
+    });
+  });
+
+  group('not for this parser', () {
+    test("the app's own recipe JSON is left to its own importer", () {
+      expect(
+        SchemaOrgRecipeParser.parse(JsonRecipeImporter.sampleJson()),
+        isNull,
+      );
+    });
+
+    for (final content in ['', '{', 'null', '[]', '3', '{"recipes": 1}']) {
+      test('"$content" holds no recipe', () {
+        expect(SchemaOrgRecipeParser.parse(content), isNull);
+      });
+    }
+  });
+
+  group('damaged entries', () {
+    test('each is reported and the good one survives', () {
+      final content = _parse('''
+[
+  {"@type": "Recipe", "recipeIngredient": ["1 egg"]},
+  "text",
+  {"@type": "Recipe", "name": "Empty", "recipeIngredient": []},
+  {"@type": "Recipe", "name": "Odd", "recipeIngredient": 5},
+  {"@type": "Recipe", "name": "Good", "recipeIngredient": ["1 egg"]}
+]''');
+
+      expect(content.recipes.single.name, 'Good');
+      expect(content.problems.map((p) => (p.kind, p.entry, p.name)), [
+        (RecipeFileProblemKind.missingName, 1, null),
+        (RecipeFileProblemKind.notARecipe, 2, null),
+        (RecipeFileProblemKind.noIngredients, 3, 'Empty'),
+        (RecipeFileProblemKind.noIngredients, 4, 'Odd'),
+      ]);
+    });
+
+    test('an unreadable ingredient stays visible as an empty line', () {
+      final recipe = _withFields({
+        'recipeIngredient': [
+          7,
+          ['1 egg'],
+          {'x': 1},
+          '1 egg',
+        ],
+      });
+      expect(recipe.ingredients, ['', '', '', '1 egg']);
+    });
+
+    test('odd field types never throw', () {
+      final recipe = _withFields({
+        'description': {'a': 1},
+        'recipeYield': {'b': true},
+        'nutrition': 'lots',
+      });
+      expect(recipe.description, isNull);
+      expect(recipe.servings, isNull);
+      expect(recipe.nutrition, isNull);
+    });
+
+    test('lone surrogates and control characters are dropped', () {
+      final content = _parse(
+        r'{"@type":"Recipe","name":"A\ud800\u0007B",'
+        r'"recipeIngredient":["1\negg"]}',
+      );
+      expect(content.recipes.single.name, 'AB');
+      expect(content.recipes.single.ingredients, ['1 egg']);
+    });
+
+    test('deep nesting is not followed', () {
+      final deep = '${'[' * 5000}1${']' * 5000}';
+      expect(SchemaOrgRecipeParser.parse(deep), isNull);
+      expect(
+        _parse(
+          '{"@type":"Recipe","name":"A","recipeIngredient":[$deep]}',
+        ).recipes.single.ingredients,
+        [''],
+      );
+    });
+  });
+
+  group('limits', () {
+    test('long text is cut and marked', () {
+      final recipe = _withFields({'name': 'a' * 5000});
+      expect(recipe.name.length, 200);
+      expect(recipe.name, endsWith('…'));
+    });
+
+    test('too many ingredients', () {
+      final content = _parse(
+        jsonEncode({
+          '@type': 'Recipe',
+          'name': 'X',
+          'recipeIngredient': List.filled(101, '1 egg'),
+        }),
+      );
+      expect(content.recipes, isEmpty);
+      expect(
+        content.problems.single.kind,
+        RecipeFileProblemKind.tooManyIngredients,
+      );
+    });
+
+    test('too many recipes', () {
+      final content = _parse(
+        jsonEncode(
+          List.filled(2001, {
+            '@type': 'Recipe',
+            'name': 'X',
+            'recipeIngredient': ['1 egg'],
+          }),
+        ),
+      );
+      expect(content.recipes, isEmpty);
+      expect(
+        content.problems.single.kind,
+        RecipeFileProblemKind.tooManyRecipes,
+      );
+    });
+  });
+
+  group('nutrition', () {
+    final energy = <Object?, double?>{
+      '240 calories': 240,
+      240: 240,
+      '1,240 kcal': 1240,
+      '180,5 kcal': 180.5,
+      '240 kcal (1004 kJ)': 240,
+      '0 kcal': null,
+      '-5 kcal': null,
+      'about 200': null,
+      '200 per slice': null,
+      '99999999 kcal': null,
+      '': null,
+      null: null,
+    };
+    energy.forEach((raw, expected) {
+      test('calories "$raw"', () {
+        expect(_nutrition({'calories': raw})?.kcal, expected);
+      });
+    });
+
+    test('kilojoules are converted', () {
+      expect(_nutrition({'calories': '1004 kJ'})!.kcal, closeTo(240, 0.1));
+    });
+
+    test('a gram figure that could mean two things is left out', () {
+      final nutrition = _nutrition({
+        'calories': '240',
+        'fatContent': '1,234 g',
+        'proteinContent': '12 %',
+        'carbohydrateContent': '9 grams',
+      })!;
+      expect(nutrition.fat, isNull);
+      expect(nutrition.protein, isNull);
+      expect(nutrition.carbs, 9);
+    });
+  });
+
+  test('the id follows name and ingredients only', () {
+    final id = _withFields({}).contentId;
+    expect(_withFields({'description': 'new'}).contentId, id);
+    expect(_withFields({'name': 'Y'}).contentId, isNot(id));
+    expect(
+      _withFields({
+        'recipeIngredient': ['2 eggs'],
+      }).contentId,
+      isNot(id),
+    );
+  });
+}
