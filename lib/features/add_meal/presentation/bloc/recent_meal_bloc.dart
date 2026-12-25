@@ -73,6 +73,7 @@ class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
         RecentMealLoadedState(
           recentMeals: matches.toList(),
           usesImperialUnits: snapshot.usesImperialUnits,
+          historyIsEmpty: snapshot.meals.isEmpty,
         ),
       );
     } catch (error) {
