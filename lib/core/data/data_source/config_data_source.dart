@@ -20,7 +20,8 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   ([HiveDBProvider.perProfileBoxNames]): each profile opts in for itself,
 ///   imports its own copy of a workout, and tracks its own watermark.
 ///   The boundary the profile's tracked-day rows are keyed by is here for
-///   the same reason: the rows are per-profile too.
+///   the same reason: the rows are per-profile too. So is the choice to
+///   share recent foods, which each profile makes for itself (#1250).
 ///
 /// Reads merge the two — shared fields from the app box, personal fields
 /// from the active profile's box. Writes store a detached copy of the merged
@@ -64,6 +65,7 @@ class ConfigDataSource {
       merged.healthDeletedExternalIds = profile.healthDeletedExternalIds;
       merged.healthDeletedWorkouts = profile.healthDeletedWorkouts;
       merged.trackedDaysOffsetMinutes = profile.trackedDaysOffsetMinutes;
+      merged.shareRecentFoods = profile.shareRecentFoods;
     } else {
       // Explicitly clear personal fields so they don't leak from the
       // app box after a profile reset. A fresh profile therefore reads as
@@ -81,6 +83,7 @@ class ConfigDataSource {
       merged.healthDeletedExternalIds = null;
       merged.healthDeletedWorkouts = null;
       merged.trackedDaysOffsetMinutes = null;
+      merged.shareRecentFoods = null;
     }
     return merged;
   }
@@ -292,6 +295,15 @@ class ConfigDataSource {
   Future<void> setConfigDefaultToRawFoodUnits(bool value) async {
     await _update((c) => c.defaultToRawFoodUnits = value);
   }
+
+  Future<void> setConfigShareRecentFoods(bool value) async {
+    await _update((c) => c.shareRecentFoods = value);
+  }
+
+  /// Whether the profile that owns [profileBox], which need not be the
+  /// active one, shares its recent foods (#1250).
+  static bool sharesRecentFoods(Box<ConfigDBO> profileBox) =>
+      profileBox.get(_configKey)?.shareRecentFoods ?? false;
 
   Future<void> setConfigMealKcalSharesPct(Map<String, int> shares) async {
     // Copy into a fresh map so Hive sees a distinct object reference on save.

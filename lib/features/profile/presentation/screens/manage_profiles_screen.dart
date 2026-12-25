@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/mix_in_shared_recent_foods_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/profile/presentation/screens/profile_editor_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_display_name.dart';
@@ -18,13 +22,33 @@ class ManageProfilesScreen extends StatefulWidget {
 }
 
 class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
+  final _log = Logger('ManageProfilesScreen');
   late List<ProfileEntity> _profiles;
   late String _activeId;
+
+  /// The active profile's choice to share recent foods, or null until read.
+  bool? _sharesRecentFoods;
 
   @override
   void initState() {
     super.initState();
     _reload();
+    _loadSharesRecentFoods();
+  }
+
+  Future<void> _loadSharesRecentFoods() async {
+    final config = await locator<GetConfigUsecase>().getConfig();
+    if (mounted) setState(() => _sharesRecentFoods = config.shareRecentFoods);
+  }
+
+  Future<void> _setSharesRecentFoods(bool value) async {
+    try {
+      await locator<AddConfigUsecase>().setConfigShareRecentFoods(value);
+    } catch (error) {
+      _log.warning('Could not save the sharing choice: ${error.runtimeType}');
+    }
+    // The stored value, so a failed save never shows as done.
+    await _loadSharesRecentFoods();
   }
 
   void _reload() {
@@ -36,6 +60,8 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final active = _profiles.where((p) => p.id == _activeId).firstOrNull;
+    final sharesRecentFoods = _sharesRecentFoods;
     return Scaffold(
       appBar: AppBar(title: Text(s.manageProfilesLabel)),
       floatingActionButton: Semantics(
@@ -79,6 +105,29 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
                 ],
               ),
             ),
+          // Each profile decides for itself, so this is the active one's
+          // choice, and with a single profile there is nobody to share with.
+          if (_profiles.length > 1 &&
+              active != null &&
+              sharesRecentFoods != null) ...[
+            const Divider(),
+            Semantics(
+              identifier: 'manage-profiles-share-recent-foods',
+              child: SwitchListTile(
+                title: Text(s.shareRecentFoodsTitle),
+                subtitle: Text(
+                  s.shareRecentFoodsSubtitle(
+                    profileDisplayName(context, active),
+                    MixInSharedRecentFoodsUsecase.maxFoodsPerProfile,
+                  ),
+                ),
+                value: sharesRecentFoods,
+                onChanged: _setSharesRecentFoods,
+              ),
+            ),
+          ],
+          // Room to scroll the last row clear of the add button.
+          const SizedBox(height: 88),
         ],
       ),
     );

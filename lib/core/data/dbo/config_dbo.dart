@@ -220,6 +220,13 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // #1250: whether this profile shares its recent foods with the device's
+  // other profiles that have this on too, and sees theirs. Per-profile, so
+  // no profile is opted in by a choice made in another one: it is part of
+  // the personal-field overlay in `ConfigDataSource._readMerged`, and the
+  // copy in the shared app box is never read. Null means off.
+  @HiveField(66)
+  bool? shareRecentFoods;
 
   ConfigDBO(
     this.hasAcceptedDisclaimer,
@@ -262,6 +269,7 @@ class ConfigDBO extends HiveObject {
     this.trackedDaysOffsetMinutes,
     this.localeSyncSeeded,
     this.hasLeftTip,
+    this.shareRecentFoods,
   });
 
   factory ConfigDBO.empty() =>

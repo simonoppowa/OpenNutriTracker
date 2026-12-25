@@ -88,6 +88,10 @@ class ConfigRepository {
     await _configDataSource.setConfigShowActivityTracking(show);
   }
 
+  Future<void> setConfigShareRecentFoods(bool value) async {
+    await _configDataSource.setConfigShareRecentFoods(value);
+  }
+
   Future<void> setConfigShowMealMacros(bool show) async {
     await _configDataSource.setConfigShowMealMacros(show);
   }

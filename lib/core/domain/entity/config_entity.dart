@@ -172,6 +172,10 @@ class ConfigEntity extends Equatable {
   /// Settings → Meal Detail.
   final bool defaultToRawFoodUnits;
 
+  /// #1250: whether this profile shares its recent foods with the device's
+  /// other profiles that have this on too, and sees theirs under Recent.
+  final bool shareRecentFoods;
+
   /// Which revision of the privacy policy the user has been shown a *notice*
   /// about. Zero for every install that predates the field, which is exactly
   /// who the notice is for.
@@ -270,6 +274,7 @@ class ConfigEntity extends Equatable {
     this.legacyHealthDeletedExternalIds = const <String>{},
     this.policyNoticeRevisionSeen = 0,
     this.defaultToRawFoodUnits = false,
+    this.shareRecentFoods = false,
   });
 
   /// The multiplier the importer actually applies. Falls back to crediting
@@ -392,6 +397,7 @@ class ConfigEntity extends Equatable {
         ? Set<String>.from(dbo.healthDeletedExternalIds!)
         : const <String>{},
     defaultToRawFoodUnits: dbo.defaultToRawFoodUnits ?? false,
+    shareRecentFoods: dbo.shareRecentFoods ?? false,
   );
 
   /// Returns the recommended kcal target for [mealKey] given a daily goal.
@@ -497,5 +503,6 @@ class ConfigEntity extends Equatable {
     legacyHealthDeletedExternalIds,
     policyNoticeRevisionSeen,
     defaultToRawFoodUnits,
+    shareRecentFoods,
   ];
 }
