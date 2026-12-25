@@ -424,7 +424,7 @@ One thing #575 gets right and is worth repeating: do **not** commit F-Droid buil
          - integration_test
          - lib/features/settings/data/in_app_purchase_tip_store.dart
        prebuild:
-         - git -C $$flutter$$ checkout -f $(sed -n 's/.*"flutter": "\(.*\)".*/\1/p' .fvmrc)
+         - git -C $$flutter$$ checkout -f $(sed -n 's/.*"flutter".*"\(.*\)".*/\1/p' .fvmrc)
          - sed -i -e 's/in_app_purchase_tip_store/no_tip_store/' -e 's/InAppPurchaseTipStore/NoTipStore/' lib/core/utils/locator.dart
          - sed -i -E '/^  in_app_purchase(_storekit|_android)?:/d' pubspec.yaml
          - export PUB_CACHE=$(pwd)/.pub-cache
