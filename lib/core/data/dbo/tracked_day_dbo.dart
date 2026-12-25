@@ -115,3 +115,11 @@ class TrackedDayDBO extends HiveObject {
 
   Map<String, dynamic> toJson() => _$TrackedDayDBOToJson(this);
 }
+
+/// A row whose [TrackedDayDBO.calorieGoal] is 0 has no goal: its day was
+/// imported from another app, and nobody knows what its goal was (#1641).
+/// The macro goals of such a row are null. Nothing may turn the 0 into a
+/// goal, or the day would be rated against a number nobody set.
+extension TrackedDayGoalPresence on TrackedDayDBO {
+  bool get hasNoGoal => calorieGoal == 0;
+}

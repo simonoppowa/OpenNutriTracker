@@ -1571,5 +1571,9 @@
   "removeIngredientLabel": "Remove ingredient",
   "@removeIngredientLabel": {
     "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
+  },
+  "diaryNoGoalForDayLabel": "No goal is stored for this day.",
+  "@diaryNoGoalForDayLabel": {
+    "description": "Shown under a diary day's calories when the day was imported from another app, so its goal is not known."
   }
 }

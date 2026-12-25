@@ -17,6 +17,8 @@ import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
+import '../../helpers/test_l10n.dart';
+
 // #1362: the Trends calorie chart and its tooltip must follow the energy
 // unit setting, as the rest of the app does.
 
@@ -54,16 +56,20 @@ const _goalKcal = 2000.0;
 
 TrendsLoaded _loadedToday() {
   final now = DateTime.now();
+  return _loaded([
+    TrackedDayEntity(
+      day: DateTime(now.year, now.month, now.day),
+      calorieGoal: _goalKcal,
+      caloriesTracked: _trackedKcal,
+    ),
+  ]);
+}
+
+TrendsLoaded _loaded(List<TrackedDayEntity> days) {
   return TrendsLoaded(
     rangeDays: 7,
     windowDays: 7,
-    days: [
-      TrackedDayEntity(
-        day: DateTime(now.year, now.month, now.day),
-        calorieGoal: _goalKcal,
-        caloriesTracked: _trackedKcal,
-      ),
-    ],
+    days: days,
     priorWeek: const [],
     weight: const [],
     bodyWeightUnit: BodyWeightUnit.kg,
@@ -135,5 +141,50 @@ void main() {
     expect(today.y, _trackedKcal);
     expect(_tooltipFor(chart, today), '1039');
     expect(chart.data.extraLinesData.horizontalLines.single.y, _goalKcal);
+  });
+
+  // #1641: days imported from another app have no goal.
+  group('with a day without a goal in the window', () {
+    setUp(() {
+      final today = DateUtils.dateOnly(DateTime.now());
+      locator.unregister<TrendsBloc>();
+      locator.registerSingleton<TrendsBloc>(
+        _SeededTrendsBloc(
+          _loaded([
+            TrackedDayEntity(
+              day: DateUtils.addDaysToDate(today, -1),
+              calorieGoal: 0,
+              caloriesTracked: 1000,
+              carbsTracked: 100,
+            ),
+            TrackedDayEntity(
+              day: today,
+              calorieGoal: _goalKcal,
+              caloriesTracked: _goalKcal,
+              carbsGoal: 250,
+              carbsTracked: 200,
+            ),
+          ]),
+        ),
+      );
+    });
+
+    testWidgets('no goal line runs over it', (tester) async {
+      final chart = await _pumpCaloriesChart(tester, usesKilojoules: false);
+      expect(chart.data.extraLinesData.horizontalLines, isEmpty);
+    });
+
+    testWidgets('it counts for no streak, and the macros name no goal', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1080, 9000);
+      addTearDown(tester.view.reset);
+      await _pumpCaloriesChart(tester, usesKilojoules: false);
+      // Today alone.
+      expect(find.text('${l10nEn.trendsBestStreakLabel} 1'), findsOneWidget);
+      // The carbs of both days over the seven of the window.
+      expect(find.text('42 g'), findsOneWidget);
+      expect(find.textContaining('42 / '), findsNothing);
+    });
   });
 }

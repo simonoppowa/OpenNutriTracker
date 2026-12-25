@@ -4,6 +4,7 @@ import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -77,6 +78,7 @@ Future<void> _pumpOmadDay(
   void Function(IntakeEntity intake)? onCopyIntake,
   // A past day unless a test says otherwise.
   DateTime? currentDay,
+  TrackedDayEntity? trackedDay,
 }) async {
   await tester.pumpWidget(ChangeNotifierProvider<EnergyUnitProvider>(
     create: (_) => EnergyUnitProvider(),
@@ -88,7 +90,7 @@ Future<void> _pumpOmadDay(
           child: DayInfoWidget(
             selectedDay: DateTime(2026, 6, 15),
             currentDay: currentDay ?? DateTime(2026, 6, 16),
-            trackedDayEntity: null,
+            trackedDayEntity: trackedDay,
             userActivities: const [],
             breakfastIntake: breakfastIntake,
             lunchIntake: const [],
@@ -143,6 +145,34 @@ void main() {
     expect(find.text(l10nEn.dinnerLabel), findsOneWidget);
     expect(find.text(l10nEn.lunchLabel), findsNothing);
     expect(find.text(l10nEn.snackLabel), findsNothing);
+  });
+
+  // #1641: a day imported from another app has no goal: it is neither
+  // compared with one nor coloured as if it had missed it.
+  testWidgets('a day without a goal shows what was eaten, unrated',
+      (WidgetTester tester) async {
+    await _pumpOmadDay(
+      tester,
+      breakfastIntake: const [],
+      trackedDay: TrackedDayEntity(
+        day: DateTime(2026, 6, 15),
+        calorieGoal: 0,
+        caloriesTracked: 200,
+        carbsTracked: 20,
+        fatTracked: 10,
+        proteinTracked: 5,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+
+    final kcal = tester.widget<Text>(find.text('200 kcal').first);
+    final context = tester.element(find.text('200 kcal').first);
+    final colors = Theme.of(context).colorScheme;
+    expect(kcal.style!.color, isNot(colors.onErrorContainer));
+    expect(kcal.style!.color, isNot(colors.onSecondaryContainer));
+    expect(find.text(l10nEn.diaryNoGoalForDayLabel), findsOneWidget);
+    expect(find.text('20 g'), findsOneWidget);
+    expect(find.textContaining('/0'), findsNothing);
   });
 
   // #1305: showing the entry is half the fix; it must also be deletable

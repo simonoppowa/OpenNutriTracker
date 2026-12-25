@@ -97,6 +97,13 @@ class _MacroRing extends StatelessWidget {
     }
   }
 
+  /// "eaten/goal g", or only what was eaten on a day without a goal (#1641).
+  String get _amounts {
+    final eaten = intake.isFinite ? intake.toInt() : 0;
+    if (goal == 0) return '$eaten g';
+    return '$eaten/${goal.isFinite ? goal.toInt() : 0} g';
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -118,8 +125,7 @@ class _MacroRing extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${intake.isFinite ? intake.toInt() : 0}/'
-                  '${goal.isFinite ? goal.toInt() : 0} g',
+                  _amounts,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: textTheme.titleSmall?.copyWith(
