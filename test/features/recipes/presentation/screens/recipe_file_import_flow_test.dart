@@ -58,7 +58,8 @@ void main() {
       ..registerSingleton<DiaryBloc>(_DiaryBloc())
       ..registerSingleton<CalendarDayBloc>(_CalendarDayBloc())
       ..registerSingleton<GetAllRecipesUseCase>(getAll)
-      ..registerSingleton<RecipesBloc>(RecipesBloc(getAll))
+      // Lazy, so that its events run on the test's clock.
+      ..registerLazySingleton<RecipesBloc>(() => RecipesBloc(getAll))
       ..registerFactoryParam<RecipeImportReviewBloc, SchemaOrgRecipe, void>(
         (recipe, _) => RecipeImportReviewBloc(
           resolver,
@@ -227,6 +228,22 @@ void main() {
       saved.ingredients.single.snapshotMeal.name,
       l10nEn.recipeFileImportFileFood('Stew'),
     );
+  });
+
+  testWidgets('servings out of range are named on the field', (tester) async {
+    await pumpDialog(tester, soup);
+    await openRecipe(tester, 'Soup');
+    final message = l10nEn.recipeFileImportServingsInvalid(1000);
+    for (final (text, shown) in [
+      ('0', findsOneWidget),
+      ('99999999999999999999', findsOneWidget),
+      ('4', findsNothing),
+      ('', findsNothing),
+    ]) {
+      await tester.enterText(find.byType(TextField).first, text);
+      await tester.pumpAndSettle();
+      expect(find.text(message), shown, reason: text);
+    }
   });
 
   testWidgets('leaving after a change asks first', (tester) async {

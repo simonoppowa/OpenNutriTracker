@@ -137,7 +137,9 @@ class SchemaOrgRecipeParser {
 
     final recipes = <SchemaOrgRecipe>[];
     final problems = <RecipeFileProblem>[];
-    if (entries.where(_isRecipe).length > maxRecipes) {
+    // Damaged entries count too: each one is listed as a problem.
+    if (entries.where((e) => _isRecipe(e) || !_isTyped(e)).length >
+        maxRecipes) {
       return const RecipeFileContent(
         recipes: [],
         problems: [RecipeFileProblem(RecipeFileProblemKind.tooManyRecipes)],
@@ -148,7 +150,7 @@ class SchemaOrgRecipeParser {
       final entry = entries[i];
       if (!_isRecipe(entry)) {
         // A page's JSON-LD lists its site and author next to the recipe.
-        if (entry is Map && entry['@type'] != null) continue;
+        if (_isTyped(entry)) continue;
         problems.add(
           RecipeFileProblem(RecipeFileProblemKind.notARecipe, entry: i + 1),
         );
@@ -180,6 +182,8 @@ class SchemaOrgRecipeParser {
     }
     into.add(node);
   }
+
+  static bool _isTyped(Object? node) => node is Map && node['@type'] != null;
 
   static bool _isRecipe(Object? node) {
     if (node is! Map) return false;
@@ -235,8 +239,7 @@ class SchemaOrgRecipeParser {
 
   static List<String> _ingredients(Object? raw) {
     final list = switch (raw) {
-      // Some tools write one text with a line per ingredient.
-      String() => const LineSplitter().convert(raw),
+      String() => _splitText(raw),
       List() => raw,
       Map() when raw['itemListElement'] is List =>
         raw['itemListElement'] as List,
@@ -247,7 +250,7 @@ class SchemaOrgRecipeParser {
       if (item == null) continue;
       if (item is String) {
         final line = _text(item, _maxIngredientLength);
-        if (line.isNotEmpty) lines.add(line);
+        if (line.isNotEmpty && !_isHeading(line)) lines.add(line);
         continue;
       }
       if (item is Map) {
@@ -259,6 +262,43 @@ class SchemaOrgRecipeParser {
     }
     return lines;
   }
+
+  /// One text for all ingredients: a line each, or separated by commas. A
+  /// note after a comma then becomes a row of its own, which the user can
+  /// leave out. The other way round an ingredient would go missing.
+  static List<String> _splitText(String raw) {
+    final lines = const LineSplitter()
+        .convert(raw)
+        .where((line) => line.trim().isNotEmpty)
+        .toList();
+    if (lines.length != 1) return lines;
+
+    final text = lines.single;
+    final parts = <String>[];
+    var start = 0;
+    // Brackets are matched too, to step over the commas in them.
+    for (final match in RegExp(r'\([^()]*\)|[,;]').allMatches(text)) {
+      final isDecimal =
+          match[0] == ',' &&
+          match.start > 0 &&
+          _isDigit(text, match.start - 1) &&
+          _isDigit(text, match.end);
+      if (match[0]!.startsWith('(') || isDecimal) continue;
+      parts.add(text.substring(start, match.start));
+      start = match.end;
+    }
+    return parts..add(text.substring(start));
+  }
+
+  static bool _isDigit(String text, int index) =>
+      index < text.length &&
+      text.codeUnitAt(index) >= 0x30 &&
+      text.codeUnitAt(index) <= 0x39;
+
+  /// "For the dough:" names a group of ingredients, like a Mealie section
+  /// title.
+  static bool _isHeading(String line) =>
+      RegExp(r'[:：]$').hasMatch(line) && !RegExp(r'\d').hasMatch(line);
 
   /// The text of an ingredient object, `''` when nothing in it is readable,
   /// or null for a Mealie section title, which is no ingredient.
@@ -284,7 +324,7 @@ class SchemaOrgRecipeParser {
     if (note.isNotEmpty) {
       // An ingredient Mealie never split: the whole line is the note, and
       // older versions still set the quantity to 1 beside it.
-      final stated = RegExp(r'^[\d½⅓⅔¼¾⅛]').hasMatch(note);
+      final stated = RegExp(r'^[\d¼-¾⅐-⅞]').hasMatch(note);
       return quantity == null || quantity <= 0 || stated
           ? note
           : _clip('${_formatQuantity(quantity)} $note', _maxIngredientLength);
@@ -314,9 +354,9 @@ class SchemaOrgRecipeParser {
   static String _nameOf(Object? value) =>
       _text(value is Map ? value['name'] : value, 100);
 
-  static String _formatQuantity(double value) => value == value.roundToDouble()
-      ? value.toStringAsFixed(0)
-      : value.toStringAsFixed(2);
+  /// Four decimals, because 0.125 kg cut to 0.13 is 5 g too many.
+  static String _formatQuantity(double value) =>
+      value.toStringAsFixed(4).replaceFirst(RegExp(r'\.?0+$'), '');
 
   // --- yield ----------------------------------------------------------------
 
@@ -341,7 +381,9 @@ class SchemaOrgRecipeParser {
       final plain = _wholeServings(double.tryParse(text));
       if (plain != null) return (plain, texts.join(', '));
     }
-    final numbers = RegExp(r'\d+(?:[.,/]\d+)*').allMatches(texts.first);
+    final numbers = RegExp(
+      r'\d+(?:[.,/]\d+)*',
+    ).allMatches(texts.join(' ')).toList();
     final only = numbers.length == 1
         ? _wholeServings(double.tryParse(numbers.first[0]!))
         : null;
@@ -372,19 +414,42 @@ class SchemaOrgRecipeParser {
     );
   }
 
+  static const _maxEnergy = 20000;
+
   static final _amount = RegExp(
     r'^(\d+(?:[.,]\d+)*)\s*([^\d\s(/,;]*)',
     unicode: true,
   );
 
+  /// The text of a nutrition figure, `''` when it is not one per serving.
+  static String _figure(Object? raw) {
+    final text = _text(raw, 60);
+    if (RegExp(
+      r'(?:per|pro|je|/)\s*100\s*(?:g|ml)',
+      caseSensitive: false,
+    ).hasMatch(text)) {
+      return '';
+    }
+    // "1 200 kcal" is how French and the SI write 1200.
+    return text.replaceFirstMapped(
+      RegExp(r'^([1-9]\d{0,2}) (\d{3})(?!\d)'),
+      (m) => '${m[1]}${m[2]}',
+    );
+  }
+
   static double? _energy(Object? raw) {
-    final match = _amount.firstMatch(_text(raw, 60));
+    final match = _amount.firstMatch(_figure(raw));
     if (match == null) return null;
     var digits = match[1]!;
-    // Three digits after a comma are thousands: no one states calories to a
-    // thousandth.
-    if (RegExp(r'^\d{1,3}(?:,\d{3})+$').hasMatch(digits)) {
-      digits = digits.replaceAll(',', '');
+    if (raw is! num && RegExp(r'^[1-9]\d{0,2}[.,]\d{3}$').hasMatch(digits)) {
+      final asDecimal = double.parse(digits.replaceAll(',', '.'));
+      // "119.533 kcal" was calculated by a program, as thousands it would be
+      // out of range. "1,200" is 1200. "1.200" is 1200 in German and 1.2 in
+      // English, so it is not used.
+      if (asDecimal <= _maxEnergy / 1000) {
+        if (digits.contains('.')) return null;
+        digits = digits.replaceAll(',', '');
+      }
     }
     final value = double.tryParse(digits.replaceAll(',', '.'));
     if (value == null || value <= 0) return null;
@@ -401,11 +466,11 @@ class SchemaOrgRecipeParser {
         value,
       _ => null,
     };
-    return kcal == null || kcal > 20000 ? null : kcal;
+    return kcal == null || kcal > _maxEnergy ? null : kcal;
   }
 
   static double? _grams(Object? raw) {
-    final match = _amount.firstMatch(_text(raw, 60));
+    final match = _amount.firstMatch(_figure(raw));
     if (match == null) return null;
     // "1,234 g" may be either; left out rather than guessed.
     if (RegExp(r'^[1-9]\d{0,2},\d{3}$').hasMatch(match[1]!)) return null;
@@ -419,10 +484,15 @@ class SchemaOrgRecipeParser {
 
   static double? _servingWeight(Object? raw) {
     final match = RegExp(
-      r'(\d+(?:[.,]\d+)?)\s*(?:g|ml|gr|grams?|gramm)\b',
+      r'(\d+(?:[., ]\d+)*)\s*(?:g|ml|gr|grams?|gramm)\b',
       caseSensitive: false,
     ).allMatches(_text(raw, 200)).lastOrNull;
-    final value = double.tryParse(match?[1]!.replaceAll(',', '.') ?? '');
+    final digits = match?[1] ?? '';
+    // "1,200 g", "1.200 g" and "1 200 g": left for the user to enter.
+    if (RegExp(r'(?:^|\D)[1-9]\d{0,2}[., ]\d{3}$').hasMatch(digits)) {
+      return null;
+    }
+    final value = double.tryParse(digits.split(' ').last.replaceAll(',', '.'));
     return value != null && value > 0 && value <= 10000 ? value : null;
   }
 
@@ -442,8 +512,50 @@ class SchemaOrgRecipeParser {
   static String _text(Object? value, int max) {
     final raw = value is List && value.isNotEmpty ? value.first : value;
     if (raw is! String && raw is! num) return '';
-    return _clip(raw.toString(), max);
+    return _clip(_decodeEntities(raw.toString()), max);
   }
+
+  /// Text copied from a web page keeps its entities: "1&frac12; cups".
+  static String _decodeEntities(String text) => text.replaceAllMapped(
+    RegExp(r'&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([a-zA-Z0-9]{2,8}));'),
+    (m) {
+      if (m[3] case final name?) return _entities[name] ?? m[0]!;
+      final code = m[1] != null
+          ? int.parse(m[1]!)
+          : int.parse(m[2]!, radix: 16);
+      return code <= 0x10ffff ? String.fromCharCode(code) : '';
+    },
+  );
+
+  static const _entities = {
+    'amp': '&',
+    'lt': '<',
+    'gt': '>',
+    'quot': '"',
+    'apos': "'",
+    'nbsp': ' ',
+    'ndash': '–',
+    'mdash': '—',
+    'lsquo': '‘',
+    'rsquo': '’',
+    'deg': '°',
+    'frac12': '½',
+    'frac14': '¼',
+    'frac34': '¾',
+    'auml': 'ä',
+    'ouml': 'ö',
+    'uuml': 'ü',
+    'Auml': 'Ä',
+    'Ouml': 'Ö',
+    'Uuml': 'Ü',
+    'szlig': 'ß',
+    'agrave': 'à',
+    'eacute': 'é',
+    'egrave': 'è',
+    'ecirc': 'ê',
+    'ccedil': 'ç',
+    'ntilde': 'ñ',
+  };
 
   /// Also drops lone surrogates, which JSON can spell and Flutter's text
   /// layout throws on.

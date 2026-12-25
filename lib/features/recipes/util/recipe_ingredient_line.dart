@@ -75,6 +75,11 @@ class RecipeIngredientLine {
   final bool isGrams;
   final bool isMillilitres;
 
+  /// False when the text says more about the amount than [quantity] holds:
+  /// "about 200 g", "200 g flour, 2 eggs", "1 cup (plus 2 tbsp)". Such an
+  /// amount is a starting point, never settled.
+  final bool isClear;
+
   const RecipeIngredientLine._({
     required this.text,
     required this.query,
@@ -82,6 +87,7 @@ class RecipeIngredientLine {
     this.measure,
     this.isGrams = false,
     this.isMillilitres = false,
+    this.isClear = true,
   });
 
   /// For the resolver. A spoon or a piece is a count there, which makes it
@@ -108,21 +114,56 @@ class RecipeIngredientLine {
     unicode: true,
   );
 
-  /// The second amount of "200 g/7 oz butter".
-  static final _secondAmount = RegExp(
-    r'^\s*/\s*[\d.,/]+\s*\p{L}+\.?\s',
-    unicode: true,
+  static final _anyAmount =
+      '$_number\\s*(?:fl\\.?\\s?oz|'
+      '${[..._grams.keys, ..._millilitres.keys, ..._measures.keys].join('|')})'
+      '\\.?(?!\\p{L})';
+
+  /// An amount with a unit, wherever it stands in a line.
+  static final _statedAmount = _pattern('(?<![\\p{L}\\d.,/])$_anyAmount');
+
+  /// The same amount in another unit: "200 g/7 oz butter".
+  static final _sameAmount = _pattern('^\\s*/\\s*$_anyAmount');
+
+  /// More of it, or the other end of a range: "1 lb 8 oz", "1 cup + 2 tbsp",
+  /// "200 g - 250 g".
+  static final _furtherAmount = _pattern(
+    '^\\s*(?:[-–—+&/]|(?:plus|and|und|or|oder|to|bis)\\s)?\\s*$_anyAmount',
   );
+
+  /// "2 x 400 g".
+  static final _times = _pattern('^[x×*]\\s*($_number)\\s*(.*)\$');
+  static final _roughly = _pattern(
+    '^(?:ca|circa|etwa|ungefähr|rund|about|around|approx|approximately|'
+    'roughly|environ|~|≈)\\.?\\s*(?=\\d)',
+  );
+  static final _plusInBrackets = _pattern(r'\(\s*(?:\+|plus\s)');
+  static final _digit = RegExp(r'\d');
+
+  static RegExp _pattern(String source) =>
+      RegExp(source, caseSensitive: false, unicode: true);
 
   factory RecipeIngredientLine.parse(String text) {
     var rest = _normalise(text);
     double? quantity;
+
+    var isClear = !_plusInBrackets.hasMatch(text);
+    if (_roughly.hasMatch(rest)) {
+      isClear = false;
+      rest = rest.replaceFirst(_roughly, '');
+    }
 
     final number = _leadingNumber.firstMatch(rest);
     if (number != null) {
       rest = number[3]!;
       final isRange = number[2] != null;
       quantity = isRange ? null : _parseNumber(number[1]!);
+
+      if (_times.firstMatch(rest) case final times?) {
+        final each = _parseNumber(times[1]!);
+        quantity = quantity == null || each == null ? null : quantity * each;
+        rest = times[2]!;
+      }
 
       final unit = _leadingUnit.firstMatch(rest);
       final word = unit?[1]!.toLowerCase();
@@ -132,21 +173,19 @@ class RecipeIngredientLine {
       final grams = _grams[word];
       final measure = _measures[word];
       if (grams != null || ml != null || measure != null) {
-        final amount = quantity == null
+        final tail = unit![2]!.replaceFirst(_sameAmount, '');
+        final amount = quantity == null || _furtherAmount.hasMatch(tail)
             ? null
             : _bounded(quantity * (grams ?? ml ?? 1));
         return RecipeIngredientLine._(
           text: text,
-          query: _query(
-            unit![2]!
-                .replaceFirst(_secondAmount, '')
-                .trim()
-                .replaceFirst(RegExp(r'^of\s+', caseSensitive: false), ''),
-          ),
+          query: _query(tail),
           quantity: amount,
           measure: amount == null ? null : measure,
           isGrams: amount != null && grams != null,
           isMillilitres: amount != null && ml != null,
+          // Any other number may belong to the amount or to another food.
+          isClear: isClear && !_digit.hasMatch(tail),
         );
       }
       if (quantity == null) {
@@ -159,17 +198,26 @@ class RecipeIngredientLine {
 
     // Everything else the app's own reader knows: "Butter 100g", "100克面粉".
     final parsed = parseMealText(
-      quantity == null ? query : '${quantity.toStringAsFixed(3)} $query',
+      quantity == null
+          ? rest.split(_separator).firstWhere(_letter.hasMatch)
+          : '${quantity.toStringAsFixed(3)} $query',
     ).items;
-    // Its amount was out of bounds. The food is still worth searching for.
-    if (parsed.length != 1) {
+    // Its amount was out of bounds, or there are two of them. The food is
+    // still worth searching for.
+    if (parsed.length != 1 ||
+        quantity == null && _statedAmount.allMatches(rest).length > 1) {
       return RecipeIngredientLine._(text: text, query: query);
     }
     final item = parsed.single;
     final isOunces = item.unit == 'oz';
     return RecipeIngredientLine._(
       text: text,
-      query: item.query,
+      query: _query(item.query) ?? query,
+      isClear:
+          isClear &&
+          !_digit.hasMatch(
+            quantity == null ? rest.replaceFirst(_statedAmount, '') : rest,
+          ),
       quantity: isOunces ? UnitCalc.ozToG(item.quantity!) : item.quantity,
       isGrams: item.unit == 'g' || isOunces,
       isMillilitres: item.unit == 'ml',
@@ -183,6 +231,11 @@ class RecipeIngredientLine {
     '¼': '1/4',
     '¾': '3/4',
     '⅕': '1/5',
+    '⅖': '2/5',
+    '⅗': '3/5',
+    '⅘': '4/5',
+    '⅙': '1/6',
+    '⅚': '5/6',
     '⅛': '1/8',
     '⅜': '3/8',
     '⅝': '5/8',
@@ -240,13 +293,47 @@ class RecipeIngredientLine {
   static final _letter = RegExp(r'\p{L}', unicode: true);
   static final _separator = RegExp(r'[;+、，；]|(?<!\d),|,(?!\d)');
 
-  /// The food in [rest], without the preparation after a comma ("flour,
-  /// sifted"). Null when no letter is left to search for.
+  /// What amounts and connecting words leave behind around a food's name.
+  static final _leftoverStart = _pattern(
+    '^(?:[\\s\\-–—+&/*~]+|(?:x|×|plus|and|und|or|oder|to|bis|of)\\s+|'
+    '$_number\\s+)+',
+  );
+  static final _leftoverEnd = _pattern(r'\s+(?:je|à|each|@)$');
+
+  /// Words that come before a food, so that the comma after them does not
+  /// end its name: "boneless, skinless chicken breasts".
+  static const _describing = {
+    'boneless',
+    'skinless',
+    'large',
+    'medium',
+    'small',
+    'fresh',
+    'ripe',
+    'raw',
+    'unsalted',
+    'große',
+    'mittelgroße',
+    'kleine',
+    'frische',
+    'reife',
+  };
+
+  /// The food in [rest], without amounts and without the preparation after a
+  /// comma ("flour, sifted"). Null when no letter is left to search for.
   static String? _query(String rest) {
-    for (final part in rest.split(_separator)) {
-      if (_letter.hasMatch(part)) return part.trim();
+    final before = <String>[];
+    for (final part in rest.replaceAll(_statedAmount, ' ').split(_separator)) {
+      final food = part
+          .replaceFirst(_leftoverStart, '')
+          .replaceFirst(_leftoverEnd, '')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+      if (!_letter.hasMatch(food)) continue;
+      before.add(food);
+      if (!food.toLowerCase().split(' ').every(_describing.contains)) break;
     }
-    return null;
+    return before.isEmpty ? null : before.join(' ');
   }
 }
 
@@ -272,10 +359,10 @@ ProposedAmount? proposeAmount(RecipeIngredientLine line, MealEntity meal) {
   final quantity = line.quantity;
   if (quantity == null) return null;
   if (line.isGrams) {
-    return ProposedAmount(quantity, isCertain: !meal.isLiquid);
+    return ProposedAmount(quantity, isCertain: line.isClear && !meal.isLiquid);
   }
   if (line.isMillilitres) {
-    return ProposedAmount(quantity, isCertain: meal.isLiquid);
+    return ProposedAmount(quantity, isCertain: line.isClear && meal.isLiquid);
   }
 
   final measure = line.measure;
@@ -287,7 +374,7 @@ ProposedAmount? proposeAmount(RecipeIngredientLine line, MealEntity meal) {
       return ProposedAmount(
         quantity * weights.first,
         // "1 cup, sliced" and "1 cup, mashed" are different amounts.
-        isCertain: heaviest <= lightest * 1.1,
+        isCertain: line.isClear && heaviest <= lightest * 1.1,
       );
     }
     return meal.isLiquid

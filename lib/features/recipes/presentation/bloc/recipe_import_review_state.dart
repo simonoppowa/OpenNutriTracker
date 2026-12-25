@@ -70,7 +70,6 @@ class RecipeImportRow extends Equatable {
   RecipeImportRow copyWith({
     bool? searched,
     List<MealEntity>? candidates,
-    bool? foodIsSure,
     bool? confirmed,
     bool? leftOut,
   }) => RecipeImportRow(
@@ -81,7 +80,7 @@ class RecipeImportRow extends Equatable {
     amount: amount,
     unit: unit,
     grams: grams,
-    foodIsSure: foodIsSure ?? this.foodIsSure,
+    foodIsSure: foodIsSure,
     amountIsSure: amountIsSure,
     confirmed: confirmed ?? this.confirmed,
     amountIsOwn: amountIsOwn,
@@ -133,11 +132,18 @@ class RecipeImportReviewState extends Equatable {
     this.saveStatus = RecipeImportSaveStatus.idle,
   });
 
+  /// None is fine for matched foods. A number the recipe cannot have is not
+  /// dropped on the quiet, it stops the save.
+  bool get servingsAreValid =>
+      servings == null || servings! >= 1 && servings! <= maxServings;
+  static const maxServings = 1000;
+
   int get openRows => rows.where((r) => !r.isSettled).length;
 
   bool get canSave {
     if (saveStatus == RecipeImportSaveStatus.saving ||
-        saveStatus == RecipeImportSaveStatus.saved) {
+        saveStatus == RecipeImportSaveStatus.saved ||
+        !servingsAreValid) {
       return false;
     }
     return useFileNutrition

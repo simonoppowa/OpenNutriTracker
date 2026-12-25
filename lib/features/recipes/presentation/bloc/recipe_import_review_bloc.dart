@@ -11,6 +11,7 @@ import 'package:opennutritracker/core/utils/schema_org_recipe_parser.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/resolve_parsed_meals_usecase.dart';
+import 'package:opennutritracker/features/add_meal/util/soft_text_score.dart';
 import 'package:opennutritracker/features/recipes/util/recipe_ingredient_line.dart';
 
 part 'recipe_import_review_event.dart';
@@ -76,14 +77,7 @@ class RecipeImportReviewBloc
     );
     on<SetImportServingsEvent>((event, emit) {
       final servings = event.servings;
-      emit(
-        _next(
-          edited: true,
-          servings: () => servings != null && servings >= 1 && servings <= 1000
-              ? servings
-              : null,
-        ),
-      );
+      emit(_next(edited: true, servings: () => servings));
     });
     on<SetImportServingWeightEvent>((event, emit) {
       final weight = event.weight;
@@ -136,12 +130,26 @@ class RecipeImportReviewBloc
         );
         final found = result?.selected;
         if (found != null && row.meal == null) {
-          row = _withFood(row, found, isSure: !result!.isLowConfidence);
+          row = _withFood(
+            row,
+            found,
+            isSure:
+                !result!.isLowConfidence && _namesAllOf(found, row.line.query!),
+          );
         }
         rows[i] = row;
       }
       emit(_next(rows: rows));
     }
+  }
+
+  /// True when every word of [query] is in the food's name. "Milk" is a fair
+  /// score for "coconut milk", and still another food.
+  static bool _namesAllOf(MealEntity meal, String query) {
+    final name = tokenize('${meal.name} ${meal.brands ?? ''}');
+    return tokenize(
+      query,
+    ).every((word) => name.any((other) => tokenSimilarity(word, other) >= 0.7));
   }
 
   RecipeImportRow _withFood(

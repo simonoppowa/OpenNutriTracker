@@ -121,10 +121,10 @@ void main() {
       expect(recipe.servings, 3);
       expect(recipe.yieldText, '12 pancakes');
       expect(recipe.ingredients, [
-        '1.50 cup flour, sifted',
+        '1.5 cup flour, sifted',
         '200 ml milk',
         '2 eggs',
-        '0.33 teaspoon salt',
+        '0.3333 teaspoon salt',
       ]);
       expect(recipe.nutrition!.kcal, 240);
       expect(recipe.nutrition!.fat, isNull);
@@ -137,6 +137,89 @@ void main() {
       );
       expect(content.recipes.single.name, 'A');
     });
+  });
+
+  group('ingredient text', () {
+    List<String> read(Object raw) =>
+        _withFields({'recipeIngredient': raw}).ingredients;
+
+    test('one text for all of them loses none', () {
+      expect(read('200 g flour, 1,5 dl milk; 2 eggs (large, brown)'), [
+        '200 g flour',
+        '1,5 dl milk',
+        '2 eggs (large, brown)',
+      ]);
+      expect(read('200 g flour, sifted\n\n2 eggs'), [
+        '200 g flour, sifted',
+        '2 eggs',
+      ]);
+    });
+
+    test('a huge text without line breaks is refused quickly', () {
+      final watch = Stopwatch()..start();
+      final content = _parse(
+        jsonEncode({
+          '@type': 'Recipe',
+          'name': 'X',
+          'recipeIngredient': '(,a,' * 500000,
+        }),
+      );
+      expect(
+        content.problems.single.kind,
+        RecipeFileProblemKind.tooManyIngredients,
+      );
+      expect(watch.elapsed, lessThan(const Duration(seconds: 20)));
+    });
+
+    test('headings are no ingredients', () {
+      expect(read(['Für den Teig:', '2 eggs', 'Salt: 1 pinch', 'For 2:']), [
+        '2 eggs',
+        'Salt: 1 pinch',
+        'For 2:',
+      ]);
+    });
+
+    test('Mealie quantities keep their decimals', () {
+      String mealie(num quantity) => read([
+        {
+          'quantity': quantity,
+          'unit': {'name': 'kg'},
+          'food': {'name': 'butter'},
+        },
+      ]).single;
+      expect(mealie(0.125), '0.125 kg butter');
+      expect(mealie(0.005), '0.005 kg butter');
+      expect(mealie(10), '10 kg butter');
+    });
+
+    test('a fraction in a Mealie note is the amount', () {
+      expect(
+        read([
+          {'quantity': 1, 'note': '⅜ cup sugar'},
+        ]),
+        ['⅜ cup sugar'],
+      );
+    });
+
+    test('HTML entities are decoded once, broken ones do no harm', () {
+      expect(
+        read([
+          '1&frac12; cups K&auml;se',
+          '1&#189; cups',
+          '1 M&amp;M',
+          '&amp;frac12; x',
+          '1 egg&#xD800;&#x110000;&nope;',
+        ]),
+        ['1½ cups Käse', '1½ cups', '1 M&M', '&frac12; x', '1 egg&nope;'],
+      );
+    });
+  });
+
+  test('servings are only filled in when there is one number', () {
+    int? servings(Object raw) => _withFields({'recipeYield': raw}).servings;
+    expect(servings(['24 cookies', '4 servings']), isNull);
+    expect(servings(['6', '24 cookies']), 6);
+    expect(servings('4 servings'), 4);
   });
 
   group('not for this parser', () {
@@ -256,6 +339,20 @@ void main() {
         RecipeFileProblemKind.tooManyRecipes,
       );
     });
+
+    test('damaged entries do not make an endless list of problems', () {
+      final content = _parse(
+        jsonEncode([
+          {
+            '@type': 'Recipe',
+            'name': 'X',
+            'recipeIngredient': ['1 egg'],
+          },
+          ...List.filled(5000, 0),
+        ]),
+      );
+      expect(content.problems, hasLength(1));
+    });
   });
 
   group('nutrition', () {
@@ -263,6 +360,14 @@ void main() {
       '240 calories': 240,
       240: 240,
       '1,240 kcal': 1240,
+      '1 240 kcal': 1240,
+      '1\u00a0240 kcal': 1240,
+      // 1240 in German, 1.24 in English.
+      '1.240 kcal': null,
+      1.24: 1.24,
+      '119.533 kcal': 119.533,
+      '250 kcal per 100 g': null,
+      '250 kcal/100g': null,
       '180,5 kcal': 180.5,
       '240 kcal (1004 kJ)': 240,
       '0 kcal': null,
@@ -281,6 +386,16 @@ void main() {
 
     test('kilojoules are converted', () {
       expect(_nutrition({'calories': '1004 kJ'})!.kcal, closeTo(240, 0.1));
+    });
+
+    test('a serving weight that could mean two things is left out', () {
+      double? weight(String size) =>
+          _nutrition({'calories': '240', 'servingSize': size})!.servingWeight;
+      expect(weight('1 bowl (350 g)'), 350);
+      expect(weight('1 350 g'), isNull);
+      expect(weight('1,200 g'), isNull);
+      expect(weight('1.200 g'), isNull);
+      expect(weight('87.5 g'), 87.5);
     });
 
     test('a gram figure that could mean two things is left out', () {

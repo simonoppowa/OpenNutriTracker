@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:opennutritracker/core/domain/usecase/get_all_recipes_usecase.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/schema_org_recipe_parser.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_import_review_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -21,12 +23,27 @@ class RecipeFileImportScreen extends StatefulWidget {
 }
 
 class _RecipeFileImportScreenState extends State<RecipeFileImportScreen> {
+  final _recipesBloc = locator<RecipesBloc>();
+
   @override
-  Widget build(BuildContext context) {
+  void initState() {
+    super.initState();
+    _recipesBloc.add(const LoadRecipesEvent());
+  }
+
+  // The review reloads the bloc after a save, which updates the marks here.
+  @override
+  Widget build(BuildContext context) => BlocBuilder<RecipesBloc, RecipesState>(
+    bloc: _recipesBloc,
+    buildWhen: (_, state) => state is RecipesLoaded,
+    builder: (context, state) =>
+        _buildList(context, state is RecipesLoaded ? state.recipes : const []),
+  );
+
+  Widget _buildList(BuildContext context, List<RecipeEntity> saved) {
     final s = S.of(context);
     final args =
         ModalRoute.of(context)!.settings.arguments as RecipeFileImportArguments;
-    final saved = locator<GetAllRecipesUseCase>().getAll();
     // Looked up per row: comparing every recipe of the file with every saved
     // one would make a large file slow to scroll.
     final savedIds = {for (final recipe in saved) recipe.id};
@@ -65,20 +82,14 @@ class _RecipeFileImportScreenState extends State<RecipeFileImportScreen> {
               trailing: Icon(
                 isSaved ? Icons.check_circle_outline : Icons.chevron_right,
               ),
-              onTap: () => _open(recipe),
+              onTap: () => Navigator.of(context).pushNamed(
+                NavigationOptions.recipeImportReviewRoute,
+                arguments: RecipeImportReviewArguments(recipe),
+              ),
             );
           },
         ),
       ),
     );
-  }
-
-  Future<void> _open(SchemaOrgRecipe recipe) async {
-    await Navigator.of(context).pushNamed(
-      NavigationOptions.recipeImportReviewRoute,
-      arguments: RecipeImportReviewArguments(recipe),
-    );
-    // The recipe may be saved now.
-    if (mounted) setState(() {});
   }
 }

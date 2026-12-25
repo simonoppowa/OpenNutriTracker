@@ -117,6 +117,24 @@ void main() {
       expect(repository.recipes, isEmpty);
     });
 
+    test('a food that covers half of the name has to be checked', () async {
+      resolver.foods['coconut milk'] = importFood('Milk', kcal: 60);
+      resolver.foods['tomatoes'] = importFood('Tomato, raw', kcal: 18);
+      final bloc = build(['400 g coconut milk', '400 g tomatoes']);
+      await search(bloc);
+      expect(bloc.state.rows.first.checks, {RecipeImportCheck.food});
+      expect(bloc.state.rows.last.isCounted, isTrue);
+    });
+
+    test('an amount in two parts is not half counted', () async {
+      final bloc = build(['1 lb 8 oz flour', '200 g flour, 2 eggs']);
+      await search(bloc);
+      expect(bloc.state.rows.first.needsAmount, isTrue);
+      expect(bloc.state.rows.last.checks, {RecipeImportCheck.amount});
+      expect(resolver.queries, ['flour', 'flour']);
+      expect(bloc.state.canSave, isFalse);
+    });
+
     test('a failing search leaves the rows to the user', () async {
       resolver.error = Exception('offline');
       final bloc = build(['200 g flour', '100 g butter', '1', '2', '3 eggs']);
@@ -193,6 +211,20 @@ void main() {
   });
 
   group('saving', () {
+    test('servings out of range stop it instead of getting lost', () async {
+      final bloc = build(['200 g flour']);
+      await search(bloc);
+      for (final (servings, canSave) in [
+        (0, false),
+        (1001, false),
+        (1000, true),
+        (null, true),
+      ]) {
+        await send(bloc, SetImportServingsEvent(servings));
+        expect(bloc.state.canSave, canSave, reason: '$servings');
+      }
+    });
+
     test('stores the matched foods and names what is left out', () async {
       final bloc = build(['200 g flour', '1 pinch saffron', '']);
       await search(bloc);

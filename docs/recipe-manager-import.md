@@ -28,10 +28,10 @@ exported from a running installation. Zip archives have to be unpacked first.
 | Field | Use |
 | --- | --- |
 | `name` | Required. |
-| `recipeIngredient` | Required. Text, a list of texts, or a list of objects. |
+| `recipeIngredient` | Required. A list of texts or objects, or one text with a line per ingredient or commas between them. A line that ends in a colon ("For the dough:") is a heading and is skipped. |
 | `description` | Kept. |
-| `recipeYield`, Mealie's `recipeServings` | Fills in the servings when it holds exactly one whole number. The original text is shown next to the field. |
-| `nutrition` | `calories` (kcal or kJ), carbohydrate, fat, protein, sugar, saturated fat and fibre. Offered as an alternative, see below. |
+| `recipeYield`, Mealie's `recipeServings` | Fills in the servings when it holds exactly one whole number, or a plain number next to a text. The original text is shown next to the field. |
+| `nutrition` | `calories` (kcal or kJ), carbohydrate, fat, protein, sugar, saturated fat and fibre. Offered as an alternative, see below. Figures per 100 g and unclear ones (`1.200 kcal` is 1200 in German and 1.2 in English) are not used. |
 
 Everything else is ignored: images, links, instructions, times, ratings.
 Nothing in the file is downloaded or run.
@@ -50,8 +50,8 @@ the amount, the recipe's name or its description. Recipes you do not open are
 not searched for.
 
 Each ingredient then shows the text from the file, the food and the amount. It
-is settled without your help only when the food is a good match and the amount
-is certain:
+is settled without your help only when the food is a good match, has every word
+of the ingredient in its name, and the amount is certain:
 
 - a stated weight (`200 g`, `8 oz`),
 - a stated volume of a food that is measured in ml,
@@ -59,9 +59,13 @@ is certain:
   that food.
 
 Everything else waits for you: weak matches, pieces (`2 eggs`), a volume of
-something solid, ranges (`2-3`), `1.000 g` (one gram or a thousand), foods
+something solid, ranges (`2-3`), amounts in two parts (`1 lb 8 oz`), `about 200
+g`, a line with a second number in it, `1.000 g` (one gram or a thousand), foods
 without a calorie value, and amounts nobody knows the weight of. You can
 confirm the row, set an amount, choose another food, or leave it out.
+
+A food's state is only as exact as its name: `200 g rice` can match cooked rice.
+Each row shows the food's name and calories, so look for that.
 
 What you leave out does not count in the nutrition. It is listed in the saved
 recipe's description under "Not counted in the nutrition".

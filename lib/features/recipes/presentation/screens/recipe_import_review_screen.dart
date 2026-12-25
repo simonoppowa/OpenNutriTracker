@@ -116,8 +116,15 @@ class _RecipeImportReviewScreenState extends State<RecipeImportReviewScreen> {
             ? null
             : s.recipeFileImportYield(recipe.yieldText!),
         formatter: FilteringTextInputFormatter.digitsOnly,
-        onChanged: (text) =>
-            _bloc.add(SetImportServingsEvent(int.tryParse(text))),
+        error: state.servingsAreValid
+            ? null
+            : s.recipeFileImportServingsInvalid(
+                RecipeImportReviewState.maxServings,
+              ),
+        // Digits too many for an int are not an empty field.
+        onChanged: (text) => _bloc.add(
+          SetImportServingsEvent(text.isEmpty ? null : int.tryParse(text) ?? 0),
+        ),
       ),
       if (recipe.nutrition case final nutrition?) ...[
         const SizedBox(height: Dimens.spacing16),
@@ -210,6 +217,7 @@ class _RecipeImportReviewScreenState extends State<RecipeImportReviewScreen> {
     required TextEditingController controller,
     required String label,
     required String? helper,
+    String? error,
     required TextInputFormatter formatter,
     required ValueChanged<String> onChanged,
   }) => Semantics(
@@ -222,6 +230,8 @@ class _RecipeImportReviewScreenState extends State<RecipeImportReviewScreen> {
         labelText: label,
         helperText: helper,
         helperMaxLines: 4,
+        errorText: error,
+        errorMaxLines: 4,
         border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusS),
       ),
       onChanged: onChanged,
@@ -369,13 +379,16 @@ class _RecipeImportReviewScreenState extends State<RecipeImportReviewScreen> {
           child: ListView(
             shrinkWrap: true,
             children: [
-              ListTile(
-                leading: const Icon(Icons.search),
-                title: Text(S.of(sheetContext).recipeFileImportSearchAction),
-                onTap: () {
-                  wantsSearch = true;
-                  Navigator.of(sheetContext).pop();
-                },
+              Semantics(
+                identifier: 'recipe-import-search-food',
+                child: ListTile(
+                  leading: const Icon(Icons.search),
+                  title: Text(S.of(sheetContext).recipeFileImportSearchAction),
+                  onTap: () {
+                    wantsSearch = true;
+                    Navigator.of(sheetContext).pop();
+                  },
+                ),
               ),
               for (final candidate in candidates.take(20))
                 ListTile(

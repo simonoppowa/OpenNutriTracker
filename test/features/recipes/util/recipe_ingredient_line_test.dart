@@ -32,7 +32,10 @@ String _describe(RecipeIngredientLine line) {
       ? 'ml'
       : line.measure?.name ?? 'x';
   final amount = line.quantity?.toStringAsFixed(2);
-  return amount == null ? '? | ${line.query}' : '$amount $unit | ${line.query}';
+  final clear = line.isClear ? '' : ' (check)';
+  return amount == null
+      ? '? | ${line.query}'
+      : '$amount $unit$clear | ${line.query}';
 }
 
 void main() {
@@ -67,6 +70,33 @@ void main() {
       '15 kg flour': '? | flour',
       '0 g flour': '? | flour',
       'Salt, pepper': '? | Salt',
+      // An amount in two parts is never half counted.
+      '1 lb 8 oz beef': '? | beef',
+      '1 kg 500 g Mehl': '? | Mehl',
+      '200 g + 50 g butter': '? | butter',
+      '200 g - 250 g flour': '? | flour',
+      '1 cup + 2 tbsp flour': '? | flour',
+      '1 cup plus 2 tbsp flour': '? | flour',
+      'Butter 100 g + 50 g': '? | Butter',
+      // Another number, or "about": a proposal, not a settled amount.
+      '1 cup (plus 2 tbsp) flour': '1.00 cup (check) | flour',
+      'ca. 200 g Mehl': '200.00 g (check) | Mehl',
+      'about 200 g flour': '200.00 g (check) | flour',
+      '200 g flour, 2 eggs, milk': '200.00 g (check) | flour',
+      '500 g Mehl Type 405': '500.00 g (check) | Mehl Type 405',
+      '1 cup 2% milk': '1.00 cup (check) | 2% milk',
+      // The same amount in another unit.
+      '100g/3½oz butter': '100.00 g | butter',
+      '200 g / 7 oz butter': '200.00 g | butter',
+      '2 x 400 g tomatoes': '800.00 g | tomatoes',
+      '2 × 400g tomatoes': '800.00 g | tomatoes',
+      // The search gets the food, not the amount.
+      '2 cans 400 g tomatoes': '2.00 x (check) | cans tomatoes',
+      '2 Steaks je 200 g': '2.00 x (check) | Steaks',
+      '200 g boneless, skinless chicken breasts':
+          '200.00 g | boneless skinless chicken breasts',
+      '5 g gelatine': '5.00 g | gelatine',
+      '⅚ cup sugar': '0.83 cup | sugar',
       // Nothing to search for.
       '': '? | null',
       '200 g': '? | null',
@@ -95,6 +125,16 @@ void main() {
 
     test('a stated weight is certain', () {
       expect(propose('200 g flour', _food()), (200, true));
+    });
+
+    test('a weight with more to it has to be checked', () {
+      expect(propose('about 200 g flour', _food()), (200, false));
+      expect(propose('about 200 ml milk', _food(unit: 'ml')), (200, false));
+      expect(
+        propose('1 cup (plus 2 tbsp) oil', _food(portions: {'1 cup': 216})),
+        (216, false),
+      );
+      expect(propose('1 lb 8 oz beef', _food()), isNull);
     });
 
     test('a volume is only certain for a food measured in ml', () {

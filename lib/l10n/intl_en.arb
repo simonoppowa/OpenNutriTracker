@@ -546,6 +546,8 @@
   "recipeFileImportFileFigures": "The file states {energy} per serving. These are the source's own figures. They were not matched to a food database.",
   "@recipeFileImportFileFigures": {"placeholders": {"energy": {"type": "String"}}},
   "recipeFileImportFileServings": "Servings",
+  "recipeFileImportServingsInvalid": "Enter a whole number from 1 to {max}",
+  "@recipeFileImportServingsInvalid": {"placeholders": {"max": {"type": "int"}}},
   "recipeFileImportYield": "The file says: {text}",
   "@recipeFileImportYield": {"description": "Under the servings field: the recipe's yield as written in the file, e.g. '24 cookies'.", "placeholders": {"text": {"type": "String"}}},
   "recipeFileImportServingWeightLabel": "Weight of one serving (g)",
