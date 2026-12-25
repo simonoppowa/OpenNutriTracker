@@ -47,6 +47,7 @@ void main() {
 
   for (final (label, value) in <(String, Object)>[
     ('negative', -1.0),
+    ('zero, which the form cannot log', 0),
     ('NaN', double.nan),
     ('infinite', double.infinity),
     ('huge', 1e300),
@@ -160,12 +161,17 @@ void main() {
     final meals = RegExp(r'case (\w+(?:, \w+)+)').firstMatch(swift)![1]!;
     expect(meals.split(', '), IntakeTypeEntity.values.map((e) => e.name));
 
-    final limits = RegExp(r'inclusiveRange: \(0, ([\d_]+)\)')
+    final limits = RegExp(r'inclusiveRange: \((\d+), ([\d_]+)\)')
         .allMatches(swift)
-        .map((match) => double.parse(match[1]!.replaceAll('_', '')));
+        .map(
+          (match) => (
+            double.parse(match[1]!),
+            double.parse(match[2]!.replaceAll('_', '')),
+          ),
+        );
     expect(limits, [
-      AppShortcutRequest.maxEnergyKcal,
-      for (var i = 0; i < 3; i++) AppShortcutRequest.maxMacroGrams,
+      (AppShortcutRequest.minEnergyKcal, AppShortcutRequest.maxEnergyKcal),
+      for (var i = 0; i < 3; i++) (0.0, AppShortcutRequest.maxMacroGrams),
     ]);
   });
 }

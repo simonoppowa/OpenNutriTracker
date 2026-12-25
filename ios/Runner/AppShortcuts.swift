@@ -62,7 +62,7 @@ enum ShortcutMeal: String, AppEnum {
 struct QuickAddIntent: AppIntent {
   static var title: LocalizedStringResource = "Quick Add"
   static var description = IntentDescription(
-    "Opens a food entry with these values. It is added to today once you confirm it in the app."
+    "Opens a food entry for today with these values. Nothing is logged until you confirm it in the app."
   )
   static var openAppWhenRun = true
 
@@ -74,7 +74,7 @@ struct QuickAddIntent: AppIntent {
   @Parameter(
     title: "Energy (kcal)",
     controlStyle: .field,
-    inclusiveRange: (0, 20_000),
+    inclusiveRange: (1, 20_000),
     requestValueDialog: "How many calories?"
   )
   var energy: Double

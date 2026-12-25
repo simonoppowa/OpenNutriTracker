@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/utils/app_shortcut/app_shortcut_channel.dart';
 import 'package:opennutritracker/core/utils/app_shortcut/app_shortcut_request.dart';
@@ -23,10 +24,16 @@ class AppShortcutOpener {
     // The navigator outlives the screen that asked, which may be replaced
     // during the awaits below, after the requests are already taken.
     final navigator = Navigator.of(context);
+    final ConfigEntity config;
+    try {
+      config = await locator<GetConfigUsecase>().getConfig();
+    } on StateError {
+      // The profile is being switched and the boxes are closed. Nothing is
+      // taken yet, so the main screen that follows opens the requests.
+      return;
+    }
     final requests = await AppShortcutChannel.takePendingRequests();
-    if (requests.isEmpty) return;
-    final config = await locator<GetConfigUsecase>().getConfig();
-    if (!navigator.mounted) return;
+    if (requests.isEmpty || !navigator.mounted) return;
 
     if (!_leaveScanner(navigator)) {
       ScaffoldMessenger.of(navigator.context).showSnackBar(
@@ -89,8 +96,9 @@ class AppShortcutOpener {
   ///
   /// A covered camera keeps scanning, and once it finds something it
   /// replaces or closes whatever is on top, which would be the form opened
-  /// here. The bare scanner holds nothing typed. A dialog over it may, and
-  /// the QR import screens may be in the middle of an import.
+  /// here. The scanner holds one barcode at most. A dialog over it may hold
+  /// more, the QR import screens may be in the middle of an import, and the
+  /// food editor's camera belongs to a food being edited.
   static bool _leaveScanner(NavigatorState navigator) {
     late Route<dynamic> top;
     navigator.popUntil((route) {

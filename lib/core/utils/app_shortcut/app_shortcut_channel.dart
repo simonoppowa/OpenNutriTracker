@@ -6,7 +6,7 @@ import 'package:opennutritracker/core/utils/app_shortcut/app_shortcut_request.da
 /// Hands over what Apple Shortcuts and Siri actions asked for (#1414).
 ///
 /// `AppShortcuts.swift` keeps each request in memory until it is taken here.
-/// At a cold start it is there before Dart is; with the app already open,
+/// At a cold start it can be there before Dart is; with the app already open,
 /// iOS may bring the app forward before the action has run, so a resume says
 /// nothing and [arrivals] does.
 ///

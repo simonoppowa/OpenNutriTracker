@@ -38,7 +38,7 @@ class QuickAddBottomSheet extends StatefulWidget {
   /// way onto the list counts as an item (see [LogTray.collects]).
   final LogTray? logTray;
 
-  /// Always put the entry on [logTray], never log it on its own. For a
+  /// With a [logTray], always put the entry on it, never log it alone. For a
   /// caller with unsaved foods of its own that are not on the list yet —
   /// the review screen, whose batch joins the list only when confirmed —
   /// which logging on its own would leave and lose.
@@ -196,9 +196,9 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       if (!mounted) return;
       final mealTypeLabel = _intakeTypeLabel(context, widget.intakeType);
       final scaffoldMessenger = ScaffoldMessenger.of(context);
-      // Resolve the localized message before navigating: the push below
-      // removes every route (including this sheet's), so reading from
-      // context afterwards would be looking up a deactivated widget.
+      // Resolve the localized message before navigating: this sheet's route
+      // is removed either way below, so reading from context afterwards
+      // would be looking up a deactivated widget.
       final addedMessage = S.of(context).quickAddAddedSnack(mealTypeLabel);
       if (widget.returnsToCaller) {
         closeOwnRoute(context);

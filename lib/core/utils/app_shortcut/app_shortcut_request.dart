@@ -16,6 +16,9 @@ sealed class AppShortcutRequest {
 
   static const maxNameLength = 200;
   static const maxDescriptionLength = 1000;
+
+  /// The form cannot log an entry without energy.
+  static const minEnergyKcal = 1.0;
   static const maxEnergyKcal = 20000.0;
 
   /// The same limit in carbohydrates: 5000 g are 20000 kcal.
@@ -57,10 +60,14 @@ class QuickAddShortcutRequest extends AppShortcutRequest {
       maxLength: AppShortcutRequest.maxNameLength,
       multiline: false,
     ),
-    energyKcal: values.number('energyKcal', AppShortcutRequest.maxEnergyKcal),
-    carbs: values.number('carbs', AppShortcutRequest.maxMacroGrams),
-    fat: values.number('fat', AppShortcutRequest.maxMacroGrams),
-    protein: values.number('protein', AppShortcutRequest.maxMacroGrams),
+    energyKcal: values.number(
+      'energyKcal',
+      min: AppShortcutRequest.minEnergyKcal,
+      max: AppShortcutRequest.maxEnergyKcal,
+    ),
+    carbs: values.number('carbs', max: AppShortcutRequest.maxMacroGrams),
+    fat: values.number('fat', max: AppShortcutRequest.maxMacroGrams),
+    protein: values.number('protein', max: AppShortcutRequest.maxMacroGrams),
     meal: values.meal('meal'),
     // Last: the calls above are what sets it.
     hasUnusedValues: values.anyUnused,
@@ -118,11 +125,11 @@ class _Values {
         .trim();
   }
 
-  double? number(String key, double max) {
+  double? number(String key, {double min = 0, required double max}) {
     final value = _raw[key];
     if (value == null) return null;
     // NaN fails both comparisons.
-    if (value is num && value >= 0 && value <= max) return value.toDouble();
+    if (value is num && value >= min && value <= max) return value.toDouble();
     anyUnused = true;
     return null;
   }

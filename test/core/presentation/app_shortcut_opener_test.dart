@@ -120,9 +120,13 @@ class _NoWorkouts extends Fake implements ImportWorkoutsUsecase {
 }
 
 class _FakeConfig extends Fake implements GetConfigUsecase {
+  /// What reading a box does while the profile is being switched.
+  bool switching = false;
+
   @override
-  Future<ConfigEntity> getConfig() async =>
-      const ConfigEntity(true, true, false, AppThemeEntity.system);
+  Future<ConfigEntity> getConfig() async => switching
+      ? throw StateError('a profile switch was in progress')
+      : const ConfigEntity(true, true, false, AppThemeEntity.system);
 }
 
 class _RecordingAddIntakeUsecase extends Fake implements AddIntakeUsecase {
@@ -223,12 +227,14 @@ void main() {
   late _RecordingAddIntakeUsecase addIntake;
   late _FakeMealDetailBloc mealDetail;
   late _FakeSearch search;
+  late _FakeConfig config;
 
   setUp(() {
     pending = [];
     addIntake = _RecordingAddIntakeUsecase();
     mealDetail = _FakeMealDetailBloc();
     search = _FakeSearch();
+    config = _FakeConfig();
     messenger.setMockMethodCallHandler(rationale, (_) async => false);
     messenger.setMockMethodCallHandler(channel, (call) async {
       expect(call.method, 'takePendingRequests');
@@ -238,7 +244,7 @@ void main() {
     });
     final storage = AiCredentialStorage(_EmptyStorage());
     locator
-      ..registerSingleton<GetConfigUsecase>(_FakeConfig())
+      ..registerSingleton<GetConfigUsecase>(config)
       ..registerSingleton<HomeBloc>(_IdleHomeBloc())
       ..registerSingleton<DiaryBloc>(_IdleDiaryBloc())
       ..registerSingleton<TrendsBloc>(_IdleTrendsBloc())
@@ -544,6 +550,25 @@ void main() {
     await settle(tester);
     await run(tester, [_bagel]);
     expect(find.byType(QuickAddBottomSheet), findsOneWidget);
+  });
+
+  testWidgets('one that runs during a profile switch waits for its end', (
+    tester,
+  ) async {
+    final navigator = await pumpApp(tester);
+    config.switching = true;
+    await run(tester, [_bagel]);
+    expect(find.byType(QuickAddBottomSheet), findsNothing);
+
+    config.switching = false;
+    unawaited(
+      navigator.pushNamedAndRemoveUntil(
+        NavigationOptions.mainRoute,
+        (route) => false,
+      ),
+    );
+    await settle(tester);
+    expect(fieldText(tester, 'quick-add-title'), 'Bagel');
   });
 
   testWidgets('a platform without the channel opens nothing', (tester) async {
