@@ -353,12 +353,12 @@ class ImportDataUsecase {
   Future<Archive> _decodeArchive(String path) async {
     final zipBytes = await ExportImportFailure.guard(
       ExportImportFailureReason.unreadableOrWrongFormat,
-      'Could not read the picked file $path',
+      'Could not read the file $path',
       () => File(path).readAsBytes(),
     );
     return ExportImportFailure.guardSync(
       ExportImportFailureReason.unreadableOrWrongFormat,
-      'The picked file $path is not a zip archive',
+      'The file $path is not a zip archive',
       () => ZipDecoder().decodeBytes(zipBytes),
     );
   }

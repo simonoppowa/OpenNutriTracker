@@ -459,8 +459,8 @@ zip and JSON file, not only for its own. When an app reports a generic type
 if the file's address ends in `.zip` or `.json`, which many download lists do not
 include.
 
-Files up to 100 MB can be opened this way (10 MB for `.json`). Larger ones can
-still be imported from Settings.
+Files up to 100 MB can be opened this way (10 MB for `.json`), and a `.zip` may
+unpack to at most 200 MB. Larger ones can still be imported from Settings.
 
 ## Round-trip guarantee
 

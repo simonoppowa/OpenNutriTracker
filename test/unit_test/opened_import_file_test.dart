@@ -15,7 +15,7 @@ void main() {
 
   OpenedFile opened(List<int> bytes, {String? name}) {
     final file = File('${dir.path}/copy')..writeAsBytesSync(bytes);
-    return OpenedFile(source: 's', name: name, path: file.path);
+    return OpenedFile(name: name, path: file.path);
   }
 
   List<int> zip(List<String> entries) {
@@ -26,11 +26,17 @@ void main() {
     return ZipEncoder().encode(archive);
   }
 
+  OpenedImportKind? kindIn(OpenedImportResult result) =>
+      result is OpenedImportFile ? result.kind : null;
+
+  OpenedFileProblem? problemIn(OpenedImportResult result) =>
+      result is OpenedImportRefusal ? result.problem : null;
+
   OpenedImportKind? kindOf(List<int> bytes, {String? name}) =>
-      OpenedImportInspector.inspect(opened(bytes, name: name)).file?.kind;
+      kindIn(OpenedImportInspector.inspect(opened(bytes, name: name)));
 
   OpenedFileProblem? problemOf(List<int> bytes) =>
-      OpenedImportInspector.inspect(opened(bytes)).problem;
+      problemIn(OpenedImportInspector.inspect(opened(bytes)));
 
   group('kind', () {
     test('a JSON backup and a CSV backup are told apart', () {
@@ -77,7 +83,7 @@ void main() {
 
     test('a zip with a broken directory does not throw', () {
       final bytes = Uint8List.fromList(zip(['user_intake.json']));
-      // Every cut, and every directory offset byte set to its maximum.
+      // Cut at every length, and each byte of the end record overwritten.
       for (var cut = 2; cut < bytes.length; cut++) {
         OpenedImportInspector.inspect(opened(bytes.sublist(0, cut)));
       }
@@ -90,17 +96,16 @@ void main() {
 
     test('a missing copy is unreadable', () {
       final result = OpenedImportInspector.inspect(
-        OpenedFile(source: 's', path: '${dir.path}/gone'),
+        OpenedFile(path: '${dir.path}/gone'),
       );
-      expect(result.problem, OpenedFileProblem.unreadable);
+      expect(problemIn(result), OpenedFileProblem.unreadable);
     });
 
     test('the problem Android reported is kept', () {
       final result = OpenedImportInspector.inspect(
-        const OpenedFile(source: 's', problem: OpenedFileProblem.tooLarge),
+        const OpenedFile(problem: OpenedFileProblem.tooLarge),
       );
-      expect(result.problem, OpenedFileProblem.tooLarge);
-      expect(result.file, isNull);
+      expect(problemIn(result), OpenedFileProblem.tooLarge);
     });
 
     test('JSON is refused above its limit and taken at it', () {
@@ -111,23 +116,61 @@ void main() {
       expect(problemOf(json(limit + 1)), OpenedFileProblem.tooLarge);
     });
 
-    test('a small zip that unpacks to too much is refused', () {
-      final bytes = Uint8List.fromList(zip(['user_intake.json']));
-      // The directory entry declares its unpacked size 24 bytes in.
-      final entry = bytes.lastIndexWhereSignature([0x50, 0x4b, 0x01, 0x02]);
-      ByteData.sublistView(bytes).setUint32(
-        entry + 24,
-        OpenedImportInspector.maxUnpackedBytes + 1,
-        Endian.little,
+    test('a zip may unpack to the limit and not a byte more', () {
+      List<int> zeros(int length, {required int declared}) {
+        final data = ByteData.sublistView(
+          Uint8List.fromList(
+            ZipEncoder().encode(
+              Archive()..addFile(
+                ArchiveFile.bytes('user_intake.json', Uint8List(length)),
+              ),
+            ),
+          ),
+        );
+        // The unpacked size stands 24 bytes into the directory entry and 22
+        // into the local one. Nothing makes a zip tell the truth there.
+        for (var i = 0; i < data.lengthInBytes - 28; i++) {
+          final signature = data.getUint32(i, Endian.little);
+          if (signature == 0x02014b50) {
+            data.setUint32(i + 24, declared, Endian.little);
+          } else if (signature == 0x04034b50) {
+            data.setUint32(i + 22, declared, Endian.little);
+          }
+        }
+        return data.buffer.asUint8List();
+      }
+
+      const limit = OpenedImportInspector.maxUnpackedBytes;
+      expect(
+        kindOf(zeros(limit, declared: limit)),
+        OpenedImportKind.appDataJson,
       );
-      expect(problemOf(bytes), OpenedFileProblem.tooLarge);
+      expect(
+        problemOf(zeros(limit + 1, declared: 10)),
+        OpenedFileProblem.tooLarge,
+      );
+    });
+
+    test('a damaged entry is unreadable', () {
+      final bytes = Uint8List.fromList(
+        ZipEncoder().encode(
+          Archive()..addFile(
+            ArchiveFile.string('user_intake.json', 'many words ' * 50),
+          ),
+        ),
+      );
+      // The packed content follows the 30-byte header and the name.
+      const start = 30 + 'user_intake.json'.length;
+      bytes.fillRange(start, start + 8, 0xff);
+      expect(problemOf(bytes), OpenedFileProblem.unreadable);
     });
   });
 
   group('shown name', () {
-    String nameOf(String? name) => OpenedImportInspector.inspect(
-      opened(utf8.encode('[]'), name: name),
-    ).file!.displayName;
+    String nameOf(String? name) =>
+        (OpenedImportInspector.inspect(opened(utf8.encode('[]'), name: name))
+                as OpenedImportFile)
+            .displayName;
 
     test('loses line breaks and direction marks', () {
       expect(nameOf('a\n\u202egpj.json\u0000'), 'agpj.json');
@@ -143,16 +186,4 @@ void main() {
       expect(nameOf(' \n'), 'JSON');
     });
   });
-}
-
-extension on Uint8List {
-  int lastIndexWhereSignature(List<int> signature) {
-    for (var i = length - signature.length; i >= 0; i--) {
-      if (List.generate(signature.length, (j) => this[i + j]).join(',') ==
-          signature.join(',')) {
-        return i;
-      }
-    }
-    throw StateError('no signature');
-  }
 }

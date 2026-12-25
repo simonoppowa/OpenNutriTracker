@@ -15,7 +15,9 @@ typedef OpenedFileImportAction = ({
 /// The file is already chosen, so nothing asks again before a second import,
 /// and importing a meals file twice logs every meal twice. The import
 /// buttons are therefore off while an import runs and gone once one
-/// succeeded; after a failed one they are back.
+/// succeeded; after a failed one they are back. While it runs the dialog also
+/// stays open: closing would not stop the import, and the screens reload only
+/// from the dialog.
 class OpenedFileImportActions extends StatefulWidget {
   final ExportImportBloc bloc;
   final List<OpenedFileImportAction> imports;
@@ -51,29 +53,33 @@ class _OpenedFileImportActionsState extends State<OpenedFileImportActions> {
       ),
       builder: (context, state) {
         final imported = _isImported(state);
-        return OverflowBar(
-          alignment: MainAxisAlignment.end,
-          overflowAlignment: OverflowBarAlignment.end,
-          spacing: 8,
-          children: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                imported
-                    ? S.of(context).dialogCloseLabel
-                    : S.of(context).dialogCancelLabel,
-              ),
-            ),
-            if (!imported)
-              for (final import in widget.imports)
-                Semantics(
-                  identifier: import.identifier,
-                  child: TextButton(
-                    onPressed: _blocked ? null : () => _start(import.event),
-                    child: Text(import.label),
-                  ),
+        final running = _blocked && !imported;
+        return PopScope(
+          canPop: !running,
+          child: OverflowBar(
+            alignment: MainAxisAlignment.end,
+            overflowAlignment: OverflowBarAlignment.end,
+            spacing: 8,
+            children: [
+              TextButton(
+                onPressed: running ? null : () => Navigator.of(context).pop(),
+                child: Text(
+                  imported
+                      ? S.of(context).dialogCloseLabel
+                      : S.of(context).dialogCancelLabel,
                 ),
-          ],
+              ),
+              if (!imported)
+                for (final import in widget.imports)
+                  Semantics(
+                    identifier: import.identifier,
+                    child: TextButton(
+                      onPressed: _blocked ? null : () => _start(import.event),
+                      child: Text(import.label),
+                    ),
+                  ),
+            ],
+          ),
         );
       },
     );

@@ -69,7 +69,7 @@ class DownloadSampleRecipesJsonEvent extends ExportImportEvent {
   List<Object?> get props => [];
 }
 
-/// User picked a JSON file to import as custom meals (#181).
+/// User chose to import a JSON file as custom meals (#181).
 class ImportMealsJsonEvent extends ExportImportEvent {
   /// A file another app opened with this one (#621), or null to let the
   /// user pick one.
@@ -81,7 +81,7 @@ class ImportMealsJsonEvent extends ExportImportEvent {
   List<Object?> get props => [filePath];
 }
 
-/// User picked a JSON file to import as recipes.
+/// User chose to import a JSON file as recipes.
 class ImportRecipesJsonEvent extends ExportImportEvent {
   /// A file another app opened with this one (#621), or null to let the
   /// user pick one.

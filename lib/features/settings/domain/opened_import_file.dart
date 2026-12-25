@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:archive/archive_io.dart';
 import 'package:opennutritracker/core/utils/opened_file_service.dart';
@@ -7,8 +8,19 @@ import 'package:opennutritracker/core/utils/opened_file_service.dart';
 /// Which import a file opened from another app belongs to.
 enum OpenedImportKind { appDataJson, appDataCsv, foodDataJson }
 
-/// An opened file that looks like something the app can import (#621).
-class OpenedImportFile {
+/// What [OpenedImportInspector] made of an opened file (#621).
+sealed class OpenedImportResult {
+  const OpenedImportResult();
+}
+
+class OpenedImportRefusal extends OpenedImportResult {
+  final OpenedFileProblem problem;
+
+  const OpenedImportRefusal(this.problem);
+}
+
+/// An opened file that looks like something the app can import.
+class OpenedImportFile extends OpenedImportResult {
   final String path;
   final String displayName;
   final OpenedImportKind kind;
@@ -29,10 +41,11 @@ class OpenedImportInspector {
   /// JSON is decoded in one piece, so far less than a zip may be.
   static const maxJsonBytes = 10 * 1024 * 1024;
 
-  /// The unpacked size a zip declares. A small zip can unpack to more than
-  /// the memory holds.
-  static const maxUnpackedBytes = 500 * 1024 * 1024;
+  /// All entries of a zip together. A small zip can unpack to more than the
+  /// memory holds.
+  static const maxUnpackedBytes = 200 * 1024 * 1024;
 
+  static const _chunkBytes = 64 * 1024;
   static const _maxNameLength = 80;
 
   /// Control characters, and the marks that change the reading direction,
@@ -41,27 +54,21 @@ class OpenedImportInspector {
     '[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]',
   );
 
-  /// Either the file to import or the problem with it.
-  static ({OpenedImportFile? file, OpenedFileProblem? problem}) inspect(
-    OpenedFile opened,
-  ) {
+  static OpenedImportResult inspect(OpenedFile opened) {
     final path = opened.path;
     if (opened.problem != null || path == null) {
-      return (
-        file: null,
-        problem: opened.problem ?? OpenedFileProblem.unreadable,
+      return OpenedImportRefusal(
+        opened.problem ?? OpenedFileProblem.unreadable,
       );
     }
     try {
       final OpenedImportKind kind;
       final start = _readStart(path);
       if (start.length >= 2 && start[0] == 0x50 && start[1] == 0x4b) {
-        final entries = _readZipEntries(path);
-        final unpacked = entries.fold<int>(0, (sum, e) => sum + e.size);
-        if (unpacked > maxUnpackedBytes) {
-          return (file: null, problem: OpenedFileProblem.tooLarge);
+        final names = _readZipNames(path);
+        if (names == null) {
+          return const OpenedImportRefusal(OpenedFileProblem.tooLarge);
         }
-        final names = {for (final entry in entries) entry.name};
         kind =
             names.contains('user_intake.csv') &&
                 !names.contains('user_intake.json')
@@ -69,24 +76,21 @@ class OpenedImportInspector {
             : OpenedImportKind.appDataJson;
       } else if (_startsLikeJson(start)) {
         if (File(path).lengthSync() > maxJsonBytes) {
-          return (file: null, problem: OpenedFileProblem.tooLarge);
+          return const OpenedImportRefusal(OpenedFileProblem.tooLarge);
         }
         kind = OpenedImportKind.foodDataJson;
       } else {
-        return (file: null, problem: OpenedFileProblem.unreadable);
+        return const OpenedImportRefusal(OpenedFileProblem.unreadable);
       }
-      return (
-        file: OpenedImportFile(
-          path: path,
-          displayName: _displayName(opened.name, kind),
-          kind: kind,
-        ),
-        problem: null,
+      return OpenedImportFile(
+        path: path,
+        displayName: _displayName(opened.name, kind),
+        kind: kind,
       );
     } catch (_) {
       // Bytes from outside can break the zip reader in more ways than
       // exceptions: a negative length is a RangeError.
-      return (file: null, problem: OpenedFileProblem.unreadable);
+      return const OpenedImportRefusal(OpenedFileProblem.unreadable);
     }
   }
 
@@ -99,18 +103,43 @@ class OpenedImportInspector {
     }
   }
 
-  /// Reads the list of entries only and unpacks nothing.
-  static List<({String name, int size})> _readZipEntries(String path) {
+  /// The names of the entries, or null when they unpack to more than
+  /// [maxUnpackedBytes]. Counts what really comes out, since the size a zip
+  /// declares can be anything, and keeps none of it.
+  static Set<String>? _readZipNames(String path) {
     final input = InputFileStream(path);
     try {
       final directory = ZipDirectory()..read(input);
-      return [
-        for (final header in directory.fileHeaders)
-          (name: header.filename, size: header.uncompressedSize),
-      ];
+      var left = maxUnpackedBytes;
+      for (final header in directory.fileHeaders) {
+        left -= _unpackedSize(header.file!, left);
+        if (left < 0) return null;
+      }
+      return {for (final header in directory.fileHeaders) header.filename};
     } finally {
       input.closeSync();
     }
+  }
+
+  /// Stops counting soon after [limit].
+  static int _unpackedSize(ZipFile entry, int limit) {
+    final packed = entry.getRawContent();
+    if (entry.compressionMethod == CompressionType.none) return packed.length;
+    if (entry.compressionMethod != CompressionType.deflate) {
+      throw const FormatException('Exports are stored or deflated');
+    }
+    final filter = RawZLibFilter.inflateFilter(raw: true);
+    var size = 0;
+    for (var start = 0; start < packed.length; start += _chunkBytes) {
+      filter.process(packed, start, min(start + _chunkBytes, packed.length));
+      while (true) {
+        final chunk = filter.processed(flush: false);
+        if (chunk == null) break;
+        size += chunk.length;
+        if (size > limit) return size;
+      }
+    }
+    return size;
   }
 
   static bool _startsLikeJson(List<int> start) {

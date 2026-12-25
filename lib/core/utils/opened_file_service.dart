@@ -9,15 +9,22 @@ enum OpenedFileProblem { unreadable, tooLarge }
 /// trusted: [name] is only for showing, and [path] is a private copy under a
 /// name of our own.
 class OpenedFile {
-  /// The address it came from. Tells a repeated delivery from a new file.
-  final String source;
   final String? name;
 
   /// Null when there is a [problem].
   final String? path;
+
+  /// Of the contents. The address would not do: an app can write a new
+  /// version of a file to the same one.
+  final String? digest;
   final OpenedFileProblem? problem;
 
-  const OpenedFile({required this.source, this.name, this.path, this.problem});
+  const OpenedFile({this.name, this.path, this.digest, this.problem});
+
+  /// Whether [other] would show the user the same thing again.
+  bool isRepeatedBy(OpenedFile other) => problem != null
+      ? problem == other.problem
+      : digest != null && digest == other.digest;
 
   /// Deletes the private copy. Safe to call twice.
   void delete() {
@@ -35,7 +42,7 @@ class OpenedFile {
 /// Hands over the files that "Open with" delivered to `OpenedFileInbox`.
 ///
 /// Only Android registers the other end, so everywhere else there is never a
-/// file waiting. Same shape as `HealthRationaleService`.
+/// file waiting.
 class OpenedFileService {
   static const _channel = MethodChannel('com.opennutritracker/opened_file');
 
@@ -69,9 +76,9 @@ class OpenedFileService {
     if (file == null) return null;
     final path = file['path'];
     return OpenedFile(
-      source: file['source'] ?? '',
       name: file['name'],
       path: path,
+      digest: file['digest'],
       problem: switch (file['problem']) {
         'too_large' => OpenedFileProblem.tooLarge,
         null when path != null => null,

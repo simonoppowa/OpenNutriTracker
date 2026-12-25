@@ -13,13 +13,13 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// onboarding is done; until then the file waits on the platform side. The
 /// dialog goes on top of whatever is open, so a form below keeps its text.
 /// Nothing is imported before the user says so in the dialog.
-class OpenedFileImports {
+class OpenedFileDialogs {
   final State _owner;
 
   OpenedFile? _shown;
   OpenedFile? _next;
 
-  OpenedFileImports(this._owner);
+  OpenedFileDialogs(this._owner);
 
   void start() {
     OpenedFileService.listen(_check);
@@ -41,7 +41,7 @@ class OpenedFileImports {
     }
     final shown = _shown;
     if (shown == null) return _show(file);
-    if (shown.source == file.source) {
+    if (shown.isRepeatedBy(file)) {
       // The same file delivered twice: its dialog is already open.
       file.delete();
       return;
@@ -53,18 +53,17 @@ class OpenedFileImports {
   Future<void> _show(OpenedFile opened) async {
     _shown = opened;
     try {
-      final (:file, :problem) = OpenedImportInspector.inspect(opened);
+      final result = OpenedImportInspector.inspect(opened);
       await showDialog<void>(
         context: _owner.context,
-        builder: (context) {
-          if (file == null) return _problemDialog(context, problem);
-          return switch (file.kind) {
-            OpenedImportKind.appDataJson ||
-            OpenedImportKind.appDataCsv => ExportImportDialog(openedFile: file),
-            OpenedImportKind.foodDataJson => ImportCustomFoodDataDialog(
-              openedFile: file,
-            ),
-          };
+        builder: (context) => switch (result) {
+          OpenedImportRefusal(:final problem) => _problemDialog(
+            context,
+            problem,
+          ),
+          OpenedImportFile(kind: OpenedImportKind.foodDataJson) =>
+            ImportCustomFoodDataDialog(openedFile: result),
+          OpenedImportFile() => ExportImportDialog(openedFile: result),
         },
       );
     } finally {
@@ -78,7 +77,7 @@ class OpenedFileImports {
     await _show(next);
   }
 
-  Widget _problemDialog(BuildContext context, OpenedFileProblem? problem) {
+  Widget _problemDialog(BuildContext context, OpenedFileProblem problem) {
     return AlertDialog(
       title: Text(
         S.of(context).exportImportAppDataLabel,

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/presentation/storage_recovery_app.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -15,7 +16,7 @@ import 'package:opennutritracker/features/settings/domain/export_import_failure.
 import 'package:opennutritracker/features/settings/domain/usecase/export_data_usecase.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
-import 'package:opennutritracker/features/settings/presentation/opened_file_imports.dart';
+import 'package:opennutritracker/features/settings/presentation/opened_file_dialogs.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -72,7 +73,7 @@ class _CalendarDayBloc extends Fake implements CalendarDayBloc {
   void add(CalendarDayEvent event) {}
 }
 
-/// Owns the [OpenedFileImports] the way the main screen does.
+/// Owns the [OpenedFileDialogs] the way the main screen does.
 class _MainScreen extends StatefulWidget {
   const _MainScreen();
 
@@ -81,17 +82,17 @@ class _MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<_MainScreen> {
-  late final _imports = OpenedFileImports(this);
+  late final _dialogs = OpenedFileDialogs(this);
 
   @override
   void initState() {
     super.initState();
-    _imports.start();
+    _dialogs.start();
   }
 
   @override
   void dispose() {
-    _imports.stop();
+    _dialogs.stop();
     super.dispose();
   }
 
@@ -121,9 +122,9 @@ void main() {
     ZipEncoder().encode(Archive()..addFile(ArchiveFile.string(entry, '[]'))),
   );
 
-  void deliver(File copy, {String source = 'content://1', String? name}) =>
+  void deliver(File copy, {String digest = 'first', String? name}) =>
       waiting = {
-        'source': source,
+        'digest': digest,
         'name': name ?? 'my backup.zip',
         'path': copy.path,
         'problem': null,
@@ -158,7 +159,7 @@ void main() {
   }
 
   setUp(() {
-    dir = Directory.systemTemp.createTempSync('opened_file_imports');
+    dir = Directory.systemTemp.createTempSync('opened_file_dialogs');
     waiting = null;
     takes = 0;
     copies = 0;
@@ -259,6 +260,21 @@ void main() {
     expect(imports.events, hasLength(1));
   });
 
+  testWidgets('a running import keeps its dialog open', (tester) async {
+    deliver(backup());
+    await pumpApp(tester);
+    await tester.tap(importButton);
+    await tester.pump();
+    await tester.pump();
+
+    // Cancel would not stop it, nor would a tap outside or going back.
+    expect(tester.widget<TextButton>(cancel).onPressed, isNull);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(AlertDialog), findsOneWidget);
+  });
+
   testWidgets('a refused backup says why and can be tried again', (
     tester,
   ) async {
@@ -352,10 +368,10 @@ void main() {
     await pumpApp(tester);
 
     final skipped = backup();
-    deliver(skipped, source: 'content://2', name: 'second.zip');
+    deliver(skipped, digest: 'second', name: 'second.zip');
     await announce(tester);
     final last = backup();
-    deliver(last, source: 'content://3', name: 'third.zip');
+    deliver(last, digest: 'third', name: 'third.zip');
     await announce(tester);
     expect(find.textContaining('my backup.zip'), findsOneWidget);
     expect(skipped.existsSync(), isFalse);
@@ -366,7 +382,34 @@ void main() {
     expect(last.existsSync(), isTrue);
   });
 
-  testWidgets('rotation shows no second dialog', (tester) async {
+  testWidgets('a file that could be read at last follows its error', (
+    tester,
+  ) async {
+    waiting = {'problem': 'unreadable'};
+    await pumpApp(tester);
+    deliver(backup());
+    await announce(tester);
+
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('my backup.zip'), findsOneWidget);
+  });
+
+  testWidgets('storage not opened: the file waits for the recovery', (
+    tester,
+  ) async {
+    deliver(backup());
+    await tester.pumpWidget(
+      StorageRecoveryApp(errorCode: 'x', onRetry: () async {}),
+    );
+    await announce(tester);
+    expect(takes, 0);
+
+    await pumpApp(tester);
+    expect(find.textContaining('my backup.zip'), findsOneWidget);
+  });
+
+  testWidgets('a changed screen size shows no second dialog', (tester) async {
     addTearDown(tester.view.reset);
     deliver(backup());
     await pumpApp(tester);
@@ -415,7 +458,7 @@ void main() {
   testWidgets('permission gone or broken file: an error, no import', (
     tester,
   ) async {
-    waiting = {'source': 'content://1', 'problem': 'unreadable'};
+    waiting = {'problem': 'unreadable'};
     await pumpApp(tester);
     expect(find.text(l10nEn.exportImportErrorUnreadableLabel), findsOneWidget);
     expect(importButton, findsNothing);
@@ -430,7 +473,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(empty.existsSync(), isFalse);
 
-    waiting = {'source': 'content://1', 'problem': 'too_large'};
+    waiting = {'problem': 'too_large'};
     await announce(tester);
     expect(find.text(l10nEn.openedFileTooLargeLabel), findsOneWidget);
     expect(imports.events, isEmpty);

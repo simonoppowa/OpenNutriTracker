@@ -9,6 +9,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.security.MessageDigest
 
 /**
  * Holds the last file another app opened with OpenNutriTracker until Dart
@@ -27,9 +28,9 @@ object OpenedFileInbox {
     private const val DIRECTORY = "opened_files"
 
     private class OpenedFile(
-        val source: String,
         val name: String?,
         val copy: File?,
+        val digest: String?,
         val problem: String?,
     )
 
@@ -37,16 +38,25 @@ object OpenedFileInbox {
     private var latestRequest = 0
     private var pending: OpenedFile? = null
     private var listener: (() -> Unit)? = null
+
+    /** Copies the current Dart side was given. It deletes them itself. */
+    private val taken = mutableSetOf<File>()
     private var leftoversDeleted = false
 
-    /** Calls [onArrived] whenever a file is ready to be taken. */
+    /**
+     * Calls [onArrived] whenever a file is ready to be taken. A new engine
+     * knows nothing of the files an earlier one took, so those go.
+     */
     fun listen(onArrived: () -> Unit) {
+        deleteTaken()
         listener = onArrived
     }
 
     /** Ends [listen], unless a newer engine is listening by now. */
     fun stopListening(onArrived: () -> Unit) {
-        if (listener === onArrived) listener = null
+        if (listener !== onArrived) return
+        listener = null
+        deleteTaken()
     }
 
     /**
@@ -73,10 +83,11 @@ object OpenedFileInbox {
     fun take(): Map<String, String?>? {
         val file = pending ?: return null
         pending = null
+        file.copy?.let(taken::add)
         return mapOf(
-            "source" to file.source,
             "name" to file.name,
             "path" to file.copy?.path,
+            "digest" to file.digest,
             "problem" to file.problem,
         )
     }
@@ -88,26 +99,39 @@ object OpenedFileInbox {
         File(context.cacheDir, DIRECTORY).deleteRecursively()
     }
 
+    private fun deleteTaken() {
+        taken.forEach { it.delete() }
+        taken.clear()
+    }
+
     private fun copy(context: Context, uri: Uri): OpenedFile {
-        val source = uri.toString()
+        val digest = MessageDigest.getInstance("SHA-256")
         val name = displayName(context, uri)
         var target: File? = null
         val problem = try {
             val directory = File(context.cacheDir, DIRECTORY).apply { mkdirs() }
             // Never the name the other app gave: it may hold a path.
             target = File.createTempFile("opened", null, directory)
-            copyLimited(context, uri, target)
+            copyLimited(context, uri, target, digest)
         } catch (e: Exception) {
             // The access is gone, the provider failed, or the disk is full.
             "unreadable"
         }
-        if (problem == null) return OpenedFile(source, name, target, null)
+        if (problem == null) {
+            val hex = digest.digest().joinToString("") { "%02x".format(it) }
+            return OpenedFile(name, target, hex, null)
+        }
         target?.delete()
-        return OpenedFile(source, name, null, problem)
+        return OpenedFile(name, null, null, problem)
     }
 
     /** Null when [uri] is fully in [target], else what is wrong with it. */
-    private fun copyLimited(context: Context, uri: Uri, target: File): String? {
+    private fun copyLimited(
+        context: Context,
+        uri: Uri,
+        target: File,
+        digest: MessageDigest,
+    ): String? {
         val input = context.contentResolver.openInputStream(uri) ?: return "unreadable"
         var total = 0L
         input.use {
@@ -119,6 +143,7 @@ object OpenedFileInbox {
                     total += count
                     if (total > MAX_BYTES) return "too_large"
                     output.write(buffer, 0, count)
+                    digest.update(buffer, 0, count)
                 }
             }
         }

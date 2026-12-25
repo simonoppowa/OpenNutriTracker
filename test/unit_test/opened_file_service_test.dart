@@ -35,16 +35,16 @@ void main() {
     test('hands over the waiting file', () async {
       answerWith(
         () => {
-          'source': 'content://files/1',
           'name': 'backup.zip',
           'path': '/cache/opened1.tmp',
+          'digest': 'abc',
           'problem': null,
         },
       );
 
       final file = await OpenedFileService.take();
 
-      expect(file!.source, 'content://files/1');
+      expect(file!.digest, 'abc');
       expect(file.name, 'backup.zip');
       expect(file.path, '/cache/opened1.tmp');
       expect(file.problem, isNull);
@@ -65,13 +65,13 @@ void main() {
     });
 
     test('keeps the reason a file could not be copied', () async {
-      answerWith(() => {'source': 'content://a', 'problem': 'too_large'});
+      answerWith(() => {'problem': 'too_large'});
       expect(
         (await OpenedFileService.take())!.problem,
         OpenedFileProblem.tooLarge,
       );
 
-      answerWith(() => {'source': 'content://a', 'problem': 'unreadable'});
+      answerWith(() => {'problem': 'unreadable'});
       expect(
         (await OpenedFileService.take())!.problem,
         OpenedFileProblem.unreadable,
@@ -79,7 +79,7 @@ void main() {
     });
 
     test('a file without a path is unreadable, not usable', () async {
-      answerWith(() => {'source': 'content://a', 'name': 'a.zip'});
+      answerWith(() => {'name': 'a.zip'});
       expect(
         (await OpenedFileService.take())!.problem,
         OpenedFileProblem.unreadable,
@@ -105,16 +105,40 @@ void main() {
     });
   });
 
+  test('a repeat has the same contents or the same problem', () {
+    const file = OpenedFile(path: '1', digest: 'a');
+    expect(file.isRepeatedBy(const OpenedFile(path: '2', digest: 'a')), true);
+    expect(file.isRepeatedBy(const OpenedFile(path: '2', digest: 'b')), false);
+
+    const failed = OpenedFile(problem: OpenedFileProblem.unreadable);
+    expect(failed.isRepeatedBy(failed), true);
+    expect(failed.isRepeatedBy(file), false);
+    expect(file.isRepeatedBy(failed), false);
+    // Without a digest nothing is known, so nothing is dropped.
+    const unknown = OpenedFile(path: '1');
+    expect(unknown.isRepeatedBy(unknown), false);
+  });
+
+  // Building the real main screen needs every bloc of its four tabs, so its
+  // side of the wiring is read instead.
+  test('the main screen starts and stops the opened-file dialogs', () {
+    final screen = File(
+      'lib/core/presentation/main_screen.dart',
+    ).readAsStringSync();
+    expect(screen, contains('_openedFileDialogs.start();'));
+    expect(screen, contains('_openedFileDialogs.stop();'));
+  });
+
   test('deleting a copy twice, or a missing one, is harmless', () {
     final dir = Directory.systemTemp.createTempSync('opened_file');
     addTearDown(() => dir.deleteSync(recursive: true));
     final copy = File('${dir.path}/copy')..writeAsStringSync('x');
-    final file = OpenedFile(source: 's', path: copy.path);
+    final file = OpenedFile(path: copy.path);
 
     file.delete();
     expect(copy.existsSync(), isFalse);
     file.delete();
-    const OpenedFile(source: 's').delete();
+    const OpenedFile().delete();
   });
 
   group('the Android manifest', () {
