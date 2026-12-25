@@ -77,43 +77,50 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
+    // Built here rather than inside the Builder below, so the frames of the
+    // keyboard animation reuse them instead of rebuilding the whole page.
+    final body = SafeArea(
+      top: false,
+      child: BlocBuilder<ActivityDetailBloc, ActivityDetailState>(
+        bloc: _activityDetailBloc,
+        builder: (context, state) {
+          if (state is ActivityDetailInitial) {
+            _activityDetailBloc.add(LoadActivityDetailEvent(activityEntity));
+            return getLoadingContent();
+          } else if (state is ActivityDetailLoadingState) {
+            return getLoadingContent();
+          } else if (state is ActivityDetailLoadedState) {
+            return getLoadedContent(state.totalKcalBurned, state.userEntity);
+          } else {
+            return const SizedBox();
+          }
+        },
+      ),
+    );
+    final sheet = ActivityDetailBottomSheet(
+      onAddButtonPressed: onAddButtonPressed,
+      quantityTextController: quantityTextController,
+      activityEntity: activityEntity,
+      activityDetailBloc: _activityDetailBloc,
+    );
     // The Scaffold fills the screen so its canvas colour paints behind the
     // status bar and the home indicator. A SafeArea around it left those
     // insets unpainted, and they showed black. The pinned SliverAppBar clears
     // the status bar, and the SafeArea on the body keeps the content clear of
     // the side insets in landscape.
-    return Scaffold(
-      backgroundColor: palette.canvas,
-      body: SafeArea(
-        top: false,
-        child: BlocBuilder<ActivityDetailBloc, ActivityDetailState>(
-          bloc: _activityDetailBloc,
-          builder: (context, state) {
-            if (state is ActivityDetailInitial) {
-              _activityDetailBloc.add(LoadActivityDetailEvent(activityEntity));
-              return getLoadingContent();
-            } else if (state is ActivityDetailLoadingState) {
-              return getLoadingContent();
-            } else if (state is ActivityDetailLoadedState) {
-              return getLoadedContent(state.totalKcalBurned, state.userEntity);
-            } else {
-              return const SizedBox();
-            }
-          },
-        ),
-      ),
-      // Scaffold strips the bottom padding from the bottom sheet's
-      // MediaQuery, so the sheet's own SafeArea would see none and leave Add
-      // behind the home indicator. Hand it the screen's insets back: its
-      // surface still paints behind the indicator, its content sits above it.
-      bottomSheet: MediaQuery(
-        data: MediaQuery.of(context),
-        child: ActivityDetailBottomSheet(
-          onAddButtonPressed: onAddButtonPressed,
-          quantityTextController: quantityTextController,
-          activityEntity: activityEntity,
-          activityDetailBloc: _activityDetailBloc,
-        ),
+    //
+    // The Builder takes the MediaQuery dependency the bottom sheet needs, so
+    // the insets of a moving keyboard do not rebuild this State.
+    return Builder(
+      builder: (context) => Scaffold(
+        backgroundColor: palette.canvas,
+        body: body,
+        // Scaffold strips the bottom padding from the bottom sheet's
+        // MediaQuery, so the sheet's BottomSheetSafeArea would see none and
+        // leave Add behind the home indicator. Hand it the screen's insets
+        // back: its surface still paints behind the indicator, its content
+        // sits above it.
+        bottomSheet: MediaQuery(data: MediaQuery.of(context), child: sheet),
       ),
     );
   }

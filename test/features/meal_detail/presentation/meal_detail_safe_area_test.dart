@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -179,6 +181,80 @@ void main() {
     expect(getTrackedDay.reads, readsBefore);
   });
 
+  testWidgets('a moving keyboard does not rebuild the page or the sheet', (
+    tester,
+  ) async {
+    await pumpMealDetail(tester, Brightness.light);
+    final field = find.descendant(
+      of: find.byType(MealDetailBottomSheet),
+      matching: find.byType(TextFormField),
+    );
+    expect(find.byType(CustomScrollView), findsOneWidget);
+    expect(field, findsWidgets);
+
+    var pageRebuilds = 0;
+    var sheetRebuilds = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget is CustomScrollView) pageRebuilds++;
+      if (element.widget is MealDetailBottomSheet) sheetRebuilds++;
+    };
+    try {
+      // The keyboard slides up over ten frames and covers the home indicator
+      // on the way, so both insets change.
+      for (var frame = 1; frame <= 10; frame++) {
+        tester.view.viewInsets = FakeViewPadding(
+          bottom: keyboardHeight * devicePixelRatio * frame / 10,
+        );
+        tester.view.padding = FakeViewPadding(
+          top: topInset * devicePixelRatio,
+          bottom: math.max(
+            0,
+            (bottomInset - keyboardHeight * frame / 10) * devicePixelRatio,
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    } finally {
+      debugOnRebuildDirtyWidget = null;
+    }
+
+    expect(
+      tester.getRect(find.byType(MealDetailBottomSheet)).bottom,
+      screen.height - keyboardHeight,
+      reason: 'the sheet must still follow the keyboard',
+    );
+    expect(pageRebuilds, 0);
+    expect(sheetRebuilds, 0);
+  });
+
+  testWidgets('rotating with the keyboard up keeps the typed amount and '
+      'focus', (tester) async {
+    await pumpMealDetail(tester, Brightness.light);
+    final amount = find
+        .descendant(
+          of: find.byType(MealDetailBottomSheet),
+          matching: find.byType(EditableText),
+        )
+        .first;
+    await tester.tap(amount);
+    await tester.enterText(amount, '7');
+    await tester.pumpAndSettle();
+
+    tester.view.physicalSize = const Size(1180, 820) * devicePixelRatio;
+    tester.view.viewInsets = const FakeViewPadding(
+      bottom: keyboardHeight * devicePixelRatio,
+    );
+    await tester.pumpAndSettle();
+
+    final editable = tester.widget<EditableText>(amount);
+    expect(editable.controller.text, '7');
+    expect(editable.focusNode.hasFocus, isTrue);
+    expect(
+      tester.getRect(find.byType(MealDetailBottomSheet)).bottom,
+      820 - keyboardHeight,
+    );
+  });
+
   for (final (brightness, palette) in [
     (Brightness.light, AppPalette.light),
     (Brightness.dark, AppPalette.dark),
@@ -312,6 +388,18 @@ void main() {
       );
 
       expect(sheet.left, greaterThan(cutout));
+      expect(add.left - sheet.left, moreOrLessEquals(sheet.right - add.right));
+    });
+
+    testWidgets('a centred sheet clear of a cutout on the right has even '
+        'margins', (tester) async {
+      final (sheet, add) = await pumpLandscape(
+        tester,
+        size: const Size(914, 411),
+        padding: const FakeViewPadding(right: cutout * devicePixelRatio),
+      );
+
+      expect(sheet.right, lessThan(914 - cutout));
       expect(add.left - sheet.left, moreOrLessEquals(sheet.right - add.right));
     });
 
