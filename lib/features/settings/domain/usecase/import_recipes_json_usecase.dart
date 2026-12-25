@@ -49,8 +49,12 @@ class ImportRecipesJsonUsecase {
       return null;
     }
 
-    final file = File(picked.path!);
-    final content = await file.readAsString(encoding: utf8);
+    return importFromFile(picked.path!);
+  }
+
+  /// [importFromPickedFile] for a file that is already chosen (#621).
+  Future<ImportRecipesJsonResult> importFromFile(String path) async {
+    final content = await File(path).readAsString(encoding: utf8);
 
     final parseResult = JsonRecipeImporter.parse(content);
 

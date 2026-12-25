@@ -72,8 +72,18 @@ class ImportMealsJsonUsecase {
     if (picked == null || picked.path == null) {
       return null;
     }
-    final file = File(picked.path!);
-    final content = await file.readAsString(encoding: utf8);
+    return _importFromFile(picked.path!, startedOn);
+  }
+
+  /// [importFromPickedFile] for a file that is already chosen (#621).
+  Future<ImportMealsJsonResult> importFromFile(String path) =>
+      _importFromFile(path, ProfileStamp.now());
+
+  Future<ImportMealsJsonResult> _importFromFile(
+    String path,
+    ProfileStamp startedOn,
+  ) async {
+    final content = await File(path).readAsString(encoding: utf8);
     return _importFromJsonString(content, startedOn);
   }
 

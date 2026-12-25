@@ -6,8 +6,10 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
+import 'package:opennutritracker/features/settings/domain/opened_import_file.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_error_text.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/opened_file_import_actions.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 
@@ -21,7 +23,11 @@ import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 enum _ImportFormat { csv, json }
 
 class ImportCustomFoodDataDialog extends StatefulWidget {
-  const ImportCustomFoodDataDialog({super.key});
+  /// Set when another app opened a JSON file with this one (#621). The
+  /// dialog then offers to import that file and nothing else.
+  final OpenedImportFile? openedFile;
+
+  const ImportCustomFoodDataDialog({super.key, this.openedFile});
 
   @override
   State<ImportCustomFoodDataDialog> createState() =>
@@ -44,6 +50,7 @@ class _ImportCustomFoodDataDialogState
 
   @override
   Widget build(BuildContext context) {
+    final openedFile = widget.openedFile;
     return AlertDialog(
       title: Text(
         S.of(context).importCustomFoodDataLabel,
@@ -55,37 +62,44 @@ class _ImportCustomFoodDataDialogState
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Semantics(
-                identifier: 'import-format-toggle',
-                child: SegmentedButton<_ImportFormat>(
-                  segments: const [
-                    ButtonSegment(
-                      value: _ImportFormat.csv,
-                      label: Text('CSV'),
-                    ),
-                    ButtonSegment(
-                      value: _ImportFormat.json,
-                      label: Text('JSON'),
-                    ),
-                  ],
-                  selected: {_selectedFormat},
-                  onSelectionChanged: (next) {
-                    setState(() {
-                      _selectedFormat = next.first;
-                    });
-                    // Reset bloc chrome so a CSV success message doesn't
-                    // linger when the user flips to JSON, and vice versa.
-                    _exportImportBloc.add(ResetExportImportStateEvent());
-                  },
+              if (openedFile == null)
+                Semantics(
+                  identifier: 'import-format-toggle',
+                  child: SegmentedButton<_ImportFormat>(
+                    segments: const [
+                      ButtonSegment(
+                        value: _ImportFormat.csv,
+                        label: Text('CSV'),
+                      ),
+                      ButtonSegment(
+                        value: _ImportFormat.json,
+                        label: Text('JSON'),
+                      ),
+                    ],
+                    selected: {_selectedFormat},
+                    onSelectionChanged: (next) {
+                      setState(() {
+                        _selectedFormat = next.first;
+                      });
+                      // Reset bloc chrome so a CSV success message doesn't
+                      // linger when the user flips to JSON, and vice versa.
+                      _exportImportBloc.add(ResetExportImportStateEvent());
+                    },
+                  ),
                 ),
-              ),
               const SizedBox(height: 16),
               BlocBuilder<ExportImportBloc, ExportImportState>(
                 bloc: _exportImportBloc,
                 builder: (context, state) {
                   if (state is ExportImportInitial) {
                     return Text(
-                      S.of(context).importCustomFoodDataDescription,
+                      openedFile == null
+                          ? S.of(context).importCustomFoodDataDescription
+                          : S
+                              .of(context)
+                              .openedFileImportDescription(
+                                openedFile.displayName,
+                              ),
                       overflow: TextOverflow.ellipsis,
                       maxLines: 15,
                     );
@@ -196,9 +210,29 @@ class _ImportCustomFoodDataDialogState
           ),
         ],
       ),
-      actions: _selectedFormat == _ImportFormat.csv
+      actions: openedFile != null
+          ? [_buildOpenedFileActions(context, openedFile)]
+          : _selectedFormat == _ImportFormat.csv
           ? _buildCsvActions(context)
           : _buildJsonActions(context),
+    );
+  }
+
+  Widget _buildOpenedFileActions(BuildContext context, OpenedImportFile file) {
+    return OpenedFileImportActions(
+      bloc: _exportImportBloc,
+      imports: [
+        (
+          identifier: 'opened-file-import-meals',
+          label: S.of(context).importMealsJsonAction,
+          event: ImportMealsJsonEvent(filePath: file.path),
+        ),
+        (
+          identifier: 'opened-file-import-recipes',
+          label: S.of(context).importRecipesJsonAction,
+          event: ImportRecipesJsonEvent(filePath: file.path),
+        ),
+      ],
     );
   }
 

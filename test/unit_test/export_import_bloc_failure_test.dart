@@ -352,6 +352,48 @@ void main() {
     });
   });
 
+  group('a file opened from another app (#621)', () {
+    // The default picker throws a StateError, which would surface as
+    // `unexpected`: every other reason proves that no picker was opened.
+    const wrongFormat = ExportImportError(
+      ExportImportFailureReason.unreadableOrWrongFormat,
+    );
+
+    test('goes through the checks of a picked backup', () async {
+      final copy = File('${tempDir.path}/opened.tmp')..writeAsStringSync('PK');
+      for (final path in [copy.path, '${tempDir.path}/gone.tmp']) {
+        for (final format in ExportFormat.values) {
+          final bloc = _bloc();
+          addTearDown(bloc.close);
+          final states = await _drive(
+            bloc,
+            ImportDataEvent(format: format, filePath: path),
+          );
+          expect(states.last, wrongFormat);
+        }
+      }
+    });
+
+    test('goes through the checks of a picked JSON file', () async {
+      final copy = File('${tempDir.path}/opened.tmp')
+        ..writeAsStringSync('[{"name": "Apple"}]');
+      final bloc = _bloc();
+      addTearDown(bloc.close);
+
+      final recipes = await _drive(
+        bloc,
+        ImportRecipesJsonEvent(filePath: copy.path),
+      );
+      expect(recipes.last, isA<RecipeJsonImportErrorState>());
+
+      final gone = await _drive(
+        bloc,
+        ImportMealsJsonEvent(filePath: '${tempDir.path}/gone.tmp'),
+      );
+      expect(gone.last, isA<JsonImportErrorState>());
+    });
+  });
+
   group('exportImportErrorText', () {
     test('says something different for each rendered reason', () {
       final rendered = {
