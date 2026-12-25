@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -32,11 +33,12 @@ class ActivityCard extends StatelessWidget {
     final accent = Theme.of(context).colorScheme.primary;
     final textTheme = Theme.of(context).textTheme;
     final radius = BorderRadius.circular(Dimens.radiusM);
+    final spacing = DaySpacing.of(context);
 
     final card = Padding(
-      padding: const EdgeInsets.symmetric(
+      padding: EdgeInsets.symmetric(
         horizontal: Dimens.spacing16,
-        vertical: Dimens.spacing4,
+        vertical: spacing.rowGap,
       ),
       child: Material(
         color: Colors.transparent,
@@ -50,12 +52,15 @@ class ActivityCard extends StatelessWidget {
               : null,
           child: AppCard(
             borderRadius: Dimens.radiusM,
-            padding: const EdgeInsets.all(Dimens.spacing12),
+            padding: EdgeInsets.symmetric(
+              horizontal: Dimens.spacing12,
+              vertical: spacing.rowPadding,
+            ),
             child: Row(
               children: [
                 Container(
-                  width: IntakeThumb.size,
-                  height: IntakeThumb.size,
+                  width: spacing.thumb,
+                  height: spacing.thumb,
                   decoration: BoxDecoration(
                     color: accent.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(Dimens.radiusS),
@@ -120,9 +125,4 @@ class ActivityCard extends StatelessWidget {
       child: card,
     );
   }
-}
-
-/// Shared thumbnail size so meal and activity rows line up.
-abstract final class IntakeThumb {
-  static const double size = 52;
 }

@@ -17,6 +17,7 @@ import 'package:opennutritracker/core/utils/app_locale_service.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/utils/app_locale_sync.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
@@ -414,6 +415,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       // The Diary's meal headers read the flag from
                       // DiaryBloc, which keeps it until reloaded.
                       reloadDiaryAndTrends();
+                    },
+                  ),
+                  // #1758: Home and the Diary follow the provider, so they
+                  // change without a reload.
+                  _SettingsSwitchTile(
+                    identifier: 'settings-compact-layout',
+                    palette: palette,
+                    icon: Icons.density_small_rounded,
+                    title: S.of(context).settingsCompactLayoutLabel,
+                    subtitle: S.of(context).settingsCompactLayoutSubtitle,
+                    value: isCompactLayout(context),
+                    onChanged: (bool value) async {
+                      final layout = context.read<CompactLayoutProvider>();
+                      await _settingsBloc.setCompactLayout(value);
+                      layout.updateIsCompact(value);
                     },
                   ),
                   _SettingsSwitchTile(

@@ -220,6 +220,11 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // #1758: less spacing on Home and in the Diary. Device-wide like the other
+  // display settings, so it is absent from the personal-field overlay in
+  // `ConfigDataSource._readMerged`. Null means off.
+  @HiveField(69)
+  bool? compactLayout;
 
   ConfigDBO(
     this.hasAcceptedDisclaimer,
@@ -262,6 +267,7 @@ class ConfigDBO extends HiveObject {
     this.trackedDaysOffsetMinutes,
     this.localeSyncSeeded,
     this.hasLeftTip,
+    this.compactLayout,
   });
 
   factory ConfigDBO.empty() =>

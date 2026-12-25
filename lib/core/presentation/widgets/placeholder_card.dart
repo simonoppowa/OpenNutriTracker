@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 
 /// The "add" affordance at the foot of a meal / activity list — a quiet
@@ -31,10 +32,11 @@ class PlaceholderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
+    final spacing = DaySpacing.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(
+      padding: EdgeInsets.symmetric(
         horizontal: Dimens.spacing16,
-        vertical: Dimens.spacing4,
+        vertical: spacing.rowGap,
       ),
       child: Semantics(
         identifier: semanticIdentifier,
@@ -45,7 +47,7 @@ class PlaceholderCard extends StatelessWidget {
           bordered: false,
           borderRadius: Dimens.radiusM,
           onTap: onTap,
-          padding: const EdgeInsets.symmetric(vertical: Dimens.spacing12),
+          padding: EdgeInsets.symmetric(vertical: spacing.addRowPadding),
           child: Center(
             child: Icon(Icons.add_rounded, size: 26, color: palette.textMuted),
           ),

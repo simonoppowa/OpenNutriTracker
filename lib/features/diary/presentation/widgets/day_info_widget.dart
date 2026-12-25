@@ -11,6 +11,7 @@ import 'package:opennutritracker/core/presentation/widgets/copy_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
+import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/custom_icons.dart';
@@ -187,6 +188,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
   Widget build(BuildContext context) {
     final trackedDay = widget.trackedDayEntity;
     final textTheme = Theme.of(context).textTheme;
+    final spacing = DaySpacing.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -216,11 +218,9 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 ? Padding(
                     padding: const EdgeInsets.symmetric(horizontal: Dimens.spacing16),
                     child: AppCard(
-                      padding: const EdgeInsets.fromLTRB(
-                        Dimens.spacing20,
-                        Dimens.spacing20,
-                        Dimens.spacing20,
-                        Dimens.spacing20,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: Dimens.spacing20,
+                        vertical: spacing.dayCardPadding,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -245,7 +245,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                               ),
                             ),
                           ),
-                          const SizedBox(height: Dimens.spacing16),
+                          SizedBox(height: spacing.cardGap),
                           MacroNutrientsView(
                             totalCarbsIntake: _allIntakes
                                 .fold(0.0, (sum, i) => sum + i.totalCarbsGram),

@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/activity_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/placeholder_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/share_qr_dialog.dart';
+import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_activity/presentation/add_activity_screen.dart';
@@ -39,11 +40,16 @@ class ActivityVerticalList extends StatefulWidget {
 class _ActivityVerticalListState extends State<ActivityVerticalList> {
   @override
   Widget build(BuildContext context) {
+    final spacing = DaySpacing.of(context);
     return Column(
       children: [
         Container(
-          padding: const EdgeInsets.fromLTRB(
-              Dimens.spacing16, Dimens.spacing16, Dimens.spacing16, Dimens.spacing8),
+          padding: EdgeInsets.fromLTRB(
+            Dimens.spacing16,
+            spacing.activityHeaderTop,
+            Dimens.spacing16,
+            spacing.headerBottom,
+          ),
           alignment: Alignment.centerLeft,
           child: Row(
             children: [

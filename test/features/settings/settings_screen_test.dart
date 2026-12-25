@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/probe_ai_endpoint_usecase.dart';
@@ -23,6 +24,7 @@ import 'package:opennutritracker/features/settings/presentation/widgets/ai_assis
 import 'package:opennutritracker/features/settings/settings_screen.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:provider/provider.dart';
 
 import '../../helpers/fake_tip_store.dart';
 import '../../helpers/test_l10n.dart';
@@ -52,6 +54,15 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   @override
   Future<void> setShowMealMacros(bool showMealMacros) =>
       (mealMacrosSaved = Completer<void>()).future;
+
+  final List<bool> compactLayouts = [];
+  Completer<void>? compactLayoutSaved;
+
+  @override
+  Future<void> setCompactLayout(bool value) {
+    compactLayouts.add(value);
+    return (compactLayoutSaved = Completer<void>()).future;
+  }
 }
 
 /// The screen resolves these in `initState` and only calls them from
@@ -511,6 +522,51 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(diaryBloc.added, contains(isA<LoadDiaryYearEvent>()));
+  });
+
+  testWidgets('Compact layout is off, and switches Home and the Diary once '
+      'it is saved (#1758)', (tester) async {
+    final layout = CompactLayoutProvider();
+    addTearDown(layout.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(value: layout, child: _app()),
+    );
+    await tester.pumpAndSettle();
+
+    final title = find.text(l10nEn.settingsCompactLayoutLabel);
+    await tester.scrollUntilVisible(title, 200);
+    final tile = find.ancestor(
+      of: title,
+      matching: find.byType(SwitchListTile),
+    );
+    bool isOn() => tester.widget<SwitchListTile>(tile).value;
+    expect(isOn(), isFalse);
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Semantics &&
+            w.properties.identifier == 'settings-compact-layout',
+      ),
+      findsOneWidget,
+    );
+
+    final bloc = locator<SettingsBloc>() as _FakeSettingsBloc;
+    await tester.tap(title);
+    await tester.pumpAndSettle();
+    expect(bloc.compactLayouts, [true]);
+    expect(layout.isCompact, isFalse, reason: 'not stored yet');
+
+    bloc.compactLayoutSaved!.complete();
+    await tester.pumpAndSettle();
+    expect(layout.isCompact, isTrue);
+    expect(isOn(), isTrue);
+
+    await tester.tap(title);
+    bloc.compactLayoutSaved!.complete();
+    await tester.pumpAndSettle();
+    expect(bloc.compactLayouts, [true, false]);
+    expect(layout.isCompact, isFalse);
+    expect(isOn(), isFalse);
   });
 
   testWidgets('Support OpenNutriTracker is the first About row, with a '
