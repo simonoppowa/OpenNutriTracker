@@ -1070,26 +1070,52 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                 ),
             ];
 
-            final titleBlock = InkWell(
+            Widget amountNote(String text) => Text(
+              text,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.tertiary,
+              ),
+            );
+            final checkAmount = amountNote(
+              S.of(context).bulkAddCheckAmountLabel,
+            );
+            // The name opens the other matches, and nothing showed it
+            // (#1596). Only said when there is another food to choose.
+            final hasOtherFoods = row.resolved.candidates.length > 1;
+
+            final nameAndNotes = InkWell(
               onTap: row.isResolved
                   ? () => _showCandidatePicker(index, row)
                   : null,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // User content inside a Row: shrink to fit before
-                  // ellipsizing, never wrap (AGENTS.md).
-                  AutoSizeText(
-                    title,
-                    maxLines: 1,
-                    minFontSize: 12,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      decoration: row.skipped
-                          ? TextDecoration.lineThrough
-                          : null,
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // User content inside a Row: shrink to fit before
+                      // ellipsizing, never wrap (AGENTS.md).
+                      Flexible(
+                        child: AutoSizeText(
+                          title,
+                          maxLines: 1,
+                          minFontSize: 12,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            decoration: row.skipped
+                                ? TextDecoration.lineThrough
+                                : null,
+                          ),
+                        ),
+                      ),
+                      // The arrow the unit dropdown has.
+                      if (hasOtherFoods)
+                        Icon(
+                          Icons.arrow_drop_down,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                    ],
                   ),
                   // The brand names *which* food this is; a warning only
                   // qualifies it. They were alternatives, and that inverted
@@ -1121,16 +1147,11 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                         color: theme.colorScheme.tertiary,
                       ),
                     )
-                  // A bare count the app could not interpret. Shown
-                  // below a doubtful match, because a wrong food
+                  // A unit the app replaced without changing the amount.
+                  // Shown below a doubtful match, because a wrong food
                   // matters more than a wrong unit on the right one.
-                  else if (row.amountNeedsCheck)
-                    Text(
-                      S.of(context).bulkAddCheckAmountLabel,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.tertiary,
-                      ),
-                    )
+                  else if (row.amountNeedsCheck && !row.amountWouldBeWrong)
+                    checkAmount
                   // Last, and the quietest of the four. The others say
                   // something is probably wrong; this only says the number
                   // is the app's rather than the user's, so it takes the
@@ -1142,8 +1163,29 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
+                  // Beside a doubtful match rather than behind it: agreeing
+                  // with the food would leave its amount looking settled.
+                  // Never together with the two amount lines above. A row
+                  // the button leaves out says so in its own words, or
+                  // nothing tells it from the marked rows that are counted.
+                  // It names what includes the row, so a skipped one, with
+                  // its amount and unit hidden, does not carry it.
+                  if (row.amountWouldBeWrong) ...[
+                    if (!row.skipped)
+                      amountNote(
+                        row.countIsPastRecipe
+                            ? S.of(context).bulkAddLeftOutRecipeLabel
+                            : S.of(context).bulkAddLeftOutLabel,
+                      ),
+                  ] else if (row.servingIsAssumed)
+                    checkAmount,
                 ],
               ),
+            );
+            // A hint, so that it is read after the name, brand and notes.
+            final titleBlock = Semantics(
+              hint: hasOtherFoods ? S.of(context).bulkAddChooseFoodLabel : null,
+              child: nameAndNotes,
             );
 
             return Column(
