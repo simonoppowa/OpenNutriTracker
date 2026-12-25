@@ -14,7 +14,7 @@ class DescribedActivityRow extends Equatable {
   final PhysicalActivityEntity? activity;
   final ActivityMatchKind match;
 
-  /// The activities to choose between when [match] is ambiguous.
+  /// What the picker lists first while no activity is chosen.
   final List<PhysicalActivityEntity> candidates;
 
   final String minutesText;

@@ -27,13 +27,18 @@ void main() {
       'run 1 h 30 min': 90.0,
       '1h30min run': 90.0,
       '1h30 run': 90.0,
+      'run 1h30m': 90.0,
+      'run 2h15m 20 km': 135.0,
+      'run 1:30.': 90.0,
+      'run 1h30.': 90.0,
+      'run 18:30 h': 1110.0,
+      'run 01:30:00': 90.0,
       '5 km in 30 min run': 30.0,
       '5k run 30 min': 30.0,
       'walk 30 min 5 km/h': 30.0,
       // Out of range, but shown as typed so the row can say what is wrong.
       'run 0 min': 0.0,
       'run 30 h': 1800.0,
-      'run 45:00': 2700.0,
     };
     cases.forEach((input, expected) {
       test('"$input" is $expected min', () {
@@ -69,6 +74,17 @@ void main() {
       'run 1:75': ActivityTimeIssue.unclear,
       'run 1:30 min': ActivityTimeIssue.unclear,
       'run 1 h 75 min': ActivityTimeIssue.unclear,
+      // Minutes or metres: never an hour with the rest dropped.
+      'run 1 h 5m': ActivityTimeIssue.unclear,
+      'run 1,5 h 30 m': ActivityTimeIssue.unclear,
+      'swim 1 h 400 m': ActivityTimeIssue.unclear,
+      'run 1h75m': ActivityTimeIssue.unclear,
+      // A time of day, or minutes and seconds.
+      'run at 18:30': ActivityTimeIssue.unclear,
+      'run 45:00': ActivityTimeIssue.unclear,
+      // English words are no symbols (#600).
+      'run 45 mins': ActivityTimeIssue.unclear,
+      'run 1 hr': ActivityTimeIssue.unclear,
       'run 1:30:75': ActivityTimeIssue.unclear,
       'run 3 x 10 min': ActivityTimeIssue.unclear,
       'run 45 min and yoga 20 min': ActivityTimeIssue.unclear,
@@ -129,6 +145,8 @@ void main() {
       expect(items, hasLength(2000));
       final word = one('${'a1 ' * 20000}5 min');
       expect(word.timeIssue, ActivityTimeIssue.unclear);
+      final marks = 'a${'!' * 100000}b';
+      expect(one(marks).query, marks);
     }, timeout: const Timeout(Duration(seconds: 20)));
   });
 
@@ -148,6 +166,8 @@ void main() {
       expect(ru('бег 45 мин').minutes, 45);
       expect(ru('45 минут бег').minutes, 45);
       expect(ru('1,5 ч бег').minutes, 90);
+      expect(ru('бег 1ч30м').minutes, 90);
+      expect(ru('бег 1 ч 30 м').timeIssue, ActivityTimeIssue.unclear);
       expect(ru('бег 5 км').timeIssue, ActivityTimeIssue.distance);
     });
 

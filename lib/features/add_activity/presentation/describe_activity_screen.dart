@@ -7,12 +7,11 @@ import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
+import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/features/add_activity/domain/usecase/log_described_activities_usecase.dart';
 import 'package:opennutritracker/features/add_activity/presentation/bloc/describe_activity_bloc.dart';
 import 'package:opennutritracker/features/add_activity/presentation/widgets/activity_picker_sheet.dart';
 import 'package:opennutritracker/features/add_activity/presentation/widgets/described_activity_card.dart';
-import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
-import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -99,8 +98,7 @@ class _DescribeActivityScreenState extends State<DescribeActivityScreen> {
     final saved = state.rows.where((row) => row.isSaved);
     if (saved.isNotEmpty) {
       locator<HomeBloc>().add(const LoadItemsEvent());
-      locator<DiaryBloc>().add(const LoadDiaryYearEvent());
-      locator<CalendarDayBloc>().add(const RefreshCalendarDayEvent());
+      reloadDiaryAndTrends();
     }
 
     // The page says what is saved and what is not. A snack bar would lie
@@ -131,9 +129,13 @@ class _DescribeActivityScreenState extends State<DescribeActivityScreen> {
       bloc: _bloc,
       listenWhen: (before, after) =>
           before is DescribeActivityReviewState &&
-          before.isSaving &&
           after is DescribeActivityReviewState &&
-          !after.isSaving,
+          !after.isSaving &&
+          (before.isSaving ||
+              // The last row that failed was removed: nothing is left to do.
+              (before.unsavedRows.isNotEmpty &&
+                  after.unsavedRows.isEmpty &&
+                  after.rows.isNotEmpty)),
       listener: (context, state) =>
           _onSaveFinished(state as DescribeActivityReviewState),
       builder: (context, state) => PopScope<Object?>(

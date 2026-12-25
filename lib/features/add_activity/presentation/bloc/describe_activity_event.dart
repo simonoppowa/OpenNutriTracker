@@ -7,8 +7,8 @@ abstract class DescribeActivityEvent extends Equatable {
   List<Object?> get props => [];
 }
 
-/// Reads [text] into rows. The texts of the app's language come in as
-/// plain values, so the bloc needs no `BuildContext`.
+/// Reads [text] into rows. The screen supplies the texts of the app's
+/// language, so the bloc itself needs no `BuildContext`.
 class ReadDescriptionEvent extends DescribeActivityEvent {
   final String text;
   final String Function(PhysicalActivityEntity) nameOf;

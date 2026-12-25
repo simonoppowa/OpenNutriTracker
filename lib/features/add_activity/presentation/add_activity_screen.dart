@@ -240,7 +240,9 @@ class _AddActivityScreenState extends State<AddActivityScreen>
       NavigationOptions.describeActivityRoute,
       arguments: DescribeActivityScreenArguments(text: text, day: _day),
     );
-    return isLogged == true;
+    if (isLogged != true) return false;
+    if (mounted) _onRecentActivitiesRefreshButtonPressed();
+    return true;
   }
 
   void _onQuickAddPressed() {

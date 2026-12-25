@@ -88,8 +88,10 @@ void main() {
     'run on treadmill': (likely, ['12180']),
     'walk the dog': (likely, ['17165']),
     'mountain bicycling': (likely, ['01009']),
-    // Through the description, by the existing search.
-    'karate': (likely, ['15430']),
+    // The existing search finds one; it is offered, not chosen.
+    'karate': (none, ['15430']),
+    'dance': (none, ['15750']),
+    'skate': (none, ['15580']),
     // Several fit.
     'yoga and pilates': (ambiguous, ['02160', '02165']),
     'dog walk': (ambiguous, ['17160', '17165']),

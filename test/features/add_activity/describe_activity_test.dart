@@ -51,9 +51,14 @@ class _FakeGetUser extends Fake implements GetUserUsecase {
       UserEntityFixtures.youngSedentaryMaleWantingToMaintainWeight;
 }
 
+var recentLoads = 0;
+
 class _FakeGetUserActivity extends Fake implements GetUserActivityUsecase {
   @override
-  Future<List<UserActivityEntity>> getRecentUserActivity() async => [];
+  Future<List<UserActivityEntity>> getRecentUserActivity() async {
+    recentLoads++;
+    return [];
+  }
 }
 
 /// The diary: keeps what is logged, and fails where a test says so.
@@ -204,6 +209,7 @@ void main() {
         'LoadItemsEvent',
         'LoadDiaryYearEvent',
         'RefreshCalendarDayEvent',
+        'RefreshTrendsEvent',
       ]),
     );
   });
@@ -364,12 +370,27 @@ void main() {
     diary.failBeforeStoring.add(running);
     await tester.tap(submit);
     await tester.pumpAndSettle();
+    final loads = recentLoads;
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    expect(recentLoads, loads + 1);
 
     // Sent again, it would log yoga twice.
     expect(find.byType(AddActivityScreen), findsOneWidget);
     expect(find.text('running 45 min, yoga 20 min'), findsNothing);
+  });
+
+  testWidgets('removing the last failed row finishes the review', (
+    tester,
+  ) async {
+    await describe(tester, 'running 45 min, yoga 20 min');
+    diary.failBeforeStoring.add(running);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('main'), findsOneWidget);
+    expect(diary.entries, hasLength(1));
   });
 
   testWidgets('going back before saving keeps the text', (tester) async {

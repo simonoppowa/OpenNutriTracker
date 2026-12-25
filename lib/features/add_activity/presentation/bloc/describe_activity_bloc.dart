@@ -99,9 +99,7 @@ class DescribeActivityBloc
       source: item.source,
       activity: match.activity,
       match: match.kind,
-      candidates: match.kind == ActivityMatchKind.ambiguous
-          ? match.activities
-          : const [],
+      candidates: match.activity == null ? match.activities : const [],
       minutesText: minutes == null
           ? ''
           : minutes

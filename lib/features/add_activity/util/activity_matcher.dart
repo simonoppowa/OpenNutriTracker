@@ -21,7 +21,7 @@ class NamedActivity {
 }
 
 enum ActivityMatchKind {
-  /// The typed text is the activity's name.
+  /// The typed text is the activity's name, or the user picked it.
   exact,
 
   /// One activity fits best, but the text was not its name.
@@ -29,6 +29,8 @@ enum ActivityMatchKind {
 
   /// Several fit equally well; none is chosen.
   ambiguous,
+
+  /// Nothing fits, or only one activity that is too weak a hit to choose.
   none,
 }
 
@@ -36,8 +38,7 @@ class ActivityMatch {
   final ActivityMatchKind kind;
 
   /// The match alone for [ActivityMatchKind.exact] and
-  /// [ActivityMatchKind.likely], the choices for
-  /// [ActivityMatchKind.ambiguous], else empty.
+  /// [ActivityMatchKind.likely], otherwise what to offer first.
   final List<PhysicalActivityEntity> activities;
 
   const ActivityMatch(this.kind, [this.activities = const []]);
@@ -80,8 +81,9 @@ bool _isTypedAs(String nameWord, String typed) =>
 ///    "then easy run" is "running". Two activities that each account for
 ///    different words ("yoga and pilates") are ambiguous, and so is a name
 ///    that is only partly there but accounts for more of the query.
-/// 3. The add-activity search, when exactly one activity comes up. That is
-///    how "karate" finds martial arts, through the description.
+/// 3. The add-activity search. Its hits are offered and never chosen, even
+///    a single one: "karate" finds martial arts through the description, but
+///    "dance" finds active video games the same way.
 ActivityMatch matchActivity(String query, List<NamedActivity> activities) {
   final typed = _words(query);
   if (typed.isEmpty) return const ActivityMatch(ActivityMatchKind.none);
@@ -137,20 +139,16 @@ ActivityMatch matchActivity(String query, List<NamedActivity> activities) {
             ))
               candidate.activity,
         ];
-  if (searched.isNotEmpty) return _result(searched, ActivityMatchKind.likely);
-
-  // Only parts of names. Offered, never chosen.
-  return partial.isEmpty
-      ? const ActivityMatch(ActivityMatchKind.none)
-      : ActivityMatch(ActivityMatchKind.ambiguous, [
-          for (final c in partial) c.$1,
-        ]);
+  return _result(
+    searched.isNotEmpty ? searched : [for (final c in partial) c.$1],
+    ActivityMatchKind.none,
+  );
 }
 
 ActivityMatch _result(
   List<PhysicalActivityEntity> found,
   ActivityMatchKind single,
 ) => ActivityMatch(
-  found.length == 1 ? single : ActivityMatchKind.ambiguous,
+  found.length > 1 ? ActivityMatchKind.ambiguous : single,
   found,
 );
