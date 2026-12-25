@@ -101,6 +101,11 @@ class TrackedDayEntity extends Equatable {
       (fatTracked ?? 0) != 0 ||
       (proteinTracked ?? 0) != 0;
 
+  /// The rule behind the rating colours below, for code without a
+  /// BuildContext (#533).
+  bool get isOnTrack =>
+      _hasExceededMaxKcalDifferenceGoal(calorieGoal, caloriesTracked);
+
   // TODO: make enum class for rating
   Color getCalendarDayRatingColor(BuildContext context) {
     if (_hasExceededMaxKcalDifferenceGoal(calorieGoal, caloriesTracked)) {

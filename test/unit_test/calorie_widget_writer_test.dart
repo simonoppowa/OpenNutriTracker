@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/utils/locale_provider.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
+import 'package:opennutritracker/core/utils/widget/streak_widget_snapshot.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -19,7 +20,7 @@ void main() {
   late List<String> calls;
   late Set<String> groups;
   late List<MapEntry<String, Object?>> saves;
-  Map<Object?, Object?> lastUpdateArgs = {};
+  late List<Map<Object?, Object?>> updates;
   String? failOn;
 
   setUp(() {
@@ -28,7 +29,7 @@ void main() {
     failOn = null;
     calls = [];
     groups = {};
-    lastUpdateArgs = {};
+    updates = [];
     PackageInfo.setMockInitialValues(
       appName: 'OpenNutriTracker',
       packageName: 'com.opennutritracker.ont.opennutritracker',
@@ -40,7 +41,7 @@ void main() {
         .setMockMethodCallHandler(channel, (call) async {
           calls.add(call.method);
           if (call.method == 'updateWidget') {
-            lastUpdateArgs = (call.arguments as Map<Object?, Object?>?) ?? {};
+            updates.add((call.arguments as Map<Object?, Object?>?) ?? {});
           }
           final args = call.arguments as Map<Object?, Object?>?;
           groups.addAll(
@@ -84,93 +85,99 @@ void main() {
   const snapshotKey = CalorieWidgetSnapshot.storageKey;
   const labelsKey = CalorieWidgetLabels.storageKey;
 
-  test('a snapshot is one stored value, with the labels for its figures', () async {
-    final store = HomeWidgetCalorieStore();
+  test(
+    'a snapshot is one stored value, with the labels for its figures',
+    () async {
+      final store = HomeWidgetCalorieStore();
 
-    await store.write(snapshot, german);
+      await store.write(snapshot, german);
 
-    expect(stored, {
-      labelsKey: german.encodeLanguage(),
-      snapshotKey: snapshot.encode(german),
-    });
-    expect(
-      saves.where((save) => save.key == snapshotKey),
-      hasLength(1),
-      reason: 'one platform call, so the extension never reads half of it',
-    );
-    expect(jsonDecode(stored[snapshotKey]! as String), {
-      'hasData': true,
-      'day': '2026-09-23',
-      'offsetMinutes': 0,
-      'consumed': 180,
-      'goal': 2000,
-      'labels': german.figureJson(),
-    });
-  });
+      expect(stored, {
+        labelsKey: german.encodeLanguage(),
+        snapshotKey: snapshot.encode(german),
+      });
+      expect(
+        saves.where((save) => save.key == snapshotKey),
+        hasLength(1),
+        reason: 'one platform call, so the extension never reads half of it',
+      );
+      expect(jsonDecode(stored[snapshotKey]! as String), {
+        'hasData': true,
+        'day': '2026-09-23',
+        'offsetMinutes': 0,
+        'consumed': 180,
+        'goal': 2000,
+        'labels': german.figureJson(),
+      });
+    },
+  );
 
-  test('a snapshot with macros keeps the ring keys and adds the rows', () async {
-    // Older readers (the iOS extension today) decode only the keys they
-    // know, so the macros travel as an addition, never a reshape.
-    final store = HomeWidgetCalorieStore();
-    final withMacros = CalorieWidgetSnapshot.fromHome(
-      consumedKcal: 180,
-      goalKcal: 2000,
-      offsetMinutes: 0,
-      now: DateTime(2026, 9, 23, 13, 0),
-      macros: const CalorieWidgetMacros(
-        proteinIntakeG: 9,
-        proteinGoalG: 75,
-        carbsIntakeG: 20,
-        carbsGoalG: 300,
-        fatsIntakeG: 4,
-        fatsGoalG: 67,
-      ),
-    );
+  test(
+    'a snapshot with macros keeps the ring keys and adds the rows',
+    () async {
+      // Older readers (the iOS extension today) decode only the keys they
+      // know, so the macros travel as an addition, never a reshape.
+      final store = HomeWidgetCalorieStore();
+      final withMacros = CalorieWidgetSnapshot.fromHome(
+        consumedKcal: 180,
+        goalKcal: 2000,
+        offsetMinutes: 0,
+        now: DateTime(2026, 9, 23, 13, 0),
+        macros: const CalorieWidgetMacros(
+          proteinIntakeG: 9,
+          proteinGoalG: 75,
+          carbsIntakeG: 20,
+          carbsGoalG: 300,
+          fatsIntakeG: 4,
+          fatsGoalG: 67,
+        ),
+      );
 
-    await store.write(withMacros, german);
+      await store.write(withMacros, german);
 
-    expect(jsonDecode(stored[snapshotKey]! as String), {
-      'hasData': true,
-      'day': '2026-09-23',
-      'offsetMinutes': 0,
-      'consumed': 180,
-      'goal': 2000,
-      'macros': {
+      expect(jsonDecode(stored[snapshotKey]! as String), {
+        'hasData': true,
+        'day': '2026-09-23',
+        'offsetMinutes': 0,
+        'consumed': 180,
+        'goal': 2000,
+        'macros': {
+          'protein': {'g': 9, 'goalG': 75},
+          'carbs': {'g': 20, 'goalG': 300},
+          'fat': {'g': 4, 'goalG': 67},
+        },
+        'labels': german.figureJson(),
+      });
+
+      // A language change rewrites only the labels around the figures; the
+      // macro rows survive untouched.
+      await store.relabel(lookupS(const Locale('en')));
+      expect(jsonDecode(stored[snapshotKey]! as String)['macros'], {
         'protein': {'g': 9, 'goalG': 75},
         'carbs': {'g': 20, 'goalG': 300},
         'fat': {'g': 4, 'goalG': 67},
-      },
-      'labels': german.figureJson(),
-    });
-
-    // A language change rewrites only the labels around the figures; the
-    // macro rows survive untouched.
-    await store.relabel(lookupS(const Locale('en')));
-    expect(jsonDecode(stored[snapshotKey]! as String)['macros'], {
-      'protein': {'g': 9, 'goalG': 75},
-      'carbs': {'g': 20, 'goalG': 300},
-      'fat': {'g': 4, 'goalG': 67},
-    });
-  });
+      });
+    },
+  );
 
   test('a write tells the Android provider to re-read as well', () async {
     final store = HomeWidgetCalorieStore();
 
     await store.write(snapshot, german);
-    calls.clear();
+    updates.clear();
 
     await store.clear();
 
     // A placed Android widget drops the figures the same moment the
     // extension does.
-    expect(calls.last, 'updateWidget');
+    final update = updates.first;
     // The qualified name is identical for both flavours, so a develop
     // install reaches its own provider without the suffix problem.
     expect(
-      lastUpdateArgs['qualifiedAndroidName'],
+      update['qualifiedAndroidName'],
       CalorieWidgetSnapshot.androidWidgetQualifiedName,
     );
-    expect(lastUpdateArgs['ios'], CalorieWidgetSnapshot.iosWidgetKind);
+    expect(update['ios'], CalorieWidgetSnapshot.iosWidgetKind);
   });
 
   test('clear removes the figures and keeps the translated labels', () async {
@@ -304,6 +311,8 @@ void main() {
       expect(stored, {
         labelsKey: german.encodeLanguage(),
         snapshotKey: snapshot.encode(german),
+        StreakWidgetSnapshot.labelsStorageKey:
+            StreakWidgetSnapshot.encodeLabels(lookupS(const Locale('de'))),
       });
       expect(calls.last, 'updateWidget');
     });
@@ -315,7 +324,11 @@ void main() {
 
       await store.relabel(lookupS(const Locale('de')));
 
-      expect(stored, {labelsKey: german.encodeLanguage()});
+      expect(stored, {
+        labelsKey: german.encodeLanguage(),
+        StreakWidgetSnapshot.labelsStorageKey:
+            StreakWidgetSnapshot.encodeLabels(lookupS(const Locale('de'))),
+      });
     });
 
     test('the language picker relabels the widget', () async {
@@ -393,6 +406,13 @@ class _RecordingStore implements CalorieWidgetStore {
   Future<void> write(
     CalorieWidgetSnapshot snapshot,
     CalorieWidgetLabels labels, {
+    int? generation,
+  }) async {}
+
+  @override
+  Future<void> writeStreak(
+    StreakWidgetSnapshot streak,
+    S s, {
     int? generation,
   }) async {}
 

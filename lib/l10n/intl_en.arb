@@ -320,6 +320,15 @@
       }
     }
   },
+  "streakWidgetAccessibilityLabel": "Calorie goal streak: {count, plural, one{1 day} other{{count} days}}",
+  "@streakWidgetAccessibilityLabel": {
+    "description": "Spoken by TalkBack for the Android streak widget: the number of days in a row on track with the calorie goal.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "calorieWidgetOpenAppHint": "Open the app",
   "@calorieWidgetOpenAppHint": {
     "description": "Calorie widget placeholder, shown until the app has written today's figures."
@@ -503,6 +512,10 @@
   "trendsCaloriesLabel": "Calories",
   "trendsDaysOnTrack": "days on track this week",
   "trendsDayStreakLabel": "day streak",
+  "trendsStreakTodayOpenLabel": "today not counted yet",
+  "@trendsStreakTodayOpenLabel": {
+    "description": "Read out by screen readers after 'day streak' while the greyed-out streak runs up to yesterday, because today's calorie goal is not met yet."
+  },
   "trendsBestStreakLabel": "best",
   "trendsPerWeekSuffix": "/week",
   "trendsWeeksToGoalLabel": "weeks to goal",
