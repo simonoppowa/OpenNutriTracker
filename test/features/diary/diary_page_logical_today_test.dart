@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,10 +11,12 @@ import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/features/diary/diary_page.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:opennutritracker/features/diary/presentation/period_summary_screen.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/diary_table_calendar.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -65,13 +69,15 @@ class _RecordingCalendarDayBloc extends Fake implements CalendarDayBloc {
   @override
   CalendarDayState get state => _state;
 
+  final _states = StreamController<CalendarDayState>.broadcast();
+
   @override
-  Stream<CalendarDayState> get stream => const Stream.empty();
+  Stream<CalendarDayState> get stream => _states.stream;
 
   @override
   void add(CalendarDayEvent event) {
     if (event is LoadCalendarDayEvent) loadedDays.add(event.day);
-    _state = CalendarDayLoading();
+    _states.add(_state = CalendarDayLoading());
   }
 }
 
@@ -84,6 +90,7 @@ void main() {
   late _Config config;
   late DiaryBloc diaryBloc;
   late _RecordingCalendarDayBloc calendarDayBloc;
+  RouteSettings? pushedRoute;
 
   setUp(() {
     DayBoundaryCalc.clock = () => _now;
@@ -116,17 +123,21 @@ void main() {
       ..registerSingleton<MealDetailBloc>(_FakeMealDetailBloc())
       ..registerSingleton<ActivityDetailBloc>(_FakeActivityDetailBloc());
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
         // The calendar now reads the app locale (#1442), so the intl date
         // symbols the global delegates load have to be present.
-        localizationsDelegates: [
+        localizationsDelegates: const [
           S.delegate,
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
         supportedLocales: S.supportedLocales,
-        home: Scaffold(body: DiaryPage()),
+        home: const Scaffold(body: DiaryPage()),
+        onGenerateRoute: (settings) {
+          pushedRoute = settings;
+          return MaterialPageRoute<void>(builder: (_) => const SizedBox());
+        },
       ),
     );
     await pumpFrames(tester);
@@ -180,5 +191,23 @@ void main() {
     expect(calendar(tester).currentDate, _calendarToday);
     expect(calendar(tester).selectedDate, picked);
     expect(calendarDayBloc.loadedDays.length, loadsBefore);
+  });
+
+  testWidgets('opens the period summary on the picked day, up to the logical '
+      'today', (tester) async {
+    await pumpDiary(tester);
+    final picked = DateTime.utc(2026, 10, 3);
+    calendar(tester).onDateSelected(picked, const {});
+    await pumpFrames(tester);
+
+    final button = find.text('Period summary', skipOffstage: false);
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await pumpFrames(tester);
+
+    expect(pushedRoute?.name, NavigationOptions.periodSummaryRoute);
+    final args = pushedRoute!.arguments! as PeriodSummaryScreenArguments;
+    expect(args.selectedDay, picked);
+    expect(args.today, _logicalToday);
   });
 }

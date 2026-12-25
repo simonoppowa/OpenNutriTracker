@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/utils/day_range.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/download_sample_csv_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/download_sample_json_usecase.dart';
@@ -18,6 +19,12 @@ part 'export_import_state.dart';
 
 class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
   static const exportZipFileName = 'opennutritracker-export.zip';
+
+  /// Names its days, so the zips of two periods cannot be mixed up and
+  /// neither passes for a full backup.
+  static String rangeExportZipFileName(DayRange range) =>
+      'opennutritracker-export-${range.startKey}-to-${range.endKey}.zip';
+
   static const userActivityJsonFileName = 'user_activity.json';
   static const userIntakeJsonFileName = 'user_intake.json';
   static const trackedDayJsonFileName = 'user_tracked_day.json';
@@ -59,8 +66,9 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
       try {
         emit(ExportImportLoadingState());
 
+        final range = event.range;
         final result = await _exportDataUsecase.exportData(
-          exportZipFileName,
+          range == null ? exportZipFileName : rangeExportZipFileName(range),
           userActivityJsonFileName,
           userIntakeJsonFileName,
           trackedDayJsonFileName,
@@ -70,6 +78,7 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
           format: event.format,
           goalSettingsJsonFileName: goalSettingsJsonFileName,
           favouriteJsonFileName: favouriteJsonFileName,
+          range: range,
         );
 
         if (result) {

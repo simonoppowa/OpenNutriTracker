@@ -1571,5 +1571,33 @@
   "removeIngredientLabel": "Remove ingredient",
   "@removeIngredientLabel": {
     "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
-  }
+  },
+  "periodSummaryLabel": "Period summary",
+  "periodSummaryNotLoggedLabel": "Not logged",
+  "periodSummaryLoggedDaysLabel": "{total, plural, one{{logged} of {total} day logged} other{{logged} of {total} days logged}}",
+  "@periodSummaryLoggedDaysLabel": {
+    "description": "How many days of the chosen period have food logged, e.g. 5 of 7 days logged.",
+    "placeholders": {
+      "logged": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "periodSummaryAverageNote": "The average counts logged days only.",
+  "periodSummaryShortenedLabel": "A period can be up to {days} days long. It now starts on {date}.",
+  "@periodSummaryShortenedLabel": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "periodSummaryLoadErrorLabel": "Could not load this period.",
+  "periodSummaryExportDescription": "Saves a zip file with the foods, activities and daily totals of these days, in kcal. JSON also includes your photos of these foods. It is not a full backup."
 }

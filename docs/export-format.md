@@ -89,6 +89,27 @@ parsing.
 The CSV files also exist so a spreadsheet, a Syncthing-style backup, or external
 tooling can read the same data without going through Hive.
 
+## Exporting a period
+
+**Diary → Period summary → Export** saves the same zip for up to 366 days
+([#694](https://github.com/simonoppowa/OpenNutriTracker/issues/694)), named
+after them: `opennutritracker-export-2026-10-04-to-2026-10-10.zip`. The files
+have the schemas described here, with fewer rows and fewer files:
+
+- `user_intake` and `user_activity` hold the entries the Diary lists on those
+  days, so the day boundary counts: with a day starting at 04:00, a food logged
+  at 02:00 belongs to the day before.
+- `user_tracked_day` holds the rows of the days with an entry or an activity.
+  A day without a row was not logged. A row whose `caloriesTracked` is `0`
+  belongs to a day with only an activity, or only foods without calories.
+- `tracked_day_boundary` is there as in a full export.
+- The JSON bundle carries the photos on those entries. It leaves out what
+  belongs to the profile and not to a day: recipes, favourites, the weight log,
+  activity templates and goal settings.
+
+The figures are in kcal and grams, whatever units the app shows. The zip
+imports like any other and leaves other days alone, but it is not a backup.
+
 ## JSON schema
 
 The JSON files are direct serializations of the Hive DBO classes via

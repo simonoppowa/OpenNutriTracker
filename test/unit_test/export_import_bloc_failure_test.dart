@@ -31,6 +31,7 @@ import 'package:opennutritracker/core/domain/usecase/compute_recipe_nutrition_us
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
+import 'package:opennutritracker/core/utils/day_range.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/download_sample_csv_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/download_sample_json_usecase.dart';
@@ -114,6 +115,7 @@ class _ThrowingExportDataUsecase extends ExportDataUsecase {
     String userIntakeCsvFileName = 'user_intake.csv',
     String trackedDayCsvFileName = 'user_tracked_day.csv',
     String goalSettingsJsonFileName = 'goal_settings.json',
+    DayRange? range,
   }) async {
     throw error;
   }
