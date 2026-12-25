@@ -11,6 +11,7 @@ import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/refresh_today_goals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
 import 'package:opennutritracker/core/utils/app_const.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
@@ -173,8 +174,22 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   // since the follow-up, minutes 0-59 so shift workers on 04:30 (or
   // 03:45) can be exact. One write that also moves the tracked-day rows
   // onto the days their entries are now listed under (#1317).
+  //
+  // The move can make another date the logical today, so that day's row
+  // gets the live goals (#1441). Profiles that are not active are caught
+  // up by SwitchProfileUsecase when they are opened.
   Future<void> setDayStartOffset(int hours, int minutes) async {
+    final startedOn = ProfileStamp.now();
     await _setDayBoundaryUsecase.setDayBoundary(hours, minutes);
+    await withTrackedDayLockOnProfile(
+      RefreshTodayGoalsUsecase(
+        _getConfigUsecase,
+        _addTrackedDayUsecase,
+        _getKcalGoalUsecase,
+        _getMacroGoalUsecase,
+      ).refreshTodayGoals,
+      startedOn: startedOn,
+    );
   }
 
   Future<int> getDayStartOffsetHours() async {
