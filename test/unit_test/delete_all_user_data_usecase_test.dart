@@ -289,6 +289,23 @@ void main() {
     expect(await credentials.readModel(provider: AiProvider.ownServer), isNull);
   });
 
+  test('stops the automatic export before a box is cleared', () async {
+    await configBox.put('ConfigKey', ConfigDBO.empty());
+    var configKept = false;
+    await DeleteAllUserDataUsecase(
+      provider,
+      DailyReminderScheduler(
+        ConfigRepository(ConfigDataSource(provider)),
+        _SilentNotificationService(),
+      ),
+      credentials,
+      calorieWidgetStore: widgetStore,
+      stopAutoExport: () async =>
+          configKept = configBox.containsKey('ConfigKey'),
+    ).deleteAll();
+    expect(configKept, isTrue, reason: 'it still has to read its folder');
+  });
+
   test('still clears the active profile boxes', () async {
     await configBox.put(
       'ConfigKey',

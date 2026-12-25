@@ -220,6 +220,18 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // #1356: the folder this profile's automatic export writes to, as the URI
+  // the system's folder picker returned. Null means the export is off, which
+  // is every profile that predates the field. Per-profile, so one profile's
+  // diary never reaches a folder another profile picked. Not in the backup:
+  // the access behind the URI ends with the install.
+  @HiveField(71)
+  String? autoExportFolder;
+  // #1356: how that export is doing (file name, last success, last error,
+  // whether a change still waits), as `AutoExportSettings` reads and writes
+  // it. Per-profile and not in the backup, like the folder.
+  @HiveField(72)
+  Map<String, String>? autoExportState;
 
   ConfigDBO(
     this.hasAcceptedDisclaimer,
@@ -262,6 +274,8 @@ class ConfigDBO extends HiveObject {
     this.trackedDaysOffsetMinutes,
     this.localeSyncSeeded,
     this.hasLeftTip,
+    this.autoExportFolder,
+    this.autoExportState,
   });
 
   factory ConfigDBO.empty() =>

@@ -142,7 +142,9 @@ import 'package:opennutritracker/features/settings/domain/usecase/import_recipes
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
+import 'package:opennutritracker/features/settings/data/auto_export_folder.dart';
 import 'package:opennutritracker/features/settings/data/tip_store.dart';
+import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/tip_jar_cubit.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -207,6 +209,7 @@ Future<void> initLocator() async {
       locator<AiCredentialStorage>(),
       calorieWidgetStore: locator<CalorieWidgetStore>(),
       forgetTipRecord: () => locator<TipJarCubit>().forgetTip(),
+      stopAutoExport: () => locator<AutoExportService>().forgetProfile(null),
     ),
   );
 
@@ -436,13 +439,19 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       currentTrackedDayGoals: _currentTrackedDayGoals,
+      beforeSwitch: () => locator<AutoExportService>().beforeProfileSwitch(),
     ),
   );
   locator.registerLazySingleton<UpdateProfileUsecase>(
     () => UpdateProfileUsecase(locator()),
   );
   locator.registerLazySingleton<DeleteProfileUsecase>(
-    () => DeleteProfileUsecase(locator(), locator(), locator()),
+    () => DeleteProfileUsecase(
+      locator(),
+      locator(),
+      locator(),
+      stopAutoExport: locator<AutoExportService>().forgetProfile,
+    ),
   );
   locator.registerLazySingleton<SendIntakeToProfilesUsecase>(
     () => SendIntakeToProfilesUsecase(locator()),
@@ -576,6 +585,28 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+    ),
+  );
+  // #1356: the export of Settings → Export in its JSON format, under the
+  // same entry names, kept up to date in a folder the user picked.
+  locator.registerLazySingleton<AutoExportService>(
+    () => AutoExportService(
+      locator(),
+      locator(),
+      locator(),
+      const AndroidAutoExportFolder(),
+      () => locator<ExportDataUsecase>().assembleArchive(
+        format: ExportFormat.json,
+        userActivityJsonFileName: ExportImportBloc.userActivityJsonFileName,
+        userIntakeJsonFileName: ExportImportBloc.userIntakeJsonFileName,
+        trackedDayJsonFileName: ExportImportBloc.trackedDayJsonFileName,
+        recipeJsonFileName: ExportImportBloc.recipeJsonFileName,
+        weightLogJsonFileName: ExportImportBloc.weightLogJsonFileName,
+        customActivityTemplateJsonFileName:
+            ExportImportBloc.customActivityTemplateJsonFileName,
+        goalSettingsJsonFileName: ExportImportBloc.goalSettingsJsonFileName,
+        favouriteJsonFileName: ExportImportBloc.favouriteJsonFileName,
+      ),
     ),
   );
   locator.registerLazySingleton(

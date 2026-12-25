@@ -44,8 +44,12 @@ class MainActivity : FlutterFragmentActivity() {
      */
     private var healthRationalePending = false
 
+    /** The folder the automatic export writes to (#1356). */
+    private val autoExportFolder = AutoExportFolderChannel(this)
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        autoExportFolder.register(flutterEngine.dartExecutor.binaryMessenger)
 
         // A cold start: the launching intent is the one held by the activity.
         // Or-ing rather than assigning so an intent that arrived through
@@ -199,6 +203,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onDestroy() {
         healthConnectScope.cancel()
+        autoExportFolder.dispose()
         super.onDestroy()
     }
 
