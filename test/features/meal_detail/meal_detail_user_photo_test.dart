@@ -21,6 +21,7 @@ import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -197,6 +198,47 @@ void main() {
       _fileImageAt('${documents.path}/meal_images/m1.webp'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('a demo food\'s stored photo names its photographer', (
+    tester,
+  ) async {
+    const slug = 'meal_images/m1.webp';
+    final credit = find.text('Photo: Ada / Unsplash');
+    File('${documents.path}/$slug')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(_png);
+    await tester.runAsync(
+      () => UserImageStorage.writeCredit(
+        slug,
+        name: 'Ada',
+        profileUrl: 'https://unsplash.com/@ada',
+      ),
+    );
+    await tester.runAsync(() async {
+      await pumpMealDetail(
+        tester,
+        _meal(source: MealSourceEntity.custom, localImagePath: slug),
+      );
+      // The credit file is read in real time.
+      final waited = Stopwatch()..start();
+      while (credit.evaluate().isEmpty &&
+          waited.elapsed < const Duration(seconds: 20)) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump();
+      }
+    });
+    expect(credit, findsOneWidget);
+  });
+
+  testWidgets('a user\'s own photo has no credit line', (tester) async {
+    writePhoto();
+    await tester.runAsync(() async {
+      await pumpMealDetail(tester, _meal(localImagePath: _slug));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump();
+    expect(find.textContaining('Unsplash'), findsNothing);
   });
 
   testWidgets('a deleted photo falls back to the placeholder', (tester) async {

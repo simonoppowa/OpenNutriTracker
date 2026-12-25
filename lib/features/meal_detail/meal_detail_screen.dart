@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/demo/unsplash_attribution.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/favourite_toggle_button.dart';
@@ -68,6 +69,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   // Set on the first didChangeDependencies pass, which is the only one that
   // reads the route arguments and requests hydration (see there).
   bool _argumentsRead = false;
+
+  /// The photographer of a demo food's stored photo, null for a user's own.
+  Future<({String name, String profileUrl})?>? _photoCredit;
   bool _userChangedSelection = false;
 
   /// True while `_applyInitialSelection` is running. The bottom sheet's
@@ -153,6 +157,10 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       _logTray = args.logTray;
       _editingTrayItem = args.editingTrayItem;
       _argumentsRead = true;
+      final localImagePath = meal.localImagePath;
+      if (localImagePath != null) {
+        _photoCredit = UserImageStorage.readCredit(localImagePath);
+      }
       _applyEditedSelection();
 
       // Thin OFF search results get hydrated to the full product record
@@ -513,7 +521,10 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                 ),
               ),
             ),
-            UnsplashCreditLine(imageUrl: meal.mainImageUrl),
+            if (_photoCredit case final credit?)
+              UnsplashCreditFromSidecar(credit: credit)
+            else
+              UnsplashCreditLine(imageUrl: meal.mainImageUrl),
             Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(
