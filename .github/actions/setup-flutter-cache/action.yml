@@ -4,7 +4,7 @@ inputs:
   flutter-version:
     description: Flutter SDK version.
     required: false
-    default: '3.44.6'
+    default: '3.50.4'
   channel:
     description: Flutter channel.
     required: false

@@ -521,8 +521,8 @@ void main() {
   });
 
   group('across a DST change (Europe/Berlin)', () {
-    // 01:30, before the clocks go back: after it, DayBoundaryCalc subtracts
-    // the offset as a Duration and lands an hour late on this 25-hour day.
+    // 01:30, before the clocks go back: the case does not depend on how
+    // DayBoundaryCalc reads the hour the clocks repeat (#1309).
     test('autumn: at 01:30 on the fall-back day, a 04:00 boundary refreshes '
         'the 24th', () async {
       await settings.setMacroGoals(50, 19, 31);
