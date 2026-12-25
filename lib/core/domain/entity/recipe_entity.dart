@@ -110,6 +110,9 @@ class RecipeEntity extends Equatable {
           : null,
       nutriments: aggregatedNutrimentsPer100,
       source: MealSourceEntity.recipe,
+      // The search row, meal detail and diary card show the recipe's photo
+      // the way they show a custom meal's (#675).
+      localImagePath: imagePath,
     );
   }
 
