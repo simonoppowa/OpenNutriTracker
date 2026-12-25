@@ -9,12 +9,14 @@ import 'package:opennutritracker/core/data/dbo/fasting_session_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/prepared_food_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecase.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/prepared_food_data_source.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
@@ -149,6 +151,7 @@ class _TestHiveDBProvider extends HiveDBProvider {
   final Box<WaterIntakeDBO> water;
   final Box<FastingSessionDBO> fasting;
   final Box<FavouriteMealDBO> favourites;
+  final Box<PreparedFoodDBO> prepared;
   final Box<ConfigDBO> sharedAppConfig;
 
   _TestHiveDBProvider({
@@ -161,6 +164,7 @@ class _TestHiveDBProvider extends HiveDBProvider {
     required this.water,
     required this.fasting,
     required this.favourites,
+    required this.prepared,
     required this.sharedAppConfig,
   });
 
@@ -182,6 +186,8 @@ class _TestHiveDBProvider extends HiveDBProvider {
   Box<FastingSessionDBO> get fastingBox => fasting;
   @override
   Box<FavouriteMealDBO> get favouriteMealBox => favourites;
+  @override
+  Box<PreparedFoodDBO> get preparedFoodBox => prepared;
   @override
   Box<ConfigDBO> get appConfigBox => sharedAppConfig;
 }
@@ -218,6 +224,7 @@ void main() {
       favourites: favouriteBox = await Hive.openBox<FavouriteMealDBO>(
         'wipe_favourites_$tag',
       ),
+      prepared: await Hive.openBox<PreparedFoodDBO>('wipe_prepared_$tag'),
       sharedAppConfig: appConfigBox,
     );
 
@@ -297,9 +304,19 @@ void main() {
         ..healthImportEnabled = true,
     );
     await provider.trackedDay.put('2026-10-04', _row(DateTime(2026, 10, 4)));
+    await PreparedFoodDataSource(provider).put(
+      PreparedFoodDBO(
+        id: 'chili',
+        meal: MealDBO.fromMealEntity(MealEntity.empty()),
+        portions: 4,
+        portionSize: 300,
+        preparedAt: DateTime(2026, 10, 4),
+      ),
+    );
 
     await sut.deleteAll();
 
+    expect(provider.prepared.isEmpty, isTrue);
     // All the profile config keeps is the boundary its rows are keyed by.
     final config = configBox.get('ConfigKey')!;
     expect(config.userKcalAdjustment, isNull);

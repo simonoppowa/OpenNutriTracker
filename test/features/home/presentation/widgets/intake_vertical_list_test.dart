@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
+import 'package:opennutritracker/core/data/repository/prepared_food_repository.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
@@ -41,17 +42,24 @@ Completer<void>? _addGate;
 /// Writes like the real blocs: each under the tracked-day lock.
 class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
   @override
-  Future<void> addIntake(
-    BuildContext context,
-    String unit,
-    String amountText,
-    IntakeTypeEntity type,
-    MealEntity meal,
-    DateTime day,
-  ) => withTrackedDayLock(() async {
-    await _addGate?.future;
-    _dropLog.add('add');
-  });
+  Future<void> logIntake(IntakeEntity intakeEntity) =>
+      withTrackedDayLock(() async {
+        await _addGate?.future;
+        _dropLog.add('add');
+        _movedIds.add(intakeEntity.id);
+      });
+}
+
+final _movedIds = <String>[];
+final _followed = <(String, String)>[];
+
+class _FakePreparedFood extends Fake implements PreparedFoodRepository {
+  @override
+  Future<void> followMovedIntake(String fromIntakeId, String toIntakeId) async {
+    // Before the entry is stored, or a failure there would lose the link.
+    expect(_movedIds, isNot(contains(toIntakeId)));
+    _followed.add((fromIntakeId, toIntakeId));
+  }
 }
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
@@ -162,6 +170,7 @@ void main() {
       RecipeRepository(_RecipeDataSource()),
     );
     locator.registerFactory<MealDetailBloc>(_FakeMealDetailBloc.new);
+    locator.registerSingleton<PreparedFoodRepository>(_FakePreparedFood());
     locator.registerFactory<HomeBloc>(_FakeHomeBloc.new);
     locator.registerFactory<DiaryBloc>(_FakeDiaryBloc.new);
     locator.registerFactory<CalendarDayBloc>(_FakeCalendarDayBloc.new);
@@ -565,5 +574,7 @@ void main() {
     await tester.pump();
 
     expect(_dropLog, ['add', 'delete', 'switch']);
+    // #745: prepared food is told which entry replaces the dragged one.
+    expect(_followed, [(intakes.single.id, _movedIds.single)]);
   });
 }

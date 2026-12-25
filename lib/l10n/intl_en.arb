@@ -1571,5 +1571,35 @@
   "removeIngredientLabel": "Remove ingredient",
   "@removeIngredientLabel": {
     "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
-  }
+  },
+  "preparedFoodTabLabel": "Prepared",
+  "@preparedFoodTabLabel": {
+    "description": "Tab with food that was cooked ahead and is eaten over several days."
+  },
+  "preparedFoodEmptyLabel": "Nothing prepared. Open a recipe, or the menu of a custom food, to keep portions for later.",
+  "preparedFoodKeepLabel": "Keep portions for later",
+  "preparedFoodPortionsLabel": "Portions",
+  "preparedFoodPortionSizeLabel": "One portion ({unit})",
+  "@preparedFoodPortionSizeLabel": {
+    "description": "Label of the field for the size of one portion. unit is g, ml or g/ml.",
+    "placeholders": {"unit": {"type": "String"}}
+  },
+  "preparedFoodPortionsLeftLabel": "{count, plural, =1{1 portion left} other{{amount} portions left}}",
+  "@preparedFoodPortionsLeftLabel": {
+    "description": "amount is count written with at most two decimals, for example 2.5.",
+    "placeholders": {"count": {"type": "num"}, "amount": {"type": "String"}}
+  },
+  "preparedFoodPortionSizeValue": "{amount} {unit} each",
+  "@preparedFoodPortionSizeValue": {
+    "description": "Size of one portion, shown after the number of portions left. unit is g, ml or g/ml.",
+    "placeholders": {"amount": {"type": "String"}, "unit": {"type": "String"}}
+  },
+  "preparedFoodKeptLabel": "Kept under Prepared. It counts once you eat it.",
+  "preparedFoodEatLabel": "Eat",
+  "preparedFoodRemoveLabel": "Remove from prepared food",
+  "preparedFoodRemovedLabel": "Removed from prepared food",
+  "preparedFoodUndoLabel": "Undo",
+  "preparedFoodUndoErrorLabel": "Could not undo.",
+  "preparedFoodSaveErrorLabel": "Could not save. Nothing was changed.",
+  "preparedFoodLoadErrorLabel": "Could not load prepared food. Try again later."
 }

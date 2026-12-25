@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/edit_meal_screen.dart';
+import 'package:opennutritracker/features/recipes/presentation/widgets/keep_portions.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -109,27 +110,35 @@ class CustomMealsTab extends StatelessWidget {
                               ],
                             ),
                           ),
-                          if (canMerge)
-                            Semantics(
-                              identifier: 'custom-foods-merge-open',
-                              child: PopupMenuButton<String>(
-                                icon: Icon(Icons.more_vert_rounded, color: palette.textMuted),
-                                tooltip: S.of(context).customMealsRowMoreTooltip,
-                                onSelected: (value) {
-                                  if (value == 'merge') {
-                                    _startMerge(context, meal, state.meals);
-                                  }
-                                },
-                                itemBuilder: (ctx) => [
+                          Semantics(
+                            identifier: 'custom-foods-merge-open',
+                            child: PopupMenuButton<String>(
+                              icon: Icon(Icons.more_vert_rounded, color: palette.textMuted),
+                              tooltip: S.of(context).customMealsRowMoreTooltip,
+                              onSelected: (value) {
+                                if (value == 'merge') {
+                                  _startMerge(context, meal, state.meals);
+                                } else if (value == 'keep-portions') {
+                                  keepPortionsForLater(context, meal);
+                                }
+                              },
+                              itemBuilder: (ctx) => [
+                                PopupMenuItem<String>(
+                                  value: 'keep-portions',
+                                  child: Text(
+                                    S.of(context).preparedFoodKeepLabel,
+                                  ),
+                                ),
+                                if (canMerge)
                                   PopupMenuItem<String>(
                                     value: 'merge',
                                     child: Text(
                                       S.of(context).customMealsMergeAction,
                                     ),
                                   ),
-                                ],
-                              ),
+                              ],
                             ),
+                          ),
                           IconButton(
                             icon: Icon(Icons.delete_outline_rounded, color: palette.textMuted),
                             onPressed: () => _confirmDelete(context, meal),

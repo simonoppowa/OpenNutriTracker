@@ -13,6 +13,7 @@ import 'package:opennutritracker/features/recipes/domain/entity/shared_recipe_pa
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_detail_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_builder_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/ingredient_list_item.dart';
+import 'package:opennutritracker/features/recipes/presentation/widgets/keep_portions.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/recipe_nutrition_summary.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -167,6 +168,25 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
               onPressed: () => _onLogPressed(context, recipe),
               icon: const Icon(Icons.add_rounded),
               label: Text(S.of(context).recipeLogCtaLabel),
+            ),
+          ),
+          const SizedBox(height: Dimens.spacing12),
+          SizedBox(
+            width: double.infinity,
+            child: Semantics(
+              identifier: 'recipe-keep-portions',
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: Dimens.spacing16,
+                  ),
+                  shape: Dimens.shapeM,
+                ),
+                onPressed: () =>
+                    keepPortionsForLater(context, recipe.toMealEntity()),
+                icon: const Icon(Icons.kitchen_outlined),
+                label: Text(S.of(context).preparedFoodKeepLabel),
+              ),
             ),
           ),
           const SizedBox(height: Dimens.spacing32),

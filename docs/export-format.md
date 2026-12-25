@@ -58,6 +58,13 @@ profile only: your logged **weight history** *is* exported, as `weight_log.json`
 and so are the **goal settings** you set under Settings → Calculations, as
 `goal_settings.json` ([#1363](https://github.com/simonoppowa/OpenNutriTracker/issues/1363)).
 
+**Prepared food** (Recipes → Prepared) is not included either. The portions
+already eaten are ordinary diary entries and are exported as such, but the list
+of what is left stays on the device
+([#745](https://github.com/simonoppowa/OpenNutriTracker/issues/745)). Importing a
+bundle leaves the list on the device in place; an imported entry that was logged
+from it counts as eaten again.
+
 The user can re-import the same zip via **Settings → Import**, in either format.
 Import merges into what is on the device: an intake, activity or recipe whose
 `id` is already stored is replaced by the imported row, as is a Custom activity

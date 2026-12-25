@@ -1,5 +1,6 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/data/repository/prepared_food_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
@@ -13,6 +14,7 @@ import 'package:opennutritracker/core/presentation/widgets/share_qr_dialog.dart'
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
@@ -477,9 +479,20 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
     // with the entry in both meals. The refreshes below wait for both,
     // so Home does not reload with the entry in both meals either.
     await withTrackedDayLockOnProfile(() async {
-      await _mealDetailBloc.addIntake(context, entity.unit,
-          entity.amount.toString(), widget.addMealType.getIntakeType(),
-          entity.meal, entity.dateTime);
+      final movedId = IdGenerator.getUniqueID();
+      // A portion of prepared food stays eaten when its entry moves (#745).
+      await locator<PreparedFoodRepository>()
+          .followMovedIntake(entity.id, movedId);
+      await _mealDetailBloc.logIntake(
+        IntakeEntity(
+          id: movedId,
+          unit: entity.unit,
+          amount: entity.amount,
+          type: widget.addMealType.getIntakeType(),
+          meal: entity.meal,
+          dateTime: entity.dateTime,
+        ),
+      );
       await _homeBloc.deleteIntakeItem(entity);
     });
 
