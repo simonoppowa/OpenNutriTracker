@@ -173,6 +173,12 @@ void main() {
     expect(find.byType(LowKcalWarningCard), findsOneWidget);
 
     await tester.enterText(field('Tuesday'), '1500');
+    await tester.pump();
+    expect(
+      find.byType(LowKcalWarningCard),
+      findsNothing,
+      reason: 'the entry it was about is gone',
+    );
     await save(tester);
     expect(bloc.saved, [
       {2: 1500},

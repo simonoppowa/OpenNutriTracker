@@ -394,6 +394,28 @@ void main() {
     });
   }
 
+  test('a day whose row the restore has to create does not take the backup\'s '
+      'weekday target of its neighbour (#749)', () async {
+    // At 04:00 the toast at 02:00 on Tuesday the 6th is Monday's.
+    await boundary(4);
+    await config.setConfigWeekdayKcalTargets({DateTime.monday: 2600});
+    await intakes.addIntake(toastAt(DateTime(2026, 10, 6, 2)));
+    await trackedDayBox.put(
+      '2026-10-05',
+      toastRow(DateTime(2026, 10, 5))..calorieGoal = 2600,
+    );
+    await trackedDayBox.put('2026-10-07', toastRow(DateTime(2026, 10, 7)));
+    writeArchive(await export(ExportFormat.json));
+
+    await trackedDayBox.clear();
+    await config.setConfigWeekdayKcalTargets({});
+    await boundary(0);
+
+    expect(await import(ExportFormat.json), isTrue);
+
+    expect(trackedDayBox.get('2026-10-06')?.calorieGoal, 2000);
+  });
+
   test('a backup made under 00:00 restored under 04:00 credits the ride on '
       'the device\'s own row for its day', () async {
     await boundary(0);

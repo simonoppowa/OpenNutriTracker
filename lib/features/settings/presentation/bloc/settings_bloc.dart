@@ -250,11 +250,25 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
 
   /// Stores the calorie targets of chosen weekdays and brings the days that
   /// already have a row in line with them, from today on.
+  ///
+  /// When a row cannot be written, the previous targets come back before the
+  /// error is passed on. The caller reports a failed save, and a retry then
+  /// still sees which weekdays had a target.
   Future<void> setWeekdayKcalTargets(Map<int, int> targets) =>
       withTrackedDayLockOnProfile(() async {
         final previous = await getWeekdayKcalTargets();
-        await _addConfigUsecase.setConfigWeekdayKcalTargets(targets);
-        await updateDaysWithWeekdayTargets(previous);
+        try {
+          await _addConfigUsecase.setConfigWeekdayKcalTargets(targets);
+          await updateDaysWithWeekdayTargets(previous);
+        } catch (_) {
+          try {
+            await _addConfigUsecase.setConfigWeekdayKcalTargets(previous);
+            await updateDaysWithWeekdayTargets(targets);
+          } catch (e, stackTrace) {
+            log.warning('Could not undo the weekday targets', e, stackTrace);
+          }
+          rethrow;
+        }
       });
 
   /// Rewrites the stored goals of today and of every later day whose
@@ -266,6 +280,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   Future<void> updateDaysWithWeekdayTargets(Map<int, int> previous) =>
       withTrackedDayLockOnProfile(() async {
         final current = await getWeekdayKcalTargets();
+        if (previous.isEmpty && current.isEmpty) return;
         // Rows are labelled in UTC or in local time, depending on what logged
         // them first, so only the calendar date can be compared.
         DateTime dateOf(DateTime day) =>

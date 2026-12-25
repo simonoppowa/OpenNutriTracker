@@ -18,7 +18,7 @@ class GetKcalGoalUsecase {
   );
 
   /// The calorie goal of [day], or of the current logical day without one.
-  /// The one place that knows about the weekday schedule (#749).
+  /// Applies the target of the day's weekday, if it has one (#749).
   ///
   /// [day] is a day label or a moment, read the way `TrackedDayDataSource`
   /// reads it, so the weekday is always that of the row the goal is written

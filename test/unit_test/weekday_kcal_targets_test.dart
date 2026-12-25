@@ -28,21 +28,29 @@ import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_activity_usercase.dart';
+import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_breakdown_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
+import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
+import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
+import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 
 import '../fixture/physical_activity_entity_fixtures.dart';
 import '../helpers/fake_hive_db_provider.dart';
@@ -55,6 +63,44 @@ class _FakeSearchCache extends Fake implements RemoteSearchCacheDataSource {}
 class _FakeSetDayBoundary extends Fake implements SetDayBoundaryUsecase {}
 
 class _FakeContext extends Fake implements BuildContext {}
+
+class _FakeHomeBloc extends Fake implements HomeBloc {
+  @override
+  void add(HomeEvent event) {}
+}
+
+class _FakeDiaryBloc extends Fake implements DiaryBloc {
+  @override
+  void add(DiaryEvent event) {}
+}
+
+class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
+  @override
+  void add(CalendarDayEvent event) {}
+}
+
+class _FakeTrendsBloc extends Fake implements TrendsBloc {
+  @override
+  TrendsState get state => const TrendsInitial();
+
+  @override
+  void add(TrendsEvent event) {}
+}
+
+/// Fails to write the goal of [failsOn], as a full disk would.
+class _FlakyAddTrackedDay extends AddTrackedDayUsecase {
+  DateTime? failsOn;
+
+  _FlakyAddTrackedDay(super.trackedDayRepository);
+
+  @override
+  Future<void> updateDayCalorieGoal(DateTime day, double calorieGoal) async {
+    if (day.toParsedDay() == failsOn?.toParsedDay()) {
+      throw StateError('disk full');
+    }
+    await super.updateDayCalorieGoal(day, calorieGoal);
+  }
+}
 
 final _toast = MealEntity(
   code: null,
@@ -99,6 +145,8 @@ void main() {
   late LogUserActivityUsecase logActivity;
   late MealDetailBloc mealDetailBloc;
   late SettingsBloc settingsBloc;
+  late _FlakyAddTrackedDay addTrackedDay;
+  late ProfileBloc profileBloc;
 
   setUpAll(() {
     Hive.init('.');
@@ -144,7 +192,7 @@ void main() {
     final users = UserRepository(UserDataSource(db));
     final activities = UserActivityRepository(UserActivityDataSource(db));
     final trackedDays = TrackedDayRepository(TrackedDayDataSource(db));
-    final addTrackedDay = AddTrackedDayUsecase(trackedDays);
+    addTrackedDay = _FlakyAddTrackedDay(trackedDays);
     kcalGoal = GetKcalGoalUsecase(users, configRepository, activities);
     macroGoal = GetMacroGoalUsecase(configRepository);
     breakdown = GetKcalGoalBreakdownUsecase(
@@ -177,11 +225,25 @@ void main() {
       GetTrackedDayUsecase(trackedDays),
       _FakeSetDayBoundary(),
     );
+    profileBloc = ProfileBloc(
+      GetUserUsecase(users),
+      AddUserUsecase(users),
+      addTrackedDay,
+      GetConfigUsecase(configRepository),
+      kcalGoal,
+    );
+    locator.registerSingleton<SettingsBloc>(settingsBloc);
+    locator.registerSingleton<HomeBloc>(_FakeHomeBloc());
+    locator.registerSingleton<DiaryBloc>(_FakeDiaryBloc());
+    locator.registerSingleton<CalendarDayBloc>(_FakeCalendarDayBloc());
+    locator.registerSingleton<TrendsBloc>(_FakeTrendsBloc());
   });
 
   tearDown(() async {
     await mealDetailBloc.close();
     await settingsBloc.close();
+    await profileBloc.close();
+    await locator.reset();
     for (final box in <Box<dynamic>>[
       appConfigBox,
       configBox,
@@ -434,6 +496,40 @@ void main() {
 
       expect(row(DateTime.utc(2026, 10, 7))!.calorieGoal, 2400);
     });
+  });
+
+  test('a failed change leaves the previous schedule and rows, and a retry '
+      'brings every row in line', () async {
+    final normal = await normalGoal();
+    final today = DateTime.utc(2026, 10, 7);
+    final nextWednesday = DateTime.utc(2026, 10, 14);
+    await settingsBloc.setWeekdayKcalTargets({3: 2400});
+    await putRow(today, 2400);
+    await putRow(nextWednesday, 2400);
+
+    addTrackedDay.failsOn = nextWednesday;
+    await expectLater(settingsBloc.setWeekdayKcalTargets({}), throwsStateError);
+    expect(await settingsBloc.getWeekdayKcalTargets(), {3: 2400});
+    expect(row(today)!.calorieGoal, 2400);
+
+    addTrackedDay.failsOn = null;
+    await settingsBloc.setWeekdayKcalTargets({});
+    expect(row(today)!.calorieGoal, normal);
+    expect(row(nextWednesday)!.calorieGoal, normal);
+  });
+
+  test('a profile change that raises the minimum also raises the target of '
+      'a day logged ahead, and of no past day', () async {
+    await settingsBloc.setWeekdayKcalTargets({5: 1200});
+    await putRow(DateTime.utc(2026, 10, 2), 1200);
+    await putRow(DateTime.utc(2026, 10, 9), 1200);
+
+    final user = await profileBloc.getUser();
+    user.gender = UserGenderEntity.male;
+    await profileBloc.updateUser(user);
+
+    expect(row(DateTime.utc(2026, 10, 2))!.calorieGoal, 1200);
+    expect(row(DateTime.utc(2026, 10, 9))!.calorieGoal, 1500);
   });
 
   group('storage', () {

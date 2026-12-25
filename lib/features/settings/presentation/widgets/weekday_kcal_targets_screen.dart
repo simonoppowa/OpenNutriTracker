@@ -53,7 +53,7 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
   final _invalidDays = <int>{};
 
   double _minKcal = Ranges.minRecommendedDailyKcalFemale;
-  bool _belowMinimum = false;
+  final _belowMinimumDays = <int>{};
   bool _loaded = false;
   bool _saving = false;
 
@@ -112,7 +112,7 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
       _targets = {};
       _editedDays.clear();
       _invalidDays.clear();
-      _belowMinimum = false;
+      _belowMinimumDays.clear();
     });
   }
 
@@ -121,7 +121,7 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
   Map<int, int>? _readTargets() {
     final targets = <int, int>{};
     final invalid = <int>{};
-    var belowMinimum = false;
+    final belowMinimum = <int>{};
     for (final MapEntry(key: day, value: controller) in _controllers.entries) {
       if (!_editedDays.contains(day)) {
         final kept = _targets[day];
@@ -138,7 +138,7 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
           kcal < _minKcal ||
           kcal > Ranges.maxWeekdayKcalTarget) {
         invalid.add(day);
-        belowMinimum |= kcal != null && kcal < _minKcal;
+        if (kcal != null && kcal < _minKcal) belowMinimum.add(day);
       } else {
         targets[day] = kcal;
       }
@@ -147,7 +147,9 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
       _invalidDays
         ..clear()
         ..addAll(invalid);
-      _belowMinimum = belowMinimum;
+      _belowMinimumDays
+        ..clear()
+        ..addAll(belowMinimum);
     });
     return invalid.isEmpty ? targets : null;
   }
@@ -216,7 +218,7 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
                     const SizedBox(height: Dimens.spacing16),
                     for (final day in _controllers.keys)
                       _dayField(context, day),
-                    if (_belowMinimum)
+                    if (_belowMinimumDays.isNotEmpty)
                       LowKcalWarningCard(
                         thresholdKcal: _minKcal,
                         margin: const EdgeInsets.only(bottom: Dimens.spacing16),
@@ -268,7 +270,10 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
           onChanged: (_) {
             _editedDays.add(day);
             if (_invalidDays.contains(day)) {
-              setState(() => _invalidDays.remove(day));
+              setState(() {
+                _invalidDays.remove(day);
+                _belowMinimumDays.remove(day);
+              });
             }
           },
         ),

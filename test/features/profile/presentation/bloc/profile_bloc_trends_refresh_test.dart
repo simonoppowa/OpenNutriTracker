@@ -15,6 +15,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 
 import '../../../../fixture/user_entity_fixtures.dart';
@@ -62,6 +63,11 @@ class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
   void add(CalendarDayEvent event) {}
 }
 
+class _FakeSettingsBloc extends Fake implements SettingsBloc {
+  @override
+  Future<void> updateDaysWithWeekdayTargets(Map<int, int> previous) async {}
+}
+
 class _FakeTrendsBloc extends Fake implements TrendsBloc {
   TrendsState currentState;
   final List<TrendsEvent> addedEvents = [];
@@ -77,6 +83,8 @@ class _FakeTrendsBloc extends Fake implements TrendsBloc {
 
 void main() {
   late _FakeTrendsBloc trendsBloc;
+
+  setUp(() => locator.registerSingleton<SettingsBloc>(_FakeSettingsBloc()));
 
   ProfileBloc buildProfileBloc(UserEntity user) {
     return ProfileBloc(
