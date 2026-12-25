@@ -23,19 +23,22 @@ import java.time.Instant
  *
  * Nothing is lost by reading the session directly: the app already ignored the
  * plugin's totals on Android and attributes energy itself from raw
- * TOTAL_CALORIES_BURNED records (see `androidWorkoutEnergyKcal`), so distance
+ * ACTIVE_ and TOTAL_CALORIES_BURNED records (see `androidWorkoutEnergyKcal`), so distance
  * and steps were read and thrown away. Everything the import actually consumes
  * — id, start, end, activity type, writing app — is on the session record.
  *
  * Only `READ_EXERCISE` is needed here. The calorie read stays on the plugin,
- * which needs only `READ_TOTAL_CALORIES_BURNED`.
+ * which needs `READ_TOTAL_CALORIES_BURNED` and uses
+ * `READ_ACTIVE_CALORIES_BURNED` when it is granted.
  */
 object HealthConnectWorkoutReader {
 
     /**
      * Whether both grants a workout import reads with are held:
      * `READ_EXERCISE` for the sessions and `READ_TOTAL_CALORIES_BURNED` for
-     * their energy. The health plugin answers the same question in a
+     * their energy. `READ_ACTIVE_CALORIES_BURNED` is left out on purpose:
+     * it is optional, and users who granted before it was requested do not
+     * hold it. The health plugin answers the same question in a
      * coroutine with no exception handler, so a Health Connect that refuses
      * the call (rate limited, updating, dead) takes the process down; here the
      * failure reaches the caller's catch instead.
