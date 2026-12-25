@@ -425,7 +425,7 @@
       }
     }
   },
-  "diaryEntriesPartlyDeletedSnackbar": "Deleted {deleted} of {selected} entries. What is left is still selected. Please try again.",
+  "diaryEntriesPartlyDeletedSnackbar": "Deleted {deleted} of {selected} entries. The rest could not be deleted. Please try again.",
   "@diaryEntriesPartlyDeletedSnackbar": {
     "placeholders": {
       "deleted": {

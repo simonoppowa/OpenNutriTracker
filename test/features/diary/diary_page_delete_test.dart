@@ -635,8 +635,49 @@ void main() {
         yesterday,
       );
 
-      expect(deleted, 2);
+      expect(deleted, (deleted: 2, left: 0));
       expect(storedIds(), ['toast']);
+    });
+
+    testWidgets('an entry that went with its saved meal in the meantime is '
+        'not taken off the day again', (tester) async {
+      await setUpDiary(yesterdayHasRow: true, moreEntries: soupAndNuts);
+      await openYesterday(tester);
+      await startSelecting(tester);
+      await tapText(tester, 'Toast');
+      await tapText(tester, 'Soup');
+      // The Diary still lists the soup; the row no longer holds it.
+      await intakeBox.values.singleWhere((dbo) => dbo.id == 'soup').delete();
+      await trackedDayBox.put(
+        yesterday.toParsedDay(),
+        _row(yesterday, goal: 2150, kcal: 250),
+      );
+      await confirmDelete(tester);
+
+      expect(storedIds(), ['nuts']);
+      expect(rowOf(yesterday)!.caloriesTracked, 50);
+      expect(find.text(l10nEn.diaryEntriesDeletedSnackbar(1)), findsOneWidget);
+    });
+
+    test('copies that share an id go together and all count (#1357)', () async {
+      List<IntakeEntity> twoSoups(DateTime day) => [
+        soupAndNuts(day).first,
+        soupAndNuts(day).first,
+      ];
+      await setUpDiary(yesterdayHasRow: true, moreEntries: twoSoups);
+      await trackedDayBox.put(
+        yesterday.toParsedDay(),
+        _row(yesterday, goal: 2150, kcal: 400),
+      );
+
+      final result = await locator<CalendarDayBloc>().deleteIntakeItems(
+        twoSoups(yesterday),
+        yesterday,
+      );
+
+      expect(result, (deleted: 2, left: 0));
+      expect(storedIds(), ['toast']);
+      expect(rowOf(yesterday)!.caloriesTracked, 200);
     });
 
     test('a profile switch that comes first keeps every entry', () async {
@@ -649,7 +690,7 @@ void main() {
       );
       await switching;
 
-      expect(deleted, 0);
+      expect(deleted, (deleted: 0, left: 2));
       expect(storedIds(), hasLength(3));
       expect(rowOf(yesterday)!.caloriesTracked, 200);
     });

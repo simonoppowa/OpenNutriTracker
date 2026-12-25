@@ -256,16 +256,12 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     );
     if (confirmed != true || !mounted) return;
     setState(() => _selectedIds = null);
-    final deletedCount = await _calendarDayBloc.deleteIntakeItems(
-      selected,
-      day,
-    );
+    final result = await _calendarDayBloc.deleteIntakeItems(selected, day);
     _diaryBloc.add(const LoadDiaryYearEvent());
     _calendarDayBloc.add(LoadCalendarDayEvent(_selectedDate));
     _diaryBloc.updateHomePage();
     if (!mounted) return;
-    final allDeleted = deletedCount == selected.length;
-    if (!allDeleted && DateUtils.isSameDay(day, _selectedDate)) {
+    if (result.left > 0 && DateUtils.isSameDay(day, _selectedDate)) {
       // The deleted ones are not listed any more, so what is left of these
       // are the ones to try again.
       setState(
@@ -276,11 +272,11 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          allDeleted
-              ? l10n.diaryEntriesDeletedSnackbar(deletedCount)
+          result.left == 0
+              ? l10n.diaryEntriesDeletedSnackbar(result.deleted)
               : l10n.diaryEntriesPartlyDeletedSnackbar(
-                  deletedCount,
-                  selected.length,
+                  result.deleted,
+                  result.deleted + result.left,
                 ),
         ),
       ),
@@ -467,9 +463,9 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     Map<String, TrackedDayEntity> trackedDaysMap,
   ) {
     setState(() {
+      if (!DateUtils.isSameDay(newDate, _selectedDate)) _selectedIds = null;
       _pickedDate =
           DateUtils.isSameDay(newDate, _currentDate) ? null : newDate;
-      _selectedIds = null;
       _calendarDayBloc.add(LoadCalendarDayEvent(_selectedDate));
     });
     if (newDate.isAfter(_currentDate) && !DateUtils.isSameDay(newDate, _currentDate)) {

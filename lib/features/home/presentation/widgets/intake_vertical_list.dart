@@ -437,8 +437,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
     required bool isSelected,
   }) {
     void toggle() => widget.onToggleSelected?.call(intake);
+    // No key: copies of an entry share an id (#1357).
     return MergeSemantics(
-      key: ValueKey('select-${intake.id}'),
       child: Row(
         children: [
           const SizedBox(width: Dimens.spacing8),

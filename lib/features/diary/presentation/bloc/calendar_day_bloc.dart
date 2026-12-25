@@ -205,19 +205,27 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     });
   }
 
-  /// Deletes [intakes], all listed on [day], and returns how many of them
-  /// are gone (#546).
+  /// Deletes [intakes], all listed on [day], and returns how many this
+  /// deleted and how many are still there (#546).
   ///
   /// One entry that cannot be deleted does not keep the others, and only
-  /// what is gone is taken off the day's totals.
-  Future<int> deleteIntakeItems(
+  /// what this deleted is taken off the day's totals. An entry that was
+  /// already gone, say with its saved meal, was taken off back then and
+  /// counts as neither.
+  Future<({int deleted, int left})> deleteIntakeItems(
     List<IntakeEntity> intakes,
     DateTime day,
   ) async {
     day = _dateLabel(day);
     // All entries and their row together (#1317).
-    final deletedCount = await withTrackedDayLockOnProfile(() async {
-      for (final intake in intakes) {
+    final result = await withTrackedDayLockOnProfile(() async {
+      Future<bool> isStored(IntakeEntity intake) async =>
+          await _getIntakeUsecase.getIntakeById(intake.id) != null;
+      final stored = [
+        for (final intake in intakes)
+          if (await isStored(intake)) intake,
+      ];
+      for (final intake in stored) {
         try {
           await _deleteIntakeUsecase.deleteIntake(intake);
         } catch (e, stackTrace) {
@@ -227,15 +235,20 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
       // Asked of the store and not of the calls above: copies of an entry
       // share an id (#1357) and go together with the first of them.
       final deleted = [
-        for (final intake in intakes)
-          if (await _getIntakeUsecase.getIntakeById(intake.id) == null) intake,
+        for (final intake in stored)
+          if (!await isStored(intake)) intake,
       ];
-      if (deleted.isEmpty) return 0;
+      final result = (
+        deleted: deleted.length,
+        left: stored.length - deleted.length,
+      );
+      if (deleted.isEmpty) return result;
 
-      double sumOf(double Function(IntakeEntity) value) => deleted
-          .map(value)
-          .where((value) => value.isFinite)
-          .fold(0, (sum, value) => sum + value);
+      // A value that is not a number would spoil the row for good (#1254).
+      double sumOf(double Function(IntakeEntity) figureOf) => deleted
+          .map(figureOf)
+          .where((figure) => figure.isFinite)
+          .fold(0, (sum, figure) => sum + figure);
       try {
         await _addTrackedDayUsecase.removeDayCaloriesTracked(
           day,
@@ -253,9 +266,9 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
         // with them the next time the profile opens.
         _log.severe('Could not lower the totals of a day', e, stackTrace);
       }
-      return deleted.length;
+      return result;
     });
-    return deletedCount ?? 0;
+    return result ?? (deleted: 0, left: intakes.length);
   }
 
   Future<void> updateIntakeItem(
