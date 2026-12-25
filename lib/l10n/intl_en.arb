@@ -1222,6 +1222,20 @@
   "weightHistoryNoteLabel": "Note (optional)",
   "weightHistoryWeightLabel": "Weight",
   "weightLabel": "Weight",
+  "bodyFatLabel": "Body fat",
+  "@bodyFatLabel": {
+    "description": "Share of body weight that is fat, as a percentage. Label of the input field and title of the Trends chart. Not the fat in food."
+  },
+  "bodyFatHistoryTitle": "Body fat history",
+  "bodyFatNoEntries": "No body fat readings yet. Add your first one to start tracking a trend.",
+  "bodyFatChartRangeEmptyState": "This range has fewer than two readings. Pick a longer one.",
+  "bodyFatRangeError": "Enter a percentage from {min} to {max}.",
+  "@bodyFatRangeError": {
+    "description": "Shown for an empty field or a typing error. The numbers are what the field accepts, not a healthy range.",
+    "placeholders": {"min": {"type": "int"}, "max": {"type": "int"}}
+  },
+  "bodyFatDeletedSnackbar": "Reading deleted",
+  "bodyFatUndoLabel": "Undo",
   "yearsLabel": "{age} years",
   "@yearsLabel": {"placeholders": {"age": {"type": "int"}}},
   "logWaterAmountLabel": "Add {amount} ml",

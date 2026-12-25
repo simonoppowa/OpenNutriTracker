@@ -33,6 +33,16 @@ class Ranges {
   static const double plausibleMinWeight = 30;
   static const double plausibleMaxWeight = 300;
 
+  /// Bounds for a typed body fat percentage (#1287). They catch typing
+  /// errors and say nothing about health: a forgotten decimal mark ("225"
+  /// for 22.5) lands above them, a misplaced one ("2.25") below. They sit at
+  /// the edge of what a body can have, so every real reading fits.
+  static const double minBodyFatPercent = 3;
+  static const double maxBodyFatPercent = 75;
+
+  static bool isValidBodyFatPercent(double percent) =>
+      percent >= minBodyFatPercent && percent <= maxBodyFatPercent;
+
   /// Soft floor below which a computed daily kcal goal is flagged as low
   /// enough that the app surfaces a non-blocking warning encouraging the
   /// user to consult a professional. Aligned with the commonly-cited

@@ -5,11 +5,13 @@ import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/body_fat_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
+import 'package:opennutritracker/core/data/repository/body_fat_log_repository.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/custom_activity_template_repository.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
@@ -60,6 +62,9 @@ class ImportDataUsecase {
   /// path, a pick of the wrong file) can only be driven from here.
   final PickImportFile _pickFile;
 
+  /// Null only in tests that do not look at the body fat log.
+  final BodyFatLogRepository? _bodyFatLogRepository;
+
   /// Null only in tests that do not look at the rows' keys.
   final RestoreTrackedDays? _restoreTrackedDays;
 
@@ -74,12 +79,14 @@ class ImportDataUsecase {
     this._favouriteMealRepository, {
     PickImportFile pickFile = _pickAnyFile,
     RestoreTrackedDays? restoreTrackedDays,
+    BodyFatLogRepository? bodyFatLogRepository,
   }) : _pickFile = pickFile,
-       _restoreTrackedDays = restoreTrackedDays;
+       _restoreTrackedDays = restoreTrackedDays,
+       _bodyFatLogRepository = bodyFatLogRepository;
 
   /// Imports user activity, intake, tracked day, and (optionally) recipe,
-  /// weight log, Custom activity template, goal settings and favourites
-  /// data from a zip file containing JSON files. Recipe, weight log,
+  /// weight log, body fat log, Custom activity template, goal settings and
+  /// favourites data from a zip file containing JSON files. Recipe, weight log, body fat log,
   /// template, goal settings and favourites files are treated as optional
   /// so zips exported by older versions still import.
   ///
@@ -97,6 +104,7 @@ class ImportDataUsecase {
     String customActivityTemplateJsonFileName, {
     String goalSettingsJsonFileName = 'goal_settings.json',
     String favouriteJsonFileName = 'user_favourites.json',
+    String bodyFatLogJsonFileName = 'body_fat_log.json',
   }) async {
     final startedOn = ProfileStamp.now();
     final archive = await _pickAndDecodeArchive();
@@ -140,6 +148,12 @@ class ImportDataUsecase {
     final weightLogDBOs = weightLogFile == null
         ? null
         : _decodeJsonList(weightLogFile, WeightLogDBO.fromJson);
+
+    // The body fat log (#1287), absent from zips written before it existed.
+    final bodyFatLogFile = archive.findFile(bodyFatLogJsonFileName);
+    final bodyFatLogDBOs = bodyFatLogFile == null
+        ? null
+        : _decodeJsonList(bodyFatLogFile, BodyFatLogDBO.fromJson);
 
     final templateFile = archive.findFile(customActivityTemplateJsonFileName);
     final templateDBOs = templateFile == null
@@ -185,6 +199,9 @@ class ImportDataUsecase {
       }
       if (weightLogDBOs != null) {
         await _weightLogRepository.addAllEntries(weightLogDBOs);
+      }
+      if (bodyFatLogDBOs != null) {
+        await _bodyFatLogRepository?.addAllEntriesDBO(bodyFatLogDBOs);
       }
       if (templateDBOs != null) {
         await _customActivityTemplateRepository.upsertAllTemplateDBOs(

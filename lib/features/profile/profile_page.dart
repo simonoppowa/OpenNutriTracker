@@ -236,6 +236,16 @@ class _ProfilePageState extends State<ProfilePage> {
               ).pushNamed(NavigationOptions.weightHistoryRoute),
             ),
             _ProfileTile(
+              identifier: 'profile-body-fat-history',
+              palette: palette,
+              icon: Icons.percent_rounded,
+              title: S.of(context).bodyFatHistoryTitle,
+              showChevron: true,
+              onTap: () => Navigator.of(
+                context,
+              ).pushNamed(NavigationOptions.bodyFatHistoryRoute),
+            ),
+            _ProfileTile(
               identifier: 'profile-fasting-entry',
               palette: palette,
               icon: Icons.timer_rounded,

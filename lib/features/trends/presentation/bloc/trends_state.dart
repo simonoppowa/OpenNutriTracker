@@ -21,6 +21,8 @@ class TrendsLoaded extends TrendsState {
   final List<TrackedDayEntity> days; // tracked days over the selected window
   final List<TrackedDayEntity> priorWeek; // the 7 days before this week
   final List<WeightLogEntity> weight; // full weight history, windowed in the UI
+  // #1287: the full history; empty hides the card.
+  final List<BodyFatLogEntity> bodyFat;
   final BodyWeightUnit bodyWeightUnit;
   final double? targetWeightKg; // user's #119 target, for the chart reference
   final Map<DateTime, int> waterByDay; // ml logged per calendar day
@@ -39,6 +41,7 @@ class TrendsLoaded extends TrendsState {
     required this.waterByDay,
     required this.waterGoalMl,
     this.usesImperialFoodUnits = false,
+    this.bodyFat = const [],
   });
 
   @override
@@ -53,6 +56,7 @@ class TrendsLoaded extends TrendsState {
         waterByDay,
         waterGoalMl,
         usesImperialFoodUnits,
+        bodyFat,
       ];
 }
 
