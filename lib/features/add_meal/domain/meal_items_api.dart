@@ -92,9 +92,11 @@ const mealItemsToolSchema = {
           },
           'query': {
             'type': 'string',
+            // Which language that is depends on the app language, so only the
+            // system prompt names it (see appLanguageNote).
             'description':
-                'Food name only, no amount, in the user\'s '
-                'language.',
+                'Food name only, no amount, in the language the '
+                'instructions ask for.',
           },
           'quantity': {
             'type': 'number',
