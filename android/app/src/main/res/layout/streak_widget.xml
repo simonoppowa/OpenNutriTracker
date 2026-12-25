@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The streak widget. The texts share the height by weight and shrink to fit
-     it, so a large system font or a long translation is never cut off at the
-     smallest size. -->
+     it, so a large system font or a long translation still fits. Only a text too
+     long even at 8dp ends in dots. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/streak_widget_root"
     android:layout_width="match_parent"

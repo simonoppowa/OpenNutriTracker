@@ -16,9 +16,9 @@ typedef StreakWidgetDay = ({int streak, bool counted});
 /// (`StreakWidgetProvider.kt`) knows neither, so [days] holds their answer
 /// for the snapshot's day and, while nothing more is logged, for the two
 /// days after it. Food is only logged in the app, and opening the app
-/// rewrites this. Food logged ahead for those days counts from then on. No
-/// later day can differ from the last one: a streak needs the day itself or
-/// the day before.
+/// rewrites this. Food logged ahead for those days is left out on purpose:
+/// it would make a day that has just started look done. No later day can
+/// differ from the last one: a streak needs the day itself or the day before.
 class StreakWidgetSnapshot {
   static const storageKey = 'ont_streak_snapshot';
 
