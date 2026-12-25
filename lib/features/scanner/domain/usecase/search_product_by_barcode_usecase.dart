@@ -43,7 +43,9 @@ class SearchProductByBarcodeUseCase {
 
   static final _log = Logger('SearchProductByBarcodeUseCase');
 
-  Future<MealEntity> searchProductByBarcode(String barcode) async {
+  /// The first two steps alone: what the device already has for [barcode],
+  /// or null when only a request could answer.
+  MealEntity? findStored(String barcode) {
     final customMatch = _customMealDataSource
         .getAllCustomMeals()
         .where((dbo) => dbo.code != null && dbo.code == barcode)
@@ -56,6 +58,13 @@ class SearchProductByBarcodeUseCase {
     if (cachedMatch != null) {
       return MealEntity.fromMealDBO(cachedMatch);
     }
+
+    return null;
+  }
+
+  Future<MealEntity> searchProductByBarcode(String barcode) async {
+    final stored = findStored(barcode);
+    if (stored != null) return stored;
 
     final remote = await _productsRepository.getOFFProductByBarcode(barcode);
     await _cachedOffMealDataSource.cache(MealDBO.fromMealEntity(remote));

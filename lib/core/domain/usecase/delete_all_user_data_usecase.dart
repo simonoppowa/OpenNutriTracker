@@ -42,8 +42,7 @@ class DeleteAllUserDataUsecase {
     this._aiCredentials, {
     CalorieWidgetStore? calorieWidgetStore,
     void Function()? forgetTipRecord,
-  }) : _calorieWidgetStore =
-           calorieWidgetStore ?? HomeWidgetCalorieStore(),
+  }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore(),
        _forgetTipRecord = forgetTipRecord;
 
   Future<void> deleteAll() async {
@@ -79,6 +78,7 @@ class DeleteAllUserDataUsecase {
         _hiveDBProvider.waterIntakeBox.clear(),
         _hiveDBProvider.fastingBox.clear(),
         _hiveDBProvider.favouriteMealBox.clear(),
+        _hiveDBProvider.keptBarcodeBox.clear(),
       ]);
       await recordTrackedDayBoundary(ConfigDataSource(_hiveDBProvider));
     });

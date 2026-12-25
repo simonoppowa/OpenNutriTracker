@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
@@ -47,6 +51,30 @@ void main() {
 
       expect(state.type, ScannerFailedStateType.error);
     });
+
+    for (final MapEntry(key: name, value: error) in <String, Object>{
+      'no network': const SocketException('Failed host lookup'),
+      'a dropped connection': http.ClientException('Connection closed'),
+      'a failed TLS handshake': const HandshakeException('reset'),
+      'a timeout': TimeoutException('60 s'),
+    }.entries) {
+      test('$name reports offline', () async {
+        final state = await scanFailingWith(error);
+
+        expect(state.type, ScannerFailedStateType.offline);
+      });
+    }
+
+    for (final MapEntry(key: name, value: error) in <String, Object>{
+      'the rate limit': Exception('OFF HTTP 429'),
+      'an unreadable answer': const FormatException('<html>'),
+    }.entries) {
+      test('$name reports a generic error, not offline', () async {
+        final state = await scanFailingWith(error);
+
+        expect(state.type, ScannerFailedStateType.error);
+      });
+    }
   });
 
   // `emit` silently drops a state that compares equal to the current one, so

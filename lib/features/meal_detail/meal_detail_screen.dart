@@ -4,11 +4,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/kept_barcode_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/core/presentation/widgets/image_full_screen.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -55,6 +57,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   late bool _usesImperialUnits;
   LogTray? _logTray;
   LogTrayItem? _editingTrayItem;
+  KeptBarcodeEntity? _keptBarcode;
   bool _showMicronutrients = false;
   // #1126: preloaded from `ConfigEntity.defaultToRawFoodUnits`. False keeps
   // the pre-existing "serving wins whenever one exists" default; true
@@ -151,6 +154,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       _usesImperialUnits = args.usesImperialUnits;
       _logTray = args.logTray;
       _editingTrayItem = args.editingTrayItem;
+      _keptBarcode = args.keptBarcode;
       _argumentsRead = true;
       _applyEditedSelection();
 
@@ -167,21 +171,29 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     super.didChangeDependencies();
   }
 
-  /// Opened from a row on the To-log list: start from that row's amount, and
-  /// mark it as the user's choice so neither the raw-units preference nor
-  /// hydration replaces it with a default.
+  /// Opened from a row on the To-log list, or for a barcode kept with an
+  /// amount: start from that amount, and mark it as the user's choice so
+  /// neither the raw-units preference nor hydration replaces it with a
+  /// default.
   ///
   /// A unit the dropdown does not list for this food — a Describe row's
   /// second portion — opens as its weight in g/ml instead, which is the same
   /// amount and keeps the dropdown valid.
   void _applyEditedSelection() {
     final item = _editingTrayItem;
-    if (item == null || !item.canChangeAmount) return;
-    var unit = item.selectedUnit!;
-    var quantity = item.quantity!;
-    if (!offersUnit(meal, unit)) {
-      unit = _baseUnitFor(meal);
-      quantity = item.amount;
+    String unit;
+    double quantity;
+    if (item != null && item.canChangeAmount) {
+      unit = item.selectedUnit!;
+      quantity = item.quantity!;
+      if (!offersUnit(meal, unit)) {
+        unit = _baseUnitFor(meal);
+        quantity = item.amount;
+      }
+    } else if (_keptBarcode case final kept? when kept.amount != null) {
+      (unit, quantity) = _amountOf(kept);
+    } else {
+      return;
     }
     _initialUnit = unit;
     _initialQuantity = _formatQuantity(quantity);
@@ -199,6 +211,17 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
         selectedUnit: _initialUnit,
       ),
     );
+  }
+
+  /// The amount of [kept] in a unit the dropdown offers for [meal]. Ounces
+  /// become oz or fl oz with the food's shape; a food whose shape is unknown
+  /// is measured in g/ml only.
+  (String, double) _amountOf(KeptBarcodeEntity kept) {
+    final amount = kept.amount!;
+    if (!kept.amountInOunces) return (_baseUnitFor(meal), amount);
+    if (meal.isLiquid) return (UnitDropdownItem.flOz.toString(), amount);
+    if (meal.isSolid) return (UnitDropdownItem.oz.toString(), amount);
+    return (UnitDropdownItem.gml.toString(), UnitCalc.ozToG(amount));
   }
 
   /// The g, ml or g/ml unit the dropdown always offers for [meal].
@@ -375,6 +398,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
               onQuantityOrUnitChanged: onQuantityOrUnitChanged,
               logTray: _logTray,
               editingTrayItem: _editingTrayItem,
+              keptBarcode: _keptBarcode,
             );
           },
           ),
@@ -459,6 +483,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                       _usesImperialUnits,
                       logTray: _logTray,
                       editingTrayItem: _editingTrayItem,
+                      keptBarcode: _keptBarcode,
                     ),
                   );
                 },
@@ -640,6 +665,11 @@ class MealDetailScreenArguments {
   /// saves over the row instead of adding another.
   final LogTrayItem? editingTrayItem;
 
+  /// The row of the "look up later" list the food was found for. The screen
+  /// opens with its amount, and logging takes the row off that list and
+  /// returns there.
+  final KeptBarcodeEntity? keptBarcode;
+
   MealDetailScreenArguments(
     this.mealEntity,
     this.intakeTypeEntity,
@@ -647,6 +677,7 @@ class MealDetailScreenArguments {
     this.usesImperialUnits, {
     this.logTray,
     this.editingTrayItem,
+    this.keptBarcode,
   });
 }
 

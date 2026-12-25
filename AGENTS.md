@@ -311,6 +311,7 @@ Named routes are defined in `NavigationOptions` and registered in `main.dart`. T
 | `WaterIntakeBox`               | `WaterIntakeDBO`            | Water log entries powering the home chip                             |
 | `FastingBox`                   | `FastingSessionDBO`         | Fasting sessions (current and historical) for the timer              |
 | `FavouriteMealBox`             | `FavouriteMealDBO`          | Starred foods and meals for the add-food Favourites tab              |
+| `KeptBarcodeBox`               | `KeptBarcodeDBO`            | Scanned barcodes kept to look up later                               |
 
 When adding a new `@HiveType`, assign a unique `typeId`. Check all existing DBOs to avoid collisions — IDs are currently scattered across 0–30+.
 
