@@ -91,6 +91,16 @@ Widget _app(RecipeEntity? existing, {ThemeData? theme}) {
 /// The total-weight field's two states (#1277, PR #1280 review): a weight
 /// typed in by hand has to say so, and has to have a way back to the sum.
 void main() {
+  setUpAll(() async {
+    // The app's own font: the test font is wider and would wrap sooner. Loaded
+    // here because Flutter 3.50 fails a test that still has the "fonts changed"
+    // frame pending when it ends.
+    final nunito = File('fonts/Nunito.ttf').readAsBytesSync();
+    await (FontLoader('Nunito')
+          ..addFont(Future.value(ByteData.sublistView(nunito))))
+        .load();
+  });
+
   setUpAll(() {
     final compute = ComputeRecipeNutritionUseCase();
     GetIt.instance.registerFactory<RecipeBuilderBloc>(
@@ -281,11 +291,6 @@ void main() {
   testWidgets('the servings hint is not cut off at a large font', (
     tester,
   ) async {
-    // The app's own font: the test font is wider and would wrap sooner.
-    final nunito = File('fonts/Nunito.ttf').readAsBytesSync();
-    await (FontLoader('Nunito')
-          ..addFont(Future.value(ByteData.sublistView(nunito))))
-        .load();
     tester.view.physicalSize = const Size(360, 3000);
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = 1.5;

@@ -155,6 +155,8 @@ test:
 # and skip, with a reason, in a zone that has none on those dates -- the UTC
 # of `just test` on CI. Dart's DateTime only knows the process zone, so the
 # zone has to come from TZ: rerun those files under it so the guards execute.
+# The nutrient goals file (#1316) reads days stored as a UTC midnight, which
+# only land on another date away from UTC: one zone on either side of it.
 test_dst:
   TZ=Europe/Berlin flutter test \
     test/unit_test/calendar_day_calc_test.dart \
@@ -164,6 +166,10 @@ test_dst:
     test/unit_test/trends_bloc_test.dart \
     test/unit_test/demo_seeder_weight_log_test.dart \
     test/features/trends/trends_page_calendar_days_test.dart
+  TZ=America/Los_Angeles flutter test \
+    test/features/settings/presentation/bloc/settings_bloc_nutrient_goals_persist_test.dart
+  TZ=Pacific/Auckland flutter test \
+    test/features/settings/presentation/bloc/settings_bloc_nutrient_goals_persist_test.dart
 
 # Run CI checks
 ci: check_agents_md install (format "--set-exit-if-changed") check_l10n build && test test_dst
