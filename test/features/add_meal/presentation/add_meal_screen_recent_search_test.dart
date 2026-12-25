@@ -422,6 +422,49 @@ void main() {
       expect(_card('Apple pie'), findsOneWidget);
     });
 
+    testWidgets('Search all below matches scrolls clear of the keyboard', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(375, 667);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+      addTearDown(tester.view.reset);
+      await _register([_intake('Apple'), _intake('Apple pie')]);
+      await _openAndType(tester, 'ap');
+
+      await tester.drag(
+        _withIdentifier('add-meal-recent-list'),
+        const Offset(0, -600),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getRect(_searchAll()).bottom, lessThan(667 - 260));
+      await tester.tap(_searchAll());
+      await tester.pumpAndSettle();
+      _expectSelected(tester, l10nEn.allItemsLabel);
+    });
+
+    testWidgets('submitting a query Recent has no match for searches All', (
+      tester,
+    ) async {
+      await _register([_intake('Apple')]);
+      _search.products = [_meal('Mango', MealSourceEntity.off)];
+      await _openAndType(tester, 'm');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      // One character: All would refuse to search it.
+      _expectSelected(tester, l10nEn.recentlyAddedLabel);
+
+      await _type(tester, 'mango');
+      _expectSelected(tester, l10nEn.recentlyAddedLabel);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      _expectSelected(tester, l10nEn.allItemsLabel);
+      expect(_search.offQueries, ['mango']);
+      expect(_search.fdcQueries, ['mango']);
+      expect(_card('Mango'), findsOneWidget);
+    });
+
     testWidgets('a trailing space still finds the food', (tester) async {
       await _register([_intake('Apple')]);
       await _openAndType(tester, 'Apple ');

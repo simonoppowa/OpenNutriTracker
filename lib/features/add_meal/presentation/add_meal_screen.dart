@@ -366,6 +366,14 @@ class _AddMealScreenState extends State<AddMealScreen> {
         (state is RecentMealLoadedState && state.historyIsEmpty);
   }
 
+  /// True when Recent lists nothing for a query long enough for All.
+  bool _recentHasNoMatch(String trimmed) {
+    final state = _recentMealBloc.state;
+    return trimmed.length >= minQueryLength &&
+        state is RecentMealLoadedState &&
+        state.recentMeals.isEmpty;
+  }
+
   bool _searchesProducts(_SearchSource s) =>
       s == _SearchSource.all || s == _SearchSource.products;
   bool _searchesFood(_SearchSource s) =>
@@ -373,7 +381,12 @@ class _AddMealScreenState extends State<AddMealScreen> {
 
   void _onSearchSubmit(String inputText) {
     final trimmed = inputText.trim();
-    final source = _resolveSource(trimmed);
+    var source = _resolveSource(trimmed);
+    // Search pressed on a query Recent has already come up empty for: the
+    // same answer again is no use, so it does what "Search all" does.
+    if (source == _SearchSource.recent && _recentHasNoMatch(trimmed)) {
+      source = _SearchSource.all;
+    }
     if (source != _source) setState(() => _source = source);
     // A scannable barcode jumps straight to the scanner. From Recent too: it
     // is the source the screen opens on, and it matches names, not barcodes.
@@ -807,6 +820,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
                   identifier: 'add-meal-recent-list',
                   container: true,
                   child: ListView.builder(
+                    // The keyboard lies over the list (see build), so its
+                    // end has to scroll clear of it.
+                    padding: EdgeInsets.only(
+                      bottom: MediaQuery.viewInsetsOf(context).bottom,
+                    ),
                     itemCount:
                         state.recentMeals.length +
                         (onSearchAll == null ? 0 : 1),
