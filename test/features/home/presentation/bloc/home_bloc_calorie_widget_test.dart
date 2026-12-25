@@ -316,17 +316,12 @@ class _UnusedDeleteIntakeUsecase extends Fake implements DeleteIntakeUsecase {}
 
 class _UnusedUpdateIntakeUsecase extends Fake implements UpdateIntakeUsecase {}
 
-class _UnusedDeleteUserActivityUsecase extends Fake
-    implements DeleteUserActivityUsecase {}
+class _UnusedDeleteUserActivityUsecase extends Fake implements DeleteUserActivityUsecase {}
 
-class _UnusedAddTrackedDayUsecase extends Fake
-    implements AddTrackedDayUsecase {}
+class _UnusedAddTrackedDayUsecase extends Fake implements AddTrackedDayUsecase {}
 
-class _UnusedUpdateUserActivityUsecase extends Fake
-    implements UpdateUserActivityUsecase {}
+class _UnusedUpdateUserActivityUsecase extends Fake implements UpdateUserActivityUsecase {}
 
-class _UnusedAddWaterIntakeUsecase extends Fake
-    implements AddWaterIntakeUsecase {}
+class _UnusedAddWaterIntakeUsecase extends Fake implements AddWaterIntakeUsecase {}
 
-class _UnusedDeleteWaterIntakeUsecase extends Fake
-    implements DeleteWaterIntakeUsecase {}
+class _UnusedDeleteWaterIntakeUsecase extends Fake implements DeleteWaterIntakeUsecase {}

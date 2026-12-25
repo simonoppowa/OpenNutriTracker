@@ -85,80 +85,74 @@ void main() {
   const snapshotKey = CalorieWidgetSnapshot.storageKey;
   const labelsKey = CalorieWidgetLabels.storageKey;
 
-  test(
-    'a snapshot is one stored value, with the labels for its figures',
-    () async {
-      final store = HomeWidgetCalorieStore();
+  test('a snapshot is one stored value, with the labels for its figures', () async {
+    final store = HomeWidgetCalorieStore();
 
-      await store.write(snapshot, german);
+    await store.write(snapshot, german);
 
-      expect(stored, {
-        labelsKey: german.encodeLanguage(),
-        snapshotKey: snapshot.encode(german),
-      });
-      expect(
-        saves.where((save) => save.key == snapshotKey),
-        hasLength(1),
-        reason: 'one platform call, so the extension never reads half of it',
-      );
-      expect(jsonDecode(stored[snapshotKey]! as String), {
-        'hasData': true,
-        'day': '2026-09-23',
-        'offsetMinutes': 0,
-        'consumed': 180,
-        'goal': 2000,
-        'labels': german.figureJson(),
-      });
-    },
-  );
+    expect(stored, {
+      labelsKey: german.encodeLanguage(),
+      snapshotKey: snapshot.encode(german),
+    });
+    expect(
+      saves.where((save) => save.key == snapshotKey),
+      hasLength(1),
+      reason: 'one platform call, so the extension never reads half of it',
+    );
+    expect(jsonDecode(stored[snapshotKey]! as String), {
+      'hasData': true,
+      'day': '2026-09-23',
+      'offsetMinutes': 0,
+      'consumed': 180,
+      'goal': 2000,
+      'labels': german.figureJson(),
+    });
+  });
 
-  test(
-    'a snapshot with macros keeps the ring keys and adds the rows',
-    () async {
-      // Older readers (the iOS extension today) decode only the keys they
-      // know, so the macros travel as an addition, never a reshape.
-      final store = HomeWidgetCalorieStore();
-      final withMacros = CalorieWidgetSnapshot.fromHome(
-        consumedKcal: 180,
-        goalKcal: 2000,
-        offsetMinutes: 0,
-        now: DateTime(2026, 9, 23, 13, 0),
-        macros: const CalorieWidgetMacros(
-          proteinIntakeG: 9,
-          proteinGoalG: 75,
-          carbsIntakeG: 20,
-          carbsGoalG: 300,
-          fatsIntakeG: 4,
-          fatsGoalG: 67,
-        ),
-      );
+  test('a snapshot with macros keeps the ring keys and adds the rows', () async {
+    // Older readers (the iOS extension today) decode only the keys they
+    // know, so the macros travel as an addition, never a reshape.
+    final store = HomeWidgetCalorieStore();
+    final withMacros = CalorieWidgetSnapshot.fromHome(
+      consumedKcal: 180,
+      goalKcal: 2000,
+      offsetMinutes: 0,
+      now: DateTime(2026, 9, 23, 13, 0),
+      macros: const CalorieWidgetMacros(
+        proteinIntakeG: 9,
+        proteinGoalG: 75,
+        carbsIntakeG: 20,
+        carbsGoalG: 300,
+        fatsIntakeG: 4,
+        fatsGoalG: 67,
+      ),
+    );
 
-      await store.write(withMacros, german);
+    await store.write(withMacros, german);
 
-      expect(jsonDecode(stored[snapshotKey]! as String), {
-        'hasData': true,
-        'day': '2026-09-23',
-        'offsetMinutes': 0,
-        'consumed': 180,
-        'goal': 2000,
-        'macros': {
-          'protein': {'g': 9, 'goalG': 75},
-          'carbs': {'g': 20, 'goalG': 300},
-          'fat': {'g': 4, 'goalG': 67},
-        },
-        'labels': german.figureJson(),
-      });
-
-      // A language change rewrites only the labels around the figures; the
-      // macro rows survive untouched.
-      await store.relabel(lookupS(const Locale('en')));
-      expect(jsonDecode(stored[snapshotKey]! as String)['macros'], {
+    expect(jsonDecode(stored[snapshotKey]! as String), {
+      'hasData': true,
+      'day': '2026-09-23',
+      'offsetMinutes': 0,
+      'consumed': 180,
+      'goal': 2000,
+      'macros': {
         'protein': {'g': 9, 'goalG': 75},
         'carbs': {'g': 20, 'goalG': 300},
         'fat': {'g': 4, 'goalG': 67},
-      });
-    },
-  );
+      },
+      'labels': german.figureJson(),
+    });
+
+    // A language change rewrites only the labels around the figures; the
+    // macro rows survive untouched.
+    await store.relabel(lookupS(const Locale('en')));
+    expect(jsonDecode(stored[snapshotKey]! as String)['macros'], {
+      'protein': {'g': 9, 'goalG': 75},
+      'carbs': {'g': 20, 'goalG': 300},
+      'fat': {'g': 4, 'goalG': 67},
+    });
+  });
 
   test('a write tells the Android provider to re-read as well', () async {
     final store = HomeWidgetCalorieStore();
