@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
+import 'package:opennutritracker/core/utils/weekday_name.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 
@@ -74,6 +75,10 @@ class _KcalGoalInfoScreenState extends State<KcalGoalInfoScreen> {
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: Dimens.spacing16),
+              if (breakdown.scheduledKcalTarget != null) ...[
+                _WeekdayTargetCard(breakdown: breakdown),
+                const SizedBox(height: Dimens.spacing12),
+              ],
               _InputsCard(breakdown: breakdown),
               const SizedBox(height: Dimens.spacing12),
               _TdeeCard(breakdown: breakdown),
@@ -128,6 +133,50 @@ class _KcalGoalInfoScreenState extends State<KcalGoalInfoScreen> {
     if (await tryLaunchExternalUrl(URLConst.wikiCalculationsURL)) return;
     messenger.showSnackBar(SnackBar(content: Text(errorText)));
   }
+}
+
+/// The target set for today's weekday (#749), which replaces steps 1 to 3.
+class _WeekdayTargetCard extends StatelessWidget {
+  final KcalGoalBreakdownEntity breakdown;
+
+  const _WeekdayTargetCard({required this.breakdown});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = S.of(context);
+    return _SectionCard(
+      title: l10n.settingsWeekdayKcalTargetsLabel,
+      children: [
+        Text(
+          l10n.kcalGoalInfoWeekdayTargetExplanation,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        const Divider(height: Dimens.spacing20),
+        _WeekdayTargetRow(breakdown: breakdown, emphasized: true),
+      ],
+    );
+  }
+}
+
+class _WeekdayTargetRow extends StatelessWidget {
+  final KcalGoalBreakdownEntity breakdown;
+  final bool emphasized;
+
+  const _WeekdayTargetRow({required this.breakdown, this.emphasized = false});
+
+  @override
+  Widget build(BuildContext context) => _ValueRow(
+    label: S
+        .of(context)
+        .homeWeekdayKcalTargetLabel(
+          weekdayName(context, breakdown.scheduledWeekday!),
+        ),
+    value: EnergyDisplay.formatWithUnit(
+      context,
+      breakdown.scheduledKcalTarget!,
+    ),
+    emphasized: emphasized,
+  );
 }
 
 /// "Your inputs" — the profile values every later step reads from.
@@ -383,18 +432,22 @@ class _ResultCard extends StatelessWidget {
     return _SectionCard(
       title: l10n.kcalGoalInfoResultSection,
       children: [
-        _ValueRow(
-          label: l10n.kcalGoalInfoTdeeResultLabel,
-          value: EnergyDisplay.formatWithUnit(context, breakdown.tdeeKcal),
-        ),
-        _ValueRow(
-          label: l10n.kcalGoalInfoAppliedAdjustmentLabel,
-          value: _signedEnergy(context, breakdown.effectiveAdjustmentKcal),
-        ),
-        _ValueRow(
-          label: l10n.settingsKcalAdjustmentLabel,
-          value: _signedEnergy(context, breakdown.manualKcalAdjustment),
-        ),
+        if (breakdown.scheduledKcalTarget != null)
+          _WeekdayTargetRow(breakdown: breakdown)
+        else ...[
+          _ValueRow(
+            label: l10n.kcalGoalInfoTdeeResultLabel,
+            value: EnergyDisplay.formatWithUnit(context, breakdown.tdeeKcal),
+          ),
+          _ValueRow(
+            label: l10n.kcalGoalInfoAppliedAdjustmentLabel,
+            value: _signedEnergy(context, breakdown.effectiveAdjustmentKcal),
+          ),
+          _ValueRow(
+            label: l10n.settingsKcalAdjustmentLabel,
+            value: _signedEnergy(context, breakdown.manualKcalAdjustment),
+          ),
+        ],
         _ValueRow(
           label: l10n.activityLabel,
           value: _signedEnergy(context, breakdown.activityKcal),

@@ -47,6 +47,13 @@ class Ranges {
   static const double minRecommendedDailyKcalMale = 1500;
   static const double minRecommendedDailyKcalFemale = 1200;
 
+  /// The calorie targets a weekday schedule can hold (#749). A stored value
+  /// outside them is treated as damaged and ignored. They are wider than
+  /// what can be entered: the recommended minimum above also applies to a
+  /// scheduled day, see `CalorieGoalCalc.effectiveScheduledKcalTarget`.
+  static const int minStoredWeekdayKcalTarget = 500;
+  static const int maxWeekdayKcalTarget = 10000;
+
   static const bool cmAllowDecimalPlaces = false;
   static const bool feetAllowDecimalPlaces = true;
   static const bool kgAllowDecimalPlaces = true;

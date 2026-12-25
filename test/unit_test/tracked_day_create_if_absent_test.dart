@@ -76,6 +76,8 @@ class _FakeGetKcalGoalUsecase extends Fake implements GetKcalGoalUsecase {
     Object? userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
+    DateTime? day,
+    bool applySchedule = true,
   }) async => 1800;
 }
 

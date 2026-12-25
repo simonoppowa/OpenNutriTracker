@@ -143,6 +143,7 @@ class ActivityDetailBloc
       // If the tracked day does not exist, create a new one
       final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal(
         totalKcalActivitiesParam: 0,
+        day: day,
       ); // Exclude persisted activities
       final totalCarbsGoal = await _getMacroGoalUsecase.getCarbsGoal(
         totalKcalGoal,

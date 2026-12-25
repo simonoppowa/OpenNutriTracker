@@ -1560,6 +1560,26 @@
   "supportTipFailed": "The tip didn't go through.",
   "supportShareLinks": "App Store: {appStoreUrl}\nGoogle Play: {playStoreUrl}",
   "@supportShareLinks": {"placeholders": {"appStoreUrl": {"type": "String"}, "playStoreUrl": {"type": "String"}}},
+  "settingsWeekdayKcalTargetsLabel": "Calorie targets by weekday",
+  "weekdayKcalTargetsDescription": "Set a target of its own for chosen weekdays, for example a higher one on training days. It replaces the calculated goal and the manual adjustment on that day. Logged activities are added on top as usual. Leave a weekday empty to use your normal goal.",
+  "weekdayKcalTargetsScopeNote": "Changes apply from today on. Past days keep the goal they had.",
+  "weekdayKcalTargetNormalGoalHint": "Normal goal",
+  "weekdayKcalTargetRangeError": "Enter {min} to {max} {unit}, or leave it empty",
+  "@weekdayKcalTargetRangeError": {
+    "description": "Error under the target field of a weekday. unit is kcal or kJ.",
+    "placeholders": {
+      "min": {"type": "String"},
+      "max": {"type": "String"},
+      "unit": {"type": "String"}
+    }
+  },
+  "weekdayKcalTargetsSaveFailedLabel": "Couldn't save the targets. Please try again.",
+  "homeWeekdayKcalTargetLabel": "Target for {weekday}",
+  "@homeWeekdayKcalTargetLabel": {
+    "description": "Shown on Home and in the goal breakdown when today's calorie goal is the one set for its weekday. weekday is a full weekday name.",
+    "placeholders": {"weekday": {"type": "String"}}
+  },
+  "kcalGoalInfoWeekdayTargetExplanation": "You set a calorie target for this weekday in Settings. Today it replaces steps 1 to 3, which are shown for reference only.",
   "calendarPreviousMonthLabel": "Previous month",
   "@calendarPreviousMonthLabel": {
     "description": "Screen reader label of the Diary calendar's left arrow."

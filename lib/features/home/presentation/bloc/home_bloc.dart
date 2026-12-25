@@ -175,8 +175,12 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           .fold<int>(0, (sum, ml) => sum + ml);
 
       final user = await _getUserUsecase.getUserData();
+      // As a UTC label: where clocks change at midnight, [loadDay] can be
+      // 01:00, which would read as a moment and not as the day it names.
+      final dayLabel = DateTime.utc(loadDay.year, loadDay.month, loadDay.day);
       final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal(
         userEntity: user,
+        day: dayLabel,
       );
       final totalCarbsGoal = await _getMacroGoalUsecase.getCarbsGoal(
         totalKcalGoal,
@@ -215,6 +219,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         HomeLoadedState(
           showDisclaimerDialog: showDisclaimerDialog,
           totalKcalDaily: totalKcalGoal,
+          kcalTargetWeekday:
+              configData.weekdayKcalTargets.containsKey(dayLabel.weekday)
+              ? dayLabel.weekday
+              : null,
           totalKcalLeft: totalKcalLeft,
           totalKcalSupplied: totalKcalIntake,
           totalKcalBurned: totalKcalActivities,

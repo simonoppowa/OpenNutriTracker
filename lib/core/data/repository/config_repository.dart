@@ -105,6 +105,7 @@ class ConfigRepository {
     required double? fatGoalPct,
     required Map<String, int>? mealKcalSharesPct,
     required int? dailyWaterGoalMl,
+    required Map<int, int>? weekdayKcalTargets,
   }) async {
     await _configDataSource.setConfigGoalSettings(
       kcalAdjustment: kcalAdjustment,
@@ -113,7 +114,12 @@ class ConfigRepository {
       fatGoalPct: fatGoalPct,
       mealKcalSharesPct: mealKcalSharesPct,
       dailyWaterGoalMl: dailyWaterGoalMl,
+      weekdayKcalTargets: weekdayKcalTargets,
     );
+  }
+
+  Future<void> setConfigWeekdayKcalTargets(Map<int, int> targets) async {
+    await _configDataSource.setConfigWeekdayKcalTargets(targets);
   }
 
   Future<void> setNotificationsEnabled(bool enabled) async {

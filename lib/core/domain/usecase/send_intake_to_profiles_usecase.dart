@@ -149,7 +149,7 @@ class SendIntakeToProfilesUsecase {
 
       final day = copy.dateTime;
       if (!await addTrackedDay.hasTrackedDay(day)) {
-        final kcalGoal = await getKcalGoal.getKcalGoal();
+        final kcalGoal = await getKcalGoal.getKcalGoal(day: day);
         await addTrackedDay.addNewTrackedDayIfAbsent(
           day,
           kcalGoal,

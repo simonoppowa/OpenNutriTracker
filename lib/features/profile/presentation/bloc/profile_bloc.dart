@@ -111,6 +111,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         if (hasTrackedDay) {
           final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal(
             userEntity: user,
+            day: day,
           );
 
           await _addTrackedDayUsecase.updateDayCalorieGoal(day, totalKcalGoal);

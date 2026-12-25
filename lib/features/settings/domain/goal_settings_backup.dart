@@ -1,12 +1,13 @@
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 
 /// The active profile's goal settings as they travel in a JSON backup, as
 /// `goal_settings.json` (#1363).
 ///
 /// Only the goals the config keeps per profile (see `ConfigDataSource`):
-/// the kcal adjustment, the macro split, the per-meal kcal shares and the
-/// daily water goal. Device-wide preferences (theme, language, units,
+/// the kcal adjustment, the macro split, the per-meal kcal shares, the
+/// weekday calorie targets and the daily water goal. Device-wide preferences (theme, language, units,
 /// notifications, consents) and the health-import state are left out; see
 /// `docs/export-format.md` for why. Per-nutrient goals are not here either:
 /// they are stored on each tracked day and travel in
@@ -43,6 +44,9 @@ class GoalSettingsBackup {
   final Map<String, int>? mealKcalSharesPct;
   final int? dailyWaterGoalMl;
 
+  /// Keyed by ISO weekday, 1 = Monday (#749).
+  final Map<int, int>? weekdayKcalTargets;
+
   const GoalSettingsBackup({
     this.kcalAdjustment,
     this.carbGoalPct,
@@ -50,6 +54,7 @@ class GoalSettingsBackup {
     this.fatGoalPct,
     this.mealKcalSharesPct,
     this.dailyWaterGoalMl,
+    this.weekdayKcalTargets,
   });
 
   /// The goals stored in [config], with any value [fromJson] would reject
@@ -65,6 +70,9 @@ class GoalSettingsBackup {
     final macrosValid = _macroSplitError(macros) == null;
     final shares = config.mealKcalSharesPct;
     final water = config.dailyWaterGoalMl;
+    final weekdayTargets = ConfigEntity.validWeekdayKcalTargets(
+      config.weekdayKcalTargets,
+    );
     return GoalSettingsBackup(
       kcalAdjustment: _kcalAdjustmentError(config.userKcalAdjustment) == null
           ? config.userKcalAdjustment
@@ -76,6 +84,7 @@ class GoalSettingsBackup {
           ? {for (final k in _mealKeys) k: shares[k]!}
           : null,
       dailyWaterGoalMl: _waterGoalError(water) == null ? water : null,
+      weekdayKcalTargets: weekdayTargets.isEmpty ? null : weekdayTargets,
     );
   }
 
@@ -104,6 +113,7 @@ class GoalSettingsBackup {
     ];
     final shares = _optionalShares(json, 'mealKcalSharesPct');
     final water = _optionalInt(json, 'dailyWaterGoalMl');
+    final weekdayTargets = _optionalWeekdayTargets(json, 'weekdayKcalTargets');
 
     final error =
         _kcalAdjustmentError(kcal) ??
@@ -121,6 +131,7 @@ class GoalSettingsBackup {
           ? null
           : {for (final k in _mealKeys) k: shares[k]!},
       dailyWaterGoalMl: water,
+      weekdayKcalTargets: weekdayTargets,
     );
   }
 
@@ -132,6 +143,9 @@ class GoalSettingsBackup {
     'fatGoalPct': fatGoalPct,
     'mealKcalSharesPct': mealKcalSharesPct,
     'dailyWaterGoalMl': dailyWaterGoalMl,
+    'weekdayKcalTargets': weekdayKcalTargets?.map(
+      (weekday, kcal) => MapEntry('$weekday', kcal),
+    ),
   };
 
   static double? _optionalDouble(Map<String, dynamic> json, String key) {
@@ -162,6 +176,30 @@ class GoalSettingsBackup {
       throw FormatException('$key must map meal names to whole numbers');
     }
     return value.cast<String, int>();
+  }
+
+  static Map<int, int>? _optionalWeekdayTargets(
+    Map<String, dynamic> json,
+    String key,
+  ) {
+    final value = json[key];
+    if (value == null) return null;
+    if (value is! Map<String, dynamic>) {
+      throw FormatException('$key must map weekdays to whole numbers');
+    }
+    final targets = <int, int>{
+      for (final MapEntry(key: weekday, value: kcal) in value.entries)
+        if (int.tryParse(weekday) case final day? when kcal is int) day: kcal,
+    };
+    final valid = ConfigEntity.validWeekdayKcalTargets(targets);
+    if (valid.length != value.length) {
+      throw FormatException(
+        '$key must map the weekdays 1 to 7 to whole numbers between '
+        '${Ranges.minStoredWeekdayKcalTarget} and '
+        '${Ranges.maxWeekdayKcalTarget}, got $value',
+      );
+    }
+    return valid.isEmpty ? null : valid;
   }
 
   static String? _kcalAdjustmentError(double? kcal) {

@@ -93,12 +93,19 @@ class _User extends Fake implements GetUserUsecase {
 }
 
 class _KcalGoal extends Fake implements GetKcalGoalUsecase {
+  final requestedDays = <DateTime?>[];
+
   @override
   Future<double> getKcalGoal({
     UserEntity? userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
-  }) async => 2000;
+    DateTime? day,
+    bool applySchedule = true,
+  }) async {
+    requestedDays.add(day);
+    return 2000;
+  }
 }
 
 class _MacroGoal extends Fake implements GetMacroGoalUsecase {
@@ -147,6 +154,8 @@ void main() {
   Future<HomeBloc> home(
     CalorieWidgetStore store, {
     void Function()? duringLoad,
+    _KcalGoal? kcalGoal,
+    Map<int, int> weekdayKcalTargets = const {},
   }) async {
     final db = FakeHiveDBProvider(
       configBox: await Hive.openBox<ConfigDBO>(
@@ -157,6 +166,7 @@ void main() {
     final configs = ConfigDataSource(db);
     await configs.initializeConfig();
     await configs.setConfigDayStartOffsetHours(4);
+    await configs.setConfigWeekdayKcalTargets(weekdayKcalTargets);
     final configRepository = ConfigRepository(configs);
 
     final bloc = HomeBloc(
@@ -168,7 +178,7 @@ void main() {
       _NoActivities(),
       _UnusedDeleteUserActivityUsecase(),
       _UnusedAddTrackedDayUsecase(),
-      _KcalGoal(),
+      kcalGoal ?? _KcalGoal(),
       _MacroGoal(),
       _UnusedUpdateUserActivityUsecase(),
       _User(),
@@ -207,6 +217,30 @@ void main() {
       isFalse,
       reason: 'the extension must expire it, not show it as the 5th',
     );
+  });
+
+  test('a load that crosses the day boundary asks for the goal of the day it '
+      'read, and names that weekday if it has a target (#749)', () async {
+    // 2026-10-04 is a Sunday.
+    for (final (targets, weekday) in [
+      ({DateTime.sunday: 2000}, DateTime.sunday),
+      ({DateTime.monday: 2000}, null),
+    ]) {
+      DayBoundaryCalc.clock = () => DateTime(2026, 10, 5, 3, 59, 59);
+      final kcalGoal = _KcalGoal();
+      final bloc = await home(
+        _RecordingStore(),
+        duringLoad: () =>
+            DayBoundaryCalc.clock = () => DateTime(2026, 10, 5, 4, 0, 1),
+        kcalGoal: kcalGoal,
+        weekdayKcalTargets: targets,
+      );
+
+      await load(bloc);
+
+      expect(kcalGoal.requestedDays, [DateTime.utc(2026, 10, 4)]);
+      expect((bloc.state as HomeLoadedState).kcalTargetWeekday, weekday);
+    }
   });
 
   test('a load that read its figures before the widget was cleared does '

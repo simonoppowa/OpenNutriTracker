@@ -79,6 +79,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             context,
             state.showDisclaimerDialog,
             state.totalKcalDaily,
+            state.kcalTargetWeekday,
             state.userGender,
             state.userCaloriesProfile,
             state.totalKcalLeft,
@@ -136,6 +137,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     BuildContext context,
     bool showDisclaimerDialog,
     double totalKcalDaily,
+    int? kcalTargetWeekday,
     UserGenderEntity userGender,
     CaloriesProfileEntity? userCaloriesProfile,
     double totalKcalLeft,
@@ -204,6 +206,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             const SizedBox(height: Dimens.spacing8),
             DashboardWidget(
               totalKcalDaily: totalKcalDaily,
+              kcalTargetWeekday: kcalTargetWeekday,
               totalKcalLeft: totalKcalLeft,
               totalKcalSupplied: totalKcalSupplied,
               totalKcalBurned: totalKcalBurned,

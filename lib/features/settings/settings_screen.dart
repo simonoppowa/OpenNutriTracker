@@ -48,6 +48,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/diary_day_boundary_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_adjustment_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/weekday_kcal_targets_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/macro_split_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/nutrient_goals_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/per_meal_kcal_share_dialog.dart';
@@ -344,6 +345,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ? S.of(context).settingsKjAdjustmentLabel
                         : S.of(context).settingsKcalAdjustmentLabel,
                     onTap: () => _showKcalAdjustmentDialog(context),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-weekday-kcal-targets',
+                    palette: palette,
+                    icon: Icons.calendar_view_week_rounded,
+                    title: S.of(context).settingsWeekdayKcalTargetsLabel,
+                    showChevron: true,
+                    onTap: () => _openWeekdayKcalTargetsScreen(context),
                   ),
                   SettingsTile(
                     identifier: 'settings-macro-split',
@@ -1037,6 +1046,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
         settingsBloc: _settingsBloc,
         profileBloc: _profileBloc,
         homeBloc: _homeBloc,
+      ),
+    );
+  }
+
+  void _openWeekdayKcalTargetsScreen(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => WeekdayKcalTargetsScreen(
+          settingsBloc: _settingsBloc,
+          profileBloc: _profileBloc,
+          homeBloc: _homeBloc,
+        ),
       ),
     );
   }

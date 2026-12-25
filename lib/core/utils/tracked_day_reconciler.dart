@@ -151,7 +151,9 @@ bool _differs(double? stored, double value) =>
 ///
 /// A new row takes the base goals of the nearest row by date — the goal
 /// of that period, where the current goal reflects today's weight and
-/// settings — plus its own activities, and its per-nutrient goals. Only
+/// settings — plus its own activities, and its per-nutrient goals. With
+/// [weekdayKcalTargets] set, the nearest row whose weekday has the same
+/// target, or like it none, goes first (#749). Only
 /// with no row at all does it fall back to [currentGoals], and without
 /// those it is not created.
 ///
@@ -175,6 +177,7 @@ Future<int> reconcileTrackedDays(
   Set<String>? previousKeys,
   Map<String, double>? creditedBurned,
   TrackedDayGoals? currentGoals,
+  Map<int, int> weekdayKcalTargets = const {},
 }) {
   final rows = db.trackedDayBox;
   final listed = _listedDays(db, offsetMinutes);
@@ -211,6 +214,7 @@ Future<int> reconcileTrackedDays(
       existing,
       burnedOn,
       currentGoals,
+      weekdayKcalTargets,
     );
     if (row == null) {
       _log.warning('No goal to create the tracked day of $key from');
@@ -256,13 +260,15 @@ Future<int> reconcileTrackedDays(
 
 /// The row of [date], which lists [day] but has none: base goals from the
 /// nearest row (or [currentGoals] when there is none), raised by its own
-/// activities, and totals summed from its intakes.
+/// activities, and totals summed from its intakes. A row on a weekday with
+/// another of the [weekdayKcalTargets] is only used when no other is left.
 TrackedDayDBO? _newRow(
   DateTime date,
   _ListedDay day,
   Map<dynamic, TrackedDayDBO> rows,
   double Function(String key) burnedOn,
   TrackedDayGoals? currentGoals,
+  Map<int, int> weekdayKcalTargets,
 ) {
   // Counted in calendar days, not hours: the keys parse to local
   // midnights, and across a daylight-saving change two of those are 23 or
@@ -274,14 +280,20 @@ TrackedDayDBO? _newRow(
   final target = dayNumber(date);
   String? nearestKey;
   int? nearestDistance;
+  var nearestHasSameTarget = false;
   for (final key in rows.keys) {
     final rowDate = key is String ? DateTime.tryParse(key) : null;
     if (rowDate == null) continue;
     final distance = (dayNumber(rowDate) - target).abs();
+    final hasSameTarget =
+        weekdayKcalTargets[rowDate.weekday] == weekdayKcalTargets[date.weekday];
+    if (nearestHasSameTarget && !hasSameTarget) continue;
     // Ties go to the earlier day.
     if (nearestDistance == null ||
+        (hasSameTarget && !nearestHasSameTarget) ||
         distance < nearestDistance ||
         (distance == nearestDistance && rowDate.isBefore(date))) {
+      nearestHasSameTarget = hasSameTarget;
       nearestKey = key as String;
       nearestDistance = distance;
     }
@@ -329,6 +341,11 @@ TrackedDayDBO? _newRow(
     magnesiumGoal: nearest?.magnesiumGoal,
   );
 }
+
+Map<int, int> _weekdayKcalTargetsNow(ConfigDataSource configDataSource) =>
+    ConfigEntity.fromConfigDBO(
+      configDataSource.getConfigNow(),
+    ).weekdayKcalTargets;
 
 int _offsetMinutesNow(ConfigDataSource configDataSource) {
   final config = ConfigEntity.fromConfigDBO(configDataSource.getConfigNow());
@@ -387,6 +404,7 @@ Future<int> ensureTrackedDaysMatchEntries(
       previousOffsetMinutes: keyedBy,
       previousImportOffsetMinutes: recordedBy == null ? offset : null,
       currentGoals: goals,
+      weekdayKcalTargets: _weekdayKcalTargetsNow(configDataSource),
     );
     final recorded = recordedBy == offset
         ? null
@@ -496,6 +514,7 @@ Future<int> restoreTrackedDays(
         if (!importedDayKeys.contains(key)) key: value,
       for (final key in importedDayKeys) key: archiveCredit[key] ?? 0,
     },
+    weekdayKcalTargets: _weekdayKcalTargetsNow(configDataSource),
   );
   final recorded = configDataSource.setConfigTrackedDaysOffsetMinutes(offset);
   final changed = await rowsWritten;
@@ -530,6 +549,7 @@ Future<void> moveDayBoundary(
     db,
     offsetMinutes: after,
     previousOffsetMinutes: before,
+    weekdayKcalTargets: _weekdayKcalTargetsNow(configDataSource),
   );
   final recorded = configDataSource.setConfigTrackedDaysOffsetMinutes(after);
   return Future.wait([configWritten, rowsWritten, recorded]);

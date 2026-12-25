@@ -86,6 +86,7 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
       try {
         emit(ExportImportLoadingState());
 
+        final previousTargets = await _weekdayKcalTargets();
         final result = event.format == ExportFormat.csv
             ? await _importDataUsecase.importDataCsv()
             : await _importDataUsecase.importData(
@@ -99,7 +100,7 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
                 favouriteJsonFileName: favouriteJsonFileName,
               );
         if (result) {
-          await _syncTodayGoals();
+          await _syncTodayGoals(previousTargets);
           emit(ExportImportSuccess());
         } else {
           emit(ExportImportInitial());
@@ -239,6 +240,17 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
     });
   }
 
+  /// Only used to bring days logged ahead in line afterwards, so failing to
+  /// read them does not fail the import.
+  Future<Map<int, int>> _weekdayKcalTargets() async {
+    try {
+      return await _settingsBloc.getWeekdayKcalTargets();
+    } catch (e, stackTrace) {
+      _log.warning('Could not read the weekday targets', e, stackTrace);
+      return const {};
+    }
+  }
+
   /// Brings today's tracked-day goals in line with the profile and the
   /// goal settings now on the device, the way the kcal and macro dialogs
   /// do.
@@ -251,9 +263,13 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
   ///
   /// "Today" is `DateTime.now()`, as in the dialogs. It should become the
   /// logical day once `SettingsBloc.getCurrentLogicalDay` (#1382) lands.
-  Future<void> _syncTodayGoals() async {
+  ///
+  /// Days logged ahead of time follow when their weekday has a calorie
+  /// target now or had one before, in [previousTargets] (#749).
+  Future<void> _syncTodayGoals(Map<int, int> previousTargets) async {
     try {
       await _settingsBloc.updateTrackedDay(DateTime.now());
+      await _settingsBloc.updateDaysWithWeekdayTargets(previousTargets);
     } catch (e, stackTrace) {
       // The data is already imported. A stale goal on today's row is not
       // worth reporting the whole import as failed.
