@@ -63,6 +63,16 @@ class IntakeVerticalList extends StatefulWidget {
   /// When null, the sort menu is hidden.
   final ValueChanged<DiarySortType>? onSortTypeChanged;
 
+  /// The ids of the selected entries while the Diary selects entries to
+  /// delete together (#546), and null otherwise. While selecting, a tap on
+  /// an entry only selects it.
+  final Set<String>? selectedIds;
+
+  final ValueChanged<IntakeEntity>? onToggleSelected;
+
+  /// Starts selecting. When null, the section menu does not offer it.
+  final VoidCallback? onStartSelecting;
+
   const IntakeVerticalList({
     super.key,
     required this.day,
@@ -81,6 +91,9 @@ class IntakeVerticalList extends StatefulWidget {
     this.mealKcalTarget,
     this.sortType,
     this.onSortTypeChanged,
+    this.selectedIds,
+    this.onToggleSelected,
+    this.onStartSelecting,
   });
 
   /// Whether a meal section is rendered on Home and in the Diary. A 0 % share
@@ -209,7 +222,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                 ),
               if (widget.onSortTypeChanged != null && totalKcal > 0)
                 _buildSortMenu(context),
-              Semantics(
+              if (widget.selectedIds == null)
+                Semantics(
                   identifier: 'intake-section-menu',
                   // Tight bounds: without this the node inherits the flex
                   // Row's full-width box and coordinate taps miss the button.
@@ -250,6 +264,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                             }
                             break;
                           }
+                        case VerticalListPopupMenuSelections.onSelect:
+                          widget.onStartSelecting?.call();
                         case VerticalListPopupMenuSelections.onShare:
                           if (context.mounted) {
                             await _shareIntakes(
@@ -304,6 +320,17 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                             PopupMenuItem<VerticalListPopupMenuSelections>(
                                 value: VerticalListPopupMenuSelections.onDelete,
                                 child: Text(S.of(context).deleteAllLabel)),
+                          if (widget.onStartSelecting != null &&
+                              widget.intakeList.isNotEmpty)
+                            PopupMenuItem<VerticalListPopupMenuSelections>(
+                              value: VerticalListPopupMenuSelections.onSelect,
+                              child: Semantics(
+                                identifier: 'intake-select-entries',
+                                child: Text(
+                                  S.of(context).diarySelectEntriesLabel,
+                                ),
+                              ),
+                            ),
                           if (totalKcal > 0)
                             PopupMenuItem<VerticalListPopupMenuSelections>(
                                 value: VerticalListPopupMenuSelections.onShare,
@@ -322,7 +349,14 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
             ],
           ),
         ),
-        DragTarget<IntakeEntity>(
+        if (widget.selectedIds case final selectedIds?)
+          for (final intakeEntity in widget.intakeList)
+            _buildSelectableEntry(
+              intakeEntity,
+              isSelected: selectedIds.contains(intakeEntity.id),
+            )
+        else
+          DragTarget<IntakeEntity>(
           onAcceptWithDetails: (intake) {
             _onItemDropped(intake.data);
           },
@@ -395,6 +429,35 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
           },
         ),
       ],
+    );
+  }
+
+  Widget _buildSelectableEntry(
+    IntakeEntity intake, {
+    required bool isSelected,
+  }) {
+    void toggle() => widget.onToggleSelected?.call(intake);
+    return MergeSemantics(
+      key: ValueKey('select-${intake.id}'),
+      child: Row(
+        children: [
+          const SizedBox(width: Dimens.spacing8),
+          Semantics(
+            identifier: 'intake-select-entry',
+            child: Checkbox(value: isSelected, onChanged: (_) => toggle()),
+          ),
+          Expanded(
+            child: IntakeCard(
+              key: ValueKey(intake.id),
+              intake: intake,
+              onItemTapped: (_, _, _) => toggle(),
+              firstListElement: false,
+              usesImperialUnits: widget.usesImperialUnits,
+              sortType: widget.sortType,
+            ),
+          ),
+        ],
+      ),
     );
   }
 

@@ -17,6 +17,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/diary_table_calendar.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/day_info_widget.dart';
+import 'package:opennutritracker/features/diary/presentation/widgets/diary_selection_bar.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -55,6 +56,11 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
   // it (a day-boundary change, or a resume past the boundary) moves the
   // day view along with it.
   DateTime? _loadedToday;
+
+  // The ids of the entries selected to be deleted together (#546), or null
+  // while not selecting. They are entries of [_selectedDate] and are dropped
+  // with it.
+  Set<String>? _selectedIds;
 
   @override
   void initState() {
@@ -120,7 +126,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     bool showActivityTracking,
     Set<String> daysWithEntries,
   ) {
-    return ListView(
+    final list = ListView(
       padding: const EdgeInsets.only(bottom: Dimens.spacing16),
       children: [
         DiaryTableCalendar(
@@ -147,7 +153,10 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
         // Swipe horizontally on the day's detail to step a day back / forward.
         GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onHorizontalDragEnd: (d) => _onDaySwipe(d, trackedDaysMap),
+          // Not while selecting: it would drop the selection.
+          onHorizontalDragEnd: _selectedIds == null
+              ? (d) => _onDaySwipe(d, trackedDaysMap)
+              : null,
           child: BlocBuilder<CalendarDayBloc, CalendarDayState>(
             bloc: _calendarDayBloc,
             builder: (context, state) {
@@ -171,6 +180,9 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
                 onCopyActivity: _onCopyActivityItem,
                 onEditIntake: _onEditIntakeItem,
                 onEditActivity: _onEditActivityItem,
+                selectedIds: _selectedIds,
+                onToggleSelected: _onToggleSelected,
+                onStartSelecting: () => setState(() => _selectedIds = {}),
                 usesImperialUnits: usesImperialUnits,
                 showMealMacros: showMealMacros,
                 showActivityTracking: showActivityTracking,
@@ -190,6 +202,88 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
           ),
         ),
       ],
+    );
+    // The bar stays above the list, so the count and the delete button are
+    // in reach at every meal of the day.
+    return Column(
+      children: [
+        if (_selectedIds case final selectedIds?)
+          BlocBuilder<CalendarDayBloc, CalendarDayState>(
+            bloc: _calendarDayBloc,
+            builder: (context, state) {
+              final entries = state is CalendarDayLoaded
+                  ? [
+                      ...state.breakfastIntakeList,
+                      ...state.lunchIntakeList,
+                      ...state.dinnerIntakeList,
+                      ...state.snackIntakeList,
+                    ]
+                  : const <IntakeEntity>[];
+              // Counted in the day's entries: a selected one can have been
+              // deleted on another screen.
+              final selected = entries
+                  .where((entry) => selectedIds.contains(entry.id))
+                  .toList();
+              return DiarySelectionBar(
+                count: selected.length,
+                onCancel: () => setState(() => _selectedIds = null),
+                onSelectAll: () => setState(
+                  () => _selectedIds = {for (final entry in entries) entry.id},
+                ),
+                onDelete: selected.isEmpty
+                    ? null
+                    : () => _onDeleteSelected(selected),
+              );
+            },
+          ),
+        Expanded(child: list),
+      ],
+    );
+  }
+
+  void _onToggleSelected(IntakeEntity intake) => setState(() {
+    final selected = {...?_selectedIds};
+    if (!selected.remove(intake.id)) selected.add(intake.id);
+    _selectedIds = selected;
+  });
+
+  Future<void> _onDeleteSelected(List<IntakeEntity> selected) async {
+    // The day the entries are listed under now, as in _onDeleteIntakeItem.
+    final day = _selectedDate;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => DeleteSelectedEntriesDialog(count: selected.length),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _selectedIds = null);
+    final deletedCount = await _calendarDayBloc.deleteIntakeItems(
+      selected,
+      day,
+    );
+    _diaryBloc.add(const LoadDiaryYearEvent());
+    _calendarDayBloc.add(LoadCalendarDayEvent(_selectedDate));
+    _diaryBloc.updateHomePage();
+    if (!mounted) return;
+    final allDeleted = deletedCount == selected.length;
+    if (!allDeleted && DateUtils.isSameDay(day, _selectedDate)) {
+      // The deleted ones are not listed any more, so what is left of these
+      // are the ones to try again.
+      setState(
+        () => _selectedIds = {for (final entry in selected) entry.id},
+      );
+    }
+    final l10n = S.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          allDeleted
+              ? l10n.diaryEntriesDeletedSnackbar(deletedCount)
+              : l10n.diaryEntriesPartlyDeletedSnackbar(
+                  deletedCount,
+                  selected.length,
+                ),
+        ),
+      ),
     );
   }
 
@@ -375,6 +469,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     setState(() {
       _pickedDate =
           DateUtils.isSameDay(newDate, _currentDate) ? null : newDate;
+      _selectedIds = null;
       _calendarDayBloc.add(LoadCalendarDayEvent(_selectedDate));
     });
     if (newDate.isAfter(_currentDate) && !DateUtils.isSameDay(newDate, _currentDate)) {
@@ -396,6 +491,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
       if (DateUtils.isSameDay(_pickedDate, today)) _pickedDate = null;
       return;
     }
+    if (_selectedIds != null) setState(() => _selectedIds = null);
     _calendarDayBloc.add(LoadCalendarDayEvent(today));
   }
 

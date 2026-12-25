@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
@@ -25,6 +26,8 @@ part 'calendar_day_event.dart';
 part 'calendar_day_state.dart';
 
 class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
+  static final _log = Logger('CalendarDayBloc');
+
   final GetUserActivityUsecase _getUserActivityUsecase;
   final GetIntakeUsecase _getIntakeUsecase;
   final DeleteIntakeUsecase _deleteIntakeUsecase;
@@ -200,6 +203,59 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
         proteinTracked: intakeEntity.totalProteinsGram,
       );
     });
+  }
+
+  /// Deletes [intakes], all listed on [day], and returns how many of them
+  /// are gone (#546).
+  ///
+  /// One entry that cannot be deleted does not keep the others, and only
+  /// what is gone is taken off the day's totals.
+  Future<int> deleteIntakeItems(
+    List<IntakeEntity> intakes,
+    DateTime day,
+  ) async {
+    day = _dateLabel(day);
+    // All entries and their row together (#1317).
+    final deletedCount = await withTrackedDayLockOnProfile(() async {
+      for (final intake in intakes) {
+        try {
+          await _deleteIntakeUsecase.deleteIntake(intake);
+        } catch (e, stackTrace) {
+          _log.severe('Could not delete an entry', e, stackTrace);
+        }
+      }
+      // Asked of the store and not of the calls above: copies of an entry
+      // share an id (#1357) and go together with the first of them.
+      final deleted = [
+        for (final intake in intakes)
+          if (await _getIntakeUsecase.getIntakeById(intake.id) == null) intake,
+      ];
+      if (deleted.isEmpty) return 0;
+
+      double sumOf(double Function(IntakeEntity) value) => deleted
+          .map(value)
+          .where((value) => value.isFinite)
+          .fold(0, (sum, value) => sum + value);
+      try {
+        await _addTrackedDayUsecase.removeDayCaloriesTracked(
+          day,
+          sumOf((intake) => intake.totalKcal),
+        );
+        await _addTrackedDayUsecase.removeDayMacrosTracked(
+          day,
+          carbsTracked: sumOf((intake) => intake.totalCarbsGram),
+          fatTracked: sumOf((intake) => intake.totalFatsGram),
+          proteinTracked: sumOf((intake) => intake.totalProteinsGram),
+        );
+      } catch (e, stackTrace) {
+        // The entries are gone all the same, so that is what to report. The
+        // Diary adds up the entries itself, and the row is brought in line
+        // with them the next time the profile opens.
+        _log.severe('Could not lower the totals of a day', e, stackTrace);
+      }
+      return deleted.length;
+    });
+    return deletedCount ?? 0;
   }
 
   Future<void> updateIntakeItem(

@@ -38,6 +38,7 @@ import 'package:opennutritracker/core/presentation/widgets/activity_card.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -45,6 +46,7 @@ import 'package:opennutritracker/features/diary/diary_page.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/day_info_widget.dart';
+import 'package:opennutritracker/features/diary/presentation/widgets/diary_selection_bar.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -73,6 +75,20 @@ class _FakeHomeBloc extends Fake implements HomeBloc {
 
 class _FakeUpdateActivity extends Fake implements UpdateUserActivityUsecase {}
 
+/// Fails to delete the entries in [undeletable], as a full or damaged store
+/// would.
+class _FailingIntakeDataSource extends IntakeDataSource {
+  final Set<String> undeletable;
+
+  _FailingIntakeDataSource(super.hive, this.undeletable);
+
+  @override
+  Future<void> deleteIntakeFromId(String intakeId) {
+    if (undeletable.contains(intakeId)) throw StateError('no space left');
+    return super.deleteIntakeFromId(intakeId);
+  }
+}
+
 class _SingleProfile implements GetProfilesUsecase {
   static final _profile = ProfileEntity(
     id: 'p1',
@@ -92,9 +108,11 @@ class _SingleProfile implements GetProfilesUsecase {
 }
 
 /// 200 kcal per 100 g.
-final _meal = MealEntity(
+final _meal = _mealNamed('Toast');
+
+MealEntity _mealNamed(String name) => MealEntity(
   code: null,
-  name: 'Toast',
+  name: name,
   url: null,
   mealQuantity: '100',
   mealUnit: 'g',
@@ -149,6 +167,8 @@ void main() {
   Future<void> setUpDiary({
     required bool yesterdayHasRow,
     bool entriesToday = false,
+    List<IntakeEntity> Function(DateTime day)? moreEntries,
+    Set<String> undeletable = const {},
   }) async {
     final tag = boxTag++;
     final configBox = await Hive.openBox<ConfigDBO>(
@@ -180,7 +200,9 @@ void main() {
     today = DateTime(now.year, now.month, now.day);
     yesterday = DateUtils.addDaysToDate(today, -1);
 
-    final intakeRepository = IntakeRepository(IntakeDataSource(db));
+    final intakeRepository = IntakeRepository(
+      _FailingIntakeDataSource(db, undeletable),
+    );
     final activityRepository = UserActivityRepository(
       UserActivityDataSource(db),
     );
@@ -197,6 +219,11 @@ void main() {
         dateTime: entriesToday ? today : yesterday,
       ),
     );
+    for (final entry
+        in moreEntries?.call(entriesToday ? today : yesterday) ??
+            const <IntakeEntity>[]) {
+      await intakeRepository.addIntake(entry);
+    }
     await activityRepository.addUserActivity(
       UserActivityEntity(
         'ride',
@@ -409,6 +436,222 @@ void main() {
       expect(activityBox.isEmpty, isTrue);
       expect(rowOf(today)!.calorieGoal, 1850, reason: 'was left at 2000');
       expect(rowOf(tomorrow), isNull);
+    });
+  });
+
+  group('#546: deleting several entries with one confirmation', () {
+    /// Next to the 200 kcal toast: 100 kcal of soup at lunch and 50 kcal of
+    /// nuts as a snack.
+    List<IntakeEntity> soupAndNuts(DateTime day) => [
+      for (final (id, name, amount, type) in [
+        ('soup', 'Soup', 50.0, IntakeTypeEntity.lunch),
+        ('nuts', 'Nuts', 25.0, IntakeTypeEntity.snack),
+      ])
+        IntakeEntity(
+          id: id,
+          unit: 'g',
+          amount: amount,
+          type: type,
+          meal: _mealNamed(name),
+          dateTime: day,
+        ),
+    ];
+
+    final deleteButton = find.byTooltip(l10nEn.dialogDeleteLabel);
+    final dialog = find.byType(AlertDialog);
+
+    Future<void> startSelecting(WidgetTester tester) async {
+      final menu = find.descendant(
+        of: find.bySemanticsIdentifier('intake-section-menu').first,
+        matching: find.byIcon(Icons.more_vert_rounded),
+      );
+      await tester.ensureVisible(menu);
+      await tester.tap(menu);
+      await settle(tester);
+      await tester.tap(find.text(l10nEn.diarySelectEntriesLabel));
+      await settle(tester);
+    }
+
+    Future<void> tapText(WidgetTester tester, String text) async {
+      await tester.ensureVisible(find.text(text));
+      await tester.tap(find.text(text));
+      await settle(tester);
+    }
+
+    Future<void> confirmDelete(WidgetTester tester) async {
+      await tester.tap(deleteButton);
+      await settle(tester);
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.byType(FilledButton)),
+      );
+      await settle(tester);
+    }
+
+    Iterable<String> storedIds() => intakeBox.values.map((dbo) => dbo.id);
+
+    testWidgets('deletes the selected ones and lowers only their day', (
+      tester,
+    ) async {
+      await setUpDiary(yesterdayHasRow: true, moreEntries: soupAndNuts);
+      await openYesterday(tester);
+      await trackedDayBox.put(
+        yesterday.toParsedDay(),
+        _row(yesterday, goal: 2150, kcal: 350),
+      );
+
+      await startSelecting(tester);
+      expect(find.text(l10nEn.selectionCountLabel(0)), findsOneWidget);
+      await tester.tap(deleteButton);
+      await settle(tester);
+      expect(dialog, findsNothing, reason: 'nothing is selected');
+
+      await tapText(tester, 'Toast');
+      await tapText(tester, 'Soup');
+      await tapText(tester, 'Nuts');
+      await tapText(tester, 'Nuts');
+      expect(find.text(l10nEn.selectionCountLabel(2)), findsOneWidget);
+      await confirmDelete(tester);
+
+      expect(storedIds(), ['nuts']);
+      final row = rowOf(yesterday)!;
+      expect(row.caloriesTracked, 50);
+      expect(row.carbsTracked, closeTo(10, 1e-9));
+      expect(row.fatTracked, closeTo(0.5, 1e-9));
+      expect(row.proteinTracked, closeTo(1.5, 1e-9));
+      expect(rowOf(today)!.caloriesTracked, 500);
+      expect(find.text(l10nEn.diaryEntriesDeletedSnackbar(2)), findsOneWidget);
+      expect(find.byType(DiarySelectionBar), findsNothing);
+      expect(find.byType(Checkbox), findsNothing);
+    });
+
+    testWidgets('one that fails keeps the others going and stays selected', (
+      tester,
+    ) async {
+      final undeletable = {'soup'};
+      await setUpDiary(
+        yesterdayHasRow: true,
+        moreEntries: soupAndNuts,
+        undeletable: undeletable,
+      );
+      await openYesterday(tester);
+      await trackedDayBox.put(
+        yesterday.toParsedDay(),
+        _row(yesterday, goal: 2150, kcal: 350),
+      );
+
+      await startSelecting(tester);
+      await tester.tap(find.byIcon(Icons.select_all_rounded));
+      await settle(tester);
+      await confirmDelete(tester);
+
+      expect(storedIds(), ['soup']);
+      expect(rowOf(yesterday)!.caloriesTracked, 100);
+      expect(
+        find.text(l10nEn.diaryEntriesPartlyDeletedSnackbar(2, 3)),
+        findsOneWidget,
+      );
+      expect(find.text(l10nEn.selectionCountLabel(1)), findsOneWidget);
+
+      undeletable.clear();
+      await confirmDelete(tester);
+      expect(storedIds(), isEmpty);
+      expect(rowOf(yesterday)!.caloriesTracked, 0);
+    });
+
+    testWidgets('cancelling the question deletes nothing', (tester) async {
+      await setUpDiary(yesterdayHasRow: true, moreEntries: soupAndNuts);
+      await openYesterday(tester);
+      await startSelecting(tester);
+      await tapText(tester, 'Toast');
+      await tester.tap(deleteButton);
+      await settle(tester);
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.byType(TextButton)).first,
+      );
+      await settle(tester);
+
+      expect(storedIds(), hasLength(3));
+      expect(rowOf(yesterday)!.caloriesTracked, 200);
+      expect(find.text(l10nEn.selectionCountLabel(1)), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await settle(tester);
+      expect(find.byType(DiarySelectionBar), findsNothing);
+    });
+
+    testWidgets('midnight while the question is open: the day the entries '
+        'are on is lowered, and the new day starts unselected', (tester) async {
+      await setUpDiary(
+        yesterdayHasRow: false,
+        entriesToday: true,
+        moreEntries: soupAndNuts,
+      );
+      addTearDown(() => DayBoundaryCalc.clock = DateTime.now);
+      await pumpDiary(tester);
+      await startSelecting(tester);
+      await tapText(tester, 'Toast');
+      await tapText(tester, 'Soup');
+      await tester.tap(deleteButton);
+      await settle(tester);
+
+      final tomorrow = DateUtils.addDaysToDate(today, 1);
+      DayBoundaryCalc.clock = () =>
+          DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 0, 30);
+      locator<DiaryBloc>().add(const LoadDiaryYearEvent());
+      await settle(tester);
+      expect(find.byType(DiarySelectionBar), findsNothing);
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.byType(FilledButton)),
+      );
+      await settle(tester);
+
+      expect(storedIds(), ['nuts']);
+      expect(rowOf(today)!.caloriesTracked, 200);
+      expect(rowOf(tomorrow), isNull);
+    });
+
+    testWidgets('fits a narrow screen with large text', (tester) async {
+      await setUpDiary(yesterdayHasRow: true, moreEntries: soupAndNuts);
+      // The activity card overflows at this size on its own.
+      await activityBox.clear();
+      await openYesterday(tester);
+      await startSelecting(tester);
+      tester.view.physicalSize = const Size(320, 4000);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await settle(tester);
+
+      expect(find.byType(DiarySelectionBar), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('entries that are gone count, even if the row cannot be '
+        'saved', () async {
+      await setUpDiary(yesterdayHasRow: true, moreEntries: soupAndNuts);
+      await trackedDayBox.close();
+
+      final deleted = await locator<CalendarDayBloc>().deleteIntakeItems(
+        soupAndNuts(yesterday),
+        yesterday,
+      );
+
+      expect(deleted, 2);
+      expect(storedIds(), ['toast']);
+    });
+
+    test('a profile switch that comes first keeps every entry', () async {
+      await setUpDiary(yesterdayHasRow: true, moreEntries: soupAndNuts);
+      final switching = withProfileSwitchLock(() async {});
+
+      final deleted = await locator<CalendarDayBloc>().deleteIntakeItems(
+        soupAndNuts(yesterday),
+        yesterday,
+      );
+      await switching;
+
+      expect(deleted, 0);
+      expect(storedIds(), hasLength(3));
+      expect(rowOf(yesterday)!.caloriesTracked, 200);
     });
   });
 }

@@ -85,6 +85,11 @@ class DayInfoWidget extends StatefulWidget {
   final Function(BuildContext context, UserActivityEntity activity)?
       onEditActivity;
 
+  /// See the fields of the same names on [IntakeVerticalList].
+  final Set<String>? selectedIds;
+  final ValueChanged<IntakeEntity>? onToggleSelected;
+  final VoidCallback? onStartSelecting;
+
   const DayInfoWidget({
     super.key,
     required this.selectedDay,
@@ -105,6 +110,9 @@ class DayInfoWidget extends StatefulWidget {
     required this.onCopyActivity,
     this.onEditIntake,
     this.onEditActivity,
+    this.selectedIds,
+    this.onToggleSelected,
+    this.onStartSelecting,
     this.breakfastKcalTarget = 0,
     this.lunchKcalTarget = 0,
     this.dinnerKcalTarget = 0,
@@ -308,6 +316,9 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 intakeList: _sortByMeal[IntakeTypeEntity.breakfast]!
                     .apply(widget.breakfastIntake),
                 onDeleteIntakeCallback: _deleteIntakeOnShownDay,
+                selectedIds: widget.selectedIds,
+                onToggleSelected: widget.onToggleSelected,
+                onStartSelecting: widget.onStartSelecting,
                 onItemLongPressedCallback: onIntakeItemLongPressed,
                 onItemTappedCallback: widget.onEditIntake,
                 onCopyIntakeCallback:
@@ -334,6 +345,9 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 intakeList: _sortByMeal[IntakeTypeEntity.lunch]!
                     .apply(widget.lunchIntake),
                 onDeleteIntakeCallback: _deleteIntakeOnShownDay,
+                selectedIds: widget.selectedIds,
+                onToggleSelected: widget.onToggleSelected,
+                onStartSelecting: widget.onStartSelecting,
                 onItemLongPressedCallback: onIntakeItemLongPressed,
                 onItemTappedCallback: widget.onEditIntake,
                 usesImperialUnits: widget.usesImperialUnits,
@@ -360,6 +374,9 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 intakeList: _sortByMeal[IntakeTypeEntity.dinner]!
                     .apply(widget.dinnerIntake),
                 onDeleteIntakeCallback: _deleteIntakeOnShownDay,
+                selectedIds: widget.selectedIds,
+                onToggleSelected: widget.onToggleSelected,
+                onStartSelecting: widget.onStartSelecting,
                 onItemLongPressedCallback: onIntakeItemLongPressed,
                 onItemTappedCallback: widget.onEditIntake,
                 onCopyIntakeCallback:
@@ -385,6 +402,9 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 intakeList: _sortByMeal[IntakeTypeEntity.snack]!
                     .apply(widget.snackIntake),
                 onDeleteIntakeCallback: _deleteIntakeOnShownDay,
+                selectedIds: widget.selectedIds,
+                onToggleSelected: widget.onToggleSelected,
+                onStartSelecting: widget.onStartSelecting,
                 onItemLongPressedCallback: onIntakeItemLongPressed,
                 onItemTappedCallback: widget.onEditIntake,
                 usesImperialUnits: widget.usesImperialUnits,
