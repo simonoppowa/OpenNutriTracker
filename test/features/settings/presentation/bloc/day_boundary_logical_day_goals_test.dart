@@ -520,6 +520,17 @@ void main() {
     expectSame(await diaryTargets(DateTime(2026, 10, 22)), the22nd);
   });
 
+  test('nutrient goals follow a boundary move', () async {
+    await seedReleaseRun();
+    final day = await settings.getCurrentLogicalDay();
+    await settings.setTodayNutrientGoals(day, fibreGoal: 42, clearAll: true);
+
+    await settings.setDayStartOffset(23, 0);
+
+    expect(await settings.getCurrentLogicalDay(), DateTime(2026, 10, 21));
+    expect(trackedDayBox.get('2026-10-21')!.fibreGoal, 42);
+  });
+
   group('across a DST change (Europe/Berlin)', () {
     // 01:30, before the clocks go back: the case does not depend on how
     // DayBoundaryCalc reads the hour the clocks repeat (#1309).

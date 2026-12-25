@@ -1,10 +1,11 @@
+import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 
-/// Writes the live kcal and macro goals onto the logical today's row.
+/// Writes the live kcal, macro and nutrient goals onto the logical today's row.
 ///
 /// Home shows today's goals from the live settings and the Diary shows the
 /// day's row, so whatever makes another date the logical today has to
@@ -46,6 +47,24 @@ class RefreshTodayGoalsUsecase {
       carbsGoal: carbsGoal,
       fatGoal: fatGoal,
       proteinGoal: proteinGoal,
+    );
+
+    // The set the profile stored (#1316). None stored: the row keeps its own.
+    final nutrients = config.userNutrientGoals;
+    if (nutrients == null) return;
+    await _addTrackedDayUsecase.updateDayNutrientGoals(
+      today,
+      fibreGoal: nutrients[NutrientGoalKeys.fibre],
+      satFatGoal: nutrients[NutrientGoalKeys.satFat],
+      sugarsGoal: nutrients[NutrientGoalKeys.sugars],
+      sodiumGoal: nutrients[NutrientGoalKeys.sodium],
+      calciumGoal: nutrients[NutrientGoalKeys.calcium],
+      ironGoal: nutrients[NutrientGoalKeys.iron],
+      potassiumGoal: nutrients[NutrientGoalKeys.potassium],
+      vitaminDGoal: nutrients[NutrientGoalKeys.vitaminD],
+      vitaminB12Goal: nutrients[NutrientGoalKeys.vitaminB12],
+      magnesiumGoal: nutrients[NutrientGoalKeys.magnesium],
+      clearAll: true,
     );
   }
 }
