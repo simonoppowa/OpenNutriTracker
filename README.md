@@ -261,6 +261,8 @@ Built with Flutter and Dart, following a clean-architecture split (data / domain
 
 **Data export format:** the export bundle (Settings → Export / Import App Data → Export) is documented at [`docs/export-format.md`](docs/export-format.md), covering both the JSON schema and the CSV companion the import / export round-trip uses.
 
+**Importing recipes from Mealie, Nextcloud Cookbook, RecipeSage and others:** which files work and what is checked before saving is documented at [`docs/recipe-manager-import.md`](docs/recipe-manager-import.md).
+
 **Food database backend:** the multi-source food database lives in its own repository, [OpenNutriTracker-Backend](https://github.com/simonoppowa/OpenNutriTracker-Backend), which holds the schema, import pipeline, and translation tooling. Self-hosting it and pointing a local build at your own Supabase project is documented at [`docs/supabase-self-hosting.md`](docs/supabase-self-hosting.md).
 
 Thanks to all the contributors:
