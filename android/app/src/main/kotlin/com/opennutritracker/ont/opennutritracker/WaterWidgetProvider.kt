@@ -3,6 +3,7 @@ package com.opennutritracker.ont.opennutritracker
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.view.View
@@ -65,7 +66,8 @@ class WaterWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    /** Nothing stored, as after a wipe: the title over "Open the app". */
+    /** Nothing stored, as after a wipe, or a stored day that is still to
+     * come, as after the clock moved back: the title over "Open the app". */
     private fun placeholder(context: Context): RemoteViews = views(context).apply {
         val hint = label(context, "openApp", "Open the app")
         setViewVisibility(R.id.water_widget_amount, View.GONE)
@@ -76,7 +78,7 @@ class WaterWidgetProvider : AppWidgetProvider() {
             R.id.water_widget_root,
             "${label(context, "title", FALLBACK_TITLE)}. $hint",
         )
-        // Without a profile there is nothing to log water for.
+        // There may be no profile yet to log water for.
         context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
             setOnClickPendingIntent(
                 R.id.water_widget_root,
@@ -95,15 +97,19 @@ class WaterWidgetProvider : AppWidgetProvider() {
             .orEmpty()
             .ifEmpty { fallback }
 
-    /** CLEAR_TOP so the tap always reaches the running activity. Without it
-     * a picker or purchase screen on top of the task would get a second
-     * MainActivity, and with it a second engine on the same database. */
+    /** Made so that the app never gets a second MainActivity, and with it a
+     * second engine on the same database, when a picker or purchase screen
+     * is on top of the task. CLEAR_TOP closes that screen, so the tap
+     * reaches the running activity. The request is an extra on the very
+     * intent the launcher sends: a task that starts with any other intent
+     * gets a second activity from a later tap on the app icon. */
     private fun waterEntryIntent(context: Context): PendingIntent =
         PendingIntent.getActivity(
             context,
-            0,
-            Intent(context, MainActivity::class.java)
-                .setAction(ACTION_LOG_WATER)
+            // Extras do not tell two pending intents apart, this does.
+            LOG_WATER_REQUEST,
+            Intent.makeMainActivity(ComponentName(context, MainActivity::class.java))
+                .putExtra(EXTRA_LOG_WATER, true)
                 .addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or
                         Intent.FLAG_ACTIVITY_CLEAR_TOP or
@@ -113,8 +119,9 @@ class WaterWidgetProvider : AppWidgetProvider() {
         )
 
     companion object {
-        const val ACTION_LOG_WATER = "com.opennutritracker.action.LOG_WATER"
+        const val EXTRA_LOG_WATER = "com.opennutritracker.extra.LOG_WATER"
 
+        private const val LOG_WATER_REQUEST = 1
         private const val SNAPSHOT_KEY = "ont_water_snapshot"
         private const val LABELS_KEY = "ont_water_labels"
         private const val FALLBACK_TITLE = "Water"

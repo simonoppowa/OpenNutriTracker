@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- AppPalette.light (lib/core/styles/app_palette.dart) for the
-         home-screen widgets. AppPalette.dark is in values-night. -->
+         home-screen widgets. AppPalette.dark is in values-night. The calorie
+         widget has its own names for these colours in colors.xml. -->
     <color name="widget_surface">#FFFFFF</color>
     <color name="widget_border">#E7E1D6</color>
     <color name="widget_track">#EFEAE1</color>

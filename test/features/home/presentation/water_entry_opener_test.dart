@@ -103,6 +103,19 @@ void main() {
     expect(find.byType(LogWaterDialog), findsNothing);
   });
 
+  testWidgets('a tap does not stack on the entry opened from Home', (
+    tester,
+  ) async {
+    final context = await pumpApp(tester);
+    showDialog<void>(context: context, builder: (_) => const LogWaterDialog());
+    await tester.pumpAndSettle();
+
+    pending = true;
+    WaterEntryOpener().openIfRequested(context);
+    await tester.pumpAndSettle();
+    expect(find.byType(LogWaterDialog), findsOneWidget);
+  });
+
   testWidgets('a failed settings read does not block the next tap', (
     tester,
   ) async {

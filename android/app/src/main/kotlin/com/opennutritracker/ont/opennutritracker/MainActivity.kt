@@ -254,7 +254,7 @@ class MainActivity : FlutterFragmentActivity() {
         }
 
     private fun isWaterEntryIntent(intent: Intent?): Boolean =
-        intent?.action == WaterWidgetProvider.ACTION_LOG_WATER
+        intent?.getBooleanExtra(WaterWidgetProvider.EXTRA_LOG_WATER, false) == true
 
     /**
      * The language the user picked in Android's settings, or null when they

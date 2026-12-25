@@ -313,7 +313,7 @@
   },
   "calorieWidgetGoalLabel": "of {goal}",
   "@calorieWidgetGoalLabel": {
-    "description": "Shown under the kcal eaten inside the calorie widget's progress ring, e.g. 'of 2000'.",
+    "description": "Shown under the kcal eaten inside the calorie widget's progress ring, e.g. 'of 2000', and under the water drunk in the Android water widget, e.g. 'of 2000 ml'.",
     "placeholders": {
       "goal": {
         "type": "String"

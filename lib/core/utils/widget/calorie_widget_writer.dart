@@ -9,7 +9,7 @@ import 'package:opennutritracker/core/utils/widget/water_widget_snapshot.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
-/// Writes a [CalorieWidgetSnapshot] where the widget extension can read it.
+/// Writes what the home-screen widgets show to where they can read it.
 abstract class CalorieWidgetStore {
   /// Bumped by every [clear]. A caller that read its figures before a
   /// clear passes the generation it saw to [write], which then drops them,

@@ -24,8 +24,10 @@ internal class WidgetDay private constructor(
 ) {
     /** How today relates to the snapshot's day: 0 on that day, 1 on the
      * next, negative when the clock or the time zone moved back past it. */
-    fun daysSince(now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): Long {
-        val today = now.minusSeconds(offsetMinutes * 60).atZone(zone).toLocalDate()
+    fun daysSince(): Long {
+        val today = Instant.now().minusSeconds(offsetMinutes * 60)
+            .atZone(ZoneId.systemDefault())
+            .toLocalDate()
         return today.toEpochDay() - date.toEpochDay()
     }
 
