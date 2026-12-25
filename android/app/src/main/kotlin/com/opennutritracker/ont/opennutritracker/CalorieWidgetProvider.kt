@@ -88,10 +88,13 @@ private class WidgetView private constructor(
         return if (value.isEmpty()) fallback else value
     }
 
+    /** [bodyWidthDp] picks the wide or narrow figures, the same in both
+     * orientations; [widthDp] and [heightDp] are the room for the buttons in
+     * the orientation [views] is for. */
     fun render(
         context: Context,
         views: RemoteViews,
-        minWidthDp: Int,
+        bodyWidthDp: Int,
         widthDp: Int,
         heightDp: Int,
     ) {
@@ -106,7 +109,7 @@ private class WidgetView private constructor(
             ),
         )
 
-        val wide = isCurrent && minWidthDp >= WIDE_MIN_DP
+        val wide = isCurrent && bodyWidthDp >= WIDE_MIN_DP
         if (isCurrent) {
             showContent(context, views, wide)
         } else {
@@ -354,15 +357,14 @@ private class WidgetView private constructor(
             appWidgetId: Int,
             minWidth: Int,
         ) {
-            val minWidthDp = if (minWidth > 0) minWidth
-            else appWidgetManager.getAppWidgetOptions(appWidgetId)
-                .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-            val view = build(context)
             val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
+            val bodyWidthDp = if (minWidth > 0) minWidth
+            else options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+            val view = build(context)
             fun viewsFor(width: String, height: String) =
                 RemoteViews(context.packageName, R.layout.calorie_widget).also {
                     view.render(
-                        context, it, minWidthDp,
+                        context, it, bodyWidthDp,
                         widthDp = options.getInt(width, 0),
                         heightDp = options.getInt(height, 0),
                     )

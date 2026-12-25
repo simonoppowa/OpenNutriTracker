@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/quick_action/quick_action.dart';
+import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -219,6 +220,20 @@ void main() {
         multiLine: true,
       ).allMatches(source).map((m) => m.group(1));
       expect(ids, QuickAction.values.map((action) => action.name));
+    });
+
+    test('reads the button names under the keys Dart writes', () {
+      final source = File('$kotlin/QuickAction.kt').readAsStringSync();
+      final keys = RegExp(
+        r'^    [A-Z]+\("\w+", R\.id\.\w+, "(\w+)"',
+        multiLine: true,
+      ).allMatches(source).map((m) => m.group(1));
+      final labels = CalorieWidgetLabels.forFigures(
+        lookupS(const Locale('en')),
+        consumedKcal: 0,
+        goalKcal: 0,
+      );
+      expect(keys, labels.actions.keys);
     });
 
     test('lets no other app start an action', () {
