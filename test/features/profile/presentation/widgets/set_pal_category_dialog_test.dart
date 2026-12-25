@@ -56,13 +56,23 @@ void main() {
       findsOneWidget,
     );
 
-    final last = find.text(l10nEn.palVeryActiveLabel);
-    await tester.ensureVisible(last);
-    await tester.pumpAndSettle();
-    await tester.tap(last);
+    Navigator.of(tester.element(find.byType(SetPALCategoryDialog))).pop();
     await tester.pumpAndSettle();
 
-    expect(picked, UserPALEntity.veryActive);
+    final levels = {
+      l10nEn.palSedentaryLabel: UserPALEntity.sedentary,
+      l10nEn.palLowLActiveLabel: UserPALEntity.lowActive,
+      l10nEn.palActiveLabel: UserPALEntity.active,
+      l10nEn.palVeryActiveLabel: UserPALEntity.veryActive,
+    };
+    for (final MapEntry(key: label, value: level) in levels.entries) {
+      await openDialog(tester);
+      await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(picked, level);
+    }
     semantics.dispose();
   });
 }
