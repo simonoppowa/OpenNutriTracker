@@ -240,8 +240,8 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
   }
 
   /// Brings today's tracked-day goals in line with the profile and the
-  /// goal settings now on the device, the way the kcal and macro dialogs
-  /// do.
+  /// goal settings now on the device, the way the kcal, macro and nutrient
+  /// goal screens do.
   ///
   /// Home computes today's goals live, but the Diary reads them off the
   /// stored row. An import can leave that row behind the restored goal
@@ -252,11 +252,12 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
   /// "Today" is the logical day, as in the goal dialogs (#1382): with the
   /// day boundary moved past midnight, an import between midnight and the
   /// boundary still refreshes the day Home and the Diary show (#1394).
+  /// Resolved once, so both writes land on the same row.
   Future<void> _syncTodayGoals() async {
     try {
-      await _settingsBloc.updateTrackedDay(
-        await _settingsBloc.getCurrentLogicalDay(),
-      );
+      final day = await _settingsBloc.getCurrentLogicalDay();
+      await _settingsBloc.updateTrackedDay(day);
+      await _settingsBloc.applyUserNutrientGoals(day);
     } catch (e, stackTrace) {
       // The data is already imported. A stale goal on today's row is not
       // worth reporting the whole import as failed.
