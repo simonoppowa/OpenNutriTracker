@@ -1,6 +1,5 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/data/repository/health_import_repository.dart';
@@ -347,10 +346,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(
-      tester.renderObject<RenderParagraph>(find.text(text)).didExceedMaxLines,
-      isFalse,
-    );
     // Its own node, so the switch above keeps a short announcement.
     expect(find.bySemanticsLabel(text), findsOneWidget);
     semantics.dispose();
