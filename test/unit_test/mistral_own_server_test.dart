@@ -108,20 +108,51 @@ class _FakeMistral extends http.BaseClient {
     ],
   };
 
-  /// The fields of each object this app sends that Mistral's schema has.
+  /// Every field Mistral's `ChatCompletionRequest` has, and not only the ones
+  /// this app sends: a field added later must not fail here while the service
+  /// takes it.
+  static const _requestFields = {
+    'model',
+    'temperature',
+    'top_p',
+    'max_tokens',
+    'stream',
+    'stop',
+    'random_seed',
+    'metadata',
+    'messages',
+    'response_format',
+    'tools',
+    'tool_choice',
+    'presence_penalty',
+    'frequency_penalty',
+    'min_tokens',
+    'repetition_penalty',
+    'top_k',
+    'logprobs',
+    'top_logprobs',
+    'prompt_logprobs',
+    'top_prompt_logprobs',
+    'n',
+    'prediction',
+    'parallel_tool_calls',
+    'reasoning_effort',
+    'prompt_mode',
+    'guardrails',
+    'prompt_cache_key',
+    'service_tier',
+    'watermarking',
+    'safe_prompt',
+  };
+
+  /// The fields in [body] that Mistral's schema does not have.
   static List<String> _unknownFields(Map<String, dynamic> body) {
     List<String> extra(Object? object, Set<String> known) => [
       for (final key in (object as Map).keys)
         if (!known.contains(key)) '$key',
     ];
     return [
-      ...extra(body, {
-        'model',
-        'max_tokens',
-        'messages',
-        'tools',
-        'tool_choice',
-      }),
+      ...extra(body, _requestFields),
       for (final message in body['messages'] as List) ...[
         ...extra(message, {'role', 'content'}),
         if (message['content'] case final List chunks)
@@ -208,6 +239,21 @@ void main() {
         'type': 'image_url',
         'image_url': {'url': 'data:image/jpeg;base64,AQID'},
       });
+    });
+
+    test('the fake refuses what Mistral does not document, and only that', () {
+      Map<String, dynamic> bodyWith(String field) => {
+        'model': 'm',
+        'messages': <Object>[],
+        'tools': <Object>[],
+        field: 'x',
+      };
+
+      expect(
+        _FakeMistral._unknownFields(bodyWith('reasoning_effort')),
+        isEmpty,
+      );
+      expect(_FakeMistral._unknownFields(bodyWith('provider')), ['provider']);
     });
 
     test('leaves room for a model that thinks first', () async {
