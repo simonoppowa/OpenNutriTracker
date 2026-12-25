@@ -44,6 +44,7 @@ import '../../../helpers/fake_favourites.dart';
 /// home indicator.
 void main() {
   final getIt = GetIt.instance;
+  late _FakeGetTrackedDayUsecase getTrackedDay;
 
   // A large iPhone with a Dynamic Island: 430 x 932 points, 59 pt status
   // bar, 34 pt home indicator. (The test font's wide glyphs overflow the
@@ -55,13 +56,14 @@ void main() {
   const devicePixelRatio = 3.0;
 
   setUp(() {
+    getTrackedDay = _FakeGetTrackedDayUsecase();
     getIt.registerLazySingleton<MealDetailBloc>(
       () => MealDetailBloc(
         _FakeAddIntakeUsecase(),
         _FakeAddTrackedDayUsecase(),
         _FakeGetKcalGoalUsecase(),
         _FakeGetMacroGoalUsecase(),
-        _FakeGetTrackedDayUsecase(),
+        getTrackedDay,
         _FakeProductsRepository(),
         _FakeRemoteSearchCacheDataSource(),
       ),
@@ -151,6 +153,31 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('a moving keyboard does not reload the day totals', (
+    tester,
+  ) async {
+    await pumpMealDetail(tester, Brightness.light);
+    final readsBefore = getTrackedDay.reads;
+    expect(readsBefore, greaterThan(0));
+
+    // The insets change on every frame of the keyboard animation. If the
+    // screen's State depends on them, didChangeDependencies runs each time
+    // and reads the day from the database again.
+    for (var frame = 1; frame <= 10; frame++) {
+      tester.view.viewInsets = FakeViewPadding(
+        bottom: keyboardHeight * devicePixelRatio * frame / 10,
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getRect(find.byType(MealDetailBottomSheet)).bottom,
+      screen.height - keyboardHeight,
+    );
+    expect(getTrackedDay.reads, readsBefore);
+  });
 
   for (final (brightness, palette) in [
     (Brightness.light, AppPalette.light),
@@ -281,8 +308,13 @@ class _FakeGetMacroGoalUsecase implements GetMacroGoalUsecase {
 }
 
 class _FakeGetTrackedDayUsecase implements GetTrackedDayUsecase {
+  int reads = 0;
+
   @override
-  Future<TrackedDayEntity?> getTrackedDay(DateTime day) async => null;
+  Future<TrackedDayEntity?> getTrackedDay(DateTime day) async {
+    reads++;
+    return null;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
