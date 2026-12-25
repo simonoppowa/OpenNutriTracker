@@ -57,7 +57,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         trackedDaysOffsetMinutes: (fields[40] as num?)?.toInt(),
         localeSyncSeeded: fields[41] as bool?,
         hasLeftTip: fields[42] as bool?,
-        trendsChartOrder: (fields[68] as List?)?.cast<String>(),
+        trendsChartOrder: (fields[68] as List?)?.cast<dynamic>(),
       )
       ..userCarbGoalPct = (fields[6] as num?)?.toDouble()
       ..userProteinGoalPct = (fields[7] as num?)?.toDouble()
@@ -234,9 +234,7 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
             ?.toInt(),
         localeSyncSeeded: json['localeSyncSeeded'] as bool?,
         hasLeftTip: json['hasLeftTip'] as bool?,
-        trendsChartOrder: (json['trendsChartOrder'] as List<dynamic>?)
-            ?.map((e) => e as String)
-            .toList(),
+        trendsChartOrder: json['trendsChartOrder'] as List<dynamic>?,
       )
       ..userCarbGoalPct = (json['userCarbGoalPct'] as num?)?.toDouble()
       ..userProteinGoalPct = (json['userProteinGoalPct'] as num?)?.toDouble()

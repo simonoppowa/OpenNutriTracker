@@ -129,6 +129,25 @@ void main() {
       expect((await other.getConfig()).trendsChartOrder, moved);
     });
 
+    test('entries that are not text cost neither the order nor the rest of '
+        'the config', () async {
+      var box = await open('config');
+      await box.put(
+        'ConfigKey',
+        ConfigDBO.empty()
+          ..showMealMacros = false
+          ..trendsChartOrder = ['weight', 3, null],
+      );
+      await box.close();
+      box = await open('config');
+
+      final config = await ConfigRepository(
+        ConfigDataSource(FakeHiveDBProvider(configBox: box)),
+      ).getConfig();
+      expect(config.trendsChartOrder, moved);
+      expect(config.showMealMacros, isFalse);
+    });
+
     test('survives a save of another setting', () async {
       final source = ConfigDataSource(
         FakeHiveDBProvider(configBox: await open('config')),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
@@ -125,6 +126,24 @@ void main() {
     expect(config.order.take(2), [TrendsChart.calories, TrendsChart.weight]);
   });
 
+  testWidgets('a second tap before the screen redraws goes no further than '
+      'the top', (tester) async {
+    await pump(tester);
+
+    await tester.tap(button(TrendsChart.macros, 'up'));
+    await tester.tap(button(TrendsChart.macros, 'up'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(config.order, const [
+      TrendsChart.macros,
+      TrendsChart.calories,
+      TrendsChart.water,
+      TrendsChart.weight,
+    ]);
+    expect(log.where((e) => e == 'saved'), hasLength(1));
+  });
+
   testWidgets('the first chart has no way up and the last none down', (
     tester,
   ) async {
@@ -166,5 +185,22 @@ void main() {
     addTearDown(tester.view.reset);
     await pump(tester, textScale: 2);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a large font wraps a chart name instead of cutting it off', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pump(tester, textScale: 2);
+
+    final name = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text(l10nEn.trendsDailyAverageLabel),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(name.didExceedMaxLines, isFalse);
   });
 }

@@ -37,6 +37,8 @@ class _TrendsChartOrderScreenState extends State<TrendsChartOrderScreen> {
   Future<void> _move(TrendsChart chart, int offset) async {
     final order = List.of(_order!);
     final index = order.indexOf(chart) + offset;
+    // A second tap can land before the button at the end is disabled.
+    if (index < 0 || index >= order.length) return;
     order
       ..remove(chart)
       ..insert(index, chart);
@@ -94,7 +96,7 @@ class _TrendsChartOrderScreenState extends State<TrendsChartOrderScreen> {
                     title: Text(
                       _labelFor(chart),
                       semanticsLabel: _positionLabel(chart, index),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                     trailing: Row(
