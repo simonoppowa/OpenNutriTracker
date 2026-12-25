@@ -256,6 +256,81 @@ void main() {
       expect(results.map((r) => r.source).toSet(), {'bls'});
     });
 
+    group('a disabled source fills the whole candidate pool', () {
+      // The backend orders its hundred by has_portion first, and no BLS row
+      // has a portion. For "Reis" and "Brot" all hundred German rows are
+      // survey rows (Backend's 2026-09-12 migration), so a filter on the
+      // hundred alone finds nothing to keep.
+      final surveyRice = [
+        for (var i = 0; i < 150; i++)
+          _Food(
+            4000 + i,
+            'fdc_survey',
+            'Rice, variant $i',
+            germanName: 'Reis, Variante $i',
+            hasPortion: true,
+          ),
+      ];
+      const blsRice = _Food(5000, 'bls', 'Rice, raw', germanName: 'Reis, roh');
+
+      List<Object?> poolSizes(_FakeBackend backend) => [
+        for (final call in backend.calls)
+          if (call.fn == SPConst.searchFoodTranslationFn) call.body['max_rows'],
+      ];
+
+      test('the enabled match behind it is still found', () async {
+        final backend = serve([...surveyRice, blsRice]);
+        await disable(_fdcSources);
+
+        final results = await SpFoodDataSource().fetchSearchWordResults(
+          'Reis',
+          forResolution: true,
+        );
+
+        expect(results.map((r) => r.foodId), [blsRice.id]);
+        expect(results.single.localizedName, 'Reis, roh');
+        expect(poolSizes(backend), [100, 1000]);
+      });
+
+      test('the wider search is not asked for when nothing is off', () async {
+        final backend = serve([...surveyRice, blsRice]);
+
+        await SpFoodDataSource().fetchSearchWordResults('Reis');
+
+        expect(poolSizes(backend), [100]);
+      });
+
+      test('nor when the hundred already hold a full page', () async {
+        final backend = serve([...surveyRice, blsRice]);
+        await disable(['bls']);
+
+        final results = await SpFoodDataSource().fetchSearchWordResults('Reis');
+
+        expect(results, hasLength(SPConst.maxNumberOfItems));
+        expect(poolSizes(backend), [100]);
+      });
+
+      test('nor when the backend had fewer than a hundred matches', () async {
+        final backend = serve([..._fdcCoffees, _blsCoffee]);
+        await disable(_fdcSources);
+
+        await SpFoodDataSource().fetchSearchWordResults('Kaffee');
+
+        expect(poolSizes(backend), [100]);
+      });
+
+      test('an enabled source with no match at all falls to English', () async {
+        final backend = serve(surveyRice);
+        await disable(_fdcSources);
+
+        final results = await SpFoodDataSource().fetchSearchWordResults('Reis');
+
+        expect(results, isEmpty);
+        expect(poolSizes(backend), [100, 1000]);
+        expect(backend.functions.last, SPConst.searchFoodSummaryFn);
+      });
+    });
+
     test(
       'BLS off: FDC rows still fill the page, without the BLS row',
       () async {

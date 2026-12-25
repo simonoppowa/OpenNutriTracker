@@ -51,6 +51,14 @@ class SpFoodDataSource {
   /// twenty best of the backend.
   static const _candidatePoolSize = SPConst.maxNumberOfItems * 5;
 
+  /// Rows asked for when a disabled source used up [_candidatePoolSize].
+  ///
+  /// `search_food_translation` cannot filter by source and puts foods with a
+  /// portion first, which no BLS food has. For "Reis" and "Brot" all hundred
+  /// German rows are survey rows, so with FDC off nothing is left of them
+  /// (#1272). A thousand is also the most rows Supabase returns by default.
+  static const _filteredPoolSize = 1000;
+
   /// The backend localizes names server-side, so a response is in the
   /// language that was current when the request left. If the app's
   /// language changes while a request is in flight — Android's per-app
@@ -308,6 +316,34 @@ class SpFoodDataSource {
     );
   }
 
+  /// The [rows] whose food is in one of [sources], with those foods'
+  /// summaries.
+  Future<
+    ({List<Map<String, dynamic>> pool, List<Map<String, dynamic>> summaries})
+  >
+  _enabledOf(
+    SupabaseClient client,
+    List<Map<String, dynamic>> rows,
+    List<String> sources,
+  ) async {
+    final summaries = await _rpcRows(client, SPConst.foodSummaryByIdsFn, {
+      'ids': {
+        for (final row in rows) row[SPConst.translationFoodId] as int,
+      }.toList(),
+      'sources': sources,
+    });
+    final enabledIds = {
+      for (final summary in summaries) summary[SPConst.foodId],
+    };
+    return (
+      pool: [
+        for (final row in rows)
+          if (enabledIds.contains(row[SPConst.translationFoodId])) row,
+      ],
+      summaries: summaries,
+    );
+  }
+
   /// Two-step localized search: `food_summary` is a materialized view, so
   /// PostgREST cannot embed `food_translation` into it (no FK to follow).
   /// Match the translated descriptions first, then fetch the summary rows
@@ -319,11 +355,13 @@ class SpFoodDataSource {
     List<String>? enabledSources, {
     required bool forResolution,
   }) async {
-    final unrankedRows = await _rpcRows(
+    Future<List<Map<String, dynamic>>> matches(int maxRows) => _rpcRows(
       client,
       SPConst.searchFoodTranslationFn,
-      {'term': searchString, 'loc': locale, 'max_rows': _candidatePoolSize},
+      {'term': searchString, 'loc': locale, 'max_rows': maxRows},
     );
+
+    final unrankedRows = await matches(_candidatePoolSize);
 
     if (unrankedRows.isEmpty) return const [];
 
@@ -340,19 +378,19 @@ class SpFoodDataSource {
     List<Map<String, dynamic>>? enabledSummaries;
     var pool = unrankedRows;
     if (enabledSources != null) {
-      enabledSummaries = await _rpcRows(client, SPConst.foodSummaryByIdsFn, {
-        'ids': {
-          for (final row in unrankedRows) row[SPConst.translationFoodId] as int,
-        }.toList(),
-        'sources': enabledSources,
-      });
-      final enabledIds = {
-        for (final summary in enabledSummaries) summary[SPConst.foodId],
-      };
-      pool = [
-        for (final row in unrankedRows)
-          if (enabledIds.contains(row[SPConst.translationFoodId])) row,
-      ];
+      (:pool, summaries: enabledSummaries) = await _enabledOf(
+        client,
+        unrankedRows,
+        enabledSources,
+      );
+      if (unrankedRows.length >= _candidatePoolSize &&
+          pool.length < SPConst.maxNumberOfItems) {
+        (:pool, summaries: enabledSummaries) = await _enabledOf(
+          client,
+          await matches(_filteredPoolSize),
+          enabledSources,
+        );
+      }
       if (pool.isEmpty) return const [];
     }
 
