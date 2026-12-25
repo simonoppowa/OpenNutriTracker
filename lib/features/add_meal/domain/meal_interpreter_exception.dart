@@ -22,8 +22,8 @@ enum MealInterpreterFailure {
   /// the photo path that means the image.
   rejected,
 
-  /// The provider refused to serve this request, and did not say that what
-  /// was sent is the reason.
+  /// The provider refused to serve this request, and nothing it said makes
+  /// what was sent the reason.
   ///
   /// A region where the model is not offered, a key without the permission, a
   /// workspace rule (#1710). Told apart from [rejected] because another photo
@@ -45,8 +45,8 @@ enum MealInterpreterFailure {
   /// is exactly the misdirection this vocabulary exists to prevent.
   ///
   /// Both shipped providers answer **402** for it and **429** for an
-  /// ordinary rate limit, so the two are separable on status alone with no
-  /// body parsing.
+  /// ordinary rate limit. The exceptions need the body: OpenAI reports an
+  /// empty balance as a 429, and OpenRouter a spent budget as a 403.
   billing,
 
   /// The destination did not answer inside the budget the client allowed.

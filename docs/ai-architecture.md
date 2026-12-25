@@ -170,8 +170,8 @@ before falling back to the parser.
 permission and a workspace rule all arrive as one, and users report a region block that does too
 (#1710). The chat-completions client reads the documented fields of the error body, never its
 message: flagged input is `rejected`, a spent budget is `billing`, and everything else, a body that
-cannot be read included, is `forbidden`. Its sentence blames neither the photo nor the key, because
-nothing says which it was. On the typed path it shows the `unsupported` notice. The direct OpenAI
+cannot be read included, is `forbidden`. Its sentence names the region, the account and the key as
+possible causes and never the photo. On the typed path it shows the `unsupported` notice. The direct OpenAI
 client reports `forbidden` for every 403, which OpenAI documents as an unsupported region. The
 direct Anthropic client keeps `auth`, because Anthropic documents a key without permission.
 

@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/features/add_meal/data/meal_items_api_factory.dart';
 import 'package:opennutritracker/features/add_meal/data/openai_compatible_meal_items_api.dart';
+import 'package:opennutritracker/features/add_meal/data/openai_meal_items_api.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_items_api.dart';
 
 /// What a 403 from OpenRouter means, which only its body can say (#1710).
@@ -196,7 +198,7 @@ void main() {
       );
     });
 
-    test('a body nested without end is not parsed', () async {
+    test('a body nested without end still ends as a refusal', () async {
       expect(
         (await _failure(http.Response('[' * 60000, 403))).failure,
         MealInterpreterFailure.forbidden,
@@ -229,6 +231,27 @@ void main() {
         await embedded({'code': 403, 'message': 'not in your region'}),
         MealInterpreterFailure.forbidden,
       );
+    });
+
+    // "a `200 OK` whose JSON body holds only an `error` object and no
+    // `choices`", which used to send the user to check their connection.
+    test('is read the same way with no choices at all', () async {
+      Future<MealInterpreterFailure> alone(Object? error) async =>
+          (await _failure(
+            http.Response(jsonEncode({'id': 'gen_1', 'error': error}), 200),
+          )).failure;
+
+      expect(
+        await alone({
+          'code': 403,
+          'metadata': {'error_type': 'refusal'},
+        }),
+        MealInterpreterFailure.rejected,
+      );
+      expect(await alone({'code': 403}), MealInterpreterFailure.forbidden);
+      expect(await alone({'code': 402}), MealInterpreterFailure.billing);
+      expect(await alone({'code': '403'}), MealInterpreterFailure.transient);
+      expect(await alone('refusal'), MealInterpreterFailure.transient);
     });
 
     test('only a 403 is read that way', () async {
@@ -277,6 +300,40 @@ void main() {
 
     expect(await own({}), MealInterpreterFailure.forbidden);
     expect(await own(_error('x', _flagged)), MealInterpreterFailure.rejected);
+  });
+
+  test('undecodable bytes leave the status on the other clients too', () async {
+    final client = MockClient(
+      (_) async => http.Response.bytes(
+        Uint8List.fromList([0xff, 0xfe, 0xc3]),
+        403,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      ),
+    );
+    for (final MealItemsApi api in [
+      OpenAiMealItemsApi(client, () => 'k', model: 'gpt-5.6-luna'),
+      OpenAiCompatibleMealItemsApi(
+        client,
+        () => 'k',
+        model: 'gemini',
+        endpoint: Uri.parse('https://generativelanguage.googleapis.com/v1'),
+        failureFromBody: geminiFailureFromBody,
+      ),
+    ]) {
+      await expectLater(
+        api.requestItems(
+          content: const MealTextContent('toast'),
+          system: 'rules',
+        ),
+        throwsA(
+          isA<MealInterpreterException>().having(
+            (e) => e.failure,
+            'failure',
+            MealInterpreterFailure.forbidden,
+          ),
+        ),
+      );
+    }
   });
 
   test('nothing from the body or the key is logged or thrown', () async {

@@ -113,10 +113,13 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
   /// not mean the same thing to every destination — #695 — and a local
   /// runtime's 404 is "that model is not pulled", not "that model was
   /// retired".
+  ///
+  /// The last word and not the first: [failureFromBody], and on a 403
+  /// [_forbiddenBecause], are asked before it.
   final MealInterpreterFailure Function(int statusCode) failureFor;
 
-  /// What an error body says that its status does not, or null to leave it
-  /// to [failureFor].
+  /// What an error body says that its status does not, or null for a
+  /// destination that has nothing of its own to look for.
   ///
   /// Null unless a destination needs it. Google answers a bad Gemini key
   /// with a **400**, the status [failureFor] reads as a rejected request, and
@@ -332,13 +335,12 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
 
     if (response.statusCode != 200) {
       _log.warning('Interpreter call failed with ${response.statusCode}');
+      final body = _errorBodyOf(response);
       throw MealInterpreterException(
         'provider returned ${response.statusCode}',
         failure:
-            failureFromBody?.call(response.body) ??
-            (response.statusCode == 403
-                ? _failureFromForbidden(response)
-                : null) ??
+            failureFromBody?.call(body) ??
+            (response.statusCode == 403 ? _failureFromForbidden(body) : null) ??
             failureFor(response.statusCode),
         statusCode: response.statusCode,
       );
@@ -423,6 +425,10 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
   List<ParsedMealItem> _itemsFrom(Map<String, dynamic> decoded) {
     final choices = decoded['choices'];
     if (choices is! List || choices.isEmpty) {
+      // OpenRouter's documented form for a provider that fails after the 200
+      // was sent: an error object, and no choices at all.
+      final error = decoded['error'];
+      if (error is Map) throw _failedGeneration(error);
       throw const MealInterpreterException('response has no choices');
     }
 
@@ -479,16 +485,19 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
   /// the status line. A caller should not have to know which envelope its
   /// provider used to report a rate limit.
   void _throwIfFailedGeneration(Map<dynamic, dynamic> choice) {
-    if (choice['finish_reason'] != 'error') return;
+    if (choice['finish_reason'] == 'error') {
+      throw _failedGeneration(choice['error']);
+    }
+  }
 
-    final error = choice['error'];
+  MealInterpreterException _failedGeneration(Object? error) {
     final code = error is Map ? error['code'] : null;
     // A number or nothing: the field is from outside, and text in it could
     // quote the request.
     _log.warning(
       'Interpreter generation failed with ${code is int ? code : 'no status'}',
     );
-    throw MealInterpreterException(
+    return MealInterpreterException(
       'generation failed',
       failure: code is int
           ? (code == 403 ? _forbiddenBecause(error) : null) ?? failureFor(code)
@@ -534,16 +543,26 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
         _ => MealInterpreterFailure.transient,
       };
 
-  /// The longest 403 body worth parsing. OpenRouter's are a few hundred bytes.
+  /// The longest error body worth reading. OpenRouter's are a few hundred
+  /// bytes.
   static const _maxErrorBytes = 64 * 1024;
 
-  /// [_forbiddenBecause] for a whole response, or null for a body that cannot
-  /// be read. Decoding is inside the `try` as well: `Response.body` throws on
-  /// bytes that do not match the charset the server claimed.
-  static MealInterpreterFailure? _failureFromForbidden(http.Response response) {
-    if (response.bodyBytes.length > _maxErrorBytes) return null;
+  /// The text of an error body, or nothing for one that cannot be read, which
+  /// leaves the status to speak for itself. `Response.body` throws on bytes
+  /// that do not match the charset the server claimed.
+  static String _errorBodyOf(http.Response response) {
+    if (response.bodyBytes.length > _maxErrorBytes) return '';
     try {
-      final decoded = jsonDecode(response.body);
+      return response.body;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// [_forbiddenBecause] for a whole body, or null for one that does not parse.
+  static MealInterpreterFailure? _failureFromForbidden(String body) {
+    try {
+      final decoded = jsonDecode(body);
       return decoded is Map ? _forbiddenBecause(decoded['error']) : null;
     } catch (_) {
       return null;

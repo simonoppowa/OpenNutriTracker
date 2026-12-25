@@ -346,7 +346,7 @@ void main() {
 
     test('403 is a refusal, not a bad key', () async {
       // OpenAI's error table documents 403 as "Country, region, or territory
-      // not supported" and nothing else.
+      // not supported".
       expect(
         (await _failureFrom(403)).failure,
         MealInterpreterFailure.forbidden,

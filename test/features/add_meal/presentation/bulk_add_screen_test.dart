@@ -286,7 +286,7 @@ MealInterpreterFailure _throwsFor(MealTextModelFailure kind) => switch (kind) {
 
 /// Whether the photo failure [error] is one the AI settings dialog answers.
 ///
-/// A switch over the enum for the same reason [_throwsFor] is one: a ninth
+/// A switch over the enum for the same reason [_throwsFor] is one: a tenth
 /// photo failure cannot be added without saying here whether Settings is
 /// where its user should be sent, rather than inheriting an answer from a
 /// default it was never weighed against.

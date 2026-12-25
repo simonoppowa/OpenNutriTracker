@@ -217,8 +217,8 @@ class AiEndpointProber {
       // The request itself was refused — on the photo probe, that is the
       // image. Also true again tomorrow, with the same picture.
       MealInterpreterFailure.rejected => AiCapability.failed,
-      // Refused without a stated reason, and true again tomorrow. Not
-      // `unknown`: the dialog words that as "no answer came back", and one did.
+      // Refused, and true again tomorrow: the region, the account and the key
+      // do not change on their own. A 403 has always been this verdict here.
       MealInterpreterFailure.forbidden => AiCapability.failed,
       // Neither says anything about capability. A user's own server should
       // not be answering either of these, and if it does, the thing to fix
