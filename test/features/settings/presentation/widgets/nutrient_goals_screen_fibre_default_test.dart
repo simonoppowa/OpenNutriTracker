@@ -24,7 +24,8 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   double? savedFibre;
 
   @override
-  Future<TrackedDayEntity?> getTodayTrackedDay(DateTime day) async => today;
+  Future<Map<String, double>> getNutrientGoalsToEdit(DateTime day) async =>
+      today?.nutrientGoals ?? const {};
 
   @override
   Future<DateTime> getCurrentLogicalDay() async => DateTime(2026, 10, 10);

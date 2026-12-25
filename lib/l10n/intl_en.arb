@@ -275,6 +275,7 @@
   "@appVersionName": {"placeholders": {"versionNumber": {"type": "String"}}},
   "barcodeInvalidEan13CheckDigit": "This 13-digit barcode looks miskeyed: its last digit doesn't match the rest",
   "baseQuantityLabel": "Nutrition is per",
+  "baseQuantityRescaleHelper": "The values below are read per this amount, so changing it rescales them.",
   "bmiInfo": "Body Mass Index (BMI) is a index to classify overweight and obesity in adults. It is defined as weight in kilograms divided by the square of height in meters (kg/m²).\n\nBMI does not differentiate between fat and muscle mass and can be misleading for some individuals.",
   "bmiInfoClassificationSection": "WHO classification",
   "bmiInfoFormulaSection": "Formula",
@@ -468,6 +469,16 @@
   "exportImportErrorUnreadableLabel": "The selected file could not be read. Choose the .zip backup that OpenNutriTracker exported.",
   "exportImportErrorWriteFailedLabel": "The file could not be saved to the chosen location. Try a different folder.",
   "exportImportSuccessLabel": "Export / Import successful",
+  "exportSavedAsLabel": "Export saved as {fileName}",
+  "@exportSavedAsLabel": {
+    "description": "Shown after an export, with the name the file was saved under. Android can save it under a new name such as 'opennutritracker-export (1).zip' when the folder already has an export.",
+    "placeholders": {
+      "fileName": {
+        "type": "String",
+        "example": "opennutritracker-export (1).zip"
+      }
+    }
+  },
   "fatLabel": "fat",
   "fatLabelShort": "f",
   "favouriteAddTooltip": "Add to favourites",
@@ -610,6 +621,13 @@
   "mealPatternStandard": "Standard",
   "mealPatternTwoMeal": "Two-meal",
   "mealProteinLabel": "Protein",
+  "mealShareInvalidValueLabel": "Enter a whole number from 0 to 100 for each meal.",
+  "mealShareOverLabel": "{pct}% over 100%. Lower a share to save.",
+  "@mealShareOverLabel": {"placeholders": {"pct": {"type": "int"}}},
+  "mealShareRemainingLabel": "{pct}% left to share out before you can save.",
+  "@mealShareRemainingLabel": {"placeholders": {"pct": {"type": "int"}}},
+  "mealShareTotalLabel": "Total: {total}%",
+  "@mealShareTotalLabel": {"placeholders": {"total": {"type": "int"}}},
   "mealSizeLabel": "Pack size",
   "mealSizeLabelImperial": "Pack size (oz/fl oz)",
   "mealUnitLabel": "Meal unit",
@@ -1031,7 +1049,7 @@
   "recipeSaveForLaterDescription": "Turn this on to keep this meal in your saved list for next time. Leave it off for a one-off you won't eat again.",
   "recipeSaveForLaterLabel": "Save for next time",
   "recipeSaveLabel": "Save Recipe",
-  "recipeServingsCountHelper": "Lets you log this recipe by serving instead of grams.",
+  "recipeServingsCountHelper": "How many servings the whole recipe makes. Lets you log it by serving instead of grams.",
   "recipeServingsCountLabel": "Servings (optional)",
   "recipeTagsHelper": "Comma-separated, e.g. \"breakfast, vegan\"",
   "recipeTagsLabel": "Tags",
@@ -1107,6 +1125,7 @@
   "settingsAccentSubtitleCustom": "Custom",
   "settingsAccentSubtitleDefault": "Default",
   "settingsAccentPresetsHeader": "Pick a colour",
+  "settingsAccentOriginalGreen": "Original green",
   "settingsAccentCustomColour": "Custom colour…",
   "settingsAccentCustomSubtitle": "Open the hue picker for a precise choice",
   "settingsAccentHexLabel": "Hex code",
@@ -1423,8 +1442,9 @@
   "aiAssistProbePassedLabel": "Checked — this server answered with items.",
   "aiAssistProbeUnknownLabel": "Not checked yet.",
   "aiAssistProbeNoAnswerLabel": "Checked — no answer came back, so nothing was learned about this server. Try again when it is awake and reachable.",
-  "aiAssistProbeTextFailedLabel": "Checked — this model answered with no items. Typed meals are still read by the offline parser, and you can still try it.",
-  "aiAssistProbePhotoFailedLabel": "Checked — this model answered with no items for a photo, so reading a photo is not offered for this server.",
+  "aiAssistProbeCutOffLabel": "Checked — the model reached the length limit for its reply before it answered, so nothing was learned about it. Checking again will probably end the same way. Try a model that thinks less before it answers.",
+  "aiAssistProbeTextFailedLabel": "Checked — the request was refused, or this model answered with no items. Typed meals are still read by the offline parser, and you can still try it.",
+  "aiAssistProbePhotoFailedLabel": "Checked — the sample photo was refused, or this model answered with no items for it. Some models only read text. Reading a photo is not offered with this one.",
   "aiAssistLoadModelsLabel": "Load models",
   "aiAssistPickModelLabel": "Choose a model",
   "aiAssistModelsUnreachableLabel": "Could not reach {host}. It may be asleep, on another network, or behind a VPN — type the model name instead.",
@@ -1449,6 +1469,10 @@
   "aiAssistNoKeyForProviderLabel": "No key saved for this provider.",
   "aiAssistKeyFieldLabel": "{provider} API key",
   "@aiAssistKeyFieldLabel": {"placeholders": {"provider": {"type": "String"}}},
+  "aiAssistKeyMalformedLabel": "This key has a space, a line break or a character a key can't contain. Copy it again from your provider and paste it here.",
+  "@aiAssistKeyMalformedLabel": {
+    "description": "Error under the API key field when the typed key cannot be sent, for example two lines pasted together. Never shows the key itself."
+  },
   "aiAssistKeySavedLabel": "Key saved",
   "aiAssistRemoveKeyLabel": "Remove key",
   "bulkAddReadByModelLabel": "Read by AI — check each row",
@@ -1457,6 +1481,7 @@
   "bulkAddModelNoCreditLabel": "AI didn't run: your provider account is out of credit.",
   "bulkAddModelInsecureServerLabel": "AI didn't run: that address is public and unencrypted.",
   "bulkAddModelTimedOutLabel": "AI didn't run: your server didn't answer in time.",
+  "bulkAddModelCutOffLabel": "AI didn't run: the model's reply was cut off at the length limit.",
   "bulkAddWaitElapsedLabel": "Waiting for your server · {seconds} s",
   "@bulkAddWaitElapsedLabel": {
       "placeholders": {
@@ -1482,6 +1507,7 @@
   "bulkAddPhotoFailedLabel": "Couldn't read the photo. Check your connection and try again.",
   "bulkAddPhotoUnreadableLabel": "Couldn't use that image. Try another photo.",
   "bulkAddPhotoUnsupportedLabel": "That model can't read photos. Choose a different one in Settings, or type the items instead.",
+  "bulkAddPhotoCutOffLabel": "The model's reply was cut off at the length limit before it had read the photo. Choose a different model in Settings, or type the items instead.",
   "bulkAddPhotoNoCreditLabel": "That request couldn't be paid for: your provider account is out of credit. Top up with your provider, or type the items instead.",
   "bulkAddPhotoNoFoodLabel": "No food found in that photo. Try another photo, or type the items instead.",
   "addMealSnapMealLabel": "Snap meal",
