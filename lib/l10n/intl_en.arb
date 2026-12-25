@@ -1379,6 +1379,8 @@
   "bulkAddSearchFailedLabel": "Couldn't search for these foods",
   "@bulkAddSubmitLabel": {"placeholders": {"count": {"type": "int"}}},
   "bulkAddCheckAmountLabel": "Check the unit for this amount",
+  "bulkAddLeftOutLabel": "Not included yet: choose the unit for this amount",
+  "bulkAddLeftOutRecipeLabel": "Not included yet: check the amount, it is more than the recipe makes",
   "bulkAddDefaultAmountLabel": "Amount not stated",
   "bulkAddErrorInvalidName": "Item {number}: not a valid food name",
   "@bulkAddErrorInvalidName": {
