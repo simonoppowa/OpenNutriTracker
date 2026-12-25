@@ -177,14 +177,22 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
   ) async {
     final quantity = double.parse(amountText.replaceAll(',', '.'));
 
-    final intakeEntity = IntakeEntity(
-      id: IdGenerator.getUniqueID(),
-      unit: unit,
-      amount: quantity,
-      type: type,
-      meal: meal,
-      dateTime: day,
+    await logIntake(
+      IntakeEntity(
+        id: IdGenerator.getUniqueID(),
+        unit: unit,
+        amount: quantity,
+        type: type,
+        meal: meal,
+        dateTime: day,
+      ),
     );
+  }
+
+  /// [addIntake] for an entry the caller has already built, such as one whose
+  /// id it needs to know before the entry exists (#745).
+  Future<void> logIntake(IntakeEntity intakeEntity) async {
+    final day = intakeEntity.dateTime;
     // Write the intake immediately so the Home/Diary refresh that
     // follows on the caller side picks it up. The cache refresh happens
     // in the background — the user shouldn't wait for an OFF round-trip
@@ -212,7 +220,7 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
         rethrow;
       }
     });
-    unawaited(_refreshCacheForSelectedMeal(meal));
+    unawaited(_refreshCacheForSelectedMeal(intakeEntity.meal));
   }
 
   /// Best-effort cache refresh after the user logs a meal. For OFF items

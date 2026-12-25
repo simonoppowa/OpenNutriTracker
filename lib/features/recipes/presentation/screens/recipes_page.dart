@@ -9,9 +9,11 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/edit_meal_screen.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_detail_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/custom_meals_tab.dart';
+import 'package:opennutritracker/features/recipes/presentation/widgets/prepared_food_tab.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/recipe_list_item.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -42,9 +44,10 @@ class _RecipesPageState extends State<RecipesPage>
     WidgetsBinding.instance.addObserver(this);
     _bloc = locator<RecipesBloc>();
     _customMealsBloc = locator<CustomMealsBloc>()..add(LoadCustomMealsEvent());
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     _searchController = TextEditingController();
     _bloc.add(const LoadRecipesEvent());
+    locator<PreparedFoodBloc>().add(const LoadPreparedFoodEvent());
     _loadConfig();
   }
 
@@ -60,6 +63,7 @@ class _RecipesPageState extends State<RecipesPage>
     if (state == AppLifecycleState.resumed) {
       _bloc.add(const LoadRecipesEvent());
       _customMealsBloc.add(LoadCustomMealsEvent());
+      locator<PreparedFoodBloc>().add(const LoadPreparedFoodEvent());
     }
   }
 
@@ -128,6 +132,7 @@ class _RecipesPageState extends State<RecipesPage>
               tabs: [
                 Tab(text: S.of(context).recipesLabel),
                 Tab(text: S.of(context).settingsCustomMealsLabel),
+                Tab(text: S.of(context).preparedFoodTabLabel),
               ],
             ),
             Expanded(
@@ -136,6 +141,7 @@ class _RecipesPageState extends State<RecipesPage>
                 children: [
                   _buildRecipesTab(),
                   CustomMealsTab(usesImperialUnits: _usesImperialUnits),
+                  const PreparedFoodTab(),
                 ],
               ),
             ),
