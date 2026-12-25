@@ -1,6 +1,8 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/download_sample_csv_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/download_sample_json_usecase.dart';
@@ -106,6 +108,8 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
         }
       } catch (e, stackTrace) {
         emit(_failed('Import (${event.format.name})', e, stackTrace));
+      } finally {
+        _reloadProfile();
       }
     });
 
@@ -266,6 +270,17 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
         stackTrace,
       );
     }
+  }
+
+  /// Drops the user the Profile page loaded before the import.
+  ///
+  /// Every edit there writes that whole user back, which would undo the
+  /// restored weekly pace and calorie taper (#1395). It is done here and
+  /// not in the dialog because an import that fails halfway has already
+  /// written them, and the dialog can be dismissed while it runs.
+  void _reloadProfile() {
+    if (!locator.isRegistered<ProfileBloc>()) return;
+    locator<ProfileBloc>().add(LoadProfileEvent());
   }
 
   /// The state to emit when [operation] threw [error].

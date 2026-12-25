@@ -38,12 +38,25 @@ import 'package:opennutritracker/core/data/repository/tracked_day_repository.dar
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
+import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
+import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
+import 'package:opennutritracker/features/settings/domain/usecase/download_sample_csv_usecase.dart';
+import 'package:opennutritracker/features/settings/domain/usecase/download_sample_json_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/export_data_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_data_usecase.dart';
+import 'package:opennutritracker/features/settings/domain/usecase/import_meals_csv_usecase.dart';
+import 'package:opennutritracker/features/settings/domain/usecase/import_meals_json_usecase.dart';
+import 'package:opennutritracker/features/settings/domain/usecase/import_recipes_csv_usecase.dart';
+import 'package:opennutritracker/features/settings/domain/usecase/import_recipes_json_usecase.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
+import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
@@ -84,6 +97,32 @@ final class _PickedFile extends PlatformFile {
 
   @override
   Stream<Uint8List> readAsByteStream() => File(path!).openRead().cast();
+}
+
+class _UnusedImportMealsCsv extends Fake implements ImportMealsCsvUsecase {}
+
+class _UnusedImportRecipesCsv extends Fake implements ImportRecipesCsvUsecase {}
+
+class _UnusedSampleCsv extends Fake implements DownloadSampleCsvUsecase {}
+
+class _UnusedSampleJson extends Fake implements DownloadSampleJsonUsecase {}
+
+class _UnusedImportMealsJson extends Fake implements ImportMealsJsonUsecase {}
+
+class _UnusedImportRecipesJson extends Fake
+    implements ImportRecipesJsonUsecase {}
+
+class _UnusedAddUser extends Fake implements AddUserUsecase {}
+
+class _UnusedAddTrackedDay extends Fake implements AddTrackedDayUsecase {}
+
+/// Today's goals are covered by `import_goal_settings_test.dart`.
+class _SettingsBloc extends Fake implements SettingsBloc {
+  @override
+  Future<DateTime> getCurrentLogicalDay() async => DateTime(2026, 10, 1);
+
+  @override
+  Future<void> updateTrackedDay(DateTime day) async {}
 }
 
 /// The profile as onboarding saves it. It asks for the goal and the target
@@ -130,6 +169,8 @@ void main() {
   late ExportDataUsecase exporter;
   late ImportDataUsecase importer;
   late GetKcalGoalUsecase kcalGoal;
+  late ProfileBloc profileBloc;
+  late ExportImportBloc exportImportBloc;
 
   /// Runs while the picker is open.
   late Future<void> Function() whilePicking;
@@ -220,9 +261,31 @@ void main() {
       },
     );
     kcalGoal = GetKcalGoalUsecase(userRepository, configRepository, activities);
+    profileBloc = ProfileBloc(
+      GetUserUsecase(userRepository),
+      _UnusedAddUser(),
+      _UnusedAddTrackedDay(),
+      GetConfigUsecase(configRepository),
+      kcalGoal,
+    );
+    locator.registerSingleton<ProfileBloc>(profileBloc);
+    exportImportBloc = ExportImportBloc(
+      exporter,
+      importer,
+      _UnusedImportMealsCsv(),
+      _UnusedImportRecipesCsv(),
+      _UnusedSampleCsv(),
+      _UnusedSampleJson(),
+      _UnusedImportMealsJson(),
+      _UnusedImportRecipesJson(),
+      _SettingsBloc(),
+    );
   });
 
   tearDown(() async {
+    await exportImportBloc.close();
+    await profileBloc.close();
+    await locator.reset();
     PathProviderPlatform.instance = originalPathProvider;
     for (final box in boxes) {
       await box.deleteFromDisk();
@@ -333,6 +396,9 @@ void main() {
     expect(user.targetWeightKg, 70);
     expect(user.goal, UserWeightGoalDBO.gainWeight);
     expect(user.birthday, DateTime(1990, 6, 15));
+    expect(user.heightCM, 175);
+    expect(user.gender, UserGenderDBO.male);
+    expect(user.pal, UserPALDBO.active);
   });
 
   test('a backup of a profile without a pace or taper clears both', () async {
@@ -461,10 +527,20 @@ void main() {
 
   test('an export without a user leaves the two keys out, so importing it '
       'does not clear them elsewhere', () async {
-    final goals = goalSettingsIn(await export());
-
+    final archive = await export();
+    final goals = goalSettingsIn(archive);
     expect(goals, isNot(contains('weeklyWeightGoalKg')));
     expect(goals, isNot(contains('caloriesTaperEnabled')));
+    writeArchive(archive);
+    await users.saveUserData(
+      _onboardedUser(weeklyWeightGoalKg: -0.5, taper: true),
+    );
+
+    expect(await importJson(), isTrue);
+
+    final user = await users.getUserData();
+    expect(user.weeklyWeightGoalKg, -0.5);
+    expect(user.caloriesTaperEnabled, isTrue);
   });
 
   test('a corrupt stored pace is exported as none, so the backup still '
@@ -501,6 +577,65 @@ void main() {
     final user = await users.getUserData();
     expect(user.weeklyWeightGoalKg, isNull);
     expect(user.caloriesTaperEnabled, isFalse);
+  });
+
+  // The Profile page writes the whole user it loaded back on every edit, so
+  // one loaded before the import would undo the restored pace and taper.
+  // No dialog is open in these tests: it can be dismissed mid-import.
+  group('the Profile page gets the restored user', () {
+    Future<ProfileLoadedState> loadProfile(void Function() trigger) async {
+      final loaded = profileBloc.stream
+          .firstWhere((state) => state is ProfileLoadedState)
+          .timeout(const Duration(seconds: 5));
+      trigger();
+      return await loaded as ProfileLoadedState;
+    }
+
+    Future<void> importsThenReloads(TypeMatcher<Object> endState) async {
+      await users.saveUserData(_onboardedUser());
+      final before = await loadProfile(
+        () => profileBloc.add(LoadProfileEvent()),
+      );
+      expect(before.userEntity.weeklyWeightGoalKg, isNull);
+
+      final ended = exportImportBloc.stream.firstWhere(
+        (state) => state is! ExportImportLoadingState,
+      );
+      final after = await loadProfile(
+        () => exportImportBloc.add(ImportDataEvent()),
+      );
+
+      expect(await ended, endState);
+      expect(after.userEntity.weeklyWeightGoalKg, -0.5);
+      expect(after.userEntity.caloriesTaperEnabled, isTrue);
+    }
+
+    final goals = jsonEncode({
+      ..._oldGoals,
+      'weeklyWeightGoalKg': -0.5,
+      'caloriesTaperEnabled': true,
+    });
+
+    test('after an import', () async {
+      writeZip(goals);
+
+      await importsThenReloads(isA<ExportImportSuccess>());
+    });
+
+    test('after an import that failed once the goals were written', () async {
+      writeZip(goals);
+      final zip = File('${tempDir.path}/backup.zip');
+      writeArchive(
+        ZipDecoder().decodeBytes(zip.readAsBytesSync())
+          ..addFile(ArchiveFile('recipe_images/x.webp', 3, [1, 2, 3])),
+      );
+      // A folder where the photo belongs makes writing it fail.
+      Directory(
+        '${tempDir.path}/recipe_images/x.webp',
+      ).createSync(recursive: true);
+
+      await importsThenReloads(isA<ExportImportError>());
+    });
   });
 
   test('importing the same backup twice changes nothing more', () async {

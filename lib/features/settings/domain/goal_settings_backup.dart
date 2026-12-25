@@ -70,10 +70,11 @@ class GoalSettingsBackup {
     this.caloriesTaperEnabled,
   });
 
-  /// The goals stored in [config], with any value [fromJson] would reject
-  /// written as null instead. A corrupt stored value is already ignored by
-  /// the app (see `ConfigEntity.fromConfigDBO`); exporting it would make
-  /// the whole backup unrestorable.
+  /// The goals stored in [config] and [user], with any value [fromJson]
+  /// would reject written as null instead: exporting it would make the
+  /// whole backup unrestorable. The app already ignores a corrupt value in
+  /// [config] (see `ConfigEntity.fromConfigDBO`). It does not check the
+  /// weekly pace, so a corrupt one still counts until it is restored.
   ///
   /// Without a [user] the backup carries no weekly pace and no taper.
   factory GoalSettingsBackup.fromConfigDBO(ConfigDBO config, {UserDBO? user}) {
