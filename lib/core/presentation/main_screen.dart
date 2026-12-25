@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/presentation/quick_action_opener.dart';
 import 'package:opennutritracker/core/presentation/widgets/add_item_bottom_sheet.dart';
 import 'package:opennutritracker/core/presentation/widgets/demo_mode_banner.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
@@ -31,6 +32,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   /// screen twice — but it would spend two channel round trips finding out.
   bool _checkingHealthRationale = false;
 
+  final _quickActionOpener = QuickActionOpener();
+
   late List<Widget> _bodyPages;
   late List<PreferredSizeWidget> _appbarPages;
 
@@ -55,6 +58,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     // that an intent arrived.
     if (state == AppLifecycleState.resumed) {
       _maybeOpenHealthRationale();
+      _quickActionOpener.openIfRequested(context);
     }
   }
 
@@ -77,6 +81,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() => _isDemoData = config.isDemoData);
     await _maybeOpenHealthRationale();
+    if (mounted) await _quickActionOpener.openIfRequested(context);
   }
 
   /// Opens the health-sync screen when Health Connect asked the app to explain

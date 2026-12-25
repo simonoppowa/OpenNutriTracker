@@ -267,7 +267,8 @@
     <LinearLayout
         android:id="@+id/calorie_widget_placeholder"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:gravity="center"
         android:orientation="vertical"
         android:visibility="gone">
@@ -289,4 +290,6 @@
             android:textColor="@color/calorie_widget_text_secondary"
             android:textSize="12sp" />
     </LinearLayout>
+
+    <include layout="@layout/widget_quick_actions" />
 </LinearLayout>

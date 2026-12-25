@@ -91,9 +91,9 @@ private class WidgetView private constructor(
     fun render(
         context: Context,
         views: RemoteViews,
-        manager: AppWidgetManager,
-        appWidgetId: Int,
         minWidthDp: Int,
+        widthDp: Int,
+        heightDp: Int,
     ) {
         views.setOnClickPendingIntent(
             R.id.calorie_widget_root,
@@ -106,12 +106,21 @@ private class WidgetView private constructor(
             ),
         )
 
+        val wide = isCurrent && minWidthDp >= WIDE_MIN_DP
         if (isCurrent) {
-            showContent(context, views, wide = minWidthDp >= WIDE_MIN_DP)
+            showContent(context, views, wide)
         } else {
             showPlaceholder(views)
         }
-        manager.updateAppWidget(appWidgetId, views)
+
+        // Without a snapshot there is no profile to log for: the app was
+        // never set up, or its data was just wiped.
+        QuickAction.showRow(
+            context, views, labels,
+            widthDp = widthDp,
+            heightDp = if (snapshot == null) 0 else heightDp,
+            contentDp = contentDp(wide, context.resources.configuration.fontScale),
+        )
     }
 
     /** Asks for one more update when the snapshot's logical day ends, so
@@ -299,6 +308,13 @@ private class WidgetView private constructor(
          * left them 32dp. */
         private const val WIDE_MIN_DP = 260
 
+        /** The height the figures need, paddings included: the part in dp
+         * (24 padding, 4 margin, the 104 or 88 ring) and the line of text
+         * outside the ring, which grows with the system font size. The
+         * placeholder is lower than either. */
+        private fun contentDp(wide: Boolean, fontScale: Float): Float =
+            if (wide) 132 + 22 * fontScale else 116 + 17 * fontScale
+
         private const val FALLBACK_TITLE = "Calories"
         private const val FALLBACK_UNIT = "kcal"
         private const val FALLBACK_GRAM = "g"
@@ -342,13 +358,27 @@ private class WidgetView private constructor(
             else appWidgetManager.getAppWidgetOptions(appWidgetId)
                 .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
             val view = build(context)
-            view.render(
-                context,
-                RemoteViews(context.packageName, R.layout.calorie_widget),
-                appWidgetManager,
-                appWidgetId,
-                minWidthDp,
+            val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
+            fun viewsFor(width: String, height: String) =
+                RemoteViews(context.packageName, R.layout.calorie_widget).also {
+                    view.render(
+                        context, it, minWidthDp,
+                        widthDp = options.getInt(width, 0),
+                        heightDp = options.getInt(height, 0),
+                    )
+                }
+            // The launcher picks by its orientation. In landscape a widget is
+            // much lower, and buttons that fit in portrait would cut off the
+            // figures there.
+            val landscape = viewsFor(
+                AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,
+                AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
             )
+            val portrait = viewsFor(
+                AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
+                AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
+            )
+            appWidgetManager.updateAppWidget(appWidgetId, RemoteViews(landscape, portrait))
             view.scheduleDayEnd(context, appWidgetManager)
         }
 
