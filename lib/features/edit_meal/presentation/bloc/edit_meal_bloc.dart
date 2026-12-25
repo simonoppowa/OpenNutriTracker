@@ -6,6 +6,7 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/update_logged_meal_usecase.dart';
 import 'package:opennutritracker/core/utils/barcode_validator.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
@@ -81,6 +82,10 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
   final FavouriteMealRepository _favouriteMealRepository; // #1307
   final IntakeRepository _intakeRepository; // #1417
 
+  /// Takes an edit over to the entries already logged (#1467). Left out where
+  /// a test logs nothing.
+  final UpdateLoggedMealUsecase? _updateLoggedMeal;
+
   /// The id a cleared barcode is replaced with, made once per editor. A Save
   /// retried after a failed one then saves the same meal again rather than a
   /// second one beside it, and moves the diary entries to the same id the
@@ -92,8 +97,10 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
     this._customMealDataSource,
     this._configRepository,
     this._favouriteMealRepository,
-    this._intakeRepository,
-  ) : super(EditMealInitial()) {
+    this._intakeRepository, {
+    UpdateLoggedMealUsecase? updateLoggedMeal,
+  }) : _updateLoggedMeal = updateLoggedMeal,
+       super(EditMealInitial()) {
     on<InitializeEditMealEvent>((event, emit) async {
       emit(EditMealLoadingState());
 
@@ -295,5 +302,26 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
         await _favouriteMealRepository.moveFavourite(previous, mealEntity);
       }
     });
+  }
+
+  /// The diary entries that still have other values than [saved], a custom
+  /// meal [saveCustomMeal] has just saved, or null when there are none to
+  /// offer an update for (#1467).
+  Future<LoggedMealUpdate?> findLoggedEntries(MealEntity saved) async {
+    final found = await _updateLoggedMeal?.preview(saved);
+    return found == null || found.count == 0 ? null : found;
+  }
+
+  /// Gives the entries [found] counted the values of [saved]. Returns whether
+  /// it did: not when the profile has changed since.
+  Future<bool> updateLoggedEntries(
+    MealEntity saved,
+    LoggedMealUpdate found,
+  ) async {
+    final updated = await _updateLoggedMeal?.apply(
+      saved,
+      startedOn: found.startedOn,
+    );
+    return updated != null;
   }
 }

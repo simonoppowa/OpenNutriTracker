@@ -265,6 +265,59 @@ class IntakeDataSource {
     }
   }
 
+  /// Gives the active profile's intakes logged with the custom meal known as
+  /// [mealKey], those that [where] picks, [toMeal] in place of the meal they
+  /// were logged with (#1467). Only the meal is replaced, on the stored
+  /// intake itself, so no other field can get lost on the way.
+  ///
+  /// Written in one batch: either all of them change or, when the write
+  /// fails, none. The `undo` it returns puts the meals back, for a caller
+  /// whose next step fails.
+  Future<({int count, Future<void> Function() undo})>
+  replaceCustomMealOnIntakes({
+    required String mealKey,
+    required MealDBO toMeal,
+    required bool Function(IntakeDBO intake) where,
+  }) async {
+    final box = _intakeBox;
+    final intakes = {
+      for (final MapEntry(:key, :value) in box.toMap().entries)
+        if (value.meal.source == MealSourceDBO.custom &&
+            (value.meal.code ?? value.meal.name) == mealKey &&
+            where(value))
+          key: value,
+    };
+    final loggedMeals = {
+      for (final MapEntry(:key, :value) in intakes.entries) key: value.meal,
+    };
+    void restoreMeals() => intakes.forEach(
+      (key, intake) => intake.meal = loggedMeals[key]!,
+    );
+    Future<void> undo() {
+      restoreMeals();
+      return box.putAll(intakes);
+    }
+
+    if (intakes.isEmpty) return (count: 0, undo: undo);
+    for (final intake in intakes.values) {
+      intake.meal = toMeal;
+    }
+    try {
+      await box.putAll(intakes);
+    } catch (_) {
+      // Most often nothing reached the disk, but Hive also compacts its file
+      // after a write, and when that fails the new meals are stored already.
+      // So the old ones are written back, and not only restored in memory.
+      try {
+        await undo();
+      } catch (e, st) {
+        log.severe('Could not write back intakes after a failure', e, st);
+      }
+      rethrow;
+    }
+    return (count: intakes.length, undo: undo);
+  }
+
   /// Gives every custom-meal intake in [box] logged as [fromMealKey] the
   /// meal [rewrite] makes of its own, keeping the rest of the intake. Each
   /// rewrite adds a step to [undo] that puts the intake back.

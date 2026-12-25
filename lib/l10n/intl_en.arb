@@ -448,6 +448,30 @@
   "duplicateRecipeNameSuffix": "(copy)",
   "editItemDialogTitle": "Edit item",
   "editMealLabel": "Edit meal",
+  "editMealUpdateEntriesTitle": "Update past diary entries too?",
+  "@editMealUpdateEntriesTitle": {
+    "description": "Title of the question shown after saving an edited custom meal that has already been logged."
+  },
+  "editMealUpdateEntriesContent": "{count, plural, =1{1 diary entry logged with this meal has different values. If you update it, that day's totals change too. Its amount and date stay the same.} other{{count} diary entries logged with this meal have different values. If you update them, the totals of those days change too. Their amounts and dates stay the same.}}",
+  "@editMealUpdateEntriesContent": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "editMealUpdateEntriesServingNote": "Entries logged in servings keep the weight they were logged with, not the new serving size.",
+  "@editMealUpdateEntriesServingNote": {
+    "description": "Added to editMealUpdateEntriesContent when the edit changed the serving size."
+  },
+  "editMealUpdateEntriesOtherUnitNote": "{count, plural, =1{1 more entry stays as logged, because it was measured in a different unit.} other{{count} more entries stay as logged, because they were measured in a different unit.}}",
+  "@editMealUpdateEntriesOtherUnitNote": {
+    "description": "Added to editMealUpdateEntriesContent for entries whose unit does not fit the meal's new one, such as g and ml.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "editMealUpdateEntriesOtherProfilesNote": "Entries in other profiles stay as logged.",
+  "editMealUpdateEntriesKeep": "Keep as logged",
+  "@editMealUpdateEntriesKeep": {
+    "description": "Button that saves the meal but leaves past diary entries unchanged."
+  },
+  "editMealUpdateEntriesAction": "Update entries",
+  "editMealUpdateEntriesFailed": "The meal was saved, but its diary entries could not be updated. Save the meal again to retry.",
   "editRecipeTitle": "Edit Recipe",
   "energyLabel": "energy",
   "energyLeftLabel": "left",
