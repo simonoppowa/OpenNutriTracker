@@ -552,6 +552,7 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
             MealPhotoFailure.insecureDestination =>
               BulkAddPhotoError.insecureDestination,
             MealPhotoFailure.billing => BulkAddPhotoError.billing,
+            MealPhotoFailure.cutOff => BulkAddPhotoError.cutOff,
             MealPhotoFailure.transient => BulkAddPhotoError.transient,
           }),
         );

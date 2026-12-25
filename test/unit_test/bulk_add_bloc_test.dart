@@ -1053,6 +1053,15 @@ void main() {
       );
     });
 
+    test('a cut-off reply is not offered as a connection problem', () async {
+      final state = await readPhoto(
+        {},
+        const MealPhotoFailed(MealPhotoFailure.cutOff),
+      );
+
+      expect((state as BulkAddPhotoErrorState).error, BulkAddPhotoError.cutOff);
+    });
+
     test('a refused plaintext photo points at the address, not the model', () async {
       final state = await readPhoto(
         {},
