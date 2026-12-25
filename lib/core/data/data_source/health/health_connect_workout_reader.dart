@@ -28,6 +28,9 @@ class HealthConnectWorkoutReader {
   /// replenishes by itself, so unlike the other codes it is worth waiting out.
   static const rateLimitedCode = 'health_connect_rate_limited';
 
+  /// The [PlatformException.code] of a read whose grant has been revoked.
+  static const permissionDeniedCode = 'permission_denied';
+
   /// Whether [error] is Health Connect refusing a call for quota reasons.
   static bool isRateLimited(Object error) =>
       error is PlatformException && error.code == rateLimitedCode;

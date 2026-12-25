@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/data/repository/user_activity_repository.d
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
+import 'package:opennutritracker/core/domain/entity/workout_import_report.dart';
 import 'package:opennutritracker/core/domain/usecase/get_physical_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
@@ -57,15 +58,18 @@ class ImportWorkoutsUsecase {
 
   /// The run currently in flight, if any.
   ///
-  /// App start, every app resume and the settings screen's "import now" all
-  /// land in [importNow], and there are several awaits between reading the
-  /// window and writing the watermark. Two overlapping runs would each read
-  /// the same workouts, each find nothing filed against them yet, and each
-  /// write them — the same session logged twice, raising the day's goal
-  /// twice. A caller arriving while a run is under way waits on that run
+  /// App start and every app resume land in [importNow], the settings
+  /// screen's "import now" in [syncNow], and there are several awaits between
+  /// reading the window and writing the watermark. Two overlapping runs would
+  /// each read the same workouts, each find nothing filed against them yet,
+  /// and each write them — the same session logged twice, raising the day's
+  /// goal twice. A caller arriving while a run is under way waits on that run
   /// instead of starting a second one, so the whole read → dedupe → write →
   /// watermark sequence is effectively serialized.
-  Future<int>? _inFlight;
+  Future<WorkoutImportReport>? _inFlight;
+
+  /// Whether [_inFlight] reads the whole backfill window, see [syncNow].
+  bool _inFlightIsFull = false;
 
   /// The profile [_inFlight] belongs to.
   ///
@@ -103,7 +107,7 @@ class ImportWorkoutsUsecase {
   /// there is no user waiting on an answer and nowhere to show an error, so a
   /// platform that refuses the read is logged and shrugged off. A refusal for
   /// quota reasons also parks background imports for [rateLimitBackoff]. The
-  /// user-initiated path calls [importNow] instead and gets the exception.
+  /// user-initiated path calls [syncNow] instead and gets the exception.
   Future<int> importIfDue() async {
     final rateLimitedUntil = _rateLimitedUntil;
     if (rateLimitedUntil != null && clock().isBefore(rateLimitedUntil)) {
@@ -115,7 +119,7 @@ class ImportWorkoutsUsecase {
       final inFlight = _inFlight;
       if (inFlight != null &&
           _inFlightProfileId == _hiveDBProvider.activeProfileId) {
-        return await inFlight;
+        return (await inFlight).imported;
       }
       final config = await _configRepository.getConfig();
       if (!config.healthImportEnabled) return 0;
@@ -153,13 +157,49 @@ class ImportWorkoutsUsecase {
   /// Serialized against every other entry point — a call made while a run is
   /// in flight answers with that run's outcome rather than importing the same
   /// window a second time (see [_inFlight]).
-  Future<int> importNow() {
-    final profileId = _hiveDBProvider.activeProfileId;
-    final inFlight = _inFlight;
-    if (inFlight != null && _inFlightProfileId == profileId) return inFlight;
-    final run = _import();
+  Future<int> importNow() async {
+    final inFlight = _inFlightForActiveProfile;
+    return (await (inFlight ?? _start(fullWindow: false))).imported;
+  }
+
+  /// The import a user asked for and is waiting on. Throws like [importNow],
+  /// and accounts for every workout it found.
+  ///
+  /// Reads the whole backfill window instead of starting at the watermark. A
+  /// background run moves the watermark even when it finds nothing, and
+  /// [overlapTolerance] only covers workouts that reach the health store
+  /// within a day. One that arrives later, say because the watch was out of
+  /// reach or its app was connected to Health Connect after this one, lies
+  /// before every window a background run will ask for (#1638). The external
+  /// ids and the tombstones, which are kept for longer than this window,
+  /// absorb the overlap.
+  ///
+  /// Joins a run in flight only when that one reads the whole window too; the
+  /// outcome of a shorter one would not answer what the user asked.
+  Future<WorkoutImportReport> syncNow() async {
+    for (
+      var inFlight = _inFlightForActiveProfile;
+      inFlight != null;
+      inFlight = _inFlightForActiveProfile
+    ) {
+      if (_inFlightIsFull) return await inFlight;
+      try {
+        await inFlight;
+      } catch (_) {
+        // Its own caller deals with that; this run makes its own attempt.
+      }
+    }
+    return await _start(fullWindow: true);
+  }
+
+  Future<WorkoutImportReport>? get _inFlightForActiveProfile =>
+      _inFlightProfileId == _hiveDBProvider.activeProfileId ? _inFlight : null;
+
+  Future<WorkoutImportReport> _start({required bool fullWindow}) {
+    final run = _import(fullWindow: fullWindow);
     _inFlight = run;
-    _inFlightProfileId = profileId;
+    _inFlightIsFull = fullWindow;
+    _inFlightProfileId = _hiveDBProvider.activeProfileId;
     return run.whenComplete(() {
       // Not necessarily this run: a switch mid-flight lets a second run start
       // and take the slot, and that one is the live one now.
@@ -170,18 +210,40 @@ class ImportWorkoutsUsecase {
     });
   }
 
-  Future<int> _import() async {
+  /// Where a run reads from: [overlapTolerance] before the watermark, or the
+  /// backfill window when there is none.
+  ///
+  /// [fullWindow] reaches back at least [ConfigEntity.healthImportBackfillDays]
+  /// and no further than that without an older watermark: Health Connect
+  /// refuses reads from more than 30 days before access was granted.
+  DateTime _windowStart(
+    DateTime to,
+    DateTime? lastImportAt, {
+    required bool fullWindow,
+  }) {
+    final backfillStart = to.subtract(
+      const Duration(days: ConfigEntity.healthImportBackfillDays),
+    );
+    final start = (lastImportAt ?? backfillStart).subtract(overlapTolerance);
+    if (!fullWindow) return start;
+    return lastImportAt != null && start.isBefore(backfillStart)
+        ? start
+        : backfillStart;
+  }
+
+  Future<WorkoutImportReport> _import({required bool fullWindow}) async {
     final profileId = _hiveDBProvider.activeProfileId;
     final config = await _configRepository.getConfig();
-    if (!config.healthImportEnabled) return 0;
+    if (!config.healthImportEnabled) {
+      return const WorkoutImportReport(completed: false);
+    }
 
     final to = clock();
-    final from =
-        (config.healthLastImportAt ??
-                to.subtract(
-                  const Duration(days: ConfigEntity.healthImportBackfillDays),
-                ))
-            .subtract(overlapTolerance);
+    final from = _windowStart(
+      to,
+      config.healthLastImportAt,
+      fullWindow: fullWindow,
+    );
 
     final workouts = await _healthImportRepository.getWorkouts(
       from: from,
@@ -189,14 +251,16 @@ class ImportWorkoutsUsecase {
     );
     // The platform read is the long await, and the likeliest place for a
     // switch to land. Everything past this point writes.
-    if (!_stillOnProfile(profileId)) return 0;
+    if (!_stillOnProfile(profileId)) {
+      return const WorkoutImportReport(completed: false);
+    }
 
     final seenIds = await _userActivityRepository.getExternalIdsSince(from);
     // Deleting an imported workout has to stick. The dedupe set above is
     // built from the activities on file, so a deleted one leaves nothing
     // behind to recognise it by and the overlapping re-read would file it
     // all over again.
-    seenIds.addAll(config.healthDeletedExternalIds);
+    final deletedIds = config.healthDeletedExternalIds;
     final activityByCode = {
       for (final activity
           in await _getPhysicalActivityUsecase.getAllPhysicalActivities())
@@ -204,14 +268,49 @@ class ImportWorkoutsUsecase {
     };
 
     var imported = 0;
+    var alreadyImported = 0;
+    var deletedEarlier = 0;
+    var withoutEnergy = 0;
+    var withoutDuration = 0;
+    WorkoutImportReport report({required bool completed}) =>
+        WorkoutImportReport(
+          completed: completed,
+          from: from,
+          imported: imported,
+          alreadyImported: alreadyImported,
+          deletedEarlier: deletedEarlier,
+          withoutEnergy: withoutEnergy,
+          withoutDuration: withoutDuration,
+        );
+
     for (final workout in workouts) {
-      if (!_isImportable(workout) || !seenIds.add(workout.id)) continue;
+      // Known workouts first: whatever is missing from the record by now, the
+      // reason it is skipped is that the user already has it or deleted it.
+      if (seenIds.contains(workout.id)) {
+        alreadyImported++;
+        continue;
+      }
+      if (deletedIds.contains(workout.id)) {
+        deletedEarlier++;
+        continue;
+      }
+      // Anything without a duration or energy would land as a zero-calorie
+      // entry that only adds noise.
+      if (!workout.end.isAfter(workout.start)) {
+        withoutDuration++;
+        continue;
+      }
+      if ((workout.energyBurnedKcal ?? 0) <= 0) {
+        withoutEnergy++;
+        continue;
+      }
+      seenIds.add(workout.id);
       // Re-checked per workout rather than once before the loop: logging an
       // activity is itself several awaits, so a long import has a switch
       // window between every row. Rows already written went to the right
       // profile; abandoning here leaves the watermark unmoved, so the next
       // run re-reads the same window and the external-id dedupe absorbs it.
-      if (!_stillOnProfile(profileId)) return imported;
+      if (!_stillOnProfile(profileId)) return report(completed: false);
       final logged = await withTrackedDayLock(() async {
         // Checked again once the lock is held: a profile switch holds it
         // from the box swap on, so a workout waiting behind one would
@@ -235,11 +334,11 @@ class ImportWorkoutsUsecase {
         );
         return true;
       });
-      if (!logged) return imported;
+      if (!logged) return report(completed: false);
       imported++;
     }
 
-    if (!_stillOnProfile(profileId)) return imported;
+    if (!_stillOnProfile(profileId)) return report(completed: false);
 
     // Written even when nothing was imported: the watermark is also what
     // debounces the next run, and an empty window is still a window covered.
@@ -259,7 +358,7 @@ class ImportWorkoutsUsecase {
     if (imported > 0) {
       _log.info('Imported $imported workout(s) from the platform health store');
     }
-    return imported;
+    return report(completed: true);
   }
 
   /// Whether the run that started under [profileId] may still write.
@@ -280,14 +379,6 @@ class ImportWorkoutsUsecase {
       'Abandoning the workout import: the active profile changed mid-run',
     );
     return false;
-  }
-
-  /// A workout the app can turn into a meaningful diary row: it lasted some
-  /// time, and the device attributed some energy to it. Anything else would
-  /// land as a zero-calorie entry that only adds noise.
-  bool _isImportable(ExternalWorkout workout) {
-    final energy = workout.energyBurnedKcal;
-    return energy != null && energy > 0 && workout.end.isAfter(workout.start);
   }
 
   UserActivityEntity _toUserActivity(

@@ -155,7 +155,7 @@ class HealthPackageService implements HealthService {
     // reports read grants); only a definite refusal aborts.
     final hasPermissions = await _hasWorkoutReadPermissions();
     if (hasPermissions == false) {
-      throw StateError(
+      throw HealthAccessDeniedError(
         'Missing health read permissions for a workout import; '
         'needed: $_workoutReadTypes',
       );

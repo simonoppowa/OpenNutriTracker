@@ -1,5 +1,13 @@
 import 'package:opennutritracker/core/data/data_source/health/external_workout.dart';
 
+/// Thrown by a read when the platform says the grants for it are missing.
+///
+/// Its own type so the settings screen can send the user to the permissions
+/// for this and for nothing else.
+class HealthAccessDeniedError extends StateError {
+  HealthAccessDeniedError(super.message);
+}
+
 /// The app's whole surface onto the platform health store — Health Connect
 /// on Android, Apple Health on iOS.
 ///
