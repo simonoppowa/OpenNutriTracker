@@ -2,10 +2,13 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/schema_org_recipe_parser.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
+import 'package:opennutritracker/features/recipes/presentation/screens/recipe_file_import_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_error_text.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -45,6 +48,8 @@ class _ImportCustomFoodDataDialogState
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      // A damaged file can list more problems than fit.
+      scrollable: true,
       title: Text(
         S.of(context).importCustomFoodDataLabel,
         overflow: TextOverflow.ellipsis,
@@ -84,10 +89,25 @@ class _ImportCustomFoodDataDialogState
                 bloc: _exportImportBloc,
                 builder: (context, state) {
                   if (state is ExportImportInitial) {
-                    return Text(
-                      S.of(context).importCustomFoodDataDescription,
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 15,
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          S.of(context).importCustomFoodDataDescription,
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 15,
+                        ),
+                        if (_selectedFormat == _ImportFormat.json) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            S
+                                .of(context)
+                                .recipeFileImportHint(
+                                  S.of(context).importRecipesJsonAction,
+                                ),
+                          ),
+                        ],
+                      ],
                     );
                   } else if (state is ExportImportLoadingState) {
                     return const LinearProgressIndicator();
@@ -183,6 +203,8 @@ class _ImportCustomFoodDataDialogState
                       summary,
                       state.errorMessages,
                     );
+                  } else if (state is RecipeFileReviewState) {
+                    return _buildRecipeFileReview(context, state.content);
                   } else if (state is RecipeJsonImportErrorState) {
                     return _errorColumnWithMessages(
                       context,
@@ -300,6 +322,71 @@ class _ImportCustomFoodDataDialogState
         ],
       ],
     );
+  }
+
+  Widget _buildRecipeFileReview(
+    BuildContext context,
+    RecipeFileContent content,
+  ) {
+    final s = S.of(context);
+    final problems = [
+      for (final problem in content.problems) _recipeFileProblem(s, problem),
+    ];
+    if (content.recipes.isEmpty) {
+      return _errorColumnWithMessages(context, problems);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(s.recipeFileImportFound(content.recipes.length)),
+        const SizedBox(height: 8),
+        Text(
+          s.recipeFileImportSearchNote,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        Semantics(
+          identifier: 'import-recipe-file-check',
+          child: FilledButton(
+            onPressed: () => Navigator.of(context).pushNamed(
+              NavigationOptions.recipeFileImportRoute,
+              arguments: RecipeFileImportArguments(content.recipes),
+            ),
+            child: Text(s.recipeFileImportCheckAction),
+          ),
+        ),
+        if (problems.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _errorColumnWithMessages(context, problems),
+        ],
+      ],
+    );
+  }
+
+  String _recipeFileProblem(S s, RecipeFileProblem problem) {
+    final name = problem.name ?? '';
+    return switch (problem.kind) {
+      RecipeFileProblemKind.fileTooLarge => s.recipeFileImportTooLarge(
+        SchemaOrgRecipeParser.maxFileBytes ~/ (1024 * 1024),
+      ),
+      RecipeFileProblemKind.tooManyRecipes => s.recipeFileImportTooManyRecipes(
+        SchemaOrgRecipeParser.maxRecipes,
+      ),
+      RecipeFileProblemKind.notARecipe => s.recipeFileImportNotARecipe(
+        problem.entry,
+      ),
+      RecipeFileProblemKind.missingName => s.recipeFileImportMissingName(
+        problem.entry,
+      ),
+      RecipeFileProblemKind.noIngredients => s.recipeFileImportNoIngredients(
+        name,
+      ),
+      RecipeFileProblemKind.tooManyIngredients =>
+        s.recipeFileImportTooManyIngredients(
+          name,
+          SchemaOrgRecipeParser.maxIngredients,
+        ),
+    };
   }
 
   Widget _errorRow(BuildContext context, String message) {
