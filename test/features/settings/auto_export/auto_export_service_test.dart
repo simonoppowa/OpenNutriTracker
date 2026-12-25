@@ -11,7 +11,7 @@ import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart
 import 'package:opennutritracker/core/utils/secure_app_storage_provider.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
-import 'package:opennutritracker/features/settings/domain/entity/auto_export_settings.dart';
+import 'package:opennutritracker/features/settings/domain/entity/auto_export_settings_entity.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
 
 import '../../../helpers/hive_test_setup.dart';
@@ -51,9 +51,9 @@ void main() {
     await Hive.close();
   });
 
-  AutoExportSettings stored() {
+  AutoExportSettingsEntity stored() {
     final config = ConfigDataSource(db).getConfigNow();
-    return AutoExportSettings.fromStored(
+    return AutoExportSettingsEntity.fromStored(
       config.autoExportFolder,
       config.autoExportState,
     );
@@ -88,7 +88,7 @@ void main() {
   test('a cancelled picker leaves it off', () async {
     h.service.start();
     folder.nextPick = null;
-    expect(await h.service.chooseFolder(), isFalse);
+    await h.service.chooseFolder();
     expect(stored().isEnabled, isFalse);
     expect(h.assembled, 0);
   });
@@ -96,7 +96,7 @@ void main() {
   test('choosing a folder exports at once', () async {
     await db.logWeight(70);
     h.service.start();
-    expect(await h.service.chooseFolder(), isTrue);
+    await h.service.chooseFolder();
     expect(h.exported('sync'), {
       'profile': 'a',
       'weights': [70.0],
@@ -201,6 +201,21 @@ void main() {
     },
   );
 
+  test('killed during Export now, it is repaired on the next start', () async {
+    h.service.start();
+    await h.service.chooseFolder();
+    // list, create, and the current file moved aside.
+    folder.stepsUntilKilled = 3;
+    await h.service.exportNow();
+    h.service.dispose();
+    folder.stepsUntilKilled = null;
+    expect(folder.folders['sync']!.keys, everyElement(isNot(endsWith('zip'))));
+
+    h.service = h.newService(quietPeriod: Duration.zero)..start();
+    await _until(() => !stored().pending);
+    expect(folder.folders['sync']!.keys, [stored().fileName]);
+  });
+
   test('a start with nothing pending does no work', () async {
     h.service.start();
     await h.service.chooseFolder();
@@ -245,7 +260,26 @@ void main() {
       expect(stored().isEnabled, isTrue, reason: 'the user decides');
     });
 
-    test('to build the export never touches the folder', () async {
+    test('is not forgotten when the change is undone', () async {
+      h.service.start();
+      await h.service.chooseFolder();
+      final files = folder.folders.remove('sync')!;
+      await db.logWeight(71);
+      await pumpEventQueue();
+      await leaveApp();
+      await db.weightLogBox.clear();
+      await pumpEventQueue();
+      final before = h.assembled;
+      await leaveApp();
+      expect(stored().lastError, AutoExportError.folderMissing);
+      expect(h.assembled, before, reason: 'the folder is asked first');
+
+      folder.folders['sync'] = files;
+      await leaveApp();
+      expect(stored().lastError, isNull);
+    });
+
+    test('to build the export does not touch the file', () async {
       h.service.start();
       await h.service.chooseFolder();
       folder.steps.clear();
@@ -263,6 +297,7 @@ void main() {
       final name = stored().fileName;
       await h.service.turnOff();
       expect(stored().isEnabled, isFalse);
+      await _until(() => folder.released.isNotEmpty);
       expect(folder.released, ['sync']);
       expect(folder.folders['sync'], hasLength(1));
 
@@ -291,6 +326,30 @@ void main() {
     });
   });
 
+  for (final action in ['turning it off', 'choosing another folder']) {
+    test('$action while the file is replaced lets that finish', () async {
+      h.service.start();
+      await h.service.chooseFolder();
+      await db.logWeight(71);
+      await pumpEventQueue();
+      final name = stored().fileName;
+      Future<void>? meanwhile;
+      folder.onCreate = () async {
+        folder.onCreate = null;
+        folder.nextPick = 'other';
+        meanwhile = action == 'turning it off'
+            ? h.service.turnOff()
+            : h.service.chooseFolder();
+        await pumpEventQueue();
+      };
+      await h.service.exportNow();
+      await meanwhile;
+      await _until(() => folder.released.isNotEmpty);
+      expect(folder.folders['sync']!.keys, [name]);
+      expect(h.exported('sync')!['weights'], [71.0]);
+    });
+  }
+
   test('another folder: the old file stays, the old access goes', () async {
     h.service.start();
     await h.service.chooseFolder();
@@ -298,6 +357,7 @@ void main() {
     await h.service.chooseFolder();
     expect(folder.folders['sync'], hasLength(1));
     expect(folder.folders['other'], hasLength(1));
+    await _until(() => folder.released.isNotEmpty);
     expect(folder.released, ['sync']);
   });
 
@@ -320,7 +380,7 @@ void main() {
       h.service.start();
       await h.service.chooseFolder();
       await switcher.switchProfile(testProfile('b'));
-      expect(h.service.settings, const AutoExportSettings());
+      expect(h.service.settings, const AutoExportSettingsEntity());
       await db.logWeight(99);
       await leaveApp();
       expect(h.exported('sync'), {'profile': 'a', 'weights': isEmpty});
@@ -349,9 +409,10 @@ void main() {
       };
       await h.service.exportNow();
       expect(h.exported('sync')!['profile'], 'a');
-      expect(stored(), const AutoExportSettings());
+      expect(stored(), const AutoExportSettingsEntity());
       db.activeProfileId = 'a';
       expect(stored().pending, isTrue, reason: 'exported again next time');
+      expect(stored().contentId, isNull, reason: 'the file is unknown now');
     });
 
     test('both can export into one folder, each to its own file', () async {
@@ -367,6 +428,7 @@ void main() {
       await h.service.turnOff();
       expect(folder.released, isEmpty);
       await h.service.forgetProfile(testProfile('a'));
+      await _until(() => folder.released.isNotEmpty);
       expect(folder.released, ['sync']);
       expect(folder.folders['sync'], hasLength(2));
     });
@@ -386,6 +448,7 @@ void main() {
       await pumpEventQueue();
       await delete.deleteProfile(testProfile('a'));
       expect(db.deleted, ['a']);
+      await _until(() => folder.released.isNotEmpty);
       expect(folder.released, ['sync']);
       expect(folder.folders['sync'], hasLength(1));
       expect(h.assembled, before, reason: 'no last export on the way out');
@@ -407,7 +470,7 @@ void main() {
   });
 
   test('stored values that do not parse read as absent', () {
-    final settings = AutoExportSettings.fromStored('', {
+    final settings = AutoExportSettingsEntity.fromStored('', {
       'lastSuccess': 'yesterday',
       'error': 'from_a_newer_build',
       'pending': '?',
@@ -417,8 +480,8 @@ void main() {
     expect(settings.lastError, AutoExportError.writeFailed);
     expect(settings.pending, isFalse);
     expect(
-      AutoExportSettings.fromStored(null, null),
-      const AutoExportSettings(),
+      AutoExportSettingsEntity.fromStored(null, null),
+      const AutoExportSettingsEntity(),
     );
   });
 
@@ -448,7 +511,7 @@ void main() {
       ..remove('autoExportState');
     final config = ConfigDBO.fromJson(json);
     expect(
-      AutoExportSettings.fromStored(
+      AutoExportSettingsEntity.fromStored(
         config.autoExportFolder,
         config.autoExportState,
       ).isEnabled,

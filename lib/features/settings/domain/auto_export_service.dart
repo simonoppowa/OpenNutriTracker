@@ -17,7 +17,7 @@ import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/settings/data/auto_export_folder.dart';
 import 'package:opennutritracker/features/settings/domain/auto_export_file_writer.dart';
-import 'package:opennutritracker/features/settings/domain/entity/auto_export_settings.dart';
+import 'package:opennutritracker/features/settings/domain/entity/auto_export_settings_entity.dart';
 import 'package:synchronized/synchronized.dart';
 
 /// Keeps an up-to-date export of the active profile in the folder that
@@ -29,13 +29,14 @@ import 'package:synchronized/synchronized.dart';
 /// long, or at once when the app leaves the foreground. Building it reads
 /// the whole diary under the tracked-day lock, so running it per change
 /// would sit in the way of someone logging several foods in a row. While
-/// nothing changes there is no timer and no work. The pending mark is
+/// nothing changes there is no timer and no work, except for one check after
+/// a start or a switch when there are several profiles. The pending mark is
 /// stored, so an app killed in between exports on its next start.
 ///
 /// **Which profile.** Only the active one: its boxes are the open ones. The
-/// folder is stored with the profile, and it is read in the same locked step
-/// as the diary it is for, so a profile switch cannot pair one profile's
-/// diary with another one's folder.
+/// folder is stored with the profile, and an export during which the profile
+/// was switched is dropped, so one profile's diary is never paired with
+/// another one's folder.
 ///
 /// **Failures** keep the last good file (see [AutoExportFileWriter]), are
 /// stored for the settings page, and are tried again after the next change,
@@ -75,7 +76,7 @@ class AutoExportService extends ChangeNotifier {
   /// Counts changes, so one that lands while an export runs stays pending.
   int _changes = 0;
   String? _exportedConfig;
-  AutoExportSettings _settings = const AutoExportSettings();
+  AutoExportSettingsEntity _settings = const AutoExportSettingsEntity();
 
   AutoExportService(
     this._hive,
@@ -87,7 +88,7 @@ class AutoExportService extends ChangeNotifier {
   }) : _writer = AutoExportFileWriter(_folder);
 
   /// The active profile's automatic export.
-  AutoExportSettings get settings => _settings;
+  AutoExportSettingsEntity get settings => _settings;
 
   bool get isExporting => _isExporting;
 
@@ -129,9 +130,9 @@ class AutoExportService extends ChangeNotifier {
     }
   });
 
-  AutoExportSettings _read() {
+  AutoExportSettingsEntity _read() {
     final config = _config.getConfigNow();
-    return AutoExportSettings.fromStored(
+    return AutoExportSettingsEntity.fromStored(
       config.autoExportFolder,
       config.autoExportState,
     );
@@ -141,7 +142,7 @@ class AutoExportService extends ChangeNotifier {
   /// become the active one.
   Future<void> _save(
     String profileId,
-    AutoExportSettings Function(AutoExportSettings current) change,
+    AutoExportSettingsEntity Function(AutoExportSettingsEntity current) change,
   ) => withTrackedDayLock(() async {
     if (_hive.activeProfileId != profileId) return;
     final current = _read();
@@ -156,16 +157,16 @@ class AutoExportService extends ChangeNotifier {
   // --- What the user does -------------------------------------------------
 
   /// Asks for a folder, and exports to it at once so that a folder that does
-  /// not work shows right away. False when the user cancelled.
-  Future<bool> chooseFolder() async {
+  /// not work shows right away. Changes nothing when the user cancels.
+  Future<void> chooseFolder() async {
     final profileId = _hive.activeProfileId;
     final picked = await _folder.pick();
-    if (picked == null) return false;
+    if (picked == null) return;
 
     final previous = _settings.folder;
     await _save(
       profileId,
-      (current) => AutoExportSettings(
+      (current) => AutoExportSettingsEntity(
         folder: picked.folder,
         folderName: picked.name,
         fileName: current.fileName ?? _newFileName(),
@@ -173,12 +174,11 @@ class AutoExportService extends ChangeNotifier {
       ),
     );
     if (previous != null && previous != picked.folder) {
-      await _releaseIfUnused(previous);
+      _releaseWhenIdle(previous);
     }
-    if (_settings.folder != picked.folder) return false;
+    if (_settings.folder != picked.folder) return;
     _zone.run(_watch);
     await exportNow();
-    return true;
   }
 
   /// Exports without waiting for a change, even if the content is the same:
@@ -195,7 +195,7 @@ class AutoExportService extends ChangeNotifier {
       folder = current.folder;
       return current.turnedOff();
     });
-    if (folder != null) await _releaseIfUnused(folder!);
+    if (folder != null) _releaseWhenIdle(folder!);
   }
 
   // --- Hooks for the profile use cases ------------------------------------
@@ -208,22 +208,42 @@ class AutoExportService extends ChangeNotifier {
     onTimeout: () => _log.info('Switching profiles before the export ended'),
   );
 
-  /// Switches the export off for a profile that is about to be deleted or
-  /// reset. Never throws: neither may fail over this.
-  Future<void> forgetProfile(ProfileEntity? profile) async {
+  /// Switches the export off for the active profile, which is about to be
+  /// reset. Never throws: the reset may not fail over this.
+  Future<void> forgetActiveProfile() async {
     try {
-      if (profile == null || profile.id == _hive.activeProfileId) {
+      await turnOff();
+    } catch (error, stackTrace) {
+      _log.warning('Could not switch off an export', error, stackTrace);
+    }
+  }
+
+  /// Gives up the folder of a profile that is about to be deleted, and
+  /// switches its export off if it is the active one; the setting itself goes
+  /// with the profile's boxes. Never throws, like [forgetActiveProfile].
+  Future<void> forgetProfile(ProfileEntity profile) async {
+    try {
+      if (profile.id == _hive.activeProfileId) {
         await turnOff();
         return;
       }
       final folder = await withTrackedDayLock(() => _folderOf(profile));
       if (folder != null) {
-        await _releaseIfUnused(folder, except: profile.id);
+        _releaseWhenIdle(folder, except: profile.id);
       }
     } catch (error, stackTrace) {
       _log.warning('Could not switch off an export', error, stackTrace);
     }
   }
+
+  /// Gives up a folder once no export is writing: without the access, a
+  /// replacement caught half-way could neither finish nor put the last file
+  /// back. Not awaited, because a slow folder may not hold up a reset.
+  void _releaseWhenIdle(String folder, {String? except}) => _zone.run(
+    () => unawaited(
+      _running.synchronized(() => _releaseIfUnused(folder, except: except)),
+    ),
+  );
 
   /// Two profiles may have picked the same folder, and Android keeps one
   /// access per folder rather than one per profile.
@@ -341,30 +361,41 @@ class AutoExportService extends ChangeNotifier {
     required bool force,
   }) => _running.synchronized(() async {
     _timer?.cancel();
+    final stamp = ProfileStamp.now();
+    // A switch is under way: the profile it opens schedules its own export.
+    if (!stamp.isCurrent) return;
     final profileId = _hive.activeProfileId;
     String? folder;
     int? seen;
     try {
       _setExporting(true);
-      final job = await withTrackedDayLock(() async {
-        // A switch won the lock: its profile schedules its own export.
-        if (_hive.activeProfileId != profileId) return null;
-        final settings = _read();
-        final name = settings.fileName;
-        if (!settings.isEnabled || name == null) return null;
-        folder = settings.folder;
-        seen = _changes;
-        return (settings: settings, name: name, data: await _assembleArchive());
-      });
-      if (job == null) return;
+      final settings = _read();
+      final name = settings.fileName;
+      if (!settings.isEnabled || name == null) return;
+      folder = settings.folder;
+      final failedBefore = settings.lastError != null;
+      // Cheap next to building the export, which a folder that is still
+      // broken would otherwise cost on every return to the app.
+      if (failedBefore) await _folder.list(folder!, {name});
 
-      final known = force ? null : job.settings.contentId;
-      final packed = await packAutoExport(job.data, known);
+      // Not inside the tracked-day lock: the export takes it for the diary
+      // but reads the photos after it, and logging should not wait for them.
+      seen = _changes;
+      final data = await _assembleArchive();
+      if (!stamp.isCurrent) return;
+
+      // After a failure only a written file proves that the folder works.
+      final known = force || failedBefore ? null : settings.contentId;
+      final packed = await packAutoExport(data, known);
       final bytes = packed.zip;
       if (bytes != null) {
+        await _save(
+          profileId,
+          (current) => current.folder == folder ? current.writing() : current,
+        );
         // Turned off, reset, or moved to another folder in the meantime.
         if (!_isCurrent(profileId, folder)) return;
-        await _writer.replace(folder!, job.name, bytes);
+        await _writer.replace(folder!, name, bytes);
       }
       await _save(profileId, (current) {
         if (current.folder != folder) return current;

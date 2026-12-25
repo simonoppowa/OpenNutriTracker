@@ -487,6 +487,7 @@
   "autoExportErrorAccessLost": "The app may no longer write to this folder. Choose the folder again.",
   "autoExportErrorFolderMissing": "The folder no longer exists or its storage is not connected. Choose a folder again.",
   "autoExportErrorStorageFull": "There is not enough free storage. Free up some space, then export again.",
+  "autoExportErrorNoFolderPicker": "This device has no app to choose a folder with.",
   "autoExportErrorUnsupportedFolder": "Files in this folder cannot be replaced safely. Choose a folder on the device storage.",
   "autoExportErrorWriteFailed": "The file could not be saved. The app tries again after your next change.",
   "autoExportErrorExportFailed": "The export could not be created. The app tries again after your next change.",

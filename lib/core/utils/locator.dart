@@ -209,7 +209,7 @@ Future<void> initLocator() async {
       locator<AiCredentialStorage>(),
       calorieWidgetStore: locator<CalorieWidgetStore>(),
       forgetTipRecord: () => locator<TipJarCubit>().forgetTip(),
-      stopAutoExport: () => locator<AutoExportService>().forgetProfile(null),
+      stopAutoExport: () => locator<AutoExportService>().forgetActiveProfile(),
     ),
   );
 

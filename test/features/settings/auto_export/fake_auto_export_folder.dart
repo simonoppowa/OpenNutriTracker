@@ -1,13 +1,14 @@
 import 'dart:typed_data';
 
 import 'package:opennutritracker/features/settings/data/auto_export_folder.dart';
-import 'package:opennutritracker/features/settings/domain/entity/auto_export_settings.dart';
+import 'package:opennutritracker/features/settings/domain/entity/auto_export_settings_entity.dart';
 
 /// Folders in memory. Like the real one it refuses to replace a file, and a
 /// step can be made to fail, or the "app" to die after a number of steps.
 class FakeAutoExportFolder implements AutoExportFolder {
   final folders = <String, Map<String, Uint8List>>{};
   final released = <String>[];
+  final _granted = <String>{};
 
   /// Every step taken, e.g. `create a.zip.part`.
   final steps = <String>[];
@@ -35,6 +36,9 @@ class FakeAutoExportFolder implements AutoExportFolder {
         throw AutoExportFolderException(failure.value);
       }
     }
+    if (released.contains(folder) && !_granted.contains(folder)) {
+      throw const AutoExportFolderException(AutoExportError.accessLost);
+    }
     steps.add(step);
     final files = folders[folder];
     if (files == null) {
@@ -48,11 +52,15 @@ class FakeAutoExportFolder implements AutoExportFolder {
     final folder = nextPick;
     if (folder == null) return null;
     folders.putIfAbsent(folder, () => {});
+    _granted.add(folder);
     return (folder: folder, name: 'name of $folder');
   }
 
   @override
-  Future<void> release(String folder) async => released.add(folder);
+  Future<void> release(String folder) async {
+    released.add(folder);
+    _granted.remove(folder);
+  }
 
   @override
   Future<Set<String>> list(String folder, Set<String> names) async =>

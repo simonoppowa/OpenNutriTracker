@@ -10,6 +10,9 @@ enum AutoExportError {
 
   storageFull('storage_full'),
 
+  /// This device has no app to pick a folder with.
+  noFolderPicker('no_folder_picker'),
+
   /// The folder's app cannot rename files, so a finished export could not
   /// take the old one's place safely.
   unsupportedFolder('unsupported_folder'),
@@ -17,7 +20,7 @@ enum AutoExportError {
   /// Any other failure while writing.
   writeFailed('write_failed'),
 
-  /// The export itself could not be built; the folder was never touched.
+  /// The export could not be built, or its outcome could not be stored.
   exportFailed('export_failed');
 
   /// The code the platform side reports and the config stores.
@@ -33,7 +36,7 @@ enum AutoExportError {
 }
 
 /// One profile's automatic export (#1356): the folder, and how it is doing.
-class AutoExportSettings extends Equatable {
+class AutoExportSettingsEntity extends Equatable {
   /// The folder's URI; null while the export is off.
   final String? folder;
 
@@ -55,7 +58,7 @@ class AutoExportSettings extends Equatable {
   /// the same content is not written, and not copied around, again.
   final String? contentId;
 
-  const AutoExportSettings({
+  const AutoExportSettingsEntity({
     this.folder,
     this.folderName,
     this.fileName,
@@ -69,12 +72,12 @@ class AutoExportSettings extends Equatable {
 
   /// Tolerates anything a stored map may hold: a value that does not parse
   /// reads as absent.
-  factory AutoExportSettings.fromStored(
+  factory AutoExportSettingsEntity.fromStored(
     String? folder,
     Map<String, String>? state,
   ) {
     final error = state?['error'];
-    return AutoExportSettings(
+    return AutoExportSettingsEntity(
       folder: folder == null || folder.isEmpty ? null : folder,
       folderName: state?['folderName'],
       fileName: state?['fileName'],
@@ -98,7 +101,7 @@ class AutoExportSettings extends Equatable {
     return state.isEmpty ? null : state;
   }
 
-  AutoExportSettings markPending() => AutoExportSettings(
+  AutoExportSettingsEntity markPending() => AutoExportSettingsEntity(
     folder: folder,
     folderName: folderName,
     fileName: fileName,
@@ -108,22 +111,35 @@ class AutoExportSettings extends Equatable {
     contentId: contentId,
   );
 
-  /// The export failed: the last success stays, and the change still waits.
-  AutoExportSettings failed(AutoExportError error) => AutoExportSettings(
+  /// The file is about to be replaced. Until [succeeded], the app may be
+  /// killed or the profile switched at any point, so the export counts as
+  /// waiting and the content in the folder as unknown.
+  AutoExportSettingsEntity writing() => AutoExportSettingsEntity(
     folder: folder,
     folderName: folderName,
     fileName: fileName,
     lastSuccess: lastSuccess,
-    lastError: error,
+    lastError: lastError,
     pending: true,
-    contentId: contentId,
   );
 
-  AutoExportSettings succeeded({
+  /// The export failed: the last success stays, and the change still waits.
+  AutoExportSettingsEntity failed(AutoExportError error) =>
+      AutoExportSettingsEntity(
+        folder: folder,
+        folderName: folderName,
+        fileName: fileName,
+        lastSuccess: lastSuccess,
+        lastError: error,
+        pending: true,
+        contentId: contentId,
+      );
+
+  AutoExportSettingsEntity succeeded({
     required DateTime at,
     required String contentId,
     required bool pending,
-  }) => AutoExportSettings(
+  }) => AutoExportSettingsEntity(
     folder: folder,
     folderName: folderName,
     fileName: fileName,
@@ -132,7 +148,8 @@ class AutoExportSettings extends Equatable {
     contentId: contentId,
   );
 
-  AutoExportSettings turnedOff() => AutoExportSettings(fileName: fileName);
+  AutoExportSettingsEntity turnedOff() =>
+      AutoExportSettingsEntity(fileName: fileName);
 
   @override
   List<Object?> get props => [

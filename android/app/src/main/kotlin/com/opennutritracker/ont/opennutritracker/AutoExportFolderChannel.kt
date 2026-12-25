@@ -106,7 +106,7 @@ class AutoExportFolderChannel(private val activity: FragmentActivity) {
         } catch (e: Exception) {
             // No document picker on this device.
             pendingPick = null
-            result.error(UNSUPPORTED, e.javaClass.simpleName, null)
+            result.error(NO_PICKER, e.javaClass.simpleName, null)
         }
     }
 
@@ -290,6 +290,7 @@ class AutoExportFolderChannel(private val activity: FragmentActivity) {
         const val ACCESS_LOST = "access_lost"
         const val FOLDER_MISSING = "folder_missing"
         const val STORAGE_FULL = "storage_full"
+        const val NO_PICKER = "no_folder_picker"
         const val UNSUPPORTED = "unsupported_folder"
         const val WRITE_FAILED = "write_failed"
     }

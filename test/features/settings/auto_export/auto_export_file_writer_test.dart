@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/features/settings/data/auto_export_folder.dart';
 import 'package:opennutritracker/features/settings/domain/auto_export_file_writer.dart';
-import 'package:opennutritracker/features/settings/domain/entity/auto_export_settings.dart';
+import 'package:opennutritracker/features/settings/domain/entity/auto_export_settings_entity.dart';
 
 import 'fake_auto_export_folder.dart';
 

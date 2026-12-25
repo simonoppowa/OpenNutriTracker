@@ -102,10 +102,11 @@ described here, in a folder the user picks
 - **One file per profile**, `opennutritracker-export-<8 hex digits>.zip`. The digits are random and
   made once per profile and install, so two devices that share a folder write two files.
 - **When.** 15 seconds after the last change, or as soon as the app leaves the foreground. Only the
-  active profile is exported. An export with the same content as the last one is not written.
+  active profile is exported. An export with the same content as the last one is not written, unless
+  the user taps **Export now**.
 - **Helper files.** A new export is written to `<name>.part` first. The current file then moves to
   `<name>.old`, the new one takes its name, and `.old` is deleted. A `.part` or `.old` file that
-  stays behind means the app was stopped in between; the next export cleans it up. A tool that
+  stays behind means the last step was interrupted or failed; the next export cleans it up. A tool that
   copies the folder can ignore both.
 
 ## JSON schema

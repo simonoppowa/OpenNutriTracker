@@ -1,5 +1,5 @@
 import 'package:flutter/services.dart';
-import 'package:opennutritracker/features/settings/domain/entity/auto_export_settings.dart';
+import 'package:opennutritracker/features/settings/domain/entity/auto_export_settings_entity.dart';
 
 /// The folder could not be used; [error] says why.
 class AutoExportFolderException implements Exception {

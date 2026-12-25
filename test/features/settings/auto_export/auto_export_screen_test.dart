@@ -6,7 +6,7 @@ import 'package:opennutritracker/core/data/data_source/profile_data_source.dart'
 import 'package:opennutritracker/core/data/repository/profile_repository.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
-import 'package:opennutritracker/features/settings/domain/entity/auto_export_settings.dart';
+import 'package:opennutritracker/features/settings/domain/entity/auto_export_settings_entity.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/auto_export_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -25,29 +25,26 @@ class _FakeService extends AutoExportService {
         () => throw UnimplementedError(),
       );
 
-  AutoExportSettings current = const AutoExportSettings();
+  AutoExportSettingsEntity current = const AutoExportSettingsEntity();
   int picks = 0;
   int exports = 0;
 
   @override
-  AutoExportSettings get settings => current;
+  AutoExportSettingsEntity get settings => current;
 
-  void show(AutoExportSettings settings) {
+  void show(AutoExportSettingsEntity settings) {
     current = settings;
     notifyListeners();
   }
 
   @override
-  Future<bool> chooseFolder() async {
-    picks++;
-    return true;
-  }
+  Future<void> chooseFolder() async => picks++;
 
   @override
   Future<void> exportNow() async => exports++;
 
   @override
-  Future<void> turnOff() async => show(const AutoExportSettings());
+  Future<void> turnOff() async => show(const AutoExportSettingsEntity());
 }
 
 void main() {
@@ -71,7 +68,7 @@ void main() {
     return S.of(tester.element(find.byWidget(child)));
   }
 
-  final on = AutoExportSettings(
+  final on = AutoExportSettingsEntity(
     folder: 'content://x',
     folderName: 'Sync',
     fileName: 'opennutritracker-export-0a1b2c3d.zip',

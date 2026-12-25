@@ -7,7 +7,7 @@ import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/settings/data/auto_export_folder.dart';
 import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
-import 'package:opennutritracker/features/settings/domain/entity/auto_export_settings.dart';
+import 'package:opennutritracker/features/settings/domain/entity/auto_export_settings_entity.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/settings_rows.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -38,7 +38,7 @@ class AutoExportTile extends StatelessWidget {
     ),
   );
 
-  String _subtitle(BuildContext context, AutoExportSettings settings) {
+  String _subtitle(BuildContext context, AutoExportSettingsEntity settings) {
     final s = S.of(context);
     if (!settings.isEnabled) return s.autoExportOffLabel;
     if (settings.lastError != null) return s.autoExportFailedLabel;
@@ -96,9 +96,12 @@ class _AutoExportScreenState extends State<AutoExportScreen> {
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(s.dialogCancelLabel),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(s.autoExportChooseFolderAction),
+          Semantics(
+            identifier: 'auto-export-choose-folder',
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(s.autoExportChooseFolderAction),
+            ),
           ),
         ],
       ),
@@ -200,7 +203,7 @@ class _AutoExportScreenState extends State<AutoExportScreen> {
   );
 }
 
-String _lastSuccess(BuildContext context, AutoExportSettings settings) {
+String _lastSuccess(BuildContext context, AutoExportSettingsEntity settings) {
   final at = settings.lastSuccess;
   if (at == null) return S.of(context).autoExportNeverLabel;
   final locale = Localizations.localeOf(context).toLanguageTag();
@@ -213,6 +216,7 @@ String _errorText(S s, AutoExportError error) => switch (error) {
   AutoExportError.accessLost => s.autoExportErrorAccessLost,
   AutoExportError.folderMissing => s.autoExportErrorFolderMissing,
   AutoExportError.storageFull => s.autoExportErrorStorageFull,
+  AutoExportError.noFolderPicker => s.autoExportErrorNoFolderPicker,
   AutoExportError.unsupportedFolder => s.autoExportErrorUnsupportedFolder,
   AutoExportError.writeFailed => s.autoExportErrorWriteFailed,
   AutoExportError.exportFailed => s.autoExportErrorExportFailed,
