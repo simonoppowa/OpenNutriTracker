@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/l10n/shipped_locales.dart';
 import 'package:opennutritracker/core/utils/supported_language.dart';
 import 'package:opennutritracker/features/add_meal/data/app_language_note.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_const.dart';
@@ -33,6 +34,18 @@ void main() {
     test('leaves the query in the user\'s language where translated names '
         'are searched', () {
       expect(appLanguageNote('de'), isNot(contains(_englishRule)));
+    });
+
+    // The app ships Russian, which SupportedLanguage does not list, so the
+    // walk over that enum below never reaches it.
+    test('asks for English names in exactly these app languages', () {
+      expect(
+        {
+          for (final code in shippedLocales.keys)
+            if (appLanguageNote(code).contains(_englishRule)) code,
+        },
+        {'en', 'hu', 'es', 'ru'},
+      );
     });
 
     // Ties the note to the search rather than to a list of its own: flipping

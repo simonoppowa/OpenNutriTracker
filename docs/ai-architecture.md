@@ -186,9 +186,9 @@ one, never converted between units, and an empty list when the input holds no fo
 language is appended to it as a single sentence — *The user's app language is "de"* — and that is
 the bare language code, with no region and nothing else about the device it came from. Where the
 food search has no translated names for that language (`SPConst.translationLocaleOf` returns null:
-English, Spanish and Hungarian today) a second sentence asks for `query` in English, because that
-search matches English names only and a query in Spanish finds no generic food. It is derived from
-the same code, so nothing more about you is sent.
+English, Spanish, Hungarian and Russian today) a second sentence asks for `query` in English,
+because that search matches English names only and a query in Spanish finds no generic food. It is
+derived from the same code, so nothing more about you is sent.
 
 **Nothing else is attached, and there is nowhere for it to be attached.** Not a diary entry, a
 past meal, a goal, a weight, an age or anything else from your profile; not an earlier request or
