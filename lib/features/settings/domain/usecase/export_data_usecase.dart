@@ -187,7 +187,9 @@ class ExportDataUsecase {
       ).dayStartOffsetTotalMinutes;
       // The days in [range] with an entry the export carries.
       final exportedDays = <String>{};
-      bool isExported(DateTime moment, {bool clockReading = false}) {
+      // Also notes the day in [exportedDays], so the entries and activities
+      // have to be filtered before the tracked days.
+      bool takeIfInRange(DateTime moment, {bool clockReading = false}) {
         if (range == null) return true;
         final key = DayBoundaryCalc.dayKeyOf(
           moment,
@@ -205,7 +207,7 @@ class ExportDataUsecase {
             in await _userActivityRepository.getAllUserActivityDBO())
           // An imported workout's date is always a clock reading, as in
           // UserActivityDataSource.
-          if (isExported(
+          if (takeIfInRange(
             activity.date,
             clockReading: activity.externalId != null,
           ))
@@ -230,7 +232,7 @@ class ExportDataUsecase {
       // Intake dataset
       final fullIntake = [
         for (final intake in await _intakeRepository.getAllIntakesDBO())
-          if (isExported(intake.dateTime)) intake,
+          if (takeIfInRange(intake.dateTime)) intake,
       ];
       if (format == ExportFormat.json) {
         final bytes = utf8.encode(

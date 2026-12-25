@@ -51,14 +51,16 @@ class _ExportBloc extends Fake implements ExportImportBloc {
 }
 
 /// [eaten] by day of the month; every day has a goal of 2000 kcal.
-PeriodSummaryEntity _summaryOf(DayRange range, Map<int, PeriodFigures> eaten) =>
-    PeriodSummaryEntity(
-      range: range,
-      days: [
-        for (final day in range.days)
-          PeriodDay(day: day, eaten: eaten[day.day], kcalGoal: 2000),
-      ],
-    );
+PeriodSummaryEntity _summaryOf(
+  DayRange range,
+  Map<int, PeriodFiguresEntity> eaten,
+) => PeriodSummaryEntity(
+  range: range,
+  days: [
+    for (final day in range.days)
+      PeriodDayEntity(day: day, eaten: eaten[day.day], kcalGoal: 2000),
+  ],
+);
 
 void main() {
   final locator = GetIt.instance;
@@ -126,6 +128,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('names the year of each day in a period across two years', (
+    tester,
+  ) async {
+    await open(tester, selectedDay: DateTime(2026, 1, 3));
+    expect(find.text('Sat, Jan 3, 2026'), findsOneWidget);
+    expect(find.text('Wed, Dec 31, 2025'), findsOneWidget);
+
+    await pick(tester, '10/01/2026', '10/02/2026');
+    expect(find.text('Thu, Oct 1'), findsOneWidget);
+  });
+
   testWidgets('starts with the week that ends on the selected day', (
     tester,
   ) async {
@@ -149,8 +162,18 @@ void main() {
     tester,
   ) async {
     summaries.answer = (range) async => _summaryOf(range, const {
-      9: PeriodFigures(kcal: 1500.4, carbs: 100.4, fat: 50.4, protein: 80.4),
-      10: PeriodFigures(kcal: 1700.4, carbs: 200.4, fat: 60.4, protein: 90.4),
+      9: PeriodFiguresEntity(
+        kcal: 1500.4,
+        carbs: 100.4,
+        fat: 50.4,
+        protein: 80.4,
+      ),
+      10: PeriodFiguresEntity(
+        kcal: 1700.4,
+        carbs: 200.4,
+        fat: 60.4,
+        protein: 90.4,
+      ),
     });
     tester.view.physicalSize = const Size(1200, 4000);
     addTearDown(tester.view.reset);
@@ -178,7 +201,7 @@ void main() {
 
   testWidgets('shows kilojoules when they are the chosen unit', (tester) async {
     summaries.answer = (range) async =>
-        _summaryOf(range, const {4: PeriodFigures(kcal: 1000)});
+        _summaryOf(range, const {4: PeriodFiguresEntity(kcal: 1000)});
 
     await open(tester, usesKilojoules: true);
 
@@ -203,7 +226,7 @@ void main() {
     expect(find.text(l10nEn.periodSummaryLoadErrorLabel), findsOneWidget);
 
     summaries.answer = (range) async =>
-        _summaryOf(range, const {4: PeriodFigures(kcal: 1000)});
+        _summaryOf(range, const {4: PeriodFiguresEntity(kcal: 1000)});
     await tester.tap(find.text(l10nEn.retryLabel));
     await tester.pumpAndSettle();
 
@@ -280,7 +303,7 @@ void main() {
 
   testWidgets('exports the days shown, in the format tapped', (tester) async {
     summaries.answer = (range) async =>
-        _summaryOf(range, const {4: PeriodFigures(kcal: 1000)});
+        _summaryOf(range, const {4: PeriodFiguresEntity(kcal: 1000)});
     await open(tester);
     final range = summaries.asked.single;
 
@@ -316,7 +339,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     summaries.answer = (range) async => _summaryOf(range, const {
-      4: PeriodFigures(kcal: 12000, carbs: 1234, fat: 567, protein: 890),
+      4: PeriodFiguresEntity(kcal: 12000, carbs: 1234, fat: 567, protein: 890),
     });
 
     await open(tester, usesKilojoules: true, textScale: 3);

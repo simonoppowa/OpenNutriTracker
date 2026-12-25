@@ -298,11 +298,11 @@ Future<void> initLocator() async {
     () => ProfileBloc(locator(), locator(), locator(), locator(), locator()),
   );
   locator.registerLazySingleton<RecipesBloc>(() => RecipesBloc(locator()));
-  // Singleton so a unit change in Settings can refresh the live Trends page
-  // (it lives in the main IndexedStack and isn't recreated on tab switch).
   locator.registerFactory<PeriodSummaryBloc>(
     () => PeriodSummaryBloc(locator()),
   );
+  // Singleton so a unit change in Settings can refresh the live Trends page
+  // (it lives in the main IndexedStack and isn't recreated on tab switch).
   locator.registerLazySingleton<TrendsBloc>(
     () => TrendsBloc(locator(), locator(), locator(), locator(), locator()),
   );

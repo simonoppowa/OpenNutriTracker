@@ -1,7 +1,9 @@
 # Export bundle format
 
 This document describes the structure of the data export that **Settings →
-Export / Import App Data → Export** produces. It exists for the same reason
+Export / Import App Data → Export** produces. The Diary's **Period summary**
+produces the same format for a range of days, see
+[Exporting a period](#exporting-a-period). It exists for the same reason
 issue #40 asked for it: people who want to keep their nutrition history in a
 plaintext format they can sync via Syncthing, open in a spreadsheet, or feed
 into other tooling deserve a stable schema they can read against. Issue #132

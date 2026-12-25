@@ -51,10 +51,11 @@ IntakeDBO _food(
   DateTime at,
   double? kcal, {
   IntakeTypeDBO type = IntakeTypeDBO.lunch,
+  double amount = 100,
 }) => IntakeDBO(
   id: '$at-$kcal',
   unit: 'g',
-  amount: 100,
+  amount: amount,
   type: type,
   meal: MealDBO(
     code: null,
@@ -114,15 +115,15 @@ void main() {
     );
 
     expect(result.days.map((day) => day.eaten), [
-      const PeriodFigures(kcal: 500, carbs: 20, fat: 10, protein: 4),
+      const PeriodFiguresEntity(kcal: 500, carbs: 20, fat: 10, protein: 4),
       null,
-      const PeriodFigures(kcal: 100, carbs: 10, fat: 5, protein: 2),
+      const PeriodFiguresEntity(kcal: 100, carbs: 10, fat: 5, protein: 2),
     ]);
     expect(result.loggedDays, 2);
     // Over the two logged days, not over three.
     expect(
       result.dailyAverage,
-      const PeriodFigures(kcal: 300, carbs: 15, fat: 7.5, protein: 3),
+      const PeriodFiguresEntity(kcal: 300, carbs: 15, fat: 7.5, protein: 3),
     );
   });
 
@@ -139,7 +140,7 @@ void main() {
 
     expect(result.days.map((day) => day.kcalGoal), [null, 2100, null]);
     // A row alone does not make a day logged.
-    expect(result.days.map((day) => day.isLogged), [true, false, false]);
+    expect(result.days.map((day) => day.eaten != null), [true, false, false]);
   });
 
   test('a zero-calorie food is logged, nothing at all is not', () async {
@@ -159,13 +160,15 @@ void main() {
     final result = await summary(
       week,
       intakes: [
-        _food(DateTime(2026, 10, 5, 8), double.nan),
+        _food(DateTime(2026, 10, 5, 7), double.nan),
+        _food(DateTime(2026, 10, 5, 8), 100, amount: double.nan),
         _food(DateTime(2026, 10, 5, 9), 250),
       ],
       rows: [_row(DateTime(2026, 10, 5), double.nan)],
     );
 
     expect(result.days.first.eaten!.kcal, 250);
+    expect(result.days.first.eaten!.carbs, 20);
     expect(result.days.first.kcalGoal, isNull);
     expect(result.dailyAverage!.kcal, 250);
   });

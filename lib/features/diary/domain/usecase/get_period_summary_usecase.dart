@@ -29,7 +29,7 @@ class GetPeriodSummaryUsecase {
       withTrackedDayLock(() async {
         final config = await _configRepository.getConfig();
 
-        final eaten = <String, PeriodFigures>{};
+        final eaten = <String, PeriodFiguresEntity>{};
         for (final dbo in await _intakeRepository.getAllIntakesDBO()) {
           final key = DayBoundaryCalc.dayKeyOf(
             dbo.dateTime,
@@ -37,7 +37,7 @@ class GetPeriodSummaryUsecase {
           );
           if (!range.containsKey(key)) continue;
           eaten[key] =
-              (eaten[key] ?? const PeriodFigures()) +
+              (eaten[key] ?? const PeriodFiguresEntity()) +
               _figuresOf(IntakeEntity.fromIntakeDBO(dbo));
         }
 
@@ -51,7 +51,7 @@ class GetPeriodSummaryUsecase {
           range: range,
           days: [
             for (final day in range.days)
-              PeriodDay(
+              PeriodDayEntity(
                 day: day,
                 eaten: eaten[day.toParsedDay()],
                 kcalGoal: goals[day.toParsedDay()],
@@ -62,12 +62,13 @@ class GetPeriodSummaryUsecase {
 
   // An old entry can hold a nutriment that is not a number (#1254), which
   // would otherwise blank its whole day and the total.
-  static PeriodFigures _figuresOf(IntakeEntity intake) => PeriodFigures(
-    kcal: _finiteOrZero(intake.totalKcal),
-    carbs: _finiteOrZero(intake.totalCarbsGram),
-    fat: _finiteOrZero(intake.totalFatsGram),
-    protein: _finiteOrZero(intake.totalProteinsGram),
-  );
+  static PeriodFiguresEntity _figuresOf(IntakeEntity intake) =>
+      PeriodFiguresEntity(
+        kcal: _finiteOrZero(intake.totalKcal),
+        carbs: _finiteOrZero(intake.totalCarbsGram),
+        fat: _finiteOrZero(intake.totalFatsGram),
+        protein: _finiteOrZero(intake.totalProteinsGram),
+      );
 
   static double _finiteOrZero(double value) => value.isFinite ? value : 0;
 }

@@ -289,7 +289,7 @@ Named routes are defined in `NavigationOptions` and registered in `main.dart`. T
 **GetIt** is the service locator. All registrations happen in `lib/core/utils/locator.dart` (`initLocator()`), called once at startup. Registration order matters — data sources first, then repositories, then use cases, then BLoCs.
 
 - **`registerLazySingleton`** — screen-persistent BLoCs (Home, Diary, CalendarDay, Profile, Settings, Onboarding). `HomeBloc` and `DiaryBloc` cross-reference each other via the locator at runtime.
-- **`registerFactory`** — per-navigation BLoCs (MealDetail, Scanner, EditMeal, AddMeal, Products, Food, Activities, ActivityDetail, ExportImport). A fresh instance is created each navigation.
+- **`registerFactory`** — per-navigation BLoCs (MealDetail, Scanner, EditMeal, AddMeal, Products, Food, Activities, ActivityDetail, ExportImport, PeriodSummary). A fresh instance is created each navigation.
 
 ### Local database
 
@@ -335,6 +335,8 @@ Calculation utilities live in `lib/core/utils/calc/`:
 - **MET** — `MetCalc` converts MET × weight × hours to burned kcal for activities.
 
 ### Data export / import
+
+The Diary's Period summary exports the same formats limited to a range of days (#694); such a zip is not a backup.
 
 Settings screen exports to a `.zip` in one format, never both. The JSON bundle (canonical, re-importable) holds intakes, activities, tracked days, recipes, favourites, the weight log, custom activity templates, `goal_settings.json`, the day boundary and user-attached photos. The CSV bundle (flat, for spreadsheets) holds only intakes, activities, tracked days and the day boundary. User profile data (height, birthday, PAL, goal) and device-wide preferences are intentionally **not** included. Import accepts the same zip: it rejects the whole zip before writing anything if a required file is missing or a file does not parse, then upserts intakes, activities and recipes by `id`, custom activity templates by name and favourites by food (`source` plus `code`, or `name`), and replaces by day for tracked days and the weight log, so importing the same zip twice changes nothing. See [`docs/export-format.md`](docs/export-format.md) for the full schema and merge rules. Settings → Import also supports a pasted JSON blob for ad-hoc meal imports.
 

@@ -19,7 +19,8 @@ class PeriodSummaryScreenArguments {
   /// The Diary's "today", which is the last day a period can end on.
   final DateTime today;
 
-  /// The day the Diary shows. The first period is the week ending on it.
+  /// The day the Diary shows. The first period is the week ending on it, or
+  /// on [today] when it is a future day.
   final DateTime selectedDay;
 
   const PeriodSummaryScreenArguments({
@@ -145,7 +146,7 @@ class _PeriodSummaryScreenState extends State<PeriodSummaryScreen> {
             builder: (context, state) {
               final days = state is PeriodSummaryLoaded
                   ? state.summary.days
-                  : const <PeriodDay>[];
+                  : const <PeriodDayEntity>[];
               return ListView.builder(
                 padding: const EdgeInsets.all(Dimens.spacing16),
                 itemCount: days.length + 1,
@@ -166,7 +167,10 @@ class _PeriodSummaryScreenState extends State<PeriodSummaryScreen> {
                           },
                         ],
                       )
-                    : _DayRow(day: days[index - 1]),
+                    : _DayRow(
+                        day: days[index - 1],
+                        showYear: range.start.year != range.end.year,
+                      ),
               );
             },
           ),
@@ -213,7 +217,7 @@ String _macrosText(
       '$protein $unit ${l10n.proteinLabel}';
 }
 
-String _figuresMacrosText(BuildContext context, PeriodFigures figures) =>
+String _figuresMacrosText(BuildContext context, PeriodFiguresEntity figures) =>
     _macrosText(
       context,
       carbs: figures.carbs.round(),
@@ -281,7 +285,8 @@ class _TotalsCard extends StatelessWidget {
     final average = summary.dailyAverage;
     // The sum of the figures as the rows below show them, so they add up;
     // see EnergyDisplay.formatSumWithUnit.
-    int sumOf(double Function(PeriodFigures) value) => summary.loggedFigures
+    int sumOf(double Function(PeriodFiguresEntity) value) => summary
+        .loggedFigures
         .fold(0, (sum, figures) => sum + value(figures).round());
 
     return AppCard(
@@ -383,9 +388,13 @@ class _ExportCard extends StatelessWidget {
 }
 
 class _DayRow extends StatelessWidget {
-  final PeriodDay day;
+  final PeriodDayEntity day;
 
-  const _DayRow({required this.day});
+  /// For a period that spans two years, where a day and month alone can
+  /// stand for two days.
+  final bool showYear;
+
+  const _DayRow({required this.day, required this.showYear});
 
   @override
   Widget build(BuildContext context) {
@@ -405,7 +414,7 @@ class _DayRow extends StatelessWidget {
         vertical: Dimens.spacing12,
       ),
       child: _Figures(
-        title: DateFormat.MMMEd(
+        title: (showYear ? DateFormat.yMMMEd : DateFormat.MMMEd)(
           Localizations.localeOf(context).toLanguageTag(),
         ).format(day.day),
         energy: energy,

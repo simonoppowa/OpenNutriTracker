@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
@@ -75,11 +76,9 @@ final class _PickedFile extends PlatformFile {
   Stream<Uint8List> readAsByteStream() => File(path!).openRead().cast();
 }
 
-/// Export that fails the way the test says. The archive assembly is
-/// covered elsewhere; here only the bloc's handling of the failure is
-/// under test.
-class _ThrowingExportDataUsecase extends ExportDataUsecase {
-  _ThrowingExportDataUsecase(this.error)
+/// An export over empty stores.
+class _EmptyExportDataUsecase extends ExportDataUsecase {
+  _EmptyExportDataUsecase()
     : super(
         UserActivityRepository(UserActivityDataSource(_provider)),
         IntakeRepository(IntakeDataSource(_provider)),
@@ -97,6 +96,13 @@ class _ThrowingExportDataUsecase extends ExportDataUsecase {
           RecipeDataSource(_provider),
         ),
       );
+}
+
+/// Export that fails the way the test says. The archive assembly is
+/// covered elsewhere; here only the bloc's handling of the failure is
+/// under test.
+class _ThrowingExportDataUsecase extends _EmptyExportDataUsecase {
+  _ThrowingExportDataUsecase(this.error);
 
   final Object error;
 
@@ -121,6 +127,32 @@ class _ThrowingExportDataUsecase extends ExportDataUsecase {
   }
 }
 
+/// The real export, except that it only notes the range its archive is asked
+/// for. There is no save dialog in a test, so it fails on saving the file.
+class _RecordingExportDataUsecase extends _EmptyExportDataUsecase {
+  DayRange? archivedRange;
+
+  @override
+  Future<Archive> assembleArchive({
+    required ExportFormat format,
+    required String userActivityJsonFileName,
+    required String userIntakeJsonFileName,
+    required String trackedDayJsonFileName,
+    required String recipeJsonFileName,
+    required String weightLogJsonFileName,
+    required String customActivityTemplateJsonFileName,
+    String goalSettingsJsonFileName = 'goal_settings.json',
+    String favouriteJsonFileName = 'user_favourites.json',
+    String userActivityCsvFileName = 'user_activity.csv',
+    String userIntakeCsvFileName = 'user_intake.csv',
+    String trackedDayCsvFileName = 'user_tracked_day.csv',
+    DayRange? range,
+  }) async {
+    archivedRange = range;
+    return Archive()..addFile(ArchiveFile('a.csv', 1, [0]));
+  }
+}
+
 /// Only reached after a successful import, which no test here has.
 class _UnusedSettingsBloc extends Fake implements SettingsBloc {}
 
@@ -141,6 +173,7 @@ final _provider = FakeHiveDBProvider();
 ExportImportBloc _bloc({
   Future<PlatformFile?> Function()? pickFile,
   Object? exportError,
+  ExportDataUsecase? exportDataUsecase,
   Object? sampleCsvError,
 }) {
   final userActivityRepository = UserActivityRepository(
@@ -159,7 +192,8 @@ ExportImportBloc _bloc({
   );
 
   return ExportImportBloc(
-    _ThrowingExportDataUsecase(exportError ?? StateError('unused')),
+    exportDataUsecase ??
+        _ThrowingExportDataUsecase(exportError ?? StateError('unused')),
     ImportDataUsecase(
       userActivityRepository,
       intakeRepository,
@@ -309,6 +343,25 @@ void main() {
       expect(
         (states.last as ExportImportError).reason,
         ExportImportFailureReason.writeFailed,
+      );
+    });
+
+    test('the range of an export reaches the archive and the file name '
+        '(#694)', () async {
+      final export = _RecordingExportDataUsecase();
+      final bloc = _bloc(exportDataUsecase: export);
+      addTearDown(bloc.close);
+      final range = DayRange(DateTime(2026, 9, 28), DateTime(2026, 10, 4));
+
+      await _drive(
+        bloc,
+        ExportDataEvent(format: ExportFormat.csv, range: range),
+      );
+
+      expect(export.archivedRange, range);
+      expect(
+        logs.singleWhere((r) => r.level == Level.SEVERE).error.toString(),
+        contains('opennutritracker-export-2026-09-28-to-2026-10-04.zip'),
       );
     });
 
