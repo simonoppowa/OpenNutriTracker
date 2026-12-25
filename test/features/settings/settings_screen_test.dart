@@ -15,6 +15,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/tip_jar_cubit.dart';
 import 'package:opennutritracker/features/settings/presentation/support/support_screen.dart';
@@ -24,6 +25,7 @@ import 'package:opennutritracker/features/settings/settings_screen.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
+import '../../helpers/fake_daily_totals_service.dart';
 import '../../helpers/fake_tip_store.dart';
 import '../../helpers/test_l10n.dart';
 
@@ -179,6 +181,7 @@ class _FakeProber extends Fake implements AiEndpointProber {}
 
 void _register({FlutterSecureStorage? storage}) {
   final getIt = GetIt.instance;
+  getIt.registerSingleton<DailyTotalsService>(FakeDailyTotalsService());
   getIt.registerSingleton<SettingsBloc>(_FakeSettingsBloc());
   getIt.registerSingleton<ProfileBloc>(_FakeProfileBloc());
   getIt.registerSingleton<HomeBloc>(_FakeHomeBloc());
@@ -243,16 +246,15 @@ void main() {
       // scrolls to a computed offset, which a fling never rests at. So this
       // pins the structural property the fix rests on instead, and says so
       // rather than implying wider cover.
-      await tester.pumpWidget(
-        embeddedIn(const SettingsScreen(embedded: true)),
-      );
+      await tester.pumpWidget(embeddedIn(const SettingsScreen(embedded: true)));
       await tester.pumpAndSettle();
 
       final scrollables = tester.widgetList(find.byType(Scrollable));
       expect(
         scrollables,
         hasLength(1),
-        reason: 'only the host scrollable — the embedded settings must add '
+        reason:
+            'only the host scrollable — the embedded settings must add '
             'none of its own',
       );
     });
