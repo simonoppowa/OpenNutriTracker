@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
@@ -14,6 +15,7 @@ import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_recent_ingredients_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/hide_recent_meal_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 
@@ -39,7 +41,7 @@ void main() {
     final intakes = IntakeRepository(IntakeDataSource(provider));
     final recipes = RecipeRepository(RecipeDataSource(provider));
     return GetRecentIngredientsUsecase(
-      GetIntakeUsecase(intakes, recipes),
+      GetIntakeUsecase(intakes, recipes, HiddenRecentDataSource(provider)),
       recipes,
       CustomMealDataSource(provider),
     );
@@ -401,6 +403,37 @@ void main() {
 
       final offered = await usecase.getRecentIngredients();
       expect(names(offered), ['Granola base']);
+    },
+  );
+
+  test(
+    'a food removed from the add-meal Recently list is still offered',
+    () async {
+      // #1198: removing hides a row from the add-meal Recently list only.
+      final intakeBox = await Hive.openBox<IntakeDBO>('recent_ingredients_hid');
+      final provider = FakeHiveDBProvider(
+        intakeBox: intakeBox,
+        recipeBox: recipeBox,
+        customMealBox: customMealBox,
+        hiddenRecentBox: await Hive.openBox<DateTime>(
+          'recent_ingredients_hide',
+        ),
+      );
+      final intakes = IntakeRepository(IntakeDataSource(provider));
+      final recipes = RecipeRepository(RecipeDataSource(provider));
+      final hidden = HiddenRecentDataSource(provider);
+      final getIntake = GetIntakeUsecase(intakes, recipes, hidden);
+      final picker = GetRecentIngredientsUsecase(
+        getIntake,
+        recipes,
+        CustomMealDataSource(provider),
+      );
+      await log('a', oats, DateTime(2026, 10, 1), repo: intakes);
+
+      await HideRecentMealUsecase(intakes, hidden).hide(oats);
+
+      expect(await getIntake.getRecentIntake(), isEmpty);
+      expect(names(await picker.getRecentIngredients()), ['Oats']);
     },
   );
 

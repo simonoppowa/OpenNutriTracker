@@ -33,7 +33,9 @@ class GetRecentIngredientsUsecase {
   /// the recipe importers give every ingredient an id of its own, so a food
   /// in ten imported recipes would otherwise fill ten rows.
   Future<List<MealEntity>> getRecentIngredients() async {
-    final intakes = await _getIntakeUsecase.getRecentIntake();
+    // A food removed from the add-meal Recently list (#1198) is still one
+    // this profile logged, so the picker keeps offering it.
+    final intakes = await _getIntakeUsecase.getRecentIntakeIncludingHidden();
     final library = {
       for (final meal in _customMealDataSource.getAllCustomMeals())
         meal.code ?? meal.name: meal,
