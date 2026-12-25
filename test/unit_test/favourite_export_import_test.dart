@@ -173,6 +173,7 @@ class _EmptyConfigRepository extends ConfigRepository {
     required double? carbGoalGrams,
     required double? proteinGoalGrams,
     required double? fatGoalGrams,
+    required Map<String, double>? nutrientGoals,
   }) async {}
 }
 

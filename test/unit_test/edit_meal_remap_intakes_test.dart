@@ -6,11 +6,11 @@ import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.d
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
-import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/profile_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
@@ -62,6 +62,8 @@ void main() {
     trackedDayBox = await Hive.openBox<TrackedDayDBO>('remap_tracked_$stamp');
     otherIntakeBox = await Hive.openBox<IntakeDBO>('remap_other_$stamp');
     profileBox = await Hive.openBox<ProfileDBO>('remap_profiles_$stamp');
+    // A new tracked day reads the profile's nutrient goals (#1316).
+    final configBox = await Hive.openBox<ConfigDBO>('remap_config_$stamp');
     await profileBox.addAll([
       ProfileDBO(
         id: 'me',
@@ -79,10 +81,10 @@ void main() {
     db = _ProfilesHiveDBProvider(
       profiles: profileBox,
       scopedIntakeBoxes: {'_partner': otherIntakeBox},
-      configBox: await Hive.openBox<ConfigDBO>('remap_config_$stamp'),
       customMealBox: customMealBox,
       intakeBox: intakeBox,
       trackedDayBox: trackedDayBox,
+      configBox: configBox,
     );
     favourites = _RecordingFavouriteMealRepository();
     bloc = EditMealBloc(
@@ -417,10 +419,10 @@ class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
   _ProfilesHiveDBProvider({
     required Box<ProfileDBO> profiles,
     required Map<String, Box<IntakeDBO>> scopedIntakeBoxes,
-    super.configBox,
     super.customMealBox,
     super.intakeBox,
     super.trackedDayBox,
+    super.configBox,
   }) : _profiles = profiles,
        scopedIntakeBoxes = Map.of(scopedIntakeBoxes),
        super(activeProfileId: 'me');

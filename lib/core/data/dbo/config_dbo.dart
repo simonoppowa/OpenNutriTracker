@@ -234,6 +234,17 @@ class ConfigDBO extends HiveObject {
   @HiveField(47)
   double? userFatGoalGrams;
 
+  // #1316: the goals set under Settings → Nutrient goals, keyed by
+  // [NutrientGoalKeys]. Every tracked day created afterwards starts with
+  // them; days that already exist keep the goals they have. Per profile,
+  // like the kcal and macro goals (`ConfigDataSource._readMerged`). A
+  // nutrient missing from the map uses its default reference value. Null
+  // means the goals were never saved; an empty map that they were cleared.
+  // Field 48 because 43–47 are claimed by goal fields in other open
+  // changes.
+  @HiveField(48)
+  Map<String, double>? userNutrientGoals;
+
   ConfigDBO(
     this.hasAcceptedDisclaimer,
     this.hasAcceptedPolicy,
@@ -279,6 +290,7 @@ class ConfigDBO extends HiveObject {
     this.userCarbGoalGrams,
     this.userProteinGoalGrams,
     this.userFatGoalGrams,
+    this.userNutrientGoals,
   });
 
   factory ConfigDBO.empty() =>

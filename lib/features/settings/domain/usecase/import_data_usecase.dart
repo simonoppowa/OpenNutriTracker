@@ -207,6 +207,7 @@ class ImportDataUsecase {
           carbGoalGrams: goalSettings.carbGoalGrams,
           proteinGoalGrams: goalSettings.proteinGoalGrams,
           fatGoalGrams: goalSettings.fatGoalGrams,
+          nutrientGoals: goalSettings.nutrientGoals,
         );
       }
 

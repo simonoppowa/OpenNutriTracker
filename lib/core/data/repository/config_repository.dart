@@ -121,6 +121,7 @@ class ConfigRepository {
     required double? carbGoalGrams,
     required double? proteinGoalGrams,
     required double? fatGoalGrams,
+    required Map<String, double>? nutrientGoals,
   }) async {
     await _configDataSource.setConfigGoalSettings(
       kcalAdjustment: kcalAdjustment,
@@ -133,6 +134,7 @@ class ConfigRepository {
       carbGoalGrams: carbGoalGrams,
       proteinGoalGrams: proteinGoalGrams,
       fatGoalGrams: fatGoalGrams,
+      nutrientGoals: nutrientGoals,
     );
   }
 
@@ -208,6 +210,10 @@ class ConfigRepository {
 
   Future<void> setConfigDailyWaterGoalMl(int goalMl) async {
     await _configDataSource.setConfigDailyWaterGoalMl(goalMl);
+  }
+
+  Future<void> setConfigUserNutrientGoals(Map<String, double> goals) async {
+    await _configDataSource.setConfigUserNutrientGoals(goals);
   }
 
   Future<void> setFastingWarningAcknowledged(bool acknowledged) async {

@@ -61,6 +61,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         userCarbGoalGrams: (fields[45] as num?)?.toDouble(),
         userProteinGoalGrams: (fields[46] as num?)?.toDouble(),
         userFatGoalGrams: (fields[47] as num?)?.toDouble(),
+        userNutrientGoals: (fields[48] as Map?)?.cast<String, double>(),
       )
       ..userCarbGoalPct = (fields[6] as num?)?.toDouble()
       ..userProteinGoalPct = (fields[7] as num?)?.toDouble()
@@ -70,7 +71,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(47)
+      ..writeByte(48)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -164,7 +165,9 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..writeByte(46)
       ..write(obj.userProteinGoalGrams)
       ..writeByte(47)
-      ..write(obj.userFatGoalGrams);
+      ..write(obj.userFatGoalGrams)
+      ..writeByte(48)
+      ..write(obj.userNutrientGoals);
   }
 
   @override
@@ -248,6 +251,8 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
         userProteinGoalGrams: (json['userProteinGoalGrams'] as num?)
             ?.toDouble(),
         userFatGoalGrams: (json['userFatGoalGrams'] as num?)?.toDouble(),
+        userNutrientGoals: (json['userNutrientGoals'] as Map<String, dynamic>?)
+            ?.map((k, e) => MapEntry(k, (e as num).toDouble())),
       )
       ..userCarbGoalPct = (json['userCarbGoalPct'] as num?)?.toDouble()
       ..userProteinGoalPct = (json['userProteinGoalPct'] as num?)?.toDouble()
@@ -303,6 +308,7 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   'userCarbGoalGrams': instance.userCarbGoalGrams,
   'userProteinGoalGrams': instance.userProteinGoalGrams,
   'userFatGoalGrams': instance.userFatGoalGrams,
+  'userNutrientGoals': instance.userNutrientGoals,
 };
 
 const _$AppThemeDBOEnumMap = {

@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 
 class TrackedDayEntity extends Equatable {
   static const maxKcalDifferenceOverGoal = 500;
@@ -74,7 +75,7 @@ class TrackedDayEntity extends Equatable {
     double? finite(double? value) =>
         value != null && value.isFinite ? value : null;
     return TrackedDayEntity(
-      day: trackedDayDBO.day,
+      day: trackedDayDBO.calendarDay,
       calorieGoal: trackedDayDBO.calorieGoal,
       caloriesTracked: finite(trackedDayDBO.caloriesTracked) ?? 0,
       carbsGoal: trackedDayDBO.carbsGoal,
@@ -96,6 +97,21 @@ class TrackedDayEntity extends Equatable {
       macroGoalsInGrams: trackedDayDBO.macroGoalsInGrams,
     );
   }
+
+  /// The day's own nutrient goals, keyed by [NutrientGoalKeys]: only those
+  /// it has, and only valid amounts (#1316).
+  Map<String, double> get nutrientGoals => NutrientGoalKeys.sanitise({
+    NutrientGoalKeys.fibre: ?fibreGoal,
+    NutrientGoalKeys.satFat: ?satFatGoal,
+    NutrientGoalKeys.sugars: ?sugarsGoal,
+    NutrientGoalKeys.sodium: ?sodiumGoal,
+    NutrientGoalKeys.calcium: ?calciumGoal,
+    NutrientGoalKeys.iron: ?ironGoal,
+    NutrientGoalKeys.potassium: ?potassiumGoal,
+    NutrientGoalKeys.vitaminD: ?vitaminDGoal,
+    NutrientGoalKeys.vitaminB12: ?vitaminB12Goal,
+    NutrientGoalKeys.magnesium: ?magnesiumGoal,
+  });
 
   /// True when the day counts anything eaten. A row can count nothing: its
   /// entries were deleted, a day-boundary move listed them on another day

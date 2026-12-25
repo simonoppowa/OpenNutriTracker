@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_nutriments_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/physical_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/csv_row_parser.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/web_url.dart';
@@ -73,6 +74,9 @@ class CsvDataExporter {
     // here was written before #775 and holds its micronutrients in raw
     // grams, which the importer scales into app units (#1152).
     'meal_data_version',
+    // Mirrors `IntakeDBO.loggedUtcOffsetMinutes`: the zone `date_time` was
+    // logged in. Absent from files of builds up to 2.7.0.
+    'logged_utc_offset_minutes',
   ];
 
   static const userActivityColumns = <String>[
@@ -91,6 +95,7 @@ class CsvDataExporter {
     'user_kcal',
     'external_id',
     'source_reported_kcal',
+    'logged_utc_offset_minutes',
   ];
 
   static const trackedDayColumns = <String>[
@@ -122,7 +127,9 @@ class CsvDataExporter {
       final n = meal.nutriments;
       final cells = <String>[
         _cell(intake.id),
-        _cell(intake.dateTime.toIso8601String()),
+        _cell(
+          LoggedTime.exportText(intake.dateTime, intake.loggedUtcOffsetMinutes),
+        ),
         _cell(intake.type.name),
         _num(intake.amount),
         _cell(intake.unit),
@@ -163,6 +170,7 @@ class CsvDataExporter {
         _num(n.vitaminB12100),
         _num(n.niacin100),
         _num(meal.dataVersion?.toDouble()),
+        _offsetCell(intake.dateTime, intake.loggedUtcOffsetMinutes),
       ];
       buf.writeln(cells.join(','));
     }
@@ -181,7 +189,9 @@ class CsvDataExporter {
       final tagsCell = pa.tags.join('|');
       final cells = <String>[
         _cell(activity.id),
-        _cell(activity.date.toIso8601String()),
+        _cell(
+          LoggedTime.exportText(activity.date, activity.loggedUtcOffsetMinutes),
+        ),
         _num(activity.duration),
         _num(activity.burnedKcal),
         _cell(pa.code),
@@ -193,6 +203,7 @@ class CsvDataExporter {
         _num(activity.userKcal),
         _cell(activity.externalId),
         _num(activity.sourceReportedKcal),
+        _offsetCell(activity.date, activity.loggedUtcOffsetMinutes),
       ];
       buf.writeln(cells.join(','));
     }
@@ -205,7 +216,7 @@ class CsvDataExporter {
     buf.writeln(trackedDayColumns.join(','));
     for (final d in days) {
       final cells = <String>[
-        _cell(d.day.toIso8601String()),
+        _cell(d.calendarDay.toIso8601String()),
         _num(d.calorieGoal),
         _num(d.caloriesTracked),
         _num(d.carbsGoal),
@@ -272,6 +283,7 @@ class CsvDataExporter {
         nutriments: nutriments,
         dataVersion: _double(row['meal_data_version'])?.toInt(),
       );
+      final loggedAt = _loggedAt(row, 'date_time');
       out.add(
         IntakeDBO(
           id: row['id'] ?? '',
@@ -279,7 +291,8 @@ class CsvDataExporter {
           amount: _double(row['amount']) ?? 0,
           type: _parseIntakeType(row['type']),
           meal: meal,
-          dateTime: DateTime.parse(row['date_time'] ?? ''),
+          dateTime: LoggedTime.momentOfText(loggedAt),
+          loggedUtcOffsetMinutes: LoggedTime.offsetOfText(loggedAt),
         ),
       );
     }
@@ -306,16 +319,18 @@ class CsvDataExporter {
         tags,
         _parsePhysicalActivityType(row['type']),
       );
+      final loggedAt = _loggedAt(row, 'date');
       out.add(
         UserActivityDBO(
           row['id'] ?? '',
           _double(row['duration']) ?? 0,
           _double(row['burned_kcal']) ?? 0,
-          DateTime.parse(row['date'] ?? ''),
+          LoggedTime.momentOfText(loggedAt),
           pa,
           userKcal: _double(row['user_kcal']),
           externalId: _nullable(row['external_id']),
           sourceReportedKcal: _double(row['source_reported_kcal']),
+          loggedUtcOffsetMinutes: LoggedTime.offsetOfText(loggedAt),
         ),
       );
     }
@@ -356,6 +371,16 @@ class CsvDataExporter {
         .map((l) => CsvRowParser.splitRow(l).map((c) => c.trim()).toList())
         .toList();
   }
+
+  static String _offsetCell(DateTime stored, int? loggedOffsetMinutes) =>
+      '${LoggedTime.exportOffset(stored, loggedOffsetMinutes) ?? ''}';
+
+  /// The time in [column] with the row's offset, for [LoggedTime].
+  static String _loggedAt(Map<String, String> row, String column) =>
+      LoggedTime.withOffset(
+        row[column] ?? '',
+        _double(row['logged_utc_offset_minutes']),
+      );
 
   static Map<String, String> _zip(List<String> header, List<String> row) {
     final map = <String, String>{};

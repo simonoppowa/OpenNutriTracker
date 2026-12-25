@@ -3,6 +3,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
@@ -41,6 +42,13 @@ class TrackedDayDataSource {
         ConfigDataSource(_db).getConfigNow(),
       ).macroGramGoals !=
       null;
+
+  /// The nutrient goals the user has set for this source's profile, the
+  /// ones a newly created day starts with (#1316). Read without a yield,
+  /// so a caller can stamp them and write the row in one step.
+  Map<String, double> userNutrientGoalsNow() => NutrientGoalKeys.sanitise(
+    ConfigDataSource(_db).getConfigNow().userNutrientGoals,
+  );
 
   /// Writes [trackedDayDBO] with the current goals, and records the mode its
   /// macro goals were set in.
@@ -100,7 +108,8 @@ class TrackedDayDataSource {
     List<TrackedDayDBO> trackedDays = _trackedDayBox.values
         .where(
           (trackedDay) =>
-              !trackedDay.day.isBefore(start) && !trackedDay.day.isAfter(end),
+              !trackedDay.calendarDay.isBefore(start) &&
+              !trackedDay.calendarDay.isAfter(end),
         )
         .toList();
     return trackedDays;

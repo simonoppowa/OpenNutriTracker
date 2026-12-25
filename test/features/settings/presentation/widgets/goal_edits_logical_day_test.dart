@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
-import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
@@ -58,9 +57,9 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
       trackedDayUpdates.add(day);
 
   @override
-  Future<TrackedDayEntity?> getTodayTrackedDay(DateTime day) async {
+  Future<Map<String, double>> getNutrientGoalsToEdit(DateTime day) async {
     trackedDayReads.add(day);
-    return null;
+    return const {};
   }
 
   @override

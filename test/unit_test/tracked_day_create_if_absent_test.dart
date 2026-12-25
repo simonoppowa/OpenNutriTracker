@@ -160,11 +160,12 @@ void main() {
   setUp(() async {
     Hive.init('.');
     box = await Hive.openBox<TrackedDayDBO>('tracked_day_if_absent_test');
+    // A new tracked day reads the profile's nutrient goals (#1316).
+    final configBox = await Hive.openBox<ConfigDBO>(
+      'tracked_day_if_absent_config_test',
+    );
     dataSource = TrackedDayDataSource(
-      FakeHiveDBProvider(
-        configBox: await Hive.openBox<ConfigDBO>('tracked_day_absent_config'),
-        trackedDayBox: box,
-      ),
+      FakeHiveDBProvider(trackedDayBox: box, configBox: configBox),
     );
     repository = TrackedDayRepository(dataSource);
   });
