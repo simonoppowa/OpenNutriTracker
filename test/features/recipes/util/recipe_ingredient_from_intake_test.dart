@@ -99,10 +99,19 @@ void main() {
 
   test('the shown amount is short, the stored weight exact', () {
     expect(of(_logged(33.333333, 'g')), (33.33, 'g', 33.333333));
-    expect(of(_logged(10, 'serving', servingQuantity: 30)), (
-      0.33,
+  });
+
+  test('an amount two decimals cannot hold in its unit becomes a weight', () {
+    // A cup of 240 g, logged as a portion of a food with a 38 g serving.
+    expect(of(_logged(240, 'serving', servingQuantity: 38)), (240, 'g', 240));
+    // Edited to a weight since: 0.08 servings would be 96 g.
+    expect(of(_logged(100, 'serving', servingQuantity: 1200)), (100, 'g', 100));
+    expect(of(_logged(100, 'oz')), (100, 'g', 100));
+    // What was typed with two decimals stays.
+    expect(of(_logged(22.8, 'serving', servingQuantity: 38)), (
+      0.6,
       'serving',
-      10,
+      22.8,
     ));
   });
 

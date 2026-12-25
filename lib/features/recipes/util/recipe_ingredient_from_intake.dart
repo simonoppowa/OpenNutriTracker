@@ -13,19 +13,26 @@ RecipeIngredientEntity recipeIngredientFromIntake(IntakeEntity intake) {
   final meal = intake.meal;
   final base = intake.amount.isFinite ? intake.amount : 0.0;
   final servingQuantity = meal.servingQuantity ?? 0;
+  final typedVolume = const {'ml', 'fl.oz', 'fl oz'}.contains(intake.unit);
+  final baseUnit = meal.isLiquid || (typedVolume && !meal.isSolid) ? 'ml' : 'g';
 
-  final (amount, unit) = switch (intake.unit) {
+  var (amount, unit) = switch (intake.unit) {
     'serving' when servingQuantity > 0 => (base / servingQuantity, 'serving'),
     'oz' when !meal.isLiquid => (UnitCalc.gToOz(base), 'oz'),
     'fl.oz' || 'fl oz' when !meal.isSolid => (UnitCalc.mlToFlOz(base), 'fl.oz'),
-    'ml' when !meal.isSolid => (base, 'ml'),
-    _ => (base, meal.isLiquid ? 'ml' : 'g'),
+    _ => (base, baseUnit),
   };
+  // The sheet takes two decimals and works the weight out from them again.
+  // Where they cannot hold the amount, that would change the weight.
+  if ((amount - _twoDecimals(amount)).abs() > 1e-4) {
+    (amount, unit) = (base, baseUnit);
+  }
   return RecipeIngredientEntity(
     snapshotMeal: meal,
-    // The sheet takes two decimals.
-    amount: double.parse(amount.toStringAsFixed(2)),
+    amount: _twoDecimals(amount),
     unit: unit,
     convertedAmountG: base,
   );
 }
+
+double _twoDecimals(double value) => double.parse(value.toStringAsFixed(2));
