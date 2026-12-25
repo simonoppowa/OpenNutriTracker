@@ -182,19 +182,29 @@ class ExportDataUsecase {
   /// `/document/msf:1234` elsewhere). Only a last segment ending in `.zip`
   /// is taken for a name, so an id is never shown to the user as one.
   ///
+  /// Saved with no folder in between, the segment starts with the volume
+  /// (`/document/primary:x.zip`, `home:` for the Documents root, an id like
+  /// `1A2B-3C4D:` for an SD card), which is no part of the name.
+  ///
   /// Only the last segment is decoded, and a name that does not decode
   /// (`%FF` is valid URI syntax but not UTF-8) is left unknown. The file is
   /// already written by now, so this must never throw: anything thrown
   /// here would be reported as a failed write.
   static String? _savedFileName(Uri savedUri) {
-    final String last;
+    final segments = savedUri.path.split('/');
+    final startsWithVolume =
+        !savedUri.isScheme('file') &&
+        segments.length > 1 &&
+        segments[segments.length - 2] == 'document';
+    String last;
     try {
-      last = Uri.decodeComponent(savedUri.path.split('/').last);
+      last = Uri.decodeComponent(segments.last);
     } on FormatException {
       return null;
     } on ArgumentError {
       return null;
     }
+    if (startsWithVolume) last = last.substring(last.indexOf(':') + 1);
     if (!last.toLowerCase().endsWith('.$_exportExtension')) return null;
     return last;
   }
@@ -202,9 +212,8 @@ class ExportDataUsecase {
   /// Builds the bundle in memory, without touching the file picker.
   ///
   /// Split out so a test can assert what actually lands in the archive.
-  /// `exportData` cannot be driven from a test — it ends in
-  /// `FilePicker.saveFile` — so before this seam existed, the only thing
-  /// covered was which photo paths get *collected*. Nothing checked that
+  /// Before this seam existed, the only thing covered was which photo
+  /// paths get *collected*. Nothing checked that
   /// the bytes reached the zip under the right name, which is the half of
   /// #1061 that matters to someone restoring a backup.
   ///

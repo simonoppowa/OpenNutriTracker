@@ -160,6 +160,32 @@ void main() {
       },
     );
 
+    for (final volume in ['primary', 'home', '1A2B-3C4D']) {
+      test('a save straight into the root of the $volume: volume is named '
+          'without the volume', () async {
+        // With no folder in between, the volume sits in the same path
+        // segment as the name: internal storage, the Documents root, an SD
+        // card.
+        final saved = await _export(
+          (_, _) async =>
+              _androidResult('/document/$volume:opennutritracker-export.zip'),
+        );
+
+        expect(saved!.fileName, _offeredName);
+      });
+    }
+
+    test('a colon in the name of a real file is kept', () async {
+      final saved = await _export((_, bytes) async {
+        final folder = Directory('${tempDir.path}/document')..createSync();
+        final file = File('${folder.path}/backup 10:30.zip')
+          ..writeAsBytesSync(bytes);
+        return file.uri;
+      });
+
+      expect(saved!.fileName, 'backup 10:30.zip');
+    });
+
     test(
       'a renamed save to a real file is checked at the renamed path',
       () async {
