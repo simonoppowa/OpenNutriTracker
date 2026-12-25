@@ -9,7 +9,7 @@ class WorkoutImportReport {
   /// that were not looked at.
   final bool completed;
 
-  /// Start of the window that was read. Null when nothing was read.
+  /// Start of the window that was read. Set whenever [completed] is true.
   final DateTime? from;
 
   final int imported;

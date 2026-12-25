@@ -19,6 +19,13 @@ class HealthSyncReport extends StatelessWidget {
     required this.platformName,
   });
 
+  /// How many workouts came in. "No new workouts" only where that is true:
+  /// one left out for want of calories is new, it just can't be used.
+  static String importedLabel(S s, WorkoutImportReport report) =>
+      report.imported == 0 && report.hasUnusableWorkouts
+      ? s.healthSyncNoneImportedLabel
+      : s.healthSyncImportedCountLabel(report.imported);
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -51,10 +58,7 @@ class HealthSyncReport extends StatelessWidget {
     }
     return [
       s.healthSyncReportFoundLabel(report.found, platformName, since),
-      if (report.imported > 0)
-        s.healthSyncImportedCountLabel(report.imported)
-      else
-        s.healthSyncNoneImportedLabel,
+      importedLabel(s, report),
       if (report.alreadyImported > 0)
         s.healthSyncReportAlreadyImportedLabel(report.alreadyImported),
       if (report.deletedEarlier > 0)

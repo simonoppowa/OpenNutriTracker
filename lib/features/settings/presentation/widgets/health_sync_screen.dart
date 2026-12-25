@@ -2,7 +2,6 @@ import 'dart:io' show Platform;
 
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_connect_workout_reader.dart';
@@ -209,11 +208,18 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
   /// Runs an import the user is waiting on, and tells them how it went.
   /// [reportCount] is false on the opt-in path, where the switch flipping is
   /// the feedback and a "no new workouts" toast would only read as a failure.
-  /// The report under the row is there either way.
+  /// Either way, a finished run leaves its report under the row.
   Future<void> _runImport({bool reportCount = true}) async {
     if (mounted) setState(() => _report = null);
     try {
       final report = await locator<ImportWorkoutsUsecase>().syncNow();
+      // Before anything that needs this screen: the import may outlast it, and
+      // the diary has changed either way.
+      if (report.imported > 0) {
+        locator<HomeBloc>().add(const LoadItemsEvent());
+        locator<DiaryBloc>().add(const LoadDiaryYearEvent());
+        locator<CalendarDayBloc>().add(RefreshCalendarDayEvent());
+      }
       await _reloadWatermark();
       if (!mounted) return;
       final s = S.of(context);
@@ -222,17 +228,8 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
       } else {
         setState(() => _report = report);
         if (reportCount) {
-          _showMessage(
-            report.imported == 0 && report.hasUnusableWorkouts
-                ? s.healthSyncNoneImportedLabel
-                : s.healthSyncImportedCountLabel(report.imported),
-          );
+          _showMessage(HealthSyncReport.importedLabel(s, report));
         }
-      }
-      if (report.imported > 0) {
-        locator<HomeBloc>().add(const LoadItemsEvent());
-        locator<DiaryBloc>().add(const LoadDiaryYearEvent());
-        locator<CalendarDayBloc>().add(RefreshCalendarDayEvent());
       }
     } catch (error, stackTrace) {
       _log.warning('Workout import failed', error, stackTrace);
@@ -247,8 +244,7 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
     final s = S.of(context);
     final accessDenied =
         error is HealthAccessDeniedError ||
-        error is PlatformException &&
-            error.code == HealthConnectWorkoutReader.permissionDeniedCode;
+        HealthConnectWorkoutReader.isPermissionDenied(error);
     return accessDenied
         ? s.healthSyncPermissionDeniedLabel(healthPlatformName)
         : s.healthSyncFailedLabel(healthPlatformName);

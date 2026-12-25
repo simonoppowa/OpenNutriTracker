@@ -64,7 +64,7 @@ class ImportWorkoutsUsecase {
   /// each read the same workouts, each find nothing filed against them yet,
   /// and each write them — the same session logged twice, raising the day's
   /// goal twice. A caller arriving while a run is under way waits on that run
-  /// instead of starting a second one, so the whole read → dedupe → write →
+  /// instead of starting a second one next to it, so the whole read → dedupe → write →
   /// watermark sequence is effectively serialized.
   Future<WorkoutImportReport>? _inFlight;
 
@@ -177,6 +177,7 @@ class ImportWorkoutsUsecase {
   /// Joins a run in flight only when that one reads the whole window too; the
   /// outcome of a shorter one would not answer what the user asked.
   Future<WorkoutImportReport> syncNow() async {
+    final profileId = _hiveDBProvider.activeProfileId;
     for (
       var inFlight = _inFlightForActiveProfile;
       inFlight != null;
@@ -188,6 +189,11 @@ class ImportWorkoutsUsecase {
       } catch (_) {
         // Its own caller deals with that; this run makes its own attempt.
       }
+    }
+    // The user asked for the profile they were on, not for the one they
+    // switched to while this waited.
+    if (!_stillOnProfile(profileId)) {
+      return const WorkoutImportReport(completed: false);
     }
     return await _start(fullWindow: true);
   }
@@ -210,12 +216,13 @@ class ImportWorkoutsUsecase {
     });
   }
 
-  /// Where a run reads from: [overlapTolerance] before the watermark, or the
-  /// backfill window when there is none.
+  /// Where a run reads from: [overlapTolerance] before the watermark. Without
+  /// one, the start of the backfill window takes its place.
   ///
-  /// [fullWindow] reaches back at least [ConfigEntity.healthImportBackfillDays]
-  /// and no further than that without an older watermark: Health Connect
-  /// refuses reads from more than 30 days before access was granted.
+  /// [fullWindow] reaches back at least [ConfigEntity.healthImportBackfillDays].
+  /// It leaves out the tolerance when there is no older watermark, because
+  /// Health Connect documents an error for reads from more than 30 days before
+  /// access was granted.
   DateTime _windowStart(
     DateTime to,
     DateTime? lastImportAt, {
@@ -259,8 +266,11 @@ class ImportWorkoutsUsecase {
     // Deleting an imported workout has to stick. The dedupe set above is
     // built from the activities on file, so a deleted one leaves nothing
     // behind to recognise it by and the overlapping re-read would file it
-    // all over again.
-    final deletedIds = config.healthDeletedExternalIds;
+    // all over again. Read after the activities, not taken from the config
+    // this run started with: a workout deleted during the platform read would
+    // be in neither set.
+    final deletedIds =
+        (await _configRepository.getConfig()).healthDeletedExternalIds;
     final activityByCode = {
       for (final activity
           in await _getPhysicalActivityUsecase.getAllPhysicalActivities())

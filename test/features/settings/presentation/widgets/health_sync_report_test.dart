@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,8 +68,12 @@ class _FakeImportWorkoutsUsecase extends Fake implements ImportWorkoutsUsecase {
   late WorkoutImportReport report;
   Object? error;
 
+  /// Holds the import open.
+  Completer<void>? gate;
+
   @override
   Future<WorkoutImportReport> syncNow() async {
+    await gate?.future;
     final error = this.error;
     if (error != null) throw error;
     return report;
@@ -228,6 +234,45 @@ void main() {
       l10nEn.healthSyncReportNoEnergyHint(platform),
     ]);
     expect(homeBloc.reloads, 0);
+  });
+
+  testWidgets('with nothing left to import, message and report agree', (
+    tester,
+  ) async {
+    importWorkoutsUsecase.report = WorkoutImportReport(
+      completed: true,
+      from: from,
+      alreadyImported: 3,
+      deletedEarlier: 1,
+    );
+
+    await pumpScreen(tester);
+    await tapImportNow(tester);
+
+    expect(inSnackBar('No new workouts'), findsOneWidget);
+    expect(reportLines(tester), [
+      'Found 4 workouts in $platform since $since',
+      'No new workouts',
+      '3 workouts were already imported',
+      '1 workout left out: you deleted it earlier',
+    ]);
+  });
+
+  testWidgets('the diary reloads when the screen was left mid-import', (
+    tester,
+  ) async {
+    importWorkoutsUsecase
+      ..gate = Completer<void>()
+      ..report = WorkoutImportReport(completed: true, from: from, imported: 1);
+
+    await pumpScreen(tester);
+    await tapImportNow(tester);
+    await tester.pumpWidget(const SizedBox());
+    importWorkoutsUsecase.gate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(homeBloc.reloads, 1);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('an empty health store says so and what to check', (

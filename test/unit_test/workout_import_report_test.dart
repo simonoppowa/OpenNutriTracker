@@ -318,6 +318,21 @@ void main() {
       expect(await importedIds(), isEmpty);
     });
 
+    test('a workout deleted while the import reads', () async {
+      healthConnect.addWorkout('run', today);
+      await usecase.syncNow();
+      healthConnect.readGates.addAll([Completer(), Completer()]);
+
+      final sync = usecase.syncNow();
+      await pumpEventQueue();
+      expect(healthConnect.windows, hasLength(2));
+      await deleteImported('run');
+      healthConnect.readGates.last.complete();
+
+      expect(await sync, isReport(deletedEarlier: 1));
+      expect(await importedIds(), isEmpty);
+    });
+
     test('a mix adds up to what was found', () async {
       healthConnect.addWorkout('kept', DateTime(2026, 5, 20, 7));
       healthConnect.addWorkout('deleted', DateTime(2026, 5, 21, 7));
@@ -477,6 +492,22 @@ void main() {
       healthConnect.readError = null;
 
       expect(await sync, isReport(imported: 1));
+    });
+
+    test('starts nothing for a profile switched to while it waited', () async {
+      healthConnect.addWorkout('run', today);
+      healthConnect.readGates.add(Completer<void>());
+
+      final background = usecase.importNow();
+      final sync = usecase.syncNow();
+      await pumpEventQueue();
+      provider.activeProfileId = 'profile-b';
+      healthConnect.readGates.single.complete();
+
+      expect(await background, 0);
+      expect(await sync, isReport(completed: false));
+      expect(healthConnect.windows, hasLength(1));
+      expect(await importedIds(), isEmpty);
     });
 
     test('a second sync and a background run join the first', () async {
