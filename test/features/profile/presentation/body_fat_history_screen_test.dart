@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/data/repository/body_fat_log_repository.dart';
@@ -17,10 +20,17 @@ import '../../../helpers/test_l10n.dart';
 /// One reading per day, as the real log keeps them.
 class _MemoryRepository extends Fake implements BodyFatLogRepository {
   final Map<DateTime, double> readings = {};
+  bool failsToWrite = false;
+
+  void _checkWrite() {
+    if (failsToWrite) throw const FileSystemException('disk full');
+  }
 
   @override
-  Future<void> addEntry(BodyFatLogEntity entry) async =>
-      readings[entry.day] = entry.percent;
+  Future<void> addEntry(BodyFatLogEntity entry) async {
+    _checkWrite();
+    readings[entry.day] = entry.percent;
+  }
 
   @override
   Future<List<BodyFatLogEntity>> getAllEntries() async => [
@@ -29,7 +39,10 @@ class _MemoryRepository extends Fake implements BodyFatLogRepository {
   ];
 
   @override
-  Future<void> deleteEntry(DateTime day) async => readings.remove(day);
+  Future<void> deleteEntry(DateTime day) async {
+    _checkWrite();
+    readings.remove(day);
+  }
 }
 
 DateTime _daysAgo(int days) {
@@ -236,7 +249,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.delete_outline));
     await tester.pumpAndSettle();
     expect(log.readings, isEmpty);
-    expect(find.text(l10nEn.bodyFatDeletedSnackbar), findsOneWidget);
+    expect(find.text(l10nEn.itemDeletedSnackbar), findsOneWidget);
 
     await tester.tap(find.text(l10nEn.bodyFatUndoLabel));
     await tester.pumpAndSettle();
@@ -334,6 +347,71 @@ void main() {
       hasLength(2),
     );
     expect(find.text('30%'), findsOneWidget);
+  });
+
+  testWidgets('a reading that cannot be saved is reported, not dropped '
+      'silently', (tester) async {
+    log.failsToWrite = true;
+    await pump(tester);
+    await tester.tap(add());
+    await tester.pumpAndSettle();
+    await tester.enterText(field, '22.5');
+    await tester.tap(ok);
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10nEn.bodyFatSaveError), findsOneWidget);
+    expect(reloads.trendsReloaded, isFalse);
+  });
+
+  testWidgets('a failed delete keeps the reading and offers no Undo', (
+    tester,
+  ) async {
+    log.readings[_daysAgo(0)] = 22.5;
+    log.failsToWrite = true;
+    await pump(tester);
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10nEn.bodyFatSaveError), findsOneWidget);
+    expect(find.text(l10nEn.bodyFatUndoLabel), findsNothing);
+    expect(find.widgetWithText(ListTile, '22.5%'), findsOneWidget);
+  });
+
+  testWidgets('a failed Undo is reported', (tester) async {
+    log.readings[_daysAgo(0)] = 22.5;
+    await pump(tester);
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+    log.failsToWrite = true;
+    await tester.tap(find.text(l10nEn.bodyFatUndoLabel));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10nEn.bodyFatSaveError), findsOneWidget);
+    expect(log.readings, isEmpty);
+  });
+
+  testWidgets('a large font does not cut off the chart\'s values', (
+    tester,
+  ) async {
+    log.readings.addAll({_daysAgo(0): 22.5, _daysAgo(9): 23.5});
+    await pump(tester, textScale: 2);
+
+    final labels = tester.renderObjectList<RenderParagraph>(
+      find.descendant(
+        of: find.descendant(
+          of: find.byType(LineChart),
+          matching: find.textContaining('%'),
+        ),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(labels, isNotEmpty);
+    for (final label in labels) {
+      expect(
+        label.size.width,
+        greaterThanOrEqualTo(label.getMaxIntrinsicWidth(double.infinity)),
+      );
+    }
   });
 
   testWidgets('fits a narrow phone at a large font', (tester) async {

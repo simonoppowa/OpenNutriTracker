@@ -123,10 +123,14 @@ class BodyFatTrendChart extends StatelessWidget {
                     // The padded bounds are off the grid of labels.
                     minIncluded: false,
                     maxIncluded: false,
-                    getTitlesWidget: (value, meta) => Text(
-                      formatBodyFatPercent(value, localeTag),
-                      maxLines: 1,
-                      style: theme.textTheme.labelSmall,
+                    // Shrinks at a large font, which would cut off the "%".
+                    getTitlesWidget: (value, meta) => FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        formatBodyFatPercent(value, localeTag),
+                        maxLines: 1,
+                        style: theme.textTheme.labelSmall,
+                      ),
                     ),
                   ),
                 ),

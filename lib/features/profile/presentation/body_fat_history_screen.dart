@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/body_fat_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_body_fat_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_body_fat_log_usecase.dart';
@@ -23,6 +24,8 @@ class BodyFatHistoryScreen extends StatefulWidget {
 }
 
 class _BodyFatHistoryScreenState extends State<BodyFatHistoryScreen> {
+  static final _log = Logger('BodyFatHistoryScreen');
+
   /// The range that shows the whole history.
   static const _allRange = 0;
 
@@ -50,15 +53,28 @@ class _BodyFatHistoryScreenState extends State<BodyFatHistoryScreen> {
     if (mounted) setState(() => _entries = entries);
   }
 
-  Future<void> _reloadAfterChange() async {
+  /// Runs [write] and reloads. Says so and returns false when it fails.
+  Future<bool> _change(Future<void> Function() write) async {
+    try {
+      await write();
+    } catch (error, stackTrace) {
+      _log.warning('Body fat log not changed', error, stackTrace);
+      if (mounted) {
+        _showSnackBar(SnackBar(content: Text(S.of(context).bodyFatSaveError)));
+      }
+      return false;
+    }
     locator<TrendsBloc>().add(const RefreshTrendsEvent());
     await _load();
+    return true;
   }
 
-  Future<void> _save(BodyFatLogEntity entry) async {
-    await locator<AddBodyFatLogUsecase>().addEntry(entry);
-    await _reloadAfterChange();
-  }
+  Future<void> _save(BodyFatLogEntity entry) =>
+      _change(() => locator<AddBodyFatLogUsecase>().addEntry(entry));
+
+  void _showSnackBar(SnackBar snackBar) => _messengerKey.currentState
+    ?..clearSnackBars()
+    ..showSnackBar(snackBar);
 
   Future<void> _openDialog([BodyFatLogEntity? existing]) async {
     // An older Undo must not overwrite what is entered now.
@@ -71,21 +87,20 @@ class _BodyFatHistoryScreenState extends State<BodyFatHistoryScreen> {
   }
 
   Future<void> _delete(BodyFatLogEntity entry) async {
-    await locator<DeleteBodyFatLogUsecase>().deleteEntry(entry);
-    await _reloadAfterChange();
-    if (!mounted) return;
-    _messengerKey.currentState
-      ?..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          persist: false,
-          content: Text(S.of(context).bodyFatDeletedSnackbar),
-          action: SnackBarAction(
-            label: S.of(context).bodyFatUndoLabel,
-            onPressed: () => _save(entry),
-          ),
+    final deleted = await _change(
+      () => locator<DeleteBodyFatLogUsecase>().deleteEntry(entry),
+    );
+    if (!deleted || !mounted) return;
+    _showSnackBar(
+      SnackBar(
+        persist: false,
+        content: Text(S.of(context).itemDeletedSnackbar),
+        action: SnackBarAction(
+          label: S.of(context).bodyFatUndoLabel,
+          onPressed: () => _save(entry),
         ),
-      );
+      ),
+    );
   }
 
   int _windowDays(List<BodyFatLogEntity> entries) {
