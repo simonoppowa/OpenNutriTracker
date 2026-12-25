@@ -1190,6 +1190,17 @@
   "shareCodeErrorLabel": "Couldn't share the code. Try again or copy it instead.",
   "shareCodeLabel": "Share code",
   "shareFoodLabel": "Share food",
+  "intakeAddServingLabel": "Add one serving of {food}",
+  "@intakeAddServingLabel": {
+    "description": "Screen reader label of the + button on a logged food.",
+    "placeholders": {"food": {"type": "String"}}
+  },
+  "intakeRemoveServingLabel": "Remove one serving of {food}",
+  "@intakeRemoveServingLabel": {
+    "description": "Screen reader label of the − button on a logged food.",
+    "placeholders": {"food": {"type": "String"}}
+  },
+  "intakeServingStepFailedLabel": "Couldn't change the amount. Try again.",
   "shareMealLabel": "Share meal",
   "shareQrTooLargeLabel": "This code is too large for a QR image. Copy or share the code as text instead.",
   "shareQrUnavailableLabel": "Couldn't create a QR image. Copy or share the code as text instead.",
