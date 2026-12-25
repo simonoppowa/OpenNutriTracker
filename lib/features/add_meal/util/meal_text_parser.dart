@@ -207,9 +207,9 @@ const _amountInPhrase =
     r'(?:(?<=\d\s*[x×])|(?<![\d.,]|(?!'
     '$_unspacedScript'
     r')\p{L}))'
-    '(?:[.,]?(?<amount>$_number)$_fraction?|$_fraction)'
+    '(?:(?<amount>[.,]?$_number)(?<fraction>$_fraction)?|$_fraction)'
     r'(?:\s*|[-‐‑])'
-    r'(?:(?:kg|lb|ml|(?:fl\.?\s*)?oz|g|l)(?!(?!'
+    r'(?<symbol>(?:kg|lb|ml|(?:fl\.?\s*)?oz|g|l)(?!(?!'
     '$_unspacedScript'
     r')[\p{L}\d])|毫升|千克|克|升)';
 
@@ -226,21 +226,61 @@ final _countOfAmounts = RegExp(
   caseSensitive: false,
 );
 
-/// The numbers [input] uses only to count an amount, as `3 x 330 ml` does.
+/// Whether an item's number is one of the counts in [input], as the 3 of
+/// `3 x 330 ml` is.
 ///
 /// The unit there belongs to the 330. A model asked for one number answered
 /// `3 ml` to that line (#1759), and a unit kept on it logs three millilitres
-/// of beer. A number that is an amount as well (`2 x 100 g pasta and 2 g
-/// salt`) is left out, because nothing says which of the two is meant.
-Set<double> _countsOfAmounts(String input) {
-  Set<double> read(RegExp pattern, String group) => {
-    for (final match in pattern.allMatches(input))
-      if (match.namedGroup(group) case final number?) _parseQuantity(number),
+/// of beer.
+///
+/// Not when [input] states that very amount as well, on its own
+/// (`2 x 100 g pasta and 2 g salt`) or as a total: `2 x 1 kg` is 2 kg. And
+/// not when one is a weight and the other a volume, because the 2 of
+/// `2 x 330 ml beer, 2 pounds of mince` then has another meaning too.
+bool Function(ParsedMealItem item) _countsIn(String input) {
+  final counts = <(double, String)>{};
+  final stated = <(double, String)>{};
+
+  // Compared in the unit the item will carry, so `2 kg` is not `2 g`. Either
+  // ounce is one unit here, because `fl oz` is spelled in several ways.
+  (double, String) normalized(double quantity, String unit) {
+    final symbol = unit.toLowerCase();
+    return _normalizeUnitAndQuantity(
+      quantity,
+      symbol.endsWith('oz') ? 'oz' : symbol,
+    );
+  }
+
+  // Nothing is stated by an amount that is not read whole, `1½ l`.
+  double? amountOf(RegExpMatch match) => match.namedGroup('fraction') == null
+      ? double.tryParse(match.namedGroup('amount')?.replaceAll(',', '.') ?? '')
+      : null;
+
+  for (final match in _unitInPhrase.allMatches(input)) {
+    if (amountOf(match) case final amount?) {
+      stated.add(normalized(amount, match.namedGroup('symbol')!));
+    }
+  }
+  for (final match in _countOfAmounts.allMatches(input)) {
+    final count = _parseQuantity(match.namedGroup('count')!);
+    final symbol = match.namedGroup('symbol')!;
+    counts.add((count, normalized(count, symbol).$2));
+    if (amountOf(match) case final amount?) {
+      stated.add(normalized(count * amount, symbol));
+    }
+  }
+
+  return (item) {
+    final ParsedMealItem(:quantity, :unit) = item;
+    if (quantity == null || unit == null) return false;
+    final amount = normalized(quantity, unit);
+    return !stated.contains(amount) &&
+        counts.any(
+          (count) =>
+              count.$1 == quantity &&
+              !const {('g', 'ml'), ('ml', 'g')}.contains((amount.$2, count.$2)),
+        );
   };
-  final counts = read(_countOfAmounts, 'count');
-  return counts.isEmpty
-      ? counts
-      : counts.difference(read(_unitInPhrase, 'amount'));
 }
 
 MealTextParseResult validateParsedMealItems(
@@ -260,13 +300,13 @@ MealTextParseResult validateParsedMealItems(
   // today's behaviour, not a replacement for it.
   //
   // The one number that is known not to carry the unit is the count in
-  // `3 x 330 ml` — see [_countsOfAmounts].
+  // `3 x 330 ml` — see [_countsIn].
   if (statedIn != null) {
     final statesAUnit = textStatesAUnit(statedIn);
-    final counts = _countsOfAmounts(statedIn);
+    final isCount = _countsIn(statedIn);
     candidates = [
       for (final c in candidates)
-        if (statesAUnit && !counts.contains(c.quantity))
+        if (statesAUnit && !isCount(c))
           c
         else
           ParsedMealItem(

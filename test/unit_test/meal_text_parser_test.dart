@@ -633,6 +633,65 @@ void main() {
 
       expect(result.items.map((item) => item.unit), ['g', 'g']);
     });
+
+    // With packs of one, the total is the same number as the count.
+    for (final (text, unit, quantity, base) in [
+      ('100 g nuts, 2 x 1 kg potatoes', 'kg', 2000, 'g'),
+      ('2 x 1 kg potatoes', 'kg', 2000, 'g'),
+      ('2x1kg potatoes', 'KG', 2000, 'g'),
+      ('2 x 1.0 l water', 'l', 2000, 'ml'),
+      ('2 x 1千克 土豆', 'kg', 2000, 'g'),
+      ('2 x 330 ml cola, 2 x 1 l water', 'l', 2000, 'ml'),
+      ('2 x 330 ml cola, 4 x 0,5 l water', 'l', 2000, 'ml'),
+    ]) {
+      test('and the total of $text keeps its unit', () {
+        final item = validateParsedMealItems([
+          ParsedMealItem(query: 'x', quantity: 2, unit: unit),
+        ], statedIn: text).items.single;
+
+        expect(item.quantity, quantity);
+        expect(item.unit, base);
+      });
+    }
+
+    for (final (text, unit) in [
+      ('2 x 330 ml cola, 2 x 1 l water', 'ml'),
+      ('2 x 330 ml beer, 2 x 1 kg potatoes', 'ml'),
+      ('100 g nuts, 2 x 330 ml beer', 'l'),
+      ('100 g nuts, 2 x 330 ml beer', 'oz'),
+      ('100 g nuts, 2 x 1½ l water', 'l'),
+      ('100 g nuts, 2 x .1 l water', 'l'),
+      ('100 g nuts, 2 x 10 kg potatoes', 'kg'),
+    ]) {
+      test('while 2 $unit is still a count in $text', () {
+        final item = validateParsedMealItems([
+          ParsedMealItem(query: 'x', quantity: 2, unit: unit),
+        ], statedIn: text).items.single;
+
+        expect(item.quantity, 2);
+        expect(item.unit, isNull);
+      });
+    }
+
+    // The text and the reply spell a fluid ounce differently.
+    for (final unit in ['fl.oz', 'oz']) {
+      test('and an ounce stated beside a count is kept as $unit', () {
+        final item = validateParsedMealItems([
+          ParsedMealItem(query: 'rum', quantity: 2, unit: unit),
+        ], statedIn: '2 x 330 ml cola and 2 fl oz rum').items.single;
+
+        expect(item.unit, unit);
+      });
+    }
+
+    test('and a count of volumes says nothing about a weight', () {
+      final item = validateParsedMealItems(const [
+        ParsedMealItem(query: 'mince', quantity: 2, unit: 'lb'),
+      ], statedIn: '2 x 330 ml beer, 2 pounds of mince').items.single;
+
+      expect(item.quantity, closeTo(907.18, 0.01));
+      expect(item.unit, 'g');
+    });
   });
 
   group('validateParsedMealItems', () {
