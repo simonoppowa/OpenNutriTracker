@@ -24,6 +24,7 @@ library;
 
 import 'package:collection/collection.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/util/backend_title.dart';
 import 'package:opennutritracker/features/add_meal/util/soft_text_score.dart';
 
 /// Quality tie-breakers, matching the shared ranker so that near-equal text
@@ -97,6 +98,31 @@ const _machineTranslatedPenalty = 0.03;
 /// a row the page did not return.
 const noPortionsPenalty = 0.15;
 
+/// How many characters longer than the shortest of its siblings a backend
+/// record may be and still count as equally short (#1231).
+///
+/// Between "Coffee, Latte" and "Coffee, brewed" the one letter says which
+/// word is longer, not which record is less qualified. Two covers that and
+/// a translation's small shifts: "Kaffee, gebrüht", if that is what the
+/// backend calls it, is two longer than "Kaffee, Latte". The recorded data
+/// does not hold that name. It is no wider because the portions decide
+/// inside it,
+/// and further out they pick the dish over the staple: at four, "green
+/// tea" moves from "Tea, hot, leaf, green" (5 portions) to "Tea, iced,
+/// bottled, green" (11). A name in a script without spaces has no such
+/// window, because two characters there are a word.
+const _nearLength = 2;
+
+/// FNDDS's "not further specified", which the translations keep as it is.
+const _notFurtherSpecified = 'nfs';
+
+/// How the backend's names say "raw", in English and in German.
+const _raw = {'raw', 'roh'};
+
+/// The heading the survey files its fish under, as the backend's names
+/// spell it: English, and German, the one language it is translated into.
+const _fishHeadings = {'fish', 'fisch'};
+
 /// Scores [meal] against [query] on a 0.0-1.0 scale, tolerant of
 /// inflectional suffixes. Brand-only matches count for less than the same
 /// match on the name, as in the shared ranker.
@@ -143,14 +169,19 @@ double scoreMealForResolution(MealEntity meal, String query) {
   // And only where the emptiness is the backend's answer: a record whose
   // lookup failed is bare for a reason that says nothing about it (see
   // [noPortionsPenalty]).
-  if (meal.source == MealSourceEntity.fdc &&
-      meal.portions.isEmpty &&
-      !meal.portionsUnavailable) {
-    score -= noPortionsPenalty;
-  }
+  if (_hasNoPortion(meal)) score -= noPortionsPenalty;
 
   return score.clamp(0.0, 1.0);
 }
+
+/// True when [meal] is a backend record that shows no labelled portion,
+/// unless the lookup for them failed. A copy read back from the search
+/// cache counts as having none, whatever the backend has for it (see
+/// [noPortionsPenalty]).
+bool _hasNoPortion(MealEntity meal) =>
+    meal.source == MealSourceEntity.fdc &&
+    meal.portions.isEmpty &&
+    !meal.portionsUnavailable;
 
 /// True when [meal], as the review row will hold it, has nothing a count
 /// can be read as — no `servingQuantity` — so `BulkAddRow` holds a counted
@@ -198,7 +229,8 @@ double rankScoreForResolution(
 /// Equal scores are broken by the length of the description, then by the
 /// number of labelled portions, and then the sort is stable, so what is
 /// left of a tie keeps the order the shared ranker left it in — see
-/// [_sorted].
+/// [_sorted]. A remote record that leads on its title alone may then give
+/// way to one that can scale an amount — see [_preferPlainFish].
 ///
 /// [counted] is true when the item gave a number with no weight to read
 /// it as — `2 Eier`, or `3 serving` — and then a record that cannot
@@ -216,11 +248,148 @@ List<MealEntity> rankForResolution(
         meal.source == MealSourceEntity.recipe;
     (isOwn ? own : rest).add(meal);
   }
-  return [..._sorted(own, query, counted), ..._sorted(rest, query, counted)];
+  return [
+    ..._sorted(own, query, counted),
+    ..._preferPlainFish(_sorted(rest, query, counted), query),
+  ];
+}
+
+/// [ranked] with the survey's plain record of a fish first, where the
+/// leader only has the query as its title and cannot scale an amount
+/// (#1231).
+///
+/// The survey files its fish under one heading: its salmon is "Fish,
+/// salmon, NFS", titled "Fish", 0.667 on `salmon`. The SR Legacy "Salmon,
+/// sockeye, canned, total can contents" has the exact title, so it leads
+/// at 0.85 with no portion to log. On the plural `Lachse` the title is
+/// still all the query names ([_onlyNames]).
+///
+/// Only that record takes the lead ([_plainFish]), and only for the food
+/// the leader is titled as, with a portion and with fewer words than the
+/// leader. Any other heading may be a
+/// dish: "Pie, rhubarb" and "Cookie, chocolate, NFS" look the same as the
+/// fish does, and with "Rhubarb, raw" missing from the list the pie won
+/// over "Rhubarb, frozen, uncooked". The rest of the order, and every
+/// score, is untouched.
+List<MealEntity> _preferPlainFish(List<MealEntity> ranked, String query) {
+  if (ranked.isEmpty) return ranked;
+  final leader = ranked.first;
+  final food = tokenize(leader.scoringName);
+  if (!_hasNoPortion(leader) || !_onlyNames(tokenize(query), food)) {
+    return ranked;
+  }
+
+  final fish = ranked.firstWhereOrNull(
+    (meal) =>
+        meal.source == MealSourceEntity.fdc &&
+        meal.portions.isNotEmpty &&
+        _sameTokens(_plainFish(meal.name), food),
+  );
+  if (fish == null ||
+      tokenize(fish.name).length >= tokenize(leader.name).length) {
+    return ranked;
+  }
+  return [
+    fish,
+    for (final meal in ranked)
+      if (!identical(meal, fish)) meal,
+  ];
+}
+
+/// The fish [name] is the survey's plain record of — `salmon` for "Fish,
+/// salmon, NFS": the heading, the fish, the marker, and nothing else — or
+/// nothing when it is no such record.
+Set<String> _plainFish(String? name) {
+  final parts = [for (final part in (name ?? '').split(',')) tokenize(part)];
+  final isPlain =
+      parts.length == 3 &&
+      parts[0].length == 1 &&
+      _fishHeadings.contains(parts[0].single) &&
+      _sameTokens(parts[2], const {_notFurtherSpecified});
+  return isPlain ? parts[1] : const {};
+}
+
+/// True when every one of [queryTokens] is a word of [food], give or take
+/// an inflection: `lachse` for "Lachs", and not `canned salmon` for
+/// "Salmon".
+bool _onlyNames(Set<String> queryTokens, Set<String> food) =>
+    food.isNotEmpty &&
+    queryTokens.every(
+      (token) => food.any((word) => tokenSimilarity(token, word) > 0),
+    );
+
+bool _sameTokens(Set<String> a, Set<String> b) =>
+    const SetEquality<String>().equals(a, b);
+
+/// The backend's [rows] cut to the page the resolver picks from: the first
+/// [size] of the resolver's own order ([_ordered]), and every row that
+/// could still lead once the portions are counted.
+///
+/// The cut runs before any portion is fetched. It has [hasPortion], which
+/// says whether there is one and not how many, and which is null for a
+/// backend that does not send the column. So two kinds of row stay on the
+/// page past [size] (#1231):
+///
+/// * the whole leading window of equally short names, in which the count
+///   decides. "Coffee, brewed" was dropped behind twenty siblings one or
+///   two letters shorter. With no portion in the window there is nothing
+///   to count, and it is cut like the rest.
+/// * the record [_preferPlainFish] looks for, which the text score puts
+///   behind every row titled as the query.
+///
+/// With the column sent, the resolver therefore picks from the page what
+/// it would pick from all the rows. [score] is the caller's, and what it
+/// leaves out is listed at `rankAndTruncateFoodsByName`.
+List<T> pageForResolution<T>(
+  List<T> rows,
+  String query, {
+  required int size,
+  required double Function(T row) score,
+  required String? Function(T row) name,
+  required bool? Function(T row) hasPortion,
+}) {
+  final ordered = _ordered(
+    rows,
+    (row) => (
+      score: score(row),
+      name: name(row),
+      fromBackend: true,
+      portions: hasPortion(row) == true ? 1 : 0,
+    ),
+  );
+  final window = ordered
+      .takeWhile(
+        (entry) =>
+            entry.score == ordered.first.score &&
+            entry.length == ordered.first.length,
+      )
+      .toList();
+  final undecided = window.any((entry) => hasPortion(entry.item) != false);
+  final kept = undecided && window.length > size ? window.length : size;
+
+  final queryTokens = tokenize(query);
+  return [
+    for (final (index, entry) in ordered.indexed)
+      if (index < kept ||
+          hasPortion(entry.item) != false &&
+              _onlyNames(queryTokens, _plainFish(name(entry.item))))
+        entry.item,
+  ];
 }
 
 /// Highest score first; among equal scores, the shortest description
 /// first, then the most labelled portions; stable after that.
+///
+/// Backend siblings — one score, one title — within [_nearLength] of the
+/// shortest of them count as equally short (#1231), and among those the
+/// one marked [_notFurtherSpecified] goes first, then the one that is only
+/// [_raw], then the portions, then the exact length. So "Coffee, brewed"
+/// (14 characters, 7 portions) is ahead of "Coffee, Latte" (13, 5) and
+/// "Coffee, Cuban" (13, 2). The marker is read after the score and the length, never before: without it
+/// "Muffin, fruit" (7) would take "Muffin, NFS" (5), and read first it
+/// chases long names such as "Chicken, meatless, NFS" (#1164). Raw has its
+/// place because "baked" and "dried" are just two letters longer, and
+/// "Apple, baked" must not win by being counted in more ways.
 ///
 /// The tie-break exists because the text score cannot tell siblings apart
 /// on a query that names only their family. Backend records are scored on
@@ -252,9 +421,9 @@ List<MealEntity> rankForResolution(
 /// NFS; Beef, NFS; Pasta, cooked; Cheese, NFS; Pork, NFS; Turkey, NFS;
 /// Soup, NFS; Crackers, NFS; Muffin, NFS; Pretzels, NFS; Milk, NFS; Apple,
 /// raw; Banana, raw; Orange juice, 100%, NFS — and misses egg ("Egg,
-/// creamed", 12 characters, over "Egg, whole, raw", 15), coffee ("Coffee,
-/// Latte" over "Coffee, brewed"), tea ("Tea, ginger") and bread ("Bread,
-/// rye", 10, over "Bread, white", 12). That was measured family by
+/// creamed", 12 characters, over "Egg, whole, raw", 15) and tea ("Tea,
+/// ginger"). It missed coffee and bread ("Bread, rye", 10, over "Bread,
+/// white", 12) too, until [_nearLength]. That was measured family by
 /// family, and since Backend#10 (applied 2026-09-13) it is what the app
 /// does on the pool it is handed: the backend orders its hundred by
 /// deliverable portion, then title equal to the term, then length, so a
@@ -268,9 +437,9 @@ List<MealEntity> rankForResolution(
 /// on the review screen. The portions key is second for the case the
 /// length cannot settle: "Milk, whole" and "Milk, human" are eleven
 /// characters each, and whole carries 3 deliverable portions to human's
-/// 2. Declined: reading FNDDS's own markers (`NFS`, `raw`) as a rule — a
-/// word list about FDC naming living in the ranker, and only 143 of the
-/// 555 short-title groups have an NFS record at all.
+/// 2. Declined: reading FNDDS's own markers (`NFS`, `raw`) as the first
+/// key — a word list about FDC naming living in the ranker, and only 143
+/// of the 555 short-title groups have an NFS record at all.
 ///
 /// The keys only act on a tie, and they are only as good as the tie they
 /// are handed. "Bread, rice" and "Chips, rice" are in the live pool for
@@ -281,18 +450,16 @@ List<MealEntity> rankForResolution(
 /// the three-token plain record, which is the miss the title scoring
 /// removed; and "Pie, apple", titled "Pie", scores 0.667 on `apple` under
 /// the plain record's 1.0. The same title derivation, the same scorer
-/// ([scoreText], qualifiers named by [namedQualifiers]) and the same
-/// tie-break cut the backend's hundred to the twenty the resolver sees
-/// (`rankAndTruncateFoodsByName`): the survivors and this sort apply one
-/// rule, so the record this sort would pick from the hundred is inside
-/// the twenty — up to what the cut does not read. It runs before any
-/// portion is fetched, where this sort's second key and
+/// ([scoreText], qualifiers named by [namedQualifiers]) and the same sort
+/// ([_ordered]) cut the backend's hundred to the page the resolver sees
+/// ([pageForResolution]), so the record this sort would pick from the
+/// hundred is on the page — up to what the cut does not read. It runs
+/// before any portion is fetched, where this sort's third key and
 /// [noPortionsPenalty] read them; since #1190 it reads the row's
-/// `has_portion` column instead, the boolean shadow of the count, and
-/// applies the penalty and a tie key in this direction from it — so a
-/// portion-bearing record can still trail twenty rows that tie it on
-/// score, length and the flag with fewer portions each, and nothing else.
-/// Where the backend does not send the column the cut is as it was, and
+/// `has_portion` column instead, the boolean shadow of the count, takes
+/// the penalty from it, and keeps every row the count could still put
+/// first. Where the backend does not send the column no penalty is taken
+/// at the cut, and
 /// `muffins` — the penalty inverting the 0.143 between an exact plural
 /// title and the soft singular — is lost at the cut; the translation cut
 /// is handed the row's source and does not read it, where
@@ -312,28 +479,110 @@ List<MealEntity> rankForResolution(
 /// for it — see [noPortionsPenalty]. (A record the page did return reaches
 /// here as the fresh entity, portions and all.)
 List<MealEntity> _sorted(List<MealEntity> meals, String query, bool counted) {
-  // Parallel (meal, score) records rather than a map: MealEntity's Equatable
-  // props are just [code, name], so two rows from different sources can
-  // compare equal and would collide on a map key.
+  final ordered = _ordered(
+    meals,
+    (meal) => (
+      score: rankScoreForResolution(meal, query, counted: counted),
+      name: meal.name,
+      fromBackend: meal.source == MealSourceEntity.fdc,
+      portions: meal.portions.length,
+    ),
+  );
+  return [for (final entry in ordered) entry.item];
+}
+
+/// What the order reads of a record, so that a backend row can be sorted
+/// before there is an entity for it.
+typedef _SortKey = ({
+  double score,
+  String? name,
+  bool fromBackend,
+  int portions,
+});
+
+/// [items] in the order [_sorted] describes, each with the score and the
+/// length it was sorted by. The one implementation for the resolver and
+/// for the cut that chooses its page ([pageForResolution]).
+List<({T item, double score, int length})> _ordered<T>(
+  List<T> items,
+  _SortKey Function(T item) keyOf,
+) {
+  // Parallel records rather than a map: MealEntity's Equatable props are
+  // just [code, name], so two rows from different sources can compare equal
+  // and would collide on a map key.
   final decorated = [
-    for (final meal in meals)
+    for (final item in items)
+      if (keyOf(item) case final key)
+        (
+          item: item,
+          key: key,
+          nameLength: (key.name ?? '').length,
+          // Per family of siblings rather than per score, so that neither
+          // another family nor a product that happens to tie moves the
+          // window.
+          family: key.fromBackend
+              ? (key.score, deriveTitle(key.name ?? ''))
+              : null,
+        ),
+  ];
+
+  final shortest = <(double, String), int>{};
+  for (final (item: _, key: _, :nameLength, :family) in decorated) {
+    if (family == null) continue;
+    shortest.update(
+      family,
+      (other) => nameLength < other ? nameLength : other,
+      ifAbsent: () => nameLength,
+    );
+  }
+
+  final keyed = [
+    for (final (:item, :key, :nameLength, :family) in decorated)
       (
-        meal: meal,
-        score: rankScoreForResolution(meal, query, counted: counted),
+        item: item,
+        score: key.score,
+        length: _sortLength(key.name ?? '', shortest[family]),
+        marker: key.fromBackend ? _markerRank(key.name ?? '') : 2,
+        portions: key.portions,
+        nameLength: nameLength,
       ),
   ];
-  mergeSort(decorated, compare: (a, b) {
-    final byScore = b.score.compareTo(a.score);
-    if (byScore != 0) return byScore;
-    // The name, not the title that was scored. Siblings that reach this key
-    // share a title — every "Milk" is "Milk" — so its length says nothing;
-    // the description is where they differ, and the shorter one is the
-    // less qualified: "Milk, NFS" before "Milk, whole".
-    final byLength = (a.meal.name ?? '').length.compareTo(
-      (b.meal.name ?? '').length,
-    );
-    if (byLength != 0) return byLength;
-    return b.meal.portions.length.compareTo(a.meal.portions.length);
-  });
-  return [for (final entry in decorated) entry.meal];
+  mergeSort(
+    keyed,
+    compare: (a, b) {
+      final byScore = b.score.compareTo(a.score);
+      if (byScore != 0) return byScore;
+      // The name, not the title that was scored. Siblings that reach this key
+      // share a title — every "Milk" is "Milk" — so its length says nothing;
+      // the description is where they differ, and the shorter one is the
+      // less qualified: "Milk, NFS" before "Milk, whole".
+      final byLength = a.length.compareTo(b.length);
+      if (byLength != 0) return byLength;
+      final byMarker = a.marker.compareTo(b.marker);
+      if (byMarker != 0) return byMarker;
+      final byPortions = b.portions.compareTo(a.portions);
+      if (byPortions != 0) return byPortions;
+      return a.nameLength.compareTo(b.nameLength);
+    },
+  );
+  return [
+    for (final entry in keyed)
+      (item: entry.item, score: entry.score, length: entry.length),
+  ];
+}
+
+/// Where a backend [name] stands among equally short siblings: marked
+/// [_notFurtherSpecified], then its title and [_raw] alone, then the rest.
+int _markerRank(String name) {
+  if (tokenize(name).contains(_notFurtherSpecified)) return 0;
+  final qualifiers = tokenize(deriveQualifiers(name));
+  return qualifiers.length == 1 && _raw.contains(qualifiers.single) ? 1 : 2;
+}
+
+/// The length [name] is sorted by: [shortest], the shortest of its backend
+/// siblings, when it is within [_nearLength] of it, and its own otherwise.
+/// Null [shortest] is a record with no backend siblings.
+int _sortLength(String name, int? shortest) {
+  if (shortest == null || isUnspaced(name)) return name.length;
+  return name.length <= shortest + _nearLength ? shortest : name.length;
 }

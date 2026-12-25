@@ -146,8 +146,11 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
       return nutrimentValue != null ? nutrimentValue * factorTo100g : null;
     }
 
+    // A micronutrient the form did not pass (Simple mode shows none) keeps
+    // its stored value. One it passed is read like a macronutrient, so a
+    // blank field is unset for every nutrient alike (#1466).
     double? fromTextOrOld(String? text, double? oldValue) =>
-        multiplyIfNotNull(text?.toDoubleOrNull() ?? oldValue);
+        multiplyIfNotNull(text == null ? oldValue : text.toDoubleOrNull());
 
     final newMealNutriments = MealNutrimentsEntity(
       energyKcal100: multiplyIfNotNull(kcalText.toDoubleOrNull()),
@@ -164,6 +167,18 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
       magnesium100: fromTextOrOld(magnesiumText, oldMealEntity.nutriments.magnesium100),
       vitaminD100: fromTextOrOld(vitaminDText, oldMealEntity.nutriments.vitaminD100),
       vitaminB12100: fromTextOrOld(vitaminB12Text, oldMealEntity.nutriments.vitaminB12100),
+      // The form has no field for these, so nothing was typed for them: keep
+      // them as stored, per 100 whatever the base quantity (#1597).
+      monounsaturatedFat100: oldMealEntity.nutriments.monounsaturatedFat100,
+      polyunsaturatedFat100: oldMealEntity.nutriments.polyunsaturatedFat100,
+      transFat100: oldMealEntity.nutriments.transFat100,
+      cholesterol100: oldMealEntity.nutriments.cholesterol100,
+      zinc100: oldMealEntity.nutriments.zinc100,
+      phosphorus100: oldMealEntity.nutriments.phosphorus100,
+      vitaminA100: oldMealEntity.nutriments.vitaminA100,
+      vitaminC100: oldMealEntity.nutriments.vitaminC100,
+      vitaminB6100: oldMealEntity.nutriments.vitaminB6100,
+      niacin100: oldMealEntity.nutriments.niacin100,
     );
 
     return MealEntity(
@@ -190,9 +205,16 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
       // the meal-detail serving option read "Serving (50.0 50)" instead of
       // "Serving (50 g)" (#495).
       servingUnit: unitText,
-      servingSize: oldMealEntity.servingSize,
+      // The record's own text ("1 slice (30 g)") labels the serving option and
+      // stands in for a missing quantity, so it only stays while it is true.
+      servingSize: _servingUnchanged(oldMealEntity, servingQuantityText, unitText)
+          ? oldMealEntity.servingSize
+          : null,
       nutriments: newMealNutriments,
       source: oldMealEntity.source,
+      // What the user typed replaces the OFF record, so meal detail must not
+      // hydrate over it (#1597).
+      detailed: oldMealEntity.source == MealSourceEntity.off,
       // #64 follow-up: a freshly-picked local photo wins over what was
       // on the old entity; a clear flag means the user removed the
       // photo and the slug should be wiped from the saved meal.
@@ -200,6 +222,24 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
           ? null
           : (localImagePathOverride ?? oldMealEntity.localImagePath),
     );
+  }
+
+  /// Whether the form still holds the serving [old] came with. Imperial shows
+  /// it to 0.01 oz, so an untouched one reads back up to 0.15 g/ml off.
+  static bool _servingUnchanged(
+    MealEntity old,
+    String servingQuantityText,
+    String? unitText,
+  ) {
+    // The unit selector shows anything but g and ml as g/ml.
+    final oldUnit = const {'g', 'ml'}.contains(old.mealUnit)
+        ? old.mealUnit
+        : 'g/ml';
+    if ((unitText ?? 'g/ml') != oldUnit) return false;
+    final before = old.servingQuantity;
+    final after = servingQuantityText.toDoubleOrNull();
+    if (before == null || after == null) return before == after;
+    return (after - before).abs() <= 0.15;
   }
 
   /// Persist custom meal template so it appears in Recent Meals before first log (#267)
