@@ -1,5 +1,7 @@
 import 'package:opennutritracker/core/utils/food_name_validator.dart';
 
+part 'stated_amounts.dart';
+
 /// Upper bound for a parsed quantity, matching the manual-entry check in
 /// meal_detail_bottom_sheet.dart.
 const _maxQuantity = 10000;
@@ -34,17 +36,26 @@ class ParsedMealItem {
   /// number. #864.
   final String? portion;
 
+  /// True when [quantity] came out of a weight or volume the typed line does
+  /// not confirm, so it is not a count of anything. [unit] is null then.
+  ///
+  /// Only [validateParsedMealItems] sets it, and only for a typed line. The
+  /// review row holds such an item back until the user picks a unit: `two kg
+  /// potatoes` was logged as 2 servings. #1759.
+  final bool unitUnconfirmed;
+
   const ParsedMealItem({
     required this.query,
     this.quantity,
     this.unit,
     this.portion,
+    this.unitUnconfirmed = false,
   });
 
   @override
   String toString() =>
       'ParsedMealItem(query: $query, quantity: $quantity, unit: $unit, '
-      'portion: $portion)';
+      'portion: $portion, unitUnconfirmed: $unitUnconfirmed)';
 }
 
 /// One rejected segment, identified by its position in the input.
@@ -140,29 +151,6 @@ class MealTextParseResult {
   bool get hasErrors => errors.isNotEmpty;
 }
 
-/// Applies the bounds [parseMealText] enforces to items that were extracted
-/// somewhere else.
-///
-/// Exists so a non-deterministic source — a model, an import — can never
-/// reach the diary under looser rules than a regex does. Everything a
-/// caller supplies is treated as untrusted: the food name must satisfy
-/// [FoodNameValidator], a stated quantity must be `> 0` and `<= 10000`, and
-/// a stated unit must be one the app can actually convert. Anything else is
-/// rejected with the same item-indexed reason the parser produces, so the
-/// review screen renders both sources identically.
-///
-/// Unlike [parseMealText] this does no extraction — the caller is expected
-/// to have arrived at a quantity already — but it *does* apply the same
-/// kg/l normalization, so `1.5 l` becomes 1500 ml here exactly as it does
-/// there. A model can report a litre, and dropping it silently was worse
-/// than converting it.
-///
-/// A unit outside the set the app can convert is dropped while the number
-/// is kept, turning the item into a bare count for the review row's
-/// existing handling. That is deliberately not the same as mapping it to a
-/// near-miss: `2 tbsp` becoming `2 g` is a thirteenfold under-count nobody
-/// is shown, whereas a bare `2` is a number the row already knows how to
-/// question.
 /// True when [input] actually carries a unit — a number with one of the
 /// [_unitSymbol] symbols against it, in any of its segments.
 ///
@@ -184,32 +172,37 @@ bool textStatesAUnit(String input) => _segment(
   input,
 ).any((segment) => _extractQuantityAndUnit(segment).unit != null);
 
+/// Applies the bounds [parseMealText] enforces to items that were extracted
+/// somewhere else.
+///
+/// Exists so a non-deterministic source — a model, an import — can never reach
+/// the diary under looser rules than a regex does. Everything a caller supplies
+/// is treated as untrusted: the food name must satisfy [FoodNameValidator], a
+/// stated quantity must be `> 0` and `<= 10000`, and a stated unit must be one
+/// the app can actually convert. Anything else is rejected with the same
+/// item-indexed reason the parser produces, so the review screen renders both
+/// sources identically.
+///
+/// Unlike [parseMealText] this does no extraction — the caller is expected to
+/// have arrived at a quantity already — but it *does* apply the same kg/l
+/// normalization, so `1.5 l` becomes 1500 ml here exactly as it does there. A
+/// model can report a litre, and dropping it silently was worse than converting
+/// it.
+///
+/// A unit outside the set the app can convert is dropped while the number is
+/// kept, turning the item into a bare count for the review row's existing
+/// handling. That is deliberately not the same as mapping it to a near-miss:
+/// `2 tbsp` becoming `2 g` is a thirteenfold under-count nobody is shown, whereas
+/// a bare `2` is a number the row already knows how to question. With
+/// [statedIn], the line the user typed, a weight or volume is checked against
+/// it as well: see [_heldToLine].
 MealTextParseResult validateParsedMealItems(
   List<ParsedMealItem> candidates, {
   String? statedIn,
 }) {
-  // A unit nobody wrote is a guess, and is dropped before the kg/l
-  // normalization below can act on it — after it, `1 l` is already 1000 ml
-  // and the number cannot be put back. Dropping leaves a bare count, which
-  // the review row already resolves against the food's own portion: that is
-  // how openai's `unit: "Glas"` arrives at the right figure today, by being
-  // unrecognised rather than by being right. #977.
-  //
-  // Whole-input rather than per-item: a model's rows do not map onto text
-  // segments reliably enough to ask the question per row, and `100g Toast,
-  // 2 Eier` states a unit, so nothing there changes. It is a narrowing of
-  // today's behaviour, not a replacement for it.
-  if (statedIn != null && !textStatesAUnit(statedIn)) {
-    candidates = [
-      for (final c in candidates)
-        ParsedMealItem(
-          query: c.query,
-          quantity: c.quantity,
-          unit: null,
-          portion: c.portion,
-        ),
-    ];
-  }
+  // Before the kg/l normalization below: after it, `1 l` is already 1000 ml
+  // and the number cannot be put back. #977.
+  if (statedIn != null) candidates = _heldToLine(candidates, statedIn);
 
   final items = <ParsedMealItem>[];
   final errors = <MealTextParseError>[];
@@ -287,6 +280,7 @@ MealTextParseResult validateParsedMealItems(
         quantity: quantity,
         unit: keptUnit,
         portion: candidate.portion,
+        unitUnconfirmed: quantity != null && candidate.unitUnconfirmed,
       ),
     );
   }

@@ -116,7 +116,11 @@ class BulkAddRow extends Equatable {
       isResolved ? resolved.candidates[selectedIndex] : null;
 
   /// The row's amount cannot be trusted to mean what the user typed, for
-  /// any of three reasons.
+  /// any of four reasons.
+  ///
+  /// **The number is a weight or volume the typed line does not confirm**
+  /// ([ParsedMealItem.unitUnconfirmed]), whatever the food can count: `two
+  /// kg potatoes` is not 2 servings (#1759).
   ///
   /// **No unit was stated** and the matched food has no scalable serving, so
   /// there is nothing for the "2" in `2 eggs` to count (#622).
@@ -167,7 +171,8 @@ class BulkAddRow extends Equatable {
           // Nothing stated, and nothing for the number to count — or a
           // portion named that the food's own rows do not hold, so the
           // count fell to the default row instead.
-          ? meal?.servingQuantity == null ||
+          ? resolved.parsed.unitUnconfirmed ||
+                meal?.servingQuantity == null ||
                 portionKeyMissed ||
                 // More servings than a recipe's batch makes. A count the
                 // user typed is the one to check: correcting it is how the
@@ -313,7 +318,8 @@ class BulkAddRow extends Equatable {
   ///   is a count about to be read as a weight — `2 Eier` as two grams. Or
   ///   a portion was named that the food's rows do not hold
   ///   ([portionKeyMissed]), so the count landed on the default row instead
-  ///   of the one that was asked for.
+  ///   of the one that was asked for. Or the number was never a count
+  ///   ([ParsedMealItem.unitUnconfirmed]).
   /// * **A serving the food cannot scale.** `3 serving` against a record
   ///   with no scalable serving converts to a bare `3`, and so does
   ///   `3 g/ml` — numerically identical, both meaningless, so comparing the
@@ -618,6 +624,8 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
         ? UnitDropdownItem.oz.toString()
         : UnitDropdownItem.gml.toString();
     if (meal == null) return fallback;
+    // A weight that lost its unit counts neither portions nor servings.
+    if (parsed.unitUnconfirmed) return fallback;
 
     // The user named a portion, so their word decides which — "3 slices of
     // bread" is slices, not the cup that happens to sort first. Above the
