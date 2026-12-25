@@ -359,6 +359,27 @@ void main() {
     expect(find.text('main'), findsOneWidget);
   });
 
+  testWidgets('going back after a partial save drops the text', (tester) async {
+    await describe(tester, 'running 45 min, yoga 20 min');
+    diary.failBeforeStoring.add(running);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    // Sent again, it would log yoga twice.
+    expect(find.byType(AddActivityScreen), findsOneWidget);
+    expect(find.text('running 45 min, yoga 20 min'), findsNothing);
+  });
+
+  testWidgets('going back before saving keeps the text', (tester) async {
+    await describe(tester, 'running 45 min');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('running 45 min'), findsOneWidget);
+    expect(diary.entries, isEmpty);
+  });
+
   testWidgets('an entry stored before the failure is not logged twice', (
     tester,
   ) async {
@@ -458,19 +479,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the add-activity screen fits a small phone with a keyboard', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(320, 568);
-    addTearDown(tester.view.reset);
-    await open(tester);
-    tester.view.viewInsets = const FakeViewPadding(bottom: 260);
-    await tester.enterText(
-      find.byType(DescribeActivityField),
-      'running 45 min\nyoga 20 min\nswimming 10 min',
-    );
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-  });
+  for (final scale in [1.0, 1.5, 2.0]) {
+    testWidgets('the add-activity screen fits with a keyboard, text x$scale', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 640);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await open(tester);
+      expect(tester.takeException(), isNull);
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+      await tester.tap(find.byType(TextField).first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'searching');
+
+      await tester.enterText(
+        find.byType(DescribeActivityField),
+        'running 45 min\nyoga 20 min\nswimming 10 min',
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'describing');
+    });
+  }
 }

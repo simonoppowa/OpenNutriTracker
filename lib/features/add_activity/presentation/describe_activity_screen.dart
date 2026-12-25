@@ -136,9 +136,17 @@ class _DescribeActivityScreenState extends State<DescribeActivityScreen> {
           !after.isSaving,
       listener: (context, state) =>
           _onSaveFinished(state as DescribeActivityReviewState),
-      builder: (context, state) => PopScope(
-        // Leaving mid-save would hide which rows failed.
-        canPop: !(state is DescribeActivityReviewState && state.isSaving),
+      builder: (context, state) => PopScope<Object?>(
+        // Leaving mid-save would hide which rows failed, and leaving after a
+        // partial save has to tell the add-activity screen about it.
+        canPop:
+            state is! DescribeActivityReviewState ||
+            (!state.isSaving && !state.rows.any((row) => row.isSaved)),
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          if (state is DescribeActivityReviewState && state.isSaving) return;
+          Navigator.of(context).pop(true);
+        },
         child: Scaffold(
           backgroundColor: palette.canvas,
           appBar: AppBar(

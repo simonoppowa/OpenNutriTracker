@@ -235,11 +235,12 @@ class _AddActivityScreenState extends State<AddActivityScreen>
     );
   }
 
-  void _onDescribed(String text) {
-    Navigator.of(context).pushNamed(
+  Future<bool> _onDescribed(String text) async {
+    final isLogged = await Navigator.of(context).pushNamed(
       NavigationOptions.describeActivityRoute,
       arguments: DescribeActivityScreenArguments(text: text, day: _day),
     );
+    return isLogged == true;
   }
 
   void _onQuickAddPressed() {
