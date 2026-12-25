@@ -271,6 +271,92 @@ void main() {
       });
     });
   }
+
+  group('in landscape', () {
+    const cutout = 48.0;
+
+    Future<(Rect, Rect)> pumpLandscape(
+      WidgetTester tester, {
+      required Size size,
+      FakeViewPadding padding = const FakeViewPadding(
+        left: cutout * devicePixelRatio,
+        top: 24 * devicePixelRatio,
+        bottom: 24 * devicePixelRatio,
+      ),
+    }) async {
+      await pumpMealDetail(tester, Brightness.light);
+      tester.view.physicalSize = size * devicePixelRatio;
+      tester.view.padding = padding;
+      tester.view.viewPadding = padding;
+      await tester.pumpAndSettle();
+      final sheet = find.descendant(
+        of: find.byType(MealDetailBottomSheet),
+        matching: find.byType(BottomSheet),
+      );
+      return (
+        tester.getRect(
+          find.descendant(of: sheet, matching: find.byType(Material)).first,
+        ),
+        tester.getRect(
+          find.descendant(of: sheet, matching: find.bySubtype<FilledButton>()),
+        ),
+      );
+    }
+
+    testWidgets('a centred sheet clear of the cutout has even margins', (
+      tester,
+    ) async {
+      final (sheet, add) = await pumpLandscape(
+        tester,
+        size: const Size(914, 411),
+      );
+
+      expect(sheet.left, greaterThan(cutout));
+      expect(add.left - sheet.left, moreOrLessEquals(sheet.right - add.right));
+    });
+
+    testWidgets('a sheet that reaches the cutout keeps Add clear of it', (
+      tester,
+    ) async {
+      final (sheet, add) = await pumpLandscape(
+        tester,
+        size: const Size(600, 400),
+      );
+
+      expect(sheet.left, 0);
+      expect(add.left, greaterThanOrEqualTo(cutout));
+      // The sheet's own border is a pixel wide.
+      expect(
+        add.left - cutout,
+        moreOrLessEquals(sheet.right - add.right, epsilon: 1),
+      );
+    });
+
+    testWidgets('a sheet partly under the cutout moves only as far as it '
+        'must', (tester) async {
+      // 20 of the 48 points are beside the sheet already.
+      final (sheet, add) = await pumpLandscape(
+        tester,
+        size: const Size(680, 400),
+      );
+
+      expect(sheet.left, 20);
+      expect(
+        (add.left - sheet.left) - (sheet.right - add.right),
+        moreOrLessEquals(cutout - 20, epsilon: 2),
+      );
+    });
+
+    testWidgets('a cutout on the right is handled the same', (tester) async {
+      final (sheet, add) = await pumpLandscape(
+        tester,
+        size: const Size(600, 400),
+        padding: const FakeViewPadding(right: cutout * devicePixelRatio),
+      );
+
+      expect(add.right, lessThanOrEqualTo(sheet.right - cutout));
+    });
+  });
 }
 
 class _FakeGetConfigUsecase implements GetConfigUsecase {

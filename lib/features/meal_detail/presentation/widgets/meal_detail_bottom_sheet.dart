@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:opennutritracker/core/presentation/widgets/bottom_sheet_safe_area.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
@@ -192,8 +193,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
               topRight: Radius.circular(Dimens.radiusL),
             ),
           ),
-          child: SafeArea(
-            top: false,
+          child: BottomSheetSafeArea(
             child: Wrap(
               children: [
                 Padding(
