@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
@@ -31,12 +32,11 @@ import 'package:opennutritracker/core/domain/usecase/update_intake_usecase.dart'
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
-import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
+import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 
 import '../../../../fixture/physical_activity_entity_fixtures.dart';
 import '../../../../helpers/fake_hive_db_provider.dart';
-import '../../../../helpers/fake_reload_blocs.dart';
 import '../../../../helpers/hive_test_setup.dart';
 
 /// #1317 review: editing yesterday's activity in the Diary changes
@@ -47,6 +47,16 @@ class _FakeUpdateIntake extends Fake implements UpdateIntakeUsecase {}
 /// Only a MET recompute asks for the user, and the imported workout below
 /// scales its measured credit with the duration instead.
 class _FakeGetUser extends Fake implements GetUserUsecase {}
+
+class _FakeDiaryBloc extends Fake implements DiaryBloc {
+  @override
+  void add(DiaryEvent event) {}
+}
+
+class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
+  @override
+  void add(CalendarDayEvent event) {}
+}
 
 class _FakeContext extends Fake implements BuildContext {}
 
@@ -84,11 +94,15 @@ void main() {
 
   late Box<TrackedDayDBO> trackedDayBox;
   late CalendarDayBloc bloc;
+  late UserActivityRepository activityRepository;
 
   setUpAll(registerHiveAdaptersOnce);
 
   setUp(() async {
     DayBoundaryCalc.clock = () => DateTime(2026, 10, 5, 12);
+    GetIt.instance
+      ..registerFactory<DiaryBloc>(_FakeDiaryBloc.new)
+      ..registerFactory<CalendarDayBloc>(_FakeCalendarDayBloc.new);
     final tag = boxTag++;
     Future<Box<T>> open<T>(String name) => Hive.openBox<T>(
       'calendar_activity_edit_${name}_$tag',
@@ -105,9 +119,7 @@ void main() {
     await configDataSource.initializeConfig();
 
     final intakeRepository = IntakeRepository(IntakeDataSource(db));
-    final activityRepository = UserActivityRepository(
-      UserActivityDataSource(db),
-    );
+    activityRepository = UserActivityRepository(UserActivityDataSource(db));
     final configRepository = ConfigRepository(configDataSource);
     final trackedDayRepository = TrackedDayRepository(TrackedDayDataSource(db));
 
@@ -139,6 +151,7 @@ void main() {
   tearDown(() async {
     DayBoundaryCalc.clock = DateTime.now;
     await bloc.close();
+    await GetIt.instance.reset();
   });
 
   void expectOnlyYesterdaysGoalsMoved(double kcalMoved) {
@@ -183,18 +196,50 @@ void main() {
     expectOnlyYesterdaysGoalsMoved(-75);
   });
 
-  test('deleting the ride takes its energy off yesterday\'s goals', () async {
-    ReloadRecorder().register();
-    addTearDown(locator.reset);
+  // The workout import can correct a row's calories, and its day's goals with
+  // them, while a dialog still holds the row as it was drawn (#948).
+  group('a ride the import raised to 400 kcal behind an open dialog', () {
+    setUp(() async {
+      await activityRepository.updateUserActivity(
+        'ride',
+        30,
+        400,
+        userKcal: 400,
+        sourceReportedKcal: 400,
+      );
+      await trackedDayBox.put(
+        '2026-10-04',
+        _row(_yesterday, goal: 2400, kcal: 200)
+          ..carbsGoal = 250 + MacroCalc.getTotalCarbsGoal(250)
+          ..fatGoal = 70 + MacroCalc.getTotalFatsGoal(250)
+          ..proteinGoal = 100 + MacroCalc.getTotalProteinsGoal(250),
+      );
+    });
 
+    test('takes all of it back when deleted', () async {
+      await bloc.deleteUserActivityItem(_FakeContext(), _ride, _yesterday);
+
+      expect(await activityRepository.getAllUserActivityDBO(), isEmpty);
+      expectOnlyYesterdaysGoalsMoved(-150);
+    });
+
+    test('is halved from 400 when the time is halved', () async {
+      await bloc.updateUserActivityItem(_ride, 15, _yesterday);
+
+      final row = (await activityRepository.getAllUserActivityDBO()).single;
+      expect(row.burnedKcal, 200);
+      expectOnlyYesterdaysGoalsMoved(50);
+    });
+  });
+
+  test('a ride that is already gone takes nothing back twice', () async {
+    await bloc.deleteUserActivityItem(_FakeContext(), _ride, _yesterday);
     await bloc.deleteUserActivityItem(_FakeContext(), _ride, _yesterday);
 
     expectOnlyYesterdaysGoalsMoved(-150);
   });
 
   test('deleting the ride leaves yesterday\'s gram goals alone', () async {
-    ReloadRecorder().register();
-    addTearDown(locator.reset);
     final yesterday = trackedDayBox.get('2026-10-04')!
       ..macroGoalsInGrams = true;
     await yesterday.save();
@@ -220,6 +265,8 @@ void main() {
       expect(yesterday.fatGoal, 70);
       expect(yesterday.proteinGoal, 100);
     }
-    expect(yesterday.calorieGoal, 2150 + 150 - 75);
+    // The ride now credits 75 kcal instead of its 150 (#948: moved by the
+    // row on file).
+    expect(yesterday.calorieGoal, 2150 - 150 + 75);
   });
 }

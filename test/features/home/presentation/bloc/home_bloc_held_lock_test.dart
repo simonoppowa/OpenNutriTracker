@@ -51,10 +51,17 @@ import '../../../../helpers/hive_test_setup.dart';
 /// complete before the entry and its row are written.
 class _FakeGetUserActivity extends Fake implements GetUserActivityUsecase {}
 
+/// The activities on file, by id, shared by the two fakes below. An
+/// activity not in it is on file as the caller holds it.
+final _storedActivities = <String, UserActivityEntity>{};
+
+/// Returns the row on file, as the real use case does (#948).
 class _FakeDeleteUserActivity extends Fake
     implements DeleteUserActivityUsecase {
   @override
-  Future<void> deleteUserActivity(UserActivityEntity activityEntity) async {}
+  Future<UserActivityEntity?> deleteUserActivity(
+    UserActivityEntity activityEntity,
+  ) async => _storedActivities.remove(activityEntity.id) ?? activityEntity;
 }
 
 class _FakeGetKcalGoal extends Fake implements GetKcalGoalUsecase {}
@@ -65,10 +72,15 @@ class _FakeGetMacroGoal extends Fake implements GetMacroGoalUsecase {}
 class _FakeUpdateUserActivity extends Fake
     implements UpdateUserActivityUsecase {
   @override
+  Future<UserActivityEntity> currentActivity(
+    UserActivityEntity activity,
+  ) async => _storedActivities[activity.id] ?? activity;
+
+  @override
   Future<UserActivityEntity?> updateUserActivity(
     UserActivityEntity activity,
     double newValue,
-  ) async => UserActivityEntity(
+  ) async => _storedActivities[activity.id] = UserActivityEntity(
     activity.id,
     newValue,
     newValue * 5,
@@ -158,6 +170,7 @@ void main() {
   setUpAll(registerHiveAdaptersOnce);
 
   setUp(() async {
+    _storedActivities.clear();
     DayBoundaryCalc.clock = () => DateTime(2026, 10, 5, 13);
     GetIt.instance
       ..registerFactory<DiaryBloc>(_FakeDiaryBloc.new)
@@ -296,14 +309,17 @@ void main() {
         );
       }
 
+      // Each step moves the goal by what the row on file changed, not by
+      // the stale `ride` the screen still holds (#948).
       // 60 minutes credits 300 kcal: 150 more.
       await bloc.updateUserActivityItem(ride, 60);
       expectMoved(150);
-      // 15 minutes credits 75 kcal: 75 less than the ride's own 150.
+      // 15 minutes credits 75 kcal: 225 less than the 300 on file.
       await bloc.updateUserActivityItem(ride, 15);
-      expectMoved(75);
-      await bloc.deleteUserActivityItem(ride);
       expectMoved(-75);
+      // The delete takes back the 75 on file: the ride's 150 is all gone.
+      await bloc.deleteUserActivityItem(ride);
+      expectMoved(-150);
     });
   }
 

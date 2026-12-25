@@ -58,7 +58,17 @@ class LogUserActivityUsecase {
         await _getMacroGoalUsecase.getProteinsGoal(kcalGoal),
       );
     }
-    await _addTrackedDayUsecase.increaseDayCalorieGoal(day, caloriesBurned);
-    await _addTrackedDayUsecase.addDayActivityMacroGoals(day, caloriesBurned);
+    await changeDayGoals(day, caloriesBurned);
+  }
+
+  /// Moves the goals of [day] by [kcalDiff] burned calories, down as well as
+  /// up. A day without a tracked row has no goal to move. A day whose macro
+  /// goals were set in grams keeps them (#642).
+  ///
+  /// For a caller that changed the energy of an activity already credited to
+  /// [day]. Call it under [withTrackedDayLock] together with that change.
+  Future<void> changeDayGoals(DateTime day, double kcalDiff) async {
+    await _addTrackedDayUsecase.increaseDayCalorieGoal(day, kcalDiff);
+    await _addTrackedDayUsecase.addDayActivityMacroGoals(day, kcalDiff);
   }
 }
