@@ -534,7 +534,24 @@
   "importRecipeSuccessLabel": "Recipe imported",
   "importRecipesCsvAction": "Import recipes (csv)",
   "importRecipesJsonAction": "Import recipes (json)",
-  "inconsistentNutritionWarningBody": "These values don't quite line up — the calories you've entered don't match the energy in the carbs, fat and protein below. Save anyway, or take a second look?",
+  "inconsistentNutritionWarningBody": "You entered {entered} {unit}. The carbs, fat and protein add up to about {calculated} {unit}. Save anyway, or take a second look?",
+  "@inconsistentNutritionWarningBody": {
+    "description": "Shown when saving a food whose energy is far from what its macros add up to. {unit} is kcal or kJ.",
+    "placeholders": {
+      "entered": {
+        "type": "String",
+        "example": "120"
+      },
+      "calculated": {
+        "type": "String",
+        "example": "225"
+      },
+      "unit": {
+        "type": "String",
+        "example": "kcal"
+      }
+    }
+  },
   "inconsistentNutritionWarningEdit": "Take another look",
   "inconsistentNutritionWarningSaveAnyway": "Save anyway",
   "inconsistentNutritionWarningTitle": "Numbers don't quite line up",
@@ -592,6 +609,15 @@
   "mealDetailCurrentSelectionLabel": "(+{kcal} kcal current selection)",
   "mealDetailDayTotalLabel": "Day total: {consumed} / {goal}",
   "mealEnergyLabel": "Energy",
+  "mealEnergyTooHighForBaseQuantity": "Energy value seems too high for {quantity}g/ml",
+  "@mealEnergyTooHighForBaseQuantity": {
+    "placeholders": {
+      "quantity": {
+        "type": "String",
+        "example": "100"
+      }
+    }
+  },
   "mealFatLabel": "Fat",
   "mealImageLabel": "Add a photo",
   "mealImagePickFromGallery": "Choose from gallery",
@@ -599,6 +625,20 @@
   "mealImageReplace": "Replace photo",
   "mealImageTakePhoto": "Take photo",
   "mealKcalLabel": "kcal",
+  "mealMacroExceedsBaseQuantity": "{nutrient} cannot exceed base quantity ({quantity}g/ml)",
+  "@mealMacroExceedsBaseQuantity": {
+    "description": "{nutrient} is the label of the carbohydrates, fat or protein field.",
+    "placeholders": {
+      "nutrient": {
+        "type": "String",
+        "example": "Fat"
+      },
+      "quantity": {
+        "type": "String",
+        "example": "100"
+      }
+    }
+  },
   "mealNameLabel": "Meal name",
   "mealNameValidationError": "Meal name must contain at least one letter",
   "mealNutrientsPerQtyLabel": "Per {qty} {unit}",
@@ -612,6 +652,19 @@
   "mealProteinLabel": "Protein",
   "mealSizeLabel": "Pack size",
   "mealSizeLabelImperial": "Pack size (oz/fl oz)",
+  "mealTotalMacrosExceedBaseQuantity": "Total macros ({total}g) exceed base quantity ({quantity}g)",
+  "@mealTotalMacrosExceedBaseQuantity": {
+    "placeholders": {
+      "total": {
+        "type": "String",
+        "example": "112.5"
+      },
+      "quantity": {
+        "type": "String",
+        "example": "100"
+      }
+    }
+  },
   "mealUnitLabel": "Meal unit",
   "micronutrientsLabel": "Micronutrients",
   "milliliterUnit": "ml",
