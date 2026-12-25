@@ -1571,5 +1571,59 @@
   "removeIngredientLabel": "Remove ingredient",
   "@removeIngredientLabel": {
     "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
+  },
+  "storageRecoverySaveFilesLabel": "Save a copy of the data files",
+  "@storageRecoverySaveFilesLabel": {
+    "description": "Button on the screen shown when the local database cannot be opened, and the title of the dialog it opens. Saves the encrypted database files to a place the user picks."
+  },
+  "dataFilesCopyDescription": "Saves the encrypted files with your diary, body data and settings to a place you choose. It changes nothing in the app and does not repair your data.",
+  "@dataFilesCopyDescription": {
+    "description": "First paragraph of the dialog that saves a copy of the encrypted database files."
+  },
+  "dataFilesCopyKeyWarning": "The copy does not contain the key that opens the files. Only the app on this phone can have it, so uninstalling the app or clearing its data can lose the key for good, and then nobody can open the files or the copy.",
+  "@dataFilesCopyKeyWarning": {
+    "description": "Second paragraph of the dialog that saves a copy of the encrypted database files."
+  },
+  "dataFilesCopyPrivacyNote": "Even without the key, the copy shows dates, barcodes and the names of starred foods, so give it only to people you trust. For a bug report, the file report.txt inside it is enough: it holds none of these.",
+  "@dataFilesCopyPrivacyNote": {
+    "description": "Third paragraph of the dialog that saves a copy of the encrypted database files. report.txt is a file name, do not translate it."
+  },
+  "dataFilesCopySavedLabel": "Copy saved ({size}). Check that the file is in the place you chose and has about this size.",
+  "@dataFilesCopySavedLabel": {
+    "description": "Shown after the copy of the database files was saved. Some storage apps report success without writing anything, hence the request to check.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "4.2 MB"
+      }
+    }
+  },
+  "dataFilesCopyMissingLabel": "Not in the copy: {files}. The file report.txt inside it says why.",
+  "@dataFilesCopyMissingLabel": {
+    "description": "Shown after a copy of the database files was saved without some of them. report.txt is a file name, do not translate it.",
+    "placeholders": {
+      "files": {
+        "type": "String",
+        "example": "intakebox.hive, userbox.hive"
+      }
+    }
+  },
+  "dataFilesCopyNoFilesError": "There are no data files on this phone to save.",
+  "@dataFilesCopyNoFilesError": {
+    "description": "Error in the dialog that saves a copy of the database files."
+  },
+  "dataFilesCopyUnreadableError": "None of the data files could be read, so nothing was saved.",
+  "@dataFilesCopyUnreadableError": {
+    "description": "Error in the dialog that saves a copy of the database files."
+  },
+  "dataFilesCopyTooLargeError": "The data files are too large to save as one file ({size}), so nothing was saved.",
+  "@dataFilesCopyTooLargeError": {
+    "description": "Error in the dialog that saves a copy of the database files.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "212 MB"
+      }
+    }
   }
 }
