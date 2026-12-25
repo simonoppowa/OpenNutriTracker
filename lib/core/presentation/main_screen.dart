@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/add_item_bottom_sheet.dart';
@@ -8,10 +10,12 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/meal_type_suggester.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/diary/diary_page.dart';
+import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/core/presentation/widgets/home_appbar.dart';
 import 'package:opennutritracker/features/home/home_page.dart';
 import 'package:opennutritracker/core/presentation/widgets/main_appbar.dart';
 import 'package:opennutritracker/features/profile/profile_page.dart';
+import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -34,15 +38,26 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   late List<Widget> _bodyPages;
   late List<PreferredSizeWidget> _appbarPages;
 
+  late final StreamSubscription<DiaryState> _diaryReloads;
+
   @override
   void initState() {
     super.initState();
+    // Trends stays mounted in the stack below and loads only once by itself.
+    // Every path that logs, edits or deletes food or an activity reloads the
+    // Diary, and so does a resume, so Trends follows the Diary (#1689).
+    _diaryReloads = locator<DiaryBloc>().stream.listen((state) {
+      if (state is DiaryLoadedState) {
+        locator<TrendsBloc>().add(const RefreshTrendsEvent());
+      }
+    });
     WidgetsBinding.instance.addObserver(this);
     _loadConfigDrivenUi();
   }
 
   @override
   void dispose() {
+    _diaryReloads.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

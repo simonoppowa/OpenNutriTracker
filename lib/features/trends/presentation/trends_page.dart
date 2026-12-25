@@ -56,6 +56,10 @@ class _TrendsView extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return BlocBuilder<TrendsBloc, TrendsState>(
+      // A reload keeps the loaded page until its result is in: a spinner in
+      // between would flash and lose the scroll position on every resume.
+      buildWhen: (previous, current) =>
+          !(previous is TrendsLoaded && current is TrendsLoading),
       builder: (context, state) {
         if (state is! TrendsLoaded) {
           return const Center(child: CircularProgressIndicator());
