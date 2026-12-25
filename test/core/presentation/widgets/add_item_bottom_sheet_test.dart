@@ -63,43 +63,41 @@ Finder _withIdentifier(String identifier) => find.byWidgetPredicate(
 );
 
 void main() {
-  testWidgets('shows the Activity tile when showActivityTracking is true', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _wrapWithMaterial(
+  testWidgets(
+    'shows the Activity tile when showActivityTracking is true',
+    (tester) async {
+      await tester.pumpWidget(_wrapWithMaterial(
         AddItemBottomSheet(
           day: DateTime(2026, 1, 1),
           showActivityTracking: true,
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      ));
+      await tester.pumpAndSettle();
 
-    expect(find.text(l10nEn.activityLabel), findsOneWidget);
-    expect(find.text(l10nEn.breakfastLabel), findsOneWidget);
-  });
+      expect(find.text(l10nEn.activityLabel), findsOneWidget);
+      expect(find.text(l10nEn.breakfastLabel), findsOneWidget);
+    },
+  );
 
-  testWidgets('hides the Activity tile when showActivityTracking is false', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _wrapWithMaterial(
+  testWidgets(
+    'hides the Activity tile when showActivityTracking is false',
+    (tester) async {
+      await tester.pumpWidget(_wrapWithMaterial(
         AddItemBottomSheet(
           day: DateTime(2026, 1, 1),
           showActivityTracking: false,
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      ));
+      await tester.pumpAndSettle();
 
-    expect(find.text(l10nEn.activityLabel), findsNothing);
-    // Meal tiles still render so the sheet stays useful for food logging.
-    expect(find.text(l10nEn.breakfastLabel), findsOneWidget);
-    expect(find.text(l10nEn.lunchLabel), findsOneWidget);
-    expect(find.text(l10nEn.dinnerLabel), findsOneWidget);
-    expect(find.text(l10nEn.snackLabel), findsOneWidget);
-  });
+      expect(find.text(l10nEn.activityLabel), findsNothing);
+      // Meal tiles still render so the sheet stays useful for food logging.
+      expect(find.text(l10nEn.breakfastLabel), findsOneWidget);
+      expect(find.text(l10nEn.lunchLabel), findsOneWidget);
+      expect(find.text(l10nEn.dinnerLabel), findsOneWidget);
+      expect(find.text(l10nEn.snackLabel), findsOneWidget);
+    },
+  );
 
   testWidgets('recent card stars have unique identifiers', (tester) async {
     final getIt = GetIt.instance;
@@ -111,9 +109,9 @@ void main() {
     );
     final handle = tester.ensureSemantics();
 
-    await tester.pumpWidget(
-      _wrapWithMaterial(AddItemBottomSheet(day: DateTime(2026, 1, 1))),
-    );
+    await tester.pumpWidget(_wrapWithMaterial(
+      AddItemBottomSheet(day: DateTime(2026, 1, 1)),
+    ));
     await tester.pumpAndSettle();
 
     expect(_withIdentifier('add-item-recent-favourite-1'), findsOneWidget);
@@ -126,9 +124,9 @@ void main() {
   testWidgets(
     'defaults to showing the Activity tile when the flag is omitted',
     (tester) async {
-      await tester.pumpWidget(
-        _wrapWithMaterial(AddItemBottomSheet(day: DateTime(2026, 1, 1))),
-      );
+      await tester.pumpWidget(_wrapWithMaterial(
+        AddItemBottomSheet(day: DateTime(2026, 1, 1)),
+      ));
       await tester.pumpAndSettle();
 
       expect(find.text(l10nEn.activityLabel), findsOneWidget);
@@ -141,14 +139,12 @@ void main() {
   testWidgets(
     'shows exactly one Suggested chip on the tile matching suggestedType',
     (tester) async {
-      await tester.pumpWidget(
-        _wrapWithMaterial(
-          AddItemBottomSheet(
-            day: DateTime(2026, 1, 1),
-            suggestedType: IntakeTypeEntity.lunch,
-          ),
+      await tester.pumpWidget(_wrapWithMaterial(
+        AddItemBottomSheet(
+          day: DateTime(2026, 1, 1),
+          suggestedType: IntakeTypeEntity.lunch,
         ),
-      );
+      ));
       await tester.pumpAndSettle();
 
       expect(find.text(l10nEn.suggestedLabel), findsOneWidget);
@@ -174,47 +170,46 @@ void main() {
   // Its Semantics wrapper sets a label and the Text inside says the same
   // word again; without excludeSemantics they both reach the node and it is
   // announced twice in a row.
-  testWidgets('announces the suggestion once, not twice', (tester) async {
-    final handle = tester.ensureSemantics();
-    await tester.pumpWidget(
-      _wrapWithMaterial(
+  testWidgets(
+    'announces the suggestion once, not twice',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(_wrapWithMaterial(
         AddItemBottomSheet(
           day: DateTime(2026, 1, 1),
           suggestedType: IntakeTypeEntity.lunch,
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      ));
+      await tester.pumpAndSettle();
 
-    final chip = find.byWidgetPredicate(
-      (widget) =>
-          widget is Semantics &&
-          widget.properties.identifier == 'add-item-suggested-chip',
-    );
-    final label = tester.semantics.find(chip).label;
+      final chip = find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.identifier == 'add-item-suggested-chip',
+      );
+      final label = tester.semantics.find(chip).label;
 
-    expect(
-      label,
-      equals(l10nEn.suggestedLabel),
-      reason: 'the chip should say it once and only once',
-    );
+      expect(label, equals(l10nEn.suggestedLabel),
+          reason: 'the chip should say it once and only once');
 
-    handle.dispose();
-  });
+      handle.dispose();
+    },
+  );
 
-  testWidgets('renders no Suggested chip when suggestedType is null', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _wrapWithMaterial(AddItemBottomSheet(day: DateTime(2026, 1, 1))),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'renders no Suggested chip when suggestedType is null',
+    (tester) async {
+      await tester.pumpWidget(_wrapWithMaterial(
+        AddItemBottomSheet(day: DateTime(2026, 1, 1)),
+      ));
+      await tester.pumpAndSettle();
 
-    expect(find.text(l10nEn.suggestedLabel), findsNothing);
-    // Meal tiles still render — the sheet remains fully usable.
-    expect(find.text(l10nEn.breakfastLabel), findsOneWidget);
-    expect(find.text(l10nEn.lunchLabel), findsOneWidget);
-    expect(find.text(l10nEn.dinnerLabel), findsOneWidget);
-    expect(find.text(l10nEn.snackLabel), findsOneWidget);
-  });
+      expect(find.text(l10nEn.suggestedLabel), findsNothing);
+      // Meal tiles still render — the sheet remains fully usable.
+      expect(find.text(l10nEn.breakfastLabel), findsOneWidget);
+      expect(find.text(l10nEn.lunchLabel), findsOneWidget);
+      expect(find.text(l10nEn.dinnerLabel), findsOneWidget);
+      expect(find.text(l10nEn.snackLabel), findsOneWidget);
+    },
+  );
 }
