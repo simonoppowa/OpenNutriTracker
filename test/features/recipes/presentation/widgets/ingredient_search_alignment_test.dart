@@ -25,6 +25,7 @@ import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/compute_recipe_nutrition_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_recent_ingredients_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
@@ -46,6 +47,7 @@ import 'package:opennutritracker/features/add_meal/presentation/widgets/no_resul
 import 'package:opennutritracker/features/add_meal/presentation/widgets/partial_results_notice.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_relevance_ranker.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_builder_bloc.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_ingredient_recent_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_builder_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/food_search_tab_view.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/ingredient_list_item.dart';
@@ -197,6 +199,17 @@ Future<void> _register() async {
   getIt.registerFactory<ProductsBloc>(() => ProductsBloc(useCase, config));
   getIt.registerFactory<FoodBloc>(() => FoodBloc(useCase, config));
   getIt.registerFactory<RecentMealBloc>(() => RecentMealBloc(_intakes, config));
+  // The picker's Recent (#516): logged foods plus saved recipes' ingredients.
+  getIt.registerFactory<RecipeIngredientRecentBloc>(
+    () => RecipeIngredientRecentBloc(
+      GetRecentIngredientsUsecase(
+        _intakes,
+        RecipeRepository(_recipes),
+        _customMeals,
+      ),
+      config,
+    ),
+  );
   await _favourites?.dispose();
   final favourites = _favourites = FakeFavourites();
   getIt.registerFactory<FavouriteMealBloc>(

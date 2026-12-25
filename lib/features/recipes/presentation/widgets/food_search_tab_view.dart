@@ -16,6 +16,7 @@ import 'package:opennutritracker/features/add_meal/presentation/widgets/meal_sea
 import 'package:opennutritracker/features/add_meal/presentation/widgets/no_results_widget.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/partial_results_notice.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_relevance_ranker.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_ingredient_recent_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// The recipe builder's ingredient search. It searches the way the add-food
@@ -66,7 +67,8 @@ class _FoodSearchTabViewState extends State<FoodSearchTabView> {
     super.initState();
     _productsBloc = locator<ProductsBloc>();
     _foodBloc = locator<FoodBloc>();
-    _recentMealBloc = locator<RecentMealBloc>();
+    // #516: Recent also offers the foods the saved recipes use.
+    _recentMealBloc = locator<RecipeIngredientRecentBloc>();
     _favouriteMealBloc = locator<FavouriteMealBloc>();
   }
 
