@@ -25,9 +25,11 @@ import 'package:opennutritracker/generated/l10n.dart';
 class RecipeBuilderArguments {
   final RecipeEntity? existing;
 
-  /// What a new recipe starts with (#843). Not used with [existing].
+  /// What a new recipe starts with (#843).
   final List<RecipeIngredientEntity> ingredients;
-  const RecipeBuilderArguments({this.existing, this.ingredients = const []});
+  const RecipeBuilderArguments({this.existing}) : ingredients = const [];
+  const RecipeBuilderArguments.withIngredients(this.ingredients)
+      : existing = null;
 }
 
 class RecipeBuilderScreen extends StatefulWidget {
@@ -68,13 +70,12 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
       _initialized = true;
       final args = ModalRoute.of(context)?.settings.arguments
           as RecipeBuilderArguments?;
-      _isPrefilled =
-          args?.existing == null && (args?.ingredients.isNotEmpty ?? false);
+      final ingredients = args?.ingredients ?? const [];
+      _isPrefilled = ingredients.isNotEmpty;
       _bloc.add(
-        InitializeBuilderEvent(
-          existing: args?.existing,
-          ingredients: args?.ingredients ?? const [],
-        ),
+        _isPrefilled
+            ? InitializeBuilderEvent.withIngredients(ingredients)
+            : InitializeBuilderEvent(existing: args?.existing),
       );
       if (args?.existing != null) {
         final r = args!.existing!;

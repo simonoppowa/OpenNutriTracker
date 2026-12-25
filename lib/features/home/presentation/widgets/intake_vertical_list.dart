@@ -264,8 +264,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                           if (context.mounted) {
                             Navigator.of(context).pushNamed(
                               NavigationOptions.recipeBuilderRoute,
-                              arguments: RecipeBuilderArguments(
-                                ingredients: intakes
+                              arguments: RecipeBuilderArguments.withIngredients(
+                                intakes
                                     .map(recipeIngredientFromIntake)
                                     .toList(),
                               ),

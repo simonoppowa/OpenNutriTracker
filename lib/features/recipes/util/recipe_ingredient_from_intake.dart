@@ -18,6 +18,7 @@ RecipeIngredientEntity recipeIngredientFromIntake(IntakeEntity intake) {
     'serving' when servingQuantity > 0 => (base / servingQuantity, 'serving'),
     'oz' when !meal.isLiquid => (UnitCalc.gToOz(base), 'oz'),
     'fl.oz' || 'fl oz' when !meal.isSolid => (UnitCalc.mlToFlOz(base), 'fl.oz'),
+    'ml' when !meal.isSolid => (base, 'ml'),
     _ => (base, meal.isLiquid ? 'ml' : 'g'),
   };
   return RecipeIngredientEntity(

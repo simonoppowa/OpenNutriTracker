@@ -86,6 +86,10 @@ void main() {
       100,
     ));
     expect(of(_logged(80, 'g/ml', mealUnit: null)), (80, 'g', 80));
+    // Either unit fits a food that is not known to be solid or liquid.
+    expect(of(_logged(250, 'ml', mealUnit: null)), (250, 'ml', 250));
+    expect(of(_logged(250, 'ml', mealUnit: 'gml')), (250, 'ml', 250));
+    expect(of(_logged(80, 'ml')), (80, 'g', 80));
     expect(of(_logged(80, 'gml', mealUnit: 'ml')), (80, 'ml', 80));
     expect(of(_logged(80, 'g', mealUnit: 'l')), (80, 'ml', 80));
     expect(of(_logged(80, 'oz', mealUnit: 'ml')), (80, 'ml', 80));
