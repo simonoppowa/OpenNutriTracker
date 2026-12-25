@@ -19,7 +19,11 @@ import 'package:http/http.dart' as http;
 /// client listening and does not stop this one, so the retry checks [_budget]
 /// itself: a photo must not go out again after the user was told the read
 /// failed. Nor after they turned the AI features off, which promises that
-/// nothing is sent (#1518). Either way the first 429 is the answer.
+/// nothing is sent (#1518), or moved to another provider, address or key,
+/// which this request does not carry. Each time the first 429 is the answer.
+///
+/// **The copy comes from memory.** A photo is sent a second time from the
+/// request that already holds it, and is never stored for that.
 class RateLimitRetryClient extends http.BaseClient {
   /// The wait when the provider names none.
   static const defaultWait = Duration(seconds: 2);

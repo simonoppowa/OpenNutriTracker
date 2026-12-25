@@ -211,12 +211,20 @@ flowchart TD
     Cache --> Enc{"Re-encode in memory<br/>shortest edge 1024 px, quality 80"}
     Enc -->|"succeeded"| Out["WebP to hosted providers<br/>JPEG to a server you run"]
     Enc -->|"no usable encoder on this device"| Raw["The original file at its own resolution<br/>metadata stripped first<br/>only if its format is one the provider takes,<br/>its metadata parses, and it is under 3 MB"]
-    Out --> Send["base64, one request"]
+    Out --> Send["base64, one request<br/>after a brief 429 the same one once more,<br/>from memory"]
     Raw --> Send
     Cache --> Del["Cache copy deleted, encoded or not<br/>best effort: if the delete fails, the OS clears it later"]
     Send --> Gone["Bytes dropped"]
-    Gone -. never .-> Never["documents/ · the export zip · a second send"]
+    Gone -. never .-> Never["documents/ · the export zip"]
 ```
+
+**A photo can go out twice.** When the provider answers with a 429 and asks for at most five
+seconds, or names no wait, the app sends the same photo once more. It goes to the same provider,
+within the read's original time limit, from the request still in memory; nothing is stored for it.
+It is not sent again if you meanwhile turned the AI features off or changed the provider, address
+or key. The retry is
+[`rate_limit_retry_client.dart`](../lib/features/add_meal/data/rate_limit_retry_client.dart), and a
+typed meal line gets the same one.
 
 The cache deletion is there because of a measurement, not a theory. `image_picker` does not hand
 back the original file — it copies the chosen photo into the app's cache directory and never
@@ -525,7 +533,8 @@ address**. An IPv4-only check would never have seen where the connection actuall
   address. The project pays nothing and is not in the request path.
 - **No nutrition number from a model**, ever — see [the one rule](#the-one-rule-that-shapes-everything).
 - **No on-device model.** The local tier is a deterministic parser, not a small model.
-- **No photo kept.** Not in the documents directory, not in an export, not for a retry.
+- **No photo kept.** Not in the documents directory, not in an export. The one retry after a brief
+  429 sends it again from memory, not from a stored copy.
 - **No silent provider substitution.** A provider name this build does not recognise refuses to
   send rather than falling back to a default.
 - **Not on by default.** The feature is inert until a credential is stored, and it carries an
