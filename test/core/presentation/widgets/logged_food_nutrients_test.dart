@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -248,6 +249,28 @@ void main() {
     expect(find.text('175'), findsOneWidget);
   });
 
+  testWidgets('the dialog title is not cut off at a large font', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await pumpRow(tester, locale: const Locale('de'));
+    await tester.tap(find.text('Muesli'));
+    await tester.pumpAndSettle();
+    final title = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text(lookupS(const Locale('de')).editItemDialogTitle),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(title.didExceedMaxLines, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('micronutrients follow the setting', (tester) async {
     tester.view.physicalSize = const Size(800, 4000);
     tester.view.devicePixelRatio = 1;
@@ -283,10 +306,21 @@ void main() {
   testWidgets('energy the food lacks shows as missing, not as 0', (
     tester,
   ) async {
+    await pumpRow(tester);
+    await openFromMenu(tester);
+    // Saturated fat is missing from every food here.
+    final others = inSheet('—').evaluate().length;
+
+    await locator.reset();
+    await tester.pumpWidget(const SizedBox());
     await pumpRow(tester, intake: _intake(energyKcal100: null));
     await openFromMenu(tester);
     expect(inSheet('0 kcal'), findsNothing);
-    expect(inSheet('—'), findsWidgets);
+    expect(
+      inSheet('—'),
+      findsNWidgets(others + 2),
+      reason: 'the headline and the table',
+    );
   });
 
   testWidgets('only Open Food Facts foods carry its disclaimer', (

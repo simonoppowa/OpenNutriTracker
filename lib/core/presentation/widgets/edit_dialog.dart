@@ -39,13 +39,7 @@ class _EditDialogState extends State<EditDialog> {
     return AlertDialog(
       title: Row(
         children: [
-          Expanded(
-            child: Text(
-              S.of(context).editItemDialogTitle,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
+          Expanded(child: Text(S.of(context).editItemDialogTitle)),
           // The dialog is where a tap on a logged food leads, so the food's
           // nutrients are one more tap from there (#811).
           Semantics(
@@ -76,6 +70,9 @@ class _EditDialogState extends State<EditDialog> {
           ),
         ],
       ),
+      // At a large font above the keyboard a small screen is shorter than
+      // the dialog.
+      scrollable: true,
       actions: [
         TextButton(
           onPressed: () {

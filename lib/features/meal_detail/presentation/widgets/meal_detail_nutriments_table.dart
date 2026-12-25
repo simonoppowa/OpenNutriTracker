@@ -19,7 +19,8 @@ class MealDetailNutrimentsTable extends StatelessWidget {
   final bool showMicronutrients;
 
   /// Shows what this many grams or millilitres hold instead of what 100 do:
-  /// a food already logged is looked at for what was eaten (#811).
+  /// a food already logged is looked at for what was eaten (#811). Takes the
+  /// place of [servingQuantity] and [servingUnit], which are then not used.
   final double? totalForAmount;
 
   const MealDetailNutrimentsTable({
@@ -80,7 +81,7 @@ class MealDetailNutrimentsTable extends StatelessWidget {
               n.energyKcal100 == null
                   ? missingNutrientPlaceholder
                   : EnergyDisplay.formatWithUnit(context,
-                      _adjustValueForServing(n.energyKcal100!.toDouble())),
+                      _scaleFromPer100(n.energyKcal100!.toDouble())),
               textStyleNormal,
             ),
             _getNutrimentsTableRow(
@@ -262,7 +263,7 @@ class MealDetailNutrimentsTable extends StatelessWidget {
     );
   }
 
-  double _adjustValueForServing(double value) {
+  double _scaleFromPer100(double value) {
     final amount = totalForAmount;
     // The order `IntakeEntity.totalKcal` multiplies in. Another one can round
     // a half the other way and differ from the diary row by 1 kcal.
@@ -276,7 +277,7 @@ class MealDetailNutrimentsTable extends StatelessWidget {
 
   String _formatValue(double? valuePer100, String unit) {
     if (valuePer100 == null) return missingNutrientPlaceholder;
-    final adjusted = _adjustValueForServing(valuePer100);
+    final adjusted = _scaleFromPer100(valuePer100);
     return '${adjusted.roundToPrecision(2)}$unit';
   }
 
