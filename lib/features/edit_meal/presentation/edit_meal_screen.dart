@@ -8,6 +8,7 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/update_logged_meal_usecase.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
@@ -24,11 +25,13 @@ import 'package:opennutritracker/core/utils/food_name_validator.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
+import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_bloc.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/widgets/default_meal_image.dart';
 import 'package:opennutritracker/features/edit_meal/util/simple_form.dart';
+import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -1026,6 +1029,8 @@ class _EditMealScreenState extends State<EditMealScreen> {
           newMealEntity,
           previous: _mealEntity,
         );
+        if (!mounted) return;
+        await _offerLoggedEntriesUpdate(newMealEntity);
       }
 
       if (!mounted) return;
@@ -1162,6 +1167,81 @@ class _EditMealScreenState extends State<EditMealScreen> {
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: Text(
                 S.of(dialogContext).inconsistentNutritionWarningSaveAnyway,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Asks whether the diary entries already logged with [saved] take its new
+  /// values too, and updates them on a yes (#1467). Anything else, a tap
+  /// beside the dialog included, leaves them as logged.
+  ///
+  /// The meal is saved by now, so a failure here must not read as a failed
+  /// save, nor keep the editor open.
+  Future<void> _offerLoggedEntriesUpdate(MealEntity saved) async {
+    final LoggedMealUpdate? found;
+    try {
+      found = await _editMealBloc.findLoggedEntries(saved);
+    } catch (exception, stacktrace) {
+      log.warning('Could not look up the entries logged with a meal');
+      Sentry.captureException(exception, stackTrace: stacktrace);
+      return;
+    }
+    if (found == null || !mounted) return;
+    if (await _showUpdateEntriesDialog(found) != true) return;
+
+    var updated = false;
+    try {
+      updated = await _editMealBloc.updateLoggedEntries(saved, found);
+    } catch (exception, stacktrace) {
+      log.warning('Could not update the entries logged with a meal');
+      Sentry.captureException(exception, stackTrace: stacktrace);
+    }
+    if (updated) {
+      locator<HomeBloc>().add(const LoadItemsEvent());
+      reloadDiaryAndTrends();
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(S.of(context).editMealUpdateEntriesFailed)),
+      );
+    }
+  }
+
+  Future<bool?> _showUpdateEntriesDialog(LoggedMealUpdate found) {
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final s = S.of(dialogContext);
+        return AlertDialog(
+          title: Text(s.editMealUpdateEntriesTitle),
+          content: SingleChildScrollView(
+            child: Text(
+              [
+                s.editMealUpdateEntriesContent(found.count),
+                if (found.servingChanged) s.editMealUpdateEntriesServingNote,
+                if (found.otherUnitCount > 0)
+                  s.editMealUpdateEntriesOtherUnitNote(found.otherUnitCount),
+                if (found.hasOtherProfiles)
+                  s.editMealUpdateEntriesOtherProfilesNote,
+              ].join('\n\n'),
+            ),
+          ),
+          actions: [
+            Semantics(
+              identifier: 'edit-meal-entries-keep',
+              child: TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(s.editMealUpdateEntriesKeep),
+              ),
+            ),
+            Semantics(
+              identifier: 'edit-meal-entries-update',
+              child: TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(s.editMealUpdateEntriesAction),
               ),
             ),
           ],
