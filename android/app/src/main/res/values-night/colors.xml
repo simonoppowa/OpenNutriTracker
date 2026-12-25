@@ -6,9 +6,7 @@
 
     <!-- Calorie widget, dark mode: AppPalette.dark (lib/core/styles/
          app_palette.dart). Surface card, macro trio and accent keep the
-         dashboard's reading whatever the theme.
-         Renamed from the widget's launch palette (calorie_widget_*), so
-         the resource names are listed under res/values instead. -->
+         dashboard's reading whatever the theme. -->
     <color name="calorie_widget_background">#252320</color>
     <color name="calorie_widget_border">#38352F</color>
     <color name="calorie_widget_text">#ECE8E1</color>
