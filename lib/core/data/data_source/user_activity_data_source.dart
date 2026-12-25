@@ -2,6 +2,7 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/box_upsert.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
+import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
@@ -162,13 +163,18 @@ class UserActivityDataSource {
     //  sort list by date descending and filter unique activities
     userActivities.sort((a, b) => b.date.compareTo(a.date));
 
-    final filterActivityCodes = <String>{};
-    final uniqueUserActivities = userActivities
-        .where(
-          (activity) =>
-              filterActivityCodes.add(activity.physicalActivityDBO.code),
-        )
-        .toList();
+    // Every Custom activity has the same code, so those are told apart by
+    // the name they were given (#512).
+    final seenActivities = <(String, String?)>{};
+    final uniqueUserActivities = userActivities.where((activity) {
+      final physicalActivity = activity.physicalActivityDBO;
+      final isCustom =
+          physicalActivity.code == PhysicalActivityEntity.customCode;
+      return seenActivities.add((
+        physicalActivity.code,
+        isCustom ? physicalActivity.specificActivity : null,
+      ));
+    }).toList();
 
     // return range or full list
     try {
