@@ -187,4 +187,28 @@ void main() {
       expect(find.textContaining('42 / '), findsNothing);
     });
   });
+
+  testWidgets('an empty row without a goal does not hide the goal line '
+      '(#1641)', (tester) async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    locator.unregister<TrendsBloc>();
+    locator.registerSingleton<TrendsBloc>(
+      _SeededTrendsBloc(
+        _loaded([
+          TrackedDayEntity(
+            day: DateUtils.addDaysToDate(today, -1),
+            calorieGoal: 0,
+            caloriesTracked: 0,
+          ),
+          TrackedDayEntity(
+            day: today,
+            calorieGoal: _goalKcal,
+            caloriesTracked: _trackedKcal,
+          ),
+        ]),
+      ),
+    );
+    final chart = await _pumpCaloriesChart(tester, usesKilojoules: false);
+    expect(chart.data.extraLinesData.horizontalLines.single.y, _goalKcal);
+  });
 }

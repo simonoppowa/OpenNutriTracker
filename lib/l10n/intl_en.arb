@@ -1617,9 +1617,9 @@
       }
     }
   },
-  "diaryImportErrorQuotes": "The quotation marks around line {line} do not pair up, so the app cannot tell the entries apart. Nothing was imported.",
+  "diaryImportErrorQuotes": "The quotation marks around line {line} do not show where a note ends and the next entry begins. Nothing was imported.",
   "@diaryImportErrorQuotes": {
-    "description": "The CSV has an unpaired quotation mark.",
+    "description": "The CSV has a quotation mark that is never closed, or what looks like an entry inside quotation marks.",
     "placeholders": {
       "line": {
         "type": "int"

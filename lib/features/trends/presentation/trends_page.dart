@@ -130,6 +130,12 @@ class _RangeSelector extends StatelessWidget {
   }
 }
 
+/// Whether no day of [days] that counts anything eaten lacks a goal (#1641).
+/// A row without a goal and without food, as a failed import leaves behind,
+/// has nothing to rate.
+bool _allEatenDaysHaveGoals(List<TrackedDayEntity> days) =>
+    days.every((d) => d.hasGoal || !d.hasConsumed);
+
 class _StreakCard extends StatelessWidget {
   final List<TrackedDayEntity> days;
   final List<TrackedDayEntity> priorWeek;
@@ -268,13 +274,13 @@ class _CaloriesTrendCard extends StatelessWidget {
     final goals = <double>[];
     // The goal line spans the whole window, so it would also rate days in it
     // that have no goal (#1641).
-    final allHaveGoals = days.every((d) => d.hasGoal);
+    final allHaveGoals = _allEatenDaysHaveGoals(days);
     for (int i = 0; i < rangeDays; i++) {
       final day = today.subtract(Duration(days: rangeDays - 1 - i));
       final d = byDay[DateTime(day.year, day.month, day.day)];
       final tracked = d?.caloriesTracked ?? 0;
       spots.add(FlSpot(i.toDouble(), EnergyDisplay.convert(context, tracked)));
-      if (d != null && allHaveGoals) {
+      if (d != null && allHaveGoals && d.hasGoal) {
         goals.add(EnergyDisplay.convert(context, d.calorieGoal));
       }
     }
@@ -491,8 +497,8 @@ class _MacrosTrendCard extends StatelessWidget {
     // The averages cover every day of the window. With days in it that have
     // no goal (#1641) the goals cover fewer days than the intake, and
     // comparing the two would rate the days without one.
-    final goalDays = days.every((d) => d.hasGoal)
-        ? days
+    final goalDays = _allEatenDaysHaveGoals(days)
+        ? days.where((d) => d.hasGoal)
         : const <TrackedDayEntity>[];
     final rows = [
       (S.of(context).carbsLabel, _avg(days.map((d) => d.carbsTracked)),

@@ -107,8 +107,17 @@ void main() {
   Future<void> open(
     WidgetTester tester, {
     PickDiaryFile? pickFile,
+    Locale? locale,
     required MfpNutritionFile Function() read,
   }) async {
+    locator.allowReassignment = true;
+    locator.registerFactory(
+      () => DiaryImportCubit(
+        usecase,
+        pickFile: pickFile ?? () async => _PickedFile(),
+        readFile: (_) async => read(),
+      ),
+    );
     tester.view.physicalSize = const Size(1080, 9000);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -122,17 +131,12 @@ void main() {
             GlobalCupertinoLocalizations.delegate,
           ],
           supportedLocales: S.supportedLocales,
+          locale: locale,
           home: Builder(
             builder: (context) => TextButton(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => DiaryImportScreen(
-                    createCubit: () => DiaryImportCubit(
-                      usecase,
-                      pickFile: pickFile ?? () async => _PickedFile(),
-                      readFile: (_) async => read(),
-                    ),
-                  ),
+                  builder: (_) => const DiaryImportScreen(),
                 ),
               ),
               child: const Text('open'),
@@ -203,6 +207,15 @@ void main() {
     );
     expect(usecase.imported, isNull);
     expect(importButton(tester).onPressed, isNotNull);
+  });
+
+  testWidgets('writes the dates in the language of the app', (tester) async {
+    await open(
+      tester,
+      locale: const Locale('de'),
+      read: () => file([mfpLine('2024-03-04', 'Lunch')]),
+    );
+    expect(find.textContaining('4. März 2024'), findsOneWidget);
   });
 
   testWidgets('asks where an unknown meal name goes', (tester) async {

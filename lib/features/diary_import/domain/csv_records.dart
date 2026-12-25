@@ -6,8 +6,9 @@ class CsvRecord {
   const CsvRecord(this.line, this.cells);
 }
 
-/// The quotes of the file do not pair up, so where one record ends and the
-/// next begins cannot be told. [line] is where the open quote stands.
+/// A quoted cell is never closed or holds what looks like a record, so where
+/// one record ends and the next begins cannot be told. [line] is where the
+/// open quote stands.
 class CsvQuoteException implements Exception {
   final int line;
 

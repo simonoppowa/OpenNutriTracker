@@ -341,7 +341,7 @@ Settings screen exports to a `.zip` in one format, never both. The JSON bundle (
 
 Settings → Import from MyFitnessPal (`lib/features/diary_import/`) adds the meals of another app's export to the diary. [`docs/diary-import.md`](docs/diary-import.md) holds the file format, the source of each fact about it and the rules.
 
-A tracked day with `calorieGoal` 0 has **no goal**: its past day was imported and the file does not say what the goal was. Check `TrackedDayDBO.hasNoGoal` / `TrackedDayEntity.hasGoal` before you rate a day or change its goal.
+A tracked day with `calorieGoal` 0 has **no goal**: its past day was imported, or lies beside an imported one, and nobody knows what the goal was. Check `TrackedDayDBO.hasNoGoal` / `TrackedDayEntity.hasGoal` before you rate a day or change its goal.
 
 ## GitHub issue and PR templates
 

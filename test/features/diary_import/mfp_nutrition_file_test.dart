@@ -285,6 +285,26 @@ void main() {
       );
     });
 
+    test('nor does it where every cell is quoted', () {
+      String quoted(String day, String note) =>
+          '"$day","Lunch","500.0","1.0","2.0","3.0",$note';
+      for (final note in ['"pan 5""', '"never closed']) {
+        expect(
+          () => MfpNutritionFile.parse(
+            [
+              '"Date","Meal","Calories","Fat (g)","Carbohydrates (g)",'
+                  '"Protein (g)","Note"',
+              quoted('2024-03-04', note),
+              quoted('2024-03-05', '""'),
+              quoted('2024-03-06', '""'),
+            ].join('\n'),
+          ),
+          _refuses(DiaryImportFailureReason.damagedQuotes, line: 2),
+          reason: note,
+        );
+      }
+    });
+
     test('a line cut short is a problem', () {
       final cut = mfpLine('2024-03-04', 'Lunch').substring(0, 30);
       expect(problemOf(cut).problem, MfpLineProblem.wrongCellCount);

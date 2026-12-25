@@ -65,6 +65,35 @@ class _FailingIntakes extends IntakeRepository {
   }
 }
 
+class _FailingDays extends TrackedDayRepository {
+  _FailingDays(super.dataSource);
+
+  var failAdding = false;
+  var failSumming = false;
+
+  @override
+  Future<void> addAllTrackedDays(List<TrackedDayDBO> trackedDaysDBO) async {
+    if (failAdding) throw HiveError('disk full');
+    await super.addAllTrackedDays(trackedDaysDBO);
+  }
+
+  @override
+  Future<void> reconcileDayTracked(
+    DateTime day,
+    double calories,
+    double carbs,
+    double fat,
+    double protein,
+  ) async {
+    if (failSumming) {
+      // Only once: taking the batch back sums again.
+      failSumming = false;
+      throw HiveError('disk full');
+    }
+    await super.reconcileDayTracked(day, calories, carbs, fat, protein);
+  }
+}
+
 const _meals = {
   'Breakfast': IntakeTypeEntity.breakfast,
   'Lunch': IntakeTypeEntity.lunch,
@@ -81,6 +110,7 @@ void main() {
   late FakeHiveDBProvider db;
   late ConfigDataSource config;
   late _FailingIntakes intakes;
+  late _FailingDays days;
   late ImportDiaryHistoryUsecase usecase;
 
   setUpAll(() {
@@ -103,9 +133,10 @@ void main() {
     config = ConfigDataSource(db);
     await config.initializeConfig();
     intakes = _FailingIntakes(IntakeDataSource(db), intakeBox);
+    days = _FailingDays(TrackedDayDataSource(db));
     usecase = ImportDiaryHistoryUsecase(
       intakes,
-      TrackedDayRepository(TrackedDayDataSource(db)),
+      days,
       ConfigRepository(config),
       _FakeKcalGoal(),
       _FakeMacroGoal(),
@@ -352,6 +383,35 @@ void main() {
       expect(again.days, 90);
       expectWhole(150);
       expect(dayBox.values.every((row) => row.hasNoGoal), isTrue);
+    });
+
+    test('before the rows are written, writes no entries', () async {
+      days.failAdding = true;
+      final result = await run(entriesOf(twoDays));
+      expect(result.finished, isFalse);
+      expect(result.entries, 0);
+      expect(intakeBox, isEmpty);
+      expect(dayBox, isEmpty);
+    });
+
+    test('while adding to a day that has a row, puts the row back', () async {
+      await dayBox.put(
+        '2024-03-04',
+        TrackedDayDBO(
+          day: DateTime.utc(2024, 3, 4),
+          calorieGoal: 1800,
+          caloriesTracked: 0,
+        ),
+      );
+      days.failSumming = true;
+      final result = await run(entriesOf(twoDays));
+      expect(result.finished, isFalse);
+      expect(intakeBox, isEmpty);
+      expect(dayBox.get('2024-03-04')!.calorieGoal, 1800);
+      expect(dayBox.values.every((row) => row.caloriesTracked == 0), isTrue);
+
+      expect((await run(entriesOf(twoDays))).entries, 3);
+      expect(dayBox.get('2024-03-04')!.caloriesTracked, 1000);
     });
 
     test('by a profile switch, writes nothing more', () async {

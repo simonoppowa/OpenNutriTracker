@@ -36,8 +36,8 @@ typedef _Totals = ({double kcal, double carbs, double fat, double protein});
 
 /// Writes the entries of a [MfpNutritionFile] into the diary (#1641).
 class ImportDiaryHistoryUsecase {
-  /// Days written under one lock and in one write each to the two boxes, so
-  /// other writers and the screen get their turn in between.
+  /// Days written under one lock, so other writers and the screen get their
+  /// turn in between.
   static const _daysPerBatch = 60;
 
   static final _log = Logger('ImportDiaryHistoryUsecase');
@@ -88,10 +88,7 @@ class ImportDiaryHistoryUsecase {
     bool completeDays = false,
     void Function(int done, int total)? onProgress,
   }) async {
-    final byDay = <String, List<MfpMealEntry>>{};
-    for (final entry in entries) {
-      byDay.putIfAbsent(entry.day.toParsedDay(), () => []).add(entry);
-    }
+    final byDay = DiaryImportPlan.byDay(entries);
     final days = byDay.keys.toList()..sort();
     var writtenEntries = 0;
     var writtenDays = 0;
@@ -199,7 +196,7 @@ class ImportDiaryHistoryUsecase {
   }
 
   /// Removes [intakes] and puts the totals of [before] back. A new row stays
-  /// behind empty and without a goal, which the next import reuses.
+  /// behind with nothing tracked, and the next import reuses it.
   Future<void> _takeBack(
     List<IntakeEntity> intakes,
     Map<DateTime, _Totals> before,

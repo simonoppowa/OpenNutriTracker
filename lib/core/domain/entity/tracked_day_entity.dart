@@ -101,8 +101,9 @@ class TrackedDayEntity extends Equatable {
       (fatTracked ?? 0) != 0 ||
       (proteinTracked ?? 0) != 0;
 
-  /// False for a day imported from another app (#1641): what its goal was
-  /// is not known, so it is shown without one and not rated.
+  /// False for a day imported from another app or beside such a day (#1641):
+  /// what its goal was is not known, so it is shown without one and not
+  /// rated.
   bool get hasGoal => calorieGoal > 0;
 
   // TODO: make enum class for rating

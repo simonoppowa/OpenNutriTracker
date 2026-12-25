@@ -3,8 +3,13 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments
 import 'package:opennutritracker/features/diary_import/domain/csv_records.dart';
 import 'package:opennutritracker/features/diary_import/domain/diary_import_failure.dart';
 
+/// What a line of the file turned out to be.
+sealed class MfpLine {
+  const MfpLine();
+}
+
 /// One meal of one day, as MyFitnessPal summed it up.
-class MfpMealEntry {
+class MfpMealEntry extends MfpLine {
   /// The same line of a later export gets the same id, so an entry is
   /// recognised as imported already.
   final String id;
@@ -46,7 +51,7 @@ enum MfpLineProblem {
 }
 
 /// A line that is left out, and why.
-class MfpProblemLine {
+class MfpProblemLine extends MfpLine {
   final int line;
   final MfpLineProblem problem;
 
@@ -102,7 +107,9 @@ class MfpNutritionFile {
         content,
         delimiter: delimiter,
         maxRecords: _maxLines,
-        startsRecord: RegExp(r'\d{4}-\d{2}-\d{2}' + RegExp.escape(delimiter)),
+        startsRecord: RegExp(
+          r'"?\d{4}-\d{2}-\d{2}"?' + RegExp.escape(delimiter),
+        ),
       );
     } on CsvQuoteException catch (e) {
       throw DiaryImportFailure(
@@ -117,9 +124,12 @@ class MfpNutritionFile {
     final problems = <MfpProblemLine>[];
     final seen = <String, int>{};
     for (final record in records.skip(1)) {
-      final result = _readEntry(record, columns, width, seen);
-      if (result is MfpMealEntry) entries.add(result);
-      if (result is MfpProblemLine) problems.add(result);
+      switch (_readLine(record, columns, width, seen)) {
+        case final MfpMealEntry entry:
+          entries.add(entry);
+        case final MfpProblemLine problem:
+          problems.add(problem);
+      }
     }
     if (entries.isEmpty) {
       throw DiaryImportFailure(
@@ -169,8 +179,7 @@ class MfpNutritionFile {
     );
   }
 
-  /// The [MfpMealEntry] of [record], or the [MfpProblemLine] it is.
-  static Object _readEntry(
+  static MfpLine _readLine(
     CsvRecord record,
     Map<String, int> columns,
     int width,

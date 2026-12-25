@@ -14,6 +14,7 @@ import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoin
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/diary_import/domain/usecase/import_diary_history_usecase.dart';
+import 'package:opennutritracker/features/diary_import/presentation/diary_import_cubit.dart';
 import 'package:opennutritracker/features/diary_import/presentation/diary_import_screen.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
@@ -339,8 +340,8 @@ void main() {
   });
 
   testWidgets('the diary import opens from its tile (#1641)', (tester) async {
-    locator.registerSingleton<ImportDiaryHistoryUsecase>(
-      _FakeImportDiaryHistoryUsecase(),
+    locator.registerFactory(
+      () => DiaryImportCubit(_FakeImportDiaryHistoryUsecase()),
     );
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();

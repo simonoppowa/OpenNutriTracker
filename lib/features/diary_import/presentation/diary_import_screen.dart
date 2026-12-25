@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
+import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/diary/diary_page.dart';
 import 'package:opennutritracker/features/diary_import/domain/diary_import_failure.dart';
 import 'package:opennutritracker/features/diary_import/domain/mfp_nutrition_file.dart';
@@ -18,16 +19,11 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// Settings → Import from MyFitnessPal (#1641): pick the export, look at
 /// what it would add, import it.
 class DiaryImportScreen extends StatelessWidget {
-  /// Seam for tests.
-  final DiaryImportCubit Function()? createCubit;
-
-  const DiaryImportScreen({super.key, this.createCubit});
+  const DiaryImportScreen({super.key});
 
   @override
   Widget build(BuildContext context) => BlocProvider(
-    create: (_) =>
-        createCubit?.call() ??
-        DiaryImportCubit(locator<ImportDiaryHistoryUsecase>()),
+    create: (_) => locator<DiaryImportCubit>(),
     child: BlocConsumer<DiaryImportCubit, DiaryImportState>(
       listenWhen: (_, state) => state is DiaryImportEnded,
       listener: (_, _) {
@@ -190,7 +186,9 @@ class _PreviewView extends StatelessWidget {
     final kcal = days
         .expand((day) => day.value)
         .fold(0.0, (sum, entry) => sum + entry.totals.energyKcal100!);
-    final date = DateFormat.yMMMd();
+    final date = DateFormat.yMMMd(
+      Localizations.localeOf(context).toLanguageTag(),
+    );
     final firstCalendarDay = DayBoundaryCalc.currentLogicalDayMinutes(
       null,
     ).subtract(DiaryPage.calendarDuration);
@@ -369,12 +367,9 @@ class _MealRow extends StatelessWidget {
                   DropdownMenuItem(
                     value: type,
                     child: Text(
-                      switch (type) {
-                        IntakeTypeEntity.breakfast => s.breakfastLabel,
-                        IntakeTypeEntity.lunch => s.lunchLabel,
-                        IntakeTypeEntity.dinner => s.dinnerLabel,
-                        IntakeTypeEntity.snack => s.snackLabel,
-                      },
+                      AddMealExtension.fromIntakeTypeEntity(
+                        type,
+                      ).getTypeName(context),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),

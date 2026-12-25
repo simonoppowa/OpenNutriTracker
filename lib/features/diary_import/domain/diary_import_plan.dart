@@ -20,20 +20,25 @@ class DiaryImportPlan {
     required this.skippedDays,
   });
 
+  /// [entries] by the key of their day.
+  static Map<String, List<MfpMealEntry>> byDay(List<MfpMealEntry> entries) {
+    final days = <String, List<MfpMealEntry>>{};
+    for (final entry in entries) {
+      days.putIfAbsent(entry.day.toParsedDay(), () => []).add(entry);
+    }
+    return days;
+  }
+
   /// Sorts the days of [entries] by what [loggedIds] holds: the ids of the
   /// entries already in the diary, by day key.
   factory DiaryImportPlan.of(
     List<MfpMealEntry> entries,
     Map<String, Set<String>> loggedIds,
   ) {
-    final byDay = <String, List<MfpMealEntry>>{};
-    for (final entry in entries) {
-      byDay.putIfAbsent(entry.day.toParsedDay(), () => []).add(entry);
-    }
     final newDays = <String, List<MfpMealEntry>>{};
     final incompleteDays = <String, List<MfpMealEntry>>{};
     var skippedDays = 0;
-    for (final MapEntry(key: day, value: ofDay) in byDay.entries) {
+    for (final MapEntry(key: day, value: ofDay) in byDay(entries).entries) {
       final logged = loggedIds[day] ?? const <String>{};
       if (logged.isEmpty) {
         newDays[day] = ofDay;

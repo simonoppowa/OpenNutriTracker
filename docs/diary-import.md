@@ -37,8 +37,9 @@ has one line per meal of a day, not per food.
   iron, times and notes are left out.
 - **Lines that are unclear are listed and left out**: a date such as
   `03/04/2024`, a day that does not exist, `1,234`, a negative number, no
-  calories, or too few or too many cells. If no date can be read, or a quotation mark
-  has no partner, the file is refused.
+  calories, or too few or too many cells. If no date can be read, the file is
+  refused. So is one with a quotation mark that is never closed, or with an
+  entry inside quotation marks: the end of a note cannot be told there.
 - **Meals** with MyFitnessPal's own names go to the matching meal. The user
   chooses for any other name.
 - **Days that have entries are skipped**, so a second import adds nothing.
@@ -47,8 +48,10 @@ has one line per meal of a day, not per food.
   the user switches that on.
 - **Past days get no goal.** The file does not say what the goal was, and
   today's goal would rate old days wrongly. Such a day is stored with
-  `calorieGoal` 0, shows what was eaten and is not rated in the Diary or in
-  Trends. A day that has a goal in the app keeps it.
+  `calorieGoal` 0, shows what was eaten and is not rated against a calorie or
+  macro goal in the Diary or in Trends. A day that has a goal in the app keeps
+  it. The nutrient panel compares every day with its reference values, also
+  these.
 - **Days are written in groups of 60.** If one fails, that group is taken back
   and the import stops. Choosing the file again adds the rest.
 - **Limits:** 20 MB, also unpacked, and 100,000 lines.
