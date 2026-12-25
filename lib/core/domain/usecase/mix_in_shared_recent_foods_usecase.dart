@@ -1,6 +1,8 @@
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/shared_recent_foods_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -22,12 +24,14 @@ class MixInSharedRecentFoodsUsecase {
   final SharedRecentFoodsDataSource _sharedFoods;
   final CustomMealDataSource _customMeals;
   final RecipeRepository _recipes;
+  final RemoteSearchCacheDataSource _products;
 
   MixInSharedRecentFoodsUsecase(
     this._configRepository,
     this._sharedFoods,
     this._customMeals,
     this._recipes,
+    this._products,
   );
 
   /// [ownFoods] in their order, with a shared food after each one until the
@@ -57,40 +61,41 @@ class MixInSharedRecentFoodsUsecase {
   Future<List<List<MealEntity>>> _offeredFoods() async {
     final foodsByProfile = await _sharedFoods.getFoodsOfOtherProfiles();
     if (foodsByProfile.isEmpty) return const [];
-    final customMeals = {
-      for (final meal in _customMeals.getAllCustomMeals())
-        meal.code ?? meal.name: MealEntity.fromMealDBO(meal),
+    final publicFoods = {
+      for (final meal in [
+        ..._customMeals.getAllCustomMeals(),
+        ..._products.getAll(),
+      ])
+        (meal.source, meal.code ?? meal.name): meal,
     };
     return [
       for (final foods in foodsByProfile)
-        foods
-            .map(
-              (food) => _asOffered(MealEntity.fromMealDBO(food), customMeals),
-            )
-            .nonNulls
-            .take(maxFoodsPerProfile)
-            .toList(),
+        [
+          for (final food in foods.take(maxFoodsPerProfile))
+            ?_asOffered(food, publicFoods),
+        ],
     ];
   }
 
   /// What another profile may see of [food], or null for nothing.
   ///
-  /// Custom foods and recipes come from the libraries every profile has, as
-  /// they are there now. One that is not there, such as a quick entry never
-  /// saved or a food since deleted, exists only in that person's log and
-  /// stays there. So does a photo they took of a database food.
+  /// Never the logged copy: the person may have renamed it, changed its
+  /// values or added a photo. Instead the same food as every profile on the
+  /// device can already find it: a custom food or recipe from the shared
+  /// libraries, a database food from the shared product cache. One that is
+  /// in none of them, such as a quick entry never saved, exists only in that
+  /// person's log and stays there.
   MealEntity? _asOffered(
-    MealEntity food,
-    Map<String?, MealEntity> customMeals,
+    MealDBO food,
+    Map<(MealSourceDBO, String?), MealDBO> publicFoods,
   ) {
-    final key = _keyOf(food);
+    final key = food.code ?? food.name;
     if (key == null) return null;
-    return switch (food.source) {
-      MealSourceEntity.custom => customMeals[key],
-      MealSourceEntity.recipe => _recipes.getRecipeById(key)?.toMealEntity(),
-      MealSourceEntity.off || MealSourceEntity.fdc => food.withoutLocalImage(),
-      MealSourceEntity.unknown => null,
-    };
+    if (food.source == MealSourceDBO.recipe) {
+      return _recipes.getRecipeById(key)?.toMealEntity();
+    }
+    final publicFood = publicFoods[(food.source, key)];
+    return publicFood == null ? null : MealEntity.fromMealDBO(publicFood);
   }
 
   /// The identity Recent already goes by.

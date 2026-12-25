@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/mix_in_shared_recent_foods_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/profile/presentation/screens/profile_editor_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_display_name.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
@@ -22,9 +23,13 @@ class ManageProfilesScreen extends StatefulWidget {
 }
 
 class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
+  static const double _addButtonClearance =
+      56 + 2 * kFloatingActionButtonMargin;
+
   final _log = Logger('ManageProfilesScreen');
   late List<ProfileEntity> _profiles;
   late String _activeId;
+  late ProfileStamp _shownProfile;
 
   /// The active profile's choice to share recent foods, or null until read.
   bool? _sharesRecentFoods;
@@ -37,13 +42,24 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
   }
 
   Future<void> _loadSharesRecentFoods() async {
-    final config = await locator<GetConfigUsecase>().getConfig();
-    if (mounted) setState(() => _sharesRecentFoods = config.shareRecentFoods);
+    bool? shares;
+    try {
+      shares = (await locator<GetConfigUsecase>().getConfig()).shareRecentFoods;
+    } catch (error) {
+      // Such as a profile switch in progress. No switch is shown then.
+      _log.warning('Could not read the sharing choice: ${error.runtimeType}');
+    }
+    if (mounted) setState(() => _sharesRecentFoods = shares);
   }
 
   Future<void> _setSharesRecentFoods(bool value) async {
     try {
-      await locator<AddConfigUsecase>().setConfigShareRecentFoods(value);
+      // Dropped when the profile named on this screen is no longer active:
+      // one profile's choice must never land in another.
+      await withTrackedDayLockOnProfile(
+        () => locator<AddConfigUsecase>().setConfigShareRecentFoods(value),
+        startedOn: _shownProfile,
+      );
     } catch (error) {
       _log.warning('Could not save the sharing choice: ${error.runtimeType}');
     }
@@ -55,6 +71,7 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
     final getProfiles = locator<GetProfilesUsecase>();
     _profiles = getProfiles.getProfiles();
     _activeId = getProfiles.activeProfileId;
+    _shownProfile = ProfileStamp.now();
   }
 
   @override
@@ -125,9 +142,9 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
                 onChanged: _setSharesRecentFoods,
               ),
             ),
+            // Room to scroll the text clear of the add button.
+            const SizedBox(height: _addButtonClearance),
           ],
-          // Room to scroll the last row clear of the add button.
-          const SizedBox(height: 88),
         ],
       ),
     );

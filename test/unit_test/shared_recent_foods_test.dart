@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/shared_recent_foods_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
@@ -74,6 +75,7 @@ void main() {
   late HiveDBProvider db;
   late ConfigDataSource config;
   late IntakeDataSource intakes;
+  late RemoteSearchCacheDataSource products;
   late MixInSharedRecentFoodsUsecase mixIn;
   late GetIntakeUsecase getIntake;
   var entries = 0;
@@ -94,16 +96,31 @@ void main() {
   }
 
   /// Logs [meal] in the active profile; a higher [minute] is newer.
-  Future<void> log(MealDBO meal, int minute) => intakes.addIntake(
-    IntakeDBO(
-      id: 'entry-${entries++}',
-      unit: 'g',
-      amount: 123,
-      type: IntakeTypeDBO.lunch,
-      meal: meal,
-      dateTime: DateTime(2026, 3, 1, 8, minute),
-    ),
-  );
+  ///
+  /// A database food is in the product cache, as a search or scan leaves it,
+  /// in the form [found]; null for one that is not there any more.
+  Future<void> log(
+    MealDBO meal,
+    int minute, {
+    MealDBO? Function()? found,
+  }) async {
+    final product = found == null ? meal : found();
+    if (meal.source != MealSourceDBO.custom &&
+        meal.source != MealSourceDBO.recipe &&
+        product != null) {
+      await products.cache(product);
+    }
+    await intakes.addIntake(
+      IntakeDBO(
+        id: 'entry-${entries++}',
+        unit: 'g',
+        amount: 123,
+        type: IntakeTypeDBO.lunch,
+        meal: meal,
+        dateTime: DateTime(2026, 3, 1, 8, minute),
+      ),
+    );
+  }
 
   /// A profile that logged [codes], the last one most recently.
   Future<void> setUpProfile(
@@ -149,6 +166,10 @@ void main() {
     await db.initHiveDB(Uint8List.fromList(Hive.generateSecureKey()));
     config = ConfigDataSource(db);
     intakes = IntakeDataSource(db);
+    products = RemoteSearchCacheDataSource(
+      db.cachedOffMealBox,
+      db.cachedOffMealTimestampsBox,
+    );
     final recipes = RecipeRepository(RecipeDataSource(db));
     getIntake = GetIntakeUsecase(IntakeRepository(intakes), recipes);
     mixIn = MixInSharedRecentFoodsUsecase(
@@ -156,6 +177,7 @@ void main() {
       SharedRecentFoodsDataSource(db),
       CustomMealDataSource(db),
       recipes,
+      products,
     );
     await addProfile('a');
     await db.openProfileBoxes('a', '');
@@ -338,24 +360,52 @@ void main() {
       expect((await recentFoods()).map((f) => f.name), ['Stew today']);
     });
 
-    test('a photo taken of a database food stays with its owner', () async {
+    test('what a person changed on a database food stays with them', () async {
       await setUpProfile('b', [], shares: true);
-      await log(_meal('bread', photo: 'user_images/private.jpg'), 0);
-      expect(
-        (await recentFoods()).single.localImagePath,
-        'user_images/private.jpg',
+      await log(
+        _meal('bread', name: 'Private note', photo: 'user_images/mine.jpg'),
+        0,
+        found: () => _meal('bread', name: 'Rye bread'),
       );
+      final own = (await recentFoods()).single;
+      expect(own.name, 'Private note');
+      expect(own.localImagePath, 'user_images/mine.jpg');
       await setUpProfile('a', [], shares: true);
 
-      final bread = (await recentFoods()).single;
-      expect(bread.code, 'bread');
-      expect(bread.localImagePath, isNull);
+      final shared = (await recentFoods()).single;
+      expect(shared.code, 'bread');
+      expect(shared.name, 'Rye bread');
+      expect(shared.localImagePath, isNull);
+    });
+
+    test('a database food no longer in the cache is not shared', () async {
+      await setUpProfile('b', [], shares: true);
+      await log(_meal('bread', name: 'Private note'), 1, found: () => null);
+      await log(_meal('butter'), 0);
+      await setUpProfile('a', [], shares: true);
+      expect(await recent(), ['butter']);
+    });
+
+    test('foods that are held back do not let older ones in', () async {
+      await setUpProfile('b', ['older'], shares: true);
+      for (var i = 1; i <= _max; i++) {
+        await log(
+          _meal(null, name: 'One-off $i', source: MealSourceDBO.custom),
+          i,
+        );
+      }
+      await setUpProfile('a', [], shares: true);
+      expect(await recent(), isEmpty);
     });
 
     test('foods without an identity or a known source are left out', () async {
       await setUpProfile('b', [], shares: true);
       await log(_meal(null), 2);
-      await log(_meal('old', source: MealSourceDBO.unknown), 1);
+      await log(
+        _meal('old', source: MealSourceDBO.unknown),
+        1,
+        found: () => null,
+      );
       await log(_meal('bread'), 0);
       await setUpProfile('a', [], shares: true);
       expect(await recent(), ['bread']);
@@ -400,6 +450,7 @@ void main() {
         SharedRecentFoodsDataSource(FakeHiveDBProvider()),
         CustomMealDataSource(db),
         RecipeRepository(RecipeDataSource(db)),
+        products,
       );
       await config.setConfigShareRecentFoods(true);
       final own = [MealEntity.fromMealDBO(_meal('milk'))];
@@ -417,6 +468,7 @@ void main() {
       expect(await recent(), ['milk', 'bread'], reason: 'from memory');
       file.writeAsBytesSync(content);
 
+      await products.cache(_meal('copied'));
       // What "Copy to profile" and a renamed custom food do.
       final box = await db.openScopedBox<IntakeDBO>(
         HiveDBProvider.intakeBoxName,

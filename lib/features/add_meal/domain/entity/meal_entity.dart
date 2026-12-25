@@ -352,29 +352,6 @@ class MealEntity extends Equatable {
     detailed: detailed,
   );
 
-  /// The same meal without the photo the user attached to it.
-  MealEntity withoutLocalImage() => MealEntity(
-    code: code,
-    name: name,
-    brands: brands,
-    thumbnailImageUrl: thumbnailImageUrl,
-    mainImageUrl: mainImageUrl,
-    url: url,
-    mealQuantity: mealQuantity,
-    mealUnit: mealUnit,
-    servingQuantity: servingQuantity,
-    servingUnit: servingUnit,
-    servingSize: servingSize,
-    nutriments: nutriments,
-    source: source,
-    backendSource: backendSource,
-    machineTranslatedName: machineTranslatedName,
-    servingSizeIsLocalized: servingSizeIsLocalized,
-    portions: portions,
-    portionsUnavailable: portionsUnavailable,
-    detailed: detailed,
-  );
-
   factory MealEntity.empty() => MealEntity(
     code: IdGenerator.getUniqueID(),
     name: null,

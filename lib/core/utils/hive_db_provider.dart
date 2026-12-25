@@ -350,9 +350,9 @@ class HiveDBProvider extends ChangeNotifier {
           _scopedBoxUsers[name] = usersLeft;
           return;
         }
-        final isActiveProfiles =
+        final belongsToActive =
             _activeProfileId.isNotEmpty && boxSuffix == _activeBoxSuffix;
-        if (!isActiveProfiles && Hive.isBoxOpen(name)) {
+        if (!belongsToActive && Hive.isBoxOpen(name)) {
           await Hive.box<E>(name).close();
         }
       });

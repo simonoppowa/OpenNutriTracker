@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/profile/presentation/screens/manage_profiles_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -16,15 +17,19 @@ import '../../../../helpers/test_l10n.dart';
 class _Config extends Fake implements GetConfigUsecase, AddConfigUsecase {
   bool shares = false;
   bool failToSave = false;
+  bool failToRead = false;
 
   @override
-  Future<ConfigEntity> getConfig() async => ConfigEntity(
-    true,
-    true,
-    false,
-    AppThemeEntity.system,
-    shareRecentFoods: shares,
-  );
+  Future<ConfigEntity> getConfig() async {
+    if (failToRead) throw StateError('switching');
+    return ConfigEntity(
+      true,
+      true,
+      false,
+      AppThemeEntity.system,
+      shareRecentFoods: shares,
+    );
+  }
 
   @override
   Future<void> setConfigShareRecentFoods(bool value) async {
@@ -122,6 +127,25 @@ void main() {
     await tester.tap(find.text(l10nEn.shareRecentFoodsTitle));
     await tester.pumpAndSettle();
     expect(switchValue(tester), isFalse);
+  });
+
+  testWidgets('a tap after the profile changed does not opt in the new one', (
+    tester,
+  ) async {
+    await open(tester, ['Anna', 'Ben']);
+    // The screen still names Anna, as while Anna is being deleted.
+    await withProfileSwitchLock(() async {});
+    await tester.tap(find.text(l10nEn.shareRecentFoodsTitle));
+    await tester.pumpAndSettle();
+    expect(config.shares, isFalse);
+    expect(switchValue(tester), isFalse);
+  });
+
+  testWidgets('a choice that cannot be read shows no switch', (tester) async {
+    config.failToRead = true;
+    await open(tester, ['Anna', 'Ben']);
+    expect(find.byType(SwitchListTile), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('fits a small screen with large text and a long name', (

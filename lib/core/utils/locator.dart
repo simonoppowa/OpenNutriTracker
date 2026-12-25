@@ -427,12 +427,11 @@ Future<void> initLocator() async {
     () => AddUserUsecase(locator()),
   );
 
-  // Lazy singleton: its data source keeps what it read from the other
-  // profiles until something in them can have changed (#1250).
   locator.registerLazySingleton<MixInSharedRecentFoodsUsecase>(
     () => MixInSharedRecentFoodsUsecase(
       locator(),
-      SharedRecentFoodsDataSource(hiveDBProvider),
+      locator(),
+      locator(),
       locator(),
       locator(),
     ),
@@ -708,6 +707,11 @@ Future<void> initLocator() async {
   );
   locator.registerLazySingleton<IntakeDataSource>(
     () => IntakeDataSource(hiveDBProvider),
+  );
+  // A singleton because it keeps what it read from the other profiles until
+  // something in them can have changed (#1250).
+  locator.registerLazySingleton<SharedRecentFoodsDataSource>(
+    () => SharedRecentFoodsDataSource(hiveDBProvider),
   );
   locator.registerLazySingleton<UserActivityDataSource>(
     () => UserActivityDataSource(hiveDBProvider),
