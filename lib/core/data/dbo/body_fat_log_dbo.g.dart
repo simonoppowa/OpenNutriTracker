@@ -8,7 +8,7 @@ part of 'body_fat_log_dbo.dart';
 
 class BodyFatLogDBOAdapter extends TypeAdapter<BodyFatLogDBO> {
   @override
-  final typeId = 37;
+  final typeId = 38;
 
   @override
   BodyFatLogDBO read(BinaryReader reader) {

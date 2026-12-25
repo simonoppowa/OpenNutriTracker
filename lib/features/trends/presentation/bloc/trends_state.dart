@@ -36,12 +36,12 @@ class TrendsLoaded extends TrendsState {
     required this.days,
     required this.priorWeek,
     required this.weight,
+    this.bodyFat = const [],
     required this.bodyWeightUnit,
     required this.targetWeightKg,
     required this.waterByDay,
     required this.waterGoalMl,
     this.usesImperialFoodUnits = false,
-    this.bodyFat = const [],
   });
 
   @override
@@ -51,12 +51,12 @@ class TrendsLoaded extends TrendsState {
         days,
         priorWeek,
         weight,
+        bodyFat,
         bodyWeightUnit,
         targetWeightKg,
         waterByDay,
         waterGoalMl,
         usesImperialFoodUnits,
-        bodyFat,
       ];
 }
 

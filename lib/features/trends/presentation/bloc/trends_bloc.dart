@@ -126,6 +126,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           days: days,
           priorWeek: priorWeek,
           weight: weight,
+          bodyFat: bodyFat,
           bodyWeightUnit: config.bodyWeightUnit,
           targetWeightKg: user.targetWeightKg,
           waterByDay: waterByDay,
@@ -134,7 +135,6 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
             caloriesProfile: user.caloriesProfile,
           ),
           usesImperialFoodUnits: config.usesImperialFoodUnits,
-          bodyFat: bodyFat,
         ));
       } catch (e) {
         emit(TrendsFailed(e.toString()));

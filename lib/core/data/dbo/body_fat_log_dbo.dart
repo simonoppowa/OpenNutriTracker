@@ -6,8 +6,8 @@ import 'package:opennutritracker/core/utils/extensions.dart';
 
 part 'body_fat_log_dbo.g.dart';
 
-/// One body fat reading (#1287). Type ID 37: open changes claim 35 and 36.
-@HiveType(typeId: 37)
+/// One body fat reading (#1287). Type ID 38: open changes claim 35 to 37.
+@HiveType(typeId: 38)
 @JsonSerializable()
 class BodyFatLogDBO extends HiveObject {
   /// The calendar day as `yyyy-MM-dd`, which is also the box key. Text, not
