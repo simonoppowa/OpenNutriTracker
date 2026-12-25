@@ -33,12 +33,26 @@ class ScannerBloc extends Bloc<ScannerEvent, ScannerState> {
       } catch (exception) {
         if (exception is ProductNotFoundException) {
           emit(
-            const ScannerFailedState(ScannerFailedStateType.productNotFound),
+            ScannerFailedState(
+              ScannerFailedStateType.productNotFound,
+              usesImperialUnits: await _usesImperialUnitsOrMetric(),
+            ),
           );
         } else {
           emit(const ScannerFailedState(ScannerFailedStateType.error));
         }
       }
     });
+  }
+
+  /// The unit setting for the not-found state. A config failure here must
+  /// not keep the screen on loading, so it falls back to metric.
+  Future<bool> _usesImperialUnitsOrMetric() async {
+    try {
+      final config = await _getConfigUsecase.getConfig();
+      return config.usesImperialFoodUnits;
+    } catch (_) {
+      return false;
+    }
   }
 }
