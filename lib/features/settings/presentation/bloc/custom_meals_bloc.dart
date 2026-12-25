@@ -22,14 +22,20 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
   final MergeCustomMealsUseCase _mergeCustomMealsUseCase;
   final FavouriteMealRepository _favouriteMealRepository; // #1307
 
+  /// Called after a delete or merge has changed diary entries and the totals
+  /// of their days, so the tabs that show those can reload (#1689).
+  final void Function()? _onDiaryEntriesChanged;
+
   CustomMealsBloc(
     this._customMealDataSource,
     this._getIntakeUsecase,
     this._deleteIntakeUsecase,
     this._addTrackedDayUsecase,
     this._mergeCustomMealsUseCase,
-    this._favouriteMealRepository,
-  ) : super(CustomMealsInitial()) {
+    this._favouriteMealRepository, {
+    void Function()? onDiaryEntriesChanged,
+  }) : _onDiaryEntriesChanged = onDiaryEntriesChanged,
+       super(CustomMealsInitial()) {
     on<LoadCustomMealsEvent>((event, emit) async {
       emit(CustomMealsLoadingState());
       try {
@@ -78,6 +84,7 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
           return true;
         });
         if (deleted != true) return;
+        _onDiaryEntriesChanged?.call();
         add(LoadCustomMealsEvent());
       } catch (error) {
         log.severe(error);
@@ -94,6 +101,7 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
               .then((result) => result),
         );
         if (result == null) return;
+        _onDiaryEntriesChanged?.call();
         final meals = _customMealDataSource
             .getAllCustomMeals()
             .map(MealEntity.fromMealDBO)

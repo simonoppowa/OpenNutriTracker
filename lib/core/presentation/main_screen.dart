@@ -44,8 +44,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     // Trends stays mounted in the stack below and loads only once by itself.
-    // Every path that logs, edits or deletes food or an activity reloads the
-    // Diary, and so does a resume, so Trends follows the Diary (#1689).
+    // Whatever changes a day has to reload the Diary, and a resume does too,
+    // so Trends follows the Diary (#1689).
     _diaryReloads = locator<DiaryBloc>().stream.listen((state) {
       if (state is DiaryLoadedState) {
         locator<TrendsBloc>().add(const RefreshTrendsEvent());

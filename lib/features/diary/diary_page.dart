@@ -271,6 +271,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
       intakeEntity.meal,
       DateTime.now(),
     );
+    _diaryBloc.add(const LoadDiaryYearEvent());
     _diaryBloc.updateHomePage();
   }
 
@@ -305,6 +306,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
         DateTime.now(),
       );
     }
+    _diaryBloc.add(const LoadDiaryYearEvent());
     _diaryBloc.updateHomePage();
   }
 
