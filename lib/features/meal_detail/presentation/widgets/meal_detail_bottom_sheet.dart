@@ -152,7 +152,12 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       text: widget.quantityTextController.text,
       unit: widget.selectedUnit,
     );
-    if (unit == shown.unit) return;
+    if (unit == shown.unit) {
+      // Nothing to convert, but still a choice: the page must know, or it
+      // puts its own default here when the full record arrives.
+      widget.onQuantityOrUnitChanged(shown.text, unit);
+      return;
+    }
     // Converted from the amount the user chose, not from the last converted
     // one, so going through several units does not add up their rounding and
     // going back gives the number that was typed.

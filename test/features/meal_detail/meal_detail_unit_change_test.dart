@@ -201,14 +201,27 @@ void main() {
       expect(controller.text, '180');
     });
 
-    testWidgets('picking the unit already chosen changes nothing', (
+    testWidgets('picking the unit already chosen reports the same amount', (
       tester,
     ) async {
       await pumpSheet(tester, amount: '0.4');
       await pick(tester, 'g');
 
       expect(controller.text, '0.4');
-      expect(changes, isEmpty);
+      // Still a choice: the page keeps it when the full record arrives.
+      expect(changes, [('0.4', 'g')]);
+    });
+
+    testWidgets('picking the same unit again still goes back to the amount '
+        'typed', (tester) async {
+      await pumpSheet(tester, amount: '10');
+      await pick(tester, 'serving');
+      await pick(tester, 'serving');
+      expect(controller.text, '0.06');
+      expect(changes, [('0.06', 'serving'), ('0.06', 'serving')]);
+
+      await pick(tester, 'g');
+      expect(controller.text, '10');
     });
 
     testWidgets('a blank or 0 amount stays as it is in the new unit', (
