@@ -79,11 +79,10 @@ class ImportDataUsecase {
        _restoreTrackedDays = restoreTrackedDays;
 
   /// Imports user activity, intake, tracked day, and (optionally) recipe,
-  /// weight log, Custom activity template, goal settings, health deletions
-  /// and favourites data from a zip file containing JSON files. Recipe,
-  /// weight log, template, goal settings, health deletions and favourites
-  /// files are treated as optional so zips exported by older versions still
-  /// import.
+  /// weight log, Custom activity template, goal settings and favourites
+  /// data from a zip file containing JSON files. Recipe, weight log,
+  /// template, goal settings and favourites files are treated as optional
+  /// so zips exported by older versions still import.
   ///
   /// Returns true when the import completed. Throws an
   /// [ExportImportFailure] whose reason says what went wrong — including

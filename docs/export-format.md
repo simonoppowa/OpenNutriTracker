@@ -79,15 +79,15 @@ fields are compared trimmed, with an empty one the same as a missing one, so a
 row's JSON and CSV copies get the same id; and a derived id never repeats an
 `id` another row in the same file already has. The
 goal settings in `goal_settings.json`, when the zip has one, replace the active
-profile's, and the deletions in `health_deletions.json` are
-[merged](#health_deletionsjson) with the device's. After
+profile's. After
 any import, today's kcal and macro goals are worked out again from the
 profile and goal settings now on the device, as Home shows them. This applies
 to today's row whether it was already on the device or came in the zip. Past
 days keep the goals they were logged with. A zip missing a required file, or
 with any file that does not parse, is rejected before anything on the device
 changes; in a CSV file, a number written as `Infinity` or `NaN` counts as not
-parsing.
+parsing. The deletions in `health_deletions.json` are
+[merged](#health_deletionsjson) with the ones on the device.
 The CSV files also exist so a spreadsheet, a Syncthing-style backup, or external
 tooling can read the same data without going through Hive.
 

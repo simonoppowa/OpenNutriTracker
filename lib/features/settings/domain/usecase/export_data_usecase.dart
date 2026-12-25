@@ -63,8 +63,8 @@ class ExportDataUsecase {
   /// JSON export contains JSON files only and is what the app re-imports
   /// from. CSV export contains CSV files only and is intended for
   /// opening in a spreadsheet — recipes, photos, the weight log, Custom
-  /// activity templates, goal settings, health deletions and favourites are
-  /// omitted from CSV because their shape doesn't flatten cleanly. A user who wants both can
+  /// activity templates, goal settings and favourites are omitted from CSV
+  /// because their shape doesn't flatten cleanly. A user who wants both can
   /// run the export twice. See `docs/export-format.md` for the schema.
   Future<bool> exportData(
     String exportZipFileName,
