@@ -3,17 +3,20 @@ import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
+import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 
 class DeleteProfileUsecase {
   final ProfileRepository _profileRepository;
   final HiveDBProvider _hiveDBProvider;
   final SwitchProfileUsecase _switchProfileUsecase;
+  final CalorieWidgetStore _calorieWidgetStore;
 
   DeleteProfileUsecase(
     this._profileRepository,
     this._hiveDBProvider,
-    this._switchProfileUsecase,
-  );
+    this._switchProfileUsecase, {
+    CalorieWidgetStore? calorieWidgetStore,
+  }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore();
 
   /// Removes [profile] and its entire box-set from disk.
   ///
@@ -29,6 +32,13 @@ class DeleteProfileUsecase {
     if (_hiveDBProvider.activeProfileId == profile.id) {
       final fallback = all.firstWhere((p) => p.id != profile.id);
       await _switchProfileUsecase.switchProfile(fallback);
+      // The home-screen widgets still show the profile being deleted, and
+      // the screen that would refresh them may be closed by now.
+      try {
+        await _calorieWidgetStore.clear();
+      } catch (_) {
+        // A widget plugin failing must not keep the profile.
+      }
     }
 
     await _hiveDBProvider.deleteProfileBoxes(profile.boxSuffix);
