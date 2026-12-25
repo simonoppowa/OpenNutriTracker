@@ -168,11 +168,11 @@ class SPConst {
     'tfda': 'https://data.gov.tw/dataset/8543',
   };
 
-  /// Sources the app can name but leaves out of the list a search sends once
-  /// the user has switched a database off. Without this, naming a source
-  /// here would add it to those searches. A search without a list still gets
-  /// every source the backend holds. Remove a code when it joins
-  /// [settingsSelectableFoodSources].
+  /// Sources the app can name but leaves out of the list a search sends
+  /// while any selectable database is off. Without this, an entry in
+  /// [foodSourceDisplayNames] would add the source to those searches. A
+  /// search without a list still gets every source the backend holds. Remove
+  /// a code when it joins [settingsSelectableFoodSources].
   static const foodSourcesNotRequested = {'tfda'};
 
   /// Statements a source's licence asks to be shown with its foods, keyed by

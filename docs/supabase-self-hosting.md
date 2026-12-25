@@ -21,7 +21,7 @@ The backend aggregates several national food databases into one canonical schema
 | `tbca` | [TBCA Brazil](https://www.tbca.net.br) | free with attribution (USP/FoRC) |
 | `tfda` *(opt-in)* | [Taiwan TFDA food composition dataset](https://data.gov.tw/dataset/8543) | [Open Government Data License 1.0](https://data.gov.tw/license) (statement required) |
 
-Users pick which sources they want to search in **Settings → Food databases**. The source list the app offers is `SPConst.settingsSelectableFoodSources` in `lib/features/add_meal/data/dto/sp/sp_const.dart` — INDB and TBCA exist in the schema but are not selectable until their imports carry data. `tfda` is not selectable either: once imported, its foods show up only for users who have not switched any database off.
+Users pick which sources they want to search in **Settings → Food databases**. The source list the app offers is `SPConst.settingsSelectableFoodSources` in `lib/features/add_meal/data/dto/sp/sp_const.dart` — INDB and TBCA exist in the schema but are not selectable until their imports carry data. `tfda` is not selectable either: once imported, a search finds its foods only while every selectable database is switched on, and onboarding starts with one switched off (BLS or FDC Branded, by country).
 
 ## What the app reads
 
