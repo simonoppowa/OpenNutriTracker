@@ -10,7 +10,9 @@ import 'package:opennutritracker/features/fasting/domain/usecase/acknowledge_fas
 import 'package:opennutritracker/features/fasting/domain/usecase/cancel_fasting_usecase.dart';
 import 'package:opennutritracker/features/fasting/domain/usecase/complete_fasting_usecase.dart';
 import 'package:opennutritracker/features/fasting/domain/usecase/get_active_fasting_session_usecase.dart';
+import 'package:opennutritracker/features/fasting/domain/usecase/get_fasting_history_usecase.dart';
 import 'package:opennutritracker/features/fasting/domain/usecase/start_fasting_usecase.dart';
+import 'package:opennutritracker/features/fasting/domain/usecase/update_fasting_session_usecase.dart';
 import 'package:opennutritracker/features/fasting/presentation/bloc/fasting_bloc.dart';
 
 /// In-memory fake of [FastingRepository]. Holds sessions by id and tracks
@@ -102,6 +104,8 @@ void main() {
         CancelFastingUseCase(fastingRepo),
         CompleteFastingUseCase(fastingRepo),
         AcknowledgeFastingWarningUseCase(configRepo),
+        UpdateFastingSessionUseCase(fastingRepo),
+        GetFastingHistoryUseCase(fastingRepo),
       );
     });
 
@@ -168,5 +172,49 @@ void main() {
         expect(configRepo.acknowledged, isTrue);
       },
     );
+
+    test('start with planId and backdated startedAt', () async {
+      final twoHoursAgo = DateTime.now().subtract(const Duration(hours: 2));
+      bloc.add(
+        FastingStartRequested(16 * 60, startedAt: twoHoursAgo, planId: '16_8'),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(bloc.state, isA<FastingActive>());
+      final active = bloc.state as FastingActive;
+      expect(active.session.planId, '16_8');
+      expect(active.session.startedAt, twoHoursAgo);
+      expect(active.elapsed.inMinutes, greaterThanOrEqualTo(119));
+    });
+
+    test('updating start time, target, and journal persists changes', () async {
+      bloc.add(const FastingStartRequested(16 * 60, planId: '16_8'));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final active = bloc.state as FastingActive;
+
+      final earlier = DateTime.now().subtract(const Duration(hours: 3));
+      bloc.add(FastingStartTimeUpdated(earlier));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect((bloc.state as FastingActive).session.startedAt, earlier);
+
+      bloc.add(const FastingTargetUpdated(18 * 60));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(
+        (bloc.state as FastingActive).session.targetDurationMinutes,
+        18 * 60,
+      );
+
+      bloc.add(
+        FastingJournalUpdated(
+          sessionId: active.session.id,
+          mood: 'great',
+          note: 'Feeling focused',
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final updated = (bloc.state as FastingActive).session;
+      expect(updated.mood, 'great');
+      expect(updated.note, 'Feeling focused');
+    });
   });
 }

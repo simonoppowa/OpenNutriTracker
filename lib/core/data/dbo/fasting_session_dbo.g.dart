@@ -22,13 +22,16 @@ class FastingSessionDBOAdapter extends TypeAdapter<FastingSessionDBO> {
       targetDurationMinutes: (fields[2] as num).toInt(),
       completedAt: fields[3] as DateTime?,
       cancelledAt: fields[4] as DateTime?,
+      planId: fields[5] as String?,
+      mood: fields[6] as String?,
+      note: fields[7] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, FastingSessionDBO obj) {
     writer
-      ..writeByte(5)
+      ..writeByte(8)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -38,7 +41,13 @@ class FastingSessionDBOAdapter extends TypeAdapter<FastingSessionDBO> {
       ..writeByte(3)
       ..write(obj.completedAt)
       ..writeByte(4)
-      ..write(obj.cancelledAt);
+      ..write(obj.cancelledAt)
+      ..writeByte(5)
+      ..write(obj.planId)
+      ..writeByte(6)
+      ..write(obj.mood)
+      ..writeByte(7)
+      ..write(obj.note);
   }
 
   @override
@@ -67,6 +76,9 @@ FastingSessionDBO _$FastingSessionDBOFromJson(Map<String, dynamic> json) =>
       cancelledAt: json['cancelledAt'] == null
           ? null
           : DateTime.parse(json['cancelledAt'] as String),
+      planId: json['planId'] as String?,
+      mood: json['mood'] as String?,
+      note: json['note'] as String?,
     );
 
 Map<String, dynamic> _$FastingSessionDBOToJson(FastingSessionDBO instance) =>
@@ -76,4 +88,7 @@ Map<String, dynamic> _$FastingSessionDBOToJson(FastingSessionDBO instance) =>
       'targetDurationMinutes': instance.targetDurationMinutes,
       'completedAt': instance.completedAt?.toIso8601String(),
       'cancelledAt': instance.cancelledAt?.toIso8601String(),
+      'planId': instance.planId,
+      'mood': instance.mood,
+      'note': instance.note,
     };

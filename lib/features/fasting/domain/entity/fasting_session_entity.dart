@@ -11,6 +11,9 @@ class FastingSessionEntity extends Equatable {
   final int targetDurationMinutes;
   final DateTime? completedAt;
   final DateTime? cancelledAt;
+  final String? planId;
+  final String? mood;
+  final String? note;
 
   const FastingSessionEntity({
     required this.id,
@@ -18,13 +21,26 @@ class FastingSessionEntity extends Equatable {
     required this.targetDurationMinutes,
     this.completedAt,
     this.cancelledAt,
+    this.planId,
+    this.mood,
+    this.note,
   });
 
   bool get isActive => completedAt == null && cancelledAt == null;
 
   Duration get targetDuration => Duration(minutes: targetDurationMinutes);
 
-  Duration elapsedAt(DateTime now) => now.difference(startedAt);
+  DateTime get targetEndAt => startedAt.add(targetDuration);
+
+  DateTime? get endedAt => completedAt ?? cancelledAt;
+
+  Duration elapsedAt(DateTime now) {
+    final diff = now.difference(startedAt);
+    return diff.isNegative ? Duration.zero : diff;
+  }
+
+  Duration get actualDuration =>
+      endedAt != null ? endedAt!.difference(startedAt) : Duration.zero;
 
   factory FastingSessionEntity.fromDBO(FastingSessionDBO dbo) =>
       FastingSessionEntity(
@@ -33,6 +49,9 @@ class FastingSessionEntity extends Equatable {
         targetDurationMinutes: dbo.targetDurationMinutes,
         completedAt: dbo.completedAt,
         cancelledAt: dbo.cancelledAt,
+        planId: dbo.planId,
+        mood: dbo.mood,
+        note: dbo.note,
       );
 
   FastingSessionDBO toDBO() => FastingSessionDBO(
@@ -41,18 +60,30 @@ class FastingSessionEntity extends Equatable {
     targetDurationMinutes: targetDurationMinutes,
     completedAt: completedAt,
     cancelledAt: cancelledAt,
+    planId: planId,
+    mood: mood,
+    note: note,
   );
 
   FastingSessionEntity copyWith({
+    DateTime? startedAt,
+    int? targetDurationMinutes,
     DateTime? completedAt,
     DateTime? cancelledAt,
+    String? planId,
+    String? mood,
+    String? note,
   }) {
     return FastingSessionEntity(
       id: id,
-      startedAt: startedAt,
-      targetDurationMinutes: targetDurationMinutes,
+      startedAt: startedAt ?? this.startedAt,
+      targetDurationMinutes:
+          targetDurationMinutes ?? this.targetDurationMinutes,
       completedAt: completedAt ?? this.completedAt,
       cancelledAt: cancelledAt ?? this.cancelledAt,
+      planId: planId ?? this.planId,
+      mood: mood ?? this.mood,
+      note: note ?? this.note,
     );
   }
 
@@ -63,5 +94,8 @@ class FastingSessionEntity extends Equatable {
     targetDurationMinutes,
     completedAt,
     cancelledAt,
+    planId,
+    mood,
+    note,
   ];
 }
