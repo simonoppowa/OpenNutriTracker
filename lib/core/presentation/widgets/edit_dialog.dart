@@ -114,15 +114,20 @@ class _EditDialogState extends State<EditDialog> {
       setState(() => _showsError = true);
       return;
     }
-    Navigator.of(context).pop(IntakeEdit(amount: amount, unit: _unitToStore()));
+    Navigator.of(
+      context,
+    ).pop(IntakeEdit(amount: amount, unit: _unitToStore(amount)));
   }
 
   /// The entry's own unit unless the user picked another. An entry in grams
-  /// shown in ounces because of the setting stays in grams; one logged as a
-  /// serving that opened as its weight is a weight from now on.
-  String _unitToStore() {
+  /// shown in ounces because of the setting stays in grams. One logged as a
+  /// serving that opened as its weight becomes a weight once [amount] is
+  /// another one, if the dialog offers the serving too.
+  String _unitToStore(double amount) {
+    if (_unit != _openedIn) return _unit;
     final logged = widget.intakeEntity.unit;
-    return _unit == _openedIn && !_units.contains(logged) ? logged : _unit;
+    final isUnchanged = amount == widget.intakeEntity.amount;
+    return isUnchanged || !_units.contains(logged) ? logged : _unit;
   }
 
   @override

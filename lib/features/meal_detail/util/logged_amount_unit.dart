@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/utils/serving_label_localizer.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -35,7 +37,9 @@ List<String> unitsForLogged(
 /// A serving entry opens as its weight when the weight is not a count of the
 /// food's serving in two decimals. That is a portion the diary does not store
 /// ("1 cup" of a food whose serving is a slice), or a weight typed over a
-/// serving in an older version, and "2.38 servings" is neither.
+/// serving in an older version, and "2.38 servings" is neither. Such a portion
+/// that happens to be a count, 240 g of 25 g slices, can't be told from 9.6
+/// servings and opens as those.
 String openingUnitForLogged(
   IntakeEntity intake, {
   required bool usesImperialUnits,
@@ -73,7 +77,8 @@ String formatAmountInUnit(double value) {
 }
 
 /// How [unit] reads in the unit field. A serving carries the food's own name
-/// for it and its weight, "1 bar (42 g)", as on the food's page.
+/// for it, "1 bar (42 g)" or just "1 bar", as on the food's page, and its
+/// weight when it has no name that fits.
 String loggedUnitLabel(
   S s,
   String unit,
@@ -96,10 +101,11 @@ String _servingLabel(S s, MealEntity meal, bool usesImperialUnits) {
   final size = meal.servingSize?.trim() ?? '';
   // A recipe's serving is stored as how many it makes ("4 servings"), which
   // beside a quantity would read as the whole pot.
-  final named = size.isNotEmpty && meal.source != MealSourceEntity.recipe;
-  final weight = formatAmountInUnit(
-    convertQuantityToBaseUnit(1, _serving, meal),
-  );
+  final weight = convertQuantityToBaseUnit(1, _serving, meal);
+  final named =
+      size.isNotEmpty &&
+      meal.source != MealSourceEntity.recipe &&
+      _statesWeight(meal, weight);
   final unit = meal.isLiquid
       ? s.milliliterUnit
       : meal.isSolid
@@ -107,8 +113,16 @@ String _servingLabel(S s, MealEntity meal, bool usesImperialUnits) {
       : s.gramMilliliterUnit;
   final label = named
       ? localizeServingLabel(s, size)
-      : '${s.servingLabel} ($weight $unit)';
+      : '${s.servingLabel} (${formatAmountInUnit(weight)} $unit)';
   return usesImperialUnits ? imperialServingLabel(s, label) : label;
+}
+
+/// Whether the weight in [meal]'s serving label, if it gives one, is
+/// [weight]. Labels round, "1 oz (28 g)" for 28.35 g; one that is further off
+/// was left over when the food's serving was edited.
+bool _statesWeight(MealEntity meal, double weight) {
+  final stated = meal.servingSizeFigure;
+  return stated == null || (stated - weight).abs() <= max(0.5, weight * 0.02);
 }
 
 /// The unit a food pasted as JSON came in when that is not grams or

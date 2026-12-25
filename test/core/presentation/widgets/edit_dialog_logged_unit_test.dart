@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/presentation/widgets/edit_dialog.dart';
 import 'package:opennutritracker/core/utils/json_meal_importer.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/meal_detail/util/logged_amount_unit.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 import '../../../helpers/test_l10n.dart';
@@ -122,6 +123,7 @@ void main() {
       final opened = await _open(tester, _logged(_bar, 'serving', 84));
 
       expect(_amount(tester), '2');
+      expect(_unitField, findsOneWidget);
       expect(find.text('1 bar (42 g)'), findsOneWidget);
 
       await _type(tester, '1.5');
@@ -185,6 +187,68 @@ void main() {
       expect(opened.edit!.unit, 'g');
     });
 
+    testWidgets('OK without a change keeps the unit of a serving entry that '
+        'opened as its weight', (tester) async {
+      final recipe = _meal(
+        servingQuantity: 290 / 3,
+        servingSize: '3 servings',
+        source: MealSourceEntity.recipe,
+      );
+      for (final intake in [
+        _logged(_bar, 'serving', 50),
+        // A shared recipe: the share code rounds 96.67 g to one decimal.
+        _logged(recipe, 'serving', 96.7),
+      ]) {
+        final opened = await _open(tester, intake);
+        expect(_amount(tester), formatAmountInUnit(intake.amount));
+        await _pickUnit(tester, 'g');
+        await _ok(tester);
+        expect(opened.edit!.fieldsFor(intake), {'amount': intake.amount});
+      }
+    });
+
+    testWidgets('a label left over from another serving size is not shown', (
+      tester,
+    ) async {
+      // Editing a food's serving size keeps the text it was fetched with.
+      final edited = _meal(servingQuantity: 50, servingSize: '1 slice (30 g)');
+      for (final (imperial, label) in [
+        (false, 'Serving (50 g)'),
+        (true, 'Serving (1.76 oz)'),
+      ]) {
+        await _open(
+          tester,
+          _logged(edited, 'serving', 100),
+          imperial: imperial,
+        );
+        expect(_amount(tester), '2');
+        expect(find.text(label), findsOneWidget);
+        await tester.tap(find.text(l10nEn.dialogCancelLabel));
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets('a label that rounds the weight, or gives none, is kept', (
+      tester,
+    ) async {
+      for (final (quantity, size) in [
+        (28.35, '1 oz (28 g)'),
+        (42.0, '1 bar'),
+      ]) {
+        await _open(
+          tester,
+          _logged(
+            _meal(servingQuantity: quantity, servingSize: size),
+            'serving',
+            quantity,
+          ),
+        );
+        expect(find.text(size), findsOneWidget);
+        await tester.tap(find.text(l10nEn.dialogCancelLabel));
+        await tester.pumpAndSettle();
+      }
+    });
+
     testWidgets('a recipe names one serving, not how many it makes', (
       tester,
     ) async {
@@ -231,12 +295,14 @@ void main() {
         _meal(servingSize: '1 egg'),
         _meal(servingQuantity: 0, servingSize: '0 g'),
       ]) {
-        await _open(tester, _logged(meal, 'serving', 55));
+        final opened = await _open(tester, _logged(meal, 'serving', 55));
         expect(_unitField, findsNothing);
         expect(_amount(tester), '55');
         expect(tester.takeException(), isNull);
-        await tester.tap(find.text(l10nEn.dialogCancelLabel));
-        await tester.pumpAndSettle();
+        await _type(tester, '84');
+        await _ok(tester);
+        expect(opened.edit!.amount, 84);
+        expect(opened.edit!.unit, 'serving', reason: 'no other was picked');
       }
     });
 
@@ -260,7 +326,9 @@ void main() {
   });
 
   group('imperial units', () {
-    testWidgets('grams show and save as ounces', (tester) async {
+    testWidgets('grams show as ounces and stay stored in grams', (
+      tester,
+    ) async {
       final opened = await _open(
         tester,
         _logged(_meal(), 'g', 100),
@@ -272,6 +340,7 @@ void main() {
       await _type(tester, '4');
       await _ok(tester);
       expect(opened.edit!.amount, closeTo(113.398, 0.001));
+      expect(opened.edit!.unit, 'g');
     });
 
     testWidgets('OK without a change keeps the stored amount', (tester) async {
