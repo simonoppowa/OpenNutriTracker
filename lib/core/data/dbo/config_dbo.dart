@@ -220,6 +220,19 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // #1674, #1293: whether this profile sends the totals of a day to an
+  // address the user entered. Null means off, which is every profile that
+  // predates the field. Per-profile, so one profile's totals never go where
+  // another profile sends its own. The address and the secret are not here:
+  // they are in the platform keystore (`DailyTotalsTargetStorage`), so no
+  // export of this config can carry them. (43 to 73 are taken by open pull
+  // requests.)
+  @HiveField(74)
+  bool? dailyTotalsEnabled;
+  // How that is going (last success, last error, days still to send), as
+  // `DailyTotalsState` reads and writes it. Per-profile like the switch.
+  @HiveField(75)
+  Map<String, String>? dailyTotalsState;
 
   ConfigDBO(
     this.hasAcceptedDisclaimer,
@@ -262,6 +275,8 @@ class ConfigDBO extends HiveObject {
     this.trackedDaysOffsetMinutes,
     this.localeSyncSeeded,
     this.hasLeftTip,
+    this.dailyTotalsEnabled,
+    this.dailyTotalsState,
   });
 
   factory ConfigDBO.empty() =>

@@ -20,7 +20,8 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   ([HiveDBProvider.perProfileBoxNames]): each profile opts in for itself,
 ///   imports its own copy of a workout, and tracks its own watermark.
 ///   The boundary the profile's tracked-day rows are keyed by is here for
-///   the same reason: the rows are per-profile too.
+///   the same reason: the rows are per-profile too. So is whether the
+///   profile sends its daily totals to an address of its own (#1674).
 ///
 /// Reads merge the two — shared fields from the app box, personal fields
 /// from the active profile's box. Writes store a detached copy of the merged
@@ -64,6 +65,8 @@ class ConfigDataSource {
       merged.healthDeletedExternalIds = profile.healthDeletedExternalIds;
       merged.healthDeletedWorkouts = profile.healthDeletedWorkouts;
       merged.trackedDaysOffsetMinutes = profile.trackedDaysOffsetMinutes;
+      merged.dailyTotalsEnabled = profile.dailyTotalsEnabled;
+      merged.dailyTotalsState = profile.dailyTotalsState;
     } else {
       // Explicitly clear personal fields so they don't leak from the
       // app box after a profile reset. A fresh profile therefore reads as
@@ -81,6 +84,8 @@ class ConfigDataSource {
       merged.healthDeletedExternalIds = null;
       merged.healthDeletedWorkouts = null;
       merged.trackedDaysOffsetMinutes = null;
+      merged.dailyTotalsEnabled = null;
+      merged.dailyTotalsState = null;
     }
     return merged;
   }
@@ -362,6 +367,14 @@ class ConfigDataSource {
   Future<void> setConfigTrackedDaysOffsetMinutes(int minutes) async {
     await _update((c) => c.trackedDaysOffsetMinutes = minutes);
   }
+
+  /// Records whether the active profile sends its daily totals, and how that
+  /// is going (#1674). See [ConfigDBO.dailyTotalsEnabled].
+  Future<void> setDailyTotals(bool? enabled, Map<String, String>? state) =>
+      _update((c) {
+        c.dailyTotalsEnabled = enabled;
+        c.dailyTotalsState = state;
+      });
 
   Future<void> setConfigDailyWaterGoalMl(int goalMl) async {
     await _update((c) => c.dailyWaterGoalMl = goalMl);

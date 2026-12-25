@@ -142,7 +142,10 @@ import 'package:opennutritracker/features/settings/domain/usecase/import_recipes
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
+import 'package:opennutritracker/features/settings/data/daily_totals_sender.dart';
+import 'package:opennutritracker/features/settings/data/daily_totals_target_storage.dart';
 import 'package:opennutritracker/features/settings/data/tip_store.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/tip_jar_cubit.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -207,6 +210,7 @@ Future<void> initLocator() async {
       locator<AiCredentialStorage>(),
       calorieWidgetStore: locator<CalorieWidgetStore>(),
       forgetTipRecord: () => locator<TipJarCubit>().forgetTip(),
+      forgetDailyTotals: () => locator<DailyTotalsService>().turnOff(),
     ),
   );
 
@@ -436,13 +440,21 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       currentTrackedDayGoals: _currentTrackedDayGoals,
+      sendDailyTotals: () =>
+          locator<DailyTotalsService>().beforeProfileSwitch(),
     ),
   );
   locator.registerLazySingleton<UpdateProfileUsecase>(
     () => UpdateProfileUsecase(locator()),
   );
   locator.registerLazySingleton<DeleteProfileUsecase>(
-    () => DeleteProfileUsecase(locator(), locator(), locator()),
+    () => DeleteProfileUsecase(
+      locator(),
+      locator(),
+      locator(),
+      forgetDailyTotals: (profile) =>
+          locator<DailyTotalsService>().forgetProfile(profile),
+    ),
   );
   locator.registerLazySingleton<SendIntakeToProfilesUsecase>(
     () => SendIntakeToProfilesUsecase(locator()),
@@ -565,6 +577,17 @@ Future<void> initLocator() async {
     () => GetKcalGoalBreakdownUsecase(locator(), locator(), locator()),
   );
   locator.registerLazySingleton(() => GetMacroGoalUsecase(locator()));
+  // #1674: off until the user enters an address of their own.
+  locator.registerLazySingleton<DailyTotalsService>(
+    () => DailyTotalsService(
+      locator(),
+      locator(),
+      locator(),
+      DailyTotalsTargetStorage(),
+      DailyTotalsSender(),
+      _currentTrackedDayGoals,
+    ),
+  );
   locator.registerLazySingleton(
     () => ExportDataUsecase(
       locator(),
