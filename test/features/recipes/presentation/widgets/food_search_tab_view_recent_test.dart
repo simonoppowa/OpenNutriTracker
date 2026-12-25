@@ -9,12 +9,15 @@ import 'package:opennutritracker/core/domain/usecase/get_recent_ingredients_usec
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/search_products_usecase.dart';
+import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_meal_bloc.dart';
+import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_toggle_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/food_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/products_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_ingredient_recent_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/food_search_tab_view.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
+import '../../../../helpers/fake_favourites.dart';
 import '../../../../helpers/test_l10n.dart';
 
 class _FakeRecentIngredients implements GetRecentIngredientsUsecase {
@@ -89,6 +92,15 @@ Future<_FakeRecentIngredients> _register(List<MealEntity> recent) async {
   getIt.registerFactory<RecipeIngredientRecentBloc>(
     () => RecipeIngredientRecentBloc(ingredients, config),
   );
+  // #1283: the picker has a Favourites chip and its rows carry the star.
+  final favourites = FakeFavourites();
+  addTearDown(favourites.dispose);
+  getIt.registerFactory<FavouriteMealBloc>(
+    () => FavouriteMealBloc(favourites.get, config),
+  );
+  getIt.registerFactory<FavouriteToggleBloc>(
+    () => FavouriteToggleBloc(favourites.get, favourites.toggle),
+  );
   return ingredients;
 }
 
@@ -153,7 +165,8 @@ void main() {
 
     await _pumpPicker(tester);
 
-    expect(find.text(l10nEn.noResultsFound), findsOneWidget);
+    // The add-food screen's empty Recently hint (#1283).
+    expect(find.text(l10nEn.noMealsRecentlyAddedLabel), findsOneWidget);
   });
 
   testWidgets('a failed read shows the error and Retry loads again', (
