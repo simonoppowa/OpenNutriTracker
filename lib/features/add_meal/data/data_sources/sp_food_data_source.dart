@@ -385,11 +385,20 @@ class SpFoodDataSource {
       );
       if (unrankedRows.length >= _candidatePoolSize &&
           pool.length < SPConst.maxNumberOfItems) {
-        (:pool, summaries: enabledSummaries) = await _enabledOf(
-          client,
-          await matches(_filteredPoolSize),
-          enabledSources,
-        );
+        try {
+          (:pool, summaries: enabledSummaries) = await _enabledOf(
+            client,
+            await matches(_filteredPoolSize),
+            enabledSources,
+          );
+        } catch (e) {
+          // A short page is still worth showing. With nothing on it the
+          // failure has to surface, or it would read as "no match" and fall
+          // through to the English search. Only the type is logged: a
+          // backend message can quote the search term.
+          if (pool.isEmpty) rethrow;
+          log.fine('Wider search unavailable: ${e.runtimeType}');
+        }
       }
       if (pool.isEmpty) return const [];
     }

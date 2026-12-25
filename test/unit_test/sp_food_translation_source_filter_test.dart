@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:http/http.dart' as http;
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/utils/app_locale.dart';
@@ -54,6 +55,11 @@ class _FakeBackend extends http.BaseClient {
 
   final List<_Food> foods;
   final bool failSummaryByIds;
+
+  /// The RPC that fails once more than a hundred rows are involved, i.e. in
+  /// the second, wider lookup only.
+  String? failWideLookupIn;
+
   final calls = <({String fn, Map<String, dynamic> body})>[];
 
   bool _allowed(_Food food, Object? sources) =>
@@ -65,6 +71,16 @@ class _FakeBackend extends http.BaseClient {
     final fn = req.url.pathSegments.last;
     final body = jsonDecode(req.body) as Map<String, dynamic>;
     calls.add((fn: fn, body: body));
+
+    final rows = body['max_rows'] ?? (body['ids'] as List?)?.length ?? 0;
+    if (fn == failWideLookupIn && (rows as int) > 100) {
+      return http.StreamedResponse(
+        Stream.value(utf8.encode(jsonEncode({'message': '$fn: timeout'}))),
+        503,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+        request: request,
+      );
+    }
 
     final Object answer;
     var status = 200;
@@ -318,6 +334,62 @@ void main() {
 
         expect(poolSizes(backend), [100]);
       });
+
+      for (final failing in [
+        SPConst.searchFoodTranslationFn,
+        SPConst.foodSummaryByIdsFn,
+      ]) {
+        test('$failing failing in the wider search keeps the matches '
+            'already found', () async {
+          // One BLS row inside the hundred, so the page is short and the
+          // wider search is asked for, but there is something to show.
+          final backend = serve([blsRice, ...surveyRice])
+            ..failWideLookupIn = failing;
+          await disable(_fdcSources);
+          final logged = <String>[];
+          final previousLevel = Logger.root.level;
+          Logger.root.level = Level.ALL;
+          final subscription = Logger.root.onRecord.listen(
+            (record) => logged.add(record.message),
+          );
+          addTearDown(() {
+            Logger.root.level = previousLevel;
+            return subscription.cancel();
+          });
+
+          final results = await SpFoodDataSource().fetchSearchWordResults(
+            'Reis',
+            forResolution: true,
+          );
+
+          expect(results.map((r) => r.foodId), [blsRice.id]);
+          expect(results.single.localizedName, 'Reis, roh');
+          expect(poolSizes(backend), [100, 1000]);
+          expect(logged, contains(startsWith('Wider search unavailable')));
+          expect(logged.join('\n'), isNot(contains('Reis')));
+        });
+
+        test('$failing failing in the wider search is an error when nothing '
+            'was found yet', () async {
+          // Not an empty page and not the English search: the match may well
+          // be in the rows that could not be read.
+          final backend = serve([...surveyRice, blsRice])
+            ..failWideLookupIn = failing;
+          await disable(_fdcSources);
+
+          await expectLater(
+            SpFoodDataSource().fetchSearchWordResults(
+              'Reis',
+              forResolution: true,
+            ),
+            throwsA(isA<PostgrestException>()),
+          );
+          expect(
+            backend.functions,
+            isNot(contains(SPConst.searchFoodSummaryFn)),
+          );
+        });
+      }
 
       test('an enabled source with no match at all falls to English', () async {
         final backend = serve(surveyRice);
