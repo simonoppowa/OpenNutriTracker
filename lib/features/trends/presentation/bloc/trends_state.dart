@@ -27,6 +27,8 @@ class TrendsLoaded extends TrendsState {
   final int waterGoalMl;
   // #1306: water amounts follow the food unit preference (ml / fl oz).
   final bool usesImperialFoodUnits;
+  // #1507: the days with food logged, by day key. Null when not read.
+  final Map<String, LoggedDayEntity>? loggedDays;
 
   const TrendsLoaded({
     required this.rangeDays,
@@ -39,6 +41,7 @@ class TrendsLoaded extends TrendsState {
     required this.waterByDay,
     required this.waterGoalMl,
     this.usesImperialFoodUnits = false,
+    this.loggedDays,
   });
 
   @override
@@ -53,6 +56,7 @@ class TrendsLoaded extends TrendsState {
         waterByDay,
         waterGoalMl,
         usesImperialFoodUnits,
+        loggedDays,
       ];
 }
 
