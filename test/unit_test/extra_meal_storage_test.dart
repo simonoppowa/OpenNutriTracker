@@ -175,8 +175,19 @@ void main() {
       );
       expect(await idsIn(IntakeTypeEntity.snack), ['snack']);
       for (final type in IntakeTypeEntity.values.take(3)) {
-        expect(await idsIn(type), isEmpty, reason: type.name);
+        expect(await idsIn(type), isEmpty, reason: type.key);
       }
+    });
+
+    test('reading one extra meal gives its entries, not those of snack or '
+        'another extra meal', () async {
+      await box.addAll([
+        _dbo('snack'),
+        _dbo('supper', extraMeal: 'Supper'),
+        _dbo('brunch', extraMeal: 'Brunch'),
+      ]);
+
+      expect(await idsIn(IntakeTypeEntity.extra('supper')), ['supper']);
     });
 
     test('the extra meals of a day go by the day boundary', () async {
@@ -213,7 +224,7 @@ void main() {
       await reopenWith(IntakeDBOAdapter());
 
       for (final type in IntakeTypeEntity.values) {
-        expect(await idsIn(type), [type.name]);
+        expect(await idsIn(type), [type.key]);
       }
       expect(await extraIds(), isEmpty);
     });
@@ -273,6 +284,37 @@ void main() {
 
       expect(box.values.map((dbo) => dbo.extraMeal), ['Supper', null]);
     });
+
+    test('a row without an id is stored once, also when an older build '
+        'imported it first', () async {
+      List<IntakeDBO> rows() => [
+        _dbo('', extraMeal: 'Supper'),
+        _dbo('', extraMeal: 'Supper')..amount = 50,
+      ];
+      // An older build does not know the name when it derives the id.
+      await source.upsertAllIntakes([_dbo(''), _dbo('')..amount = 50]);
+
+      await source.upsertAllIntakes(rows());
+
+      expect(box.values.map((dbo) => (dbo.amount, dbo.extraMeal)), [
+        (100, 'Supper'),
+        (50, 'Supper'),
+      ]);
+    });
+
+    test(
+      'equal rows without an id keep their own meals in any order',
+      () async {
+        final rows = [_dbo('', extraMeal: 'Supper'), _dbo('')];
+        await source.upsertAllIntakes(rows);
+        await source.upsertAllIntakes(rows.reversed.toList());
+
+        expect(
+          box.values.map((dbo) => dbo.extraMeal),
+          unorderedEquals([null, 'Supper']),
+        );
+      },
+    );
 
     test('a nameless snack does not take a stored entry out of its extra '
         'meal, as an older build exports it', () async {
@@ -367,6 +409,21 @@ void main() {
         'Second breakfast (got "lunhc")',
       );
 
+      // An extra meal named like one of the four in English, which another
+      // language of the app allows. The exact key still means the usual meal.
+      for (final (mealType, meal) in [
+        ('Lunch', IntakeTypeEntity.extra('Lunch')),
+        ('LUNCH', IntakeTypeEntity.extra('Lunch')),
+        ('lunch', IntakeTypeEntity.lunch),
+        ('Dinner', IntakeTypeEntity.dinner),
+      ]) {
+        final parsed = JsonMealImporter.parse(
+          entry(mealType),
+          extraMeals: ['Lunch'],
+        );
+        expect(parsed.intakes.single.type, meal, reason: mealType);
+      }
+
       final off = JsonMealImporter.parse(entry('Second breakfast'));
       expect(off.intakes, isEmpty);
       expect(
@@ -396,7 +453,7 @@ void main() {
     test('an extra meal called snack is not snack', () {
       final extra = IntakeTypeEntity.extra('snack');
       expect(extra, isNot(IntakeTypeEntity.snack));
-      expect(extra.name, isNot(IntakeTypeEntity.snack.name));
+      expect(extra.key, isNot(IntakeTypeEntity.snack.key));
     });
   });
 

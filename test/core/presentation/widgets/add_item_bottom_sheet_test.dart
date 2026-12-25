@@ -256,7 +256,7 @@ void main() {
       (<String>[], IntakeTypeEntity.dinner),
     ]) {
       testWidgets('a recent food last logged in Supper goes to '
-          '${expected.name} with $listed in Settings', (tester) async {
+          '${expected.key} with $listed in Settings', (tester) async {
         final favourites = FakeFavourites();
         GetIt.instance
           ..registerSingleton<GetIntakeUsecase>(

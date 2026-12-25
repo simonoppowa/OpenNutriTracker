@@ -47,20 +47,22 @@ class IntakeDataSource {
           dateTime: dbo.dateTime,
           extraMeal: extraMeal ?? dbo.extraMeal,
         );
-    final rows = withContentIds(
-      intakeDBOList,
-      idOf: (dbo) => dbo.id,
-      contentOf: _contentOf,
-      withId: (dbo, id) => copyOf(dbo, id: id),
-    );
-    await _intakeBox.upsertAllBy(
-      rows.map(
-        (dbo) =>
-            dbo.type == IntakeTypeDBO.snack &&
+    // Before the blank ids are filled in: of two equal rows without an id,
+    // one in an extra meal, only the file tells which is which.
+    final rows = [
+      for (final dbo in intakeDBOList)
+        dbo.type == IntakeTypeDBO.snack &&
                 ExtraMealName.clean(dbo.extraMeal) == null &&
                 storedExtraMeals.containsKey(dbo.id)
             ? copyOf(dbo, extraMeal: storedExtraMeals[dbo.id])
             : dbo,
+    ];
+    await _intakeBox.upsertAllBy(
+      withContentIds(
+        rows,
+        idOf: (dbo) => dbo.id,
+        contentOf: _contentOf,
+        withId: (dbo, id) => copyOf(dbo, id: id),
       ),
       (dbo) => isBlankId(dbo.id) ? null : dbo.id,
       winner: UpsertWinner.first,
@@ -72,7 +74,9 @@ class IntakeDataSource {
   /// written. The nutriments are left out — the import rescales old Open
   /// Food Facts values (#1152), so they are not a fixed property of the
   /// backup row — and two rows that differ only there still both stay, as
-  /// any two equal rows do. Changing this list moves every derived id, and
+  /// any two equal rows do. The extra meal's name (#1562) is left out
+  /// because a build that does not know it derives the id without it.
+  /// Changing this list moves every derived id, and
   /// re-importing an old backup would then duplicate its blank-id rows.
   static List<String?> _contentOf(IntakeDBO dbo) => [
     dbo.dateTime.toIso8601String(),
@@ -83,8 +87,6 @@ class IntakeDataSource {
     dbo.meal.code,
     dbo.meal.name,
     dbo.meal.brands,
-    // Added only when set, so the id of a row without one stays what it was.
-    ?ExtraMealName.clean(dbo.extraMeal),
   ];
 
   Future<void> deleteIntakeFromId(String intakeId) async {

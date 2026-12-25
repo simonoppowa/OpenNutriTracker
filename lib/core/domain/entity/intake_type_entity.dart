@@ -49,7 +49,7 @@ final class IntakeTypeEntity {
   /// Identifies this meal, for example as the key of its sort order in the
   /// config; `extraMeal` is what to show. The prefix keeps an extra meal
   /// called "snack" apart from snack.
-  String get name => switch (extraMeal) {
+  String get key => switch (extraMeal) {
     null => storedType.name,
     final extra => 'extra:${ExtraMealName.keyOf(extra)}',
   };
@@ -66,11 +66,11 @@ final class IntakeTypeEntity {
 
   @override
   bool operator ==(Object other) =>
-      other is IntakeTypeEntity && other.name == name;
+      other is IntakeTypeEntity && other.key == key;
 
   @override
-  int get hashCode => name.hashCode;
+  int get hashCode => key.hashCode;
 
   @override
-  String toString() => 'IntakeTypeEntity($name)';
+  String toString() => 'IntakeTypeEntity($key)';
 }

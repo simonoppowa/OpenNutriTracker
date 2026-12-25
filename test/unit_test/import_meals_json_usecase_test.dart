@@ -16,6 +16,7 @@ import 'package:opennutritracker/core/data/repository/tracked_day_repository.dar
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
@@ -147,6 +148,19 @@ void main() {
 
     tearDown(() async {
       await customMealBox.deleteFromDisk();
+    });
+
+    test('a pasted entry goes to the extra meal it names', () async {
+      final result = await sut.importFromJsonString(
+        '{"name":"Apple","kcal":95,"protein":0.5,"carbs":25,"fat":0.3,'
+        '"mealType":"Second breakfast"}',
+      );
+
+      expect(result.imported, 1);
+      expect(
+        addIntake.writtenIntakes.single.type,
+        IntakeTypeEntity.extra('Second breakfast'),
+      );
     });
 
     test('one pasted entry writes one intake and one custom meal', () async {

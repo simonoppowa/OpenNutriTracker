@@ -19,6 +19,7 @@ import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
+import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
@@ -51,11 +52,13 @@ import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/fasting/presentation/bloc/fasting_bloc.dart';
 import 'package:opennutritracker/features/home/home_page.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/home/presentation/widgets/intake_vertical_list.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -386,9 +389,78 @@ void main() {
 
   test('the sort order of an extra meal is its own', () async {
     await config.setConfigExtraMeals(['snack']);
-    await diary.setDiarySortPreference(IntakeTypeEntity.extra('snack').name, 1);
+    await diary.setDiarySortPreference(IntakeTypeEntity.extra('snack').key, 1);
 
     expect((await loadDiary()).diarySortPreferences, {'extra:snack': 1});
+  });
+
+  testWidgets('an entry dragged on Home moves into an extra meal and out of '
+      'it again', (tester) async {
+    tester.view.physicalSize = const Size(800, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      await config.setConfigExtraMeals(['Supper']);
+      await log('Toast', IntakeTypeEntity.snack);
+      await loadHome();
+    });
+    await tester.pumpWidget(
+      ChangeNotifierProvider<EnergyUnitProvider>(
+        create: (_) => EnergyUnitProvider(),
+        child: MaterialApp(
+          localizationsDelegates: const [S.delegate],
+          supportedLocales: S.supportedLocales,
+          home: const Scaffold(body: HomePage()),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    /// Drops the only entry on the section of [meal].
+    Future<HomeLoadedState> dropOn(IntakeTypeEntity meal) async {
+      final state = home.state as HomeLoadedState;
+      final entry = [
+        ...state.snackIntakeList,
+        ...state.extraMeals.single.intakes,
+      ].single;
+      final target = tester.widget<DragTarget<IntakeEntity>>(
+        find.descendant(
+          of: find.byWidgetPredicate(
+            (widget) =>
+                widget is IntakeVerticalList &&
+                widget.addMealType.getIntakeType() == meal,
+          ),
+          matching: find.byType(DragTarget<IntakeEntity>),
+        ),
+      );
+      await tester.runAsync(() async {
+        final reloaded = home.stream.firstWhere(
+          (state) =>
+              state is HomeLoadedState &&
+              [
+                ...state.snackIntakeList,
+                ...state.extraMeals.single.intakes,
+              ].every((intake) => intake.type == meal),
+        );
+        target.onAcceptWithDetails!(
+          DragTargetDetails(data: entry, offset: Offset.zero),
+        );
+        await reloaded;
+      });
+      await tester.pump();
+      return home.state as HomeLoadedState;
+    }
+
+    var state = await dropOn(IntakeTypeEntity.extra('Supper'));
+    expect(state.snackIntakeList, isEmpty);
+    expect(state.extraMeals.single.intakes.single.meal.name, 'Toast');
+    expect(state.totalKcalSupplied, 200);
+    expect(today().caloriesTracked, 200);
+
+    state = await dropOn(IntakeTypeEntity.snack);
+    expect(state.snackIntakeList.single.meal.name, 'Toast');
+    expect(state.extraMeals.single.intakes, isEmpty);
+    expect(today().caloriesTracked, 200);
   });
 
   testWidgets('Home shows the extra meals below Snack, with a plus of their '

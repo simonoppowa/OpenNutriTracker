@@ -115,7 +115,9 @@ class JsonMealImporter {
   ///
   /// [extraMeals] are the names of the user's extra meals, which `mealType`
   /// accepts besides the four usual ones. Any other name is an error, as a
-  /// misspelt "lunch" should not turn into a meal of its own.
+  /// misspelt "lunch" should not turn into a meal of its own. The lower-case
+  /// "lunch" always means the usual meal; "Lunch" means the extra meal of
+  /// that name when there is one, as there can be in another app language.
   static JsonImportResult parse(
     String jsonContent, {
     DateTime? now,
@@ -195,11 +197,9 @@ class JsonMealImporter {
         continue;
       }
 
-      final mealTypeRaw = ExtraMealName.keyOf(
-        entry[_kMealType]?.toString() ?? '',
-      );
+      final mealTypeRaw = ExtraMealName.clean(entry[_kMealType]?.toString());
       final IntakeTypeEntity mealType;
-      if (mealTypeRaw.isEmpty) {
+      if (mealTypeRaw == null) {
         mealType = IntakeTypeEntity.snack;
       } else {
         final parsed = _parseMealType(mealTypeRaw, extraMeals);
@@ -207,7 +207,7 @@ class JsonMealImporter {
           errors.add(
             'Entry $entryNum: mealType must be one of '
             '${['breakfast', 'lunch', 'dinner', 'snack', ...extraMeals].join(', ')} '
-            '(got "$mealTypeRaw")',
+            '(got "${ExtraMealName.keyOf(mealTypeRaw)}")',
           );
           continue;
         }
@@ -321,22 +321,18 @@ class JsonMealImporter {
     String raw,
     List<String> extraMeals,
   ) {
-    switch (raw) {
-      case 'breakfast':
-        return IntakeTypeEntity.breakfast;
-      case 'lunch':
-        return IntakeTypeEntity.lunch;
-      case 'dinner':
-        return IntakeTypeEntity.dinner;
-      case 'snack':
-        return IntakeTypeEntity.snack;
-      default:
-        for (final name in extraMeals) {
-          if (ExtraMealName.keyOf(name) == raw) {
-            return IntakeTypeEntity.extra(name);
-          }
-        }
-        return null;
-    }
+    const usual = {
+      'breakfast': IntakeTypeEntity.breakfast,
+      'lunch': IntakeTypeEntity.lunch,
+      'dinner': IntakeTypeEntity.dinner,
+      'snack': IntakeTypeEntity.snack,
+    };
+    final named = IntakeTypeEntity.extra(raw);
+    return usual[raw] ??
+        extraMeals
+            .map(IntakeTypeEntity.extra)
+            .where((extra) => extra == named)
+            .firstOrNull ??
+        usual[raw.toLowerCase()];
   }
 }

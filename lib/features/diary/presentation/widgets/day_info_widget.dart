@@ -135,7 +135,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
   late Map<String, DiarySortType> _sortByMeal;
 
   DiarySortType _sortFor(IntakeTypeEntity mealType) =>
-      _sortByMeal[mealType.name] ?? DiarySortType.timeAdded;
+      _sortByMeal[mealType.key] ?? DiarySortType.timeAdded;
 
   @override
   void initState() {
@@ -167,13 +167,13 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
 
   void _setSortFor(IntakeTypeEntity mealType, DiarySortType sortType) {
     setState(() {
-      _sortByMeal[mealType.name] = sortType;
+      _sortByMeal[mealType.key] = sortType;
     });
     // Persist asynchronously — we don't block the UI on the write. The
     // optimistic widget-state update above means the picker reflects the
     // user's choice immediately even if the disk write is still in flight.
     locator<CalendarDayBloc>()
-        .setDiarySortPreference(mealType.name, sortType.index);
+        .setDiarySortPreference(mealType.key, sortType.index);
   }
 
   @override
@@ -482,7 +482,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
 
   void showCopyDialog(BuildContext context, IntakeEntity intakeEntity) async {
     final copyDialog = CopyDialog(
-      initialValue: AddMealExtension.fromIntakeTypeEntity(intakeEntity.type),
+      initialValue: AddMealType(intakeEntity.type),
       extraMealTypes: _extraMealTypes,
     );
     final selectedMealType = await showDialog<AddMealType>(

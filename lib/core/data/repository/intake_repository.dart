@@ -41,6 +41,17 @@ class IntakeRepository {
     int dayStartOffsetHours = 0,
     int dayStartOffsetMinutes = 0,
   }) async {
+    if (intakeType.isExtra) {
+      final extraMealIntakes = await getExtraMealIntakesByDate(
+        date,
+        dayStartOffsetHours: dayStartOffsetHours,
+        dayStartOffsetMinutes: dayStartOffsetMinutes,
+      );
+      return [
+        for (final intake in extraMealIntakes)
+          if (intake.type == intakeType) intake,
+      ];
+    }
     final intakeDBOList = await _intakeDataSource.getAllIntakesByDate(
       intakeType.storedType,
       date,

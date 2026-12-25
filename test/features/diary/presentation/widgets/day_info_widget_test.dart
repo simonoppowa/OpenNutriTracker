@@ -320,7 +320,9 @@ void main() {
       await tester.tap(find.text(l10nEn.dialogOKLabel));
       await tester.pumpAndSettle();
 
-      expect(copied, [(_dinner, AddMealType(IntakeTypeEntity.extra('Supper')))]);
+      expect(copied, [
+        (_dinner, AddMealType(IntakeTypeEntity.extra('Supper'))),
+      ]);
     });
 
     testWidgets('an entry in a meal that is off the list can be copied, to '

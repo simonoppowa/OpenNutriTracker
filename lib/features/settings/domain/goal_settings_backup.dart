@@ -8,10 +8,10 @@ import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 /// Only the goals the config keeps per profile (see `ConfigDataSource`):
 /// the kcal adjustment, the macro split, the per-meal kcal shares and the
 /// daily water goal, plus the extra meals (#1562). Device-wide preferences
-/// (theme, language, units, notifications, consents) and the health-import state are left out; see
-/// `docs/export-format.md` for why. Per-nutrient goals are not here either:
-/// they are stored on each tracked day and travel in
-/// `user_tracked_day.json`.
+/// (theme, language, units, notifications, consents) and the health-import
+/// state are left out; see `docs/export-format.md` for why. Per-nutrient
+/// goals are not here either: they are stored on each tracked day and travel
+/// in `user_tracked_day.json`.
 ///
 /// A null field means "no override, use the app's default". [extraMeals] is
 /// the exception: a restore only adds to that list, so a backup without it

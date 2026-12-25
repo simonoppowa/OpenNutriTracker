@@ -202,7 +202,7 @@ void main() {
       for (final type in IntakeTypeEntity.values) {
         await repo.addIntake(
           IntakeEntity(
-            id: 'small-hours-${type.name}',
+            id: 'small-hours-${type.key}',
             unit: 'g',
             amount: 1,
             type: type,
@@ -212,7 +212,7 @@ void main() {
         );
         await repo.addIntake(
           IntakeEntity(
-            id: 'after-boundary-${type.name}',
+            id: 'after-boundary-${type.key}',
             unit: 'g',
             amount: 1,
             type: type,
@@ -232,8 +232,8 @@ void main() {
         final result = await entry.value(dayStartOffsetHours: offsetHours);
         expect(
           result.map((e) => e.id),
-          ['small-hours-${entry.key.name}'],
-          reason: '${entry.key.name} disagreed about "today"',
+          ['small-hours-${entry.key.key}'],
+          reason: '${entry.key.key} disagreed about "today"',
         );
       }
     });
