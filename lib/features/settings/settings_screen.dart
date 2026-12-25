@@ -1439,10 +1439,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     bool hasAcceptedAnonymousData, {
     required bool isDemoData,
   }) async {
-    // Crash reporting is not meaningful on synthetic demo data and would
-    // still attach release diagnostics to a session that holds no real
-    // user profile — keep the control off and locked while isDemoData.
-    bool switchActive = isDemoData ? false : hasAcceptedAnonymousData;
+    // Crash reporting is not meaningful on synthetic demo data, so a demo
+    // profile can't turn it on. The choice is shared by every profile,
+    // though, and another one may have turned it on: show it as it is, and
+    // lock the control only while it is off, so it can still be turned off.
+    final locked = isDemoData && !hasAcceptedAnonymousData;
+    bool switchActive = hasAcceptedAnonymousData;
     showDialog(
       context: context,
       builder: (context) {
@@ -1462,7 +1464,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         contentPadding: EdgeInsets.zero,
                         title: Text(S.of(context).sendCrashReports),
                         value: switchActive,
-                        onChanged: isDemoData
+                        onChanged: locked
                             ? null
                             : (bool value) {
                                 setState(() {
@@ -1470,7 +1472,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 });
                               },
                       ),
-                      if (isDemoData) ...[
+                      if (locked) ...[
                         const SizedBox(height: 8),
                         Text(
                           S.of(context).settingsDemoPrivacyNote,
@@ -1490,9 +1492,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             TextButton(
               onPressed: () async {
-                final accepted = isDemoData ? false : switchActive;
-                await _settingsBloc.setHasAcceptedAnonymousData(accepted);
-                if (!accepted) Sentry.close();
+                await _settingsBloc.setHasAcceptedAnonymousData(switchActive);
+                if (!switchActive) Sentry.close();
                 _settingsBloc.add(LoadSettingsEvent());
                 if (!context.mounted) return;
                 Navigator.of(context).pop();

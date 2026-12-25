@@ -16,8 +16,10 @@ shipped-in-every-build feature:
   to Home, but only with the privacy-policy checkbox ticked, the same bar as
   Start — tapping it unchecked just explains itself in a snackbar and seeds
   nothing, so no path into the app skips policy acceptance. The checkbox
-  that is independent is the data-collection one: crash reporting stays off
-  (and locked) while demo data is active.
+  that is independent is the data-collection one: starting the demo turns
+  crash reporting off, and a demo profile can't turn it on. The choice is
+  shared by every profile, so if another profile turns it on, the demo
+  profile's Privacy dialog shows it on and lets it be turned off.
   While the active profile holds sample data, a persistent banner
   (`lib/core/presentation/widgets/demo_mode_banner.dart`) shows on every tab
   of `MainScreen`; tapping "Set up your profile" wipes it and returns to
