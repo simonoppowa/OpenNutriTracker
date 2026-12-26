@@ -145,6 +145,13 @@ class OpenAiCompatibleMealItemsApi with MealToolCalls {
   /// the behaviour that was deliberate for them.
   final MealInterpreterFailure timeoutFailure;
 
+  /// The most the model may generate, or null for the default.
+  ///
+  /// A parameter because no one number fits every destination: thinking counts
+  /// against it, and vLLM refuses one larger than the context it was started
+  /// with.
+  final int? maxTokens;
+
   OpenAiCompatibleMealItemsApi(
     this._client,
     this._apiKey, {
@@ -157,6 +164,7 @@ class OpenAiCompatibleMealItemsApi with MealToolCalls {
     this.timeout = defaultTimeout,
     this.timeoutFailure = MealInterpreterFailure.transient,
     this.reasoningOff = false,
+    this.maxTokens,
   });
 
   /// The OpenRouter configuration, named so call sites read as intent rather
@@ -191,9 +199,11 @@ class OpenAiCompatibleMealItemsApi with MealToolCalls {
       'model': model,
       // An unforced model may think first, which the budget has to hold;
       // one that must not think is told so.
-      'max_tokens': toolChoice == ToolChoiceMode.unforced && broker != null
-          ? 4 * _maxTokens
-          : _maxTokens,
+      'max_tokens':
+          maxTokens ??
+          (toolChoice == ToolChoiceMode.unforced && broker != null
+              ? 4 * _maxTokens
+              : _maxTokens),
       if (reasoningOff) 'reasoning': {'enabled': false},
       // No top-level `system` field here: the OpenAI-compatible shape wants
       // it as the first message.
@@ -429,17 +439,7 @@ class OpenAiCompatibleMealItemsApi with MealToolCalls {
     final message = choice['message'];
     final toolCalls = message is Map ? message['tool_calls'] : null;
     if (toolCalls is! List) {
-      throw MealInterpreterException(
-        'response has no tool call',
-        // Not the default `transient`, which would send the user to check a
-        // connection that just delivered a 200. A model that will not call the
-        // tool will not call it next time either, and `unsupported` already
-        // names exactly this: "no provider of it honours a forced tool call".
-        // Ollama has no `tool_choice` field at all (#733), so on the most
-        // popular local runtime this is the expected failure rather than a
-        // rare one, and #779's probe has to be able to tell it from a blip.
-        failure: MealInterpreterFailure.unsupported,
-      );
+      throw _noToolCall(choice);
     }
 
     for (final call in toolCalls) {
@@ -448,18 +448,67 @@ class OpenAiCompatibleMealItemsApi with MealToolCalls {
       if (function is! Map) continue;
       if (function['name'] != tool.name) continue;
 
-      return _argumentsFrom(function['arguments']);
+      try {
+        final items = _argumentsFrom(function['arguments']);
+        // The caller reads the list, but only this class sees that the reply
+        // was cut short, so a list it could not use has to fail here.
+        if (_hitTheCap(choice) && tool.name == mealItemsToolName) {
+          mealItemsFromJson(items);
+        }
+        return items;
+      } on MealInterpreterException {
+        // Half a tool call. Left as `transient`, it would send the user to
+        // check a connection that is fine, and the next try ends here too.
+        if (!_hitTheCap(choice)) rethrow;
+        throw const MealInterpreterException(
+          'reply cut off inside the tool call',
+          failure: MealInterpreterFailure.cutOff,
+        );
+      }
     }
 
-    throw MealInterpreterException(
+    throw _noToolCall(choice);
+  }
+
+  /// Whether the reply stopped because it reached a cap on its length.
+  /// `model_length` is listed beside `length` in Mistral's reference and reads
+  /// as the same thing for the context window.
+  static bool _hitTheCap(Map<dynamic, dynamic> choice) =>
+      const {'length', 'model_length'}.contains(choice['finish_reason']);
+
+  /// What a reply without the tool call says, which depends on whether the
+  /// model had finished.
+  ///
+  /// **Cut off at the token budget, it says nothing about the model.** One
+  /// that thinks first spends [maxTokens] before it answers, and reading that
+  /// as a refusal can report a model that takes photographs as text only
+  /// (#1723).
+  ///
+  /// **Finished, it is a refusal.** Not the default `transient`, which would
+  /// send the user to check a connection that just delivered a 200. A model
+  /// that will not call the tool will not call it next time either, and
+  /// `unsupported` already names exactly this: "no provider of it honours a
+  /// forced tool call". Ollama has no `tool_choice` field at all (#733), so on
+  /// the most popular local runtime this is the expected failure rather than a
+  /// rare one, and #779's probe has to be able to tell it from a blip.
+  ///
+  /// **Stopped by a content filter, it is this request that was refused**, as
+  /// a 403 from OpenRouter is: another photo may well be read.
+  MealInterpreterException _noToolCall(Map<dynamic, dynamic> choice) {
+    if (_hitTheCap(choice)) {
+      return const MealInterpreterException(
+        'reply cut off before the tool call',
+        failure: MealInterpreterFailure.cutOff,
+      );
+    }
+    if (choice['finish_reason'] == 'content_filter') {
+      return const MealInterpreterException(
+        'reply stopped by a content filter',
+        failure: MealInterpreterFailure.rejected,
+      );
+    }
+    return const MealInterpreterException(
       'response has no tool call',
-      // Not the default `transient`, which would send the user to check a
-      // connection that just delivered a 200. A model that will not call the
-      // tool will not call it next time either, and `unsupported` already
-      // names exactly this: "no provider of it honours a forced tool call".
-      // Ollama has no `tool_choice` field at all (#733), so on the most
-      // popular local runtime this is the expected failure rather than a
-      // rare one, and #779's probe has to be able to tell it from a blip.
       failure: MealInterpreterFailure.unsupported,
     );
   }

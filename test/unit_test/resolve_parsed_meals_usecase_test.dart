@@ -696,4 +696,74 @@ void main() {
       expect(fake.fullRecordLookups, hasLength(5));
     });
   });
+
+  group('a portionless exact title gives way (#1231)', () {
+    final backend = [
+      meal(
+        'Salmon, sockeye, canned, total can contents',
+        source: MealSourceEntity.fdc,
+      ),
+      meal('Fish, salmon, NFS', source: MealSourceEntity.fdc, portions: 3),
+    ];
+
+    test('salmon auto-selects the plain fish, unflagged', () async {
+      for (final quantity in [null, 2.0]) {
+        final resolved = (await ResolveParsedMealsUseCase(
+          _FakeSearch(supabase: {'salmon': backend}),
+        ).resolve([item('salmon', quantity: quantity)])).single;
+
+        expect(resolved.selected!.name, 'Fish, salmon, NFS');
+        expect(resolved.candidates, hasLength(2));
+        expect(resolved.confidence, closeTo(2 / 3, 1e-9));
+        expect(resolved.isLowConfidence, isFalse);
+      }
+    });
+
+    test('a product that cannot win is still not looked up', () async {
+      // "Salmon Fillet" is 0.697 once detailed: over the selected record's
+      // 0.667, under the 0.85 of the can that the sort still puts first.
+      final fake = _FakeSearch(
+        off: {
+          'salmon': [meal('Salmon Fillet', code: 'fillet')],
+        },
+        supabase: {'salmon': backend},
+        fullRecords: {
+          'fillet': meal(
+            'Salmon Fillet',
+            code: 'fillet',
+            servingQuantity: 125,
+            detailed: true,
+          ),
+        },
+      );
+      final resolved = await ResolveParsedMealsUseCase(
+        fake,
+      ).resolve([item('salmon', quantity: 2)]);
+
+      expect(fake.fullRecordLookups, isEmpty);
+      expect(resolved.single.selected!.name, 'Fish, salmon, NFS');
+    });
+
+    test('a product that declares a serving still wins a count', () async {
+      final fake = _FakeSearch(
+        off: {
+          'salmon': [meal('Salmon', code: 'pack')],
+        },
+        supabase: {'salmon': backend},
+        fullRecords: {
+          'pack': meal(
+            'Salmon',
+            code: 'pack',
+            servingQuantity: 125,
+            detailed: true,
+          ),
+        },
+      );
+      final resolved = await ResolveParsedMealsUseCase(
+        fake,
+      ).resolve([item('salmon', quantity: 2)]);
+
+      expect(resolved.single.selected!.code, 'pack');
+    });
+  });
 }

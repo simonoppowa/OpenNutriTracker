@@ -179,9 +179,108 @@ class MealTextParseResult {
 /// so a substring test reports a unit in exactly the phrase this exists to
 /// catch. [_leadingQuantity] and [_trailingQuantity] only see a unit when a
 /// number is against it.
-bool textStatesAUnit(String input) => _segment(
-  input,
-).any((segment) => _extractQuantityAndUnit(segment).unit != null);
+///
+/// Those two only look at either end of a segment, so [_unitInPhrase] also
+/// asks the middle of one. An amount inside a phrase — `a 330 ml can of
+/// coke`, `1 apple and 30 g almonds` — or standing alone after a comma —
+/// `grey peas with bacon, 300 g` — is stated just as plainly, and without it
+/// the model's `330 ml` lost its unit and was logged as 330 servings.
+bool textStatesAUnit(String input) => _segment(input).any(
+  (segment) =>
+      _extractQuantityAndUnit(segment).unit != null ||
+      _unitInPhrase.hasMatch(segment),
+);
+
+/// `½` and its like, one character each.
+const _fraction = '[¼-¾⅐-⅞]';
+
+/// A number with a unit symbol against it, anywhere in a segment. A hyphen
+/// may join the two, as in `a 12-oz steak` and `330-ml-Dose`.
+///
+/// The Latin symbols must end the word, so `2 large eggs` states no `l` and
+/// `3 lemons` no `l`; the number must not follow a letter, so `B12 tablet`
+/// states nothing either. A letter of a script that puts no space between
+/// words ends neither of them (`一碗200g米饭`), and nor does the `x` of
+/// `3x330ml`. The CJK symbols need no word boundary for the same reason.
+const _amountInPhrase =
+    r'(?:(?<=\d\s*[x×])|(?<![\d.,]|(?!'
+    '$_unspacedScript'
+    r')\p{L}))'
+    '(?:(?<amount>[.,]?$_number)(?<fraction>$_fraction)?|$_fraction)'
+    r'(?:\s*|[-‐‑])'
+    r'(?<symbol>(?:kg|lb|ml|(?:fl\.?\s*)?oz|g|l)(?!(?!'
+    '$_unspacedScript'
+    r')[\p{L}\d])|毫升|千克|克|升)';
+
+final _unitInPhrase = RegExp(
+  _amountInPhrase,
+  unicode: true,
+  caseSensitive: false,
+);
+
+/// The `3` of `3 x 330 ml`.
+final _countOfAmounts = RegExp(
+  '(?<![\\d.,])(?<count>$_number)\\s*[x×]\\s*(?=$_amountInPhrase)',
+  unicode: true,
+  caseSensitive: false,
+);
+
+/// Whether an item's number is one of the counts in [input], as the 3 of
+/// `3 x 330 ml` is.
+///
+/// The unit there belongs to the 330. A model asked for one number answered
+/// `3 ml` to that line (#1759), and a unit kept on it logs three millilitres
+/// of beer.
+///
+/// Not when [input] states that very amount as well, on its own
+/// (`2 x 100 g pasta and 2 g salt`) or as a total: `2 x 1 kg` is 2 kg. And
+/// not when one is a weight and the other a volume, because the 2 of
+/// `2 x 330 ml beer, 2 pounds of mince` then has another meaning too.
+bool Function(ParsedMealItem item) _countsIn(String input) {
+  final counts = <(double, String)>{};
+  final stated = <(double, String)>{};
+
+  // Compared in the unit the item will carry, so `2 kg` is not `2 g`. Either
+  // ounce is one unit here, because `fl oz` is spelled in several ways.
+  (double, String) normalized(double quantity, String unit) {
+    final symbol = unit.toLowerCase();
+    return _normalizeUnitAndQuantity(
+      quantity,
+      symbol.endsWith('oz') ? 'oz' : symbol,
+    );
+  }
+
+  // Nothing is stated by an amount that is not read whole, `1½ l`.
+  double? amountOf(RegExpMatch match) => match.namedGroup('fraction') == null
+      ? double.tryParse(match.namedGroup('amount')?.replaceAll(',', '.') ?? '')
+      : null;
+
+  for (final match in _unitInPhrase.allMatches(input)) {
+    if (amountOf(match) case final amount?) {
+      stated.add(normalized(amount, match.namedGroup('symbol')!));
+    }
+  }
+  for (final match in _countOfAmounts.allMatches(input)) {
+    final count = _parseQuantity(match.namedGroup('count')!);
+    final symbol = match.namedGroup('symbol')!;
+    counts.add((count, normalized(count, symbol).$2));
+    if (amountOf(match) case final amount?) {
+      stated.add(normalized(count * amount, symbol));
+    }
+  }
+
+  return (item) {
+    final ParsedMealItem(:quantity, :unit) = item;
+    if (quantity == null || unit == null) return false;
+    final amount = normalized(quantity, unit);
+    return !stated.contains(amount) &&
+        counts.any(
+          (count) =>
+              count.$1 == quantity &&
+              !const {('g', 'ml'), ('ml', 'g')}.contains((amount.$2, count.$2)),
+        );
+  };
+}
 
 MealTextParseResult validateParsedMealItems(
   List<ParsedMealItem> candidates, {
@@ -198,15 +297,23 @@ MealTextParseResult validateParsedMealItems(
   // segments reliably enough to ask the question per row, and `100g Toast,
   // 2 Eier` states a unit, so nothing there changes. It is a narrowing of
   // today's behaviour, not a replacement for it.
-  if (statedIn != null && !textStatesAUnit(statedIn)) {
+  //
+  // The one number that is known not to carry the unit is the count in
+  // `3 x 330 ml` — see [_countsIn].
+  if (statedIn != null) {
+    final statesAUnit = textStatesAUnit(statedIn);
+    final isCount = _countsIn(statedIn);
     candidates = [
       for (final c in candidates)
-        ParsedMealItem(
-          query: c.query,
-          quantity: c.quantity,
-          unit: null,
-          portion: c.portion,
-        ),
+        if (statesAUnit && !isCount(c))
+          c
+        else
+          ParsedMealItem(
+            query: c.query,
+            quantity: c.quantity,
+            unit: null,
+            portion: c.portion,
+          ),
     ];
   }
 

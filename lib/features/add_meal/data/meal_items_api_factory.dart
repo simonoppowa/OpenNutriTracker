@@ -2,6 +2,7 @@ import 'package:http/http.dart' as http;
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/ai_model_catalogue.dart';
 import 'package:opennutritracker/core/utils/gemini_endpoint.dart';
+import 'package:opennutritracker/core/utils/mistral_endpoint.dart';
 import 'package:opennutritracker/core/utils/plaintext_destination_guard.dart';
 import 'package:opennutritracker/features/add_meal/data/anthropic_meal_items_api.dart';
 import 'package:opennutritracker/features/add_meal/data/openai_meal_items_api.dart';
@@ -76,6 +77,22 @@ ToolChoiceMode ownServerToolChoice(Uri endpoint) =>
     ? ToolChoiceMode.namedFunction
     : ToolChoiceMode.anyTool;
 
+/// How much a model behind the user's address may generate, or null for the
+/// client's own default.
+///
+/// Several of the models Mistral hosts think first, some of them always, and
+/// `max_tokens` covers the thinking: the reasoning example in its own
+/// documentation is a 1114-token completion, past the default. A model cut off
+/// while it thinks about the photograph never gets to answer. 8192 is what
+/// about 70 tokens a second produces inside [ownServerTimeout], and it is a
+/// ceiling: a short answer costs the same. Chosen, not measured.
+///
+/// By host, and not for every server: vLLM refuses a `max_tokens` larger than
+/// the context it was started with, and a server at home may be started with
+/// less than this. Mistral's models hold far more.
+int? ownServerMaxTokens(Uri endpoint) =>
+    isMistralEndpoint(endpoint) ? 8192 : null;
+
 /// What a Gemini error body says that its status does not.
 ///
 /// Google answers a mistyped key with **HTTP 400** and `API_KEY_INVALID` in
@@ -148,6 +165,7 @@ MealItemsApi mealItemsApiFor(
       model: modelId,
       endpoint: Uri.parse(selection.endpoint!),
       toolChoice: ownServerToolChoice(Uri.parse(selection.endpoint!)),
+      maxTokens: ownServerMaxTokens(Uri.parse(selection.endpoint!)),
       failureFromBody: isGeminiEndpoint(Uri.parse(selection.endpoint!))
           ? geminiFailureFromBody
           : null,

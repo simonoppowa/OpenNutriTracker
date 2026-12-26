@@ -20,6 +20,7 @@ import 'package:opennutritracker/features/add_meal/presentation/widgets/log_tray
 import 'package:opennutritracker/features/add_meal/presentation/widgets/meal_item_card.dart';
 import 'package:opennutritracker/features/add_meal/util/estimated_meal.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_ingredient_recent_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/food_search_tab_view.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -57,7 +58,7 @@ IntakeEntity _intake(MealEntity meal) => IntakeEntity(
   dateTime: DateTime(2026, 1, 1),
 );
 
-class _Recent extends Fake implements RecentMealBloc {
+class _Recent extends Fake implements RecipeIngredientRecentBloc {
   @override
   RecentMealState get state =>
       RecentMealLoadedState(recentMeals: [_estimate, _database]);
@@ -207,7 +208,7 @@ void main() {
 
   testWidgets('a recipe is not offered one as an ingredient', (tester) async {
     // A recipe adds its ingredients up into one food without a mark.
-    getIt.registerSingleton<RecentMealBloc>(_Recent());
+    getIt.registerSingleton<RecipeIngredientRecentBloc>(_Recent());
     getIt.registerSingleton<ProductsBloc>(_Products());
     getIt.registerSingleton<FoodBloc>(_Foods());
     await _pump(tester, FoodSearchTabView(onMealSelected: (_) {}));

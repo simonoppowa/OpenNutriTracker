@@ -21,6 +21,7 @@ import 'package:opennutritracker/features/add_meal/presentation/bloc/recent_meal
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/presentation/screens/bulk_add_screen.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_ingredient_recent_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
@@ -101,7 +102,7 @@ class _Estimates extends Fake implements EstimateMissedMealsUseCase {
       answer;
 }
 
-class _Recent extends Fake implements RecentMealBloc {
+class _Recent extends Fake implements RecipeIngredientRecentBloc {
   final MealEntity meal;
 
   _Recent(this.meal);
@@ -328,7 +329,7 @@ void main() {
       item: const ParsedMealItem(query: 'stew', quantity: 300, unit: 'g'),
     );
     GetIt.instance
-      ..registerSingleton<RecentMealBloc>(
+      ..registerSingleton<RecipeIngredientRecentBloc>(
         _Recent(
           MealEntity(
             code: 'db',

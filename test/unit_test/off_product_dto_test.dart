@@ -288,6 +288,22 @@ void main() {
       );
     });
 
+    test('Search-a-licious "xx:" brand prefix is stripped', () {
+      final product = OFFProductDTO.fromJson({
+        'code': '1',
+        'brands': ['xx:德青源', 'xx:Seven Eleven', 'xx:', 'Gerber'],
+      });
+      expect(product.brands, '德青源, Seven Eleven, Gerber');
+    });
+
+    test('a colon that belongs to the brand is kept', () {
+      final product = OFFProductDTO.fromJson({
+        'code': '1',
+        'brands': ['xx:Dr. Oetker: Vitalis', 'Foxx:Bar'],
+      });
+      expect(product.brands, 'Dr. Oetker: Vitalis, Foxx:Bar');
+    });
+
     test('blank entries in a brands list are dropped', () {
       final product = OFFProductDTO.fromJson({
         'code': '1',
