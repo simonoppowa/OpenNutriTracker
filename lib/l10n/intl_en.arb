@@ -314,7 +314,7 @@
   },
   "calorieWidgetGoalLabel": "of {goal}",
   "@calorieWidgetGoalLabel": {
-    "description": "Shown under the kcal eaten inside the calorie widget's progress ring, e.g. 'of 2000'.",
+    "description": "Shown under the kcal eaten inside the calorie widget's progress ring, e.g. 'of 2000', and under the water drunk in the Android water widget, e.g. 'of 2000 ml'.",
     "placeholders": {
       "goal": {
         "type": "String"
@@ -1255,6 +1255,27 @@
   "settingsWaterGoalLabel": "Daily water goal",
   "waterChipLabel": "{current} / {goal} ml",
   "waterChipLabelFlOz": "{current} / {goal} fl.oz",
+  "waterWidgetAccessibilityLabel": "Water: {amount} of {goal}",
+  "@waterWidgetAccessibilityLabel": {
+    "description": "Spoken by TalkBack for the Android water widget: today's water and the daily goal, each with its unit, for example 'Water: 750 ml of 2000 ml'.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "waterWidgetAccessibilityNoGoalLabel": "Water: {amount}",
+  "@waterWidgetAccessibilityNoGoalLabel": {
+    "description": "Spoken by TalkBack for the Android water widget when there is no daily water goal, for example 'Water: 750 ml'.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "zincLabel": "zinc",
   "profileFastingEntry": "Fasting timer",
   "fastingTitle": "Fasting timer",
