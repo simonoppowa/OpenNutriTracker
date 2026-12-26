@@ -179,8 +179,9 @@ class CalorieWidgetSnapshot {
     final year = int.parse(parts[0]);
     final month = int.parse(parts[1]);
     final day = int.parse(parts[2]);
-    final start = DateTime(year, month, day);
-    return start.add(Duration(days: 1, minutes: offsetMinutes));
+    // The clock time the day ends at, not midnight plus elapsed minutes:
+    // `DayBoundaryCalc` reads the boundary off the clock too.
+    return DateTime(year, month, day + 1, 0, offsetMinutes);
   }
 
   Map<String, Object> toJson() => {

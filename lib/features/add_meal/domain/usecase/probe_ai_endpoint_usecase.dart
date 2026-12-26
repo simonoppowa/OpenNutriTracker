@@ -238,6 +238,10 @@ class AiEndpointProber {
       // camera — so the honest wording wins, and "we could not tell" is what
       // actually happened.
       MealInterpreterFailure.timeout => AiCapability.unknown,
+      // As inconclusive as a timeout, and kept apart so the dialog can say
+      // what happened: "try again when it is awake" cannot help a server that
+      // answered (#1723).
+      MealInterpreterFailure.cutOff => AiCapability.cutOff,
       // #758 landed first, so this switch had to rule on its member too —
       // the same forced question, and the same answer. The app refused to
       // send, so nothing was learned about the model. What needs fixing is

@@ -62,6 +62,12 @@ enum MealPhotoFailure {
   /// needs changing, so this must not be reported as [unsupported].
   insecureDestination,
 
+  /// The model reached the cap on its reply before it answered. Kept apart
+  /// from [transient] because the connection was fine, and from [unsupported]
+  /// because it does not show that the model cannot read a photo: a stored
+  /// pass stays (#1723).
+  cutOff,
+
   /// Network, rate limit, provider error. Worth another attempt.
   transient,
 }
@@ -120,6 +126,7 @@ class ReadMealPhotoUseCase {
         MealInterpreterFailure.forbidden => MealPhotoFailure.forbidden,
         MealInterpreterFailure.unsupported => MealPhotoFailure.unsupported,
         MealInterpreterFailure.billing => MealPhotoFailure.billing,
+        MealInterpreterFailure.cutOff => MealPhotoFailure.cutOff,
         MealInterpreterFailure.insecureDestination =>
           MealPhotoFailure.insecureDestination,
         // Reachable for the same reason and still folded on purpose: a

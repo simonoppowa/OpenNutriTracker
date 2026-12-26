@@ -90,10 +90,17 @@ whatever language the user wrote in … Never a weight, a count, or a unit from 
 is a lookup key into the matched food's own portion list ("slice", "cup"), matched against the
 English label the backend sends beside the translated one, so the gram weight still comes from
 the database row. On the typed path a key that matches no row — neither it nor the user's own
-words — raises the row's existing *check the amount* flag when the food has rows to choose from:
-the word was discarded and a default took its place looking settled, and the dropdown holds the
-answer. On the photo path the key is only ever `small`, `medium` or `large` riding on a count, and
-a miss stays quiet — the batch banner is the marker there.
+words — leaves the row out of the batch, and it says *not included yet*, when the food has rows to
+choose from: the word was discarded and a default took its place looking settled, and the dropdown
+holds the answer. A food with no portion rows — every Open Food Facts product — can only count in the serving
+its label declares, so the label has to say that one serving is one of what was counted: the portion
+that was named, or for a plain count the food itself, a slice, a piece or a size. *"1 slice (20 g)"*
+does that for two slices of cheese; *"100 g"* and *"1 pack (250 g)"* do not, and the row then
+carries the *check the unit* line but stays in the batch, until you set an amount or a unit.
+Picking a different food asks the question again. The label's words are only known in English and
+German, so a label in another language can mark a row that was right. On the photo path the key is
+only ever `small`, `medium` or `large` riding on a count, and a miss stays quiet — the batch banner
+is the marker there. A photo's count is held against the label like a typed one.
 
 ## A typed meal, end to end
 
@@ -145,19 +152,29 @@ judgement had suppressed.
 
 That refusal is transient, and so is a body that will not decode, an `items` that is not an array,
 and arguments that are not JSON: nothing about one garbled reply says the next one will be. A
-reply with no tool call in it at all is the exception and lands on `unsupported` instead, because
-a model that answers in prose will answer in prose again. On the typed path a transient failure
+finished reply with no tool call in it at all is the exception and lands on `unsupported` instead,
+because a model that answers in prose will answer in prose again. On the typed path a transient failure
 means the parser's rows, with no notice and not even the read-by-AI banner — the screen the user
 would have had with the feature switched off. On the photo path there is nothing underneath, so
 it becomes the one line the screen has for it: *Couldn't read the photo. Check your connection and
 try again.* Right for the common cause of a transient failure, and wrong for this one.
 
-**Being cut off is not a case the app recognises.** The answer is capped at 1024 tokens, which is
-roomy for a short list of short strings and short enough that a runaway is stopped early, and no
-client reads the flag a provider sets when that cap is reached. A truncated reply is therefore
-judged only on whether what arrived still parses: losing a closing brace makes it malformed and
-lands it with everything above, while a partial list that parses is believed as though it were the
-whole answer.
+**Being cut off is recognised in one place.** The answer is capped at 1024 tokens, which is roomy
+for a short list of short strings and short enough that a runaway is stopped early. A model that
+thinks first spends the cap on thinking, so two requests get more: 4096 for an OpenRouter model
+that is not forced to call the tool, and 8192 for Mistral's hosted API reached as your own server
+(#1723), at its global address and its two regional ones. Other servers of yours keep 1024, because
+vLLM refuses a cap larger than the context it was started with. When the chat-completions client gets
+a reply that stopped at the cap with no tool call in it, it reports `cutOff`, and not a model that
+will not call the tool. Half a tool call that does not parse is `cutOff` there too, while a partial
+list that parses is believed as though it were the whole answer. A cut-off reply is not transient
+either: the connection was fine and the cap is the same next time, so both paths say the reply was
+cut off and offer Settings, where another model can be picked. The direct Anthropic and OpenAI
+clients do not make the distinction: no tool call is `unsupported` there, and half of one is
+transient.
+
+A reply that a content filter stopped is a third thing. The chat-completions client reports it as
+`rejected`, a refusal of this request, so one blocked photo does not take the camera away.
 
 **None of the three clients puts what you typed, or your photograph, into a log or an error
 string.** A socket error can carry the request URL and, on some platforms, part of the payload,
@@ -435,7 +452,7 @@ through the same encoder your own photo would go through, and deleted the same w
 screen puts it in those words before you agree: a fixed example line and a sample photograph of
 ours, never anything of yours.
 
-The verdict has three states, and the third is the interesting one.
+The verdict has four states, and the two inconclusive ones are the interesting ones.
 
 ```mermaid
 stateDiagram-v2
@@ -443,21 +460,42 @@ stateDiagram-v2
     unknown --> passed: a parseable tool call with at least one item
     unknown --> failed: answered, but unusable
     unknown --> unknown: timeout, auth, billing, transient, refused plaintext
+    unknown --> cutOff: the reply hit its length limit
+    cutOff --> passed: a fresh check came back with items
+    cutOff --> failed: answered, but unusable
+    cutOff --> unknown: a fresh check got no answer, or endpoint or model changed
     passed --> failed: a photo came back unsupported
     passed --> unknown: endpoint or model changed
 
     failed --> passed: a fresh check came back with items
+    failed --> cutOff: a fresh check hit the length limit
     failed --> unknown: endpoint or model changed
 ```
 
 **A timeout does not mean the endpoint failed.** It means the app stopped waiting. Recording that
 as `failed` would hide a working camera; recording an unproven guess as `passed` would offer a
-dead end. So every ambiguous outcome lands on `unknown`, and only three failure kinds are conclusive
+dead end. So no ambiguous outcome closes a capability, and only three failure kinds are conclusive
 enough to close a capability: `unsupported` (nothing on the other end can serve this kind of
 request), `rejected` (the provider refused the request itself — on the photo leg that means the
 picture, which will be refused again tomorrow) and `forbidden` (a 403 that does not say the content
 is why, see above). A refusal by the app's own plaintext guard is not
 one of these: nothing was sent, so nothing was learned, and it lands on `unknown` like a timeout.
+
+**A reply that ran into the token cap before the tool call is `cutOff`.** It proves as little as a
+timeout, and calling it `failed` can report a model that takes photographs as one that reads only
+text (#1723). It is stored apart from `unknown` because the advice is different: the server is awake,
+so the row suggests another model and not another try. It never replaces a stored pass. It does
+replace a stored `failed`, because builds before #1723 recorded this same outcome as `failed`.
+
+**Two hosts have old failures that no longer count.** The app used to ask Google's Gemini API
+(#1257) and Mistral's (#1723) in a way that could fail a model that works. A verdict recorded there
+since carries a mark. One without it keeps its passes, and its failures read as `unknown` until the
+next check. On Mistral a marked `failed` is known to be a real one, so a cut-off reply leaves it.
+
+`failed` does not say which of its causes it was. A model that takes no images, an image the
+provider refused and a photo answered with no items all read the same in Settings, and the wording
+there names all of them. The text row is the clue: a request the provider refuses for its shape
+fails both rows, and a model without eyes fails only the photo.
 
 A stored `passed` is a fact about one `(endpoint, model)` pair, and it can stop being true without
 the user touching anything — pull a different model under the same tag and the camera is still

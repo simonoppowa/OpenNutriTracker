@@ -379,4 +379,126 @@ void main() {
       expect(matchPortionToKey(null, bread), isNull);
     });
   });
+
+  group('whether a serving says what one of the count is (#1596)', () {
+    bool names(String? size, {String? key, String query = 'Käse'}) =>
+        servingNamesOne(size, key: key, query: query);
+
+    test('a bare weight, a bare serving or no text says nothing', () {
+      for (final size in [
+        null,
+        '',
+        '100 g',
+        '20g',
+        '16.6 g',
+        '1 g',
+        '1 fl oz (30 ml)',
+        '1 serving (100 ml)',
+        '1 Portion (25 g)',
+        '1 x 25 g',
+        'ca. 25 g',
+      ]) {
+        expect(names(size), isFalse, reason: '"$size"');
+      }
+    });
+
+    test('a slice, a piece, a size or the food itself answers a count', () {
+      for (final (size, query) in [
+        ('1 slice (38 g)', 'Toast'),
+        ('1 Scheibe (20 g)', 'Käse'),
+        ('1 Stück (60 g)', 'Eier'),
+        ('30 g (1 slice)', 'Toast'),
+        ('1.0 egg (50 g)', 'eggs'),
+        ('1 large egg (60 g)', 'eggs'),
+        ('1 Ei (60 g)', 'Eier'),
+        ('1 medium (182 g)', 'apple'),
+        ('1 medium or regular slice', 'bread'),
+        ('1 pizza (350 g)', 'pizza'),
+        ('1 pizza slice (110 g)', 'pizza'),
+        ('1 chicken breast (120 g)', 'chicken breasts'),
+      ]) {
+        expect(names(size, query: query), isTrue, reason: '"$size"');
+      }
+    });
+
+    test('a pack, a cup or a word not known here does not', () {
+      // Four of any of these is four packs, which nobody who typed "4 Butter"
+      // meant.
+      for (final size in [
+        '1 Packung (250 g)',
+        '1 Packung Butter (250 g)',
+        '1 pack (250 g)',
+        // The food's own name in front does not make the pack one piece.
+        '1 butter pack (250 g)',
+        '1 Butter-Packung (250 g)',
+        '1 large butter pack (500 g)',
+        '1 cup (227 g)',
+        '1 porción (100 g)',
+        '1 porcja (100 g)',
+      ]) {
+        expect(names(size, query: 'Butter'), isFalse, reason: '"$size"');
+      }
+    });
+
+    test('a serving of several, or of part of one, is not one', () {
+      for (final size in [
+        '2 slices (40 g)',
+        '11 crackers (30 g)',
+        '1/2 bagel (45 g)',
+        '0.1 pizza (35 g)',
+        '1,5 slices (30 g)',
+      ]) {
+        expect(names(size), isFalse, reason: '"$size"');
+      }
+    });
+
+    test('a named portion has to be the piece the serving names', () {
+      expect(names('1 slice (20 g)', key: 'slice'), isTrue);
+      expect(names('1 slice (20 g)', key: 'slices'), isTrue);
+      expect(names('1 can (330 ml)', key: 'can', query: 'cola'), isTrue);
+      expect(names('1 can (330 g)', key: 'can', query: 'cup noodles'), isTrue);
+      expect(names('1 cup (240 ml)', key: 'slice'), isFalse);
+      expect(names('1 cup, sliced (165 g)', key: 'slice'), isFalse);
+      expect(names('100 g', key: 'slice'), isFalse);
+    });
+
+    test('and is known by its short and its German form', () {
+      for (final (size, key) in [
+        ('1 Tbsp (14 g)', 'tablespoon'),
+        ('1 EL (10 g)', 'tablespoon'),
+        ('1 tsp (5 g)', 'teaspoon'),
+        ('1 Scheibe (20 g)', 'slice'),
+        ('1 Stück (60 g)', 'piece'),
+        ('1 pc (60 g)', 'piece'),
+        ('1 Tasse (200 ml)', 'cup'),
+      ]) {
+        expect(names(size, key: key), isTrue, reason: '"$size" for $key');
+      }
+      expect(names('1 tsp (5 g)', key: 'tablespoon'), isFalse);
+      expect(names('1 Scheibe (20 g)', key: 'cup'), isFalse);
+    });
+
+    test('the whole food is not one slice of it', () {
+      for (final (size, query) in [
+        ('1 pizza (350 g)', 'pizza'),
+        ('1 loaf bread (500 g)', 'bread'),
+        ('1 bread loaf (500 g)', 'bread'),
+      ]) {
+        expect(names(size, key: 'slice', query: query), isFalse);
+        // Typed without a model, the word is in the query instead.
+        expect(names(size, query: 'slices of $query'), isFalse);
+      }
+      expect(
+        names('1 pizza slice (110 g)', key: 'slice', query: 'pizza'),
+        isTrue,
+      );
+    });
+
+    test('a size is not a portion of its own', () {
+      // "2 large eggs" on "1 egg (60 g)" is still a count of eggs.
+      expect(names('1 egg (60 g)', key: 'large', query: 'eggs'), isTrue);
+      expect(names('60 g', key: 'large', query: 'eggs'), isFalse);
+      expect(names('1 Packung (250 g)', key: 'large'), isFalse);
+    });
+  });
 }
