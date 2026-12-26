@@ -6,8 +6,8 @@ import 'package:opennutritracker/features/meal_detail/util/package_portion.dart'
 /// detail screen opens on, and what the + on a search result adds.
 ///
 /// One serving where the food has one the app can scale, or one small package
-/// (#1755); otherwise 100 g/ml, or 1 oz/fl oz in imperial. A user who prefers
-/// raw units (#1126) always gets the latter.
+/// (#1755); otherwise 100 g/ml, or 1 oz/fl oz in imperial for a food that has
+/// those units. A user who prefers raw units (#1126) always gets the latter.
 ({String unit, double quantity}) defaultAmountOf(
   MealEntity meal, {
   required bool usesImperialUnits,
@@ -28,5 +28,8 @@ import 'package:opennutritracker/features/meal_detail/util/package_portion.dart'
     (_, true) => usesImperialUnits ? UnitDropdownItem.oz : UnitDropdownItem.g,
     _ => UnitDropdownItem.gml,
   };
-  return (unit: unit.toString(), quantity: usesImperialUnits ? 1 : 100);
+  // 1 means an ounce. A food with neither unit, such as a Quick Add entry, is
+  // in g/ml either way, where 1 is a hundredth of it (#1295).
+  final inOunces = usesImperialUnits && unit != UnitDropdownItem.gml;
+  return (unit: unit.toString(), quantity: inOunces ? 1 : 100);
 }

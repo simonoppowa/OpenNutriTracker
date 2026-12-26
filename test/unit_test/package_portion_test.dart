@@ -11,6 +11,7 @@ import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_
 import 'package:opennutritracker/features/meal_detail/util/meal_quantity_converter.dart';
 import 'package:opennutritracker/features/meal_detail/util/package_portion.dart';
 import 'package:opennutritracker/features/meal_detail/util/quick_serving_option.dart';
+import 'package:opennutritracker/features/meal_detail/util/unit_change.dart';
 
 import '../helpers/test_l10n.dart';
 
@@ -93,6 +94,14 @@ void main() {
       expect(packageAmountOf(food(serving: 41.5)), 42);
       expect(packageAmountOf(food(serving: 21)), 42);
     });
+  });
+
+  test('changing to or from the package keeps the amount of food', () {
+    final meal = food(serving: 21);
+    final package = packageUnitFor(meal);
+    expect(amountInUnit('100', 'g', package, meal), '2.38');
+    expect(amountInUnit('1', package, 'g', meal), '42');
+    expect(amountInUnit('1', package, 'serving', meal), '2');
   });
 
   group('a food opens on its package', () {
