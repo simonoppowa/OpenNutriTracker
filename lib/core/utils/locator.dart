@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
@@ -173,20 +174,7 @@ Future<void> initLocator() async {
   // so building one each time the user taps Search would accumulate
   // sockets for the life of the process.
   locator.registerLazySingleton<http.Client>(() => http.Client());
-  locator.registerLazySingleton<ReadMealTextUseCase>(
-    () => ReadMealTextUseCase(
-      locator<AiCredentialStorage>(),
-      (selection) =>
-          ModelMealTextInterpreter(mealItemsApiFor(locator(), selection)),
-    ),
-  );
-  locator.registerLazySingleton<ReadMealPhotoUseCase>(
-    () => ReadMealPhotoUseCase(
-      locator<AiCredentialStorage>(),
-      (selection) =>
-          ModelMealPhotoInterpreter(mealItemsApiFor(locator(), selection)),
-    ),
-  );
+  registerMealReaders();
   // A singleton because it is the thing that outlives the settings dialog:
   // a check runs for about a minute after the user pressed OK and walked
   // away, and a per-navigation instance would lose both the result and the
@@ -763,6 +751,48 @@ Future<void> initLocator() async {
     locator(),
     currentGoals: _currentTrackedDayGoals,
   );
+}
+
+/// The two reads of a meal through a model, each with its guard on a repeated
+/// request. Apart from the rest so a test can run them as the app wires them.
+@visibleForTesting
+void registerMealReaders() {
+  locator.registerLazySingleton<ReadMealTextUseCase>(
+    () => ReadMealTextUseCase(
+      locator<AiCredentialStorage>(),
+      (selection) => ModelMealTextInterpreter(
+        mealItemsApiFor(
+          locator(),
+          selection,
+          stillWanted: () => _aiStillWanted(selection),
+        ),
+      ),
+    ),
+  );
+  locator.registerLazySingleton<ReadMealPhotoUseCase>(
+    () => ReadMealPhotoUseCase(
+      locator<AiCredentialStorage>(),
+      (selection) => ModelMealPhotoInterpreter(
+        mealItemsApiFor(
+          locator(),
+          selection,
+          stillWanted: () => _aiStillWanted(selection),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Whether a read that started with [selection] may still send. False once the
+/// user hid or paused the AI features, so that a read already under way sends
+/// nothing more (#1518), and once the provider, the address or the key is
+/// another one: the request still carries the old ones.
+Future<bool> _aiStillWanted(AiSelection selection) async {
+  final now = await locator<AiCredentialStorage>().readSelection();
+  return now != null &&
+      now.provider == selection.provider &&
+      now.endpoint == selection.endpoint &&
+      now.apiKey == selection.apiKey;
 }
 
 /// The goals a tracked day starts from today, before activities — what
