@@ -185,6 +185,11 @@ void main() {
         find.byKey(const Key('weightHistoryChartEmptyState')),
         findsOneWidget,
       );
+      // It names the range, not a log that is too short (#1749).
+      expect(
+        find.text(l10nEn.weightHistoryChartRangeEmptyState),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('weightHistoryChart')), findsNothing);
 
       // Tap 60d segment: should now include the 45-day-old point, showing the chart.
@@ -208,6 +213,35 @@ void main() {
       expect(find.byKey(const Key('weightHistoryChart')), findsOneWidget);
       expect(
         find.byKey(const Key('weightHistoryChartEmptyState')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('the empty chart keeps the list and its button selects All '
+        '(#1749)', (tester) async {
+      final today = DateTime.now();
+      final entries = [
+        for (final ago in [40, 60, 400])
+          WeightLogEntity(
+            date: DateTime(today.year, today.month, today.day - ago),
+            weightKg: 70 + ago / 100,
+          ),
+      ];
+
+      await tester.pumpWidget(_wrap(_buildScreen(entries)));
+      await tester.pumpAndSettle();
+
+      // No reading in 30 days: the list under the chart still has them all.
+      expect(find.byType(LineChart), findsNothing);
+      expect(find.byIcon(Icons.delete_outline), findsNWidgets(3));
+
+      await tester.tap(find.bySemanticsIdentifier('weight-chart-show-all'));
+      await tester.pumpAndSettle();
+
+      final chart = tester.widget<LineChart>(find.byType(LineChart));
+      expect(chart.data.lineBarsData.first.spots, hasLength(3));
+      expect(
+        find.bySemanticsIdentifier('weight-chart-show-all'),
         findsNothing,
       );
     });
