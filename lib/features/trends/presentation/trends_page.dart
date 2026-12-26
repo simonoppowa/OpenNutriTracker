@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -161,10 +162,11 @@ class _StreakCard extends StatelessWidget {
     final accent = Theme.of(context).colorScheme.primary;
     final errorColor = Theme.of(context).colorScheme.error;
     final text = Theme.of(context).textTheme;
-    final windowStart =
-        DateTime(today.year, today.month, today.day - (rangeDays - 1));
+    final windowStart = CalendarDayCalc.addDays(today, -(rangeDays - 1));
     final weekEnd = today;
-    final weekStart = weekEnd.subtract(const Duration(days: 6));
+    // Calendar days: a `Duration` lands an hour off midnight across a DST
+    // transition and can pull an eighth day into the week (#1224).
+    final weekStart = CalendarDayCalc.addDays(weekEnd, -6);
 
     bool onTrack(TrackedDayEntity d) =>
         d.hasGoal && d.getCalendarDayRatingColor(context) != errorColor;
@@ -181,8 +183,7 @@ class _StreakCard extends StatelessWidget {
     final priorOnTrack = priorWeek.where(onTrack).toList();
     final thisWeek = onTrackDays
         .where((day) =>
-            day.isAfter(weekStart.subtract(const Duration(days: 1))) &&
-            day.isBefore(weekEnd.add(const Duration(days: 1))))
+            !day.isBefore(weekStart) && !day.isAfter(weekEnd))
         .length;
     final delta = priorOnTrack.isNotEmpty
         ? thisWeek - priorOnTrack.length
@@ -285,14 +286,11 @@ class _CaloriesTrendCard extends StatelessWidget {
     // The goal line spans the whole window, so it would also rate days in it
     // that have no goal (#1641).
     final allHaveGoals = _allEatenDaysHaveGoals(days);
+    // One key per calendar day: a 24-hour step skips a day across a
+    // spring-forward (#1224).
+    final windowDays = CalendarDayCalc.daysEnding(today, rangeDays);
     for (int i = 0; i < rangeDays; i++) {
-      // Calendar days, as the bloc's range counts them (#1207).
-      final day = DateTime(
-        today.year,
-        today.month,
-        today.day - (rangeDays - 1 - i),
-      );
-      final d = byDay[DateTime(day.year, day.month, day.day)];
+      final d = byDay[windowDays[i]];
       final tracked = d?.caloriesTracked ?? 0;
       spots.add(FlSpot(i.toDouble(), EnergyDisplay.convert(context, tracked)));
       if (d != null && allHaveGoals && d.hasGoal) {
@@ -395,14 +393,10 @@ class _WaterTrendCard extends StatelessWidget {
     final spots = <FlSpot>[];
     var sum = 0;
     var loggedDays = 0;
+    // One key per calendar day, as on the calorie card (#1224).
+    final windowDays = CalendarDayCalc.daysEnding(today, rangeDays);
     for (int i = 0; i < rangeDays; i++) {
-      // Calendar days, as the bloc's range counts them (#1207).
-      final day = DateTime(
-        today.year,
-        today.month,
-        today.day - (rangeDays - 1 - i),
-      );
-      final ml = waterByDay[DateTime(day.year, day.month, day.day)] ?? 0;
+      final ml = waterByDay[windowDays[i]] ?? 0;
       spots.add(FlSpot(i.toDouble(), _toUnit(ml)));
       if (ml > 0) {
         sum += ml;
