@@ -1539,6 +1539,8 @@
   "settingsHealthSyncSubtitle": "Import workouts",
   "healthSyncAutoImportLabel": "Automatically import workouts from {platform}",
   "@healthSyncAutoImportLabel": {"placeholders": {"platform": {"type": "String"}}},
+  "healthSyncEverydayMovementNote": "Everyday movement is already part of the activity level in your profile. From {platform}, only recorded workouts are added on top.",
+  "@healthSyncEverydayMovementNote": {"placeholders": {"platform": {"type": "String"}}},
   "healthSyncKcalMultiplierLabel": "Workout calorie credit",
   "healthSyncKcalMultiplierSubtitle": "Your body typically compensates for exercise by burning fewer calories the rest of the day. 100% credits every workout calorie toward your daily goal.",
   "healthSyncKcalMultiplierValueLabel": "{percent}%",
