@@ -115,6 +115,8 @@ import 'package:opennutritracker/features/add_meal/presentation/bloc/products_bl
 import 'package:opennutritracker/features/add_meal/presentation/bloc/recent_meal_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:opennutritracker/features/diary_import/domain/usecase/import_diary_history_usecase.dart';
+import 'package:opennutritracker/features/diary_import/presentation/diary_import_cubit.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_bloc.dart';
 import 'package:opennutritracker/features/fasting/data/data_source/fasting_data_source.dart';
 import 'package:opennutritracker/features/fasting/data/repository/fasting_repository.dart';
@@ -393,6 +395,7 @@ Future<void> initLocator() async {
   );
   locator.registerFactory<FoodBloc>(() => FoodBloc(locator(), locator()));
   locator.registerFactory(() => RecentMealBloc(locator(), locator()));
+  locator.registerFactory(() => DiaryImportCubit(locator()));
   // #516: the recipe ingredient picker's Recent tab.
   locator.registerFactory(
     () => RecipeIngredientRecentBloc(locator(), locator()),
@@ -620,6 +623,15 @@ Future<void> initLocator() async {
     ),
   );
   locator.registerLazySingleton(() => ImportMealsCsvUsecase(locator()));
+  locator.registerLazySingleton(
+    () => ImportDiaryHistoryUsecase(
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+    ),
+  );
   locator.registerLazySingleton(() => ImportRecipesCsvUsecase(locator()));
   locator.registerLazySingleton(() => DownloadSampleCsvUsecase());
   locator.registerLazySingleton(() => DownloadSampleJsonUsecase());

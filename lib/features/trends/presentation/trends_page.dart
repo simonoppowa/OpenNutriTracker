@@ -136,6 +136,12 @@ class _RangeSelector extends StatelessWidget {
   }
 }
 
+/// Whether no day of [days] that counts anything eaten lacks a goal (#1641).
+/// A row without a goal and without food, as a failed import leaves behind,
+/// has nothing to rate.
+bool _allEatenDaysHaveGoals(List<TrackedDayEntity> days) =>
+    days.every((d) => d.hasGoal || !d.hasConsumed);
+
 class _StreakCard extends StatelessWidget {
   final List<TrackedDayEntity> days;
   // The Diary's logical today (#139), which the streak and week run to.
@@ -163,7 +169,7 @@ class _StreakCard extends StatelessWidget {
     final weekStart = CalendarDayCalc.addDays(weekEnd, -6);
 
     bool onTrack(TrackedDayEntity d) =>
-        d.getCalendarDayRatingColor(context) != errorColor;
+        d.hasGoal && d.getCalendarDayRatingColor(context) != errorColor;
 
     final onTrackDays = <DateTime>{
       for (final d in days)
@@ -277,6 +283,9 @@ class _CaloriesTrendCard extends StatelessWidget {
     // plotted line, the goal reference and the tooltip all read in kcal or kJ.
     final spots = <FlSpot>[];
     final goals = <double>[];
+    // The goal line spans the whole window, so it would also rate days in it
+    // that have no goal (#1641).
+    final allHaveGoals = _allEatenDaysHaveGoals(days);
     // One key per calendar day: a 24-hour step skips a day across a
     // spring-forward (#1224).
     final windowDays = CalendarDayCalc.daysEnding(today, rangeDays);
@@ -284,7 +293,7 @@ class _CaloriesTrendCard extends StatelessWidget {
       final d = byDay[windowDays[i]];
       final tracked = d?.caloriesTracked ?? 0;
       spots.add(FlSpot(i.toDouble(), EnergyDisplay.convert(context, tracked)));
-      if (d != null && d.calorieGoal > 0) {
+      if (d != null && allHaveGoals && d.hasGoal) {
         goals.add(EnergyDisplay.convert(context, d.calorieGoal));
       }
     }
@@ -511,13 +520,20 @@ class _MacrosTrendCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    // The intake covers every day of the window. With eaten days in it that
+    // have no goal (#1641) the goals cover fewer days than the intake, and
+    // comparing the two would rate the days without one.
+    final allHaveGoals = _allEatenDaysHaveGoals(days);
+    final goalDays = allHaveGoals
+        ? days.where((d) => d.hasGoal)
+        : const <TrackedDayEntity>[];
     final rows = [
       (S.of(context).carbsLabel, _avg(days.map((d) => d.carbsTracked)),
-          _avgGoal(days.map((d) => d.carbsGoal)), palette.carbs),
+          _avgGoal(goalDays.map((d) => d.carbsGoal)), palette.carbs),
       (S.of(context).fatLabel, _avg(days.map((d) => d.fatTracked)),
-          _avgGoal(days.map((d) => d.fatGoal)), palette.fat),
+          _avgGoal(goalDays.map((d) => d.fatGoal)), palette.fat),
       (S.of(context).proteinLabel, _avg(days.map((d) => d.proteinTracked)),
-          _avgGoal(days.map((d) => d.proteinGoal)), palette.protein),
+          _avgGoal(goalDays.map((d) => d.proteinGoal)), palette.protein),
     ];
     return AppCard(
       padding: const EdgeInsets.all(Dimens.spacing20),
@@ -538,7 +554,10 @@ class _MacrosTrendCard extends StatelessWidget {
                 ),
                 const SizedBox(width: Dimens.spacing8),
                 // Rounded, not cut off: 438.9 g reads 439 g.
-                Text('${intake.round()} / ${goal.round()} g',
+                Text(
+                    allHaveGoals
+                        ? '${intake.round()} / ${goal.round()} g'
+                        : '${intake.round()} g',
                     style: text.bodySmall?.copyWith(color: palette.textStrong, fontWeight: FontWeight.w700)),
               ],
             ),

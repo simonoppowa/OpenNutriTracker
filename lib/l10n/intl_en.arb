@@ -1610,5 +1610,246 @@
   "removeIngredientLabel": "Remove ingredient",
   "@removeIngredientLabel": {
     "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
+  },
+  "diaryNoGoalForDayLabel": "No goal is stored for this day.",
+  "@diaryNoGoalForDayLabel": {
+    "description": "Shown under a diary day's calories when the day was imported from another app, so its goal is not known."
+  },
+  "diaryImportTitle": "Import from MyFitnessPal",
+  "@diaryImportTitle": {
+    "description": "Title of the screen, and of its row in Settings, that imports diary history from a MyFitnessPal export."
+  },
+  "diaryImportIntro": "MyFitnessPal can mail you your data as a zip file (Premium only). Choose that zip, or the file named Nutrition-Summary from inside it.\n\nThe file holds one total per meal, not single foods. Each total becomes a Quick add entry. You see a preview before anything is saved. The file is read on your device only.",
+  "@diaryImportIntro": {
+    "description": "Explains what to pick. 'Nutrition-Summary' is a file name and stays untranslated."
+  },
+  "diaryImportChooseFileAction": "Choose file",
+  "@diaryImportChooseFileAction": {
+    "description": "Button that opens the file picker."
+  },
+  "diaryImportReadingLabel": "Reading the file …",
+  "@diaryImportReadingLabel": {
+    "description": "Shown while the picked file is read."
+  },
+  "diaryImportErrorUnreadable": "The file could not be opened, or it is damaged. Download it again and retry.",
+  "@diaryImportErrorUnreadable": {
+    "description": "The picked file is not readable."
+  },
+  "diaryImportErrorTooLarge": "The file is too large for a MyFitnessPal export.",
+  "@diaryImportErrorTooLarge": {
+    "description": "The picked file exceeds the size limit."
+  },
+  "diaryImportErrorNoNutritionFile": "This zip holds no file named Nutrition-Summary. Choose the zip that MyFitnessPal sent you.",
+  "@diaryImportErrorNoNutritionFile": {
+    "description": "The picked zip lacks the nutrition file. 'Nutrition-Summary' stays untranslated."
+  },
+  "diaryImportErrorEncoding": "The file is not saved as UTF-8. Use the file as MyFitnessPal sent it, not a copy saved by a spreadsheet app.",
+  "@diaryImportErrorEncoding": {
+    "description": "The picked file has another text encoding."
+  },
+  "diaryImportErrorColumns": "This is not a nutrition file the app knows. These columns are missing or appear twice: {columns}. Nothing was imported.",
+  "@diaryImportErrorColumns": {
+    "description": "The header does not fit. The column names are quoted from the file format.",
+    "placeholders": {
+      "columns": {
+        "type": "String"
+      }
+    }
+  },
+  "diaryImportErrorQuotes": "The quotation marks around line {line} do not show where a note ends and the next entry begins. Nothing was imported.",
+  "@diaryImportErrorQuotes": {
+    "description": "The CSV has a quotation mark that is never closed, or what looks like an entry inside quotation marks.",
+    "placeholders": {
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "diaryImportErrorDates": "The dates in this file can be read in two ways: 03/04 is in March or in April. Use the file as MyFitnessPal sent it, with dates such as 2024-03-04.",
+  "@diaryImportErrorDates": {
+    "description": "All dates are in an ambiguous form."
+  },
+  "diaryImportErrorNoEntries": "The file holds no entries that can be imported.",
+  "@diaryImportErrorNoEntries": {
+    "description": "The file has a fitting header but no usable line."
+  },
+  "diaryImportDateRangeLabel": "{from} to {to}",
+  "@diaryImportDateRangeLabel": {
+    "description": "First and last day in the file.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "diaryImportEntriesLabel": "{entries, plural, one{1 entry} other{{entries} entries}} on {days, plural, one{1 day} other{{days} days}} to import",
+  "@diaryImportEntriesLabel": {
+    "description": "What the import would add.",
+    "placeholders": {
+      "entries": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "diaryImportNothingLabel": "There is nothing to import: every day in the file already has entries.",
+  "@diaryImportNothingLabel": {
+    "description": "Shown instead of the counts when all days are skipped."
+  },
+  "diaryImportAverageLabel": "{energy} per day on average",
+  "@diaryImportAverageLabel": {
+    "description": "Average energy of the days to import, so an implausible file stands out.",
+    "placeholders": {
+      "energy": {
+        "type": "String"
+      }
+    }
+  },
+  "diaryImportKilojoulesWarning": "The calories do not fit the macros: they look like kilojoules. The app would save them as kcal. Import only if the average above is right.",
+  "@diaryImportKilojoulesWarning": {
+    "description": "Warning in the preview."
+  },
+  "diaryImportSkippedDaysLabel": "{days, plural, one{1 day already has entries and is skipped} other{{days} days already have entries and are skipped}}",
+  "@diaryImportSkippedDaysLabel": {
+    "description": "Days left untouched.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "diaryImportIncompleteTitle": "Add missing entries",
+  "@diaryImportIncompleteTitle": {
+    "description": "Switch in the preview."
+  },
+  "diaryImportIncompleteSubtitle": "{days, plural, one{1 day holds} other{{days} days hold}} only part of this file: an import stopped there, or you deleted entries.",
+  "@diaryImportIncompleteSubtitle": {
+    "description": "Explains the switch.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "diaryImportNoGoalNote": "The file does not say what your goals were. Past days are saved without a goal and are not rated.",
+  "@diaryImportNoGoalNote": {
+    "description": "Explains the missing goal of imported days."
+  },
+  "diaryImportOldDaysNote": "{days, plural, one{1 day is} other{{days} days are}} more than five years old. They are saved and exported, but the Diary calendar does not go back that far.",
+  "@diaryImportOldDaysNote": {
+    "description": "Some imported days are out of the calendar's range.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "diaryImportMealsTitle": "Meals",
+  "@diaryImportMealsTitle": {
+    "description": "Heading above the list that maps the file's meal names to the app's meals."
+  },
+  "diaryImportMealsHint": "Choose where the meals with other names go.",
+  "@diaryImportMealsHint": {
+    "description": "Shown while a meal name has no meal yet."
+  },
+  "diaryImportChooseMealLabel": "Choose a meal",
+  "@diaryImportChooseMealLabel": {
+    "description": "Hint of a dropdown without a choice."
+  },
+  "diaryImportProblemsTitle": "{lines, plural, one{1 line cannot be imported} other{{lines} lines cannot be imported}}",
+  "@diaryImportProblemsTitle": {
+    "description": "Heading of the expandable list of problem lines.",
+    "placeholders": {
+      "lines": {
+        "type": "int"
+      }
+    }
+  },
+  "diaryImportProblemLine": "Line {line}: {problem}",
+  "@diaryImportProblemLine": {
+    "description": "One problem line.",
+    "placeholders": {
+      "line": {
+        "type": "int"
+      },
+      "problem": {
+        "type": "String"
+      }
+    }
+  },
+  "diaryImportProblemsMore": "{lines, plural, one{And 1 more line} other{And {lines} more lines}}",
+  "@diaryImportProblemsMore": {
+    "description": "Below the first problem lines.",
+    "placeholders": {
+      "lines": {
+        "type": "int"
+      }
+    }
+  },
+  "diaryImportProblemNoDate": "no date, perhaps part of a note",
+  "@diaryImportProblemNoDate": {
+    "description": "Problem of a line."
+  },
+  "diaryImportProblemAmbiguousDate": "unclear date",
+  "@diaryImportProblemAmbiguousDate": {
+    "description": "Problem of a line."
+  },
+  "diaryImportProblemImpossibleDate": "no such date",
+  "@diaryImportProblemImpossibleDate": {
+    "description": "Problem of a line."
+  },
+  "diaryImportProblemNoMeal": "no meal name",
+  "@diaryImportProblemNoMeal": {
+    "description": "Problem of a line."
+  },
+  "diaryImportProblemNoCalories": "no calories",
+  "@diaryImportProblemNoCalories": {
+    "description": "Problem of a line."
+  },
+  "diaryImportProblemNumber": "unclear number in {column}",
+  "@diaryImportProblemNumber": {
+    "description": "Problem of a line. The column name is quoted from the file.",
+    "placeholders": {
+      "column": {
+        "type": "String"
+      }
+    }
+  },
+  "diaryImportProblemCells": "does not match the columns",
+  "@diaryImportProblemCells": {
+    "description": "Problem of a line."
+  },
+  "diaryImportRunningLabel": "Importing. Keep the app open.",
+  "@diaryImportRunningLabel": {
+    "description": "Shown with the progress bar."
+  },
+  "diaryImportDoneLabel": "{entries, plural, one{1 entry} other{{entries} entries}} on {days, plural, one{1 day} other{{days} days}} imported",
+  "@diaryImportDoneLabel": {
+    "description": "Result of a finished import.",
+    "placeholders": {
+      "entries": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "diaryImportStoppedLabel": "The import stopped early. {entries, plural, one{1 entry} other{{entries} entries}} on {days, plural, one{1 day is} other{{days} days are}} saved. Choose the same file again to add the rest; nothing is added twice.",
+  "@diaryImportStoppedLabel": {
+    "description": "Result of an import that failed or was interrupted.",
+    "placeholders": {
+      "entries": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
   }
 }

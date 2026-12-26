@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/logged_time.dart';
+import 'package:opennutritracker/core/utils/diary_import_meal_code.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 
 class IntakeDataSource {
@@ -144,7 +145,11 @@ class IntakeDataSource {
   }
 
   Future<List<IntakeDBO>> getRecentlyAddedIntake({int number = 100000}) async {
-    final intakeList = _intakeBox.values.toList();
+    // A meal's total from another app is a record of that day, not a food to
+    // log again, and an import brings thousands of them (#1641).
+    final intakeList = _intakeBox.values
+        .where((intake) => !isDiaryImportMealCode(intake.meal.code))
+        .toList();
 
     //  sort list by date (newest first) and filter unique intake
     intakeList.sort((a, b) => (-1) * a.dateTime.compareTo(b.dateTime));

@@ -29,6 +29,7 @@ import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:opennutritracker/features/diary_import/presentation/diary_import_screen.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
@@ -605,6 +606,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onTap: () => _showExportImportDialog(context),
                   ),
                   SettingsTile(
+                    identifier: 'settings-diary-import',
+                    palette: palette,
+                    icon: Icons.history_rounded,
+                    title: S.of(context).diaryImportTitle,
+                    showChevron: true,
+                    onTap: () => _openDiaryImportScreen(context),
+                  ),
+                  SettingsTile(
                     palette: palette,
                     icon: Icons.cached_rounded,
                     title: S.of(context).clearOffCacheLabel,
@@ -1148,6 +1157,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => const FoodSourcesScreen()));
+  }
+
+  void _openDiaryImportScreen(BuildContext context) {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const DiaryImportScreen()));
   }
 
   void _openHealthSyncScreen(BuildContext context) {

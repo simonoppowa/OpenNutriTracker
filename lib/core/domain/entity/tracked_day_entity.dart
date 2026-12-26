@@ -117,8 +117,14 @@ class TrackedDayEntity extends Equatable {
       (fatTracked ?? 0) != 0 ||
       (proteinTracked ?? 0) != 0;
 
+  /// False for a day imported from another app or beside such a day (#1641):
+  /// what its goal was is not known, so it is shown without one and not
+  /// rated.
+  bool get hasGoal => calorieGoal > 0;
+
   // TODO: make enum class for rating
   Color getCalendarDayRatingColor(BuildContext context) {
+    if (!hasGoal) return Theme.of(context).colorScheme.outline;
     if (_hasExceededMaxKcalDifferenceGoal(calorieGoal, caloriesTracked)) {
       return Theme.of(context).colorScheme.primary;
     } else {
@@ -127,6 +133,7 @@ class TrackedDayEntity extends Equatable {
   }
 
   Color getRatingDayTextColor(BuildContext context) {
+    if (!hasGoal) return Theme.of(context).colorScheme.onSurface;
     if (_hasExceededMaxKcalDifferenceGoal(calorieGoal, caloriesTracked)) {
       return Theme.of(context).colorScheme.onSecondaryContainer;
     } else {
@@ -135,6 +142,7 @@ class TrackedDayEntity extends Equatable {
   }
 
   Color getRatingDayTextBackgroundColor(BuildContext context) {
+    if (!hasGoal) return Theme.of(context).colorScheme.surfaceContainerHighest;
     if (_hasExceededMaxKcalDifferenceGoal(calorieGoal, caloriesTracked)) {
       return Theme.of(context).colorScheme.secondaryContainer;
     } else {
