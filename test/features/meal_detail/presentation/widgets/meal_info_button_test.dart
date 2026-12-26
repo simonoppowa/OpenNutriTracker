@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/widget/activity_info_button.dart';
+import 'package:opennutritracker/features/add_meal/data/dto/fdc/fdc_const.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_info_button.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -85,5 +86,51 @@ void main() {
 
     expect(find.text(l10nEn.errorOpeningBrowser), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  group('a backend food without its own page', () {
+    Future<List<Object?>> openedBy(WidgetTester tester, String source) async {
+      final opened = <Object?>[];
+      mockLauncher((call) async {
+        if (call.method == 'launch') {
+          opened.add((call.arguments as Map)['url']);
+        }
+        return true;
+      });
+      await pumpAndTap(
+        tester,
+        MealInfoButton(
+          url: null,
+          source: MealSourceEntity.fdc,
+          backendSource: source,
+        ),
+      );
+      return opened;
+    }
+
+    testWidgets('names TFDA and opens its website', (tester) async {
+      final opened = await openedBy(tester, 'tfda');
+
+      expect(
+        find.text(
+          l10nEn.additionalInfoLabelSource(
+            'Taiwan Food Nutrient Composition Dataset (TFDA)',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(opened, ['https://data.gov.tw/dataset/8543']);
+    });
+
+    // Why a source has to be named here before its foods are imported: a
+    // code the app does not know is presented as a USDA food.
+    testWidgets('falls back to FoodData Central for an unknown source', (
+      tester,
+    ) async {
+      final opened = await openedBy(tester, 'not_a_known_source');
+
+      expect(find.text(l10nEn.additionalInfoLabelFDC), findsOneWidget);
+      expect(opened, [FDCConst.fdcWebsiteUrl]);
+    });
   });
 }
