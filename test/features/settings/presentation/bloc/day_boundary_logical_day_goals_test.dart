@@ -632,6 +632,12 @@ class _NoIntake extends Fake implements GetIntakeUsecase {
     int dayStartOffsetHours = 0,
     int dayStartOffsetMinutes = 0,
   }) async => [];
+
+  @override
+  Future<List<IntakeEntity>> getTodayExtraMealIntakes({
+    int dayStartOffsetHours = 0,
+    int dayStartOffsetMinutes = 0,
+  }) async => [];
 }
 
 class _NoActivities extends Fake implements GetUserActivityUsecase {

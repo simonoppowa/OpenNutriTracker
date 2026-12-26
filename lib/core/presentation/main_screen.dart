@@ -222,6 +222,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             DateTime.now(),
             mealSharesPct: config.mealKcalSharesPct,
           ),
+          extraMeals: config.extraMeals,
         );
       },
     );

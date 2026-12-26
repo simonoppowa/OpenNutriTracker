@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/logged_time.dart';
+import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 
 class IntakeDataSource {
@@ -27,22 +28,43 @@ class IntakeDataSource {
   /// Where a bundle holds an id twice the first row wins — the old edit
   /// rewrote the first copy in place. A row with a blank id gets one
   /// derived from its content first ([withContentIds]).
+  ///
+  /// A snack without an extra meal does not take a stored entry out of its
+  /// extra meal (#1562). The app never moves an entry under the same id, so
+  /// such a row went through a build that does not know the name.
   Future<void> upsertAllIntakes(List<IntakeDBO> intakeDBOList) async {
     log.fine('Upserting intake items into db');
-    await _intakeBox.upsertAllBy(
-      withContentIds(
-        intakeDBOList,
-        idOf: (dbo) => dbo.id,
-        contentOf: _contentOf,
-        withId: (dbo, id) => IntakeDBO(
-          id: id,
+    final storedExtraMeals = {
+      for (final dbo in _intakeBox.values)
+        if (!isBlankId(dbo.id)) dbo.id: ?ExtraMealName.clean(dbo.extraMeal),
+    };
+    IntakeDBO copyOf(IntakeDBO dbo, {String? id, String? extraMeal}) =>
+        IntakeDBO(
+          id: id ?? dbo.id,
           unit: dbo.unit,
           amount: dbo.amount,
           type: dbo.type,
           meal: dbo.meal,
           dateTime: dbo.dateTime,
           loggedUtcOffsetMinutes: dbo.loggedUtcOffsetMinutes,
-        ),
+          extraMeal: extraMeal ?? dbo.extraMeal,
+        );
+    // Before the blank ids are filled in: of two equal rows without an id,
+    // one in an extra meal, only the file tells which is which.
+    final rows = [
+      for (final dbo in intakeDBOList)
+        dbo.type == IntakeTypeDBO.snack &&
+                ExtraMealName.clean(dbo.extraMeal) == null &&
+                storedExtraMeals.containsKey(dbo.id)
+            ? copyOf(dbo, extraMeal: storedExtraMeals[dbo.id])
+            : dbo,
+    ];
+    await _intakeBox.upsertAllBy(
+      withContentIds(
+        rows,
+        idOf: (dbo) => dbo.id,
+        contentOf: _contentOf,
+        withId: (dbo, id) => copyOf(dbo, id: id),
       ),
       (dbo) => isBlankId(dbo.id) ? null : dbo.id,
       winner: UpsertWinner.first,
@@ -54,7 +76,9 @@ class IntakeDataSource {
   /// written. The nutriments are left out — the import rescales old Open
   /// Food Facts values (#1152), so they are not a fixed property of the
   /// backup row — and two rows that differ only there still both stay, as
-  /// any two equal rows do. Changing this list moves every derived id, and
+  /// any two equal rows do. The extra meal's name (#1562) is left out
+  /// because a build that does not know it derives the id without it.
+  /// Changing this list moves every derived id, and
   /// re-importing an old backup would then duplicate its blank-id rows.
   static List<String?> _contentOf(IntakeDBO dbo) => [
     LoggedTime.exportText(dbo.dateTime, dbo.loggedUtcOffsetMinutes),
@@ -138,7 +162,32 @@ class IntakeDataSource {
                 intake.loggedWallClock,
                 totalMinutes,
               ) &&
-              intake.type == intakeType,
+              intake.type == intakeType &&
+              ExtraMealName.clean(intake.extraMeal) == null,
+        )
+        .toList();
+  }
+
+  /// Intakes of every extra meal (#1562) filed under the calendar day [day],
+  /// by the rules of [getAllIntakesByDate], which leaves them out.
+  Future<List<IntakeDBO>> getExtraMealIntakesByDate(
+    DateTime day, {
+    int dayStartOffsetHours = 0,
+    int dayStartOffsetMinutes = 0,
+  }) async {
+    final totalMinutes = DayBoundaryCalc.totalMinutesOf(
+      dayStartOffsetHours,
+      dayStartOffsetMinutes,
+    );
+    return _intakeBox.values
+        .where(
+          (intake) =>
+              ExtraMealName.clean(intake.extraMeal) != null &&
+              DayBoundaryCalc.isMomentInLogicalDayMinutes(
+                day,
+                intake.loggedWallClock,
+                totalMinutes,
+              ),
         )
         .toList();
   }
@@ -289,6 +338,7 @@ class IntakeDataSource {
         meal: rewrite(dbo.meal),
         dateTime: dbo.dateTime,
         loggedUtcOffsetMinutes: dbo.loggedUtcOffsetMinutes,
+        extraMeal: dbo.extraMeal,
       );
       await box.put(entry.key, updated);
       undo?.add(() => box.put(entry.key, dbo));

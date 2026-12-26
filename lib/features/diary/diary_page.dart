@@ -165,6 +165,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
                 lunchIntake: state.lunchIntakeList,
                 dinnerIntake: state.dinnerIntakeList,
                 snackIntake: state.snackIntakeList,
+                extraMeals: state.extraMeals,
                 onDeleteIntake: _onDeleteIntakeItem,
                 onDeleteActivity: _onDeleteActivityItem,
                 onCopyIntake: _onCopyIntakeItem,

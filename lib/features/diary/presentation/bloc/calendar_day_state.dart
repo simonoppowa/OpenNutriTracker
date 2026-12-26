@@ -21,6 +21,9 @@ class CalendarDayLoaded extends CalendarDayState {
   final List<IntakeEntity> lunchIntakeList;
   final List<IntakeEntity> dinnerIntakeList;
   final List<IntakeEntity> snackIntakeList;
+  // #1562: the extra meals set up in Settings, and any other extra meal
+  // with entries on this day.
+  final List<ExtraMealSection> extraMeals;
   // #150: per-meal recommended kcal targets for this calendar day.
   // 0 means no daily goal exists for this day, in which case the diary
   // view simply omits the target portion of the section header.
@@ -57,6 +60,7 @@ class CalendarDayLoaded extends CalendarDayState {
     this.dinnerSharePct,
     this.snackSharePct, {
     this.diarySortPreferences,
+    this.extraMeals = const [],
   });
 
   @override
@@ -71,5 +75,6 @@ class CalendarDayLoaded extends CalendarDayState {
         dinnerSharePct,
         snackSharePct,
         diarySortPreferences,
+        extraMeals,
       ];
 }

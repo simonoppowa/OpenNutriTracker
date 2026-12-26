@@ -220,6 +220,12 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // #1562: the names of the meals the user added next to breakfast, lunch,
+  // dinner and snack, in the order they are listed. Null or empty, the
+  // default, means none. Per profile, like the per-meal kcal shares. Fields
+  // 43 to 55 are in use by open PRs.
+  @HiveField(56)
+  List<String>? extraMeals;
 
   // #1316: the goals set under Settings → Nutrient goals, keyed by
   // [NutrientGoalKeys]. Every tracked day created afterwards starts with
@@ -273,6 +279,7 @@ class ConfigDBO extends HiveObject {
     this.trackedDaysOffsetMinutes,
     this.localeSyncSeeded,
     this.hasLeftTip,
+    this.extraMeals,
     this.userNutrientGoals,
   });
 

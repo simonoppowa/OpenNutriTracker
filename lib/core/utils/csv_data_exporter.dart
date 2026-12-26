@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/csv_row_parser.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
+import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 import 'package:opennutritracker/core/utils/web_url.dart';
 
 /// Serializes the three exportable Hive datasets (intakes, user activities,
@@ -77,6 +78,10 @@ class CsvDataExporter {
     // Mirrors `IntakeDBO.loggedUtcOffsetMinutes`: the zone `date_time` was
     // logged in. Absent from files of builds up to 2.7.0.
     'logged_utc_offset_minutes',
+    // Appended last for the same reason. The name of the extra meal the
+    // entry is in (#1562); `type` is then `snack`, which is where a build
+    // without this column lists it.
+    'extra_meal',
   ];
 
   static const userActivityColumns = <String>[
@@ -169,6 +174,7 @@ class CsvDataExporter {
         _num(n.niacin100),
         _num(meal.dataVersion?.toDouble()),
         _offsetCell(intake.dateTime, intake.loggedUtcOffsetMinutes),
+        _cell(ExtraMealName.clean(intake.extraMeal)),
       ];
       buf.writeln(cells.join(','));
     }
@@ -290,6 +296,7 @@ class CsvDataExporter {
           meal: meal,
           dateTime: LoggedTime.momentOfText(loggedAt),
           loggedUtcOffsetMinutes: LoggedTime.offsetOfText(loggedAt),
+          extraMeal: ExtraMealName.clean(row['extra_meal']),
         ),
       );
     }

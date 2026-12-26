@@ -205,6 +205,9 @@ class ImportDataUsecase {
           dailyWaterGoalMl: goalSettings.dailyWaterGoalMl,
           nutrientGoals: goalSettings.nutrientGoals,
         );
+        if (goalSettings.extraMeals.isNotEmpty) {
+          await _configRepository.addConfigExtraMeals(goalSettings.extraMeals);
+        }
       }
 
       final recipeDir = await UserImageStorage.ensureDirectory(

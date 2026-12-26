@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/extra_meal_section.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
@@ -137,26 +138,35 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       final totalSnackFats = getTotalFats(snackIntakeList);
       final totalSnackProteins = getTotalProteins(snackIntakeList);
 
+      final extraMealIntakes = await _getIntakeUsecase.getTodayExtraMealIntakes(
+        dayStartOffsetHours: dayStartOffsetHours,
+        dayStartOffsetMinutes: dayStartOffsetMinutes,
+      );
+
       final totalKcalIntake =
           totalBreakfastKcal +
           totalLunchKcal +
           totalDinnerKcal +
-          totalSnackKcal;
+          totalSnackKcal +
+          getTotalKcal(extraMealIntakes);
       final totalCarbsIntake =
           totalBreakfastCarbs +
           totalLunchCarbs +
           totalDinnerCarbs +
-          totalSnackCarbs;
+          totalSnackCarbs +
+          getTotalCarbs(extraMealIntakes);
       final totalFatsIntake =
           totalBreakfastFats +
           totalLunchFats +
           totalDinnerFats +
-          totalSnackFats;
+          totalSnackFats +
+          getTotalFats(extraMealIntakes);
       final totalProteinsIntake =
           totalBreakfastProteins +
           totalLunchProteins +
           totalDinnerProteins +
-          totalSnackProteins;
+          totalSnackProteins +
+          getTotalProteins(extraMealIntakes);
 
       final userActivities = await _getUserActivityUsecase.getTodayUserActivity(
         dayStartOffsetHours: dayStartOffsetHours,
@@ -228,6 +238,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           lunchIntakeList: lunchIntakeList,
           dinnerIntakeList: dinnerIntakeList,
           snackIntakeList: snackIntakeList,
+          extraMeals: ExtraMealSection.build(
+            configured: configData.extraMeals,
+            dayIntakes: extraMealIntakes,
+          ),
           userActivityList: userActivities,
           usesImperialUnits: usesImperialUnits,
           bodyWeightUnit: bodyWeightUnit,

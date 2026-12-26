@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:opennutritracker/core/domain/entity/extra_meal_section.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
@@ -39,6 +40,10 @@ class DayInfoWidget extends StatefulWidget {
   final List<IntakeEntity> lunchIntake;
   final List<IntakeEntity> dinnerIntake;
   final List<IntakeEntity> snackIntake;
+
+  /// The extra meals listed below snack (#1562). They have no kcal target:
+  /// the per-meal shares split the daily goal between the other four.
+  final List<ExtraMealSection> extraMeals;
   // #150: per-meal recommended kcal targets for the selected calendar day.
   // 0 means no target should be shown for that section (e.g. days with no
   // tracked daily goal).
@@ -95,6 +100,7 @@ class DayInfoWidget extends StatefulWidget {
     required this.lunchIntake,
     required this.dinnerIntake,
     required this.snackIntake,
+    this.extraMeals = const [],
     required this.usesImperialUnits,
     this.showMealMacros = true,
     this.showActivityTracking = true,
@@ -126,7 +132,10 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
   // meal type the user has not yet customised. We keep a local widget-state
   // copy so the picker updates optimistically without waiting for the next
   // calendar-day reload.
-  late Map<IntakeTypeEntity, DiarySortType> _sortByMeal;
+  late Map<String, DiarySortType> _sortByMeal;
+
+  DiarySortType _sortFor(IntakeTypeEntity mealType) =>
+      _sortByMeal[mealType.key] ?? DiarySortType.timeAdded;
 
   @override
   void initState() {
@@ -145,42 +154,26 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
     }
   }
 
-  Map<IntakeTypeEntity, DiarySortType> _seedFromPreferences(
+  Map<String, DiarySortType> _seedFromPreferences(
     Map<String, int>? persisted,
-  ) {
-    Map<IntakeTypeEntity, DiarySortType> defaults() => {
-          IntakeTypeEntity.breakfast: DiarySortType.timeAdded,
-          IntakeTypeEntity.lunch: DiarySortType.timeAdded,
-          IntakeTypeEntity.dinner: DiarySortType.timeAdded,
-          IntakeTypeEntity.snack: DiarySortType.timeAdded,
-        };
-
-    if (persisted == null) return defaults();
-
-    final seeded = defaults();
-    for (final mealType in IntakeTypeEntity.values) {
-      final storedIndex = persisted[mealType.name];
-      if (storedIndex == null) continue;
+  ) => {
+    for (final MapEntry(:key, :value) in (persisted ?? const {}).entries)
       // Defensive bound check — if a future build ever removes a sort
       // option, an older index might land here. Falling back to the default
       // keeps the diary from crashing on stale data.
-      if (storedIndex < 0 || storedIndex >= DiarySortType.values.length) {
-        continue;
-      }
-      seeded[mealType] = DiarySortType.values[storedIndex];
-    }
-    return seeded;
-  }
+      if (value >= 0 && value < DiarySortType.values.length)
+        key: DiarySortType.values[value],
+  };
 
   void _setSortFor(IntakeTypeEntity mealType, DiarySortType sortType) {
     setState(() {
-      _sortByMeal[mealType] = sortType;
+      _sortByMeal[mealType.key] = sortType;
     });
     // Persist asynchronously — we don't block the UI on the write. The
     // optimistic widget-state update above means the picker reflects the
     // user's choice immediately even if the disk write is still in flight.
     locator<CalendarDayBloc>()
-        .setDiarySortPreference(mealType.name, sortType.index);
+        .setDiarySortPreference(mealType.key, sortType.index);
   }
 
   @override
@@ -307,7 +300,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 title: S.of(context).breakfastLabel,
                 listIcon: Icons.bakery_dining_outlined,
                 addMealType: AddMealType.breakfastType,
-                intakeList: _sortByMeal[IntakeTypeEntity.breakfast]!
+                intakeList: _sortFor(IntakeTypeEntity.breakfast)
                     .apply(widget.breakfastIntake),
                 onDeleteIntakeCallback: _deleteIntakeOnShownDay,
                 onItemLongPressedCallback: onIntakeItemLongPressed,
@@ -316,11 +309,12 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                     _showsCurrentDay
                         ? null
                         : widget.onCopyIntake,
+                extraMealTypes: _extraMealTypes,
                 usesImperialUnits: widget.usesImperialUnits,
                 showMealMacros: widget.showMealMacros,
                 trackedDayEntity: trackedDay,
                 mealKcalTarget: widget.breakfastKcalTarget,
-                sortType: _sortByMeal[IntakeTypeEntity.breakfast],
+                sortType: _sortFor(IntakeTypeEntity.breakfast),
                 onSortTypeChanged: (sort) =>
                     _setSortFor(IntakeTypeEntity.breakfast, sort),
               ),
@@ -333,11 +327,12 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 title: S.of(context).lunchLabel,
                 listIcon: Icons.lunch_dining_outlined,
                 addMealType: AddMealType.lunchType,
-                intakeList: _sortByMeal[IntakeTypeEntity.lunch]!
+                intakeList: _sortFor(IntakeTypeEntity.lunch)
                     .apply(widget.lunchIntake),
                 onDeleteIntakeCallback: _deleteIntakeOnShownDay,
                 onItemLongPressedCallback: onIntakeItemLongPressed,
                 onItemTappedCallback: widget.onEditIntake,
+                extraMealTypes: _extraMealTypes,
                 usesImperialUnits: widget.usesImperialUnits,
                 showMealMacros: widget.showMealMacros,
                 onCopyIntakeCallback:
@@ -346,7 +341,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                         : widget.onCopyIntake,
                 trackedDayEntity: trackedDay,
                 mealKcalTarget: widget.lunchKcalTarget,
-                sortType: _sortByMeal[IntakeTypeEntity.lunch],
+                sortType: _sortFor(IntakeTypeEntity.lunch),
                 onSortTypeChanged: (sort) =>
                     _setSortFor(IntakeTypeEntity.lunch, sort),
               ),
@@ -359,7 +354,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 title: S.of(context).dinnerLabel,
                 listIcon: Icons.dinner_dining_outlined,
                 addMealType: AddMealType.dinnerType,
-                intakeList: _sortByMeal[IntakeTypeEntity.dinner]!
+                intakeList: _sortFor(IntakeTypeEntity.dinner)
                     .apply(widget.dinnerIntake),
                 onDeleteIntakeCallback: _deleteIntakeOnShownDay,
                 onItemLongPressedCallback: onIntakeItemLongPressed,
@@ -368,10 +363,11 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                     _showsCurrentDay
                         ? null
                         : widget.onCopyIntake,
+                extraMealTypes: _extraMealTypes,
                 usesImperialUnits: widget.usesImperialUnits,
                 showMealMacros: widget.showMealMacros,
                 mealKcalTarget: widget.dinnerKcalTarget,
-                sortType: _sortByMeal[IntakeTypeEntity.dinner],
+                sortType: _sortFor(IntakeTypeEntity.dinner),
                 onSortTypeChanged: (sort) =>
                     _setSortFor(IntakeTypeEntity.dinner, sort),
               ),
@@ -384,11 +380,12 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 title: S.of(context).snackLabel,
                 listIcon: CustomIcons.food_apple_outline,
                 addMealType: AddMealType.snackType,
-                intakeList: _sortByMeal[IntakeTypeEntity.snack]!
+                intakeList: _sortFor(IntakeTypeEntity.snack)
                     .apply(widget.snackIntake),
                 onDeleteIntakeCallback: _deleteIntakeOnShownDay,
                 onItemLongPressedCallback: onIntakeItemLongPressed,
                 onItemTappedCallback: widget.onEditIntake,
+                extraMealTypes: _extraMealTypes,
                 usesImperialUnits: widget.usesImperialUnits,
                 showMealMacros: widget.showMealMacros,
                 onCopyIntakeCallback:
@@ -397,9 +394,29 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                         : widget.onCopyIntake,
                 trackedDayEntity: trackedDay,
                 mealKcalTarget: widget.snackKcalTarget,
-                sortType: _sortByMeal[IntakeTypeEntity.snack],
+                sortType: _sortFor(IntakeTypeEntity.snack),
                 onSortTypeChanged: (sort) =>
                     _setSortFor(IntakeTypeEntity.snack, sort),
+              ),
+            for (final meal in widget.extraMeals)
+              IntakeVerticalList(
+                key: ValueKey(meal.type),
+                day: widget.selectedDay,
+                title: meal.name,
+                listIcon: meal.type.getIconData(),
+                addMealType: AddMealType(meal.type),
+                intakeList: _sortFor(meal.type).apply(meal.intakes),
+                onDeleteIntakeCallback: _deleteIntakeOnShownDay,
+                onItemLongPressedCallback: onIntakeItemLongPressed,
+                onItemTappedCallback: widget.onEditIntake,
+                usesImperialUnits: widget.usesImperialUnits,
+                showMealMacros: widget.showMealMacros,
+                onCopyIntakeCallback:
+                    _showsCurrentDay ? null : widget.onCopyIntake,
+                extraMealTypes: _extraMealTypes,
+                trackedDayEntity: trackedDay,
+                sortType: _sortFor(meal.type),
+                onSortTypeChanged: (sort) => _setSortFor(meal.type, sort),
               ),
             const SizedBox(height: Dimens.spacing16),
           ],
@@ -414,6 +431,11 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
         ...widget.lunchIntake,
         ...widget.dinnerIntake,
         ...widget.snackIntake,
+        for (final meal in widget.extraMeals) ...meal.intakes,
+      ];
+
+  List<AddMealType> get _extraMealTypes => [
+        for (final meal in widget.extraMeals) AddMealType(meal.type),
       ];
 
   String _getCaloriesTrackedDisplayString(
@@ -461,15 +483,9 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
   }
 
   void showCopyDialog(BuildContext context, IntakeEntity intakeEntity) async {
-    final defaultMealType = switch (intakeEntity.type) {
-      IntakeTypeEntity.breakfast => AddMealType.breakfastType,
-      IntakeTypeEntity.lunch => AddMealType.lunchType,
-      IntakeTypeEntity.dinner => AddMealType.dinnerType,
-      IntakeTypeEntity.snack => AddMealType.snackType,
-    };
-
     final copyDialog = CopyDialog(
-      initialValue: defaultMealType,
+      initialValue: AddMealType(intakeEntity.type),
+      extraMealTypes: _extraMealTypes,
     );
     final selectedMealType = await showDialog<AddMealType>(
       context: context,

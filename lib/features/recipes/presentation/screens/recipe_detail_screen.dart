@@ -240,10 +240,10 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   }
 
   Future<void> _onLogPressed(BuildContext context, RecipeEntity recipe) async {
-    final intakeType = await _pickIntakeType(context);
-    if (intakeType == null || !context.mounted) return;
     final config = await locator<GetConfigUsecase>().getConfig();
     if (!context.mounted) return;
+    final intakeType = await _pickIntakeType(context, config.extraMeals);
+    if (intakeType == null || !context.mounted) return;
     Navigator.of(context).pushNamed(
       NavigationOptions.mealDetailRoute,
       arguments: MealDetailScreenArguments(
@@ -255,7 +255,10 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     );
   }
 
-  Future<IntakeTypeEntity?> _pickIntakeType(BuildContext context) {
+  Future<IntakeTypeEntity?> _pickIntakeType(
+    BuildContext context,
+    List<String> extraMeals,
+  ) {
     final s = S.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
@@ -276,6 +279,8 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
             ),
             title: Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
             ),
             onTap: () => Navigator.of(ctx).pop(type),
@@ -283,24 +288,31 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
         }
 
         return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: Dimens.spacing12),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: palette.border,
-                  borderRadius: BorderRadius.circular(2),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: Dimens.spacing12),
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: palette.border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
-              ),
-              const SizedBox(height: Dimens.spacing8),
-              tile(IntakeTypeEntity.breakfast, s.breakfastLabel),
-              tile(IntakeTypeEntity.lunch, s.lunchLabel),
-              tile(IntakeTypeEntity.dinner, s.dinnerLabel),
-              tile(IntakeTypeEntity.snack, s.snackLabel),
-            ],
+                const SizedBox(height: Dimens.spacing8),
+                tile(IntakeTypeEntity.breakfast, s.breakfastLabel),
+                tile(IntakeTypeEntity.lunch, s.lunchLabel),
+                tile(IntakeTypeEntity.dinner, s.dinnerLabel),
+                tile(IntakeTypeEntity.snack, s.snackLabel),
+                for (final (index, name) in extraMeals.indexed)
+                  Semantics(
+                    identifier: 'recipe-log-extra-meal-${index + 1}',
+                    child: tile(IntakeTypeEntity.extra(name), name),
+                  ),
+              ],
+            ),
           ),
         );
       },

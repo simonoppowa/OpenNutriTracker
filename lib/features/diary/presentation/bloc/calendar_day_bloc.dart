@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/extra_meal_section.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
@@ -118,6 +119,12 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
       dayStartOffsetMinutes: dayStartOffsetMinutes,
     );
 
+    final extraMealIntakes = await _getIntakeUsecase.getExtraMealIntakesByDay(
+      day,
+      dayStartOffsetHours: dayStartOffsetHours,
+      dayStartOffsetMinutes: dayStartOffsetMinutes,
+    );
+
     final trackedDayEntity = await _getTrackedDayUsecase.getTrackedDay(day);
     final configData = await _getConfigUsecase.getConfig();
 
@@ -167,6 +174,10 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
         configData.mealKcalSharesPct[ConfigEntity.mealKeyDinner] ?? 0,
         configData.mealKcalSharesPct[ConfigEntity.mealKeySnack] ?? 0,
         diarySortPreferences: config.diarySortPreferences,
+        extraMeals: ExtraMealSection.build(
+          configured: config.extraMeals,
+          dayIntakes: extraMealIntakes,
+        ),
       ),
     );
   }

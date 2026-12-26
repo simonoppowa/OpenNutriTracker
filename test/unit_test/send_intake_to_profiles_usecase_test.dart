@@ -111,11 +111,13 @@ void main() {
     await Hive.deleteFromDisk();
   });
 
-  IntakeEntity buildIntake() => IntakeEntity(
+  IntakeEntity buildIntake({
+    IntakeTypeEntity type = IntakeTypeEntity.breakfast,
+  }) => IntakeEntity(
     id: 'source-intake',
     unit: 'g',
     amount: 100,
-    type: IntakeTypeEntity.breakfast,
+    type: type,
     dateTime: DateTime(2026, 1, 1, 8),
     meal: MealEntity(
       code: 'meal-1',
@@ -157,6 +159,24 @@ void main() {
     expect(copied.amount, 100);
     // The copy must not reuse the source id.
     expect(copied.id, isNot('source-intake'));
+  });
+
+  // #1562: the target need not have the meal on its own list.
+  test('keeps the entry in its extra meal', () async {
+    final target = ProfileEntity(
+      id: 'target',
+      name: 'Target',
+      createdAt: DateTime(2026, 1, 1),
+      boxSuffix: 'target',
+    );
+
+    await sut.copyToProfiles(
+      [buildIntake(type: IntakeTypeEntity.extra('Supper'))],
+      [target],
+    );
+
+    expect(intakeBox.values.single.extraMeal, 'Supper');
+    expect(configBox.get('ConfigKey')!.extraMeals, isNull);
   });
 
   test('seeds the target tracked day with the copied calories', () async {

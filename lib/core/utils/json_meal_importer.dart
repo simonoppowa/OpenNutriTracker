@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -33,7 +34,8 @@ class JsonImportResult {
 ///   "protein": 0.5,
 ///   "carbs": 25,
 ///   "fat": 0.3,
-///   "mealType": "snack",   // optional, default "snack"
+///   "mealType": "snack",   // optional, default "snack"; also the name of
+///                          // an extra meal set up in Settings (#1562)
 ///   "amount": 100,         // optional, default 100
 ///   "unit": "g",           // optional, default "g"
 ///   "date": "2026-05-13",  // optional, default today
@@ -110,7 +112,17 @@ class JsonMealImporter {
   /// Parse [jsonContent]. [now] is injectable for tests so we don't have
   /// to freeze time globally; production callers should leave it null and
   /// the importer uses [DateTime.now].
-  static JsonImportResult parse(String jsonContent, {DateTime? now}) {
+  ///
+  /// [extraMeals] are the names of the user's extra meals, which `mealType`
+  /// accepts besides the four usual ones. Any other name is an error, as a
+  /// misspelt "lunch" should not turn into a meal of its own. The lower-case
+  /// "lunch" always means the usual meal; "Lunch" means the extra meal of
+  /// that name when there is one, as there can be in another app language.
+  static JsonImportResult parse(
+    String jsonContent, {
+    DateTime? now,
+    List<String> extraMeals = const [],
+  }) {
     final today = now ?? DateTime.now();
 
     final trimmed = jsonContent.trim();
@@ -185,16 +197,17 @@ class JsonMealImporter {
         continue;
       }
 
-      final mealTypeRaw = (entry[_kMealType]?.toString().trim() ?? '').toLowerCase();
+      final mealTypeRaw = ExtraMealName.clean(entry[_kMealType]?.toString());
       final IntakeTypeEntity mealType;
-      if (mealTypeRaw.isEmpty) {
+      if (mealTypeRaw == null) {
         mealType = IntakeTypeEntity.snack;
       } else {
-        final parsed = _parseMealType(mealTypeRaw);
+        final parsed = _parseMealType(mealTypeRaw, extraMeals);
         if (parsed == null) {
           errors.add(
-            'Entry $entryNum: mealType must be one of breakfast, lunch, dinner, snack '
-            '(got "$mealTypeRaw")',
+            'Entry $entryNum: mealType must be one of '
+            '${['breakfast', 'lunch', 'dinner', 'snack', ...extraMeals].join(', ')} '
+            '(got "${ExtraMealName.keyOf(mealTypeRaw)}")',
           );
           continue;
         }
@@ -304,18 +317,22 @@ class JsonMealImporter {
     return n.toString();
   }
 
-  static IntakeTypeEntity? _parseMealType(String raw) {
-    switch (raw) {
-      case 'breakfast':
-        return IntakeTypeEntity.breakfast;
-      case 'lunch':
-        return IntakeTypeEntity.lunch;
-      case 'dinner':
-        return IntakeTypeEntity.dinner;
-      case 'snack':
-        return IntakeTypeEntity.snack;
-      default:
-        return null;
-    }
+  static IntakeTypeEntity? _parseMealType(
+    String raw,
+    List<String> extraMeals,
+  ) {
+    const usual = {
+      'breakfast': IntakeTypeEntity.breakfast,
+      'lunch': IntakeTypeEntity.lunch,
+      'dinner': IntakeTypeEntity.dinner,
+      'snack': IntakeTypeEntity.snack,
+    };
+    final named = IntakeTypeEntity.extra(raw);
+    return usual[raw] ??
+        extraMeals
+            .map(IntakeTypeEntity.extra)
+            .where((extra) => extra == named)
+            .firstOrNull ??
+        usual[raw.toLowerCase()];
   }
 }

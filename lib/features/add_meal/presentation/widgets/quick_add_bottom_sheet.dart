@@ -14,6 +14,7 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/sheet_bottom_inset.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
+import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -164,7 +165,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       locator<CalendarDayBloc>().add(RefreshCalendarDayEvent());
 
       if (!mounted) return;
-      final mealTypeLabel = _intakeTypeLabel(context, widget.intakeType);
+      final mealTypeLabel = AddMealType(widget.intakeType).getTypeName(context);
       final scaffoldMessenger = ScaffoldMessenger.of(context);
       // Resolve the localized message before navigating: the push below
       // removes every route (including this sheet's), so reading from
@@ -251,19 +252,6 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       fatTracked: intake.totalFatsGram,
       proteinTracked: intake.totalProteinsGram,
     );
-  }
-
-  String _intakeTypeLabel(BuildContext context, IntakeTypeEntity type) {
-    switch (type) {
-      case IntakeTypeEntity.breakfast:
-        return S.of(context).breakfastLabel;
-      case IntakeTypeEntity.lunch:
-        return S.of(context).lunchLabel;
-      case IntakeTypeEntity.dinner:
-        return S.of(context).dinnerLabel;
-      case IntakeTypeEntity.snack:
-        return S.of(context).snackLabel;
-    }
   }
 
   @override

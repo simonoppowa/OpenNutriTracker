@@ -257,6 +257,15 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     await _addConfigUsecase.setConfigMealKcalSharesPct(shares);
   }
 
+  // #1562: the meals next to the four usual ones
+  Future<List<String>> getExtraMeals() async {
+    final config = await _getConfigUsecase.getConfig();
+    return config.extraMeals;
+  }
+
+  Future<void> setExtraMeals(List<String> names) =>
+      _addConfigUsecase.setConfigExtraMeals(names);
+
   /// The day a goal edit means by "today": the logical day under the
   /// configured "Day starts at" boundary (#139), the one Home and the
   /// Diary show, and the one an entry logged now is filed under. On a

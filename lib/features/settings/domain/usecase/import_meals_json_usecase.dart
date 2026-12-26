@@ -6,6 +6,7 @@ import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.d
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/utils/json_meal_importer.dart';
@@ -50,6 +51,7 @@ class ImportMealsJsonUsecase {
   final GetKcalGoalUsecase _getKcalGoalUsecase;
   final GetMacroGoalUsecase _getMacroGoalUsecase;
   final CustomMealDataSource _customMealDataSource;
+  final GetConfigUsecase _getConfigUsecase;
 
   ImportMealsJsonUsecase(
     this._addIntakeUsecase,
@@ -57,6 +59,7 @@ class ImportMealsJsonUsecase {
     this._getKcalGoalUsecase,
     this._getMacroGoalUsecase,
     this._customMealDataSource,
+    this._getConfigUsecase,
   );
 
   /// Picks a `.json` file from disk, validates the content as JSON via
@@ -87,7 +90,11 @@ class ImportMealsJsonUsecase {
     String jsonContent,
     ProfileStamp startedOn,
   ) async {
-    final parsed = JsonMealImporter.parse(jsonContent);
+    final config = await _getConfigUsecase.getConfig();
+    final parsed = JsonMealImporter.parse(
+      jsonContent,
+      extraMeals: config.extraMeals,
+    );
 
     // Pre-compute the names already in the custom-meals box (lower-cased)
     // so we can decide whether to save without hitting the box's linear

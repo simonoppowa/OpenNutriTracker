@@ -651,8 +651,8 @@ void main() {
       final csv = CsvDataExporter.intakesToCsv([
         _intake('old', _meal(source: MealSourceDBO.off)),
       ]);
-      // Drop the trailing columns the old exporter did not have; the last,
-      // the offset of #1309, holds no comma either.
+      // Drop the trailing columns the old exporter did not have. No cell of
+      // this row has a comma in it.
       final legacyCsv = csv
           .split('\n')
           .map(

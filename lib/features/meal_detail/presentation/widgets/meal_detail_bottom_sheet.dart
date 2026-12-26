@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/presentation/widgets/bottom_sheet_safe_area.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
-import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -565,24 +565,28 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   // #212: Check if this meal was already added today for the same meal type
   Future<bool> _checkForDuplicate(BuildContext context) async {
     final getIntakeUsecase = locator<GetIntakeUsecase>();
-    final List<IntakeEntity> todayIntakes;
-
-    switch (widget.intakeTypeEntity) {
-      case IntakeTypeEntity.breakfast:
-        todayIntakes = await getIntakeUsecase.getBreakfastIntakeByDay(
-          widget.day,
-        );
-        break;
-      case IntakeTypeEntity.lunch:
-        todayIntakes = await getIntakeUsecase.getLunchIntakeByDay(widget.day);
-        break;
-      case IntakeTypeEntity.dinner:
-        todayIntakes = await getIntakeUsecase.getDinnerIntakeByDay(widget.day);
-        break;
-      case IntakeTypeEntity.snack:
-        todayIntakes = await getIntakeUsecase.getSnackIntakeByDay(widget.day);
-        break;
-    }
+    final type = widget.intakeTypeEntity;
+    final todayIntakes = type.isExtra
+        ? [
+            for (final intake in await getIntakeUsecase.getExtraMealIntakesByDay(
+              widget.day,
+            ))
+              if (intake.type == type) intake,
+          ]
+        : await switch (type.storedType) {
+            IntakeTypeDBO.breakfast => getIntakeUsecase.getBreakfastIntakeByDay(
+              widget.day,
+            ),
+            IntakeTypeDBO.lunch => getIntakeUsecase.getLunchIntakeByDay(
+              widget.day,
+            ),
+            IntakeTypeDBO.dinner => getIntakeUsecase.getDinnerIntakeByDay(
+              widget.day,
+            ),
+            IntakeTypeDBO.snack => getIntakeUsecase.getSnackIntakeByDay(
+              widget.day,
+            ),
+          };
 
     // Check if meal with same code or name already exists
     return todayIntakes.any(

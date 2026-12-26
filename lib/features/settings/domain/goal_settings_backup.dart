@@ -1,19 +1,23 @@
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
+import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 
 /// The active profile's goal settings as they travel in a JSON backup, as
 /// `goal_settings.json` (#1363).
 ///
 /// Only the goals the config keeps per profile (see `ConfigDataSource`):
 /// the kcal adjustment, the macro split, the per-meal kcal shares, the
-/// daily water goal and the nutrient goals new days start with (#1316).
+/// daily water goal and the nutrient goals new days start with (#1316),
+/// plus the extra meals (#1562).
 /// Device-wide preferences (theme, language, units, notifications,
 /// consents) and the health-import state are left out; see
 /// `docs/export-format.md` for why. The goals each past day was logged
 /// with stay on that day, in `user_tracked_day.json`.
 ///
-/// A null field means "no override, use the app's default".
+/// A null field means "no override, use the app's default". [extraMeals] is
+/// the exception: a restore only adds to that list, so a backup without it
+/// takes no meal away.
 class GoalSettingsBackup {
   /// Bumped only for a change an older reader would misread. A reader
   /// that meets a newer version skips the file rather than guess.
@@ -43,6 +47,7 @@ class GoalSettingsBackup {
   final double? fatGoalPct;
   final Map<String, int>? mealKcalSharesPct;
   final int? dailyWaterGoalMl;
+  final List<String> extraMeals;
 
   /// Keyed by [NutrientGoalKeys]; null when never saved, empty when the
   /// user cleared them.
@@ -56,6 +61,7 @@ class GoalSettingsBackup {
     this.mealKcalSharesPct,
     this.dailyWaterGoalMl,
     this.nutrientGoals,
+    this.extraMeals = const [],
   });
 
   /// The goals stored in [config], with any value [fromJson] would reject
@@ -86,6 +92,7 @@ class GoalSettingsBackup {
       nutrientGoals: nutrients == null
           ? null
           : NutrientGoalKeys.sanitise(nutrients),
+      extraMeals: ExtraMealName.cleanAll(config.extraMeals ?? const []),
     );
   }
 
@@ -115,6 +122,7 @@ class GoalSettingsBackup {
     final shares = _optionalShares(json, 'mealKcalSharesPct');
     final water = _optionalInt(json, 'dailyWaterGoalMl');
     final nutrients = _optionalNutrientGoals(json, 'nutrientGoals');
+    final extraMeals = _extraMeals(json, 'extraMeals');
 
     final error =
         _kcalAdjustmentError(kcal) ??
@@ -133,6 +141,7 @@ class GoalSettingsBackup {
           : {for (final k in _mealKeys) k: shares[k]!},
       dailyWaterGoalMl: water,
       nutrientGoals: nutrients,
+      extraMeals: extraMeals,
     );
   }
 
@@ -145,6 +154,7 @@ class GoalSettingsBackup {
     'mealKcalSharesPct': mealKcalSharesPct,
     'dailyWaterGoalMl': dailyWaterGoalMl,
     'nutrientGoals': nutrientGoals,
+    if (extraMeals.isNotEmpty) 'extraMeals': extraMeals,
   };
 
   static double? _optionalDouble(Map<String, dynamic> json, String key) {
@@ -163,6 +173,15 @@ class GoalSettingsBackup {
       throw FormatException('$key must be a whole number, got $value');
     }
     return value;
+  }
+
+  static List<String> _extraMeals(Map<String, dynamic> json, String key) {
+    final value = json[key];
+    if (value == null) return const [];
+    if (value is! List || value.any((name) => name is! String)) {
+      throw FormatException('$key must be a list of meal names, got $value');
+    }
+    return ExtraMealName.cleanAll(value.cast<String>());
   }
 
   static Map<String, int>? _optionalShares(

@@ -5,7 +5,14 @@ import 'package:opennutritracker/generated/l10n.dart';
 class CopyDialog extends StatefulWidget {
   final AddMealType initialValue;
 
-  const CopyDialog({super.key, required this.initialValue});
+  /// The extra meals (#1562) offered below the four usual ones.
+  final List<AddMealType> extraMealTypes;
+
+  const CopyDialog({
+    super.key,
+    required this.initialValue,
+    this.extraMealTypes = const [],
+  });
   @override
   State<StatefulWidget> createState() {
     return CopyDialogState();
@@ -16,6 +23,10 @@ class CopyDialogState extends State<CopyDialog> {
   late AddMealType _selectedValue;
 
   AddMealType get selectedMealType => _selectedValue;
+
+  bool get _offersExtraMeals =>
+      widget.extraMealTypes.isNotEmpty ||
+      widget.initialValue.getIntakeType().isExtra;
 
   @override
   void initState() {
@@ -37,12 +48,25 @@ class CopyDialogState extends State<CopyDialog> {
             });
           }
         },
-        items: AddMealType.values.map((AddMealType addMealType) {
-          return DropdownMenuItem(
-            value: addMealType,
-            child: Text(addMealType.getTypeName(context)),
-          );
-        }).toList(),
+        // Lets a long name end in an ellipsis instead of overflowing.
+        isExpanded: _offersExtraMeals,
+        // A set with the initial value in it: the button needs exactly one
+        // item with its value.
+        items:
+            {
+              ...AddMealType.values,
+              ...widget.extraMealTypes,
+              widget.initialValue,
+            }.map((AddMealType addMealType) {
+              return DropdownMenuItem(
+                value: addMealType,
+                child: Text(
+                  addMealType.getTypeName(context),
+                  maxLines: addMealType.getIntakeType().isExtra ? 1 : null,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              );
+            }).toList(),
       ),
       actions: [
         TextButton(
