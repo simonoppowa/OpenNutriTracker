@@ -2,6 +2,7 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 
 class AddConfigUsecase {
   final ConfigRepository _configRepository;
@@ -54,6 +55,10 @@ class AddConfigUsecase {
 
   Future<void> setConfigKcalAdjustment(double kcalAdjustment) async {
     await _configRepository.setConfigKcalAdjustment(kcalAdjustment);
+  }
+
+  Future<void> setConfigEnergyEquation(EnergyEquationEntity equation) async {
+    await _configRepository.setConfigEnergyEquation(equation);
   }
 
   Future<void> setConfigMacroGoalPct(

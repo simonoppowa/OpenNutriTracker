@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -101,4 +102,33 @@ void main() {
       expect(recorder.log.first, 'updateTrackedDay');
     },
   );
+
+  testWidgets('names the equation the goal is calculated with (#1311)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ChangeNotifierProvider<EnergyUnitProvider>(
+        create: (_) => EnergyUnitProvider(),
+        child: MaterialApp(
+          localizationsDelegates: const [S.delegate],
+          supportedLocales: S.supportedLocales,
+          home: Scaffold(
+            body: KcalAdjustmentDialog(
+              settingsBloc: _FakeSettingsBloc(recorder.log),
+              profileBloc: _FakeProfileBloc(),
+              homeBloc: _FakeHomeBloc(),
+              energyEquation: EnergyEquationEntity.mifflinStJeor,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10nEn.calculationsTDEEMifflinLabel), findsOneWidget);
+    expect(
+      find.textContaining(l10nEn.calculationsTDEEIOM2006Label),
+      findsNothing,
+    );
+  });
 }

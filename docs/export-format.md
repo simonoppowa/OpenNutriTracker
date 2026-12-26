@@ -258,6 +258,7 @@ keeps its own goals. Those older builds ignore the file when they meet it.
 {
   "version": 1,                     // format version, see below
   "kcalAdjustment": -300.0,         // kcal added to the daily goal, -1000..1000
+  "energyEquation": "iom2005",      // or "mifflinStJeor"; the TDEE equation (#1311)
   "carbGoalPct": 0.4,               // macro split as fractions of the kcal goal:
   "proteinGoalPct": 0.3,            //   all three set and adding up to 1
   "fatGoalPct": 0.3,                //   (± 0.05), or all three null
@@ -276,7 +277,7 @@ keeps its own goals. Those older builds ignore the file when they meet it.
 ```
 
 `null`, or a missing key, means the app default — no kcal adjustment, the
-60 / 15 / 25 carbs / protein / fat split, the 30 / 40 / 20 / 10 meal shares,
+IOM 2005 equation, the 60 / 15 / 25 carbs / protein / fat split, the 30 / 40 / 20 / 10 meal shares,
 the water goal seeded from the profile, the reference value for each
 nutrient — and importing it puts that goal back to the default. A file with
 a value outside the ranges above, or a number that is not finite, is
@@ -285,6 +286,12 @@ The tolerances
 allow for rounding in older builds. `version` goes up only for a change an
 older build would misread; a build that meets a newer version skips this file
 and imports the rest. Unknown keys are ignored.
+
+`energyEquation` came after version 1 without a bump: a build that predates it
+ignores the key and calculates with IOM 2005, the only equation it has. A file
+from such a build has no key, so importing it switches back to IOM 2005, the
+equation its goals were calculated with. Any other name is rejected like an
+out-of-range number, so a third equation would need a new `version`.
 
 Only goals that belong to a profile are in the file:
 

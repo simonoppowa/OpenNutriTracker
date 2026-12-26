@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 
@@ -38,6 +39,9 @@ class ConfigEntity extends Equatable {
   final bool usesImperialHeightUnits;
   final BodyWeightUnit bodyWeightUnit;
   final double? userKcalAdjustment;
+
+  /// #1311: the equation behind the TDEE, and so behind the calorie goal.
+  final EnergyEquationEntity energyEquation;
   final double? userCarbGoalPct;
   final double? userProteinGoalPct;
   final double? userFatGoalPct;
@@ -245,6 +249,7 @@ class ConfigEntity extends Equatable {
     this.usesImperialHeightUnits = false,
     this.bodyWeightUnit = BodyWeightUnit.kg,
     this.userKcalAdjustment,
+    this.energyEquation = EnergyEquationEntity.defaultEquation,
     this.userCarbGoalPct,
     this.userProteinGoalPct,
     this.userFatGoalPct,
@@ -358,6 +363,9 @@ class ConfigEntity extends Equatable {
               ? BodyWeightUnit.lb
               : BodyWeightUnit.kg),
     userKcalAdjustment: dbo.userKcalAdjustment,
+    energyEquation:
+        EnergyEquationEntity.fromKey(dbo.energyEquation) ??
+        EnergyEquationEntity.defaultEquation,
     userCarbGoalPct: dbo.userCarbGoalPct,
     userProteinGoalPct: dbo.userProteinGoalPct,
     userFatGoalPct: dbo.userFatGoalPct,
@@ -476,6 +484,7 @@ class ConfigEntity extends Equatable {
     usesImperialHeightUnits,
     bodyWeightUnit,
     userKcalAdjustment,
+    energyEquation,
     userCarbGoalPct,
     userProteinGoalPct,
     userFatGoalPct,

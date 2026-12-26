@@ -40,6 +40,7 @@ import 'package:opennutritracker/core/data/repository/tracked_day_repository.dar
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
@@ -48,6 +49,7 @@ import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/calc/tdee_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
@@ -330,6 +332,7 @@ void main() {
 
   Future<void> setCustomGoals() async {
     await config.setConfigKcalAdjustment(250);
+    await config.setConfigEnergyEquation('mifflinStJeor');
     await config.setConfigCarbGoalPct(0.5);
     await config.setConfigProteinGoalPct(0.25);
     await config.setConfigFatGoalPct(0.25);
@@ -347,6 +350,7 @@ void main() {
     final c = await config.getConfig();
     return {
       'kcalAdjustment': c.userKcalAdjustment,
+      'energyEquation': c.energyEquation,
       'carbGoalPct': c.userCarbGoalPct,
       'proteinGoalPct': c.userProteinGoalPct,
       'fatGoalPct': c.userFatGoalPct,
@@ -953,6 +957,98 @@ void main() {
     });
   });
 
+  group('energy equation (#1311)', () {
+    late DateTime today;
+    late DateTime yesterday;
+
+    setUp(() {
+      final now = DateTime.now();
+      today = DateTime(now.year, now.month, now.day);
+      yesterday = DateTime(now.year, now.month, now.day - 1);
+    });
+
+    Future<double> todayAfter(EnergyEquationEntity equation) async {
+      await settingsBloc.setEnergyEquation(equation);
+      await settingsBloc.updateTrackedDay(
+        await settingsBloc.getCurrentLogicalDay(),
+      );
+      return trackedDayBox.get(today.toParsedDay())!.calorieGoal;
+    }
+
+    test("switching rewrites today's goal and macros, switching back "
+        'restores them, and past days are left alone', () async {
+      await trackedDayBox.put(
+        yesterday.toParsedDay(),
+        TrackedDayDBO(day: yesterday, calorieGoal: 2744, caloriesTracked: 640),
+      );
+      final user = await UserRepository(UserDataSource(provider)).getUserData();
+      final iom = TDEECalc.getTDEEKcalIOM2005(user);
+      // 10×62 + 6.25×175 − 5×age + 5, × 1.8 for Active.
+      final mifflin = (1718.75 - 5 * user.age) * 1.8;
+
+      expect(await todayAfter(EnergyEquationEntity.iom2005), iom);
+      final before = trackedDayBox.get(today.toParsedDay())!.toJson();
+
+      expect(
+        await todayAfter(EnergyEquationEntity.mifflinStJeor),
+        closeTo(mifflin, 0.001),
+      );
+      final row = trackedDayBox.get(today.toParsedDay())!;
+      expect(row.carbsGoal, closeTo(mifflin * 0.6 / 4, 0.001));
+
+      expect(await todayAfter(EnergyEquationEntity.iom2005), iom);
+      expect(trackedDayBox.get(today.toParsedDay())!.toJson(), before);
+      expect(trackedDayBox.get(yesterday.toParsedDay())!.calorieGoal, 2744);
+    });
+
+    test('a profile calculates with IOM 2005 again after a reset', () async {
+      await config.setConfigEnergyEquation('mifflinStJeor');
+      await profileConfigBox.clear();
+      expect((await config.getConfig()).energyEquation, isNull);
+      await config.initializeConfig();
+      expect((await config.getConfig()).energyEquation, isNull);
+    });
+
+    test('a backup from a build without the setting restores IOM 2005, the '
+        'equation its goals were calculated with', () async {
+      await config.setConfigEnergyEquation('mifflinStJeor');
+      writeZip({
+        ExportImportBloc.goalSettingsJsonFileName: jsonEncode(_goalsJson()),
+      });
+
+      expect(await importJson(), isTrue);
+
+      final restored = await goals();
+      expect(restored['kcalAdjustment'], -300);
+      expect(restored['energyEquation'], isNull);
+    });
+
+    for (final bad in ['', 'nasem2023', 1, true, <String>[]]) {
+      test('an unknown equation ($bad) rejects the archive before anything '
+          'is written', () async {
+        await setCustomGoals();
+        final before = await goals();
+        writeZip({
+          ExportImportBloc.goalSettingsJsonFileName: jsonEncode({
+            ..._goalsJson(),
+            'energyEquation': bad,
+          }),
+        });
+
+        await expectLater(importJson(), throwsA(isA<ExportImportFailure>()));
+
+        expect(await goals(), before);
+      });
+    }
+
+    test('an unknown stored name is exported as null', () {
+      final stored = ConfigDBO.empty()..energyEquation = 'nasem2023';
+      final json = GoalSettingsBackup.fromConfigDBO(stored).toJson();
+      expect(json['energyEquation'], isNull);
+      expect(GoalSettingsBackup.fromJson(json), isNotNull);
+    });
+  });
+
   group('GoalSettingsBackup.fromConfigDBO', () {
     test('writes a corrupt stored value as null, so its own export is never '
         'rejected on import', () {
@@ -1007,6 +1103,7 @@ void main() {
       expect(GoalSettingsBackup.fromConfigDBO(stored).toJson().keys, {
         'version',
         'kcalAdjustment',
+        'energyEquation',
         'carbGoalPct',
         'proteinGoalPct',
         'fatGoalPct',

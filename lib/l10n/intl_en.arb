@@ -296,6 +296,14 @@
   "calculationsRecommendedLabel": "(recommended)",
   "calculationsTDEEIOM2006Label": "Institute of Medicine Equation (2005)",
   "calculationsTDEELabel": "TDEE equation",
+  "calculationsTDEEMifflinLabel": "Mifflin-St Jeor Equation (1990)",
+  "@calculationsTDEEMifflinLabel": {
+    "description": "Name of the alternative to calculationsTDEEIOM2006Label in Settings. Mifflin-St Jeor is a proper name."
+  },
+  "energyEquationDialogIntro": "Your calorie goal starts from this estimate of the energy you use in a day. A change applies from today; past days keep their goal.",
+  "energyEquationIomDescription": "Estimates your daily energy directly. Published for ages 19 and older.",
+  "energyEquationMifflinDescription": "Estimates your energy at rest and multiplies it by your activity level. Derived from adults aged 19 to 78.",
+  "energyEquationSaveFailedLabel": "Saving didn't finish. Try again to update today's goal.",
   "calorieWidgetAccessibilityLabel": "{consumed} of {goal} kilocalories",
   "@calorieWidgetAccessibilityLabel": {
     "description": "Spoken by VoiceOver for the iOS home-screen calorie widget.",
@@ -579,6 +587,7 @@
   "kcalGoalInfoResultSection": "Today's calorie goal",
   "kcalGoalInfoTaperNote": "Because the target-weight taper is on, the adjustment is scaled down as you approach your target weight (full effect beyond 5 kg, maintenance within 1 kg).",
   "kcalGoalInfoTdeeExplanation": "Your total daily energy expenditure (TDEE) — the energy you use on a typical day — is estimated with the IOM 2005 equation from your age, weight, height, and activity level.",
+  "kcalGoalInfoTdeeExplanationMifflin": "Your total daily energy expenditure (TDEE) — the energy you use on a typical day — is estimated in two steps. The Mifflin-St Jeor equation (1990) gives your energy at rest from your age, weight, and height. That is multiplied by the physical activity level (PAL) for your activity, from EFSA (2013).",
   "kcalGoalInfoTdeeResultLabel": "Your TDEE",
   "kcalGoalInfoTdeeSection": "Step 1 · Maintenance energy (TDEE)",
   "kcalLabel": "kcal",
@@ -1210,7 +1219,9 @@
   "sourcesActivityTitle": "Activity calories (MET values)",
   "sourcesBmiDescription": "BMI is computed as weight (kg) divided by height squared (m²). The health categories (underweight, normal, pre-obesity, obesity class I–III) follow the World Health Organization's adult BMI classification.",
   "sourcesBmiTitle": "Body Mass Index (BMI)",
-  "sourcesEnergyDescription": "Daily calorie targets, basal metabolic rate, and physical activity coefficients use the equations from the Institute of Medicine. Source: Institute of Medicine (2005). Dietary Reference Intakes for Energy, Carbohydrate, Fiber, Fat, Fatty Acids, Cholesterol, Protein, and Amino Acids, Chapter 5 and Table 5-5.",
+  "sourcesEnergyDescription": "By default, daily calorie targets, basal metabolic rate, and physical activity coefficients use the equations from the Institute of Medicine. Source: Institute of Medicine (2005). Dietary Reference Intakes for Energy, Carbohydrate, Fiber, Fat, Fatty Acids, Cholesterol, Protein, and Amino Acids, Chapter 5 and Table 5-5.",
+  "sourcesEnergyMifflinDescription": "If you choose Mifflin-St Jeor in Settings, your energy at rest comes from the 1990 equation. It is multiplied by a physical activity level from the European Food Safety Authority (EFSA): 1.4 sedentary, 1.6 low active, 1.8 active, 2.0 very active.",
+  "sourcesEnergyMifflinTitle": "Energy needs with Mifflin-St Jeor (optional)",
   "sourcesEnergyTitle": "Energy needs (TDEE, BMR & activity level)",
   "sourcesIconTooltip": "View sources",
   "sourcesMacrosDescription": "The default split of 60% carbohydrates, 25% fat, and 15% protein falls within the population nutrient intake ranges published by the WHO. You can adjust this in Settings → Calculations. Source: WHO Technical Report Series 916 (2003), Diet, Nutrition and the Prevention of Chronic Diseases.",

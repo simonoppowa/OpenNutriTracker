@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
@@ -83,6 +84,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           healthImportEnabled: userConfig.healthImportEnabled,
           healthWorkoutKcalMultiplier: userConfig.healthWorkoutKcalMultiplier,
           defaultToRawFoodUnits: userConfig.defaultToRawFoodUnits,
+          energyEquation: userConfig.energyEquation,
         ),
       );
     });
@@ -224,6 +226,10 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
 
   Future<void> setKcalAdjustment(double kcalAdjustment) async {
     await _addConfigUsecase.setConfigKcalAdjustment(kcalAdjustment);
+  }
+
+  Future<void> setEnergyEquation(EnergyEquationEntity equation) async {
+    await _addConfigUsecase.setConfigEnergyEquation(equation);
   }
 
   Future<int?> getDailyWaterGoalMl() async {

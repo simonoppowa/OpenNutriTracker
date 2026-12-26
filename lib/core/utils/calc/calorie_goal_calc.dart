@@ -1,4 +1,5 @@
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart';
@@ -24,8 +25,11 @@ class CalorieGoalCalc {
   ) =>
       totalKcalGoal - totalKcalIntake;
 
-  static double getTdee(UserEntity userEntity) =>
-      TDEECalc.getTDEEKcalIOM2005(userEntity);
+  static double getTdee(
+    UserEntity userEntity, {
+    EnergyEquationEntity energyEquation = EnergyEquationEntity.defaultEquation,
+  }) =>
+      TDEECalc.getTDEEKcal(userEntity, equation: energyEquation);
 
   // 1 kg of body fat ≈ 7700 kcal; spread over 7 days → ~1100 kcal/day per kg/week
   static const double _kcalPerKgPerWeekDaily = 1100.0;
@@ -35,6 +39,7 @@ class CalorieGoalCalc {
     double totalKcalActivities, {
     double? kcalUserAdjustment,
     bool caloriesTaperEnabled = false,
+    EnergyEquationEntity energyEquation = EnergyEquationEntity.defaultEquation,
   }) {
     final baseAdjustment = getKcalGoalAdjustment(
       userEntity.goal,
@@ -47,7 +52,7 @@ class CalorieGoalCalc {
       goal: userEntity.goal,
       taperEnabled: caloriesTaperEnabled,
     );
-    return getTdee(userEntity) +
+    return getTdee(userEntity, energyEquation: energyEquation) +
         adjustment +
         (kcalUserAdjustment ?? 0) +
         totalKcalActivities;
