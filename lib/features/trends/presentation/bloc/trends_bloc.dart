@@ -56,10 +56,9 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
         // span fall out of the earliest data point below.
         final isAll = event.rangeDays == 0;
         final fetchDays = isAll ? 3650 : event.rangeDays;
-        // Calendar days back from today, so the fetch starts at midnight in
-        // every zone: a `Duration` lands an hour off it across a DST
-        // transition (#1224).
         final days = await _getTrackedDayUsecase.getTrackedDaysByRange(
+          // Calendar days, not 24-hour spans, so a DST change inside the
+          // window cannot shift its start by a day (#1207, #1224).
           CalendarDayCalc.addDays(today, -(fetchDays - 1)),
           endOfToday,
         );
@@ -99,7 +98,6 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           void consider(DateTime d) {
             if (earliest == null || d.isBefore(earliest!)) earliest = d;
           }
-
           for (final d in days) {
             consider(DateTime(d.day.year, d.day.month, d.day.day));
           }
@@ -120,24 +118,22 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
                 );
         }
 
-        emit(
-          TrendsLoaded(
-            rangeDays: event.rangeDays,
-            windowDays: windowDays,
-            days: days,
-            priorWeek: priorWeek,
-            weight: weight,
-            bodyWeightUnit: config.bodyWeightUnit,
-            targetWeightKg: user.targetWeightKg,
-            waterByDay: waterByDay,
-            waterGoalMl: config.effectiveDailyWaterGoalMl(
-              user.gender,
-              caloriesProfile: user.caloriesProfile,
-            ),
-            usesImperialFoodUnits: config.usesImperialFoodUnits,
-            dayStartMinutes: dayStartMinutes,
+        emit(TrendsLoaded(
+          rangeDays: event.rangeDays,
+          windowDays: windowDays,
+          days: days,
+          priorWeek: priorWeek,
+          weight: weight,
+          bodyWeightUnit: config.bodyWeightUnit,
+          targetWeightKg: user.targetWeightKg,
+          waterByDay: waterByDay,
+          waterGoalMl: config.effectiveDailyWaterGoalMl(
+            user.gender,
+            caloriesProfile: user.caloriesProfile,
           ),
-        );
+          usesImperialFoodUnits: config.usesImperialFoodUnits,
+          dayStartMinutes: dayStartMinutes,
+        ));
       } catch (e) {
         emit(TrendsFailed(e.toString()));
       }

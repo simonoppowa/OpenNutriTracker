@@ -56,7 +56,8 @@ class _FakeGetWeightLogUsecase implements GetWeightLogUsecase {
   Future<List<WeightLogEntity>> getEntriesInRange(
     DateTime start,
     DateTime end,
-  ) async => List.of(result);
+  ) async =>
+      List.of(result);
 }
 
 class _FakeGetUserUsecase implements GetUserUsecase {
@@ -64,20 +65,21 @@ class _FakeGetUserUsecase implements GetUserUsecase {
 
   @override
   Future<UserEntity> getUserData() async => UserEntity(
-    birthday: DateTime(1990, 1, 1),
-    heightCM: 175,
-    weightKG: 75,
-    gender: UserGenderEntity.female,
-    goal: UserWeightGoalEntity.maintainWeight,
-    pal: UserPALEntity.active,
-    targetWeightKg: targetWeightKg,
-  );
+        birthday: DateTime(1990, 1, 1),
+        heightCM: 175,
+        weightKG: 75,
+        gender: UserGenderEntity.female,
+        goal: UserWeightGoalEntity.maintainWeight,
+        pal: UserPALEntity.active,
+        targetWeightKg: targetWeightKg,
+      );
 
   @override
   Future<bool> hasUserData() async => true;
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  dynamic noSuchMethod(Invocation invocation) =>
+      super.noSuchMethod(invocation);
 }
 
 class _FakeGetConfigUsecase implements GetConfigUsecase {
@@ -86,17 +88,19 @@ class _FakeGetConfigUsecase implements GetConfigUsecase {
 
   @override
   Future<ConfigEntity> getConfig() async => ConfigEntity(
-    true,
-    true,
-    false,
-    AppThemeEntity.system,
-    usesImperialUnits: usesImperialUnits,
-    dayStartOffsetHours: dayStartOffsetHours,
-    bodyWeightUnit: usesImperialUnits ? BodyWeightUnit.lb : BodyWeightUnit.kg,
-  );
+        true,
+        true,
+        false,
+        AppThemeEntity.system,
+        usesImperialUnits: usesImperialUnits,
+        dayStartOffsetHours: dayStartOffsetHours,
+        bodyWeightUnit:
+            usesImperialUnits ? BodyWeightUnit.lb : BodyWeightUnit.kg,
+      );
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  dynamic noSuchMethod(Invocation invocation) =>
+      super.noSuchMethod(invocation);
 }
 
 class _FakeGetWaterIntakeUsecase implements GetWaterIntakeUsecase {
@@ -106,7 +110,8 @@ class _FakeGetWaterIntakeUsecase implements GetWaterIntakeUsecase {
   Future<List<WaterIntakeEntity>> getAllEntries() async => result;
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  dynamic noSuchMethod(Invocation invocation) =>
+      super.noSuchMethod(invocation);
 }
 
 WeightLogEntity _wl(DateTime date, double kg) =>
@@ -136,9 +141,11 @@ void main() {
   // The bloc ends ranges at the close of the day so a time-stamped tracked
   // day (today's) isn't excluded.
   final endOfToday = DateTime(now.year, now.month, now.day, 23, 59, 59);
-  // n calendar days before today, at local midnight (#1224).
-  DateTime ago(int n) => DateTime(today.year, today.month, today.day - n);
-  final endOfPriorWeek = DateTime(now.year, now.month, now.day - 7, 23, 59, 59);
+  final endOfPriorWeek =
+      DateTime(now.year, now.month, now.day - 7, 23, 59, 59);
+  // Windows are counted in calendar days, so a DST change inside one does
+  // not move its start (#1207).
+  DateTime daysBack(int n) => DateTime(today.year, today.month, today.day - n);
 
   group('TrendsBloc', () {
     late _FakeGetTrackedDayUsecase trackedDay;
@@ -189,7 +196,10 @@ void main() {
 
       expect(emitted.map((s) => s.runtimeType), [TrendsLoading, TrendsLoaded]);
       expect((emitted.last as TrendsLoaded).rangeDays, 30);
-      expect(trackedDay.rangeCalls.first.start, ago(29));
+      expect(
+        trackedDay.rangeCalls.first.start,
+        daysBack(29),
+      );
     });
 
     test('RefreshTrendsEvent before the first load does nothing', () async {
@@ -199,22 +209,20 @@ void main() {
       expect(trackedDay.rangeCalls, isEmpty);
     });
 
-    test(
-      '7-day window spans today-6..today, prior week today-13..today-7',
-      () async {
-        await load(const LoadTrendsEvent());
-        // First call is the selected window, second is the prior week.
-        expect(trackedDay.rangeCalls.first.start, ago(6));
-        expect(trackedDay.rangeCalls.first.end, endOfToday);
-        expect(trackedDay.rangeCalls[1].start, ago(13));
-        expect(trackedDay.rangeCalls[1].end, endOfPriorWeek);
-      },
-    );
+    test('7-day window spans today-6..today, prior week today-13..today-7',
+        () async {
+      await load(const LoadTrendsEvent());
+      // First call is the selected window, second is the prior week.
+      expect(trackedDay.rangeCalls.first.start, daysBack(6));
+      expect(trackedDay.rangeCalls.first.end, endOfToday);
+      expect(trackedDay.rangeCalls[1].start, daysBack(13));
+      expect(trackedDay.rangeCalls[1].end, endOfPriorWeek);
+    });
 
     test('a 90-day window pulls 90 days of calories', () async {
       final emitted = await load(const LoadTrendsEvent(rangeDays: 90));
       expect((emitted.last as TrendsLoaded).rangeDays, 90);
-      expect(trackedDay.rangeCalls.first.start, ago(89));
+      expect(trackedDay.rangeCalls.first.start, daysBack(89));
     });
 
     test('weight uses the full history, not a windowed range', () async {
@@ -223,23 +231,32 @@ void main() {
     });
 
     test('weight entries are sorted ascending by date', () async {
-      weightLog.result = [_wl(ago(1), 70), _wl(ago(3), 72), _wl(ago(2), 71)];
+      weightLog.result = [
+        _wl(today.subtract(const Duration(days: 1)), 70),
+        _wl(today.subtract(const Duration(days: 3)), 72),
+        _wl(today.subtract(const Duration(days: 2)), 71),
+      ];
       final emitted = await load(const LoadTrendsEvent());
       final dates = (emitted.last as TrendsLoaded).weight.map((e) => e.date);
-      expect(dates.toList(), [ago(3), ago(2), ago(1)]);
+      expect(
+        dates.toList(),
+        [
+          today.subtract(const Duration(days: 3)),
+          today.subtract(const Duration(days: 2)),
+          today.subtract(const Duration(days: 1)),
+        ],
+      );
     });
 
-    test(
-      'carries the units and target weight through to the loaded state',
-      () async {
-        config.usesImperialUnits = true;
-        user.targetWeightKg = 68;
-        final emitted = await load(const LoadTrendsEvent());
-        final loaded = emitted.last as TrendsLoaded;
-        expect(loaded.bodyWeightUnit, BodyWeightUnit.lb);
-        expect(loaded.targetWeightKg, 68);
-      },
-    );
+    test('carries the units and target weight through to the loaded state',
+        () async {
+      config.usesImperialUnits = true;
+      user.targetWeightKg = 68;
+      final emitted = await load(const LoadTrendsEvent());
+      final loaded = emitted.last as TrendsLoaded;
+      expect(loaded.bodyWeightUnit, BodyWeightUnit.lb);
+      expect(loaded.targetWeightKg, 68);
+    });
 
     test('a fixed range sets windowDays equal to the chip', () async {
       final emitted = await load(const LoadTrendsEvent(rangeDays: 30));
@@ -306,7 +323,8 @@ void main() {
         expect(loaded.logicalToday, DateTime(2026, 9, 14));
       });
 
-      test('water is filed under its logical day, as Home counts it', () async {
+      test('water is filed under its logical day, as Home counts it',
+          () async {
         water.result = [
           WaterIntakeEntity(
             id: 'late',
@@ -320,9 +338,10 @@ void main() {
           ),
         ];
         final emitted = await load(const LoadTrendsEvent());
-        expect((emitted.last as TrendsLoaded).waterByDay, {
-          DateTime(2026, 9, 14): 500,
-        });
+        expect(
+          (emitted.last as TrendsLoaded).waterByDay,
+          {DateTime(2026, 9, 14): 500},
+        );
       });
 
       test('"All" counts its span to the logical today', () async {
