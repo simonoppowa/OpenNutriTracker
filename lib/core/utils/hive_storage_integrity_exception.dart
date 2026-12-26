@@ -2,14 +2,14 @@ import 'package:opennutritracker/core/utils/hive_box_recovery.dart';
 
 /// Thrown when local Hive data cannot be opened safely — most often because
 /// the AES key is missing/empty in secure storage while non-empty `*.hive`
-/// files still exist, or because the key no longer decrypts the on-disk
-/// frames.
+/// files still exist, because the key no longer decrypts the on-disk frames,
+/// or because a box is damaged while the key is right.
 ///
 /// Intentionally distinct from a generic [StateError] so bootstrap can
 /// classify key-loss / decrypt failures without mistaking them for ordinary
 /// bugs. Callers must not mint a new key or enable Hive crash recovery in
-/// response; either would silently wipe user data. The one exception is
-/// [recover], which keeps a copy of the damaged files first.
+/// response; either would silently wipe user data. [recover] does neither: it
+/// repairs damaged boxes after the user agreed, and copies their files first.
 class HiveStorageIntegrityException implements Exception {
   HiveStorageIntegrityException(
     this.code,

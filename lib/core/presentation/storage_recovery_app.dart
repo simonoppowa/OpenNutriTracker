@@ -145,7 +145,7 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
       final result = await widget.onRecover!();
       _backupFolders.add(_folderName(result.backupDirectory));
     } catch (error) {
-      // Any other error came before the first cut: nothing has changed.
+      // Any other error came before the first box was changed.
       if (error is HiveRecoveryInterruptedException) {
         _backupFolders.add(_folderName(error.backupDirectory));
       }
@@ -187,6 +187,14 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
           HiveBoxRepair.reset => s.storageRecoverySearchResultsLost,
         }),
       ),
+      // Without its date a saved result counts as old, and without the
+      // language kept among the dates all of them are dropped.
+      if (repair != HiveBoxRepair.reset &&
+          boxes.any((box) => box.name == _searchDatesBox))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Text(s.storageRecoverySearchResultsMayClear),
+        ),
       if (boxes.any((box) => box.name == _profileBox))
         Padding(
           padding: const EdgeInsets.only(bottom: 16),
@@ -196,6 +204,8 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
   }
 
   static final _profileBox = HiveDBProvider.profileBoxName.toLowerCase();
+  static final _searchDatesBox = HiveDBProvider.cachedOffMealTimestampsBoxName
+      .toLowerCase();
 
   /// What happened to the files so far, ending in a space unless empty.
   String get _fileState {

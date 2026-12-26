@@ -179,6 +179,35 @@ void main() {
     ]);
   });
 
+  testWidgets('says that repairing the search result dates can clear the '
+      'results too, in the device language', (tester) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('de')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    final s = await S.delegate.load(const Locale('de'));
+    await tester.pumpWidget(
+      StorageRecoveryApp(
+        errorCode: 'hive_box_damaged',
+        onRetry: () async {},
+        damagedBoxes: const [
+          (
+            name: 'cachedoffmealtimestampsbox',
+            keptBytes: 900,
+            totalBytes: 1000,
+            keptEntries: 50,
+            repair: HiveBoxRepair.dropDamaged,
+          ),
+        ],
+        onRecover: () async => (backupDirectory: '', boxNames: <String>[]),
+      ),
+    );
+    await tester.tap(find.text(repair));
+    await tester.pumpAndSettle();
+
+    final dialog = tester.element(find.byType(AlertDialog));
+    expect(Localizations.localeOf(dialog), const Locale('de'));
+    expect(find.text(s.storageRecoverySearchResultsMayClear), findsOneWidget);
+  });
+
   testWidgets('when only downloaded data is damaged, the button says that it '
       'is cleared', (tester) async {
     final s = await S.delegate.load(const Locale('en'));

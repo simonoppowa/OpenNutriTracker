@@ -88,7 +88,8 @@ class HiveBoxRecovery {
   final HiveCipher cipher;
 
   /// Names (lower case, as on disk) of boxes that hold nothing the user
-  /// entered, so that they can start over empty.
+  /// entered, so that they can start over empty. They belong together: when
+  /// one is repaired, all are copied, because the app may then drop the rest.
   final Set<String> rebuildable;
 
   /// Copies a box file to a path; tests replace it to fail or fall short.
@@ -161,7 +162,15 @@ class HiveBoxRecovery {
     final backup = await _createBackupDirectory();
     try {
       for (final box in pending) {
-        await _backUp(box, backup);
+        await _backUp(box.name, backup, box.totalBytes);
+      }
+      final names = {for (final box in pending) box.name};
+      if (names.any(rebuildable.contains)) {
+        for (final name in rebuildable.difference(names)) {
+          final file = _hiveFile(name);
+          if (!await file.exists()) continue;
+          await _backUp(name, backup, await file.length());
+        }
       }
       for (final box in pending) {
         if (box.repair == HiveBoxRepair.dropDamaged) {
@@ -214,27 +223,25 @@ class HiveBoxRecovery {
     return backup.create();
   }
 
-  /// Copies [box] into [backup] and waits until the copy is on disk, so a
-  /// power cut right after the box is changed cannot lose both.
-  Future<void> _backUp(DamagedHiveBox box, Directory backup) async {
-    final copy = await copyFile(
-      _hiveFile(box.name),
-      '${backup.path}/${box.name}.hive',
-    );
+  /// Copies box [name] of [totalBytes] into [backup], waits until the copy is
+  /// on disk, so a power cut right after the box is changed cannot lose both,
+  /// and compares it with the original.
+  Future<void> _backUp(String name, Directory backup, int totalBytes) async {
+    final copy = await copyFile(_hiveFile(name), '${backup.path}/$name.hive');
     final raf = await copy.open(mode: FileMode.append);
     try {
       await raf.flush();
       final length = await raf.length();
-      if (length != box.totalBytes) {
+      if (length != totalBytes) {
         throw FileSystemException(
-          'Incomplete copy: $length of ${box.totalBytes} bytes',
+          'Incomplete copy: $length of $totalBytes bytes',
           copy.path,
         );
       }
     } finally {
       await raf.close();
     }
-    final original = _hiveFile(box.name).path;
+    final original = _hiveFile(name).path;
     final copyPath = copy.path;
     if (!await Isolate.run(() => _sameContent(original, copyPath))) {
       throw FileSystemException('The copy differs from its original', copyPath);
@@ -298,7 +305,7 @@ class HiveBoxRecovery {
   }
 
   /// How box [name] is damaged and what repairing it keeps. Null when it is
-  /// intact, or when nothing would be left of data that may be the user's. A
+  /// intact, or when no entry is readable in data that may be the user's. A
   /// [HiveBoxRepair.reset] still needs a proof that the key is right.
   Future<DamagedHiveBox?> _inspect(String name) async {
     final canReset = rebuildable.contains(name);
@@ -345,18 +352,14 @@ class HiveBoxRecovery {
   /// Reads the frames of a box file up to the first one Hive would refuse,
   /// then looks for the next intact one, and so on to the end.
   @visibleForTesting
-  static HiveBoxScan scan(
-    Uint8List bytes,
-    int keyCrc, {
-    int checksumBudget = 512 << 20,
-  }) {
+  static HiveBoxScan scan(Uint8List bytes, int keyCrc) {
     final keys = <Object>{};
     final intact = <(int, int)>[];
     final keptBytes = _readFrames(bytes, 0, keyCrc, keys);
     final keptEntries = keys.length;
     if (keptBytes > 0) intact.add((0, keptBytes));
 
-    var budget = checksumBudget;
+    var budget = _checksumBudget;
     var end = keptBytes;
     while (end < bytes.length) {
       final int? start;
@@ -419,6 +422,16 @@ class HiveBoxRecovery {
         ByteData.sublistView(bytes).getUint32(end, Endian.little);
   }
 
+  /// The longest frame looked for behind damage, where any four bytes can look
+  /// like a length. Real ones have a few KB: photos are files of their own.
+  /// Without it, the search would get slower with the size of the box.
+  static const _maxSearchedFrame = 4 << 20;
+
+  /// How many bytes of checksums a search behind damage may take. Random
+  /// damage needs about as many as it is long, so only a pattern that keeps
+  /// looking like long frames uses this up.
+  static const _checksumBudget = 512 << 20;
+
   /// Where the next intact encrypted frame at or after [start] begins, or
   /// null, and what is left of [budget]. Looks at every offset because a bad
   /// frame's own length cannot be trusted.
@@ -429,9 +442,7 @@ class HiveBoxRecovery {
   /// [keyCrc]. Checking that shape first leaves almost no offset that needs
   /// the checksum, which is what keeps this fast on a large box.
   ///
-  /// Throws when that many offsets still look like a frame that settling it
-  /// would take more than [budget] bytes of checksums, which takes tens of
-  /// megabytes of random damage.
+  /// Throws when settling it takes more than [budget] bytes of checksums.
   static (int?, int) _nextIntactFrame(
     Uint8List bytes,
     int start,
@@ -444,7 +455,8 @@ class HiveBoxRecovery {
       final keyType = bytes[start + 4];
       if (keyType > 1) continue;
       final length = data.getUint32(start, Endian.little);
-      if (length < 11 || length > bytes.length - start) continue;
+      if (length < 11 || length > _maxSearchedFrame) continue;
+      if (length > bytes.length - start) continue;
       final keyLength = keyType == 0 ? 5 : 2 + bytes[start + 5];
       final valueLength = length - 8 - keyLength;
       if (valueLength != 0 && (valueLength < 32 || valueLength % 16 != 0)) {

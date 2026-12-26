@@ -1333,9 +1333,13 @@
   "@storageRecoveryClearSearchResults": {
     "description": "Button on the screen shown when the local database cannot be opened, if only downloaded food data is damaged. Opens a confirmation."
   },
-  "storageRecoverySearchResultsLost": "This starts empty and fills again as you search and scan. It only holds foods the app downloaded, nothing you entered.",
+  "storageRecoverySearchResultsLost": "All saved search results are cleared and fill again as you search and scan. They only hold foods the app downloaded, nothing you entered.",
   "@storageRecoverySearchResultsLost": {
     "description": "In the confirmation of a data repair, below a list with 'Saved search results' and/or 'Search result dates'."
+  },
+  "storageRecoverySearchResultsMayClear": "The saved search results can be cleared too. They only hold foods the app downloaded, nothing you entered.",
+  "@storageRecoverySearchResultsMayClear": {
+    "description": "In the confirmation of a data repair, when the dates of the saved search results are damaged but the results are not."
   },
   "storageRecoveryDamagedEntriesLost": "The damaged entries are lost, and the app cannot tell which ones they are. Entries you changed or deleted may return as they were.",
   "@storageRecoveryDamagedEntriesLost": {

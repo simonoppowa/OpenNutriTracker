@@ -205,6 +205,37 @@ void main() {
       });
     });
 
+    test('megabytes of random damage in a large box do not hide the entries '
+        'behind it', () async {
+      final box = await Hive.openBox<String>(
+        'abox',
+        encryptionCipher: cipher,
+        path: dir.path,
+      );
+      await box.put('k', 'v' * 16000);
+      await box.close();
+      final frame = await boxFile('abox').readAsBytes();
+      final count = (48 << 20) ~/ frame.length;
+      final bytes = Uint8List(count * frame.length);
+      for (var i = 0; i < count; i++) {
+        bytes.setAll(i * frame.length, frame);
+      }
+      final random = Random(1628);
+      const damagedFrom = 1 << 20;
+      const damagedTo = 9 << 20;
+      final words = Uint32List.sublistView(bytes, damagedFrom, damagedTo);
+      for (var i = 0; i < words.length; i++) {
+        words[i] = random.nextInt(1 << 32);
+      }
+
+      final scan = HiveBoxRecovery.scan(bytes, cipher.calculateKeyCrc());
+
+      expect(scan.intact, [
+        (0, damagedFrom ~/ frame.length * frame.length),
+        ((damagedTo / frame.length).ceil() * frame.length, bytes.length),
+      ]);
+    });
+
     test('a deletion after the damage still deletes', () async {
       final box = await Hive.openBox<String>(
         'abox',
@@ -331,7 +362,8 @@ void main() {
     });
   });
 
-  test('stops where Hive stops, on many differently damaged files', () async {
+  test('keeps what survived and stops where Hive stops, on many differently '
+      'damaged files', () async {
     final otherKey = HiveAesCipher(List<int>.generate(32, (i) => 255 - i));
     final random = Random(1704);
     for (var round = 0; round < _rounds; round++) {
@@ -525,6 +557,32 @@ void main() {
       expect(damaged.single.keptEntries, 4);
     });
 
+    test('is copied too when only its dates are repaired, because the app then '
+        'clears it', () async {
+      final results = await writeBox('cache', 5);
+      final dates = await writeBox('dates', 5);
+      dates[14] ^= 1;
+      await boxFile('dates').writeAsBytes(dates);
+      // As at start, where the cache opens before its dates.
+      await entriesLeft('cache');
+
+      final recovery = HiveBoxRecovery(
+        dir.path,
+        cipher,
+        rebuildable: {'cache', 'dates', 'missing'},
+      );
+      final result = await recovery.recoverDamagedBoxes(
+        await recovery.findDamagedBoxes(),
+      );
+
+      expect(result.boxNames, ['dates']);
+      File copy(String name) => File('${result.backupDirectory}/$name.hive');
+      expect(copy('dates').readAsBytesSync(), dates);
+      expect(copy('cache').readAsBytesSync(), results);
+      expect(Directory(result.backupDirectory).listSync(), hasLength(2));
+      expect(await boxFile('cache').readAsBytes(), results);
+    });
+
     test('stays as it is with a wrong key', () async {
       await writeBox('diary', 5);
       await writeBox('cache', 5);
@@ -553,13 +611,12 @@ void main() {
     test('is emptied when it is too damaged to be searched, where any other '
         'box is left out', () async {
       final intact = await writeBox('diary', 5);
-      // Every fourth byte claims a frame of the right shape that is nearly as
-      // long as what is left, so that each one needs a long checksum.
-      const size = 24 << 20;
-      final garbage = Uint8List(size);
+      // One place in 64 bytes claims a frame of the right shape and 4 MB, so
+      // that each one needs a long checksum.
+      final garbage = Uint8List(8 << 20);
       final data = ByteData.sublistView(garbage);
-      for (var i = 0; i + 64 < size; i += 64) {
-        data.setUint32(i, 13 + (size - i - 45) ~/ 16 * 16, Endian.little);
+      for (var i = 0; i + 64 < garbage.length; i += 64) {
+        data.setUint32(i, (4 << 20) - 3, Endian.little);
       }
       await boxFile('cache').writeAsBytes(garbage);
       await boxFile('other').writeAsBytes([...intact, ...garbage]);
