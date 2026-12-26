@@ -246,7 +246,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "Se borrarán los registros del diario asociados a esta comida.",
   "customMealsDeleteConfirmTitle": "¿Borrar comida personalizada?",
   "customMealsEmptyLabel": "No tienes comidas personalizadas.",
   "dailyKcalAdjustmentLabel": "Ajuste diario de Kcal:",
@@ -1288,17 +1287,6 @@
   "customMealsMergeChooseSurvivorTitle": "¿Cuál se conserva?",
   "customMealsMergeContinueAction": "Continuar",
   "customMealsMergeConfirmTitle": "¿Fusionar comidas personalizadas?",
-  "customMealsMergeConfirmContent": "Se sustituirán todos los registros de {loser} para que muestren {winner} en su lugar, y se eliminará {loser} de tus comidas personalizadas. Esto no se puede deshacer.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "Fusionar",
   "customMealsMergeSuccessSnackbarOne": "Fusionado — {winner} tiene ahora 1 registro.",
   "@customMealsMergeSuccessSnackbarOne": {

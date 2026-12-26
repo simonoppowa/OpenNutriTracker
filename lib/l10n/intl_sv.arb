@@ -246,7 +246,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "Alla registreringar i den här profilens dagbok som använder måltiden tas också bort.",
   "customMealsDeleteConfirmTitle": "Radera eget livsmedel?",
   "customMealsEmptyLabel": "Inga egna livsmedel har sparats ännu.",
   "dailyKcalAdjustmentLabel": "Daglig justering i kcal:",
@@ -1290,17 +1289,6 @@
   "customMealsMergeChooseSurvivorTitle": "Vilket ska behållas?",
   "customMealsMergeContinueAction": "Fortsätt",
   "customMealsMergeConfirmTitle": "Slå ihop egna livsmedel?",
-  "customMealsMergeConfirmContent": "Alla registreringar med {loser} ändras så att de visar {winner} i stället, och {loser} tas bort från dina egna livsmedel. Detta kan inte ångras.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "Slå ihop",
   "customMealsMergeSuccessSnackbarOne": "Sammanslagningen är klar – {winner} har nu 1 registrering.",
   "@customMealsMergeSuccessSnackbarOne": {

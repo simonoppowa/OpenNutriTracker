@@ -284,7 +284,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "이 프로필에서 이 음식으로 기록한 다이어리 항목도 함께 삭제됩니다.",
   "customMealsDeleteConfirmTitle": "직접 추가한 음식을 삭제할까요?",
   "customMealsEmptyLabel": "저장한 직접 추가 음식이 없습니다.",
   "dailyKcalAdjustmentLabel": "하루 칼로리 조정:",
@@ -1430,17 +1429,6 @@
   "customMealsMergeChooseSurvivorTitle": "어느 쪽을 남길까요?",
   "customMealsMergeContinueAction": "계속",
   "customMealsMergeConfirmTitle": "직접 추가 음식을 합칠까요?",
-  "customMealsMergeConfirmContent": "{loser}(으)로 기록한 모든 항목을 {winner}(으)로 보이게 바꾸고, 직접 추가 음식에서 {loser}을(를) 제거합니다. 이 작업은 되돌릴 수 없습니다.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "합치기",
   "customMealsMergeSuccessSnackbarOne": "합쳤습니다. {winner}의 기록은 이제 1개입니다.",
   "@customMealsMergeSuccessSnackbarOne": {
