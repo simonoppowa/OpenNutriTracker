@@ -12,9 +12,9 @@ import 'package:opennutritracker/core/utils/url_const.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 
-/// Transparency screen for the BMI shown on the Profile tab: the inputs,
-/// the formula with the user's numbers substituted in, and the full WHO
-/// classification table with the user's own category highlighted. BMI and
+/// Transparency screen for the BMI shown on the Profile tab: the user's own
+/// WHO category and the full classification table, the inputs, and the
+/// formula with the user's numbers substituted in. BMI and
 /// status are computed through the same [BMICalc] calls the Profile bloc
 /// uses, so this screen always matches the ring on the Profile tab.
 class BmiInfoScreen extends StatefulWidget {
@@ -62,6 +62,33 @@ class _BmiInfoScreenState extends State<BmiInfoScreen> {
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: Dimens.spacing16),
+              // Next to the note on muscle mass, and the user's own category in
+              // words (#1753): the You tab only shows the number, and the
+              // table marks the row by weight and colour alone.
+              _SectionCard(
+                title: l10n.bmiInfoClassificationSection,
+                children: [
+                  Text(
+                    l10n.bmiInfoYourCategory(status.getName(context)),
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    l10n.nutritionalStatusRiskLabel(
+                      status.getRiskStatus(context),
+                    ),
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const Divider(height: Dimens.spacing20),
+                  for (final row in _classificationRows(context))
+                    _ClassificationRow(
+                      row: row,
+                      isUsers: row.status == status,
+                    ),
+                ],
+              ),
+              const SizedBox(height: Dimens.spacing12),
               _SectionCard(
                 title: l10n.kcalGoalInfoInputsSection,
                 children: [
@@ -94,17 +121,6 @@ class _BmiInfoScreenState extends State<BmiInfoScreen> {
                     value: '${bmi.roundToPrecision(1)}',
                     emphasized: true,
                   ),
-                ],
-              ),
-              const SizedBox(height: Dimens.spacing12),
-              _SectionCard(
-                title: l10n.bmiInfoClassificationSection,
-                children: [
-                  for (final row in _classificationRows(context))
-                    _ClassificationRow(
-                      row: row,
-                      isUsers: row.status == status,
-                    ),
                 ],
               ),
               const SizedBox(height: Dimens.spacing8),

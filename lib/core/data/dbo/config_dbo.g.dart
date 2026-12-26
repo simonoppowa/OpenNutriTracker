@@ -57,6 +57,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         trackedDaysOffsetMinutes: (fields[40] as num?)?.toInt(),
         localeSyncSeeded: fields[41] as bool?,
         hasLeftTip: fields[42] as bool?,
+        showBmiCard: fields[61] as bool?,
         userNutrientGoals: (fields[48] as Map?)?.cast<String, double>(),
       )
       ..userCarbGoalPct = (fields[6] as num?)?.toDouble()
@@ -67,7 +68,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(44)
+      ..writeByte(45)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -155,7 +156,9 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..writeByte(42)
       ..write(obj.hasLeftTip)
       ..writeByte(48)
-      ..write(obj.userNutrientGoals);
+      ..write(obj.userNutrientGoals)
+      ..writeByte(61)
+      ..write(obj.showBmiCard);
   }
 
   @override
@@ -234,6 +237,7 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
             ?.toInt(),
         localeSyncSeeded: json['localeSyncSeeded'] as bool?,
         hasLeftTip: json['hasLeftTip'] as bool?,
+        showBmiCard: json['showBmiCard'] as bool?,
         userNutrientGoals: (json['userNutrientGoals'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, (e as num).toDouble())),
       )
@@ -287,6 +291,7 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   'trackedDaysOffsetMinutes': instance.trackedDaysOffsetMinutes,
   'localeSyncSeeded': instance.localeSyncSeeded,
   'hasLeftTip': instance.hasLeftTip,
+  'showBmiCard': instance.showBmiCard,
   'userNutrientGoals': instance.userNutrientGoals,
 };
 

@@ -29,6 +29,7 @@ class ProfileLoadedState extends ProfileState {
   // profile entry subtitle shows this so the user sees the value the
   // home chip is using without opening the dialog.
   final int effectiveWaterGoalMl;
+  final bool showBmiCard; // #1753
 
   const ProfileLoadedState({
     required this.userBMI,
@@ -37,6 +38,7 @@ class ProfileLoadedState extends ProfileState {
     required this.usesImperialHeightUnits,
     this.usesImperialFoodUnits = false,
     required this.effectiveWaterGoalMl,
+    this.showBmiCard = true,
   });
 
   @override
@@ -47,5 +49,6 @@ class ProfileLoadedState extends ProfileState {
         usesImperialHeightUnits,
         usesImperialFoodUnits,
         effectiveWaterGoalMl,
+        showBmiCard,
       ];
 }

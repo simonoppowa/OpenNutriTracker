@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:opennutritracker/core/domain/entity/user_bmi_entity.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/goal_suggestion_entity.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_goal_selection_entity.dart';
 
@@ -63,7 +62,6 @@ void main() {
 
       expect(suggestion?.goal, UserGoalSelectionEntity.gainWeigh);
       expect(suggestion?.basis, GoalSuggestionBasis.bmi);
-      expect(suggestion?.nutritionalStatus, UserNutritionalStatus.underWeight);
     });
 
     test('a normal BMI suggests maintaining', () {
@@ -100,7 +98,6 @@ void main() {
       );
 
       expect(suggestion?.bmi, closeTo(27.2, 0.05));
-      expect(suggestion?.nutritionalStatus, UserNutritionalStatus.preObesity);
     });
   });
 

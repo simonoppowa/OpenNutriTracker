@@ -1,4 +1,3 @@
-import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/user_bmi_entity.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
@@ -8,6 +7,8 @@ import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/bmi_info_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
+/// The BMI number on the You tab. The WHO category and its risk level are one
+/// tap away, on [BmiInfoScreen], next to the note on muscle mass (#1753).
 class BMIOverview extends StatelessWidget {
   final double bmiValue;
   final UserNutritionalStatus nutritionalStatus;
@@ -56,69 +57,29 @@ class BMIOverview extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: Dimens.spacing16),
+        const SizedBox(height: Dimens.spacing8),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Flexible(
-              child: AutoSizeText(
-                nutritionalStatus.getName(context),
-                maxLines: 1,
-                minFontSize: 14,
-                overflow: TextOverflow.ellipsis,
-                style: text.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: palette.textStrong,
-                ),
-                textAlign: TextAlign.center,
-              ),
+            // The only way to the WHO category since #1753, so it carries a
+            // label: the ring's colour says nothing to a screen reader.
+            _CardLink(
+              identifier: 'profile-bmi-details',
+              tooltip: S.of(context).bmiDetailsLabel,
+              icon: Icons.info_outline_rounded,
+              color: palette.textMuted,
+              destination: const BmiInfoScreen(),
             ),
-            const SizedBox(width: Dimens.spacing4),
-            InkWell(
-              borderRadius: Dimens.borderRadiusS,
-              // Opens the transparency screen showing the BMI formula with
-              // the user's own numbers and the full WHO classification —
-              // richer than the static dialog this icon used to show.
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const BmiInfoScreen(),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(Dimens.spacing4),
-                child: Icon(
-                  Icons.help_outline_rounded,
-                  size: 22,
-                  color: palette.textMuted,
-                ),
-              ),
-            ),
-            InkWell(
-              borderRadius: Dimens.borderRadiusS,
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const SourcesScreen(),
-                ),
-              ),
-              child: Tooltip(
-                message: S.of(context).sourcesIconTooltip,
-                child: Padding(
-                  padding: const EdgeInsets.all(Dimens.spacing4),
-                  child: Icon(
-                    Icons.info_outline_rounded,
-                    size: 22,
-                    color: palette.textMuted,
-                  ),
-                ),
-              ),
+            // The book, as for the sources elsewhere on this tab. A second
+            // round icon was hard to tell from the first.
+            _CardLink(
+              identifier: 'profile-bmi-sources',
+              tooltip: S.of(context).sourcesIconTooltip,
+              icon: Icons.menu_book_rounded,
+              color: palette.textMuted,
+              destination: const SourcesScreen(),
             ),
           ],
-        ),
-        Text(
-          S.of(context).nutritionalStatusRiskLabel(
-                nutritionalStatus.getRiskStatus(context),
-              ),
-          style: text.titleMedium?.copyWith(color: palette.textMuted),
         ),
       ],
     );
@@ -141,5 +102,36 @@ class BMIOverview extends StatelessWidget {
       case UserNutritionalStatus.obesityClassIII:
         return scheme.error;
     }
+  }
+}
+
+class _CardLink extends StatelessWidget {
+  final String identifier;
+  final String tooltip;
+  final IconData icon;
+  final Color color;
+  final Widget destination;
+
+  const _CardLink({
+    required this.identifier,
+    required this.tooltip,
+    required this.icon,
+    required this.color,
+    required this.destination,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      identifier: identifier,
+      child: IconButton(
+        tooltip: tooltip,
+        icon: Icon(icon, size: 22),
+        color: color,
+        onPressed: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => destination)),
+      ),
+    );
   }
 }
