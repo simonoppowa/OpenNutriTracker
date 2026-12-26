@@ -123,6 +123,9 @@ class _SettingsBloc extends Fake implements SettingsBloc {
 
   @override
   Future<void> updateTrackedDay(DateTime day) async {}
+
+  @override
+  Future<void> applyUserNutrientGoals(DateTime day) async {}
 }
 
 /// The profile as onboarding saves it. It asks for the goal and the target
@@ -506,6 +509,102 @@ void main() {
         expect((await users.getUserData()).weeklyWeightGoalKg, edge);
       });
     }
+  });
+
+  // The nutrient goals (#1316) are in the same file but live in the config,
+  // and a missing key means something else for them.
+  group('together with nutrient goals', () {
+    Future<Map<String, double>?> nutrientGoals() async =>
+        (await config.getConfig()).userNutrientGoals;
+
+    /// The device before the import, with goals of both kinds.
+    Future<void> setDeviceGoals() async {
+      await users.saveUserData(
+        _onboardedUser(weeklyWeightGoalKg: -0.25, taper: true),
+      );
+      await config.setConfigUserNutrientGoals({'iron': 12});
+    }
+
+    test('an export and import after a reset restores both', () async {
+      await users.saveUserData(
+        _onboardedUser(weeklyWeightGoalKg: -0.75, taper: true),
+      );
+      await config.setConfigUserNutrientGoals({'iron': 30, 'sugars': 0});
+      final archive = await export();
+      expect(goalSettingsIn(archive).keys, {
+        ..._oldGoals.keys,
+        'weeklyWeightGoalKg',
+        'caloriesTaperEnabled',
+        'nutrientGoals',
+      });
+      writeArchive(archive);
+      await resetAndOnboard();
+      expect(await nutrientGoals(), isNull);
+
+      expect(await importJson(), isTrue);
+
+      final user = await users.getUserData();
+      expect(user.weeklyWeightGoalKg, -0.75);
+      expect(user.caloriesTaperEnabled, isTrue);
+      expect(await nutrientGoals(), {'iron': 30.0, 'sugars': 0.0});
+    });
+
+    test('a file with only the nutrient goals keeps the pace and the '
+        'taper', () async {
+      await setDeviceGoals();
+      writeZip(
+        jsonEncode({
+          ..._oldGoals,
+          'nutrientGoals': {'iron': 30},
+        }),
+      );
+
+      expect(await importJson(), isTrue);
+
+      final user = await users.getUserData();
+      expect(user.weeklyWeightGoalKg, -0.25);
+      expect(user.caloriesTaperEnabled, isTrue);
+      expect(await nutrientGoals(), {'iron': 30.0});
+    });
+
+    test('a file with neither keeps the pace and the taper, and puts the '
+        'nutrient goals back to the defaults', () async {
+      await setDeviceGoals();
+      writeZip(jsonEncode(_oldGoals));
+
+      expect(await importJson(), isTrue);
+
+      final user = await users.getUserData();
+      expect(user.weeklyWeightGoalKg, -0.25);
+      expect(user.caloriesTaperEnabled, isTrue);
+      expect(await nutrientGoals(), isNull);
+    });
+
+    final badValues = <String, Map<String, Object?>>{
+      'nutrient goal': {
+        'weeklyWeightGoalKg': -0.5,
+        'nutrientGoals': {'iron': -1},
+      },
+      'pace': {
+        'weeklyWeightGoalKg': 1.5,
+        'nutrientGoals': {'iron': 30},
+      },
+    };
+    badValues.forEach((name, goals) {
+      test('a bad $name changes neither', () async {
+        await setDeviceGoals();
+        writeZip(
+          jsonEncode({..._oldGoals, 'caloriesTaperEnabled': false, ...goals}),
+        );
+
+        await expectLater(importJson(), throwsA(isA<ExportImportFailure>()));
+
+        final user = await users.getUserData();
+        expect(user.weeklyWeightGoalKg, -0.25);
+        expect(user.caloriesTaperEnabled, isTrue);
+        expect(await nutrientGoals(), {'iron': 12.0});
+      });
+    });
   });
 
   test('without a user yet, the rest of the backup is restored and no user '

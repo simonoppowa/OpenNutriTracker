@@ -272,16 +272,21 @@ keeps its own goals. Those older builds ignore the file when they meet it.
   },
   "dailyWaterGoalMl": 2600,         // 100..10000
   "weeklyWeightGoalKg": -0.5,       // weekly weight goal in kg, -1..1; null = none
-  "caloriesTaperEnabled": true      // ease the calorie change near the target weight
+  "caloriesTaperEnabled": true,     // ease the calorie change near the target weight
+  "nutrientGoals": {                // the Nutrient goals new days start with:
+    "iron": 30.0,                   //   amounts of 0 or more, in the unit the
+    "fibre": 40.0                   //   screen shows; a nutrient left out has
+  }                                 //   no goal of its own
 }
 ```
 
 `null`, or a missing key, means the app default — no kcal adjustment, the
 60 / 15 / 25 carbs / protein / fat split, the 30 / 40 / 20 / 10 meal shares,
-the water goal seeded from the profile — and importing it puts that goal back
-to the default. A file with a value outside the ranges above, or a number
-that is not finite, is rejected, and
-the whole zip with it, before anything on the device changes. The tolerances
+the water goal seeded from the profile, the reference value for each
+nutrient — and importing it puts that goal back to the default. A file with
+a value outside the ranges above, or a number that is not finite, is
+rejected, and the whole zip with it, before anything on the device changes.
+The tolerances
 allow for rounding in older builds. `version` goes up only for a change an
 older build would misread; a build that meets a newer version skips this file
 and imports the rest. Unknown keys are ignored.
@@ -296,10 +301,21 @@ none yet skips them, and exporting such a profile leaves the keys out.
 
 Only goals that belong to a profile are in the file:
 
-- **Per-nutrient goals** (fibre, sodium, the vitamins …) are not settings
-  today but columns of each day in `user_tracked_day.json`, and travel there.
-  They belong in this file once they apply beyond the day they were set on
+- **Per-nutrient goals** (fibre, sodium, the vitamins …) are in two places.
+  `nutrientGoals` holds the ones set under Settings → Nutrient goals, which
+  every day created afterwards starts with
   ([#1316](https://github.com/simonoppowa/OpenNutriTracker/issues/1316)).
+  Each day also keeps the goals it was created with, as columns in
+  `user_tracked_day.json`, so importing this file does not change past days.
+  The keys are `fibre`, `satFat`, `sugars`, `sodium`, `calcium`, `iron`,
+  `potassium`, `vitaminD`, `vitaminB12` and `magnesium`; one this build does
+  not know is ignored. An empty object means the user cleared their goals;
+  `null` means they never saved any. New days get the defaults either way,
+  but after a `null` the Nutrient goals screen offers the goals of the
+  latest day that has one, for the user to save. Files from builds before
+  #1316 have no `nutrientGoals`, so, like any missing key, importing one
+  puts the nutrient goals back to the defaults, as a `null` does. After an
+  import, today's row takes the goals now stored, if any were ever saved.
 - **Device-wide preferences** — theme, accent colour, language, units, kJ /
   kcal, reminders, the diary day boundary, view toggles, food sources — are
   shared by every profile on the device, so a restore into one profile should
