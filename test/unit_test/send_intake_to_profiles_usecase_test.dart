@@ -28,6 +28,9 @@ class _TestHiveDBProvider extends HiveDBProvider {
   final List<(String, String)> openedBoxes = [];
   final List<(String, String)> closedBoxes = [];
 
+  /// The active profile's config, which a copy must not read goals from.
+  Box<ConfigDBO>? activeConfig;
+
   /// Moving this is a profile switch, as far as the usecase can tell.
   @override
   String activeProfileId = 'source';
@@ -36,6 +39,9 @@ class _TestHiveDBProvider extends HiveDBProvider {
   String? unreadableBox;
 
   _TestHiveDBProvider(this._scoped);
+
+  @override
+  Box<ConfigDBO> get configBox => activeConfig ?? super.configBox;
 
   @override
   Future<Box<E>> openScopedBox<E>(String baseName, String boxSuffix) async {
@@ -174,6 +180,45 @@ void main() {
     // 100 g * 200 kcal/100g = 200 kcal.
     expect(trackedDayBox.values.first.caloriesTracked, 200);
   });
+
+  // #642: the day created for the copy has the target's goals and mode, not
+  // those of the profile the meal is copied from.
+  for (final targetInGrams in [true, false]) {
+    test('a day created in a profile with '
+        '${targetInGrams ? 'gram' : 'percentage'} goals goes by them, not by '
+        'the active profile\'s', () async {
+      final tag = DateTime.now().microsecondsSinceEpoch;
+      final activeConfig = await Hive.openBox<ConfigDBO>('send_active_$tag');
+      provider.activeConfig = activeConfig;
+      ConfigDBO goals({required bool inGrams}) => ConfigDBO.empty()
+        ..userMacroGoalsInGrams = inGrams
+        ..userCarbGoalGrams = 20
+        ..userProteinGoalGrams = 120
+        ..userFatGoalGrams = 140;
+      await activeConfig.put('ConfigKey', goals(inGrams: !targetInGrams));
+      await configBox.put('ConfigKey', goals(inGrams: targetInGrams));
+
+      await sut.copyToProfiles(
+        [buildIntake()],
+        [
+          ProfileEntity(
+            id: 'target',
+            name: 'Target',
+            createdAt: DateTime(2026, 1, 1),
+            boxSuffix: 'target',
+          ),
+        ],
+      );
+
+      final row = trackedDayBox.values.single;
+      final kcal = row.calorieGoal;
+      expect(row.macroGoalsInGrams, targetInGrams);
+      expect(row.carbsGoal, targetInGrams ? 20 : kcal * 0.6 / 4);
+      expect(row.proteinGoal, targetInGrams ? 120 : kcal * 0.15 / 4);
+      expect(row.fatGoal, targetInGrams ? 140 : kcal * 0.25 / 9);
+      expect(row.carbsTracked, 20);
+    });
+  }
 
   test('skips a target profile that has no user data', () async {
     await userBox.delete('UserKey');

@@ -300,6 +300,61 @@ void main() {
       expect(parsed.proteinGoal, isNull);
       expect(parsed.proteinTracked, isNull);
     });
+
+    // #642: without it, moving an activity after a restore changes gram goals.
+    test('the macro goal mode survives the round-trip in the last column', () {
+      TrackedDayDBO day(bool? inGrams) => TrackedDayDBO(
+        day: DateTime.utc(2026, 5, 14),
+        calorieGoal: 2000,
+        caloriesTracked: 1500,
+        macroGoalsInGrams: inGrams,
+      );
+
+      final csv = CsvDataExporter.trackedDaysToCsv([
+        day(true),
+        day(false),
+        day(null),
+      ]);
+      final lines = csv.trim().split('\n');
+
+      expect(lines[0], endsWith(',protein_tracked,macro_goals_in_grams'));
+      expect(lines[1], endsWith(',1'));
+      expect(lines[2], endsWith(',0'));
+      expect(lines[3], endsWith(','));
+      expect(
+        CsvDataExporter.parseTrackedDaysFromCsv(
+          csv,
+        ).map((d) => d.macroGoalsInGrams),
+        [true, false, null],
+      );
+    });
+
+    for (final (cell, expected) in [
+      ('TRUE', true),
+      ('false', false),
+      ('1.0', true),
+      ('', null),
+      ('maybe', null),
+    ]) {
+      test('a macro goal mode of "$cell" reads as $expected', () {
+        final parsed = CsvDataExporter.parseTrackedDaysFromCsv(
+          'day,calorie_goal,calories_tracked,macro_goals_in_grams\n'
+          '2026-05-14T00:00:00.000,2000,0,$cell\n',
+        ).single;
+
+        expect(parsed.macroGoalsInGrams, expected);
+      });
+    }
+
+    test('a CSV from before the macro goal mode has none', () {
+      final parsed = CsvDataExporter.parseTrackedDaysFromCsv(
+        'day,calorie_goal,calories_tracked,carbs_goal\n'
+        '2026-05-14T00:00:00.000,2000,0,250\n',
+      ).single;
+
+      expect(parsed.carbsGoal, 250);
+      expect(parsed.macroGoalsInGrams, isNull);
+    });
   });
 }
 

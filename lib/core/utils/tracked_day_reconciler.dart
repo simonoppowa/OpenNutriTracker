@@ -188,6 +188,11 @@ bool _differs(double? stored, double value) =>
 /// with no row at all does it fall back to [currentGoals], and without
 /// those it is not created.
 ///
+/// Whether activity energy moves a row's macro goals goes by the mode the
+/// row records (#642), so it does not matter what the setting is now. A new
+/// row takes that of the row its goals come from, or
+/// [currentMacroGoalsInGrams] with [currentGoals].
+///
 /// Everything from the first read to the last write runs in one
 /// synchronous step; the returned future only waits for the disk. Dart
 /// runs no other code in between, and Hive applies a put to the box
@@ -208,6 +213,7 @@ Future<int> reconcileTrackedDays(
   Set<String>? previousKeys,
   Map<String, double>? creditedBurned,
   TrackedDayGoals? currentGoals,
+  bool currentMacroGoalsInGrams = false,
 }) {
   final rows = db.trackedDayBox;
   final listed = _listedDays(db, offsetMinutes);
@@ -244,6 +250,7 @@ Future<int> reconcileTrackedDays(
       existing,
       burnedOn,
       currentGoals,
+      currentMacroGoalsInGrams,
     );
     if (row == null) {
       _log.warning('No goal to create the tracked day of $key from');
@@ -267,14 +274,15 @@ Future<int> reconcileTrackedDays(
     }
     final burnedMoved = day.burned - burnedOn(key);
     if (movesCredit && burnedMoved.abs() > _epsilon) {
+      final moved = MacroGramGoals.activityShare(
+        burnedMoved,
+        gramGoals: row.macroGoalsInGrams ?? false,
+      );
       row
         ..calorieGoal += burnedMoved
-        ..carbsGoal =
-            (row.carbsGoal ?? 0) + MacroCalc.getTotalCarbsGoal(burnedMoved)
-        ..fatGoal = (row.fatGoal ?? 0) + MacroCalc.getTotalFatsGoal(burnedMoved)
-        ..proteinGoal =
-            (row.proteinGoal ?? 0) +
-            MacroCalc.getTotalProteinsGoal(burnedMoved);
+        ..carbsGoal = (row.carbsGoal ?? 0) + moved.carbs
+        ..fatGoal = (row.fatGoal ?? 0) + moved.fat
+        ..proteinGoal = (row.proteinGoal ?? 0) + moved.protein;
       changed = true;
     }
     if (changed) written[key] = row;
@@ -293,6 +301,7 @@ TrackedDayDBO? _newRow(
   Map<dynamic, TrackedDayDBO> rows,
   double Function(String key) burnedOn,
   TrackedDayGoals? currentGoals,
+  bool currentMacroGoalsInGrams,
 ) {
   // Counted in calendar days, not hours: the keys parse to local
   // midnights, and across a daylight-saving change two of those are 23 or
@@ -318,34 +327,38 @@ TrackedDayDBO? _newRow(
   }
 
   final nearest = nearestKey == null ? null : rows[nearestKey];
+  final inGrams = nearest == null
+      ? currentMacroGoalsInGrams
+      : nearest.macroGoalsInGrams ?? false;
+  MacroGrams share(double burned) =>
+      MacroGramGoals.activityShare(burned, gramGoals: inGrams);
   TrackedDayGoals? base = currentGoals;
   if (nearest != null) {
     final burned = burnedOn(nearestKey!);
+    final credited = share(burned);
     double? less(double? goal, double amount) =>
         goal == null ? null : goal - amount;
     base = (
       kcal: nearest.calorieGoal - burned,
-      carbs: less(nearest.carbsGoal, MacroCalc.getTotalCarbsGoal(burned)),
-      fat: less(nearest.fatGoal, MacroCalc.getTotalFatsGoal(burned)),
-      protein: less(
-        nearest.proteinGoal,
-        MacroCalc.getTotalProteinsGoal(burned),
-      ),
+      carbs: less(nearest.carbsGoal, credited.carbs),
+      fat: less(nearest.fatGoal, credited.fat),
+      protein: less(nearest.proteinGoal, credited.protein),
     );
   }
   if (base == null) return null;
 
   double? more(double? goal, double amount) =>
       goal == null ? null : goal + amount;
+  final own = share(day.burned);
   return TrackedDayDBO(
     day: date,
     calorieGoal: base.kcal + day.burned,
     caloriesTracked: day.kcal,
-    carbsGoal: more(base.carbs, MacroCalc.getTotalCarbsGoal(day.burned)),
+    carbsGoal: more(base.carbs, own.carbs),
     carbsTracked: day.carbs,
-    fatGoal: more(base.fat, MacroCalc.getTotalFatsGoal(day.burned)),
+    fatGoal: more(base.fat, own.fat),
     fatTracked: day.fat,
-    proteinGoal: more(base.protein, MacroCalc.getTotalProteinsGoal(day.burned)),
+    proteinGoal: more(base.protein, own.protein),
     proteinTracked: day.protein,
     fibreGoal: nearest?.fibreGoal,
     satFatGoal: nearest?.satFatGoal,
@@ -357,6 +370,7 @@ TrackedDayDBO? _newRow(
     vitaminDGoal: nearest?.vitaminDGoal,
     vitaminB12Goal: nearest?.vitaminB12Goal,
     magnesiumGoal: nearest?.magnesiumGoal,
+    macroGoalsInGrams: inGrams,
   );
 }
 
@@ -424,6 +438,11 @@ Future<int> ensureTrackedDaysMatchEntries(
       previousOffsetMinutes: keyedBy,
       previousImportOffsetMinutes: recordedBy == null ? offset : null,
       currentGoals: goals,
+      currentMacroGoalsInGrams:
+          ConfigEntity.fromConfigDBO(
+            configDataSource.getConfigNow(),
+          ).macroGramGoals !=
+          null,
     );
     final recorded = recordedBy == offset
         ? null

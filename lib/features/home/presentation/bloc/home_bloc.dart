@@ -28,7 +28,6 @@ import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
-import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
@@ -418,15 +417,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         deleted.burnedKcal,
       );
 
-      final carbsAmount = MacroCalc.getTotalCarbsGoal(deleted.burnedKcal);
-      final fatAmount = MacroCalc.getTotalFatsGoal(deleted.burnedKcal);
-      final proteinAmount = MacroCalc.getTotalProteinsGoal(deleted.burnedKcal);
-
-      await _addTrackedDayUseCase.reduceDayMacroGoals(
+      await _addTrackedDayUseCase.addDayActivityMacroGoals(
         dateTime,
-        carbsAmount: carbsAmount,
-        fatAmount: fatAmount,
-        proteinAmount: proteinAmount,
+        -deleted.burnedKcal,
       );
       return dateTime;
     });
@@ -455,22 +448,18 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       final kcalDiff = newActivity!.burnedKcal - current.burnedKcal;
       if (kcalDiff > 0) {
         await _addTrackedDayUseCase.increaseDayCalorieGoal(dateTime, kcalDiff);
-        await _addTrackedDayUseCase.increaseDayMacroGoals(
+        await _addTrackedDayUseCase.addDayActivityMacroGoals(
           dateTime,
-          carbsAmount: MacroCalc.getTotalCarbsGoal(kcalDiff),
-          fatAmount: MacroCalc.getTotalFatsGoal(kcalDiff),
-          proteinAmount: MacroCalc.getTotalProteinsGoal(kcalDiff),
+          kcalDiff,
         );
       } else if (kcalDiff < 0) {
         await _addTrackedDayUseCase.reduceDayCalorieGoal(
           dateTime,
           kcalDiff.abs(),
         );
-        await _addTrackedDayUseCase.reduceDayMacroGoals(
+        await _addTrackedDayUseCase.addDayActivityMacroGoals(
           dateTime,
-          carbsAmount: MacroCalc.getTotalCarbsGoal(kcalDiff.abs()),
-          fatAmount: MacroCalc.getTotalFatsGoal(kcalDiff.abs()),
-          proteinAmount: MacroCalc.getTotalProteinsGoal(kcalDiff.abs()),
+          kcalDiff,
         );
       }
       return dateTime;

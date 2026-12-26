@@ -40,6 +40,9 @@ class TrackedDayEntity extends Equatable {
   final double? vitaminB12Goal;
   final double? magnesiumGoal;
 
+  /// Whether the macro goals were set in grams (#642); see [TrackedDayDBO].
+  final bool? macroGoalsInGrams;
+
   const TrackedDayEntity({
     required this.day,
     required this.calorieGoal,
@@ -60,6 +63,7 @@ class TrackedDayEntity extends Equatable {
     this.vitaminDGoal,
     this.vitaminB12Goal,
     this.magnesiumGoal,
+    this.macroGoalsInGrams,
   });
 
   factory TrackedDayEntity.fromTrackedDayDBO(TrackedDayDBO trackedDayDBO) {
@@ -90,6 +94,7 @@ class TrackedDayEntity extends Equatable {
       vitaminDGoal: trackedDayDBO.vitaminDGoal,
       vitaminB12Goal: trackedDayDBO.vitaminB12Goal,
       magnesiumGoal: trackedDayDBO.magnesiumGoal,
+      macroGoalsInGrams: trackedDayDBO.macroGoalsInGrams,
     );
   }
 
@@ -173,5 +178,6 @@ class TrackedDayEntity extends Equatable {
         vitaminDGoal,
         vitaminB12Goal,
         magnesiumGoal,
+        macroGoalsInGrams,
       ];
 }

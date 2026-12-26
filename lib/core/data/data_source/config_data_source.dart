@@ -67,6 +67,10 @@ class ConfigDataSource {
       merged.healthDeletedExternalIds = profile.healthDeletedExternalIds;
       merged.healthDeletedWorkouts = profile.healthDeletedWorkouts;
       merged.trackedDaysOffsetMinutes = profile.trackedDaysOffsetMinutes;
+      merged.userMacroGoalsInGrams = profile.userMacroGoalsInGrams;
+      merged.userCarbGoalGrams = profile.userCarbGoalGrams;
+      merged.userProteinGoalGrams = profile.userProteinGoalGrams;
+      merged.userFatGoalGrams = profile.userFatGoalGrams;
       merged.isDemoData = profile.isDemoData;
       merged.userNutrientGoals = profile.userNutrientGoals;
     } else {
@@ -86,6 +90,10 @@ class ConfigDataSource {
       merged.healthDeletedExternalIds = null;
       merged.healthDeletedWorkouts = null;
       merged.trackedDaysOffsetMinutes = null;
+      merged.userMacroGoalsInGrams = null;
+      merged.userCarbGoalGrams = null;
+      merged.userProteinGoalGrams = null;
+      merged.userFatGoalGrams = null;
       merged.isDemoData = null;
       merged.userNutrientGoals = null;
     }
@@ -282,6 +290,26 @@ class ConfigDataSource {
     await _update((c) => c.userFatGoalPct = fatGoalPct);
   }
 
+  /// #642: stores absolute macro goals and switches to them, in one write.
+  Future<void> setConfigMacroGoalGrams(
+    double carbGrams,
+    double proteinGrams,
+    double fatGrams,
+  ) async {
+    await _update((c) {
+      c.userMacroGoalsInGrams = true;
+      c.userCarbGoalGrams = carbGrams;
+      c.userProteinGoalGrams = proteinGrams;
+      c.userFatGoalGrams = fatGrams;
+    });
+  }
+
+  /// #642: switches between gram goals and the percentage split. The gram
+  /// values are kept either way, so switching back restores them.
+  Future<void> setConfigMacroGoalsInGrams(bool inGrams) async {
+    await _update((c) => c.userMacroGoalsInGrams = inGrams);
+  }
+
   Future<void> setConfigShowActivityTracking(bool show) async {
     await _update((c) => c.showActivityTracking = show);
   }
@@ -454,6 +482,10 @@ class ConfigDataSource {
     required double? fatGoalPct,
     required Map<String, int>? mealKcalSharesPct,
     required int? dailyWaterGoalMl,
+    required bool? macroGoalsInGrams,
+    required double? carbGoalGrams,
+    required double? proteinGoalGrams,
+    required double? fatGoalGrams,
     required Map<String, double>? nutrientGoals,
   }) async {
     await _update((c) {
@@ -465,6 +497,10 @@ class ConfigDataSource {
           ? null
           : Map<String, int>.from(mealKcalSharesPct);
       c.dailyWaterGoalMl = dailyWaterGoalMl;
+      c.userMacroGoalsInGrams = macroGoalsInGrams;
+      c.userCarbGoalGrams = carbGoalGrams;
+      c.userProteinGoalGrams = proteinGoalGrams;
+      c.userFatGoalGrams = fatGoalGrams;
       // An empty map stays one: cleared, not never set (#1316).
       c.userNutrientGoals = nutrientGoals == null
           ? null

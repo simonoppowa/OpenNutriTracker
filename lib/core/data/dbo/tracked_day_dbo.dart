@@ -64,6 +64,13 @@ class TrackedDayDBO extends HiveObject {
   @HiveField(18)
   double? magnesiumGoal;
 
+  // #642: whether the three macro goals above were set in grams, so the
+  // day's activities are not in them. Kept per row because the setting can
+  // change after the row was written. Null on rows from before gram goals
+  // existed, which all hold the percentage split.
+  @HiveField(19)
+  bool? macroGoalsInGrams;
+
   TrackedDayDBO({
     required this.day,
     required this.calorieGoal,
@@ -84,6 +91,7 @@ class TrackedDayDBO extends HiveObject {
     this.vitaminDGoal,
     this.vitaminB12Goal,
     this.magnesiumGoal,
+    this.macroGoalsInGrams,
   });
 
   /// The calendar day this row holds (#1309): [day], unless its date in
@@ -126,6 +134,7 @@ class TrackedDayDBO extends HiveObject {
       vitaminDGoal: entity.vitaminDGoal,
       vitaminB12Goal: entity.vitaminB12Goal,
       magnesiumGoal: entity.magnesiumGoal,
+      macroGoalsInGrams: entity.macroGoalsInGrams,
     );
   }
 

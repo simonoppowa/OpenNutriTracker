@@ -3,7 +3,6 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/add_user_activity_usercase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
-import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 
 /// Writes an activity and raises the day's budget by what it burned — the
@@ -63,17 +62,13 @@ class LogUserActivityUsecase {
   }
 
   /// Moves the goals of [day] by [kcalDiff] burned calories, down as well as
-  /// up. A day without a tracked row has no goal to move.
+  /// up. A day without a tracked row has no goal to move. A day whose macro
+  /// goals were set in grams keeps them (#642).
   ///
   /// For a caller that changed the energy of an activity already credited to
   /// [day]. Call it under [withTrackedDayLock] together with that change.
   Future<void> changeDayGoals(DateTime day, double kcalDiff) async {
     await _addTrackedDayUsecase.increaseDayCalorieGoal(day, kcalDiff);
-    await _addTrackedDayUsecase.increaseDayMacroGoals(
-      day,
-      carbsAmount: MacroCalc.getTotalCarbsGoal(kcalDiff),
-      fatAmount: MacroCalc.getTotalFatsGoal(kcalDiff),
-      proteinAmount: MacroCalc.getTotalProteinsGoal(kcalDiff),
-    );
+    await _addTrackedDayUsecase.addDayActivityMacroGoals(day, kcalDiff);
   }
 }
