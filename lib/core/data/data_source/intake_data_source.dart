@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 
 class IntakeDataSource {
@@ -42,7 +43,7 @@ class IntakeDataSource {
       _intakeBox.values.any(
         (intake) => DayBoundaryCalc.isMomentInLogicalDayMinutes(
           day,
-          intake.dateTime,
+          intake.loggedWallClock,
           dayStartMinutes,
         ),
       );
@@ -71,6 +72,7 @@ class IntakeDataSource {
           type: dbo.type,
           meal: dbo.meal,
           dateTime: dbo.dateTime,
+          loggedUtcOffsetMinutes: dbo.loggedUtcOffsetMinutes,
         ),
       ),
       (dbo) => isBlankId(dbo.id) ? null : dbo.id,
@@ -86,7 +88,7 @@ class IntakeDataSource {
   /// any two equal rows do. Changing this list moves every derived id, and
   /// re-importing an old backup would then duplicate its blank-id rows.
   static List<String?> _contentOf(IntakeDBO dbo) => [
-    dbo.dateTime.toIso8601String(),
+    LoggedTime.exportText(dbo.dateTime, dbo.loggedUtcOffsetMinutes),
     dbo.type.name,
     contentNumber(dbo.amount),
     dbo.unit,
@@ -164,7 +166,7 @@ class IntakeDataSource {
           (intake) =>
               DayBoundaryCalc.isMomentInLogicalDayMinutes(
                 day,
-                intake.dateTime,
+                intake.loggedWallClock,
                 totalMinutes,
               ) &&
               intake.type == intakeType,
@@ -317,6 +319,7 @@ class IntakeDataSource {
         type: dbo.type,
         meal: rewrite(dbo.meal),
         dateTime: dbo.dateTime,
+        loggedUtcOffsetMinutes: dbo.loggedUtcOffsetMinutes,
       );
       await box.put(entry.key, updated);
       undo?.add(() => box.put(entry.key, dbo));

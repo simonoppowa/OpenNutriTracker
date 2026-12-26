@@ -30,7 +30,11 @@ class _TwoProfiles extends HiveDBProvider {
   }
 }
 
-IntakeDBO _intake(String id, DateTime dateTime) => IntakeDBO(
+IntakeDBO _intake(
+  String id,
+  DateTime dateTime, {
+  int? loggedUtcOffsetMinutes,
+}) => IntakeDBO(
   id: id,
   unit: 'g',
   amount: 100,
@@ -59,6 +63,7 @@ IntakeDBO _intake(String id, DateTime dateTime) => IntakeDBO(
     source: MealSourceDBO.custom,
   ),
   dateTime: dateTime,
+  loggedUtcOffsetMinutes: loggedUtcOffsetMinutes,
 );
 
 void main() {
@@ -126,5 +131,20 @@ void main() {
     // With the day starting at 04:00, 02:00 is still Friday.
     expect(await source.hasIntakeOn(saturday, 4 * 60), isFalse);
     expect(await source.hasIntakeOn(friday, 4 * 60), isTrue);
+  });
+
+  test('hasIntakeOn keeps an entry on the day it was logged on in another '
+      'time zone, as the Diary does (#1309)', () async {
+    // 01:30 on Saturday in UTC, logged at 22:30 on Friday in UTC-3.
+    await source.addIntake(
+      _intake(
+        'a',
+        DateTime.utc(2026, 6, 13, 1, 30).toLocal(),
+        loggedUtcOffsetMinutes: -180,
+      ),
+    );
+
+    expect(await source.hasIntakeOn(DateTime(2026, 6, 12), 0), isTrue);
+    expect(await source.hasIntakeOn(DateTime(2026, 6, 13), 0), isFalse);
   });
 }
