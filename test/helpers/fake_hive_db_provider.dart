@@ -1,3 +1,4 @@
+import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
@@ -17,7 +18,8 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 /// Test double for [HiveDBProvider]. Data sources now resolve their box
 /// through the provider, so unit tests inject the box(es) they need here.
 /// Accessing a box that wasn't provided throws, which keeps tests honest
-/// about what they actually touch.
+/// about what they actually touch. The user box is the one exception: without
+/// one, looking up the profile finds none, see [_NoUserBox].
 class FakeHiveDBProvider extends HiveDBProvider {
   final Box<ConfigDBO>? _configBox;
   final Box<ConfigDBO>? _appConfigBox;
@@ -93,7 +95,7 @@ class FakeHiveDBProvider extends HiveDBProvider {
   @override
   Box<UserActivityDBO> get userActivityBox => _require(_userActivityBox);
   @override
-  Box<UserDBO> get userBox => _require(_userBox);
+  Box<UserDBO> get userBox => _userBox ?? _NoUserBox();
   @override
   Box<TrackedDayDBO> get trackedDayBox => _require(_trackedDayBox);
   @override
@@ -115,4 +117,12 @@ class FakeHiveDBProvider extends HiveDBProvider {
   Box<FavouriteMealDBO> get favouriteMealBox => _require(_favouriteMealBox);
   @override
   Box<ProfileDBO> get profileBox => _require(_profileBox);
+}
+
+/// Stands in when a test gives no user box. Writing a tracked day looks up
+/// the profile's weight goal (#548), so a test about tracked days alone reads
+/// "no profile saved". Any other use of the box still throws.
+class _NoUserBox extends Fake implements Box<UserDBO> {
+  @override
+  UserDBO? get(dynamic key, {UserDBO? defaultValue}) => defaultValue;
 }

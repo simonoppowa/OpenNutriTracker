@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
@@ -520,8 +521,13 @@ void main() {
   group('a profile an older build left without any row', () {
     final label = DateTime.utc(2026, 9, 20);
 
-    Future<TrackedDayGoals> currentGoals() async =>
-        (kcal: 2000.0, carbs: 250.0, fat: 70.0, protein: 100.0);
+    Future<TrackedDayGoals> currentGoals() async => (
+      kcal: 2000.0,
+      carbs: 250.0,
+      fat: 70.0,
+      protein: 100.0,
+      weightGoal: UserWeightGoalDBO.gainWeight,
+    );
 
     test('gets the row of a day with entries, from the current goal raised '
         'by its activity, totals summed from its entries', () async {
@@ -535,6 +541,7 @@ void main() {
       expect(row.caloriesTracked, 200);
       expect(row.carbsTracked, 40);
       expect(row.calorieGoal, 2150);
+      expect(row.weightGoal, UserWeightGoalDBO.gainWeight);
       expect(row.carbsGoal, 250 + MacroCalc.getTotalCarbsGoal(150));
     });
 
@@ -673,7 +680,13 @@ void main() {
           // The pass's one await: another screen logs a food on the same
           // day meanwhile, creating its row.
           await addFood(label);
-          return (kcal: 1234.0, carbs: 1.0, fat: 1.0, protein: 1.0);
+          return (
+            kcal: 1234.0,
+            carbs: 1.0,
+            fat: 1.0,
+            protein: 1.0,
+            weightGoal: null,
+          );
         },
       );
 

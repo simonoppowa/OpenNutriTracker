@@ -2,10 +2,18 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
+import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart';
 
 class TrackedDayEntity extends Equatable {
   static const maxKcalDifferenceOverGoal = 500;
   static const maxKcalDifferenceUnderGoal = 1000;
+
+  /// The same two limits mirrored for a day tracked under "gain weight"
+  /// (#548). By default that goal adds 500 kcal to the calorie goal, so a day
+  /// 500 under has no surplus left, just as a day 500 over has no deficit left
+  /// when losing weight.
+  static const maxKcalDifferenceOverGoalWhenGaining = maxKcalDifferenceUnderGoal;
+  static const maxKcalDifferenceUnderGoalWhenGaining = maxKcalDifferenceOverGoal;
 
   final DateTime day;
   final double calorieGoal;
@@ -40,6 +48,10 @@ class TrackedDayEntity extends Equatable {
   final double? vitaminB12Goal;
   final double? magnesiumGoal;
 
+  /// The weight goal the day was tracked under. Null on days from before it
+  /// was stored; those keep the limits they were always rated by.
+  final UserWeightGoalEntity? weightGoal;
+
   const TrackedDayEntity({
     required this.day,
     required this.calorieGoal,
@@ -60,6 +72,7 @@ class TrackedDayEntity extends Equatable {
     this.vitaminDGoal,
     this.vitaminB12Goal,
     this.magnesiumGoal,
+    this.weightGoal,
   });
 
   factory TrackedDayEntity.fromTrackedDayDBO(TrackedDayDBO trackedDayDBO) {
@@ -90,6 +103,11 @@ class TrackedDayEntity extends Equatable {
       vitaminDGoal: trackedDayDBO.vitaminDGoal,
       vitaminB12Goal: trackedDayDBO.vitaminB12Goal,
       magnesiumGoal: trackedDayDBO.magnesiumGoal,
+      weightGoal: trackedDayDBO.weightGoal == null
+          ? null
+          : UserWeightGoalEntity.fromUserWeightGoalDBO(
+              trackedDayDBO.weightGoal!,
+            ),
     );
   }
 
@@ -144,11 +162,17 @@ class TrackedDayEntity extends Equatable {
 
   bool _hasExceededMaxKcalDifferenceGoal(double calorieGoal, caloriesTracked) {
     double difference = calorieGoal - caloriesTracked;
+    final (maxOver, maxUnder) = weightGoal == UserWeightGoalEntity.gainWeight
+        ? (
+            maxKcalDifferenceOverGoalWhenGaining,
+            maxKcalDifferenceUnderGoalWhenGaining,
+          )
+        : (maxKcalDifferenceOverGoal, maxKcalDifferenceUnderGoal);
 
     if (calorieGoal < caloriesTracked) {
-      return difference.abs() < maxKcalDifferenceOverGoal;
+      return difference.abs() < maxOver;
     } else {
-      return difference < maxKcalDifferenceUnderGoal;
+      return difference < maxUnder;
     }
   }
 
@@ -173,5 +197,6 @@ class TrackedDayEntity extends Equatable {
         vitaminDGoal,
         vitaminB12Goal,
         magnesiumGoal,
+        weightGoal,
       ];
 }
