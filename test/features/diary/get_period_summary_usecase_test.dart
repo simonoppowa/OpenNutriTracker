@@ -52,6 +52,7 @@ IntakeDBO _food(
   double? kcal, {
   IntakeTypeDBO type = IntakeTypeDBO.lunch,
   double amount = 100,
+  int? loggedUtcOffsetMinutes,
 }) => IntakeDBO(
   id: '$at-$kcal',
   unit: 'g',
@@ -81,6 +82,7 @@ IntakeDBO _food(
     ),
   ),
   dateTime: at,
+  loggedUtcOffsetMinutes: loggedUtcOffsetMinutes,
 );
 
 /// A row whose running total disagrees with the entries on purpose.
@@ -186,6 +188,28 @@ void main() {
     );
 
     expect(result.days.map((day) => day.eaten?.kcal), [200, 400, 300]);
+  });
+
+  test('keeps a food on the day it was logged after a zone change', () async {
+    final result = await summary(
+      week,
+      intakes: [
+        // 22:30 on the 5th in UTC-3, read further east.
+        _food(
+          DateTime.utc(2026, 10, 6, 1, 30).toLocal(),
+          200,
+          loggedUtcOffsetMinutes: -180,
+        ),
+        // 00:30 on the 7th in UTC+13, read further west.
+        _food(
+          DateTime.utc(2026, 10, 6, 11, 30).toLocal(),
+          300,
+          loggedUtcOffsetMinutes: 780,
+        ),
+      ],
+    );
+
+    expect(result.days.map((day) => day.eaten?.kcal), [200, null, 300]);
   });
 
   test('has no average without a logged day', () async {

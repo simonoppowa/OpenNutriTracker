@@ -32,7 +32,7 @@ class GetPeriodSummaryUsecase {
         final eaten = <String, PeriodFiguresEntity>{};
         for (final dbo in await _intakeRepository.getAllIntakesDBO()) {
           final key = DayBoundaryCalc.dayKeyOf(
-            dbo.dateTime,
+            dbo.loggedWallClock,
             config.dayStartOffsetTotalMinutes,
           );
           if (!range.containsKey(key)) continue;

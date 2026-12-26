@@ -35,6 +35,38 @@ import 'package:opennutritracker/features/settings/domain/tracked_day_boundary_r
 /// CSV is a one-way spreadsheet-friendly view for analysis / sharing.
 enum ExportFormat { json, csv }
 
+/// Hands [bytes] to the platform's save dialog, offering [fileName].
+///
+/// Returns where the platform says the file went, or null when the user
+/// dismissed the dialog. Throws when the platform reports the write failed.
+typedef SaveExportFile =
+    Future<Uri?> Function(String fileName, Uint8List bytes);
+
+Future<Uri?> _saveWithFilePicker(String fileName, Uint8List bytes) =>
+    FilePicker.saveFile(
+      fileName: fileName,
+      type: FileType.custom,
+      allowedExtensions: [_exportExtension],
+      bytes: bytes,
+    );
+
+const _exportExtension = 'zip';
+
+/// An export whose bytes reached the location the user picked.
+class SavedExport {
+  /// The name the file was saved under, when the platform's answer carries
+  /// one.
+  ///
+  /// It can differ from the name offered in the save dialog: Android's
+  /// document providers rename a file that would replace an existing one,
+  /// so a second export to Downloads lands as
+  /// `opennutritracker-export (1).zip` (#763). Null when the answer names
+  /// no file, for example a Downloads document id like `msf:1234`.
+  final String? fileName;
+
+  const SavedExport({this.fileName});
+}
+
 class ExportDataUsecase {
   final UserActivityRepository _userActivityRepository;
   final IntakeRepository _intakeRepository;
@@ -46,6 +78,10 @@ class ExportDataUsecase {
   final ConfigRepository _configRepository;
   final FavouriteMealRepository _favouriteMealRepository;
 
+  /// Seam for tests: `FilePicker.saveFile` is static and needs a platform
+  /// channel.
+  final SaveExportFile _saveFile;
+
   ExportDataUsecase(
     this._userActivityRepository,
     this._intakeRepository,
@@ -55,8 +91,9 @@ class ExportDataUsecase {
     this._weightLogRepository,
     this._customActivityTemplateRepository,
     this._configRepository,
-    this._favouriteMealRepository,
-  );
+    this._favouriteMealRepository, {
+    SaveExportFile saveFile = _saveWithFilePicker,
+  }) : _saveFile = saveFile;
 
   /// Exports user activity, intake, tracked day, recipe, weight-log, Custom
   /// activity template and favourites data, plus the profile's goal
@@ -72,7 +109,12 @@ class ExportDataUsecase {
   ///
   /// With a [range], only what the Diary lists on those days goes in; see
   /// [assembleArchive].
-  Future<bool> exportData(
+  ///
+  /// Returns the [SavedExport] once the zip is written, or null when the
+  /// user dismissed the save dialog. A save under another name than
+  /// [exportZipFileName] is a success too: the platform picked a free name
+  /// rather than replace an older export (#763).
+  Future<SavedExport?> exportData(
     String exportZipFileName,
     String userActivityJsonFileName,
     String userIntakeJsonFileName,
@@ -122,30 +164,65 @@ class ExportDataUsecase {
       ExportImportFailureReason.writeFailed,
       'Could not save $exportZipFileName',
       () async {
-        final result = await FilePicker.saveFile(
-          fileName: exportZipFileName,
-          type: FileType.custom,
-          allowedExtensions: ['zip'],
-          bytes: Uint8List.fromList(zipBytes),
+        final savedUri = await _saveFile(
+          exportZipFileName,
+          Uint8List.fromList(zipBytes),
         );
 
-        if (result == null) {
+        if (savedUri == null) {
           // User cancelled the save dialog.
-          return false;
+          return null;
         }
 
-        ExportWriteVerifier.verify(result, zipBytes.length);
-        return true;
+        // Reads back whatever savedUri points at, so a renamed file is
+        // checked at its new name, not the one we offered.
+        ExportWriteVerifier.verify(savedUri, zipBytes.length);
+        return SavedExport(fileName: _savedFileName(savedUri));
       },
     );
+  }
+
+  /// The file name at the end of [savedUri], or null when it is not one.
+  ///
+  /// Android hands back the saved document's URI path. It ends in the file
+  /// name when the user saves through the device's storage root
+  /// (`/document/primary:Download/x (1).zip`), but is an opaque id when
+  /// they save through the Downloads root (`/document/2106` on a Pixel 6,
+  /// `/document/msf:1234` elsewhere). Only a last segment ending in `.zip`
+  /// is taken for a name, so an id is never shown to the user as one.
+  ///
+  /// Saved with no folder in between, the segment starts with the volume
+  /// (`/document/primary:x.zip`, `home:` for the Documents root, an id like
+  /// `1A2B-3C4D:` for an SD card), which is no part of the name.
+  ///
+  /// Only the last segment is decoded, and a name that does not decode
+  /// (`%FF` is valid URI syntax but not UTF-8) is left unknown. The file is
+  /// already written by now, so this must never throw: anything thrown
+  /// here would be reported as a failed write.
+  static String? _savedFileName(Uri savedUri) {
+    final segments = savedUri.path.split('/');
+    final startsWithVolume =
+        !savedUri.isScheme('file') &&
+        segments.length > 1 &&
+        segments[segments.length - 2] == 'document';
+    String last;
+    try {
+      last = Uri.decodeComponent(segments.last);
+    } on FormatException {
+      return null;
+    } on ArgumentError {
+      return null;
+    }
+    if (startsWithVolume) last = last.substring(last.indexOf(':') + 1);
+    if (!last.toLowerCase().endsWith('.$_exportExtension')) return null;
+    return last;
   }
 
   /// Builds the bundle in memory, without touching the file picker.
   ///
   /// Split out so a test can assert what actually lands in the archive.
-  /// `exportData` cannot be driven from a test — it ends in
-  /// `FilePicker.saveFile` — so before this seam existed, the only thing
-  /// covered was which photo paths get *collected*. Nothing checked that
+  /// Before this seam existed, the only thing covered was which photo
+  /// paths get *collected*. Nothing checked that
   /// the bytes reached the zip under the right name, which is the half of
   /// #1061 that matters to someone restoring a backup.
   ///
@@ -208,7 +285,7 @@ class ExportDataUsecase {
           // An imported workout's date is always a clock reading, as in
           // UserActivityDataSource.
           if (takeIfInRange(
-            activity.date,
+            activity.loggedWallClock,
             clockReading: activity.externalId != null,
           ))
             activity,
@@ -232,7 +309,7 @@ class ExportDataUsecase {
       // Intake dataset
       final fullIntake = [
         for (final intake in await _intakeRepository.getAllIntakesDBO())
-          if (takeIfInRange(intake.dateTime)) intake,
+          if (takeIfInRange(intake.loggedWallClock)) intake,
       ];
       if (format == ExportFormat.json) {
         final bytes = utf8.encode(

@@ -619,6 +619,45 @@ void main() {
       ]);
     });
 
+    test('goes by the clock an entry was logged on (#1309)', () async {
+      // 23:30 on the 3rd and 22:30 on the 6th in UTC-3, read further east.
+      for (final at in [
+        DateTime.utc(2026, 10, 4, 2, 30),
+        DateTime.utc(2026, 10, 7, 1, 30),
+      ]) {
+        await intakes.upsertAllIntakeDBOs([
+          IntakeDBO.fromIntakeEntity(toastAt(at.toLocal()))
+            ..loggedUtcOffsetMinutes = -180,
+        ]);
+        final ride = UserActivityDBO.fromUserActivityEntity(
+          rideAt(at.toLocal()),
+        );
+        await activityBox.add(
+          UserActivityDBO(
+            ride.id,
+            ride.duration,
+            ride.burnedKcal,
+            ride.date,
+            ride.physicalActivityDBO,
+            loggedUtcOffsetMinutes: -180,
+          ),
+        );
+      }
+
+      final json = await export(ExportFormat.json, range: range);
+
+      for (final (name, field) in [
+        ('user_intake.json', 'dateTime'),
+        ('user_activity.json', 'date'),
+      ]) {
+        expect(
+          (jsonDecode(text(json, name)) as List).map((row) => row[field]),
+          ['2026-10-06T22:30:00.000'],
+          reason: name,
+        );
+      }
+    });
+
     test('as CSV has a header and one line per day with an entry', () async {
       await fillDiary();
 
