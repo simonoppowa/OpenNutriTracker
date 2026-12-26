@@ -33,7 +33,7 @@ bool mealMatchesSearch(MealEntity meal, String query) {
   final text = _normalize('${meal.name ?? ''} ${meal.brands ?? ''}');
   final textWords = _words(text);
   return words.every(
-    (word) => word.length > 2 || isWrittenWithoutSpaces(word)
+    (word) => word.length > 2 || isUnspaced(word)
         ? text.contains(word)
         : textWords.any((textWord) => textWord.startsWith(word)),
   );
