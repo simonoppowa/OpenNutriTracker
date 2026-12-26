@@ -125,9 +125,10 @@ class UserImageStorage {
   ///
   /// If the on-device WebP encoder is unavailable for some reason
   /// (very old hardware, simulator quirks), `FlutterImageCompress`
-  /// returns `null` and we fall back to copying the source bytes
-  /// verbatim — the file extension stays `.webp` either way so callers
-  /// don't have to branch on it.
+  /// returns `null`, or no bytes at all when Android cannot encode the
+  /// picture (WebP ends at 16383px a side), and we fall back to copying
+  /// the source bytes verbatim — the file extension stays `.webp` either
+  /// way so callers don't have to branch on it.
   static Future<String> importFrom({
     required UserImageKind kind,
     required String ownerId,
@@ -136,7 +137,7 @@ class UserImageStorage {
     final imagesDir = await ensureDirectory(kind);
     final destPath = '${imagesDir.path}/$ownerId.$_extension';
     final compressed = await _compressToWebP(sourcePath);
-    if (compressed != null) {
+    if (compressed != null && compressed.isNotEmpty) {
       await File(destPath).writeAsBytes(compressed, flush: true);
     } else {
       await File(sourcePath).copy(destPath);

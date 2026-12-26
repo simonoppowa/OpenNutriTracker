@@ -5,6 +5,7 @@ import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/favourite_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/meal_photo_usage_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
@@ -263,6 +264,7 @@ void main() {
       await DeleteRecipeUseCase(
         RecipeRepository(recipes),
         repository,
+        MealPhotoUsageDataSource(provider),
       ).delete('r1');
 
       expect(recipeBox.isEmpty, isTrue);

@@ -1,5 +1,7 @@
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -15,6 +17,26 @@ class _FakePathProvider extends PathProviderPlatform with MockPlatformInterfaceM
 
   @override
   Future<String?> getApplicationDocumentsPath() async => documentsPath;
+}
+
+/// The Android plugin when `Bitmap.compress` fails, as it does for a picture
+/// taller than WebP's 16383 px: no error, only an empty answer.
+class _EmptyImageCompress extends Fake
+    with MockPlatformInterfaceMixin
+    implements FlutterImageCompressPlatform {
+  @override
+  Future<Uint8List?> compressWithFile(
+    String path, {
+    int minWidth = 1920,
+    int minHeight = 1080,
+    int inSampleSize = 1,
+    int quality = 95,
+    int rotate = 0,
+    bool autoCorrectionAngle = true,
+    CompressFormat format = CompressFormat.jpeg,
+    bool keepExif = false,
+    int numberOfRetries = 5,
+  }) async => Uint8List(0);
 }
 
 void main() {
@@ -103,6 +125,23 @@ void main() {
         sourcePath: source.path,
       );
       expect(mealRelative, 'meal_images/meal-1.webp');
+    });
+
+    test('importFrom keeps the original when the encoder returns nothing', () async {
+      final real = FlutterImageCompressPlatform.instance;
+      FlutterImageCompressPlatform.instance = _EmptyImageCompress();
+      addTearDown(() => FlutterImageCompressPlatform.instance = real);
+      final source = File('${tempRoot.path}/tall.png');
+      await source.writeAsBytes([1, 2, 3, 4]);
+
+      final relative = await UserImageStorage.importFrom(
+        kind: UserImageKind.recipe,
+        ownerId: 'tall',
+        sourcePath: source.path,
+      );
+
+      final stored = File(await UserImageStorage.absolutePath(relative));
+      expect(await stored.readAsBytes(), [1, 2, 3, 4]);
     });
 
     test(

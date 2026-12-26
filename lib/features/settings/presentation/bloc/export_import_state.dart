@@ -126,14 +126,18 @@ class RecipeJsonImportResultState extends ExportImportState {
   final int skipped;
   final List<String> errorMessages;
 
+  /// Recipes that were imported without the photo they link to (#1140).
+  final List<MissingRecipePhoto> missingPhotos;
+
   const RecipeJsonImportResultState({
     required this.imported,
     required this.skipped,
     required this.errorMessages,
+    this.missingPhotos = const [],
   });
 
   @override
-  List<Object?> get props => [imported, skipped, errorMessages];
+  List<Object?> get props => [imported, skipped, errorMessages, missingPhotos];
 }
 
 /// Recipe JSON import produced no successful recipes.

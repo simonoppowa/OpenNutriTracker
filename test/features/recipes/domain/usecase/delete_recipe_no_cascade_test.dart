@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/data/data_source/meal_photo_usage_data_source.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
@@ -40,6 +41,9 @@ class _NoFavourites implements FavouriteMealRepository {
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }
+
+/// The recipe here has no photo, so nothing is looked up.
+class _UnaskedPhotoUsage extends Fake implements MealPhotoUsageDataSource {}
 
 void main() {
   test(
@@ -92,7 +96,11 @@ void main() {
       final beforeMealCode = loggedIntake.meal.code;
 
       // Delete the recipe.
-      final useCase = DeleteRecipeUseCase(repo, _NoFavourites());
+      final useCase = DeleteRecipeUseCase(
+        repo,
+        _NoFavourites(),
+        _UnaskedPhotoUsage(),
+      );
       await useCase.delete(recipe.id);
 
       // Recipe is gone from the repository.
