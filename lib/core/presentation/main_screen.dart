@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/presentation/widgets/home_appbar.dart';
 import 'package:opennutritracker/features/home/home_page.dart';
 import 'package:opennutritracker/core/presentation/widgets/main_appbar.dart';
 import 'package:opennutritracker/features/profile/profile_page.dart';
+import 'package:opennutritracker/features/settings/presentation/opened_file_dialogs.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -31,6 +32,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   /// screen twice — but it would spend two channel round trips finding out.
   bool _checkingHealthRationale = false;
 
+  /// Files other apps open with this one (#621).
+  late final _openedFileDialogs = OpenedFileDialogs(this);
+
   late List<Widget> _bodyPages;
   late List<PreferredSizeWidget> _appbarPages;
 
@@ -39,10 +43,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _loadConfigDrivenUi();
+    _openedFileDialogs.start();
   }
 
   @override
   void dispose() {
+    _openedFileDialogs.stop();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

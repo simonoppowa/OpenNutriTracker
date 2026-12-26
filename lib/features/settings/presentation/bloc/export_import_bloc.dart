@@ -87,7 +87,7 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
         emit(ExportImportLoadingState());
 
         final result = event.format == ExportFormat.csv
-            ? await _importDataUsecase.importDataCsv()
+            ? await _importDataUsecase.importDataCsv(filePath: event.filePath)
             : await _importDataUsecase.importData(
                 userActivityJsonFileName,
                 userIntakeJsonFileName,
@@ -97,6 +97,7 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
                 customActivityTemplateJsonFileName,
                 goalSettingsJsonFileName: goalSettingsJsonFileName,
                 favouriteJsonFileName: favouriteJsonFileName,
+                filePath: event.filePath,
               );
         if (result) {
           await _syncTodayGoals();
@@ -181,7 +182,10 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
     on<ImportMealsJsonEvent>((event, emit) async {
       try {
         emit(ExportImportLoadingState());
-        final result = await _importMealsJsonUsecase.importFromPickedFile();
+        final filePath = event.filePath;
+        final result = filePath == null
+            ? await _importMealsJsonUsecase.importFromPickedFile()
+            : await _importMealsJsonUsecase.importFromFile(filePath);
         if (result == null) {
           // User cancelled the file picker.
           emit(ExportImportInitial());
@@ -203,7 +207,10 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
     on<ImportRecipesJsonEvent>((event, emit) async {
       try {
         emit(ExportImportLoadingState());
-        final result = await _importRecipesJsonUsecase.importFromPickedFile();
+        final filePath = event.filePath;
+        final result = filePath == null
+            ? await _importRecipesJsonUsecase.importFromPickedFile()
+            : await _importRecipesJsonUsecase.importFromFile(filePath);
         if (result == null) {
           emit(ExportImportInitial());
         } else if (result.imported == 0) {

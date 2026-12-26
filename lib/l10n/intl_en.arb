@@ -1607,6 +1607,19 @@
   "@calendarNextMonthLabel": {
     "description": "Screen reader label of the Diary calendar's right arrow."
   },
+  "openedFileImportDescription": "Another app asked OpenNutriTracker to open this file:\n{fileName}\n\nNothing is imported until you choose to import it.",
+  "@openedFileImportDescription": {
+    "description": "Shown in the import dialogs when a file was opened with the app from another app, before anything is imported.",
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "openedFileTooLargeLabel": "This file is too large to open from another app. If it is an OpenNutriTracker backup, import it from Settings instead.",
+  "@openedFileTooLargeLabel": {
+    "description": "Shown when a file was opened with the app from another app and is over the size limit for that."
+  },
   "removeIngredientLabel": "Remove ingredient",
   "@removeIngredientLabel": {
     "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."

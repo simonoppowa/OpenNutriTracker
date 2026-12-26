@@ -486,6 +486,23 @@ Header lookup is case-insensitive.
 | `protein_goal`      | number | no       | g.                                   |
 | `protein_tracked`   | number | no       | g.                                   |
 
+## Opening a file from another app (Android)
+
+OpenNutriTracker is offered under "Open with" for `.zip` and `.json` files. It
+shows the import dialog for that file, and nothing is imported before you
+confirm. A `.zip` is treated as an export bundle; a `.json` is a
+[meals](../lib/core/utils/json_meal_importer.dart) or
+[recipes](../lib/core/utils/json_recipe_importer.dart) file, and you choose which.
+
+Android goes by the type the other app reports, so the app is offered for every
+zip and JSON file, not only for its own. When an app reports a generic type
+(`application/octet-stream` or `text/plain`), OpenNutriTracker is offered only
+if the file's address ends in `.zip` or `.json`, which many download lists do not
+include.
+
+Files up to 100 MB can be opened this way (10 MB for `.json`), and a `.zip` may
+unpack to at most 200 MB. Larger ones can still be imported from Settings.
+
 ## Round-trip guarantee
 
 Intakes and activities round-trip cleanly through

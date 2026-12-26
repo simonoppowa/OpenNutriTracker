@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
@@ -130,6 +132,20 @@ void main() {
 
     tearDown(() async {
       await customMealBox.deleteFromDisk();
+    });
+
+    test('an opened file is read from its path (#621)', () async {
+      final dir = Directory.systemTemp.createTempSync('opened_meals');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/opened.tmp')
+        ..writeAsStringSync(
+          '{"name":"Apple","kcal":95,"protein":0.5,"carbs":25,"fat":0.3}',
+        );
+
+      final result = await sut.importFromFile(file.path);
+
+      expect(result.imported, 1);
+      expect(result.errorMessages, isEmpty);
     });
 
     test('one pasted entry writes one intake and one custom meal', () async {

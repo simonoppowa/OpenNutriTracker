@@ -23,10 +23,14 @@ class ImportDataEvent extends ExportImportEvent {
   /// include recipes — see [ExportDataUsecase] for the asymmetry).
   final ExportFormat format;
 
-  const ImportDataEvent({this.format = ExportFormat.json});
+  /// A file another app opened with this one (#621), or null to let the
+  /// user pick one.
+  final String? filePath;
+
+  const ImportDataEvent({this.format = ExportFormat.json, this.filePath});
 
   @override
-  List<Object?> get props => [format];
+  List<Object?> get props => [format, filePath];
 }
 
 /// User picked a CSV file to import as custom meals.
@@ -65,16 +69,28 @@ class DownloadSampleRecipesJsonEvent extends ExportImportEvent {
   List<Object?> get props => [];
 }
 
-/// User picked a JSON file to import as custom meals (#181).
+/// User chose to import a JSON file as custom meals (#181).
 class ImportMealsJsonEvent extends ExportImportEvent {
+  /// A file another app opened with this one (#621), or null to let the
+  /// user pick one.
+  final String? filePath;
+
+  const ImportMealsJsonEvent({this.filePath});
+
   @override
-  List<Object?> get props => [];
+  List<Object?> get props => [filePath];
 }
 
-/// User picked a JSON file to import as recipes.
+/// User chose to import a JSON file as recipes.
 class ImportRecipesJsonEvent extends ExportImportEvent {
+  /// A file another app opened with this one (#621), or null to let the
+  /// user pick one.
+  final String? filePath;
+
+  const ImportRecipesJsonEvent({this.filePath});
+
   @override
-  List<Object?> get props => [];
+  List<Object?> get props => [filePath];
 }
 
 /// Reset the bloc state — used when the Import dialog flips between CSV
