@@ -10,6 +10,7 @@ MealEntity _meal({
   MealSourceEntity source = MealSourceEntity.off,
   bool detailed = false,
   bool machineTranslatedName = false,
+  bool nameIsForeign = false,
 }) {
   return MealEntity(
     code: code ?? name,
@@ -25,6 +26,7 @@ MealEntity _meal({
     source: source,
     detailed: detailed,
     machineTranslatedName: machineTranslatedName,
+    nameIsForeign: nameIsForeign,
   );
 }
 
@@ -58,6 +60,29 @@ void main() {
     test('is case- and whitespace-insensitive for exact matches', () {
       final meal = _meal(name: '  Milk  ');
       expect(scoreMealRelevance(meal, 'milk'), 1.0);
+    });
+
+    test('puts a name in the app language before a foreign one', () {
+      final ranked = rankMealsByRelevance([
+        _meal(name: 'Pasta', code: 'en', nameIsForeign: true),
+        _meal(name: 'Pasta', code: 'tr', machineTranslatedName: true),
+      ], 'pasta');
+
+      expect([for (final meal in ranked) meal.code], ['tr', 'en']);
+    });
+
+    test('keeps an exact foreign match above the best inexact one', () {
+      final exact = _meal(
+        name: '米饭',
+        nameIsForeign: true,
+        machineTranslatedName: true,
+      );
+      final close = _meal(name: '米饭 汤', detailed: true);
+
+      expect(
+        scoreMealRelevance(exact, '米饭'),
+        greaterThan(scoreMealRelevance(close, '米饭')),
+      );
     });
 
     test('scores a prefix match higher than an unrelated match', () {

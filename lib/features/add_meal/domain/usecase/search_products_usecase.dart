@@ -123,8 +123,20 @@ class SearchProductsUseCase {
     // earlier (its timestamp got bumped via the intent path) keeps that
     // newer timestamp even when a subsequent search re-includes it,
     // letting it remain at the top of the cache-sorted list.
-    await _cachedOffMealDataSource
-        .cacheFromSearch(remote.map(MealDBO.fromMealEntity));
+    //
+    // A food matched under a name in another language is only added when it
+    // is new. Written over the entry the cache has, it would rename a food
+    // the user knows, and the next search in their language would miss it.
+    final known = {
+      if (remote.any((meal) => meal.nameIsForeign))
+        for (final meal in _cachedOffMealDataSource.getAll())
+          _dedupKey(MealEntity.fromMealDBO(meal)),
+    };
+    await _cachedOffMealDataSource.cacheFromSearch([
+      for (final meal in remote)
+        if (!meal.nameIsForeign || !known.contains(_dedupKey(meal)))
+          MealDBO.fromMealEntity(meal),
+    ]);
   }
 
   /// Run a remote search and fall back to an empty list when the source

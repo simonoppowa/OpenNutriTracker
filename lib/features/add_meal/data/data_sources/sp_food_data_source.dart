@@ -11,6 +11,7 @@ import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_const.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_portion_entity.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_food_dto.dart';
 import 'package:opennutritracker/features/add_meal/util/backend_title.dart';
+import 'package:opennutritracker/features/add_meal/util/query_script.dart';
 import 'package:opennutritracker/features/add_meal/util/resolver_relevance.dart'
     show noPortionsPenalty, pageForResolution;
 import 'package:opennutritracker/features/add_meal/util/soft_text_score.dart';
@@ -108,6 +109,24 @@ class SpFoodDataSource {
     }
   }
 
+  /// Searches the names [searchString] can be written in, starting with the
+  /// ones the reader expects (#1712).
+  ///
+  /// 1. The app's language, [locale], unless the query's script rules it
+  ///    out: `米饭` cannot match a German name.
+  /// 2. English, for a query that is not in Han or Cyrillic, in the room the
+  ///    app's language left on the page. Every food has an English name and
+  ///    not every food a translated one, so a few translated matches no
+  ///    longer hide the English ones. Not for the resolver, which logs its
+  ///    first match unread: in Turkish `pasta` is a cake.
+  /// 3. The other languages written in the query's script, when 1 and 2
+  ///    found nothing: `Kartoffel` or `гречка` typed in an English app. A
+  ///    failure here is the search's only if nothing was asked before it.
+  ///
+  /// The other languages wait for an empty page because one spelling often
+  /// names two foods. Asked together with English, `latte` would put the
+  /// Italian "Latte", which is milk, level with the coffee, and the
+  /// resolver logs its first match unread.
   Future<List<SpFoodDTO>> _searchInLocale(
     String? locale,
     String searchString,
@@ -115,31 +134,112 @@ class SpFoodDataSource {
     required bool forResolution,
   }) async {
     final supaBaseClient = locator<SupabaseClient>();
-    if (locale != null) {
-      final localized = await _searchByTranslation(
+    final script = QueryScript.of(searchString);
+    final scriptLocales = SPConst.translationLocalesOf(script);
+    final canBeEnglish =
+        script == QueryScript.latin || script == QueryScript.other;
+
+    final inAppLanguage =
+        locale != null && (canBeEnglish || scriptLocales.contains(locale));
+
+    var localized = const <SpFoodDTO>[];
+    var cut = false;
+    if (inAppLanguage) {
+      (foods: localized, :cut) = await _searchByTranslation(
         supaBaseClient,
-        locale,
+        [locale],
         searchString,
         enabledSources,
         forResolution: forResolution,
       );
-      // Foods without a translation for this locale are only findable
-      // by their English name, so an empty localized result set falls
-      // through to the English search instead of returning nothing.
       if (localized.isNotEmpty) {
         log.fine('Successful localized ($locale) response from Supabase');
-        return localized;
       }
+      // A cut list is a full page even when the source filter shortened it:
+      // the foods it left out have a name in the app's language, and English
+      // would bring them back without it.
+      final full = cut || localized.length >= SPConst.maxNumberOfItems;
+      if (localized.isNotEmpty && (full || forResolution)) return localized;
     }
 
-    final results = await _searchEnglish(
-      supaBaseClient,
-      searchString,
-      enabledSources,
-      forResolution: forResolution,
-    );
-    log.fine('Successful response from Supabase');
+    if (canBeEnglish) {
+      final found = await _addEnglish(
+        supaBaseClient,
+        localized,
+        searchString,
+        enabledSources,
+        englishIsForeign: locale != null,
+        forResolution: forResolution,
+      );
+      if (found.isNotEmpty) return found;
+    } else if (localized.isNotEmpty) {
+      return localized;
+    }
+
+    final otherLocales = [
+      for (final other in scriptLocales)
+        if (other != locale) other,
+    ];
+    if (otherLocales.isEmpty) return const [];
+    final List<SpFoodDTO> results;
+    try {
+      (foods: results, cut: _) = await _searchByTranslation(
+        supaBaseClient,
+        otherLocales,
+        searchString,
+        enabledSources,
+        forResolution: forResolution,
+      );
+    } catch (e) {
+      if (!canBeEnglish && !inAppLanguage) rethrow;
+      log.warning('Other languages unavailable, nothing found: $e');
+      return const [];
+    }
+    log.fine('Searched $otherLocales: ${results.length} results');
+    for (final food in results) {
+      food.nameIsForeign = true;
+    }
     return results;
+  }
+
+  /// [localized] with the foods that match by their English name only behind
+  /// it, up to a full page. A food found both ways keeps its translated name.
+  ///
+  /// The translated rows are a complete answer without the English ones, so
+  /// a failure here costs those and not the page. With no translated rows
+  /// there is nothing to fall back on, and it is the search's failure.
+  Future<List<SpFoodDTO>> _addEnglish(
+    SupabaseClient client,
+    List<SpFoodDTO> localized,
+    String searchString,
+    List<String>? enabledSources, {
+    required bool englishIsForeign,
+    required bool forResolution,
+  }) async {
+    final List<SpFoodDTO> english;
+    try {
+      english = await _searchEnglish(
+        client,
+        searchString,
+        enabledSources,
+        forResolution: forResolution,
+      );
+    } catch (e) {
+      if (localized.isEmpty) rethrow;
+      log.warning('English names unavailable, keeping the translated: $e');
+      return localized;
+    }
+    log.fine('Successful response from Supabase');
+    for (final food in english) {
+      food.nameIsForeign = englishIsForeign;
+    }
+
+    final localizedIds = {for (final food in localized) food.foodId};
+    return [
+      ...localized,
+      for (final food in english)
+        if (!localizedIds.contains(food.foodId)) food,
+    ].take(SPConst.maxNumberOfItems).toList();
   }
 
   /// Source codes the user allows in search results (Settings → Food
@@ -316,6 +416,37 @@ class SpFoodDataSource {
     );
   }
 
+  /// The `food_translation` rows of [locales] that match [searchString].
+  ///
+  /// One locale uses the function every backend has. Several use the newer
+  /// one, and a backend without it has no answer: the search then finds
+  /// what it found before that function existed.
+  Future<List<Map<String, dynamic>>> _translationRows(
+    SupabaseClient client,
+    List<String> locales,
+    String searchString,
+    int maxRows,
+  ) async {
+    if (locales.length == 1) {
+      return _rpcRows(client, SPConst.searchFoodTranslationFn, {
+        'term': searchString,
+        'loc': locales.single,
+        'max_rows': maxRows,
+      });
+    }
+    try {
+      return await _rpcRows(client, SPConst.searchFoodTranslationMultiFn, {
+        'term': searchString,
+        'locs': locales,
+        'max_rows': maxRows,
+      });
+    } on PostgrestException catch (e) {
+      if (e.code != SPConst.functionNotFoundCode) rethrow;
+      log.fine('Backend cannot search several languages at once');
+      return const [];
+    }
+  }
+
   /// The [rows] whose food is in one of [sources], with those foods'
   /// summaries.
   Future<
@@ -348,22 +479,26 @@ class SpFoodDataSource {
   /// PostgREST cannot embed `food_translation` into it (no FK to follow).
   /// Match the translated descriptions first, then fetch the summary rows
   /// for the matched food ids and carry the translated name over.
-  Future<List<SpFoodDTO>> _searchByTranslation(
+  ///
+  /// The name carried over is the one that matched, whichever of [locales]
+  /// it is in. Everything that ranks a result after this compares its name
+  /// with the query, so `米饭` under its English name would score nothing.
+  ///
+  /// `cut` is whether more names of enabled foods matched than a page holds,
+  /// or may have, because the backend sent as many as it was asked for.
+  Future<({List<SpFoodDTO> foods, bool cut})> _searchByTranslation(
     SupabaseClient client,
-    String locale,
+    List<String> locales,
     String searchString,
     List<String>? enabledSources, {
     required bool forResolution,
   }) async {
-    Future<List<Map<String, dynamic>>> matches(int maxRows) => _rpcRows(
-      client,
-      SPConst.searchFoodTranslationFn,
-      {'term': searchString, 'loc': locale, 'max_rows': maxRows},
-    );
+    Future<List<Map<String, dynamic>>> matches(int maxRows) =>
+        _translationRows(client, locales, searchString, maxRows);
 
     final unrankedRows = await matches(_candidatePoolSize);
 
-    if (unrankedRows.isEmpty) return const [];
+    if (unrankedRows.isEmpty) return (foods: const <SpFoodDTO>[], cut: false);
 
     // The source filter has to run before the cut, not after it (#1272).
     // food_translation has no source column, so the pool is drawn from every
@@ -377,6 +512,9 @@ class SpFoodDataSource {
     // fetched, after the cut, as before.
     List<Map<String, dynamic>>? enabledSummaries;
     var pool = unrankedRows;
+    // Whether the backend held back rows, so that [pool] may not be all of
+    // the enabled foods that match.
+    var poolIsPartial = unrankedRows.length >= _candidatePoolSize;
     if (enabledSources != null) {
       (:pool, summaries: enabledSummaries) = await _enabledOf(
         client,
@@ -386,11 +524,13 @@ class SpFoodDataSource {
       if (unrankedRows.length >= _candidatePoolSize &&
           pool.length < SPConst.maxNumberOfItems) {
         try {
+          final widerRows = await matches(_filteredPoolSize);
           (:pool, summaries: enabledSummaries) = await _enabledOf(
             client,
-            await matches(_filteredPoolSize),
+            widerRows,
             enabledSources,
           );
+          poolIsPartial = widerRows.length >= _filteredPoolSize;
         } catch (e) {
           // A short page is still worth showing. With nothing on it the
           // failure has to surface, or it would read as "no match" and fall
@@ -400,7 +540,7 @@ class SpFoodDataSource {
           log.fine('Wider search unavailable: ${e.runtimeType}');
         }
       }
-      if (pool.isEmpty) return const [];
+      if (pool.isEmpty) return (foods: const <SpFoodDTO>[], cut: false);
     }
 
     // PostgREST's `order` query parameter only accepts column references,
@@ -467,7 +607,10 @@ class SpFoodDataSource {
       compare: (a, b) => (rankByFoodId[a.foodId] ?? rankByFoodId.length)
           .compareTo(rankByFoodId[b.foodId] ?? rankByFoodId.length),
     );
-    return foods;
+    return (
+      foods: foods,
+      cut: poolIsPartial || pool.length > translationRows.length,
+    );
   }
 }
 

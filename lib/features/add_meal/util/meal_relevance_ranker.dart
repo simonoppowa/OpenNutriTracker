@@ -43,7 +43,15 @@ double scoreMealRelevance(MealEntity meal, String query) {
   // Small, non-decisive tie-breakers so that among near-equal text matches,
   // the more trustworthy/complete result edges ahead.
   if (meal.detailed) score += 0.03;
-  if (meal.machineTranslatedName) score -= 0.03;
+  // A name in another language than the app's costs more than a machine
+  // translation into it, or "Pasta, cooked" would go ahead of the Turkish
+  // "Pasta, kremalı" (a cake) in a Turkish app (#1712). It still leaves an
+  // exact match above the best inexact one (see [_textScore]).
+  if (meal.nameIsForeign) {
+    score -= 0.05;
+  } else if (meal.machineTranslatedName) {
+    score -= 0.03;
+  }
 
   return score.clamp(0.0, 1.0);
 }

@@ -401,7 +401,16 @@ void main() {
 
         expect(results, isEmpty);
         expect(poolSizes(backend), [100, 1000]);
-        expect(backend.functions.last, SPConst.searchFoodSummaryFn);
+        // English next, and the other languages (#1712) only after it.
+        expect(
+          backend.functions.where((fn) => fn != SPConst.foodSummaryByIdsFn),
+          [
+            SPConst.searchFoodTranslationFn,
+            SPConst.searchFoodTranslationFn,
+            SPConst.searchFoodSummaryFn,
+            SPConst.searchFoodTranslationMultiFn,
+          ],
+        );
       });
     });
 

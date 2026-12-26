@@ -1,4 +1,5 @@
 import 'package:opennutritracker/core/utils/supported_language.dart';
+import 'package:opennutritracker/features/add_meal/util/query_script.dart';
 
 /// Constants for the Supabase multi-source food backend.
 ///
@@ -74,6 +75,15 @@ class SPConst {
   static const searchFoodSummaryFn = 'search_food_summary';
   static const searchFoodTranslationFn = 'search_food_translation';
   static const foodSummaryByIdsFn = 'food_summary_by_ids';
+
+  /// [searchFoodTranslationFn] over a list of locales, one row per food.
+  /// Absent from a backend without its
+  /// `2026-12-24_search_translation_substring_multi` migration, which
+  /// answers [functionNotFoundCode].
+  static const searchFoodTranslationMultiFn = 'search_food_translation_multi';
+
+  /// PostgREST's error code for an RPC the database does not have.
+  static const functionNotFoundCode = 'PGRST202';
 
   /// A food's default portion label in the reader's language, and only
   /// where a human has verified the translation. The `verified` filter is
@@ -164,6 +174,30 @@ class SPConst {
     'mvt': 'https://www.matvaretabellen.no',
     'slv': 'https://soknaringsinnehall.livsmedelsverket.se',
   };
+
+  /// The food_translation locales a term in [script] can be written in.
+  ///
+  /// Not derived from [translationLocaleOf]: that says which language the
+  /// app's reader gets, and returns null for one without rows because each
+  /// costs a request. These travel in one request together, where a locale
+  /// without rows adds none, so Russian, Spanish and Hungarian are listed
+  /// ahead of their rows.
+  static List<String> translationLocalesOf(QueryScript script) =>
+      switch (script) {
+        QueryScript.han => const ['zh'],
+        QueryScript.cyrillic => const ['uk', 'ru'],
+        QueryScript.latin => const [
+          'de',
+          'pl',
+          'cs',
+          'it',
+          'sk',
+          'tr',
+          'es',
+          'hu',
+        ],
+        QueryScript.other => const [],
+      };
 
   /// BCP 47 locale used in food_translation for [language], or null when
   /// the base (English) food_summary.name applies directly.

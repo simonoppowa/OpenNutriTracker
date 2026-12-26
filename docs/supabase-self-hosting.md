@@ -26,12 +26,13 @@ Users pick which sources they want to search in **Settings → Food databases**.
 
 **The app does not query tables directly.** Every read goes through a Postgres function, called over RPC — there is not a single `.from(` left in `sp_food_data_source.dart`. That changed for privacy (#882): a PostgREST `GET` puts the search term in the URL, where the API gateway logs it, while an RPC carries it in the body.
 
-Five functions are the whole of the app's required surface, all named in `SPConst` (`lib/features/add_meal/data/dto/sp/sp_const.dart`):
+Five functions are the whole of the app's required surface, and a sixth is optional. All are named in `SPConst` (`lib/features/add_meal/data/dto/sp/sp_const.dart`):
 
 | Function | What it is for |
 |---|---|
 | `search_food_summary` | English name search |
 | `search_food_translation` | Localised name search |
+| `search_food_translation_multi` *(optional)* | The same search in several languages at once, for a query in another language than the app's (#1712). Without it such a search finds less |
 | `food_summary_by_ids` | Hydrate results, and re-read a saved food |
 | `portion_labels_by_food_ids` | Verified portion label in the reader's language (#864) |
 | `portions_by_food_ids` | Every usable portion, for the unit dropdown (#864) |
