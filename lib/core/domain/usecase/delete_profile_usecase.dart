@@ -9,11 +9,16 @@ class DeleteProfileUsecase {
   final HiveDBProvider _hiveDBProvider;
   final SwitchProfileUsecase _switchProfileUsecase;
 
+  /// Switches off the profile's automatic export while its boxes still say
+  /// which folder it used (#1356). Must not throw.
+  final Future<void> Function(ProfileEntity profile)? _stopAutoExport;
+
   DeleteProfileUsecase(
     this._profileRepository,
     this._hiveDBProvider,
-    this._switchProfileUsecase,
-  );
+    this._switchProfileUsecase, {
+    Future<void> Function(ProfileEntity profile)? stopAutoExport,
+  }) : _stopAutoExport = stopAutoExport;
 
   /// Removes [profile] and its entire box-set from disk.
   ///
@@ -26,6 +31,7 @@ class DeleteProfileUsecase {
       throw StateError('Cannot delete the last remaining profile.');
     }
 
+    await _stopAutoExport?.call(profile);
     if (_hiveDBProvider.activeProfileId == profile.id) {
       final fallback = all.firstWhere((p) => p.id != profile.id);
       await _switchProfileUsecase.switchProfile(fallback);

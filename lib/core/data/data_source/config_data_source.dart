@@ -23,7 +23,8 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   The boundary the profile's tracked-day rows are keyed by is here for
 ///   the same reason: the rows are per-profile too. So is `isDemoData`:
 ///   it says whether *this* profile holds sample data, and onboarding a
-///   second profile must not take the demo-mode banner off the first.
+///   second profile must not take the demo-mode banner off the first. So
+///   is the automatic export, whose folder belongs to one profile (#1356).
 ///
 /// Reads merge the two — shared fields from the app box, personal fields
 /// from the active profile's box. Writes store a detached copy of the merged
@@ -69,6 +70,8 @@ class ConfigDataSource {
       merged.trackedDaysOffsetMinutes = profile.trackedDaysOffsetMinutes;
       merged.isDemoData = profile.isDemoData;
       merged.userNutrientGoals = profile.userNutrientGoals;
+      merged.autoExportFolder = profile.autoExportFolder;
+      merged.autoExportState = profile.autoExportState;
     } else {
       // Explicitly clear personal fields so they don't leak from the
       // app box after a profile reset. A fresh profile therefore reads as
@@ -88,6 +91,8 @@ class ConfigDataSource {
       merged.trackedDaysOffsetMinutes = null;
       merged.isDemoData = null;
       merged.userNutrientGoals = null;
+      merged.autoExportFolder = null;
+      merged.autoExportState = null;
     }
     return merged;
   }
@@ -432,6 +437,14 @@ class ConfigDataSource {
   Future<void> setConfigTrackedDaysOffsetMinutes(int minutes) async {
     await _update((c) => c.trackedDaysOffsetMinutes = minutes);
   }
+
+  /// Records the active profile's automatic export (#1356). See
+  /// [ConfigDBO.autoExportFolder].
+  Future<void> setAutoExport(String? folder, Map<String, String>? state) =>
+      _update((c) {
+        c.autoExportFolder = folder;
+        c.autoExportState = state;
+      });
 
   Future<void> setConfigDailyWaterGoalMl(int goalMl) async {
     await _update((c) => c.dailyWaterGoalMl = goalMl);

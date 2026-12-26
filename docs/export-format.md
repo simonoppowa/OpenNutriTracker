@@ -89,6 +89,26 @@ parsing.
 The CSV files also exist so a spreadsheet, a Syncthing-style backup, or external
 tooling can read the same data without going through Hive.
 
+## Automatic export (Android)
+
+**Settings → Automatic export** keeps one JSON bundle, in exactly the format
+described here, in a folder the user picks
+([#1356](https://github.com/simonoppowa/OpenNutriTracker/issues/1356)). It is off by default.
+
+- **Not encrypted.** Like every export, and unlike the data in the app. Anyone who can read the
+  folder, or a copy of it, can read the file.
+- **One way.** The app writes the file and never reads it back. It is not a sync: restoring it on
+  another device is a normal import there.
+- **One file per profile**, `opennutritracker-export-<8 hex digits>.zip`. The digits are random and
+  made once per profile and install, so two devices that share a folder write two files.
+- **When.** 15 seconds after the last change, or as soon as the app leaves the foreground. Only the
+  active profile is exported. An export with the same content as the last one is not written, unless
+  the user taps **Export now**.
+- **Helper files.** A new export is written to `<name>.part` first. The current file then moves to
+  `<name>.old`, the new one takes its name, and `.old` is deleted. A `.part` or `.old` file that
+  stays behind means the last step was interrupted or failed; the next export cleans it up. A tool that
+  copies the folder can ignore both.
+
 ## JSON schema
 
 The JSON files are direct serializations of the Hive DBO classes via

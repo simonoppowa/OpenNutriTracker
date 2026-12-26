@@ -36,15 +36,21 @@ class DeleteAllUserDataUsecase {
   /// depend on.
   final void Function()? _forgetTipRecord;
 
+  /// Switches off the profile's automatic export and gives up its folder,
+  /// leaving the exported file alone (#1356). Must not throw.
+  final Future<void> Function()? _stopAutoExport;
+
   DeleteAllUserDataUsecase(
     this._hiveDBProvider,
     this._reminders,
     this._aiCredentials, {
     CalorieWidgetStore? calorieWidgetStore,
     void Function()? forgetTipRecord,
+    Future<void> Function()? stopAutoExport,
   }) : _calorieWidgetStore =
            calorieWidgetStore ?? HomeWidgetCalorieStore(),
-       _forgetTipRecord = forgetTipRecord;
+       _forgetTipRecord = forgetTipRecord,
+       _stopAutoExport = stopAutoExport;
 
   Future<void> deleteAll() async {
     _log.info('Clearing the active profile\'s Hive boxes on user request');
@@ -53,6 +59,10 @@ class DeleteAllUserDataUsecase {
     // the reminder alive. #764 watched an 08:00 ping survive a delete-all,
     // where only uninstalling the app removed it.
     await _stopScheduledNotifications();
+
+    // Before the boxes too, or the emptied diary would replace the last
+    // export, which may be the only copy left.
+    await _stopAutoExport?.call();
 
     // Closing Sentry before the clear stops any in-flight queue from
     // referencing boxes mid-clear. The user can re-enable crash reporting later from

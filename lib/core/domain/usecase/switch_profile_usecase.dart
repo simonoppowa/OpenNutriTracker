@@ -24,14 +24,20 @@ class SwitchProfileUsecase {
   final Future<TrackedDayGoals> Function()? _currentTrackedDayGoals;
   final RefreshTodayGoalsUsecase? _refreshTodayGoalsUsecase;
 
+  /// Finishes work on the outgoing profile, before the tracked-day lock is
+  /// taken: the automatic export of its last change (#1356).
+  final Future<void> Function()? _beforeSwitch;
+
   SwitchProfileUsecase(
     this._hiveDBProvider,
     this._secureAppStorageProvider,
     this._configDataSource, {
     Future<TrackedDayGoals> Function()? currentTrackedDayGoals,
     RefreshTodayGoalsUsecase? refreshTodayGoalsUsecase,
+    Future<void> Function()? beforeSwitch,
   }) : _currentTrackedDayGoals = currentTrackedDayGoals,
-       _refreshTodayGoalsUsecase = refreshTodayGoalsUsecase;
+       _refreshTodayGoalsUsecase = refreshTodayGoalsUsecase,
+       _beforeSwitch = beforeSwitch;
 
   /// Held under [withTrackedDayLock] from the box swap to the last repair
   /// (#1317). Data sources resolve their box through the provider on every
@@ -40,8 +46,10 @@ class SwitchProfileUsecase {
   /// profile's entry to the incoming profile's row. Waiting for the lock
   /// lets every such writer finish on the profile it started on; UI writes
   /// queued behind this switch are discarded by [withProfileSwitchLock].
-  Future<void> switchProfile(ProfileEntity profile) =>
-      withProfileSwitchLock(() => _switchProfile(profile));
+  Future<void> switchProfile(ProfileEntity profile) async {
+    await _beforeSwitch?.call();
+    await withProfileSwitchLock(() => _switchProfile(profile));
+  }
 
   Future<void> _switchProfile(ProfileEntity profile) async {
     await _hiveDBProvider.switchProfile(profile.id, profile.boxSuffix);
