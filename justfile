@@ -151,15 +151,17 @@ check_agents_md:
 test:
   flutter test
 
-# The #1207 and #1224 DST tests pin dates around Europe/Berlin's transitions
-# and skip, with a reason, in a zone that has none on those dates -- the UTC
-# of `just test` on CI. Dart's DateTime only knows the process zone, so the
-# zone has to come from TZ: rerun those files under it so the guards execute.
+# The #1207, #1224 and #1286 DST tests pin dates around Europe/Berlin's
+# transitions and skip, with a reason, in a zone that has none on those dates
+# -- the UTC of `just test` on CI. Dart's DateTime only knows the process zone,
+# so the zone has to come from TZ: rerun these files under it so the guards
+# execute.
 # The nutrient goals file (#1316) reads days stored as a UTC midnight, which
 # only land on another date away from UTC: one zone on either side of it.
 test_dst:
   TZ=Europe/Berlin flutter test \
     test/unit_test/calendar_day_calc_test.dart \
+    test/unit_test/fasting_end_time_test.dart \
     test/features/profile/presentation/widgets/weight_trend_chart_test.dart \
     test/unit_test/time_zone_travel_day_keys_test.dart \
     test/features/settings/presentation/bloc/day_boundary_logical_day_goals_test.dart \
