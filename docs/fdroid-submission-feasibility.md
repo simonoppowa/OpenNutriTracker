@@ -2,6 +2,58 @@
 
 Research notes for [#575](https://github.com/simonoppowa/OpenNutriTracker/issues/575) ("Submit OpenNutriTracker to the F-Droid repository") and its parent [#126](https://github.com/simonoppowa/OpenNutriTracker/issues/126). Written against `feat/onboarding-rework` at version `2.0.2+61`, and against a shallow clone of [`fdroid/fdroiddata`](https://gitlab.com/fdroid/fdroiddata) at commit `b3626a167c61d17211c3be8e41a61a97c807ed5c` (2026-08-05). Every fdroiddata path below is relative to that repo.
 
+## Status on 2026-12-25
+
+Checked again on `develop` at version `2.7.0+69`. This section is current; everything from "Verdict" on is the review of 2026-08-05 and describes `2.0.2+61`, apart from the recipe sketch, which is updated.
+
+**Still blocked, now by two libraries.** The tip jar added Google Play Billing after the first review.
+
+| Blocker | Where | What it takes | Who |
+| --- | --- | --- | --- |
+| ML Kit barcode scanning (proprietary) | `mobile_scanner` in `pubspec.yaml`; imported by five files: the scanner, the custom-food form and the three QR import screens | Replace it with a free scanner in every build, or ship F-Droid without a camera scanner | Maintainer decides, then a contributor |
+| Google Play Billing (proprietary) | `in_app_purchase` in `pubspec.yaml`; imported only by `in_app_purchase_tip_store.dart` | Prepared: the recipe swaps in `NoTipStore` and drops the three plugins | Recipe author |
+| Supabase URL and anon key | `.env`, `lib/core/utils/env.dart` | Publish both in the recipe, or accept a build that searches only Open Food Facts | Maintainer decides |
+| Flutter pin | `.fvmrc` | The recipe checks out the version `.fvmrc` names | Recipe author |
+| Signature | GitHub and Play installs | Signed by F-Droid: existing installs cannot update in place. Signed by us: needs a reproducible build | Maintainer decides |
+
+Play Billing matters on its own: `com.android.billingclient:billing:9.1.0` depends on `play-services-base`, `play-services-location` and `transport-backend-cct`, so replacing only the scanner leaves Play Services in the APK.
+
+No other proprietary library, prebuilt binary or Maven repository stands in the way. Every Android plugin in the lockfile was checked, including `health`, `home_widget` and `speech_to_text`, which came after the first review. The plugins bundle nothing but Gradle wrapper jars, which `scandelete` removes. Of the native libraries in the APK only `libbarhopper_v3.so` is proprietary, and it belongs to ML Kit; the others come from Flutter, AndroidX, Sentry and `jni`.
+
+Labels that do not block inclusion:
+
+- `NonFreeNet` or `TetheredNet` for the Supabase food search is likely. The optional AI providers may add to it.
+- `Tracking` for Sentry is unlikely. The [Anti-Features page](https://f-droid.org/docs/Anti-Features/) exempts reporting that is opt-in and off by default, which ours is. An empty `SENTRY_DNS=` in the recipe, without quotes, switches the SDK off; `envied` reads `""` as two quote characters.
+- `NonFreeAssets` for the Unsplash demo photos is possible.
+
+What changed since the first review:
+
+- `FDC_API_KEY` and its dead client are gone. Three values are left in `.env`, and the placeholders in `.env.example` are enough to build.
+- No recipe step is needed for signing: `fdroidserver` removes `signingConfig` lines itself (`remove_signing_keys` in `common.py`).
+- `changelogs/<versionCode>.txt` exists for every release since 63. A translated store listing is still missing.
+- `jni` is now in the tree and compiles C with CMake, so the recipe needs an NDK whichever scanner is chosen.
+- Dropping a dependency makes `flutter pub get --enforce-lockfile` fail. Plain `flutter pub get` removes only the three plugins and keeps every other pin.
+
+What was measured, on macOS and not with `fdroid build`: release APKs of the `full` flavor, built from a copy of the tracked files without real keys or a keystore, and with the `signingConfig` line removed as `fdroidserver` would. Each was checked against the [SUSS](https://fdroid.gitlab.io/fdroid-suss/suss.json) class signatures in the way `scan_binary` does it.
+
+| Release APK | Class names on F-Droid's list |
+| --- | --- |
+| `NoTipStore`, scanner as it is | 820 Play Services, 149 ML Kit, 5 other Google |
+| Store plugins as they are, scanner's Android part removed | 171 Play Services, 2 Play Billing |
+| `NoTipStore`, scanner's Android part removed | none |
+
+Signed with a debug key, the first of these starts on an emulator, also with crash reports switched on, and its Support page says that tips work in the store versions.
+
+Order of work:
+
+1. Decide the scanner. Everything else waits for it.
+2. Decide whether the Supabase URL and anon key may be published.
+3. Do the scanner change in this repo.
+4. Build the recipe with `fdroid build` and fix what it finds.
+5. Comment on [RFP #2540](https://gitlab.com/fdroid/rfp/-/issues/2540), still open, then open the merge request in `fdroiddata`.
+
+---
+
 ## Verdict
 
 **Blocked — but not on the thing the issue thread is worried about.**
@@ -361,37 +413,40 @@ One thing #575 gets right and is worth repeating: do **not** commit F-Droid buil
 
    ```yaml
    Builds:
-     - versionName: 2.0.2
-       versionCode: 61
-       commit: <full sha of v2.0.2>
+     - versionName: <next release>
+       versionCode: <its build number>
+       commit: <full sha of a release that contains NoTipStore and a free scanner>
        srclibs:
-         - flutter@3.44.6
+         - flutter@stable
        ndk: '28.2.13676358'
        output: build/app/outputs/apk/full/release/app-release.apk
        rm:
          - ios
+         - test
          - integration_test
+         - lib/features/settings/data/in_app_purchase_tip_store.dart
        prebuild:
-         - sed -i -e '/signingConfig signingConfigs.release/d' android/app/build.gradle
+         - git -C $$flutter$$ checkout -f $(sed -n 's/.*"flutter".*"\(.*\)".*/\1/p' .fvmrc)
+         - sed -i -e 's/in_app_purchase_tip_store/no_tip_store/' -e 's/InAppPurchaseTipStore/NoTipStore/' lib/core/utils/locator.dart
+         - sed -i -E '/^  in_app_purchase(_storekit|_android)?:/d' pubspec.yaml
          - export PUB_CACHE=$(pwd)/.pub-cache
          - $$flutter$$/bin/flutter config --no-analytics
-         - $$flutter$$/bin/flutter pub get --enforce-lockfile
+         - $$flutter$$/bin/flutter pub get
        scanignore:
          - $$flutter$$/bin/cache
        scandelete:
          - .pub-cache
        build:
          - export PUB_CACHE=$(pwd)/.pub-cache
-         - echo "FDC_API_KEY='...'" > .env
-         - echo "SENTRY_DNS='...'" >> .env
+         - echo "SENTRY_DNS=" > .env
          - echo "SUPABASE_PROJECT_URL='...'" >> .env
          - echo "SUPABASE_PROJECT_ANON_KEY='...'" >> .env
+         - $$flutter$$/bin/dart run build_runner build
          - $$flutter$$/bin/flutter gen-l10n
-         - $$flutter$$/bin/dart run build_runner build --delete-conflicting-outputs
          - $$flutter$$/bin/flutter build apk --release --flavor full
    ```
 
-   This is a starting point, not a working recipe — in particular the `signingConfig` sed, the `scanignore` path form for a srclib, and the `output:` path all need to be confirmed by an actual build.
+   This is untested with `fdroid build`. The two `sed` edits, the removed file and the build commands were run by hand (see the status section); the Flutter checkout, the `scanignore` path form for a srclib and the NDK line were not.
 6. **Re-scope #575** with the ML Kit precondition at the top, a pointer to RFP #2540, and the maintainer decisions listed as blockers. Consider dropping the good-first-issue label until decisions 1 and 2 are made; after that, the remaining work genuinely is approachable.
 
 ---
