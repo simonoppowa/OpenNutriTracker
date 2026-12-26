@@ -154,6 +154,11 @@ class MealEntity extends Equatable {
   /// hydration step in MealDetailBloc.
   final bool detailed;
 
+  /// Whether Open Food Facts can be asked for this meal again: it came from
+  /// there and has a barcode.
+  bool get hasOffBarcode =>
+      source == MealSourceEntity.off && (code ?? '').isNotEmpty;
+
   bool get isLiquid => liquidUnits.contains(mealUnit);
 
   bool get isSolid => solidUnits.contains(mealUnit);

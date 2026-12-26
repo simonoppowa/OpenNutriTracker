@@ -27,6 +27,7 @@ import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_nutriments_table.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_info_button.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_placeholder.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_refresh_button.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_title_expanded.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/off_disclaimer.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -92,6 +93,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   // dayKcalGoal.
   static const double _collapseScrollThreshold = 144.0;
   bool _showAppBarTitle = false;
+
+  /// How a refresh ended, until the user has been told.
+  MealRefreshResult? _unreportedRefresh;
 
   @override
   void initState() {
@@ -172,6 +176,13 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     _mealDetailBloc.add(LoadDailyTotalsEvent(_day));
 
     _applyInitialSelection();
+
+    if (_unreportedRefresh != null) {
+      // A snackbar cannot be shown while the tree is being built.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _reportRefresh();
+      });
+    }
 
     super.didChangeDependencies();
   }
@@ -297,10 +308,11 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     }
   }
 
-  /// Apply the hydrated full product to the screen. If the user hasn't touched
-  /// the quantity/unit yet, re-pick the defaults (so serving becomes the
-  /// default now that serving data exists); otherwise just recompute totals
-  /// against the fuller nutriments while keeping the user's selection.
+  /// Apply the full product, hydrated or refreshed, to the screen. If the
+  /// user hasn't touched the quantity/unit yet, re-pick the defaults (so
+  /// serving becomes the default now that serving data exists); otherwise
+  /// just recompute totals against the fuller nutriments while keeping the
+  /// user's selection.
   void _onMealHydrated(MealEntity full) {
     final previous = _mealDetailBloc.state;
     setState(() => meal = full);
@@ -339,6 +351,37 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       _initialQuantity = "";
       _applyInitialSelection();
     }
+  }
+
+  /// Shows the record a refresh fetched (#677), keeping an amount the user
+  /// picked, and says how the refresh ended. A failed one changes nothing.
+  void _onRefreshEnded(MealRefreshResult result) {
+    if (result is MealRefreshed) _onMealHydrated(result.meal);
+    _unreportedRefresh = result;
+    _reportRefresh();
+  }
+
+  /// Waits while something is open over the page: over the edit form, which
+  /// still holds the old figures, "updated" would be about the wrong page.
+  /// [didChangeDependencies] runs again when the page is back on top.
+  void _reportRefresh() {
+    final result = _unreportedRefresh;
+    if (result == null || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    _unreportedRefresh = null;
+
+    final s = S.of(context);
+    // It covers Add, which is what comes next after a correction, so success
+    // is said for a shorter time than usual.
+    final (message, seconds) = switch (result) {
+      MealRefreshed() => (s.mealDetailRefreshedSnackbar, 2),
+      MealRefreshNotFound() => (s.errorProductNotFound, 4),
+      MealRefreshFailed() => (s.errorFetchingProductData, 4),
+    };
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(duration: Duration(seconds: seconds), content: Text(message)),
+      );
   }
 
   @override
@@ -386,6 +429,17 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
         );
       },
     );
+    return BlocListener<MealDetailBloc, MealDetailState>(
+      bloc: _mealDetailBloc,
+      listenWhen: (prev, curr) =>
+          curr.refreshResult != null &&
+          !identical(curr.refreshResult, prev.refreshResult),
+      listener: (context, state) => _onRefreshEnded(state.refreshResult!),
+      child: _buildPage(context),
+    );
+  }
+
+  Widget _buildPage(BuildContext context) {
     return BlocListener<MealDetailBloc, MealDetailState>(
       bloc: _mealDetailBloc,
       listenWhen: (prev, curr) =>
@@ -635,6 +689,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                     source: meal.source,
                     backendSource: meal.backendSource,
                   ),
+                  MealRefreshButton(meal: meal, bloc: _mealDetailBloc),
                   meal.source == MealSourceEntity.off
                       ? const Column(
                           children: [SizedBox(height: 32), OffDisclaimer()],
