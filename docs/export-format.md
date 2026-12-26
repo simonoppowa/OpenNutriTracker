@@ -108,6 +108,7 @@ Array of intake records:
     "amount": 120.0,                 // numeric amount in `unit`
     "type": "breakfast",             // breakfast | lunch | dinner | snack
     "dateTime": "2026-05-13T08:15:00.000",
+    "loggedUtcOffsetMinutes": 120,   // see "Entry times" below
     "meal": {
       "code": "1234567890123",       // barcode or null
       "name": "Whole Milk",
@@ -188,6 +189,7 @@ Array of logged physical-activity records:
     "duration": 45.0,                // minutes
     "burnedKcal": 320.0,
     "date": "2026-05-13T18:00:00.000",
+    "loggedUtcOffsetMinutes": 120,   // see "Entry times" below
     "physicalActivityDBO": {
       "code": "01010",               // 2024 Adult Compendium code
       "specificActivity": "Running, 8 km/h",
@@ -206,6 +208,25 @@ record an imported workout came from, which is what stops a re-import
 duplicating it) and `sourceReportedKcal` (the energy the device reported before
 the workout calorie credit); the latter two are `null` on manually logged
 activities, and all three round-trip on import/export.
+
+<a id="entry-times"></a>**Entry times.** An intake's `dateTime` and an activity's
+`date` are written as the clock showed where the entry was logged, without an
+offset. `loggedUtcOffsetMinutes` beside it is that place's UTC offset in minutes
+(`-180` for UTC−3), so an import restores both the clock and the exact moment. It
+is `null` for an entry with a day but no time, whose time is midnight with a `Z`.
+An import reads a time without a usable offset, like every one written by a build
+up to 2.7.0, in the device's time zone at the time of the import. An offset in
+the time itself (`2026-05-13T08:15:00.000-03:00`) wins over both. The CSV columns
+`date_time` and `date`, with `logged_utc_offset_minutes`, follow the same rule.
+
+A backup from a build up to 2.7.0 does not say which zone it was made in, and
+that cannot be recovered. Restored in another zone, its entries keep their date
+and time of day, but the exact moment moves by the difference between the zones.
+A workout from Health Connect or Apple Health can then be imported a second time.
+
+Builds up to 2.7.0 ignore the offset and read the clock in the device's zone, as
+they always did. Tooling that writes files for them should keep the offset out of
+the time itself: they read such a time as UTC and list the entry by UTC's date.
 
 ### `user_tracked_day.json`
 
@@ -250,26 +271,42 @@ keeps its own goals. Those older builds ignore the file when they meet it.
     "dinner": 30,
     "snack": 10
   },
-  "dailyWaterGoalMl": 2600          // 100..10000
+  "dailyWaterGoalMl": 2600,         // 100..10000
+  "nutrientGoals": {                // the Nutrient goals new days start with:
+    "iron": 30.0,                   //   amounts of 0 or more, in the unit the
+    "fibre": 40.0                   //   screen shows; a nutrient left out has
+  }                                 //   no goal of its own
 }
 ```
 
 `null`, or a missing key, means the app default — no kcal adjustment, the
 60 / 15 / 25 carbs / protein / fat split, the 30 / 40 / 20 / 10 meal shares,
-the water goal seeded from the profile — and importing it puts that goal back
-to the default. A file with a value outside the ranges above, or a number
-that is not finite, is rejected, and
-the whole zip with it, before anything on the device changes. The tolerances
+the water goal seeded from the profile, the reference value for each
+nutrient — and importing it puts that goal back to the default. A file with
+a value outside the ranges above, or a number that is not finite, is
+rejected, and the whole zip with it, before anything on the device changes.
+The tolerances
 allow for rounding in older builds. `version` goes up only for a change an
 older build would misread; a build that meets a newer version skips this file
 and imports the rest. Unknown keys are ignored.
 
 Only goals that belong to a profile are in the file:
 
-- **Per-nutrient goals** (fibre, sodium, the vitamins …) are not settings
-  today but columns of each day in `user_tracked_day.json`, and travel there.
-  They belong in this file once they apply beyond the day they were set on
+- **Per-nutrient goals** (fibre, sodium, the vitamins …) are in two places.
+  `nutrientGoals` holds the ones set under Settings → Nutrient goals, which
+  every day created afterwards starts with
   ([#1316](https://github.com/simonoppowa/OpenNutriTracker/issues/1316)).
+  Each day also keeps the goals it was created with, as columns in
+  `user_tracked_day.json`, so importing this file does not change past days.
+  The keys are `fibre`, `satFat`, `sugars`, `sodium`, `calcium`, `iron`,
+  `potassium`, `vitaminD`, `vitaminB12` and `magnesium`; one this build does
+  not know is ignored. An empty object means the user cleared their goals;
+  `null` means they never saved any. New days get the defaults either way,
+  but after a `null` the Nutrient goals screen offers the goals of the
+  latest day that has one, for the user to save. Files from builds before
+  #1316 have no `nutrientGoals`, so, like any missing key, importing one
+  puts the nutrient goals back to the defaults, as a `null` does. After an
+  import, today's row takes the goals now stored, if any were ever saved.
 - **Device-wide preferences** — theme, accent colour, language, units, kJ /
   kcal, reminders, the diary day boundary, view toggles, food sources — are
   shared by every profile on the device, so a restore into one profile should
@@ -329,13 +366,15 @@ for the precise field list.
 Array of the active profile's favourites
 ([#1307](https://github.com/simonoppowa/OpenNutriTracker/issues/1307)), each a
 `meal` — the same `MealDBO` shape as an intake's — and the `addedAt` timestamp
-that orders the list. See `lib/core/data/dbo/favourite_meal_dbo.dart`.
+that orders the list. `addedAt` is written in UTC, with a trailing `Z`; a value
+without an offset, as older builds wrote it, is read as local time. See
+`lib/core/data/dbo/favourite_meal_dbo.dart`.
 
 ```jsonc
 [
   {
     "meal": { "code": "1234567890123", "name": "Whole Milk", "source": "off", /* … as in user_intake.json */ },
-    "addedAt": "2026-05-13T08:15:00.000"
+    "addedAt": "2026-05-13T06:15:00.000Z"
   }
 ]
 ```
@@ -375,7 +414,7 @@ Header lookup is case-insensitive.
 | Column                          | Type   | Required | Notes                                          |
 | ------------------------------- | ------ | -------- | ---------------------------------------------- |
 | `id`                            | string | yes      | Intake UUID.                                   |
-| `date_time`                     | string | yes      | ISO-8601 timestamp.                            |
+| `date_time`                     | string | yes      | ISO-8601 timestamp, see [Entry times](#entry-times). |
 | `type`                          | enum   | yes      | `breakfast` / `lunch` / `dinner` / `snack`.    |
 | `amount`                        | number | yes      | Quantity logged.                               |
 | `unit`                          | string | yes      | e.g. `g`, `ml`, `serving`.                     |
@@ -416,13 +455,14 @@ Header lookup is case-insensitive.
 | `vitamin_b12_per_100g`          | number | no       | µg.                                            |
 | `niacin_per_100g`               | number | no       | mg (B3).                                       |
 | `meal_data_version`             | number | no       | See [Micronutrient units](#micronutrient-units-on-open-food-facts-rows). |
+| `logged_utc_offset_minutes`     | number | no       | UTC offset of `date_time`, see [Entry times](#entry-times). |
 
 ### `user_activity.csv`
 
 | Column              | Type   | Required | Notes                                                                  |
 | ------------------- | ------ | -------- | ---------------------------------------------------------------------- |
 | `id`                | string | yes      | UUID.                                                                  |
-| `date`              | string | yes      | ISO-8601 timestamp.                                                    |
+| `date`              | string | yes      | ISO-8601 timestamp, see [Entry times](#entry-times).                   |
 | `duration`          | number | yes      | Minutes.                                                               |
 | `burned_kcal`       | number | yes      |                                                                        |
 | `activity_code`     | string | yes      | 2024 Adult Compendium code.                                            |
@@ -434,6 +474,7 @@ Header lookup is case-insensitive.
 | `user_kcal`            | number | no       | Set when the kcal figure is the user's own or a device's rather than the MET formula's. |
 | `external_id`          | string | no       | Health Connect / Apple Health record id for an imported workout; empty for a manually logged one. |
 | `source_reported_kcal` | number | no       | What the device reported for an imported workout, before the calorie-credit multiplier. |
+| `logged_utc_offset_minutes` | number | no  | UTC offset of `date`, see [Entry times](#entry-times).                 |
 
 ### `user_tracked_day.csv`
 

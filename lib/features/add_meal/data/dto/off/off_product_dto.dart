@@ -7,15 +7,27 @@ import 'package:opennutritracker/features/add_meal/data/dto/off/off_product_nutr
 
 part 'off_product_dto.g.dart';
 
+// Search-a-licious tags each brand with the "no language" prefix, e.g.
+// `xx:Nutella` or `xx:德青源`. It is part of the tag, not the brand name.
+final _brandLanguagePrefix = RegExp(r'^xx:');
+
+String? _joinBrands(Iterable<String> brands) {
+  final parts = brands
+      .map((e) => e.trim().replaceFirst(_brandLanguagePrefix, '').trim())
+      .where((e) => e.isNotEmpty);
+  return parts.isEmpty ? null : parts.join(', ');
+}
+
+/// [brands] as an older version saved them, without the `xx:` it kept from
+/// Search-a-licious. Anything saved without one is returned unchanged.
+String? withoutBrandLanguagePrefix(String? brands) {
+  if (brands == null || !brands.contains('xx:')) return brands;
+  return _joinBrands(brands.split(', '));
+}
+
 String? _brandsFromJson(dynamic value) {
   if (value == null) return null;
-  if (value is List) {
-    final parts = value
-        .map((e) => e?.toString().trim())
-        .whereType<String>()
-        .where((e) => e.isNotEmpty);
-    return parts.isEmpty ? null : parts.join(', ');
-  }
+  if (value is List) return _joinBrands(value.nonNulls.map((e) => '$e'));
   final text = value.toString().trim();
   return text.isEmpty ? null : text;
 }

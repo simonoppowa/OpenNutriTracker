@@ -182,9 +182,9 @@ void main() {
       await _pumpCaloriesChart(tester, usesKilojoules: false);
       // Today alone.
       expect(find.text('${l10nEn.trendsBestStreakLabel} 1'), findsOneWidget);
-      // The carbs of both days over the seven of the window.
-      expect(find.text('42 g'), findsOneWidget);
-      expect(find.textContaining('42 / '), findsNothing);
+      // The carbs of both days over the seven of the window, rounded.
+      expect(find.text('43 g'), findsOneWidget);
+      expect(find.textContaining('43 / '), findsNothing);
     });
   });
 

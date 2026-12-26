@@ -14,6 +14,7 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
@@ -168,38 +169,40 @@ void main() {
   );
 
   /// An entry logged in the app itself.
-  Future<void> logOwn(String id, DateTime at) => intakeBox.add(
-    IntakeDBO(
-      id: id,
-      unit: 'g',
-      amount: 100,
-      type: IntakeTypeDBO.lunch,
-      dateTime: at,
-      meal: MealDBO(
-        code: id,
-        name: id,
-        brands: null,
-        thumbnailImageUrl: null,
-        mainImageUrl: null,
-        url: null,
-        mealQuantity: '100',
-        mealUnit: 'g',
-        servingQuantity: null,
-        servingUnit: 'g',
-        servingSize: null,
-        nutriments: MealNutrimentsDBO(
-          energyKcal100: 100,
-          carbohydrates100: 10,
-          fat100: 2,
-          proteins100: 5,
-          sugars100: null,
-          saturatedFat100: null,
-          fiber100: null,
+  Future<void> logOwn(String id, DateTime at, {int? loggedUtcOffsetMinutes}) =>
+      intakeBox.add(
+        IntakeDBO(
+          id: id,
+          unit: 'g',
+          amount: 100,
+          type: IntakeTypeDBO.lunch,
+          dateTime: at,
+          loggedUtcOffsetMinutes: loggedUtcOffsetMinutes,
+          meal: MealDBO(
+            code: id,
+            name: id,
+            brands: null,
+            thumbnailImageUrl: null,
+            mainImageUrl: null,
+            url: null,
+            mealQuantity: '100',
+            mealUnit: 'g',
+            servingQuantity: null,
+            servingUnit: 'g',
+            servingSize: null,
+            nutriments: MealNutrimentsDBO(
+              energyKcal100: 100,
+              carbohydrates100: 10,
+              fat100: 2,
+              proteins100: 5,
+              sugars100: null,
+              saturatedFat100: null,
+              fiber100: null,
+            ),
+            source: MealSourceDBO.custom,
+          ),
         ),
-        source: MealSourceDBO.custom,
-      ),
-    ),
-  );
+      );
 
   final twoDays = [
     mfpLine('2024-03-04', 'Breakfast', kcal: '300.0'),
@@ -265,6 +268,20 @@ void main() {
     expect(dayBox.keys, ['2024-03-05']);
   });
 
+  test('an entry logged in another time zone counts for the day it was '
+      'logged on (#1309)', () async {
+    // 21:00 on the 4th where it was logged, 02:00 on the 5th here.
+    final here = DateTime(2024, 3, 5, 2);
+    await logOwn(
+      'own',
+      here,
+      loggedUtcOffsetMinutes: here.timeZoneOffset.inMinutes - 5 * 60,
+    );
+    final plan = await usecase.plan(entriesOf(twoDays));
+    expect(plan.skippedDays, 1);
+    expect(plan.newDays.keys, ['2024-03-05']);
+  });
+
   test('completes a day that holds a part of the file on request', () async {
     final entries = entriesOf(twoDays);
     await run(entries);
@@ -309,6 +326,42 @@ void main() {
         expect(dayBox.get('2024-06-16')!.calorieGoal, 2000);
       },
     );
+
+    test('a new row for today has the nutrient goals of the user, one for a '
+        'past day has none (#1316)', () async {
+      await config.setConfigUserNutrientGoals({
+        NutrientGoalKeys.fibre: 40,
+        NutrientGoalKeys.magnesium: 350,
+      });
+      await run(
+        entriesOf([
+          mfpLine('2024-06-14', 'Lunch'),
+          mfpLine('2024-06-15', 'Lunch'),
+        ]),
+      );
+      expect(dayBox.get('2024-06-14')!.fibreGoal, isNull);
+      expect(dayBox.get('2024-06-14')!.magnesiumGoal, isNull);
+      expect(dayBox.get('2024-06-15')!.fibreGoal, 40);
+      expect(dayBox.get('2024-06-15')!.magnesiumGoal, 350);
+      expect(dayBox.get('2024-06-15')!.sodiumGoal, isNull);
+    });
+
+    test('a row written in another time zone is found by its key, and keeps '
+        'its goal (#1309)', () async {
+      await dayBox.put(
+        '2024-03-04',
+        TrackedDayDBO(
+          // The midnight of the 4th, read in a zone further west.
+          day: DateTime(2024, 3, 3, 19),
+          calorieGoal: 1800,
+          caloriesTracked: 0,
+        ),
+      );
+      await run(entriesOf(twoDays));
+      expect(dayBox.keys, unorderedEquals(['2024-03-04', '2024-03-05']));
+      expect(dayBox.get('2024-03-04')!.calorieGoal, 1800);
+      expect(dayBox.get('2024-03-04')!.caloriesTracked, 1000);
+    });
 
     test('a day that has a row keeps its goal', () async {
       await dayBox.put(

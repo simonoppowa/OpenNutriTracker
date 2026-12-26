@@ -6,6 +6,7 @@ import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
@@ -64,7 +65,7 @@ class ImportDiaryHistoryUsecase {
     for (final intake in await _intakeRepository.getAllIntakesDBO()) {
       logged
           .putIfAbsent(
-            DayBoundaryCalc.dayKeyOf(intake.dateTime, offset),
+            DayBoundaryCalc.dayKeyOf(intake.loggedWallClock, offset),
             () => {},
           )
           .add(intake.id);
@@ -154,7 +155,7 @@ class ImportDiaryHistoryUsecase {
 
     final rows = {
       for (final row in await _trackedDayRepository.getAllTrackedDaysDBO())
-        row.day.toParsedDay(): row,
+        row.calendarDay.toParsedDay(): row,
     };
     final before = <DateTime, _Totals>{
       for (final day in added.keys)
@@ -233,6 +234,9 @@ class ImportDiaryHistoryUsecase {
     final kcalGoal = isPast
         ? 0.0
         : await _getKcalGoalUsecase.getKcalGoal(totalKcalActivitiesParam: 0);
+    final nutrientGoals = isPast
+        ? const <String, double>{}
+        : NutrientGoalKeys.sanitise(config.userNutrientGoals);
     return TrackedDayDBO(
       day: day,
       calorieGoal: kcalGoal,
@@ -247,6 +251,16 @@ class ImportDiaryHistoryUsecase {
           ? null
           : await _getMacroGoalUsecase.getProteinsGoal(kcalGoal),
       proteinTracked: totals.protein,
+      fibreGoal: nutrientGoals[NutrientGoalKeys.fibre],
+      satFatGoal: nutrientGoals[NutrientGoalKeys.satFat],
+      sugarsGoal: nutrientGoals[NutrientGoalKeys.sugars],
+      sodiumGoal: nutrientGoals[NutrientGoalKeys.sodium],
+      calciumGoal: nutrientGoals[NutrientGoalKeys.calcium],
+      ironGoal: nutrientGoals[NutrientGoalKeys.iron],
+      potassiumGoal: nutrientGoals[NutrientGoalKeys.potassium],
+      vitaminDGoal: nutrientGoals[NutrientGoalKeys.vitaminD],
+      vitaminB12Goal: nutrientGoals[NutrientGoalKeys.vitaminB12],
+      magnesiumGoal: nutrientGoals[NutrientGoalKeys.magnesium],
     );
   }
 

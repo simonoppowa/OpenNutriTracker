@@ -14,11 +14,23 @@ class GetWaterIntakeUsecase {
     DateTime logicalDayStart, {
     required int dayStartOffsetTotalMinutes,
   }) async {
-    final from = logicalDayStart.add(
-      Duration(minutes: dayStartOffsetTotalMinutes),
+    final day = logicalDayStart;
+    // Every entry the boundary could file here, then the rule that decides
+    // "today": a window of elapsed hours misses it when the clocks change.
+    final nearby = await _waterIntakeRepository.getEntriesInRange(
+      DateTime(day.year, day.month, day.day),
+      DateTime(day.year, day.month, day.day + 2),
     );
-    final to = from.add(const Duration(days: 1));
-    return _waterIntakeRepository.getEntriesInRange(from, to);
+    return nearby
+        .where(
+          (entry) => DayBoundaryCalc.isMomentInLogicalDayMinutes(
+            day,
+            entry.dateTime,
+            dayStartOffsetTotalMinutes,
+            clockReading: true,
+          ),
+        )
+        .toList();
   }
 
   Future<List<WaterIntakeEntity>> getTodayEntries({
