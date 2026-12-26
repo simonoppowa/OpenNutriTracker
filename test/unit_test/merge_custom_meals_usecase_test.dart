@@ -5,6 +5,8 @@ import 'package:opennutritracker/core/data/data_source/favourite_meal_data_sourc
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
@@ -17,6 +19,7 @@ import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
 
 import '../helpers/hive_test_setup.dart';
 import '../helpers/fake_hive_db_provider.dart';
@@ -74,6 +77,8 @@ void main() {
     late Box<TrackedDayDBO> trackedDayBox;
     late Box<FavouriteMealDBO> favouriteBox;
     late Box<ProfileDBO> profileBox;
+    late Box<UserActivityDBO> userActivityBox;
+    late Box<ConfigDBO> configBox;
     late MergeCustomMealsUseCase usecase;
 
     setUpAll(() {
@@ -95,9 +100,17 @@ void main() {
       favouriteBox =
           await Hive.openBox<FavouriteMealDBO>('merge_favourites_$stamp');
       profileBox = await Hive.openBox<ProfileDBO>('merge_profiles_$stamp');
+      userActivityBox = await Hive.openBox<UserActivityDBO>(
+        'merge_activity_$stamp',
+      );
+      configBox = await Hive.openBox<ConfigDBO>('merge_config_$stamp');
       final favouriteProvider = FakeHiveDBProvider(
         favouriteMealBox: favouriteBox,
         profileBox: profileBox,
+        intakeBox: intakeBox,
+        trackedDayBox: trackedDayBox,
+        userActivityBox: userActivityBox,
+        configBox: configBox,
       );
       usecase = MergeCustomMealsUseCase(
         customDs,
@@ -108,6 +121,7 @@ void main() {
           customDs,
           RecipeDataSource(favouriteProvider),
         ),
+        OtherProfileDiariesUsecase(favouriteProvider),
       );
     });
 
@@ -117,6 +131,8 @@ void main() {
       await trackedDayBox.deleteFromDisk();
       await favouriteBox.deleteFromDisk();
       await profileBox.deleteFromDisk();
+      await userActivityBox.deleteFromDisk();
+      await configBox.deleteFromDisk();
     });
 
     // #1307: a merge leaves no favourite on a meal it removed.

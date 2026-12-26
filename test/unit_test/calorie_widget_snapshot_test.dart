@@ -147,6 +147,27 @@ void main() {
       expect(snapshot.nextBoundary(), DateTime(2026, 9, 23, 4, 0));
     });
 
+    test('the boundary is a clock time when the clocks change', () {
+      // Both 2026 changes in Berlin; a plain day in other zones.
+      for (final (now, end) in [
+        (DateTime(2026, 10, 25, 1), DateTime(2026, 10, 25, 4)),
+        (DateTime(2026, 3, 29, 1), DateTime(2026, 3, 29, 4)),
+      ]) {
+        final snapshot = CalorieWidgetSnapshot.fromHome(
+          consumedKcal: 100,
+          goalKcal: 2000,
+          offsetMinutes: 4 * 60,
+          now: now,
+        );
+        expect(snapshot.nextBoundary(), end);
+        expect(snapshot.isCurrentAt(end), isFalse);
+        expect(
+          snapshot.isCurrentAt(end.subtract(const Duration(seconds: 1))),
+          isTrue,
+        );
+      }
+    });
+
     test('isCurrentAt follows DayBoundaryCalc for the stored offset', () {
       final now = DateTime(2026, 9, 23, 18, 30);
       final snapshot = CalorieWidgetSnapshot.fromHome(

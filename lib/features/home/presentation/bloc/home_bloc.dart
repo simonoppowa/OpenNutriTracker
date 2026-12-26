@@ -412,19 +412,18 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     // Held across the day, the entry and its goal (#1317).
     final dateTime = await withTrackedDayLockOnProfile(() async {
       final dateTime = await _currentLogicalDay();
-      await _deleteUserActivityUsecase.deleteUserActivity(activityEntity);
+      final deleted = await _deleteUserActivityUsecase.deleteUserActivity(
+        activityEntity,
+      );
+      if (deleted == null) return dateTime;
       await _addTrackedDayUseCase.reduceDayCalorieGoal(
         dateTime,
-        activityEntity.burnedKcal,
+        deleted.burnedKcal,
       );
 
-      final carbsAmount = MacroCalc.getTotalCarbsGoal(
-        activityEntity.burnedKcal,
-      );
-      final fatAmount = MacroCalc.getTotalFatsGoal(activityEntity.burnedKcal);
-      final proteinAmount = MacroCalc.getTotalProteinsGoal(
-        activityEntity.burnedKcal,
-      );
+      final carbsAmount = MacroCalc.getTotalCarbsGoal(deleted.burnedKcal);
+      final fatAmount = MacroCalc.getTotalFatsGoal(deleted.burnedKcal);
+      final proteinAmount = MacroCalc.getTotalProteinsGoal(deleted.burnedKcal);
 
       await _addTrackedDayUseCase.reduceDayMacroGoals(
         dateTime,
@@ -448,12 +447,15 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     // Held across the day, the entry and its goal (#1317).
     final dateTime = await withTrackedDayLockOnProfile(() async {
       final dateTime = await _currentLogicalDay();
-      final newActivity = await _updateUserActivityUsecase.updateUserActivity(
+      final current = await _updateUserActivityUsecase.currentActivity(
         activityEntity,
+      );
+      final newActivity = await _updateUserActivityUsecase.updateUserActivity(
+        current,
         newDuration,
       );
       assert(newActivity != null);
-      final kcalDiff = newActivity!.burnedKcal - activityEntity.burnedKcal;
+      final kcalDiff = newActivity!.burnedKcal - current.burnedKcal;
       if (kcalDiff > 0) {
         await _addTrackedDayUseCase.increaseDayCalorieGoal(dateTime, kcalDiff);
         await _addTrackedDayUseCase.increaseDayMacroGoals(

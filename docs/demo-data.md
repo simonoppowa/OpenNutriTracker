@@ -16,17 +16,23 @@ shipped-in-every-build feature:
   to Home, but only with the privacy-policy checkbox ticked, the same bar as
   Start — tapping it unchecked just explains itself in a snackbar and seeds
   nothing, so no path into the app skips policy acceptance. The checkbox
-  that is independent is the data-collection one: crash reporting stays off
-  (and locked) while demo data is active.
+  that is independent is the data-collection one: starting the demo turns
+  crash reporting off, and a demo profile can't turn it on. The choice is
+  shared by every profile, so if another profile turns it on, the demo
+  profile's Privacy dialog shows it on and lets it be turned off.
   While the active profile holds sample data, a persistent banner
   (`lib/core/presentation/widgets/demo_mode_banner.dart`) shows on every tab
   of `MainScreen`; tapping "Set up your profile" wipes it and returns to
   onboarding (mirrors `SettingsScreen._confirmDeleteAllData`'s
   confirm-then-wipe-then-route pattern). Whether the active profile holds
-  sample data is tracked by `ConfigEntity.isDemoData`, cleared for free by
+  sample data is tracked by `ConfigEntity.isDemoData` — stored in the
+  per-profile `ConfigBox`, never the shared `AppConfigBox`, so onboarding a
+  second profile leaves the first one's banner alone — cleared for free by
   `DeleteAllUserDataUsecase.deleteAll()` (which already wipes the whole
   config box) and defensively re-cleared when real onboarding completes
-  (`OnboardingBloc.saveOnboardingData`).
+  (`OnboardingBloc.saveOnboardingData`). Older builds kept it in the app box
+  and copied it between profiles; `ConfigDataSource.dropStaleDemoFlags`
+  cleans that up once, at the first start after the update.
 
 Both callers share [`lib/core/utils/demo/`](../lib/core/utils/demo/) — this
 is **not** dev-only, since the onboarding flow needs it in every build:

@@ -273,7 +273,7 @@ Future<BulkAddBloc> _registerWithFailingReader(
 
 /// What an interpreter has to throw for the screen to draw [kind]'s notice.
 ///
-/// A switch over the notice's own enum rather than a lookup by name: a sixth
+/// A switch over the notice's own enum rather than a lookup by name: a seventh
 /// failure that offers the Settings action cannot then be added without this
 /// answering for it, which is how the "every failure kind behaves the same"
 /// promise of #852 stays true rather than staying written down.
@@ -282,13 +282,14 @@ MealInterpreterFailure _throwsFor(MealTextModelFailure kind) => switch (kind) {
   MealTextModelFailure.unsupported => MealInterpreterFailure.unsupported,
   MealTextModelFailure.billing => MealInterpreterFailure.billing,
   MealTextModelFailure.timeout => MealInterpreterFailure.timeout,
+  MealTextModelFailure.cutOff => MealInterpreterFailure.cutOff,
   MealTextModelFailure.insecureDestination =>
     MealInterpreterFailure.insecureDestination,
 };
 
 /// Whether the photo failure [error] is one the AI settings dialog answers.
 ///
-/// A switch over the enum for the same reason [_throwsFor] is one: a ninth
+/// A switch over the enum for the same reason [_throwsFor] is one: a tenth
 /// photo failure cannot be added without saying here whether Settings is
 /// where its user should be sent, rather than inheriting an answer from a
 /// default it was never weighed against.
@@ -300,6 +301,7 @@ bool _offersSettings(BulkAddPhotoError error) => switch (error) {
   BulkAddPhotoError.unavailable ||
   BulkAddPhotoError.auth ||
   BulkAddPhotoError.unsupported ||
+  BulkAddPhotoError.cutOff ||
   BulkAddPhotoError.insecureDestination => true,
   BulkAddPhotoError.transient ||
   BulkAddPhotoError.camera ||
@@ -764,6 +766,40 @@ void main() {
     expect(find.textContaining('Toast'), findsWidgets);
   });
 
+  testWidgets('a cut-off reply says so, and not that the server is slow', (
+    tester,
+  ) async {
+    // #1723. The server answered in time; its answer was too long.
+    await _registerWithFailingReader(
+      {
+        'toast': [_meal('Toast')],
+      },
+      const MealInterpreterException(
+        'reply cut off before the tool call',
+        failure: MealInterpreterFailure.cutOff,
+      ),
+    );
+
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    await _parse(tester, '100g toast');
+
+    expect(find.text(l10nEn.bulkAddModelCutOffLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddModelTimedOutLabel), findsNothing);
+    expect(find.byIcon(Icons.wifi_off_rounded), findsNothing);
+    expect(find.textContaining('Toast'), findsWidgets);
+  });
+
+  testWidgets('a photo reply cut off does not blame the connection', (
+    tester,
+  ) async {
+    await _photoFailure(tester, BulkAddPhotoError.cutOff);
+
+    expect(find.text(l10nEn.bulkAddPhotoCutOffLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddPhotoFailedLabel), findsNothing);
+    expect(find.text(l10nEn.bulkAddPhotoUnsupportedLabel), findsNothing);
+  });
+
   testWidgets('the whole notice is readable at 2x on a narrow screen', (
     tester,
   ) async {
@@ -1191,7 +1227,7 @@ void main() {
   // enough down that the #830 device pass took several attempts to reach it
   // while looking for it. The action now names the control it is talking
   // about, and it does so identically for every failure that offers it,
-  // because all five are fixed in that one dialog.
+  // because all six are fixed in that one dialog.
   for (final kind in MealTextModelFailure.values) {
     testWidgets('the ${kind.name} notice asks for the AI settings by name', (
       tester,
@@ -1885,7 +1921,7 @@ void main() {
     await tester.pumpWidget(_app());
     await _parse(tester, '2 eggs');
 
-    expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsOneWidget);
   });
 
   testWidgets('a flagged row is not written by Save all', (tester) async {
@@ -1900,12 +1936,146 @@ void main() {
     await tester.pumpWidget(_app());
     await _parse(tester, '100g toast, 2 eggs');
 
-    expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsNothing);
 
     await tester.tap(_submitButton());
     await tester.pumpAndSettle();
 
     expect(_mealDetailBloc.writes.map((w) => w.mealName), ['Toast']);
+  });
+
+  testWidgets('a row that is left out says so, a counted one does not', (
+    tester,
+  ) async {
+    // Both carried the same words, so nothing on the screen told which row
+    // the button would write. Found on a Pixel 6.
+    await _register({
+      'käse': [_meal('Käse', servingQuantity: 100, servingSize: '100 g')],
+      'eggs': [_meal('Egg')],
+    });
+    await tester.pumpWidget(_app());
+    await _parse(tester, '2 käse, 2 eggs');
+
+    expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text(l10nEn.bulkAddLeftOutLabel)).dy,
+      greaterThan(tester.getTopLeft(find.text('Egg')).dy),
+    );
+    expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
+  });
+
+  testWidgets('a doubtful match that is left out says both', (tester) async {
+    // "Check this match" alone reads as if agreeing with the food were
+    // enough, and the row would still be missing from the batch.
+    await _register({
+      'käse': [_meal('Käse Sahne Torte Backmischung Zitrone Extra')],
+    });
+    await tester.pumpWidget(_app());
+    await _parse(tester, '2 käse');
+
+    expect(find.text(l10nEn.bulkAddUncertainLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsNothing);
+  });
+
+  testWidgets('a left-out row asks for the unit, which is what includes it', (
+    tester,
+  ) async {
+    // It asked for the amount too, but 120 typed over the 2 changed nothing.
+    await _register({
+      'eggs': [_meal('Egg')],
+    });
+    await tester.pumpWidget(_app());
+    await _parse(tester, '2 eggs');
+
+    await tester.enterText(find.widgetWithText(TextField, '2').last, '120');
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Not included yet: choose the unit for this amount'),
+      findsOneWidget,
+    );
+    expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsNothing);
+
+    await tester.tap(find.byType(DropdownButton<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('g').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Not included yet'), findsNothing);
+    expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
+  });
+
+  testWidgets('a count past the recipe asks for the amount instead', (
+    tester,
+  ) async {
+    // Here a lower amount does include the row.
+    await _register({
+      'pelmeni': [
+        MealEntity(
+          code: 'pelmeni',
+          name: 'Pelmeni',
+          url: null,
+          mealQuantity: '1200.0',
+          mealUnit: 'g',
+          servingQuantity: 200,
+          servingUnit: 'g',
+          servingSize: '6 servings',
+          source: MealSourceEntity.recipe,
+          nutriments: MealNutrimentsEntity.empty(),
+        ),
+      ],
+    });
+    await tester.pumpWidget(_app());
+    await _parse(tester, '14 pelmeni');
+    final label = find.text(
+      'Not included yet: check the amount, it is more than the recipe makes',
+    );
+
+    for (final (amount, leftOut) in [('9', true), ('5', false)]) {
+      expect(label, findsOneWidget);
+      expect(find.textContaining('Not included yet'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, amount);
+      await tester.pumpAndSettle();
+      expect(label, leftOut ? findsOneWidget : findsNothing);
+      expect(
+        find.text(l10nEn.bulkAddSubmitLabel(1)),
+        leftOut ? findsNothing : findsOneWidget,
+      );
+    }
+  });
+
+  testWidgets('a skipped row does not ask for a unit', (tester) async {
+    // Its unit is hidden, and the skip is why it is not included.
+    await _register({
+      'eggs': [_meal('Egg')],
+    });
+    await tester.pumpWidget(_app());
+    await _parse(tester, '2 eggs');
+
+    await tester.tap(find.text(l10nEn.bulkAddSkipLabel));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Not included yet'), findsNothing);
+    expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsNothing);
+
+    await tester.tap(find.text(l10nEn.bulkAddIncludeLabel));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Not included yet'), findsOneWidget);
+  });
+
+  testWidgets('a substituted unit that changes nothing is still counted', (
+    tester,
+  ) async {
+    // 200 ml on a record measured in grams is 200 g/ml: marked, and written.
+    await _register({
+      'milch': [_meal('Milch', mealUnit: 'g')],
+    });
+    await tester.pumpWidget(_app());
+    await _parse(tester, '200ml milch');
+
+    expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsNothing);
+    expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
   });
 
   testWidgets('choosing a unit lets a flagged row be written', (tester) async {
@@ -1922,6 +2092,7 @@ void main() {
     await tester.tap(find.text('g').last);
     await tester.pumpAndSettle();
 
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsNothing);
     expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsNothing);
 
     await tester.tap(_submitButton());
@@ -1932,12 +2103,167 @@ void main() {
 
   testWidgets('a countable food shows no warning', (tester) async {
     await _register({
-      'eggs': [_meal('Egg', servingQuantity: 50)],
+      'eggs': [_meal('Egg', servingQuantity: 50, servingSize: '1 egg (50 g)')],
     });
     await tester.pumpWidget(_app());
     await _parse(tester, '2 eggs');
 
     expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsNothing);
+  });
+
+  group('a count on a serving that is only a weight (#1596)', () {
+    testWidgets('is marked, still logged, and settled by a unit', (
+      tester,
+    ) async {
+      await _register({
+        'käse': [_meal('Käse', servingQuantity: 100, servingSize: '100 g')],
+      });
+      await tester.pumpWidget(_app());
+      await _parse(tester, '2 käse');
+
+      final warning = find.text(l10nEn.bulkAddCheckAmountLabel);
+      expect(warning, findsOneWidget);
+      expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
+
+      await tester.tap(find.byType(DropdownButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.gramUnit).last);
+      await tester.pumpAndSettle();
+      expect(warning, findsNothing);
+    });
+
+    testWidgets('is settled by an amount', (tester) async {
+      await _register({
+        'käse': [_meal('Käse', servingQuantity: 100, servingSize: '100 g')],
+      });
+      await tester.pumpWidget(_app());
+      await _parse(tester, '2 käse');
+
+      await tester.enterText(find.widgetWithText(TextField, '2'), '0.4');
+      await tester.pumpAndSettle();
+      expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsNothing);
+    });
+
+    testWidgets('is marked beside a doubtful match, not behind it', (
+      tester,
+    ) async {
+      // Agreeing with the match would otherwise leave 200 g unmentioned.
+      await _register({
+        'käse': [
+          _meal(
+            'Käse Sahne Torte Backmischung Zitrone Extra',
+            servingQuantity: 100,
+            servingSize: '100 g',
+          ),
+        ],
+      });
+      await tester.pumpWidget(_app());
+      await _parse(tester, '2 käse');
+
+      expect(find.text(l10nEn.bulkAddUncertainLabel), findsOneWidget);
+      expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsOneWidget);
+    });
+  });
+
+  group('the name says it can be changed (#1596)', () {
+    // The unit dropdown draws the same icon.
+    final arrow = find.byElementPredicate((element) {
+      final widget = element.widget;
+      return widget is Icon &&
+          widget.icon == Icons.arrow_drop_down &&
+          element.findAncestorWidgetOfExactType<DropdownButton<String>>() ==
+              null;
+    });
+
+    testWidgets('with an arrow that opens the other foods', (tester) async {
+      await _register({
+        'kaffee': [_meal('Kaffee'), _meal('Kaffee, gebrüht')],
+      });
+      await tester.pumpWidget(_app());
+      await _parse(tester, '200ml kaffee');
+
+      expect(arrow, findsOneWidget);
+      await tester.tap(arrow);
+      await tester.pumpAndSettle();
+      expect(find.text('Kaffee, gebrüht'), findsOneWidget);
+    });
+
+    testWidgets('and without one when there is no other food', (tester) async {
+      await _register({
+        'kaffee': [_meal('Kaffee')],
+      });
+      await tester.pumpWidget(_app());
+      await _parse(tester, '200ml kaffee, 1 xyzzy');
+
+      expect(find.text(l10nEn.bulkAddNoMatchLabel), findsOneWidget);
+      expect(arrow, findsNothing);
+    });
+
+    testWidgets('and a screen reader hears it after what the row is', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _register({
+        'käse': [
+          _meal(
+            'Käse',
+            brands: 'Hofgut',
+            servingQuantity: 100,
+            servingSize: '100 g',
+          ),
+          _meal('Käse, gerieben'),
+        ],
+        'butter': [_meal('Butter')],
+      });
+      await tester.pumpWidget(_app());
+      await _parse(tester, '2 käse, 20g butter');
+
+      final row = tester.getSemantics(find.text('Käse'));
+      expect(
+        row.label,
+        startsWith('Käse\nHofgut\n${l10nEn.bulkAddCheckAmountLabel}'),
+      );
+      expect(row.hint, l10nEn.bulkAddChooseFoodLabel);
+      expect(tester.getSemantics(find.text('Butter')).hint, isEmpty);
+
+      // A skipped row still opens the other foods, so it reads the same.
+      await tester.tap(find.text(l10nEn.bulkAddSkipLabel).first);
+      await tester.pumpAndSettle();
+      expect(find.text(l10nEn.bulkAddIncludeLabel), findsOneWidget);
+      final skipped = tester.getSemantics(find.text('Käse'));
+      expect(skipped.label, startsWith('Käse\nHofgut'));
+      expect(skipped.hint, l10nEn.bulkAddChooseFoodLabel);
+      semantics.dispose();
+    });
+
+    testWidgets('and a long name still fits at 2x on a narrow phone', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _register({
+        'käse': [
+          for (final kind in ['Bergkäse', 'Schnittkäse'])
+            _meal(
+              'Käse $kind in Scheiben aus der Käserei am Berg',
+              servingQuantity: 100,
+              servingSize: '100 g',
+            ),
+        ],
+      });
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+          child: _app(locale: const Locale('de')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _parse(tester, '2 käse');
+
+      expect(tester.takeException(), isNull);
+      expect(arrow, findsOneWidget);
+    });
   });
 
   testWidgets('a brand stays visible behind a unit warning', (tester) async {
@@ -1954,13 +2280,20 @@ void main() {
     await tester.pumpWidget(_app());
     await _parse(tester, '2 spiegeleier');
 
-    expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsOneWidget);
     expect(find.text('Haribo'), findsOneWidget);
   });
 
   testWidgets('a brand still shows on a row with no warning', (tester) async {
     await _register({
-      'butter': [_meal('Butter', brands: 'Gut Bio', servingQuantity: 10)],
+      'butter': [
+        _meal(
+          'Butter',
+          brands: 'Gut Bio',
+          servingQuantity: 10,
+          servingSize: '1 piece (10 g)',
+        ),
+      ],
     });
     await tester.pumpWidget(_app());
     await _parse(tester, '2 butter');
@@ -2054,7 +2387,10 @@ void main() {
 
   testWidgets('picking a different candidate updates the row', (tester) async {
     await _register({
-      'eggs': [_meal('Egg'), _meal('Egg, boxed', servingQuantity: 60)],
+      'eggs': [
+        _meal('Egg'),
+        _meal('Egg, boxed', servingQuantity: 60, servingSize: '1 egg (60 g)'),
+      ],
     });
     await tester.pumpWidget(_app());
     await _parse(tester, '2 eggs');
@@ -2067,6 +2403,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Egg, boxed'), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsNothing);
     expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsNothing);
   });
 
