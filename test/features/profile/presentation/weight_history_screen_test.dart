@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/domain/usecase/delete_weight_log_usecase.d
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/weight_history_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import '../../../helpers/fake_reload_blocs.dart';
@@ -73,6 +74,37 @@ class _FakeGetUserUsecase extends Fake implements GetUserUsecase {
     goal: UserWeightGoalEntity.maintainWeight,
     pal: UserPALEntity.sedentary,
   );
+}
+
+/// The log and the profile weight as one store: deleting the newest reading
+/// sets the weight back to the next one, as the real use case does.
+class _FakeWeightStore extends Fake
+    implements GetWeightLogUsecase, DeleteWeightLogUsecase, GetUserUsecase {
+  _FakeWeightStore(this.entries) : weightKg = entries.first.weightKg;
+
+  final List<WeightLogEntity> entries;
+  double weightKg;
+
+  @override
+  Future<List<WeightLogEntity>> getAllEntries() async => List.of(entries);
+
+  @override
+  Future<void> deleteEntry(WeightLogEntity entry) async {
+    entries.remove(entry);
+    if (entries.isNotEmpty) weightKg = entries.first.weightKg;
+  }
+
+  @override
+  Future<UserEntity> getUserData() =>
+      _FakeGetUserUsecase(weightKg).getUserData();
+}
+
+class _RecordingProfileBloc extends Fake implements ProfileBloc {
+  final updates = <UserEntity>[];
+
+  @override
+  Future<void> updateUser(UserEntity userEntity) async =>
+      updates.add(userEntity);
 }
 
 Widget _wrap(Widget child) {
@@ -332,5 +364,70 @@ void main() {
     expect(deleteUsecase.deleted, hasLength(1));
     expect(deleteUsecase.deleted.single.weightKg, 80.0);
     expect(deleteUsecase.deleted.single.filedDay, DateTime(2026, 3, 10));
+  });
+
+  group('deleting a reading refreshes', () {
+    late ReloadRecorder recorder;
+    late _RecordingProfileBloc profileBloc;
+
+    setUp(() {
+      recorder = ReloadRecorder()..register();
+      profileBloc = _RecordingProfileBloc();
+      locator.registerSingleton<ProfileBloc>(profileBloc);
+    });
+    tearDown(locator.reset);
+
+    Future<void> deleteRow(WidgetTester tester, String kg) async {
+      final now = DateTime.now();
+      final store = _FakeWeightStore([
+        WeightLogEntity(
+          date: DateTime(now.year, now.month, now.day),
+          weightKg: 80,
+        ),
+        WeightLogEntity(
+          date: DateTime(now.year, now.month, now.day - 3),
+          weightKg: 82,
+        ),
+      ]);
+      await tester.pumpWidget(
+        _wrap(
+          WeightHistoryScreen(
+            getUsecase: store,
+            addUsecase: _FakeAddWeightLogUsecase(),
+            deleteUsecase: store,
+            configRepository: _FakeConfigRepository(),
+            getUserUsecase: store,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text('$kg ${l10nEn.kgLabel}'),
+            matching: find.byType(ListTile),
+          ),
+          matching: find.byIcon(Icons.delete_outline),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Home, the profile and today\'s goal when the current weight '
+        'went back', (tester) async {
+      await deleteRow(tester, '80');
+
+      expect(profileBloc.updates.map((user) => user.weightKG), [82]);
+    });
+
+    testWidgets('only the Diary and Trends when the current weight stayed', (
+      tester,
+    ) async {
+      await deleteRow(tester, '82');
+
+      expect(profileBloc.updates, isEmpty);
+      expect(recorder.diaryReloaded, isTrue);
+      expect(recorder.trendsReloaded, isTrue);
+    });
   });
 }
