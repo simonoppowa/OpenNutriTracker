@@ -20,11 +20,13 @@ import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_recent_ingredients_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/mix_in_shared_recent_foods_usecase.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/recent_meal_bloc.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_ingredient_recent_bloc.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
@@ -547,6 +549,30 @@ void main() {
     expect(
       await shown(const RecentMealSearchChangedEvent(searchString: 'brea')),
       ['bread'],
+    );
+  });
+
+  test('the recipe ingredient picker lists the shared foods too', () async {
+    await setUpProfile('b', ['bread'], shares: true);
+    await setUpProfile('a', ['milk'], shares: true);
+    final bloc = RecipeIngredientRecentBloc(
+      GetRecentIngredientsUsecase(
+        getIntake,
+        RecipeRepository(RecipeDataSource(db)),
+        CustomMealDataSource(db),
+      ),
+      GetConfigUsecase(ConfigRepository(config)),
+      mixInSharedFoods: mixIn,
+    );
+    addTearDown(bloc.close);
+
+    bloc.add(const LoadRecentMealEvent(searchString: ''));
+    final state = await bloc.stream.firstWhere(
+      (s) => s is RecentMealLoadedState,
+    );
+    expect(
+      [for (final f in (state as RecentMealLoadedState).recentMeals) f.code],
+      ['milk', 'bread'],
     );
   });
 

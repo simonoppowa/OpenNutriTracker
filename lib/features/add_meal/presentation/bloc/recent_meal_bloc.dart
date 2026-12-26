@@ -14,7 +14,7 @@ part 'recent_meal_state.dart';
 class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
   final log = Logger('RecentMealBloc');
 
-  final GetIntakeUsecase _getIntakeUsecase;
+  final Future<List<MealEntity>> Function() _loadRecentMeals;
   final GetConfigUsecase _getConfigUsecase;
   final MixInSharedRecentFoodsUsecase? _mixInSharedFoods;
 
@@ -25,11 +25,30 @@ class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
   /// running waits for that load rather than starting a second one.
   Future<_RecentSnapshot>? _snapshot;
 
+  /// The add-meal Recently list: the foods this profile logged.
   RecentMealBloc(
-    this._getIntakeUsecase,
+    GetIntakeUsecase getIntakeUsecase,
+    GetConfigUsecase getConfigUsecase, {
+    MixInSharedRecentFoodsUsecase? mixInSharedFoods,
+  }) : this.fromSource(
+         () async => [
+           for (final intake in await getIntakeUsecase.getRecentIntake())
+             intake.meal,
+         ],
+         getConfigUsecase,
+         mixInSharedFoods: mixInSharedFoods,
+       );
+
+  /// A recent list read from [loadRecentMeals] instead of the intake log,
+  /// such as the recipe ingredient picker's (#516). It is called once per
+  /// load, with the newest food first. [mixInSharedFoods] adds the foods other
+  /// profiles share (#1250).
+  RecentMealBloc.fromSource(
+    Future<List<MealEntity>> Function() loadRecentMeals,
     this._getConfigUsecase, {
     MixInSharedRecentFoodsUsecase? mixInSharedFoods,
-  }) : _mixInSharedFoods = mixInSharedFoods,
+  }) : _loadRecentMeals = loadRecentMeals,
+       _mixInSharedFoods = mixInSharedFoods,
        super(RecentMealInitial()) {
     on<LoadRecentMealEvent>((event, emit) async {
       _snapshot = null;
@@ -73,8 +92,7 @@ class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
 
   Future<_RecentSnapshot> _loadSnapshot() async {
     final config = await _getConfigUsecase.getConfig();
-    final recentIntake = await _getIntakeUsecase.getRecentIntake();
-    final ownFoods = [for (final intake in recentIntake) intake.meal];
+    final ownFoods = await _loadRecentMeals();
     final recentMeals = await _mixInSharedFoods?.call(ownFoods) ?? ownFoods;
     return _RecentSnapshot(recentMeals, config.usesImperialFoodUnits);
   }
