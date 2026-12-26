@@ -30,9 +30,16 @@ class HealthConnectWorkoutReader {
   /// replenishes by itself, so unlike the other codes it is worth waiting out.
   static const rateLimitedCode = 'health_connect_rate_limited';
 
+  /// The [PlatformException.code] of a read whose grant has been revoked.
+  static const permissionDeniedCode = 'permission_denied';
+
   /// Whether [error] is Health Connect refusing a call for quota reasons.
   static bool isRateLimited(Object error) =>
       error is PlatformException && error.code == rateLimitedCode;
+
+  /// Whether [error] is Health Connect refusing a read for want of a grant.
+  static bool isPermissionDenied(Object error) =>
+      error is PlatformException && error.code == permissionDeniedCode;
 
   /// Whether the exercise and calorie read grants a workout import needs are
   /// both still held.
@@ -51,7 +58,7 @@ class HealthConnectWorkoutReader {
   /// Sessions starting within `[from, to)`.
   ///
   /// Throws [PlatformException] when the platform refuses — code
-  /// `permission_denied` for a revoked grant, [rateLimitedCode] when the
+  /// [permissionDeniedCode] for a revoked grant, [rateLimitedCode] when the
   /// request quota is spent, `health_connect_unavailable` for anything else.
   /// Callers treat all of them as a failed read rather than an empty one, so
   /// a refusal never advances the import watermark.

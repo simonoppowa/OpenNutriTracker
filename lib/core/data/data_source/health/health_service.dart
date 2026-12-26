@@ -1,5 +1,14 @@
 import 'package:opennutritracker/core/data/data_source/health/external_workout.dart';
 
+/// Thrown when the grants a read needs are found missing before it starts.
+///
+/// Its own type so the settings screen can send the user to the permissions
+/// for this and not for every failure. A grant revoked during a read arrives
+/// as the platform's own error instead.
+class HealthAccessDeniedError extends StateError {
+  HealthAccessDeniedError(super.message);
+}
+
 /// The app's whole surface onto the platform health store — Health Connect
 /// on Android, Apple Health on iOS.
 ///
