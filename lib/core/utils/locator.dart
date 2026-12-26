@@ -68,6 +68,7 @@ import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.da
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/refresh_today_goals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/send_intake_to_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
@@ -450,6 +451,12 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       currentTrackedDayGoals: _currentTrackedDayGoals,
+      refreshTodayGoalsUsecase: RefreshTodayGoalsUsecase(
+        locator(),
+        locator(),
+        locator(),
+        locator(),
+      ),
     ),
   );
   locator.registerLazySingleton<UpdateProfileUsecase>(

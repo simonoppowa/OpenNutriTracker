@@ -1412,6 +1412,8 @@
   "bulkAddSearchFailedLabel": "Couldn't search for these foods",
   "@bulkAddSubmitLabel": {"placeholders": {"count": {"type": "int"}}},
   "bulkAddCheckAmountLabel": "Check the unit for this amount",
+  "bulkAddLeftOutLabel": "Not included yet: choose the unit for this amount",
+  "bulkAddLeftOutRecipeLabel": "Not included yet: check the amount, it is more than the recipe makes",
   "bulkAddDefaultAmountLabel": "Amount not stated",
   "bulkAddErrorInvalidName": "Item {number}: not a valid food name",
   "@bulkAddErrorInvalidName": {
@@ -1588,6 +1590,8 @@
   "@healthSyncImportedCountLabel": {"placeholders": {"count": {"type": "num"}}},
   "healthSyncPermissionDeniedLabel": "{platform} access was not granted. Allow OpenNutriTracker to read workouts to import them.",
   "@healthSyncPermissionDeniedLabel": {"placeholders": {"platform": {"type": "String"}}},
+  "healthSyncRateLimitedLabel": "{platform} is not accepting more reads right now. Try again later.",
+  "@healthSyncRateLimitedLabel": {"placeholders": {"platform": {"type": "String"}}},
   "healthSyncDisclosureTitle": "Import workouts from {platform}?",
   "@healthSyncDisclosureTitle": {"placeholders": {"platform": {"type": "String"}}},
   "healthSyncDisclosureBody": "OpenNutriTracker will read your finished workouts from {platform} — their type, when they happened, how long they lasted and the energy they report.\n\nWorkouts are filed in your diary as activities you can edit or delete, and the energy they report raises that day's calorie goal by a share you choose.",

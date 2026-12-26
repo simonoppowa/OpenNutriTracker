@@ -90,10 +90,17 @@ whatever language the user wrote in … Never a weight, a count, or a unit from 
 is a lookup key into the matched food's own portion list ("slice", "cup"), matched against the
 English label the backend sends beside the translated one, so the gram weight still comes from
 the database row. On the typed path a key that matches no row — neither it nor the user's own
-words — raises the row's existing *check the amount* flag when the food has rows to choose from:
-the word was discarded and a default took its place looking settled, and the dropdown holds the
-answer. On the photo path the key is only ever `small`, `medium` or `large` riding on a count, and
-a miss stays quiet — the batch banner is the marker there.
+words — leaves the row out of the batch, and it says *not included yet*, when the food has rows to
+choose from: the word was discarded and a default took its place looking settled, and the dropdown
+holds the answer. A food with no portion rows — every Open Food Facts product — can only count in the serving
+its label declares, so the label has to say that one serving is one of what was counted: the portion
+that was named, or for a plain count the food itself, a slice, a piece or a size. *"1 slice (20 g)"*
+does that for two slices of cheese; *"100 g"* and *"1 pack (250 g)"* do not, and the row then
+carries the *check the unit* line but stays in the batch, until you set an amount or a unit.
+Picking a different food asks the question again. The label's words are only known in English and
+German, so a label in another language can mark a row that was right. On the photo path the key is
+only ever `small`, `medium` or `large` riding on a count, and a miss stays quiet — the batch banner
+is the marker there. A photo's count is held against the label like a typed one.
 
 ## A typed meal, end to end
 
