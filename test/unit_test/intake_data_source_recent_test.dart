@@ -9,7 +9,11 @@ import 'package:opennutritracker/core/data/dbo/meal_nutriments_dbo.dart';
 import '../helpers/fake_hive_db_provider.dart';
 import '../helpers/hive_test_setup.dart';
 
-MealDBO _meal({required String code, required MealSourceDBO source}) => MealDBO(
+MealDBO _meal({
+  required String code,
+  MealSourceDBO source = MealSourceDBO.off,
+  double kcal = 100,
+}) => MealDBO(
   code: code,
   name: code,
   brands: null,
@@ -22,7 +26,7 @@ MealDBO _meal({required String code, required MealSourceDBO source}) => MealDBO(
   servingUnit: 'g',
   servingSize: null,
   nutriments: MealNutrimentsDBO(
-    energyKcal100: 100,
+    energyKcal100: kcal,
     carbohydrates100: 10,
     fat100: 2,
     proteins100: 5,
@@ -98,6 +102,48 @@ void main() {
       final recent = await dataSource.getRecentlyAddedIntake();
 
       expect(recent.map((i) => i.id), ['second']);
+    });
+
+    // Every entry logged from a past day in the Diary is stamped with that
+    // day's midnight, so entries often share a timestamp (#506).
+    test('of two entries logged for the same time, the one added last is '
+        'offered', () async {
+      final day = DateTime.utc(2025, 1, 1);
+      await box.addAll([
+        _intake('as-found', _meal(code: 'o1', kcal: 400), day),
+        _intake('corrected', _meal(code: 'o1', kcal: 250), day),
+      ]);
+
+      final recent = await dataSource.getRecentlyAddedIntake();
+
+      expect(recent.map((i) => i.id), ['corrected']);
+      expect(recent.single.meal.nutriments.energyKcal100, 250);
+    });
+
+    // List.sort is only stable by accident on short lists, so this needs a
+    // history longer than its insertion-sort limit of 32.
+    test('foods logged for the same time are listed last added first, in a '
+        'long history too', () async {
+      final day = DateTime.utc(2025, 1, 1);
+      await box.addAll([
+        for (var i = 0; i < 100; i++) _intake('$i', _meal(code: 'o$i'), day),
+      ]);
+
+      final recent = await dataSource.getRecentlyAddedIntake();
+
+      expect(recent.map((i) => i.id), [for (var i = 99; i >= 0; i--) '$i']);
+    });
+
+    test('an entry added last for an earlier day does not go first', () async {
+      await box.addAll([
+        _intake('today', _meal(code: 'o1'), DateTime.utc(2025, 1, 2)),
+        _intake('backfilled', _meal(code: 'o1'), DateTime.utc(2025, 1, 1)),
+        _intake('other', _meal(code: 'o2'), DateTime.utc(2025, 1, 1)),
+      ]);
+
+      final recent = await dataSource.getRecentlyAddedIntake();
+
+      expect(recent.map((i) => i.id), ['today', 'other']);
     });
 
     test('respects the number limit after ordering', () async {
