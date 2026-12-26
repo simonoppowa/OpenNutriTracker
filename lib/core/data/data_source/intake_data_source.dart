@@ -6,6 +6,7 @@ import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 
@@ -45,6 +46,7 @@ class IntakeDataSource {
           type: dbo.type,
           meal: dbo.meal,
           dateTime: dbo.dateTime,
+          loggedUtcOffsetMinutes: dbo.loggedUtcOffsetMinutes,
           extraMeal: extraMeal ?? dbo.extraMeal,
         );
     // Before the blank ids are filled in: of two equal rows without an id,
@@ -79,7 +81,7 @@ class IntakeDataSource {
   /// Changing this list moves every derived id, and
   /// re-importing an old backup would then duplicate its blank-id rows.
   static List<String?> _contentOf(IntakeDBO dbo) => [
-    dbo.dateTime.toIso8601String(),
+    LoggedTime.exportText(dbo.dateTime, dbo.loggedUtcOffsetMinutes),
     dbo.type.name,
     contentNumber(dbo.amount),
     dbo.unit,
@@ -157,7 +159,7 @@ class IntakeDataSource {
           (intake) =>
               DayBoundaryCalc.isMomentInLogicalDayMinutes(
                 day,
-                intake.dateTime,
+                intake.loggedWallClock,
                 totalMinutes,
               ) &&
               intake.type == intakeType &&
@@ -183,7 +185,7 @@ class IntakeDataSource {
               ExtraMealName.clean(intake.extraMeal) != null &&
               DayBoundaryCalc.isMomentInLogicalDayMinutes(
                 day,
-                intake.dateTime,
+                intake.loggedWallClock,
                 totalMinutes,
               ),
         )
@@ -335,6 +337,7 @@ class IntakeDataSource {
         type: dbo.type,
         meal: rewrite(dbo.meal),
         dateTime: dbo.dateTime,
+        loggedUtcOffsetMinutes: dbo.loggedUtcOffsetMinutes,
         extraMeal: dbo.extraMeal,
       );
       await box.put(entry.key, updated);

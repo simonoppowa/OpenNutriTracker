@@ -23,6 +23,7 @@ class IntakeDBOAdapter extends TypeAdapter<IntakeDBO> {
       type: fields[3] as IntakeTypeDBO,
       meal: fields[4] as MealDBO,
       dateTime: fields[5] as DateTime,
+      loggedUtcOffsetMinutes: (fields[6] as num?)?.toInt(),
       extraMeal: fields[7] as String?,
     );
   }
@@ -30,7 +31,7 @@ class IntakeDBOAdapter extends TypeAdapter<IntakeDBO> {
   @override
   void write(BinaryWriter writer, IntakeDBO obj) {
     writer
-      ..writeByte(7)
+      ..writeByte(8)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -43,6 +44,8 @@ class IntakeDBOAdapter extends TypeAdapter<IntakeDBO> {
       ..write(obj.meal)
       ..writeByte(5)
       ..write(obj.dateTime)
+      ..writeByte(6)
+      ..write(obj.loggedUtcOffsetMinutes)
       ..writeByte(7)
       ..write(obj.extraMeal);
   }
@@ -68,7 +71,12 @@ IntakeDBO _$IntakeDBOFromJson(Map<String, dynamic> json) => IntakeDBO(
   amount: (json['amount'] as num).toDouble(),
   type: $enumDecode(_$IntakeTypeDBOEnumMap, json['type']),
   meal: MealDBO.fromJson(json['meal'] as Map<String, dynamic>),
-  dateTime: DateTime.parse(json['dateTime'] as String),
+  dateTime: LoggedTime.momentOfText(
+    IntakeDBO._loggedAtText(json, 'dateTime') as String,
+  ),
+  loggedUtcOffsetMinutes: LoggedTime.offsetOfText(
+    IntakeDBO._loggedAtText(json, 'loggedUtcOffsetMinutes') as String,
+  ),
   extraMeal: json['extraMeal'] as String?,
 );
 

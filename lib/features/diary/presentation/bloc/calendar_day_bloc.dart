@@ -264,19 +264,15 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     day = _dateLabel(day);
     // The entry and its goal together (#1317).
     await withTrackedDayLockOnProfile(() async {
-      await _deleteUserActivityUsecase.deleteUserActivity(activityEntity);
-      await _addTrackedDayUsecase.reduceDayCalorieGoal(
-        day,
-        activityEntity.burnedKcal,
+      final deleted = await _deleteUserActivityUsecase.deleteUserActivity(
+        activityEntity,
       );
+      if (deleted == null) return;
+      await _addTrackedDayUsecase.reduceDayCalorieGoal(day, deleted.burnedKcal);
 
-      final carbsAmount = MacroCalc.getTotalCarbsGoal(
-        activityEntity.burnedKcal,
-      );
-      final fatAmount = MacroCalc.getTotalFatsGoal(activityEntity.burnedKcal);
-      final proteinAmount = MacroCalc.getTotalProteinsGoal(
-        activityEntity.burnedKcal,
-      );
+      final carbsAmount = MacroCalc.getTotalCarbsGoal(deleted.burnedKcal);
+      final fatAmount = MacroCalc.getTotalFatsGoal(deleted.burnedKcal);
+      final proteinAmount = MacroCalc.getTotalProteinsGoal(deleted.burnedKcal);
 
       await _addTrackedDayUsecase.reduceDayMacroGoals(
         day,
@@ -296,12 +292,15 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     day = _dateLabel(day);
     // The entry and its goal together (#1317).
     await withTrackedDayLockOnProfile(() async {
-      final newActivity = await _updateUserActivityUsecase.updateUserActivity(
+      final current = await _updateUserActivityUsecase.currentActivity(
         activityEntity,
+      );
+      final newActivity = await _updateUserActivityUsecase.updateUserActivity(
+        current,
         newDuration,
       );
       assert(newActivity != null);
-      final kcalDiff = newActivity!.burnedKcal - activityEntity.burnedKcal;
+      final kcalDiff = newActivity!.burnedKcal - current.burnedKcal;
       if (kcalDiff > 0) {
         await _addTrackedDayUsecase.increaseDayCalorieGoal(day, kcalDiff);
         await _addTrackedDayUsecase.increaseDayMacroGoals(

@@ -11,7 +11,18 @@ class DeleteUserActivityUsecase {
     this._configRepository,
   );
 
-  Future<void> deleteUserActivity(UserActivityEntity activityEntity) async {
+  /// Deletes [activityEntity] and returns the row that was on file, or null
+  /// when it was already gone.
+  ///
+  /// The caller takes the energy of the returned row back from its day, not
+  /// that of [activityEntity]: the workout import can have corrected the row,
+  /// and the day with it, since the screen drew it.
+  Future<UserActivityEntity?> deleteUserActivity(
+    UserActivityEntity activityEntity,
+  ) async {
+    final stored = await _userActivityRepository.getUserActivityById(
+      activityEntity.id,
+    );
     await _userActivityRepository.deleteUserActivity(activityEntity);
     final externalId = activityEntity.externalId;
     if (externalId != null) {
@@ -27,5 +38,6 @@ class DeleteUserActivityUsecase {
         activityEntity.date,
       );
     }
+    return stored;
   }
 }

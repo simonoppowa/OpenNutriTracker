@@ -98,6 +98,7 @@ IntakeDBO _dbo(
   IntakeTypeDBO type = IntakeTypeDBO.snack,
   String? extraMeal,
   DateTime? dateTime,
+  int? loggedUtcOffsetMinutes,
   MealDBO? meal,
 }) => IntakeDBO(
   id: id,
@@ -106,6 +107,7 @@ IntakeDBO _dbo(
   type: type,
   meal: meal ?? _meal(),
   dateTime: dateTime ?? _day.add(const Duration(hours: 10)),
+  loggedUtcOffsetMinutes: loggedUtcOffsetMinutes,
   extraMeal: extraMeal,
 );
 
@@ -149,6 +151,72 @@ void main() {
     for (final intake in await repository.getExtraMealIntakesByDate(_day))
       intake.id,
   ];
+
+  group('with the time zone an entry was logged in (#1309)', () {
+    // 01:30 on the 25th in UTC, logged at 22:30 on the 24th in UTC-3.
+    IntakeDBO logged(String id, {String? extraMeal, MealDBO? meal}) => _dbo(
+      id,
+      extraMeal: extraMeal,
+      dateTime: DateTime.utc(2026, 12, 25, 1, 30).toLocal(),
+      loggedUtcOffsetMinutes: -180,
+      meal: meal,
+    );
+    void expectBothKept(IntakeDBO dbo) {
+      expect(dbo.extraMeal, 'Supper');
+      expect(dbo.loggedUtcOffsetMinutes, -180);
+    }
+
+    test('an extra meal lists it on the day it was logged on', () async {
+      await box.add(logged('a', extraMeal: 'Supper'));
+
+      expect(await extraIds(), ['a']);
+    });
+
+    test('an import keeps both', () async {
+      await source.upsertAllIntakes([logged('', extraMeal: 'Supper')]);
+      expectBothKept(box.values.single);
+
+      // As a build without extra meals exports the same entry.
+      await box.clear();
+      await box.add(logged('a', extraMeal: 'Supper'));
+      await source.upsertAllIntakes([logged('a')]);
+      expectBothKept(box.values.single);
+    });
+
+    test('rewriting and repairing its food keep both', () async {
+      await box.add(logged('a', extraMeal: 'Supper'));
+      await source.remapCustomMealOnIntakes(
+        fromMealKey: 'code-Porridge',
+        toMeal: _meal(name: 'Oats'),
+      );
+      expectBothKept(box.values.single);
+
+      expectBothKept(
+        OffMicronutrientRepair.repairIntake(
+          logged(
+            'a',
+            extraMeal: 'Supper',
+            meal: _meal(source: MealSourceDBO.off),
+          ),
+        ),
+      );
+    });
+
+    test('a JSON and a CSV backup keep both', () {
+      final dbo = logged('a', extraMeal: 'Supper');
+
+      expectBothKept(
+        IntakeDBO.fromJson(
+          jsonDecode(jsonEncode(dbo.toJson())) as Map<String, dynamic>,
+        ),
+      );
+      expectBothKept(
+        CsvDataExporter.parseIntakesFromCsv(
+          CsvDataExporter.intakesToCsv([dbo]),
+        ).single,
+      );
+    });
+  });
 
   group('storage', () {
     test('an entry logged in an extra meal comes back in it, and in no '

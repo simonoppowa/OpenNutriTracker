@@ -31,7 +31,7 @@ class IntakeEntity extends Equatable {
         extraMeal: intakeDBO.extraMeal,
       ),
       meal: MealEntity.fromMealDBO(intakeDBO.meal),
-      dateTime: intakeDBO.dateTime,
+      dateTime: intakeDBO.loggedDateTime,
     );
   }
 

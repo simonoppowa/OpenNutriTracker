@@ -655,7 +655,11 @@ void main() {
       // this row has a comma in it.
       final legacyCsv = csv
           .split('\n')
-          .map((line) => line.split(',').take(legacyColumns.length).join(','))
+          .map(
+            (line) => line.isEmpty
+                ? line
+                : line.split(',').take(legacyColumns.length).join(','),
+          )
           .join('\n');
       expect(legacyCsv.split('\n').first, legacyColumns.join(','));
 
@@ -671,7 +675,7 @@ void main() {
       final csv = CsvDataExporter.intakesToCsv([
         _intake('new', _mealWrittenAfter775()),
       ]);
-      expect(csv.split('\n').first, contains(',meal_data_version'));
+      expect(csv.split('\n').first.split(','), contains('meal_data_version'));
 
       final parsed = CsvDataExporter.parseIntakesFromCsv(csv).single;
 
