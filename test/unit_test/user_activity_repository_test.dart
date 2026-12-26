@@ -341,5 +341,35 @@ void main() {
       expect(recent.map((a) => a.physicalActivityEntity.code).toList(),
           equals(['running_general', 'cycling_general']));
     });
+
+    test('getRecentUserActivity lists each Custom activity name once', () async {
+      final box = await Hive.openBox<UserActivityDBO>('activity_test');
+      await box.clear();
+      final repo = UserActivityRepository(
+        UserActivityDataSource(FakeHiveDBProvider(userActivityBox: box)),
+      );
+      UserActivityDBO custom(String id, int day, [String? name]) =>
+          UserActivityDBO(
+            id,
+            0,
+            200,
+            DateTime.utc(2024, 6, day),
+            PhysicalActivityDBO.fromPhysicalActivityEntity(
+              PhysicalActivityEntity.custom.withCustomName(name),
+            ),
+            userKcal: 200,
+          );
+
+      await box.addAll([
+        custom('swim1', 1, 'Swim'),
+        custom('ride', 2, 'Evening ride'),
+        custom('plain1', 3),
+        custom('swim2', 4, 'Swim'),
+        custom('plain2', 5),
+      ]);
+
+      final recent = await repo.getRecentUserActivity();
+      expect(recent.map((a) => a.id), ['plain2', 'swim2', 'ride']);
+    });
   });
 }

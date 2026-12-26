@@ -138,6 +138,7 @@ class _StatedAmounts {
     for (final segment in _segment(line)) {
       // Filled below, once the amounts are out of the segment.
       final countsBeside = <double>[];
+      final hasLooseFactor = _looseFactorCheck(segment);
       _StatedAmount? previous;
       var previousEnd = 0;
       final rest = segment.replaceAllMapped(_amountPattern, (match) {
@@ -145,6 +146,7 @@ class _StatedAmounts {
           match as RegExpMatch,
           segment,
           countsBeside,
+          hasLooseFactor: hasLooseFactor(match),
         );
         if (amount == null) return match[0]!;
         if (previous case final before?
@@ -211,8 +213,9 @@ class _StatedAmount {
   static _StatedAmount? from(
     RegExpMatch match,
     String segment,
-    List<double> countsBeside,
-  ) {
+    List<double> countsBeside, {
+    required bool hasLooseFactor,
+  }) {
     final measure = _measureNamed(match[3]!);
     if (measure == null) return null;
     final (perUnit, unit) = measure;
@@ -233,10 +236,7 @@ class _StatedAmount {
     final before = segment.substring(0, match.start);
     final after = segment.substring(match.end);
     // Not `3x Cola 330 ml`, nor a second factor: more than is read here.
-    final isWhole =
-        factors.length < 2 &&
-        !_looseFactor.hasMatch(before) &&
-        !_looseFactor.hasMatch(after);
+    final isWhole = factors.length < 2 && !hasLooseFactor;
     final total = factors.fold(each, (product, factor) => product * factor);
     final quantity = isWhole && perUnit != null ? total * perUnit : null;
     return _StatedAmount(
@@ -393,14 +393,15 @@ double _readNumber(String raw) {
       (_fractions[mixed[2]] ?? int.parse(mixed[3]!) / int.parse(mixed[4]!));
 }
 
-/// `330 ml`, `3 x 330 ml` or `330 ml x 3`: factor, number, unit, factor.
+/// `330 ml`, `3 x 330 ml` or `330 ml x 3`: factor, number, unit, factor. A
+/// hyphen may join number and unit, as in `a 12-oz steak`.
 /// The unit is any word, for [_measureNamed] to tell.
 ///
 /// Not after a letter, a digit or a separator, so neither `B12 g` nor the
 /// ends of `.5 l` and `1/2 l` are amounts.
 final _amountPattern = RegExp(
   '(?<![\\d.,/]|$_spacedLetter)'
-  '(?:($_unsigned)\\s*$_times\\s*)?($_anyNumber)\\s*'
+  '(?:($_unsigned)\\s*$_times\\s*)?($_anyNumber)(?:\\s*|[-‐‑])'
   '($_fluidOunce|(?:$_spacedLetter)+|$_hanUnit)'
   '(?:\\s*$_times\\s*($_unsigned)(?![\\d.,/]))?',
   caseSensitive: false,
@@ -414,6 +415,33 @@ final _looseFactor = RegExp(
   caseSensitive: false,
   unicode: true,
 );
+
+/// Tells for an amount of [segment] whether a [_looseFactor] may belong to it.
+///
+/// The factors of the other amounts are none: in `2 x 100 g pasta and 2 g
+/// salt` the `2 x` says nothing about the salt. So only the text between the
+/// amounts is searched, each piece once.
+bool Function(Match amount) _looseFactorCheck(String segment) {
+  final amounts = _amountPattern
+      .allMatches(segment)
+      .where((match) => _measureNamed(match[3]!) != null)
+      .toList();
+  // Where the piece before each amount starts, and the last piece.
+  final starts = [0, for (final amount in amounts) amount.end];
+  final last = segment.substring(starts.last);
+  var loose = _looseFactor.hasMatch(last) ? 1 : 0;
+  // An `x` at the end of a piece multiplies the amount after it, and no other.
+  final endsInFactor = <int>{};
+  for (final (i, amount) in amounts.indexed) {
+    final piece = segment.substring(starts[i], amount.start);
+    if (_looseFactor.hasMatch('$piece;')) {
+      loose++;
+    } else if (_looseFactor.hasMatch(piece)) {
+      endsInFactor.add(amount.start);
+    }
+  }
+  return (amount) => loose > 0 || endsInFactor.contains(amount.start);
+}
 
 /// A word that may be a unit without a number that was read. A single letter
 /// only after a numeral, `½ l` or `两升`, or as a small letter on its own after

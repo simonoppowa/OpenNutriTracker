@@ -676,14 +676,15 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
           BulkAddPhotoError.insecureDestination =>
             S.of(context).bulkAddModelInsecureServerLabel,
           BulkAddPhotoError.billing => S.of(context).bulkAddPhotoNoCreditLabel,
+          BulkAddPhotoError.cutOff => S.of(context).bulkAddPhotoCutOffLabel,
         },
-        // #992. Three of these sentences send the user to Settings by name and
-        // the fourth is answered there too, but only the *text* path ever
+        // #992. Four of these sentences send the user to Settings by name and
+        // the fifth is answered there too, but only the *text* path ever
         // carried a way in — the photo path said "check it in Settings" and
         // left the user to find it, which is the hunt #852 already fixed once,
         // in the same dialog, for the same failures.
         //
-        // Exhaustive, and deliberately not a `_ => null` default: a ninth photo
+        // Exhaustive, and deliberately not a `_ => null` default: a tenth photo
         // failure has to say here whether Settings answers it, rather than
         // inheriting silence from a case nobody weighed it against.
         //
@@ -697,6 +698,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
           BulkAddPhotoError.unavailable ||
           BulkAddPhotoError.auth ||
           BulkAddPhotoError.unsupported ||
+          BulkAddPhotoError.cutOff ||
           BulkAddPhotoError.insecureDestination => () => _openAiSettings(
             context,
           ),
@@ -774,6 +776,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
           // Not a network glyph, for the same reason the sentence is not
           // about a network: the connection was fine and the clock ran out.
           MealTextModelFailure.timeout => Icons.timer_off_rounded,
+          MealTextModelFailure.cutOff => Icons.content_cut_rounded,
           // A lock, not a broken plug. Nothing failed to connect — the app
           // declined to send in the clear.
           MealTextModelFailure.insecureDestination => Icons.lock_outline,
@@ -787,6 +790,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
             S.of(context).bulkAddModelNoCreditLabel,
           MealTextModelFailure.timeout =>
             S.of(context).bulkAddModelTimedOutLabel,
+          MealTextModelFailure.cutOff => S.of(context).bulkAddModelCutOffLabel,
           MealTextModelFailure.insecureDestination =>
             S.of(context).bulkAddModelInsecureServerLabel,
         },
@@ -803,8 +807,8 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
         // below it, so the recovery from "your server did not answer in
         // time" used to end in a hunt through a long list. The failure kind
         // does not appear here on purpose: the auth, unsupported, billing,
-        // timeout and insecure-destination cases are all fixed in this one
-        // dialog, so they all ask for the same thing.
+        // timeout, cut-off and insecure-destination cases are all fixed in
+        // this one dialog, so they all ask for the same thing.
         action: () => _openAiSettings(context),
       );
     }
@@ -1066,26 +1070,52 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                 ),
             ];
 
-            final titleBlock = InkWell(
+            Widget amountNote(String text) => Text(
+              text,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.tertiary,
+              ),
+            );
+            final checkAmount = amountNote(
+              S.of(context).bulkAddCheckAmountLabel,
+            );
+            // The name opens the other matches, and nothing showed it
+            // (#1596). Only said when there is another food to choose.
+            final hasOtherFoods = row.resolved.candidates.length > 1;
+
+            final nameAndNotes = InkWell(
               onTap: row.isResolved
                   ? () => _showCandidatePicker(index, row)
                   : null,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // User content inside a Row: shrink to fit before
-                  // ellipsizing, never wrap (AGENTS.md).
-                  AutoSizeText(
-                    title,
-                    maxLines: 1,
-                    minFontSize: 12,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      decoration: row.skipped
-                          ? TextDecoration.lineThrough
-                          : null,
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // User content inside a Row: shrink to fit before
+                      // ellipsizing, never wrap (AGENTS.md).
+                      Flexible(
+                        child: AutoSizeText(
+                          title,
+                          maxLines: 1,
+                          minFontSize: 12,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            decoration: row.skipped
+                                ? TextDecoration.lineThrough
+                                : null,
+                          ),
+                        ),
+                      ),
+                      // The arrow the unit dropdown has.
+                      if (hasOtherFoods)
+                        Icon(
+                          Icons.arrow_drop_down,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                    ],
                   ),
                   // The brand names *which* food this is; a warning only
                   // qualifies it. They were alternatives, and that inverted
@@ -1117,16 +1147,11 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                         color: theme.colorScheme.tertiary,
                       ),
                     )
-                  // A bare count the app could not interpret. Shown
-                  // below a doubtful match, because a wrong food
+                  // A unit the app replaced without changing the amount.
+                  // Shown below a doubtful match, because a wrong food
                   // matters more than a wrong unit on the right one.
-                  else if (row.amountNeedsCheck)
-                    Text(
-                      S.of(context).bulkAddCheckAmountLabel,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.tertiary,
-                      ),
-                    )
+                  else if (row.amountNeedsCheck && !row.amountWouldBeWrong)
+                    checkAmount
                   // Last, and the quietest of the four. The others say
                   // something is probably wrong; this only says the number
                   // is the app's rather than the user's, so it takes the
@@ -1138,8 +1163,29 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
+                  // Beside a doubtful match rather than behind it: agreeing
+                  // with the food would leave its amount looking settled.
+                  // Never together with the two amount lines above. A row
+                  // the button leaves out says so in its own words, or
+                  // nothing tells it from the marked rows that are counted.
+                  // It names what includes the row, so a skipped one, with
+                  // its amount and unit hidden, does not carry it.
+                  if (row.amountWouldBeWrong) ...[
+                    if (!row.skipped)
+                      amountNote(
+                        row.countIsPastRecipe
+                            ? S.of(context).bulkAddLeftOutRecipeLabel
+                            : S.of(context).bulkAddLeftOutLabel,
+                      ),
+                  ] else if (row.servingIsAssumed)
+                    checkAmount,
                 ],
               ),
+            );
+            // A hint, so that it is read after the name, brand and notes.
+            final titleBlock = Semantics(
+              hint: hasOtherFoods ? S.of(context).bulkAddChooseFoodLabel : null,
+              child: nameAndNotes,
             );
 
             return Column(

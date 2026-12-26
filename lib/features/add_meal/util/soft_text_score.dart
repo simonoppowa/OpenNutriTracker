@@ -11,12 +11,10 @@
 /// resolver where a query token agreed with it by prefix, so `cheesy`
 /// named `cheese` in the resolver and not at the cut, and the record the
 /// resolver would have picked from the hundred was cut before it was
-/// scored. With one function scoring both, the resolver's pick is inside
-/// the twenty by construction, up to what the cut does not read — the
-/// portions themselves, for which it reads the row's `has_portion` flag
-/// where the backend sends one and takes the resolver's own penalty off
-/// (#1190), and the translation row's source; `rankAndTruncateFoodsByName`
-/// says what that leaves open, and where it bit without the flag.
+/// scored. One function scores both, and one sorts both
+/// (`pageForResolution` in `resolver_relevance.dart`, #1231), so the
+/// resolver's pick is on the page it is handed, up to what the cut does
+/// not read: `rankAndTruncateFoodsByName` says what that leaves open.
 ///
 /// **Why prefixes rather than plural rules.** Stripping a trailing `s`
 /// works in one of the nine supported locales and reintroduces exactly the
@@ -52,6 +50,10 @@ final _unspacedScript = RegExp(
   r'\p{Script=Hangul}]',
   unicode: true,
 );
+
+/// True when [text] has characters of a script written without spaces, in
+/// which one or two of them are a word.
+bool isUnspaced(String text) => _unspacedScript.hasMatch(text);
 
 /// The character pairs in [text], or the text itself when it is too short
 /// to have any.

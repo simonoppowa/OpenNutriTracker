@@ -48,6 +48,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       emit(OnboardingLoadingState());
       await _seedUnitSelection();
       await _seedFoodSourceSelection();
+      await _seedAccentSelection();
       emit(OnboardingLoadedState());
     });
   }
@@ -102,6 +103,15 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     userSelection.foodSourceToggles = defaultFoodSourceToggles(
       Platform.localeName,
     );
+  }
+
+  /// Starts the accent on the stored choice. All profiles share it and
+  /// finishing onboarding writes it back, so without this adding a second
+  /// profile would drop it. An untouched config reads as the default.
+  Future<void> _seedAccentSelection() async {
+    final config = await _getConfigUsecase.getConfig();
+    userSelection.useMaterialYou = config.useMaterialYou;
+    userSelection.accentColor = config.accentColor;
   }
 
   Future<void> saveOnboardingData(

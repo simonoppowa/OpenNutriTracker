@@ -1,0 +1,133 @@
+import 'dart:io';
+import 'dart:ui';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/repository/config_repository.dart';
+import 'package:opennutritracker/core/data/repository/user_repository.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/user_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/styles/accent_colors.dart';
+import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
+import 'package:opennutritracker/features/onboarding/presentation/bloc/onboarding_bloc.dart';
+
+import '../fixture/user_entity_fixtures.dart';
+import '../helpers/fake_hive_db_provider.dart';
+import '../helpers/hive_test_setup.dart';
+import '../helpers/recording_add_weight_log_usecase.dart';
+
+/// The accent is shared by all profiles and finishing onboarding writes it.
+/// Adding a second profile must therefore start from the stored accent, or it
+/// would drop the first profile's colour (#523).
+
+class _FakeUserRepository extends Fake implements UserRepository {
+  @override
+  Future<void> updateUserData(UserEntity userEntity) async {}
+}
+
+class _FakeReminderScheduler extends Fake implements DailyReminderScheduler {
+  @override
+  noSuchMethod(Invocation invocation) => Future<void>.value();
+}
+
+void main() {
+  late Directory dir;
+  late Box<ConfigDBO> box;
+  late ConfigDataSource source;
+
+  setUp(() async {
+    registerHiveAdaptersOnce();
+    dir = await Directory.systemTemp.createTemp('onboarding_accent_');
+    Hive.init(dir.path);
+    box = await Hive.openBox<ConfigDBO>('config');
+    await box.put('ConfigKey', ConfigDBO.empty());
+    source = ConfigDataSource(FakeHiveDBProvider(configBox: box));
+  });
+
+  tearDown(() async {
+    await Hive.close();
+    await dir.delete(recursive: true);
+  });
+
+  /// Runs onboarding as the screen does: reset, load, answer, save.
+  Future<ConfigEntity> onboard({
+    void Function(OnboardingBloc bloc)? answer,
+  }) async {
+    final repository = ConfigRepository(source);
+    final bloc = OnboardingBloc(
+      AddUserUsecase(_FakeUserRepository()),
+      AddConfigUsecase(repository),
+      GetConfigUsecase(repository),
+      RecordingAddWeightLogUsecase(),
+      _FakeReminderScheduler(),
+    );
+    addTearDown(bloc.close);
+    bloc.resetSelection();
+    bloc.add(LoadOnboardingEvent());
+    await bloc.stream.firstWhere((state) => state is OnboardingLoadedState);
+    answer?.call(bloc);
+    final selection = bloc.userSelection;
+    await bloc.saveOnboardingData(
+      UserEntityFixtures.youngSedentaryMaleWantingToMaintainWeight,
+      false,
+      selection.heightUsesImperial,
+      selection.bodyWeightUnit,
+      selection.foodUsesImperial,
+      appTheme: selection.appTheme,
+      foodSourceToggles: selection.foodSourceToggles,
+      dailyReminderEnabled: false,
+      reminderLocale: const Locale('en'),
+      useMaterialYou: selection.useMaterialYou,
+      accentColor: selection.accentColor,
+    );
+    return ConfigEntity.fromConfigDBO(await source.getConfig());
+  }
+
+  test('adding a profile keeps the stored green', () async {
+    await source.setConfigUseMaterialYou(false);
+    await source.setConfigAccentColor(originalGreen.toARGB32());
+
+    final config = await onboard();
+
+    expect(config.accentColor, originalGreen.toARGB32());
+    expect(config.useMaterialYou, isFalse);
+  });
+
+  test(
+    'adding a profile keeps Material You switched off without an accent',
+    () async {
+      await source.setConfigUseMaterialYou(false);
+
+      final config = await onboard();
+
+      expect(config.accentColor, isNull);
+      expect(config.useMaterialYou, isFalse);
+    },
+  );
+
+  test('a choice made while adding the profile still wins', () async {
+    await source.setConfigUseMaterialYou(false);
+    await source.setConfigAccentColor(originalGreen.toARGB32());
+
+    final config = await onboard(
+      answer: (bloc) => bloc.userSelection
+        ..useMaterialYou = true
+        ..accentColor = null,
+    );
+
+    expect(config.accentColor, isNull);
+    expect(config.useMaterialYou, isTrue);
+  });
+
+  test('a first run keeps the default: Material You, no accent', () async {
+    final config = await onboard();
+
+    expect(config.accentColor, isNull);
+    expect(config.useMaterialYou, isTrue);
+  });
+}

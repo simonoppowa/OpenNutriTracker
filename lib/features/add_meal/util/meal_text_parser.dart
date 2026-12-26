@@ -168,9 +168,44 @@ class MealTextParseResult {
 /// so a substring test reports a unit in exactly the phrase this exists to
 /// catch. [_leadingQuantity] and [_trailingQuantity] only see a unit when a
 /// number is against it.
-bool textStatesAUnit(String input) => _segment(
-  input,
-).any((segment) => _extractQuantityAndUnit(segment).unit != null);
+///
+/// Those two only look at either end of a segment, so [_unitInPhrase] also
+/// asks the middle of one. An amount inside a phrase — `a 330 ml can of
+/// coke`, `1 apple and 30 g almonds` — or standing alone after a comma —
+/// `grey peas with bacon, 300 g` — is stated just as plainly, and without it
+/// the model's `330 ml` lost its unit and was logged as 330 servings.
+bool textStatesAUnit(String input) => _segment(input).any(
+  (segment) =>
+      _extractQuantityAndUnit(segment).unit != null ||
+      _unitInPhrase.hasMatch(segment),
+);
+
+/// `½` and its like, one character each.
+const _fraction = '[¼-¾⅐-⅞]';
+
+/// A number with a unit symbol against it, anywhere in a segment. A hyphen
+/// may join the two, as in `a 12-oz steak` and `330-ml-Dose`.
+///
+/// The Latin symbols must end the word, so `2 large eggs` states no `l` and
+/// `3 lemons` no `l`; the number must not follow a letter, so `B12 tablet`
+/// states nothing either. A letter of a script that puts no space between
+/// words ends neither of them (`一碗200g米饭`), and nor does the `x` of
+/// `3x330ml`. The CJK symbols need no word boundary for the same reason.
+const _amountInPhrase =
+    r'(?:(?<=\d\s*[x×])|(?<![\d.,]|(?!'
+    '$_unspacedScript'
+    r')\p{L}))'
+    '(?:(?<amount>[.,]?$_number)(?<fraction>$_fraction)?|$_fraction)'
+    r'(?:\s*|[-‐‑])'
+    r'(?<symbol>(?:kg|lb|ml|(?:fl\.?\s*)?oz|g|l)(?!(?!'
+    '$_unspacedScript'
+    r')[\p{L}\d])|毫升|千克|克|升)';
+
+final _unitInPhrase = RegExp(
+  _amountInPhrase,
+  unicode: true,
+  caseSensitive: false,
+);
 
 /// Applies the bounds [parseMealText] enforces to items that were extracted
 /// somewhere else.
