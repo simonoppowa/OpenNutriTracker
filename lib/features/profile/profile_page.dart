@@ -13,9 +13,9 @@ import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/section_group.dart';
 import 'package:opennutritracker/core/presentation/widgets/calories_profile_info_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/year_of_birth_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
-import 'package:opennutritracker/core/utils/bounds/validator.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -532,21 +532,13 @@ class _ProfilePageState extends State<ProfilePage> {
     BuildContext context,
     UserEntity userEntity,
   ) async {
-    final selectedDate = await showDatePicker(
-      context: context,
-      initialDatePickerMode: DatePickerMode.year,
-      // Same bounds as onboarding: without them this picker accepted a
-      // birthday in 2099, which turns the age fed to the calorie
-      // calculation negative. Existing values are clamped so a birthday
-      // stored by an older build can still open the picker.
-      initialDate: ValueValidator.clampBirthday(userEntity.birthday),
-      firstDate: ValueValidator.getFirstDate(),
-      lastDate: ValueValidator.getLastDate(),
+    final birthday = await YearOfBirthDialog.show(
+      context,
+      birthday: userEntity.birthday,
     );
-    if (selectedDate != null) {
-      userEntity.birthday = selectedDate;
-      _profileBloc.updateUser(userEntity);
-    }
+    if (birthday == null) return;
+    userEntity.birthday = birthday;
+    _profileBloc.updateUser(userEntity);
   }
 
   Future<void> _showSetGenderDialog(

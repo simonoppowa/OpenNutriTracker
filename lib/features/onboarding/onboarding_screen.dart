@@ -224,7 +224,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             onButtonPressed: () =>
                 _scrollToPage(_OnboardingPage.bodyMeasurements),
             buttonActive: _aboutYouPageButtonActive,
-            inactiveMessage: S.of(context).onboardingBlockedProfileSnack,
+            inactiveMessage: S.of(context).onboardingBlockedAboutYouSnack,
           ),
         ),
         PageViewModel(
