@@ -45,7 +45,7 @@ String _activityKey(
   int offsetMinutes,
   int? importOffsetMinutes,
 ) => DayBoundaryCalc.dayKeyOf(
-  activity.date,
+  activity.loggedWallClock,
   importOffsetMinutes != null && activity.externalId != null
       ? importOffsetMinutes
       : offsetMinutes,
@@ -70,7 +70,7 @@ Map<String, _ListedDay> _listedDays(
   final days = <String, _ListedDay>{};
   for (final dbo in db.intakeBox.values) {
     final intake = IntakeEntity.fromIntakeDBO(dbo);
-    days.putIfAbsent(keyOf(intake.dateTime), _ListedDay.new)
+    days.putIfAbsent(keyOf(dbo.loggedWallClock), _ListedDay.new)
       ..kcal += _finiteOrZero(intake.totalKcal)
       ..carbs += _finiteOrZero(intake.totalCarbsGram)
       ..fat += _finiteOrZero(intake.totalFatsGram)
@@ -358,6 +358,13 @@ int _offsetMinutesNow(ConfigDataSource configDataSource) {
 /// was filed on instead of being credited again where it is listed now.
 /// The boundary is recorded in the same step. Once it matches, this is
 /// one in-memory scan of the entries and no write.
+///
+/// Known limit: builds before #1309 took the boundary off elapsed time, so
+/// an activity logged beside a moved boundary on a night the clocks changed
+/// can have raised the goal of the day next to the one it is listed on. It
+/// stays there. A row does not say which activities its goal includes, and
+/// moving the credit on a guess could change a goal that is right. Calorie
+/// and macro totals are not affected: they are summed from the entries.
 ///
 /// [currentGoals] is only asked for when the profile lists entries but
 /// has no row at all, so there is no nearer goal to start one from. It is

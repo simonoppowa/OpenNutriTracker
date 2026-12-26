@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image_picker_tile.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -219,7 +218,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                 decoration: InputDecoration(
                   labelText: S.of(context).recipeServingsCountLabel,
                   helperText: S.of(context).recipeServingsCountHelper,
-                  helperMaxLines: 2,
+                  helperMaxLines: 4,
                   border: fieldBorder,
                   enabledBorder: fieldBorder,
                 ),
@@ -465,10 +464,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
         ownerId: recipeId,
         sourcePath: picked.path,
       );
-      // Bust the in-memory Image.file cache so the new picture shows up
-      // immediately instead of redrawing the previous bytes for this path.
-      FileImage(File(await UserImageStorage.absolutePath(relative)))
-          .evict();
+      await UserImage.photoChanged(relative);
       _bloc.add(UpdateImagePathEvent(relative));
     } catch (_) {
       if (!context.mounted) return;
@@ -482,6 +478,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
     final current = _bloc.state.imagePath;
     if (current == null) return;
     await UserImageStorage.delete(current);
+    await UserImage.photoChanged(current);
     _bloc.add(const UpdateImagePathEvent(null));
   }
 
