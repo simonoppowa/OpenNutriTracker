@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/notification_service.dart';
+import 'package:opennutritracker/core/utils/quick_action/quick_action.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_activity_selection_entity.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_gender_selection_entity.dart';
@@ -72,8 +73,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// that page reveals the errors for fields the user never left.
   final _bodyMeasurementsShowErrors = ValueNotifier<int>(0);
 
+  /// There is no profile to log for yet, so a tap on a widget button (#832)
+  /// only opens the app. Forgotten here, or the main screen would answer it
+  /// once onboarding is done.
+  late final AppLifecycleListener _quickActionListener;
+
   @override
   void initState() {
+    QuickAction.consumePendingRequest();
+    _quickActionListener = AppLifecycleListener(
+      onResume: QuickAction.consumePendingRequest,
+    );
     _onboardingBloc = locator<OnboardingBloc>();
     // The bloc is a singleton and its state persists, so a second trip
     // through onboarding (adding a profile) used to skip loading entirely:
@@ -87,6 +97,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   void dispose() {
+    _quickActionListener.dispose();
     _bodyMeasurementsShowErrors.dispose();
     super.dispose();
   }

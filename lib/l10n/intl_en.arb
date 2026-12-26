@@ -215,6 +215,10 @@
   },
   "activityExample": "e.g. running, biking, yoga ...",
   "activityLabel": "Activity",
+  "addFoodLabel": "Add food",
+  "@addFoodLabel": {
+    "description": "Spoken by TalkBack for a button on the Android home-screen widget that opens the add-food screen."
+  },
   "addItemLabel": "Add new Item:",
   "addLabel": "Add",
   "addToSectionLabel": "Add to {section}",

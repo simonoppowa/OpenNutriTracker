@@ -18,6 +18,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/quick_action/quick_action_base_route.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/search_products_usecase.dart';
@@ -885,6 +886,39 @@ void main() {
       expect(addIntake.stored.single.meal.name, 'Cake');
       expect(find.byKey(const Key('main')), findsOneWidget);
       expect(_mealDetailBloc.writes, isEmpty);
+    });
+
+    testWidgets('opened from the widget over a form, Quick add\'s Add returns '
+        'to that form (#832)', (tester) async {
+      await _register([]);
+      getIt
+        ..registerSingleton<AddIntakeUsecase>(_RecordingAddIntakeUsecase())
+        ..registerSingleton<AddTrackedDayUsecase>(
+          _ExistingDayAddTrackedDayUsecase(),
+        );
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_app([]));
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: TextField()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'half a soup');
+      navigator.push(QuickActionBaseRoute());
+      navigator.pushNamed(NavigationOptions.addMealRoute);
+      await tester.pumpAndSettle();
+
+      await fillQuickAdd(tester);
+      await tester.tap(find.bySemanticsIdentifier('quick-add-submit'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AddMealScreen), findsNothing);
+      expect(find.text('half a soup'), findsOneWidget);
+      expect(QuickActionBaseRoute.isOpen, isFalse);
     });
 
     testWidgets('once the list has items, Quick add\'s Add joins it', (

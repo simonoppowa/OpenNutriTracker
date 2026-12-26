@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?android:attr/colorControlHighlight">
+    <item>
+        <inset
+            android:insetLeft="3dp"
+            android:insetTop="4dp"
+            android:insetRight="3dp"
+            android:insetBottom="4dp">
+            <shape android:shape="rectangle">
+                <corners android:radius="12dp" />
+                <solid android:color="@color/calorie_widget_ring_track" />
+            </shape>
+        </inset>
+    </item>
+</ripple>

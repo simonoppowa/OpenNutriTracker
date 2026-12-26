@@ -23,6 +23,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val healthRationaleChannelName = "com.opennutritracker/health_rationale"
     private val healthConnectChannelName = "com.opennutritracker/health_connect"
     private val deviceChannelName = "com.opennutritracker/device"
+    private val quickActionChannelName = "com.opennutritracker/quick_action"
 
     /**
      * Scope for the Health Connect reads, which are suspend functions.
@@ -143,6 +144,17 @@ class MainActivity : FlutterFragmentActivity() {
                     "hasMicrophone" -> result.success(
                         packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE),
                     )
+                    else -> result.notImplemented()
+                }
+            }
+
+        // Taps on the widget buttons (#832), which Dart pulls like the health
+        // rationale above and for the same reason.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, quickActionChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "consumePendingRequest" ->
+                        result.success(QuickActionActivity.takePending()?.id)
                     else -> result.notImplemented()
                 }
             }

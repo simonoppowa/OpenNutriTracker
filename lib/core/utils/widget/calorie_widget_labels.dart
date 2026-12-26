@@ -36,6 +36,10 @@ class CalorieWidgetLabels {
   final String fat;
   final String gram;
 
+  /// What a screen reader says for the buttons of the Android widget (#832),
+  /// by their key in `QuickAction.kt`.
+  final Map<String, String> actions;
+
   const CalorieWidgetLabels({
     required this.title,
     required this.unit,
@@ -47,6 +51,7 @@ class CalorieWidgetLabels {
     this.carbs = '',
     this.fat = '',
     this.gram = '',
+    this.actions = const {},
   });
 
   /// The labels for [snapshot] in the language of [s]. The goal and the
@@ -79,6 +84,12 @@ class CalorieWidgetLabels {
       carbs: s.carbsLabel,
       fat: s.fatLabel,
       gram: s.gramUnit,
+      actions: {
+        'actionScan': s.noResultsScanBarcode,
+        'actionFood': s.addFoodLabel,
+        'actionWater': s.logWaterDialogTitle,
+        'actionWeight': s.weightHistoryWeightLabel,
+      },
     );
   }
 
@@ -110,6 +121,7 @@ class CalorieWidgetLabels {
     'carbs': carbs,
     'fat': fat,
     'gram': gram,
+    ...actions,
   };
 
   Map<String, String> figureJson() => {

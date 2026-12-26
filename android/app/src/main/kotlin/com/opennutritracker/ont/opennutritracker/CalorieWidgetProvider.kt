@@ -103,19 +103,17 @@ private class WidgetView private constructor(
         val fontScale = context.resources.configuration.fontScale
         val views = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             RemoteViews(
-                WidgetSize.entries.associate {
-                    SizeF(it.minWidthDp.toFloat(), it.minHeightDp(fontScale)) to
-                        build(context, it)
+                sizeSteps(fontScale).associate { (widthDp, heightDp) ->
+                    SizeF(widthDp.toFloat(), heightDp) to
+                        build(context, widthDp, heightDp, fontScale)
                 },
             )
         } else {
             fun viewsFor(width: String, height: String) = build(
                 context,
-                WidgetSize.forSize(
-                    options.getInt(width, 0),
-                    options.getInt(height, 0),
-                    fontScale,
-                ),
+                options.getInt(width, 0),
+                options.getInt(height, 0).toFloat(),
+                fontScale,
             )
             val landscape = viewsFor(
                 AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,
@@ -130,7 +128,29 @@ private class WidgetView private constructor(
         manager.updateAppWidget(appWidgetId, views)
     }
 
-    private fun build(context: Context, size: WidgetSize): RemoteViews {
+    /** The width and height in dp from which on the widget looks different:
+     * another layout, or one more button (#832). A launcher takes the closest
+     * one that fits, so the wide layout also needs a step at the height where
+     * the narrow one gets its buttons. Without it, a widget a little too low
+     * for the wide layout's buttons would lose its macro rows to the narrow
+     * layout with buttons. RemoteViews takes 16 sizes at most. */
+    private fun sizeSteps(fontScale: Float): List<Pair<Int, Float>> {
+        val layouts = WidgetSize.entries.map { it.minWidthDp to it.minHeightDp(fontScale) }
+        if (snapshot == null) return layouts
+        val narrowRowDp = WidgetSize.NARROW.minHeightDp(fontScale) + QuickAction.ROW_DP
+        val wideRowDp = WidgetSize.WIDE.minHeightDp(fontScale) + QuickAction.ROW_DP
+        return layouts +
+            QuickAction.entries.map { it.minWidthDp to narrowRowDp } +
+            listOf(WIDE_MIN_DP to narrowRowDp, WIDE_MIN_DP to wideRowDp)
+    }
+
+    private fun build(
+        context: Context,
+        widthDp: Int,
+        heightDp: Float,
+        fontScale: Float,
+    ): RemoteViews {
+        val size = WidgetSize.forSize(widthDp, heightDp, fontScale)
         val views = RemoteViews(context.packageName, size.layoutId)
         views.setOnClickPendingIntent(
             R.id.calorie_widget_root,
@@ -147,6 +167,21 @@ private class WidgetView private constructor(
             showContent(context, views, size)
         } else {
             showPlaceholder(views)
+        }
+
+        // The compact layout has no button row: it is for heights that are
+        // short of room for the figures alone.
+        if (!size.compact) {
+            QuickAction.showRow(
+                context, views, labels,
+                widthDp = widthDp,
+                // Without a snapshot there is no profile to log for: the app
+                // was never set up, or its data was just wiped.
+                heightDp = if (snapshot == null) 0f else heightDp,
+                // The placeholder is lower than either body.
+                contentDp = (if (isCurrent) size else WidgetSize.NARROW)
+                    .minHeightDp(fontScale),
+            )
         }
         return views
     }
@@ -420,7 +455,7 @@ private enum class WidgetSize(
     }
 
     companion object {
-        fun forSize(widthDp: Int, heightDp: Int, fontScale: Float): WidgetSize =
+        fun forSize(widthDp: Int, heightDp: Float, fontScale: Float): WidgetSize =
             entries.last {
                 widthDp >= it.minWidthDp && heightDp >= it.minHeightDp(fontScale)
             }

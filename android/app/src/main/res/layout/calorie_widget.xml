@@ -143,4 +143,6 @@
     </LinearLayout>
 
     <include layout="@layout/calorie_widget_placeholder" />
+
+    <include layout="@layout/widget_quick_actions" />
 </LinearLayout>

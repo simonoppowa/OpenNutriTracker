@@ -12,6 +12,8 @@ import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/navigation_predicates.dart';
+import 'package:opennutritracker/core/utils/quick_action/quick_action_base_route.dart';
 import 'package:opennutritracker/core/utils/sheet_bottom_inset.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
@@ -170,10 +172,16 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       // removes every route (including this sheet's), so reading from
       // context afterwards would be looking up a deactivated widget.
       final addedMessage = S.of(context).quickAddAddedSnack(mealTypeLabel);
-      Navigator.of(context, rootNavigator: true).pushNamedAndRemoveUntil(
-        NavigationOptions.mainRoute,
-        (route) => false,
-      );
+      final navigator = Navigator.of(context, rootNavigator: true);
+      if (QuickActionBaseRoute.isOpen) {
+        // Opened from a widget button over another screen, which stays.
+        navigator.popUntil(namedRouteOrFirst(NavigationOptions.mainRoute));
+      } else {
+        navigator.pushNamedAndRemoveUntil(
+          NavigationOptions.mainRoute,
+          (route) => false,
+        );
+      }
       scaffoldMessenger.showSnackBar(
         SnackBar(
           content: Text(addedMessage),
