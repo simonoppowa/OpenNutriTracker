@@ -7,8 +7,10 @@ import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/l10n/shipped_locales.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
+import 'package:opennutritracker/core/presentation/widgets/accent_preset_tooltip.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_banner_version.dart';
 import 'package:opennutritracker/core/presentation/ai_assist_summary.dart';
+import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
@@ -1472,10 +1474,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     bool hasAcceptedAnonymousData, {
     required bool isDemoData,
   }) async {
-    // Crash reporting is not meaningful on synthetic demo data and would
-    // still attach release diagnostics to a session that holds no real
-    // user profile — keep the control off and locked while isDemoData.
-    bool switchActive = isDemoData ? false : hasAcceptedAnonymousData;
+    // Crash reporting is not meaningful on synthetic demo data, so a demo
+    // profile can't turn it on. The choice is shared by every profile,
+    // though, and another one may have turned it on: show it as it is, and
+    // lock the control only while it is off, so it can still be turned off.
+    final locked = isDemoData && !hasAcceptedAnonymousData;
+    bool switchActive = hasAcceptedAnonymousData;
     showDialog(
       context: context,
       builder: (context) {
@@ -1495,7 +1499,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         contentPadding: EdgeInsets.zero,
                         title: Text(S.of(context).sendCrashReports),
                         value: switchActive,
-                        onChanged: isDemoData
+                        onChanged: locked
                             ? null
                             : (bool value) {
                                 setState(() {
@@ -1503,7 +1507,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 });
                               },
                       ),
-                      if (isDemoData) ...[
+                      if (locked) ...[
                         const SizedBox(height: 8),
                         Text(
                           S.of(context).settingsDemoPrivacyNote,
@@ -1523,9 +1527,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             TextButton(
               onPressed: () async {
-                final accepted = isDemoData ? false : switchActive;
-                await _settingsBloc.setHasAcceptedAnonymousData(accepted);
-                if (!accepted) Sentry.close();
+                await _settingsBloc.setHasAcceptedAnonymousData(switchActive);
+                if (!switchActive) Sentry.close();
                 _settingsBloc.add(LoadSettingsEvent());
                 if (!context.mounted) return;
                 Navigator.of(context).pop();
@@ -1606,7 +1609,8 @@ String _accentSubtitle(
     return S.of(context).settingsAccentSubtitleMaterialYou;
   }
   if (accentColor != null) {
-    return S.of(context).settingsAccentSubtitleCustom;
+    return accentName(context, accentColor) ??
+        S.of(context).settingsAccentSubtitleCustom;
   }
   return S.of(context).settingsAccentSubtitleDefault;
 }
@@ -1643,7 +1647,7 @@ class _AccentTrailingSwatch extends StatelessWidget {
       );
     }
     final color = accentColor != null
-        ? Color(accentColor!)
+        ? resolveAccentColor(accentColor!, Theme.of(context).brightness)
         : const Color(0xFF43A047); // default green disc preview
     return Container(
       width: 24,

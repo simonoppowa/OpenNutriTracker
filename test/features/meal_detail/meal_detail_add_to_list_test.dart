@@ -450,7 +450,8 @@ void main() {
         saturatedFat100: null,
         fiber100: null,
       ),
-      source: MealSourceEntity.custom,
+      // A database food: one the user made may leave macros out (#1295).
+      source: MealSourceEntity.fdc,
     );
     final bloc = _CountingMealDetailBloc();
     addTearDown(bloc.close);

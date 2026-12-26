@@ -29,6 +29,7 @@ import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/calc/met_calc.dart';
 import 'package:opennutritracker/core/utils/demo/demo_content.dart';
+import 'package:opennutritracker/core/utils/demo/demo_profile_name.dart';
 import 'package:opennutritracker/core/utils/demo/unsplash_attribution.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
@@ -41,8 +42,6 @@ import 'package:opennutritracker/features/fasting/domain/usecase/acknowledge_fas
 import 'package:path_provider/path_provider.dart';
 
 final _log = Logger('DemoSeeder');
-
-const _demoProfileName = 'Alex Demo';
 
 /// What varies between the exhaustive dev QA fixture and the shorter,
 /// always-on-track dataset shown to a prospective user who taps "try it
@@ -413,7 +412,7 @@ Future<void> _setupActiveProfile() async {
   await locator<UpdateProfileUsecase>().updateProfile(
     ProfileEntity(
       id: active.id,
-      name: _demoProfileName,
+      name: demoProfileName,
       createdAt: active.createdAt,
       boxSuffix: active.boxSuffix,
       imagePath: imagePath ?? active.imagePath,
