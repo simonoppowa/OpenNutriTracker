@@ -124,7 +124,9 @@ class _Backend extends http.BaseClient {
       case SPConst.searchFoodTranslationFn:
         return answer(
           200,
-          _translations(body['term'] as String, [body['loc'] as String]),
+          _translations(body['term'] as String, [
+            body['loc'] as String,
+          ]).take(body['max_rows'] as int).toList(),
         );
       case SPConst.searchFoodTranslationMultiFn when migrated:
         return answer(
@@ -132,7 +134,7 @@ class _Backend extends http.BaseClient {
           _translations(
             body['term'] as String,
             (body['locs'] as List).cast<String>(),
-          ),
+          ).take(body['max_rows'] as int).toList(),
         );
       case SPConst.foodSummaryByIdsFn:
         return answer(200, [
@@ -400,27 +402,55 @@ void main() {
       },
     );
 
-    group('when a switched-off source empties the translated page', () {
-      // "Tofu, b" is inside the twenty kept of the translated matches, the
-      // "sorte" rows are not, and the BLS rows are switched off.
-      List<_Food> tofu({required bool shortFdcName}) => [
-        if (shortFdcName)
-          const _Food(1, 'Tofu, plain', {'de': 'Tofu, b'}, 'fdc_survey'),
+    group('when a switched-off source holds most translated matches', () {
+      // The BLS rows are switched off. The source filter runs before the cut
+      // to a page (#1272), so they take no place from the FDC ones.
+      List<_Food> tofu({bool translated = true}) => [
         for (var i = 10; i < 40; i++) _Food(i, 'Tofu $i', {'de': 'Tofu, $i'}),
         for (var i = 50; i < 60; i++)
-          _Food(i, 'Tofu $i', {'de': 'Tofu, sorte $i'}, 'fdc_survey'),
+          _Food(
+            i,
+            'Tofu $i',
+            translated ? {'de': 'Tofu, sorte $i'} : const {},
+            'fdc_survey',
+          ),
       ];
 
       test('no food with a German name is shown under its English', () async {
-        serve(_Backend(tofu(shortFdcName: true)), toggles: {'bls': false});
+        serve(_Backend(tofu()), toggles: {'bls': false});
 
-        expect(names(await search('de', 'tofu')), ['Tofu, b']);
+        expect(
+          names(await search('de', 'tofu')),
+          unorderedEquals([for (var i = 50; i < 60; i++) 'Tofu, sorte $i']),
+        );
+      });
+
+      test('nor when the backend held back more German names', () async {
+        // The wider search stops at a thousand rows, before the last food.
+        serve(
+          _Backend([
+            for (var i = 0; i < 5; i++)
+              _Food(i, 'Tofu $i', {'de': 'Tofu, sorte $i'}, 'fdc_survey'),
+            for (var i = 10; i < 1010; i++)
+              _Food(i, 'Tofu $i', {'de': 'Tofu, $i'}),
+            const _Food(2000, 'Tofu 2000', {'de': 'Tofu, fest'}, 'fdc_survey'),
+          ]),
+          toggles: {'bls': false},
+        );
+
+        expect(
+          names(await search('de', 'tofu')),
+          unorderedEquals([for (var i = 0; i < 5; i++) 'Tofu, sorte $i']),
+        );
       });
 
       test('English still answers when no translated row is left', () async {
-        serve(_Backend(tofu(shortFdcName: false)), toggles: {'bls': false});
+        serve(_Backend(tofu(translated: false)), toggles: {'bls': false});
 
-        expect(await search('de', 'tofu'), hasLength(10));
+        expect(
+          names(await search('de', 'tofu')),
+          unorderedEquals([for (var i = 50; i < 60; i++) 'Tofu $i']),
+        );
       });
     });
 

@@ -84,6 +84,10 @@ enum BulkAddPhotoError {
   /// than offered a retry: nothing about trying again changes the answer.
   unsupported,
 
+  /// The model reached the cap on its reply before it answered. Sent to
+  /// settings for another model: the cap is the same on the next attempt.
+  cutOff,
+
   /// The app declined to send a photograph in plaintext to a public address.
   /// The fix is the destination or its scheme, not the model or the network.
   insecureDestination,

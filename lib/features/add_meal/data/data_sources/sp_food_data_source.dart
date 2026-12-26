@@ -13,7 +13,7 @@ import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_food_dto.dart'
 import 'package:opennutritracker/features/add_meal/util/backend_title.dart';
 import 'package:opennutritracker/features/add_meal/util/query_script.dart';
 import 'package:opennutritracker/features/add_meal/util/resolver_relevance.dart'
-    show noPortionsPenalty;
+    show noPortionsPenalty, pageForResolution;
 import 'package:opennutritracker/features/add_meal/util/soft_text_score.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -51,6 +51,14 @@ class SpFoodDataSource {
   /// backend's hundred; the backend's order is what makes those the
   /// twenty best of the backend.
   static const _candidatePoolSize = SPConst.maxNumberOfItems * 5;
+
+  /// Rows asked for when a disabled source used up [_candidatePoolSize].
+  ///
+  /// `search_food_translation` cannot filter by source and puts foods with a
+  /// portion first, which no BLS food has. For "Reis" and "Brot" all hundred
+  /// German rows are survey rows, so with FDC off nothing is left of them
+  /// (#1272). A thousand is also the most rows Supabase returns by default.
+  static const _filteredPoolSize = 1000;
 
   /// The backend localizes names server-side, so a response is in the
   /// language that was current when the request left. If the app's
@@ -417,25 +425,54 @@ class SpFoodDataSource {
     SupabaseClient client,
     List<String> locales,
     String searchString,
+    int maxRows,
   ) async {
     if (locales.length == 1) {
       return _rpcRows(client, SPConst.searchFoodTranslationFn, {
         'term': searchString,
         'loc': locales.single,
-        'max_rows': _candidatePoolSize,
+        'max_rows': maxRows,
       });
     }
     try {
       return await _rpcRows(client, SPConst.searchFoodTranslationMultiFn, {
         'term': searchString,
         'locs': locales,
-        'max_rows': _candidatePoolSize,
+        'max_rows': maxRows,
       });
     } on PostgrestException catch (e) {
       if (e.code != SPConst.functionNotFoundCode) rethrow;
       log.fine('Backend cannot search several languages at once');
       return const [];
     }
+  }
+
+  /// The [rows] whose food is in one of [sources], with those foods'
+  /// summaries.
+  Future<
+    ({List<Map<String, dynamic>> pool, List<Map<String, dynamic>> summaries})
+  >
+  _enabledOf(
+    SupabaseClient client,
+    List<Map<String, dynamic>> rows,
+    List<String> sources,
+  ) async {
+    final summaries = await _rpcRows(client, SPConst.foodSummaryByIdsFn, {
+      'ids': {
+        for (final row in rows) row[SPConst.translationFoodId] as int,
+      }.toList(),
+      'sources': sources,
+    });
+    final enabledIds = {
+      for (final summary in summaries) summary[SPConst.foodId],
+    };
+    return (
+      pool: [
+        for (final row in rows)
+          if (enabledIds.contains(row[SPConst.translationFoodId])) row,
+      ],
+      summaries: summaries,
+    );
   }
 
   /// Two-step localized search: `food_summary` is a materialized view, so
@@ -447,7 +484,8 @@ class SpFoodDataSource {
   /// it is in. Everything that ranks a result after this compares its name
   /// with the query, so `米饭` under its English name would score nothing.
   ///
-  /// `cut` is whether more names matched than a page holds.
+  /// `cut` is whether more names of enabled foods matched than a page holds,
+  /// or may have, because the backend sent as many as it was asked for.
   Future<({List<SpFoodDTO> foods, bool cut})> _searchByTranslation(
     SupabaseClient client,
     List<String> locales,
@@ -455,9 +493,55 @@ class SpFoodDataSource {
     List<String>? enabledSources, {
     required bool forResolution,
   }) async {
-    final unrankedRows = await _translationRows(client, locales, searchString);
+    Future<List<Map<String, dynamic>>> matches(int maxRows) =>
+        _translationRows(client, locales, searchString, maxRows);
+
+    final unrankedRows = await matches(_candidatePoolSize);
 
     if (unrankedRows.isEmpty) return (foods: const <SpFoodDTO>[], cut: false);
+
+    // The source filter has to run before the cut, not after it (#1272).
+    // food_translation has no source column, so the pool is drawn from every
+    // source; cut first and the twenty can be all rows of a disabled source,
+    // which the filter then empties. With FDC off in German that is the
+    // common case on the resolver's page, where every BLS row takes the
+    // no-portion penalty and twenty portion-bearing FDC rows outrank it.
+    // So when a filter is set, the summaries for the whole pool are fetched
+    // with it first, and only the rows that come back are ranked. With every
+    // source enabled there is nothing to filter, and only the twenty are
+    // fetched, after the cut, as before.
+    List<Map<String, dynamic>>? enabledSummaries;
+    var pool = unrankedRows;
+    // Whether the backend held back rows, so that [pool] may not be all of
+    // the enabled foods that match.
+    var poolIsPartial = unrankedRows.length >= _candidatePoolSize;
+    if (enabledSources != null) {
+      (:pool, summaries: enabledSummaries) = await _enabledOf(
+        client,
+        unrankedRows,
+        enabledSources,
+      );
+      if (unrankedRows.length >= _candidatePoolSize &&
+          pool.length < SPConst.maxNumberOfItems) {
+        try {
+          final widerRows = await matches(_filteredPoolSize);
+          (:pool, summaries: enabledSummaries) = await _enabledOf(
+            client,
+            widerRows,
+            enabledSources,
+          );
+          poolIsPartial = widerRows.length >= _filteredPoolSize;
+        } catch (e) {
+          // A short page is still worth showing. With nothing on it the
+          // failure has to surface, or it would read as "no match" and fall
+          // through to the English search. Only the type is logged: a
+          // backend message can quote the search term.
+          if (pool.isEmpty) rethrow;
+          log.fine('Wider search unavailable: ${e.runtimeType}');
+        }
+      }
+      if (pool.isEmpty) return (foods: const <SpFoodDTO>[], cut: false);
+    }
 
     // PostgREST's `order` query parameter only accepts column references,
     // not computed expressions — `.order(ts_rank(...))` is rejected outright
@@ -466,7 +550,7 @@ class SpFoodDataSource {
     // _searchEnglish). Rank the whole candidate pool, then truncate — see
     // _candidatePoolSize for why truncating first would be wrong.
     final translationRows = rankAndTruncateTranslationRows(
-      [...unrankedRows],
+      [...pool],
       searchString,
       forResolution: forResolution,
     );
@@ -489,18 +573,23 @@ class SpFoodDataSource {
       for (final (rank, foodId) in nameByFoodId.keys.indexed) foodId: rank,
     };
 
-    // The source filter is applied on the summary fetch rather than the
-    // translation match: food_translation has no source column.
-    //
     // An RPC for the same reason the search above is one, and it is worth
     // being explicit about why: these ids are *derived from the search
     // term*, so an `in.(...)` filter would put a fingerprint of what the
     // user typed straight back into the URL the gateway logs. Removing the
     // term while leaving its shadow behind would not be worth doing.
-    final response = await _rpcRows(client, SPConst.foodSummaryByIdsFn, {
-      'ids': nameByFoodId.keys.toList(),
-      'sources': enabledSources,
-    });
+    //
+    // With a filter set, the summaries were fetched above for the whole
+    // pool; the twenty kept are taken from those.
+    final response = enabledSummaries != null
+        ? [
+            for (final summary in enabledSummaries)
+              if (nameByFoodId.containsKey(summary[SPConst.foodId])) summary,
+          ]
+        : await _rpcRows(client, SPConst.foodSummaryByIdsFn, {
+            'ids': nameByFoodId.keys.toList(),
+            'sources': enabledSources,
+          });
 
     // A WHERE-IN fetch has no guaranteed relationship to its id list's
     // order, so re-sort onto the translation-relevance order captured above
@@ -518,12 +607,16 @@ class SpFoodDataSource {
       compare: (a, b) => (rankByFoodId[a.foodId] ?? rankByFoodId.length)
           .compareTo(rankByFoodId[b.foodId] ?? rankByFoodId.length),
     );
-    return (foods: foods, cut: unrankedRows.length > translationRows.length);
+    return (
+      foods: foods,
+      cut: poolIsPartial || pool.length > translationRows.length,
+    );
   }
 }
 
 /// Ranks [foods] by [scoreText] against [searchString] and truncates to
-/// [SPConst.maxNumberOfItems]. This is the actual client-side replacement
+/// [SPConst.maxNumberOfItems] — for the resolver's page a few more where
+/// they are needed, see below. This is the actual client-side replacement
 /// for the Postgres `ts_rank` ordering that PostgREST rejects (see
 /// [SpFoodDataSource._searchEnglish]) — kept as a standalone top-level
 /// function, rather than inlined private logic, so it's directly
@@ -539,18 +632,17 @@ class SpFoodDataSource {
 /// that entity with, `scoreText`, which names a qualifier by soft prefix
 /// (`namedQualifiers`); [forResolution], a row the backend says has no
 /// portion takes [noPortionsPenalty] off, as the entity will there; and
-/// ties break as they break there: the shorter description first, then —
-/// [forResolution] — the row with a portion, then the backend's order,
-/// stable (#1170, #1190). Scored on
+/// ties break as they break there, because it is the same sort
+/// ([pageForResolution], #1231). Scored on
 /// the whole description, a family of same-titled survey records did not
 /// tie here as it tied there, and the record the resolver would pick was
 /// cut before it was scored; scored on the title but with the Food tab's
 /// ranker, which names a qualifier by the exact token, `cheesy potato`
 /// named `cheese` in the resolver and not here, and "Potato, french
 /// fries, with cheese" was cut the same way. The survivors and the
-/// resolver now apply one rule, so the resolver's pick is inside the
-/// twenty by construction — up to what this cut does not read, which is
-/// two things:
+/// resolver now apply one rule, so the resolver's pick is on the page
+/// by construction — up to what this cut does not read, which is two
+/// things:
 ///
 /// * The portions themselves. They are fetched for the twenty after this
 ///   cut, so the resolver's penalty and its "most portions" key read a
@@ -563,11 +655,10 @@ class SpFoodDataSource {
 ///   which asks whether there is a portion, and enough to put a row with
 ///   one before a row without among equal scores and lengths — the
 ///   resolver's key collapsed to whether there are any, which is all the
-///   column can say, and applied in the same direction. So a
-///   portion-bearing record the resolver would pick is inside the twenty
-///   unless twenty rows tie it on score, length and the flag and carry
-///   fewer portions each, which is the one key this cut cannot rank, and
-///   the case that bit is closed. `muffins` is the exact title of the
+///   column can say, and applied in the same direction. Where the count
+///   itself decides who leads, every row it decides between is kept, past
+///   twenty if there are more ([pageForResolution]), and the case that
+///   bit is closed. `muffins` is the exact title of the
 ///   twenty SR Legacy "Muffins, …" rows at 1.0 and a soft match for the
 ///   survey's "Muffin" family at 0.857 (`muffins` → `muffin`, six letters
 ///   of seven); read without the flag, the twenty were kept, "Muffin,
@@ -582,8 +673,7 @@ class SpFoodDataSource {
 ///   Where the backend does not send the column — every backend before
 ///   that migration is applied, which the live one is at this writing —
 ///   the flag is null on every row, and this cut applies no penalty and no
-///   key: the twenty are the twenty it kept before the column existed,
-///   and `muffins` is lost as above. Null is the absence of an answer and
+///   key, and `muffins` is lost as above. Null is the absence of an answer and
 ///   is never read as "no portion"; [SpFoodDTO.hasPortion] says why.
 ///   `resolver_sibling_selection_test` pins the miss without the flag
 ///   and its closure with it, on the real muffins pool and on a
@@ -594,7 +684,8 @@ class SpFoodDataSource {
 ///   `source` and does not read it, where the resolver takes 0.03 off a
 ///   machine translation. A native row the resolver would pick is lost
 ///   behind twenty machine rows scoring at least what it scores and less
-///   than 0.03 above it, no longer than it. On the live German
+///   than 0.03 above it, when it is more than two characters longer than
+///   the shortest of them. On the live German
 ///   translations (2026-09-13) that changes no pick: every native row is
 ///   a BLS row and none of the 7,140 carries a deliverable portion, so
 ///   wherever a portion-bearing machine sibling scores within 0.12 of a
@@ -603,7 +694,8 @@ class SpFoodDataSource {
 ///   titled the same, has forty-nine portion-bearing ones. The same test
 ///   pins it on a synthetic family.
 ///
-/// The Food tab's twenty are cut by the same rule with the flag unread —
+/// The Food tab's twenty are cut by the same score with the flag unread,
+/// and by the exact length of the description among equals —
 /// [forResolution] false, the default, which is what `FoodBloc`'s search
 /// asks for through `SearchProductsUseCase.searchFDCFoodByString`: no
 /// penalty on a row without a portion, no key on the one with. #1164
@@ -638,6 +730,7 @@ List<SpFoodDTO> rankAndTruncateFoodsByName(
   searchString,
   describe: (food) => food.name,
   hasPortion: forResolution ? (food) => food.hasPortion : (_) => null,
+  forResolution: forResolution,
 );
 
 /// Same idea as [rankAndTruncateFoodsByName], but for raw `food_translation`
@@ -669,8 +762,12 @@ List<Map<String, dynamic>> rankAndTruncateTranslationRows(
           return flag is bool ? flag : null;
         }
       : (_) => null,
+  forResolution: forResolution,
 );
 
+/// The resolver's page ([forResolution]) is [pageForResolution]'s, by the
+/// score below. The rest of this is the Food tab's.
+///
 /// [items] by the score of their description — [describe], as its title
 /// plus the qualifiers [searchString] names, less [noPortionsPenalty]
 /// where [hasPortion] is false — highest first; among equal scores the
@@ -678,21 +775,11 @@ List<Map<String, dynamic>> rankAndTruncateTranslationRows(
 /// without; and the sort is stable, so what is left of a tie keeps the
 /// backend's order. The first [SPConst.maxNumberOfItems] of that.
 ///
-/// The portion key ranks the flag as the resolver's key ranks the count
-/// it shadows (`_sorted` in `resolver_relevance.dart`, portions
-/// descending): true before false. Between a row with a portion and a
-/// row without, it is reached at any equal score, which after the
-/// penalty means one of two things: a base gap of exactly 0.15 — the
-/// unflagged row at 1.0 and the flagged one at 0.85, `1.0 - 0.15 ==
-/// 0.85` in Dart — or a clamp at 0.0 holding a penalised row; either
-/// way the flagged row goes first, as its entity does there. It is here
-/// so that the two sorts are the same sort, not because a live pool
-/// turns on it. Null — the backend did not send the column — is not a third
+/// The portion key puts true before false. Null — the backend did not
+/// send the column, or the page is the Food tab's — is not a third
 /// value but the absence of one, and ranks with false so that a pool
 /// with no flags at all has no key at all and is ordered as it was
-/// before the column existed; the same pool with the column is ordered
-/// as the resolver will order its entities, whose portion lists are
-/// empty where the flag is false. Every row here is a backend row — the
+/// before the column existed. Every row here is a backend row — the
 /// entity built from it is `MealSourceEntity.fdc` whatever its `source`
 /// — so the penalty needs no guard on the source here where the
 /// resolver, which also sees Open Food Facts products, needs one.
@@ -707,8 +794,20 @@ List<T> _rankAndTruncate<T>(
   String searchString, {
   required String? Function(T item) describe,
   required bool? Function(T item) hasPortion,
+  bool forResolution = false,
 }) {
   final queryTokens = tokenize(searchString);
+  if (forResolution) {
+    return pageForResolution(
+      items,
+      searchString,
+      size: SPConst.maxNumberOfItems,
+      score: (item) =>
+          _backendScore(describe(item), queryTokens, hasPortion(item)),
+      name: describe,
+      hasPortion: hasPortion,
+    );
+  }
   final decorated = [
     for (final item in items)
       (
