@@ -18,6 +18,7 @@ class NavigationOptions {
   static const recipeDetailRoute = "recipeDetail";
   static const importRecipeScannerRoute = "importRecipeScanner";
   static const weightHistoryRoute = "weightHistory";
+  static const bodyFatHistoryRoute = "bodyFatHistory";
   static const fastingRoute = "fasting";
   static const accentColourRoute = "accentColour";
 

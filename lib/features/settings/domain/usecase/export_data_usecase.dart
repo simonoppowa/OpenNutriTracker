@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
+import 'package:opennutritracker/core/data/repository/body_fat_log_repository.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/custom_activity_template_repository.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
@@ -74,6 +75,9 @@ class ExportDataUsecase {
   final ConfigRepository _configRepository;
   final FavouriteMealRepository _favouriteMealRepository;
 
+  /// Null only in tests that do not look at the body fat log.
+  final BodyFatLogRepository? _bodyFatLogRepository;
+
   /// Seam for tests: `FilePicker.saveFile` is static and needs a platform
   /// channel.
   final SaveExportFile _saveFile;
@@ -89,17 +93,19 @@ class ExportDataUsecase {
     this._configRepository,
     this._favouriteMealRepository, {
     SaveExportFile saveFile = _saveWithFilePicker,
-  }) : _saveFile = saveFile;
+    BodyFatLogRepository? bodyFatLogRepository,
+  }) : _saveFile = saveFile,
+       _bodyFatLogRepository = bodyFatLogRepository;
 
-  /// Exports user activity, intake, tracked day, recipe, weight-log, Custom
-  /// activity template and favourites data, plus the profile's goal
+  /// Exports user activity, intake, tracked day, recipe, weight-log,
+  /// body-fat-log, Custom activity template and favourites data, plus the profile's goal
   /// settings, to a zip at a user-specified location, in the [format] the
   /// user picked.
   ///
   /// JSON export contains JSON files only and is what the app re-imports
   /// from. CSV export contains CSV files only and is intended for
-  /// opening in a spreadsheet — recipes, photos, the weight log, Custom
-  /// activity templates, goal settings and favourites are omitted from CSV
+  /// opening in a spreadsheet — recipes, photos, the weight and body
+  /// fat logs, Custom activity templates, goal settings and favourites are omitted from CSV
   /// because their shape doesn't flatten cleanly. A user who wants both can
   /// run the export twice. See `docs/export-format.md` for the schema.
   ///
@@ -366,6 +372,22 @@ class ExportDataUsecase {
             weightLogBytes,
           ),
         );
+
+        // Body-fat dataset (#1287)
+        final bodyFatLogRepository = _bodyFatLogRepository;
+        if (bodyFatLogRepository != null) {
+          final fullBodyFatLog = await bodyFatLogRepository.getAllEntriesDBO();
+          final bodyFatLogBytes = utf8.encode(
+            jsonEncode(fullBodyFatLog.map((entry) => entry.toJson()).toList()),
+          );
+          archive.addFile(
+            ArchiveFile(
+              BodyFatLogRepository.backupFileName,
+              bodyFatLogBytes.length,
+              bodyFatLogBytes,
+            ),
+          );
+        }
 
         // Custom activity templates (#70 follow-up)
         final fullTemplates = await _customActivityTemplateRepository

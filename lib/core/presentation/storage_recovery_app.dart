@@ -203,6 +203,7 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
     HiveDBProvider.cachedOffMealTimestampsBoxName: 'Search result dates',
     HiveDBProvider.customActivityTemplateBoxName: 'Activity templates',
     HiveDBProvider.weightLogBoxName: 'Weight history',
+    HiveDBProvider.bodyFatLogBoxName: 'Body fat history',
     HiveDBProvider.waterIntakeBoxName: 'Water log',
     HiveDBProvider.fastingBoxName: 'Fasting sessions',
     HiveDBProvider.favouriteMealBoxName: 'Favourites',

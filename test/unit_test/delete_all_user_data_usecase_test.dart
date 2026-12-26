@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/body_fat_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/fasting_session_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
@@ -146,6 +147,7 @@ class _TestHiveDBProvider extends HiveDBProvider {
   final Box<UserDBO> user;
   final Box<TrackedDayDBO> trackedDay;
   final Box<WeightLogDBO> weight;
+  final Box<BodyFatLogDBO> bodyFat;
   final Box<WaterIntakeDBO> water;
   final Box<FastingSessionDBO> fasting;
   final Box<FavouriteMealDBO> favourites;
@@ -158,6 +160,7 @@ class _TestHiveDBProvider extends HiveDBProvider {
     required this.user,
     required this.trackedDay,
     required this.weight,
+    required this.bodyFat,
     required this.water,
     required this.fasting,
     required this.favourites,
@@ -176,6 +179,8 @@ class _TestHiveDBProvider extends HiveDBProvider {
   Box<TrackedDayDBO> get trackedDayBox => trackedDay;
   @override
   Box<WeightLogDBO> get weightLogBox => weight;
+  @override
+  Box<BodyFatLogDBO> get bodyFatLogBox => bodyFat;
   @override
   Box<WaterIntakeDBO> get waterIntakeBox => water;
   @override
@@ -213,6 +218,7 @@ void main() {
       user: await Hive.openBox<UserDBO>('wipe_user_$tag'),
       trackedDay: await Hive.openBox<TrackedDayDBO>('wipe_tracked_$tag'),
       weight: await Hive.openBox<WeightLogDBO>('wipe_weight_$tag'),
+      bodyFat: await Hive.openBox<BodyFatLogDBO>('wipe_body_fat_$tag'),
       water: await Hive.openBox<WaterIntakeDBO>('wipe_water_$tag'),
       fasting: await Hive.openBox<FastingSessionDBO>('wipe_fasting_$tag'),
       favourites: favouriteBox = await Hive.openBox<FavouriteMealDBO>(
@@ -287,6 +293,17 @@ void main() {
       isNull,
     );
     expect(await credentials.readModel(provider: AiProvider.ownServer), isNull);
+  });
+
+  test('takes the body fat readings with it (#1287)', () async {
+    await provider.bodyFat.put(
+      '2026-10-04',
+      BodyFatLogDBO(day: '2026-10-04', percent: 22.5),
+    );
+
+    await sut.deleteAll();
+
+    expect(provider.bodyFat.values, isEmpty);
   });
 
   test('still clears the active profile boxes', () async {

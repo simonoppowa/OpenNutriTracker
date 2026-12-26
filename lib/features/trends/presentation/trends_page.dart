@@ -19,6 +19,7 @@ import 'package:opennutritracker/features/profile/presentation/widgets/set_weigh
 import 'package:opennutritracker/features/profile/presentation/widgets/weight_trend_chart.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_calc.dart';
+import 'package:opennutritracker/features/trends/presentation/widgets/body_fat_card.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class TrendsPage extends StatefulWidget {
@@ -100,6 +101,13 @@ class _TrendsView extends StatelessWidget {
               rangeDays: state.weightWindowDays,
               palette: palette,
             ),
+            if (state.bodyFat.isNotEmpty) ...[
+              const SizedBox(height: Dimens.spacing16),
+              BodyFatCard(
+                entries: state.bodyFat,
+                rangeDays: state.weightWindowDays,
+              ),
+            ],
           ],
         );
       },

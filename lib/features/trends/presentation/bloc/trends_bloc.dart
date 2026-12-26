@@ -1,8 +1,10 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:opennutritracker/core/domain/entity/body_fat_log_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/get_body_fat_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
@@ -21,6 +23,9 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
   final GetConfigUsecase _getConfigUsecase;
   final GetWaterIntakeUsecase _getWaterIntakeUsecase;
 
+  /// Null only in tests that do not look at body fat.
+  final GetBodyFatLogUsecase? _getBodyFatLogUsecase;
+
   /// The range of the last [LoadTrendsEvent], so a [RefreshTrendsEvent]
   /// keeps the chip the user picked. Null until the page first loads.
   int? _rangeDays;
@@ -30,8 +35,10 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
     this._getWeightLogUsecase,
     this._getUserUsecase,
     this._getConfigUsecase,
-    this._getWaterIntakeUsecase,
-  ) : super(const TrendsInitial()) {
+    this._getWaterIntakeUsecase, {
+    GetBodyFatLogUsecase? getBodyFatLogUsecase,
+  }) : _getBodyFatLogUsecase = getBodyFatLogUsecase,
+       super(const TrendsInitial()) {
     on<RefreshTrendsEvent>((event, emit) {
       final rangeDays = _rangeDays;
       if (rangeDays != null) add(LoadTrendsEvent(rangeDays: rangeDays));
@@ -67,6 +74,9 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
         // still shows once the range is wide enough to include it.
         final weight = await _getWeightLogUsecase.getAllEntries();
         weight.sort((a, b) => a.date.compareTo(b.date));
+        final bodyFat =
+            await _getBodyFatLogUsecase?.getAllEntries() ??
+            const <BodyFatLogEntity>[];
         // The 7 days before this week, for a week-over-week consistency delta.
         final priorWeek = await _getTrackedDayUsecase.getTrackedDaysByRange(
           CalendarDayCalc.addDays(today, -13),
@@ -87,7 +97,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
         }
 
         // For a fixed chip the window is the chip; for "All" it stretches back
-        // to exactly the earliest data point (across days, weight, and water)
+        // to exactly the earliest data point (days, weight, body fat, water)
         // so the charts begin at the first entry rather than padding empty
         // days in front of it. A 2-day floor keeps a single entry renderable.
         int windowDays;
@@ -103,6 +113,9 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           }
           for (final w in weight) {
             consider(DateTime(w.date.year, w.date.month, w.date.day));
+          }
+          for (final b in bodyFat) {
+            consider(b.day);
           }
           for (final k in waterByDay.keys) {
             consider(k);
@@ -124,6 +137,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           days: days,
           priorWeek: priorWeek,
           weight: weight,
+          bodyFat: bodyFat,
           bodyWeightUnit: config.bodyWeightUnit,
           targetWeightKg: user.targetWeightKg,
           waterByDay: waterByDay,

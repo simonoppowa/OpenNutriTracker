@@ -27,6 +27,7 @@ next to its CSV counterpart will not find one.
 | `user_tracked_day.json`          | Canonical format the app re-imports from.                |
 | `user_recipes.json`              | Recipes only. Nested-ingredient shape, no CSV counterpart. |
 | `weight_log.json`                | Weight history.                                          |
+| `body_fat_log.json`              | Body fat history. See [below](#body_fat_logjson).        |
 | `custom_activity_templates.json` | Saved custom activities — name and typical kcal.         |
 | `goal_settings.json`             | The profile's goal settings. See [below](#goal_settingsjson). |
 | `user_favourites.json`           | The starred foods and meals, each with a meal snapshot. See [below](#user_favouritesjson). |
@@ -63,7 +64,7 @@ Import merges into what is on the device: an intake, activity or recipe whose
 `id` is already stored is replaced by the imported row, as is a Custom activity
 template with the same name, a favourite for the same food (see
 [`user_favourites.json`](#user_favouritesjson)), and tracked days and
-weight-log points replace by day. Entries the zip does not carry are kept, and importing the same zip twice
+weight-log and body-fat points replace by day. Entries the zip does not carry are kept, and importing the same zip twice
 changes nothing. Where the zip holds one `id` (or template name) more than
 once — an install hit by #1357 exports two copies — the copy edited before
 the fix wins: the first row for intakes, the last row for activities and
@@ -356,6 +357,29 @@ Array of recipe records, each holding an `ingredients` list referencing
 external food items by code. The nested-ingredient shape makes CSV a poor fit
 here, so recipes ship as JSON only. See `lib/core/data/dbo/recipe_dbo.dart`
 for the precise field list.
+
+### `body_fat_log.json`
+
+Array of the active profile's body fat readings
+([#1287](https://github.com/simonoppowa/OpenNutriTracker/issues/1287)), one per
+day at most:
+
+```jsonc
+[
+  {
+    "day": "2026-05-13",  // calendar day, no time or zone
+    "percent": 22.5       // 0–100 scale, not a fraction
+  }
+]
+```
+
+The file is optional on import, so zips from before the log existed still
+restore, and an app version without the log ignores it. It goes into the
+profile that is active when you import. An imported reading replaces the one
+already stored for that day; readings on other days stay. A `day` that is not
+a real date, or a `percent` outside the 3 to 75 the app accepts by hand, makes
+the file unreadable, so the zip is rejected before anything on the device
+changes. The readings are a record only: no goal is worked out from them.
 
 ### `user_favourites.json`
 
