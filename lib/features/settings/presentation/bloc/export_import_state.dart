@@ -145,3 +145,14 @@ class RecipeJsonImportErrorState extends ExportImportState {
   @override
   List<Object?> get props => [errorMessages];
 }
+
+/// The picked file holds recipes from another app. None is saved; the user
+/// opens them to match their ingredients (#503).
+class RecipeFileReviewState extends ExportImportState {
+  final RecipeFileContent content;
+
+  const RecipeFileReviewState(this.content);
+
+  @override
+  List<Object?> get props => [content];
+}

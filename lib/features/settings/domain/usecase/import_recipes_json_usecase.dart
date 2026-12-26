@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/utils/json_recipe_importer.dart';
+import 'package:opennutritracker/core/utils/schema_org_recipe_parser.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_data_usecase.dart'
     show PickImportFile;
 
@@ -12,11 +13,21 @@ class ImportRecipesJsonResult {
   final int skippedRecipes;
   final List<String> errorMessages;
 
+  /// Set when the file came from another app. Nothing of it is saved: its
+  /// ingredients are text, and the user matches them to foods first (#503).
+  final RecipeFileContent? toReview;
+
   const ImportRecipesJsonResult({
     required this.imported,
     required this.skippedRecipes,
     required this.errorMessages,
+    this.toReview,
   });
+
+  const ImportRecipesJsonResult.toReview(RecipeFileContent this.toReview)
+    : imported = 0,
+      skippedRecipes = 0,
+      errorMessages = const [];
 }
 
 Future<PlatformFile?> _pickJsonFile() => FilePicker.pickFile(
@@ -29,6 +40,10 @@ Future<PlatformFile?> _pickJsonFile() => FilePicker.pickFile(
 /// recipe via [SaveRecipeUseCase] — symmetric with
 /// [ImportRecipesCsvUsecase] so the UI can treat both import paths
 /// identically.
+///
+/// A file another recipe manager wrote is only read
+/// ([SchemaOrgRecipeParser]) and handed back in
+/// [ImportRecipesJsonResult.toReview].
 class ImportRecipesJsonUsecase {
   final SaveRecipeUseCase _saveRecipeUseCase;
 
@@ -50,7 +65,20 @@ class ImportRecipesJsonUsecase {
     }
 
     final file = File(picked.path!);
+    if (await file.length() > SchemaOrgRecipeParser.maxFileBytes) {
+      return const ImportRecipesJsonResult.toReview(
+        RecipeFileContent(
+          recipes: [],
+          problems: [RecipeFileProblem(RecipeFileProblemKind.fileTooLarge)],
+        ),
+      );
+    }
     final content = await file.readAsString(encoding: utf8);
+
+    final fromOtherApp = SchemaOrgRecipeParser.parse(content);
+    if (fromOtherApp != null) {
+      return ImportRecipesJsonResult.toReview(fromOtherApp);
+    }
 
     final parseResult = JsonRecipeImporter.parse(content);
 

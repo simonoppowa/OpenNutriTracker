@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/compute_recipe_nutrition_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
+import 'package:opennutritracker/core/utils/schema_org_recipe_parser.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_recipes_json_usecase.dart';
 
 // #1139: driving importFromPickedFile end to end against the real
@@ -169,6 +170,35 @@ void main() {
       expect(result.skippedRecipes, 1);
       expect(result.errorMessages.single,
           contains('"totalWeight" must be a positive finite number'));
+      expect(repo.saved, isEmpty);
+    });
+
+    test('a file from another app is handed back unsaved (#503)', () async {
+      final file = _writeTempJson(
+        '{"@type": "Recipe", "name": "Soup", "recipeIngredient": ["1 egg"]}',
+      );
+      final repo = _FakeRecipeRepository();
+
+      final result = await _buildUsecase(repo, file).importFromPickedFile();
+
+      expect(result!.toReview!.recipes.single.name, 'Soup');
+      expect(result.imported, 0);
+      expect(repo.saved, isEmpty);
+    });
+
+    test('a file over the size limit is not read (#503)', () async {
+      final file = _writeTempJson('');
+      final raf = file.openSync(mode: FileMode.write);
+      raf.truncateSync(SchemaOrgRecipeParser.maxFileBytes + 1);
+      raf.closeSync();
+      final repo = _FakeRecipeRepository();
+
+      final result = await _buildUsecase(repo, file).importFromPickedFile();
+
+      expect(
+        result!.toReview!.problems.single.kind,
+        RecipeFileProblemKind.fileTooLarge,
+      );
       expect(repo.saved, isEmpty);
     });
   });

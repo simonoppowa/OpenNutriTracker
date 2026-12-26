@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/utils/schema_org_recipe_parser.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/download_sample_csv_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/download_sample_json_usecase.dart';
@@ -206,6 +207,8 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
         final result = await _importRecipesJsonUsecase.importFromPickedFile();
         if (result == null) {
           emit(ExportImportInitial());
+        } else if (result.toReview case final content?) {
+          emit(RecipeFileReviewState(content));
         } else if (result.imported == 0) {
           emit(RecipeJsonImportErrorState(result.errorMessages));
         } else {
