@@ -26,6 +26,7 @@ import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/edit_meal/util/extra_nutrient.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_bloc.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/widgets/default_meal_image.dart';
 import 'package:opennutritracker/features/edit_meal/util/simple_form.dart';
@@ -664,25 +665,19 @@ class _EditMealScreenState extends State<EditMealScreen> {
             style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
-          _buildMicroField(_fiberTextController, S.of(context).fiberLabel, 'g', perQtyHelper),
-          const SizedBox(height: 16),
-          _buildMicroField(_saturatedFatTextController, S.of(context).saturatedFatLabel, 'g', perQtyHelper),
-          const SizedBox(height: 16),
-          _buildMicroField(_sugarsTextController, S.of(context).sugarLabel, 'g', perQtyHelper),
-          const SizedBox(height: 16),
-          _buildMicroField(_sodiumTextController, S.of(context).sodiumLabel, 'mg', perQtyHelper),
-          const SizedBox(height: 16),
-          _buildMicroField(_calciumTextController, S.of(context).calciumLabel, 'mg', perQtyHelper),
-          const SizedBox(height: 16),
-          _buildMicroField(_ironTextController, S.of(context).ironLabel, 'mg', perQtyHelper),
-          const SizedBox(height: 16),
-          _buildMicroField(_potassiumTextController, S.of(context).potassiumLabel, 'mg', perQtyHelper),
-          const SizedBox(height: 16),
-          _buildMicroField(_magnesiumTextController, S.of(context).magnesiumLabel, 'mg', perQtyHelper),
-          const SizedBox(height: 16),
-          _buildMicroField(_vitaminDTextController, S.of(context).vitaminDLabel, 'µg', perQtyHelper),
-          const SizedBox(height: 16),
-          _buildMicroField(_vitaminB12TextController, S.of(context).vitaminB12Label, 'µg', perQtyHelper),
+          for (final nutrient in ExtraNutrient.values) ...[
+            if (nutrient != ExtraNutrient.values.first)
+              const SizedBox(height: 16),
+            Semantics(
+              identifier: 'edit-meal-${nutrient.identifier}',
+              child: _buildMicroField(
+                _extraNutrientController(nutrient),
+                nutrient.label(S.of(context)),
+                nutrient.unit(S.of(context)),
+                perQtyHelper,
+              ),
+            ),
+          ],
         ],
         if (!_editOnly) ...[
           const SizedBox(height: 24),
@@ -698,6 +693,20 @@ class _EditMealScreenState extends State<EditMealScreen> {
       ],
     );
   }
+
+  TextEditingController _extraNutrientController(ExtraNutrient nutrient) =>
+      switch (nutrient) {
+        ExtraNutrient.fiber => _fiberTextController,
+        ExtraNutrient.saturatedFat => _saturatedFatTextController,
+        ExtraNutrient.sugars => _sugarsTextController,
+        ExtraNutrient.sodium => _sodiumTextController,
+        ExtraNutrient.calcium => _calciumTextController,
+        ExtraNutrient.iron => _ironTextController,
+        ExtraNutrient.potassium => _potassiumTextController,
+        ExtraNutrient.magnesium => _magnesiumTextController,
+        ExtraNutrient.vitaminD => _vitaminDTextController,
+        ExtraNutrient.vitaminB12 => _vitaminB12TextController,
+      };
 
   Widget _buildMicroField(
     TextEditingController controller,
