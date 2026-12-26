@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
@@ -20,6 +21,7 @@ import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
@@ -29,6 +31,7 @@ import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
+import 'package:opennutritracker/core/utils/widget/streak_widget_snapshot.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -112,9 +115,27 @@ class _MacroGoal extends Fake implements GetMacroGoalUsecase {
   Future<double> getProteinsGoal(double totalCalorieGoal) async => 0;
 }
 
+class _TrackedDays extends Fake implements GetTrackedDayUsecase {
+  final List<TrackedDayEntity>? days;
+  late DateTime end;
+
+  /// Without [days] the read fails.
+  _TrackedDays(this.days);
+
+  @override
+  Future<List<TrackedDayEntity>> getTrackedDaysByRange(
+    DateTime start,
+    DateTime end,
+  ) async {
+    this.end = end;
+    return days ?? (throw StateError('box closed'));
+  }
+}
+
 /// Drops a write from before a clear, as [HomeWidgetCalorieStore] does.
 class _RecordingStore implements CalorieWidgetStore {
   final written = <CalorieWidgetSnapshot>[];
+  final streaks = <StreakWidgetSnapshot>[];
 
   @override
   int generation = 0;
@@ -127,6 +148,16 @@ class _RecordingStore implements CalorieWidgetStore {
   }) async {
     if (generation != null && generation != this.generation) return;
     written.add(snapshot);
+  }
+
+  @override
+  Future<void> writeStreak(
+    StreakWidgetSnapshot streak,
+    S s, {
+    int? generation,
+  }) async {
+    if (generation != null && generation != this.generation) return;
+    streaks.add(streak);
   }
 
   @override
@@ -147,6 +178,7 @@ void main() {
   Future<HomeBloc> home(
     CalorieWidgetStore store, {
     void Function()? duringLoad,
+    GetTrackedDayUsecase? trackedDays,
   }) async {
     final db = FakeHiveDBProvider(
       configBox: await Hive.openBox<ConfigDBO>(
@@ -176,6 +208,7 @@ void main() {
       _UnusedAddWaterIntakeUsecase(),
       _UnusedDeleteWaterIntakeUsecase(),
       calorieWidgetStore: store,
+      getTrackedDayUsecase: trackedDays,
     );
     addTearDown(bloc.close);
     return bloc;
@@ -229,6 +262,53 @@ void main() {
 
     await load(bloc);
     expect(store.written, hasLength(1), reason: 'the next load still writes');
+  });
+
+  group('the streak widget (#533)', () {
+    test('gets the streak of the logical day the load read', () async {
+      // 03:59 under a 04:00 boundary is still the 4th.
+      DayBoundaryCalc.clock = () => DateTime(2026, 10, 5, 3, 59);
+      final store = _RecordingStore();
+      final trackedDays = _TrackedDays([
+        for (final day in [3, 4])
+          TrackedDayEntity(
+            day: DateTime(2026, 10, day),
+            calorieGoal: 2000,
+            caloriesTracked: 2000,
+          ),
+      ]);
+
+      await load(await home(store, trackedDays: trackedDays));
+
+      final streak = store.streaks.single;
+      expect(streak.dayId, '2026-10-04');
+      expect(streak.offsetMinutes, 4 * 60);
+      expect(streak.days.first, (streak: 2, counted: true));
+      expect(trackedDays.end, DateTime(2026, 10, 4, 23, 59, 59));
+    });
+
+    test('is not written for a profile that is no longer active', () async {
+      final store = _RecordingStore();
+      final bloc = await home(
+        store,
+        duringLoad: store.clear,
+        trackedDays: _TrackedDays(const []),
+      );
+
+      await load(bloc);
+
+      expect(store.streaks, isEmpty);
+    });
+
+    test('a failed read keeps neither Home nor the calorie widget from '
+        'loading', () async {
+      final store = _RecordingStore();
+
+      await load(await home(store, trackedDays: _TrackedDays(null)));
+
+      expect(store.streaks, isEmpty);
+      expect(store.written, hasLength(1));
+    });
   });
 }
 

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:maxResizeWidth="320dp"
+    android:maxResizeHeight="220dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:initialLayout="@layout/streak_widget"
+    android:previewImage="@drawable/streak_widget_preview_image"
+    android:previewLayout="@layout/streak_widget_preview"
+    android:updatePeriodMillis="1800000"
+    android:description="@string/streak_widget_description" />

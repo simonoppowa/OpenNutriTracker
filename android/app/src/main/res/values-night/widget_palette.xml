@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AppPalette.dark, see values/widget_palette.xml. -->
+    <color name="widget_surface">#252320</color>
+    <color name="widget_border">#38352F</color>
+    <color name="widget_track">#302D28</color>
+    <color name="widget_text">#ECE8E1</color>
+    <color name="widget_text_muted">#A39E94</color>
+    <color name="widget_accent">#34D08A</color>
+    <color name="widget_water">#49C9B8</color>
+</resources>
