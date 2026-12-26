@@ -45,6 +45,7 @@ import 'package:opennutritracker/core/domain/usecase/delete_custom_activity_temp
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_recipe_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_weight_log_usecase.dart';
@@ -53,6 +54,7 @@ import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_custom_activity_templates_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_favourite_meals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_recent_ingredients_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_breakdown_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
@@ -66,6 +68,7 @@ import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.da
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/refresh_today_goals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/send_intake_to_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
@@ -128,6 +131,7 @@ import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_builder_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_detail_bloc.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_ingredient_recent_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/scanner/domain/usecase/search_product_by_barcode_usecase.dart';
 import 'package:opennutritracker/features/scanner/presentation/scanner_bloc.dart';
@@ -344,6 +348,7 @@ Future<void> initLocator() async {
           locator(),
           locator(),
           locator(),
+          locator(),
         ),
   );
 
@@ -388,6 +393,10 @@ Future<void> initLocator() async {
   );
   locator.registerFactory<FoodBloc>(() => FoodBloc(locator(), locator()));
   locator.registerFactory(() => RecentMealBloc(locator(), locator()));
+  // #516: the recipe ingredient picker's Recent tab.
+  locator.registerFactory(
+    () => RecipeIngredientRecentBloc(locator(), locator()),
+  );
   // #1307: the add-food Favourites source. Factory, and closed by the screen,
   // because it holds a subscription to the favourites box.
   locator.registerFactory(() => FavouriteMealBloc(locator(), locator()));
@@ -436,6 +445,12 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       currentTrackedDayGoals: _currentTrackedDayGoals,
+      refreshTodayGoalsUsecase: RefreshTodayGoalsUsecase(
+        locator(),
+        locator(),
+        locator(),
+        locator(),
+      ),
     ),
   );
   locator.registerLazySingleton<UpdateProfileUsecase>(
@@ -635,7 +650,19 @@ Future<void> initLocator() async {
     () => DeleteRecipeUseCase(locator(), locator()),
   );
   locator.registerLazySingleton(
-    () => MergeCustomMealsUseCase(locator(), locator(), locator(), locator()),
+    () => GetRecentIngredientsUsecase(locator(), locator(), locator()),
+  );
+  locator.registerLazySingleton(
+    () => MergeCustomMealsUseCase(
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+    ),
+  );
+  locator.registerLazySingleton<OtherProfileDiariesUsecase>(
+    () => OtherProfileDiariesUsecase(locator()),
   );
 
   // Repositories

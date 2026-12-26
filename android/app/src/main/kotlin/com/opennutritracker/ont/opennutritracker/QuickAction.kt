@@ -36,12 +36,16 @@ enum class QuickAction(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
+    /** The widget width in dp from which on this button shows as well. */
+    val minWidthDp: Int
+        get() = PADDING_DP + (ordinal + 1) * BUTTON_DP
+
     companion object {
         private const val BUTTON_DP = 48
 
         /** The widget's side paddings, and the row with its top margin. */
         private const val PADDING_DP = 24
-        private const val ROW_DP = 52
+        const val ROW_DP = 52
 
         /** Null for anything that is not an action, damaged or missing. */
         fun of(id: String?): QuickAction? = entries.firstOrNull { it.id == id }
@@ -57,7 +61,7 @@ enum class QuickAction(
             views: RemoteViews,
             labels: JSONObject,
             widthDp: Int,
-            heightDp: Int,
+            heightDp: Float,
             contentDp: Float,
         ) {
             val fitting = when {

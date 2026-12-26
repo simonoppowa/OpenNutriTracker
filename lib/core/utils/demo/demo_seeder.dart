@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
@@ -25,10 +26,12 @@ import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_profile_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/calc/met_calc.dart';
 import 'package:opennutritracker/core/utils/demo/demo_content.dart';
+import 'package:opennutritracker/core/utils/demo/demo_profile_name.dart';
 import 'package:opennutritracker/core/utils/demo/unsplash_attribution.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
@@ -41,8 +44,6 @@ import 'package:opennutritracker/features/fasting/domain/usecase/acknowledge_fas
 import 'package:path_provider/path_provider.dart';
 
 final _log = Logger('DemoSeeder');
-
-const _demoProfileName = 'Alex Demo';
 
 /// What varies between the exhaustive dev QA fixture and the shorter,
 /// always-on-track dataset shown to a prospective user who taps "try it
@@ -157,7 +158,9 @@ Future<void> seedDemoData(DemoSeedOptions options) async {
   final waterIntakeDBOs = <WaterIntakeDBO>[];
 
   for (var daysAgo = options.daysOfHistory - 1; daysAgo >= 0; daysAgo--) {
-    final day = startOfToday.subtract(Duration(days: daysAgo));
+    // Calendar days, like the user-facing write sites: a `Duration` lands an
+    // hour off midnight across a DST transition (#1224).
+    final day = CalendarDayCalc.addDays(startOfToday, -daysAgo);
 
     // Activity on roughly half of all days, always including today so the
     // Home screen has something to show immediately after seeding.
@@ -272,7 +275,7 @@ Future<void> seedDemoData(DemoSeedOptions options) async {
   await locator<TrackedDayRepository>().addAllTrackedDays(trackedDayDBOs);
   await locator<WaterIntakeRepository>().addAllEntries(waterIntakeDBOs);
   await locator<WeightLogRepository>().addAllEntries(
-    _buildWeightLog(startOfToday, user.weightKG, options),
+    buildDemoWeightLog(startOfToday, user.weightKG, options),
   );
 
   final fastingRepository = locator<FastingRepository>();
@@ -412,7 +415,7 @@ Future<void> _setupActiveProfile() async {
   await locator<UpdateProfileUsecase>().updateProfile(
     ProfileEntity(
       id: active.id,
-      name: _demoProfileName,
+      name: demoProfileName,
       createdAt: active.createdAt,
       boxSuffix: active.boxSuffix,
       imagePath: imagePath ?? active.imagePath,
@@ -426,7 +429,8 @@ Future<void> _setupActiveProfile() async {
 /// [DemoSeedOptions.startWeightKg] down to the user's current weight, with
 /// randomised jitter so the chart doesn't look like a perfectly straight
 /// or perfectly formulaic line.
-List<WeightLogDBO> _buildWeightLog(
+@visibleForTesting
+List<WeightLogDBO> buildDemoWeightLog(
   DateTime startOfToday,
   double currentWeightKg,
   DemoSeedOptions options,
@@ -444,7 +448,7 @@ List<WeightLogDBO> _buildWeightLog(
     entries.add(
       WeightLogDBO.fromWeightLogEntity(
         WeightLogEntity(
-          date: startOfToday.subtract(Duration(days: daysAgo)),
+          date: CalendarDayCalc.addDays(startOfToday, -daysAgo),
           weightKg: double.parse((trendWeight + jitter).toStringAsFixed(1)),
         ),
       ),

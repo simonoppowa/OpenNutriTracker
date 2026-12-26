@@ -7,15 +7,15 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
-import java.text.SimpleDateFormat
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
-import java.util.Date
-import java.util.Locale
 import org.json.JSONObject
 
 /**
@@ -25,8 +25,8 @@ import org.json.JSONObject
  * (`CalorieWidgetSnapshot` in lib/core/utils/widget): one JSON string
  * under `ont_calorie_snapshot` in the plugin's shared-preferences file,
  * plus translated labels under `ont_calorie_labels`. The day boundary
- * matches `DayBoundaryCalc`: subtract the offset, then take the local
- * Gregorian day. When that day no longer matches the snapshot's, the
+ * matches `DayBoundaryCalc`: take the offset off the local clock reading,
+ * then its Gregorian day. When that day no longer matches the snapshot's, the
  * widget shows its placeholder instead of yesterday's intake.
  */
 class CalorieWidgetProvider : AppWidgetProvider() {
@@ -45,8 +45,7 @@ class CalorieWidgetProvider : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle,
     ) {
-        val minWidth = newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-        WidgetView.refreshOne(context, appWidgetManager, appWidgetId, minWidth)
+        WidgetView.refreshOne(context, appWidgetManager, appWidgetId, newOptions)
     }
 }
 
@@ -60,7 +59,8 @@ private class WidgetView private constructor(
     private val goalKcal: Int = snapshot?.optInt("goal", 0) ?: 0
 
     /** Same rule as `DayBoundaryCalc` on the Dart side and the iOS
-     * extension: subtract the offset, then take the local Gregorian day. */
+     * extension: take the offset off the clock reading, not off elapsed
+     * time, so a clock change the same night does not move the boundary. */
     private val isCurrent: Boolean
         get() {
             if (snapshot == null) return false
@@ -71,9 +71,8 @@ private class WidgetView private constructor(
             if (storedDay.isEmpty()) return false
             val offset = snapshot.optInt("offsetMinutes", 0)
             if (offset < 0 || offset >= 24 * 60) return false
-            val shifted = Date(System.currentTimeMillis() - offset * 60_000L)
-            val format = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-            return format.format(shifted) == storedDay
+            val shifted = LocalDateTime.now().minusMinutes(offset.toLong())
+            return shifted.toLocalDate().toString() == storedDay
         }
 
     /** Figure labels live inside the snapshot JSON under `labels`,
@@ -88,16 +87,71 @@ private class WidgetView private constructor(
         return if (value.isEmpty()) fallback else value
     }
 
-    /** [bodyWidthDp] picks the wide or narrow figures, the same in both
-     * orientations; [widthDp] and [heightDp] are the room for the buttons in
-     * the orientation [views] is for. */
+    /** API 31+ hands the launcher one layout per size class and lets it
+     * pick for each size it shows the widget at, portrait and landscape.
+     * Before that, one layout per orientation: a portrait widget has the
+     * minimum width and the maximum height, a landscape one the maximum
+     * width and the minimum height, 109dp for two rows on the Pixel
+     * launcher. An option a launcher leaves out reads as 0, which the
+     * compact narrow layout covers. */
     fun render(
         context: Context,
-        views: RemoteViews,
-        bodyWidthDp: Int,
-        widthDp: Int,
-        heightDp: Int,
+        manager: AppWidgetManager,
+        appWidgetId: Int,
+        options: Bundle,
     ) {
+        val fontScale = context.resources.configuration.fontScale
+        val views = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            RemoteViews(
+                sizeSteps(fontScale).associate { (widthDp, heightDp) ->
+                    SizeF(widthDp.toFloat(), heightDp) to
+                        build(context, widthDp, heightDp, fontScale)
+                },
+            )
+        } else {
+            fun viewsFor(width: String, height: String) = build(
+                context,
+                options.getInt(width, 0),
+                options.getInt(height, 0).toFloat(),
+                fontScale,
+            )
+            val landscape = viewsFor(
+                AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,
+                AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
+            )
+            val portrait = viewsFor(
+                AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
+                AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
+            )
+            RemoteViews(landscape, portrait)
+        }
+        manager.updateAppWidget(appWidgetId, views)
+    }
+
+    /** The width and height in dp from which on the widget looks different:
+     * another layout, or one more button (#832). A launcher takes the closest
+     * one that fits, so the wide layout also needs a step at the height where
+     * the narrow one gets its buttons. Without it, a widget a little too low
+     * for the wide layout's buttons would lose its macro rows to the narrow
+     * layout with buttons. RemoteViews takes 16 sizes at most. */
+    private fun sizeSteps(fontScale: Float): List<Pair<Int, Float>> {
+        val layouts = WidgetSize.entries.map { it.minWidthDp to it.minHeightDp(fontScale) }
+        if (snapshot == null) return layouts
+        val narrowRowDp = WidgetSize.NARROW.minHeightDp(fontScale) + QuickAction.ROW_DP
+        val wideRowDp = WidgetSize.WIDE.minHeightDp(fontScale) + QuickAction.ROW_DP
+        return layouts +
+            QuickAction.entries.map { it.minWidthDp to narrowRowDp } +
+            listOf(WIDE_MIN_DP to narrowRowDp, WIDE_MIN_DP to wideRowDp)
+    }
+
+    private fun build(
+        context: Context,
+        widthDp: Int,
+        heightDp: Float,
+        fontScale: Float,
+    ): RemoteViews {
+        val size = WidgetSize.forSize(widthDp, heightDp, fontScale)
+        val views = RemoteViews(context.packageName, size.layoutId)
         views.setOnClickPendingIntent(
             R.id.calorie_widget_root,
             PendingIntent.getActivity(
@@ -109,21 +163,27 @@ private class WidgetView private constructor(
             ),
         )
 
-        val wide = isCurrent && bodyWidthDp >= WIDE_MIN_DP
         if (isCurrent) {
-            showContent(context, views, wide)
+            showContent(context, views, size)
         } else {
             showPlaceholder(views)
         }
 
-        // Without a snapshot there is no profile to log for: the app was
-        // never set up, or its data was just wiped.
-        QuickAction.showRow(
-            context, views, labels,
-            widthDp = widthDp,
-            heightDp = if (snapshot == null) 0 else heightDp,
-            contentDp = contentDp(wide, context.resources.configuration.fontScale),
-        )
+        // The compact layout has no button row: it is for heights that are
+        // short of room for the figures alone.
+        if (!size.compact) {
+            QuickAction.showRow(
+                context, views, labels,
+                widthDp = widthDp,
+                // Without a snapshot there is no profile to log for: the app
+                // was never set up, or its data was just wiped.
+                heightDp = if (snapshot == null) 0f else heightDp,
+                // The placeholder is lower than either body.
+                contentDp = (if (isCurrent) size else WidgetSize.NARROW)
+                    .minHeightDp(fontScale),
+            )
+        }
+        return views
     }
 
     /** Asks for one more update when the snapshot's logical day ends, so
@@ -157,22 +217,22 @@ private class WidgetView private constructor(
         }
     }
 
-    /** The end of the snapshot's logical day: the next date's start in the
-     * device's zone, plus the offset. Same rule as `nextBoundary()` on the
-     * Dart side. `atStartOfDay` is what makes DST edges right: a midnight a
-     * change skips resolves to the first moment that exists, and one it
-     * repeats to the earlier of the two, which is when `isCurrent` already
-     * rejects the snapshot. Calendar arithmetic got both wrong by an hour. */
+    /** The end of the snapshot's logical day: when the clock in the device's
+     * zone reads the offset on the next date. Same rule as `nextBoundary()`
+     * on the Dart side. A boundary a clock change skips resolves to the
+     * change itself, the first moment past it, and one it repeats to the
+     * earlier of the two, which is when `isCurrent` already rejects the
+     * snapshot. */
     private fun dayEndMillis(): Long? {
         val day = snapshot?.optString("day", "").orEmpty()
         val date = runCatching { LocalDate.parse(day) }.getOrNull() ?: return null
         val offset = snapshot?.optInt("offsetMinutes", 0) ?: 0
-        return date.plusDays(1)
-            .atStartOfDay(ZoneId.systemDefault())
-            .toInstant()
-            // The offset in absolute minutes, as `isCurrent` subtracts it,
-            // and a second past the boundary so the update reads the new day.
-            .plusSeconds(offset * 60L + 1)
+        val zone = ZoneId.systemDefault()
+        val end = date.plusDays(1).atStartOfDay().plusMinutes(offset.toLong())
+        val skipped = zone.rules.getTransition(end)?.takeIf { it.isGap }
+        return (skipped?.instant ?: end.atZone(zone).toInstant())
+            // A second past the boundary, so the update reads the new day.
+            .plusSeconds(1)
             .toEpochMilli()
     }
 
@@ -197,13 +257,17 @@ private class WidgetView private constructor(
     private fun showContent(
         context: Context,
         views: RemoteViews,
-        wide: Boolean,
+        size: WidgetSize,
     ) {
+        val wide = size.wide
         val title = label("title", FALLBACK_TITLE)
         val unit = label("unit", FALLBACK_UNIT)
         // The narrow body has no room to spare; the goal caption under the
-        // ring already says what a title would.
-        views.setViewVisibility(R.id.calorie_widget_title, if (wide) View.VISIBLE else View.GONE)
+        // ring already says what a title would. Neither does a compact one.
+        views.setViewVisibility(
+            R.id.calorie_widget_title,
+            if (wide && !size.compact) View.VISIBLE else View.GONE,
+        )
         views.setTextViewText(R.id.calorie_widget_title, "$title ($unit)")
         views.setViewVisibility(R.id.calorie_widget_placeholder, View.GONE)
         views.setViewVisibility(R.id.calorie_widget_body_wide, if (wide) View.VISIBLE else View.GONE)
@@ -304,20 +368,6 @@ private class WidgetView private constructor(
         private const val DAY_END_REQUEST = 1
         private const val DAY_END_WINDOW_MS = 60_000L
 
-        /** Below this width in dp, the granted cell span only fits the
-         * ring; above it, the macro rows sit beside it. The 24dp padding,
-         * the 104dp ring and its 8dp margin leave the rows 124dp here:
-         * enough for a name, "123 g" and the 44dp percentage, where 168
-         * left them 32dp. */
-        private const val WIDE_MIN_DP = 260
-
-        /** The height the figures need, paddings included: the part in dp
-         * (24 padding, 4 margin, the 104 or 88 ring) and the line of text
-         * outside the ring, which grows with the system font size. The
-         * placeholder is lower than either. */
-        private fun contentDp(wide: Boolean, fontScale: Float): Float =
-            if (wide) 132 + 22 * fontScale else 116 + 17 * fontScale
-
         private const val FALLBACK_TITLE = "Calories"
         private const val FALLBACK_UNIT = "kcal"
         private const val FALLBACK_GRAM = "g"
@@ -335,7 +385,7 @@ private class WidgetView private constructor(
             return runCatching { JSONObject(raw) }.getOrNull()
         }
 
-        private fun build(context: Context): WidgetView {
+        private fun read(context: Context): WidgetView {
             val labels = readJson(context, LABELS_KEY) ?: JSONObject()
             val snapshot = readJson(context, SNAPSHOT_KEY)
             return WidgetView(snapshot, labels)
@@ -347,7 +397,12 @@ private class WidgetView private constructor(
             appWidgetIds: IntArray,
         ) {
             for (appWidgetId in appWidgetIds) {
-                refreshOne(context, appWidgetManager, appWidgetId, 0)
+                refreshOne(
+                    context,
+                    appWidgetManager,
+                    appWidgetId,
+                    appWidgetManager.getAppWidgetOptions(appWidgetId),
+                )
             }
         }
 
@@ -355,32 +410,10 @@ private class WidgetView private constructor(
             context: Context,
             appWidgetManager: AppWidgetManager,
             appWidgetId: Int,
-            minWidth: Int,
+            options: Bundle,
         ) {
-            val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
-            val bodyWidthDp = if (minWidth > 0) minWidth
-            else options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-            val view = build(context)
-            fun viewsFor(width: String, height: String) =
-                RemoteViews(context.packageName, R.layout.calorie_widget).also {
-                    view.render(
-                        context, it, bodyWidthDp,
-                        widthDp = options.getInt(width, 0),
-                        heightDp = options.getInt(height, 0),
-                    )
-                }
-            // The launcher picks by its orientation. In landscape a widget is
-            // much lower, and buttons that fit in portrait would cut off the
-            // figures there.
-            val landscape = viewsFor(
-                AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,
-                AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
-            )
-            val portrait = viewsFor(
-                AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
-                AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
-            )
-            appWidgetManager.updateAppWidget(appWidgetId, RemoteViews(landscape, portrait))
+            val view = read(context)
+            view.render(context, appWidgetManager, appWidgetId, options)
             view.scheduleDayEnd(context, appWidgetManager)
         }
 
@@ -392,3 +425,46 @@ private class WidgetView private constructor(
         private const val SNAPSHOT_KEY = "ont_calorie_snapshot"
     }
 }
+
+/** The layout for a size: the body by width, the ring size by height.
+ * Each entry applies from its minimum width and height up, in dp; the
+ * last one that fits wins. Launchers on API 31+ pick the same one: the
+ * closest of the sizes that fit. */
+private enum class WidgetSize(
+    val layoutId: Int,
+    val wide: Boolean,
+    val compact: Boolean,
+) {
+    NARROW_COMPACT(R.layout.calorie_widget_compact, false, true),
+    NARROW(R.layout.calorie_widget, false, false),
+    WIDE_COMPACT(R.layout.calorie_widget_compact, true, true),
+    WIDE(R.layout.calorie_widget, true, false);
+
+    val minWidthDp: Int
+        get() = if (wide) WIDE_MIN_DP else 0
+
+    /** The height calorie_widget needs, with about 2dp to spare: 24dp
+     * padding, the ring, its 4dp margin and the line of text outside the
+     * ring, which grows with the system font size. At the default size
+     * that is 156dp for the wide body and 134dp for the narrow one. Below
+     * these heights, calorie_widget_compact. */
+    fun minHeightDp(fontScale: Float): Float = when {
+        compact -> 0f
+        wide -> 134 + 22 * fontScale
+        else -> 118 + 16 * fontScale
+    }
+
+    companion object {
+        fun forSize(widthDp: Int, heightDp: Float, fontScale: Float): WidgetSize =
+            entries.last {
+                widthDp >= it.minWidthDp && heightDp >= it.minHeightDp(fontScale)
+            }
+    }
+}
+
+/** Below this width in dp, the granted cell span only fits the
+ * ring; above it, the macro rows sit beside it. The 24dp padding,
+ * the 104dp ring and its 8dp margin leave the rows 124dp here:
+ * enough for a name, "123 g" and the 44dp percentage, where 168
+ * left them 32dp. */
+private const val WIDE_MIN_DP = 260

@@ -216,9 +216,10 @@ class BackendSiblingFixtures {
 
   /// The one family here where the two tie-break keys disagree: rye is
   /// the shorter description, white carries more portions and is the
-  /// everyday form. The length goes first (#1170), so between these two
-  /// `bread` lands on rye — and since Backend#10 that is the app's answer
-  /// on the pool it is handed too, which "Bread, rye" now leads; under the
+  /// everyday form. The length goes first (#1170), but rye's two letters
+  /// count as equally short since #1231, so `bread` lands on white. The
+  /// app's answer on the pool it is handed is the same, though "Bread,
+  /// rye" leads that since Backend#10; under the
   /// order before it rye was rank 157, outside the hundred, and the
   /// resolver logged "Bread, pita" (see `BackendPoolFixtures.bread`). In
   /// apple and banana the shortest-named sibling is also the
