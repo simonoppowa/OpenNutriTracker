@@ -510,6 +510,18 @@ void main() {
       },
     );
 
+    test('finds a cached food whatever the number of spaces typed', () async {
+      cachedOffMealDataSource.meals.add(_offCacheDbo(
+        code: 'off-cached-1',
+        name: 'Cached Banana',
+      ));
+
+      final result =
+          await useCase.searchOFFProductsByString('cached  banana ');
+
+      expect(result.meals.map((m) => m.name), ['Cached Banana']);
+    });
+
     test(
       'deduplicates cached + remote entries with the same code (only one '
       'entry surfaces)',

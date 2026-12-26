@@ -52,6 +52,24 @@ class CustomMealDataSource {
     }
   }
 
+  /// Puts [mealDBO] from a backup in place of the saved meal with the same
+  /// identity, or adds it.
+  ///
+  /// [saveCustomMeal] matches a meal without a code by its name alone, so it
+  /// would also replace a different meal of that name that has a code. A
+  /// backup can hold both, and must not cost the device a meal of its own.
+  Future<void> restoreCustomMeal(MealDBO mealDBO) async {
+    final existing = _customMealBox.values
+        .where((m) => m.code == mealDBO.code)
+        .where((m) => mealDBO.code != null || m.name == mealDBO.name)
+        .firstOrNull;
+    if (existing != null) {
+      await _customMealBox.put(existing.key, mealDBO);
+    } else {
+      await _customMealBox.add(mealDBO);
+    }
+  }
+
   /// The key a custom meal is known by, as [deleteCustomMeal] reads it.
   static String? _identityOf(MealDBO meal) => meal.code ?? meal.name;
 

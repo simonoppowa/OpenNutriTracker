@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_search_match.dart';
 import 'package:opennutritracker/features/meal_detail/util/hydrate_off_meal.dart';
 
 /// Output of a product/food search. [meals] is the deduplicated list shown
@@ -20,13 +21,19 @@ import 'package:opennutritracker/features/meal_detail/util/hydrate_off_meal.dart
 /// [remoteSourceFailed] is true only when the remote source threw — a
 /// genuine zero-row answer leaves it false. The "All" view needs the two
 /// apart: a provider outage must not read as "no matching foods".
+///
+/// [renamedCopies] are logged copies of the user's own foods that hold the
+/// typed text as one piece, where [meals] lists the food under another name
+/// that only holds its words. For the AI logger, which takes no such food.
 class SearchProductsResult {
   final List<MealEntity> meals;
+  final List<MealEntity> renamedCopies;
   final bool remoteSourceEmpty;
   final bool remoteSourceFailed;
 
   const SearchProductsResult({
     required this.meals,
+    this.renamedCopies = const [],
     required this.remoteSourceEmpty,
     this.remoteSourceFailed = false,
   });
@@ -188,21 +195,34 @@ class SearchProductsUseCase {
     final fromCustomMealBox = _customMealDataSource
         .getAllCustomMeals()
         .map(MealEntity.fromMealDBO)
-        .where((meal) => _mealMatchesSearch(meal, normalizedSearchString))
+        .where((meal) => mealMatchesSearch(meal, searchString))
         .toList();
 
     final fromRecipes = _recipeDataSource
         .getAllRecipes()
         .map((dbo) => RecipeEntity.fromDBO(dbo).toMealEntity())
-        .where((meal) => _mealMatchesSearch(meal, normalizedSearchString))
+        .where((meal) => mealMatchesSearch(meal, searchString))
         .toList();
 
     final recentIntake = await _getIntakeUsecase.getRecentIntake();
     final fromIntakeHistory = recentIntake
         .map((intake) => intake.meal)
         .where((meal) => meal.source == MealSourceEntity.custom)
-        .where((meal) => _mealMatchesSearch(meal, normalizedSearchString))
+        .where((meal) => mealMatchesSearch(meal, searchString))
         .toList();
+
+    // Foods that hold the typed text as one piece stay above those that only
+    // hold its words. Deduplicated first, so a saved meal is not replaced by
+    // an older logged copy of it whose name happened to match better.
+    final own = _deduplicateMeals([
+      ...fromCustomMealBox,
+      ...fromRecipes,
+      ...fromIntakeHistory,
+    ]);
+    final looseKeys = {
+      for (final meal in own)
+        if (!mealHasPhrase(meal, searchString)) _dedupKey(meal),
+    };
 
     // Sorted with the most recently touched entries first.
     //
@@ -240,7 +260,7 @@ class SearchProductsUseCase {
         .where((meal) =>
             meal.backendSource == null ||
             config.isFoodSourceEnabled(meal.backendSource!))
-        .where((meal) => _mealMatchesSearch(meal, normalizedSearchString))
+        .where((meal) => mealHasPhrase(meal, searchString))
         .map((meal) => _freshest(meal, freshByKey))
         .toList();
 
@@ -272,23 +292,22 @@ class SearchProductsUseCase {
 
     return SearchProductsResult(
       meals: _deduplicateMeals([
-        ...fromCustomMealBox,
-        ...fromRecipes,
-        ...fromIntakeHistory,
+        ...own.where((meal) => mealHasPhrase(meal, searchString)),
+        ...own.where((meal) => !mealHasPhrase(meal, searchString)),
         ...fromCache.where(logged),
         ...fromRemote.where(logged),
         ...fromRemote,
         ...fromCache,
       ]),
+      renamedCopies: _deduplicateMeals([
+        for (final meal in fromIntakeHistory)
+          if (looseKeys.contains(_dedupKey(meal)) &&
+              mealHasPhrase(meal, searchString))
+            meal,
+      ]),
       remoteSourceEmpty: remoteSourceEmpty,
       remoteSourceFailed: remoteFailed,
     );
-  }
-
-  bool _mealMatchesSearch(MealEntity meal, String normalizedSearchString) {
-    return (meal.name?.toLowerCase().contains(normalizedSearchString) ??
-            false) ||
-        (meal.brands?.toLowerCase().contains(normalizedSearchString) ?? false);
   }
 
   /// The fresh copy of [cached] when this search's remote page returned the

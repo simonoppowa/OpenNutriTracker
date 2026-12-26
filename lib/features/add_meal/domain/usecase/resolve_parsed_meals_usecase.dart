@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/search_products_usecase.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_relevance_ranker.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_search_match.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:opennutritracker/features/add_meal/util/resolver_relevance.dart';
@@ -95,12 +96,31 @@ class ResolveParsedMealsUseCase {
     return Future.wait(items.map(_resolveOne));
   }
 
+  /// What may be logged for [query] out of one search.
+  ///
+  /// The top candidate is logged without the user picking it, and their own
+  /// foods stand above every database result. So one that only holds the
+  /// words of the query somewhere in its name, which is enough for a list
+  /// they read (#1752), is left out here: "Milk chocolate" must not become
+  /// their "Chocolate cake with milk". A copy they logged under a name that
+  /// does hold the query stands in for it.
+  ///
   /// A source that fails contributes nothing instead of failing the item.
   Future<List<MealEntity>> _search(
+    String query,
     Future<SearchProductsResult> Function() run,
   ) async {
     try {
-      return (await run()).meals;
+      final result = await run();
+      return [
+        ...result.renamedCopies,
+        ...result.meals.where(
+          (meal) =>
+              (meal.source != MealSourceEntity.custom &&
+                  meal.source != MealSourceEntity.recipe) ||
+              mealHasPhrase(meal, query),
+        ),
+      ];
     } catch (e, stackTrace) {
       _log.warning(
         'A food source failed during bulk resolution',
@@ -128,8 +148,12 @@ class ResolveParsedMealsUseCase {
     // trigger today — it is here so that a future change there cannot turn a
     // transient network error into a lost row.
     final results = await Future.wait([
-      _search(() => _searchProductsUseCase.searchOFFProductsByString(query)),
       _search(
+        query,
+        () => _searchProductsUseCase.searchOFFProductsByString(query),
+      ),
+      _search(
+        query,
         () => _searchProductsUseCase.searchFDCFoodByString(
           query,
           forResolution: true,

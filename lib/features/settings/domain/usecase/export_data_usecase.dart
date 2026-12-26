@@ -22,6 +22,7 @@ import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/export_write_verifier.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
+import 'package:opennutritracker/features/settings/domain/custom_meal_backup.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
 import 'package:opennutritracker/features/settings/domain/tracked_day_boundary_record.dart';
@@ -91,17 +92,18 @@ class ExportDataUsecase {
     SaveExportFile saveFile = _saveWithFilePicker,
   }) : _saveFile = saveFile;
 
-  /// Exports user activity, intake, tracked day, recipe, weight-log, Custom
-  /// activity template and favourites data, plus the profile's goal
-  /// settings, to a zip at a user-specified location, in the [format] the
-  /// user picked.
+  /// Exports user activity, intake, tracked day, recipe, custom meal,
+  /// weight-log, Custom activity template and favourites data, plus the
+  /// profile's goal settings, to a zip at a user-specified location, in the
+  /// [format] the user picked.
   ///
   /// JSON export contains JSON files only and is what the app re-imports
   /// from. CSV export contains CSV files only and is intended for
-  /// opening in a spreadsheet — recipes, photos, the weight log, Custom
-  /// activity templates, goal settings and favourites are omitted from CSV
-  /// because their shape doesn't flatten cleanly. A user who wants both can
-  /// run the export twice. See `docs/export-format.md` for the schema.
+  /// opening in a spreadsheet — recipes, custom meals, photos, the weight
+  /// log, Custom activity templates, goal settings and favourites are
+  /// omitted from CSV because their shape doesn't flatten cleanly. A user
+  /// who wants both can run the export twice. See `docs/export-format.md`
+  /// for the schema.
   ///
   /// Returns the [SavedExport] once the zip is written, or null when the
   /// user dismissed the save dialog. A save under another name than
@@ -326,8 +328,23 @@ class ExportDataUsecase {
           ArchiveFile(recipeJsonFileName, recipeBytes.length, recipeBytes),
         );
 
+        // The saved custom meals. The diary holds only those that were
+        // logged, so without this file a restore on another device lost the
+        // rest, and left the saved meals empty (#1752).
+        final customMeals = _customMealDataSource.getAllCustomMeals();
+        final customMealBytes = utf8.encode(
+          jsonEncode(customMeals.map(CustomMealBackup.toJson).toList()),
+        );
+        archive.addFile(
+          ArchiveFile(
+            CustomMealBackup.jsonFileName,
+            customMealBytes.length,
+            customMealBytes,
+          ),
+        );
+
         // Export the current library version while preserving when it was
-        // starred. The custom-meal and recipe libraries are not exported.
+        // starred.
         final fullFavourites = await _favouriteMealRepository
             .getAllFavouritesDBO();
         final favouriteBytes = utf8.encode(
@@ -348,7 +365,7 @@ class ExportDataUsecase {
         imagePaths.addAll(
           userImagePaths(
             recipes: fullRecipes,
-            customMeals: _customMealDataSource.getAllCustomMeals(),
+            customMeals: customMeals,
             intakes: fullIntake,
             favourites: fullFavourites,
           ),

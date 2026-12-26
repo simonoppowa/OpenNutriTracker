@@ -603,6 +603,7 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      customMealDataSource: locator(),
       restoreTrackedDays:
           (
             write, {
