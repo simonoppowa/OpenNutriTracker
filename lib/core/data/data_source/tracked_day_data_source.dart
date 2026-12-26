@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
@@ -40,6 +41,13 @@ class TrackedDayDataSource {
   /// is rated by the goal it was tracked under, also after the goal changes.
   UserWeightGoalDBO? get _currentWeightGoal =>
       UserDataSource(_db).userDataOrNull?.goal;
+
+  /// The nutrient goals the user has set for this source's profile, the
+  /// ones a newly created day starts with (#1316). Read without a yield,
+  /// so a caller can stamp them and write the row in one step.
+  Map<String, double> userNutrientGoalsNow() => NutrientGoalKeys.sanitise(
+    ConfigDataSource(_db).getConfigNow().userNutrientGoals,
+  );
 
   Future<void> saveTrackedDay(TrackedDayDBO trackedDayDBO) async {
     log.fine('Updating tracked day in db');
@@ -104,7 +112,8 @@ class TrackedDayDataSource {
     List<TrackedDayDBO> trackedDays = _trackedDayBox.values
         .where(
           (trackedDay) =>
-              !trackedDay.day.isBefore(start) && !trackedDay.day.isAfter(end),
+              !trackedDay.calendarDay.isBefore(start) &&
+              !trackedDay.calendarDay.isAfter(end),
         )
         .toList();
     return trackedDays;
