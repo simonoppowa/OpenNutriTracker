@@ -239,6 +239,30 @@ void main() {
     expect(sent['energy_goal_kcal'], 2400);
   });
 
+  test('an imported workout logged in another time zone counts on the day '
+      'it was logged on (#1309)', () async {
+    // 21:00 on the 24th where it was logged, 02:00 on the 25th here.
+    final here = DateTime(2026, 12, 25, 2);
+    await h.db.trackedDayBox.put(today, totalsRow(today, kcalGoal: 2800));
+    await h.db.userActivityBox.put(
+      '1',
+      UserActivityDBO(
+        '1',
+        30,
+        400,
+        here,
+        PhysicalActivityDBO.fromPhysicalActivityEntity(
+          PhysicalActivityFixtures.vigorousRunning,
+        ),
+        externalId: 'hc-1',
+        loggedUtcOffsetMinutes: here.timeZoneOffset.inMinutes - 5 * 60,
+      ),
+    );
+
+    final sent = jsonDecode(await h.service.example()) as Map<String, dynamic>;
+    expect(sent['energy_goal_kcal'], 2400);
+  });
+
   group('failures', () {
     test('keep the change, and the next delivery replaces the day', () async {
       h.service.start();

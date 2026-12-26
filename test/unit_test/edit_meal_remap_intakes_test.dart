@@ -6,6 +6,9 @@ import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.d
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
@@ -21,6 +24,7 @@ import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart'
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -61,6 +65,8 @@ void main() {
     trackedDayBox = await Hive.openBox<TrackedDayDBO>('remap_tracked_$stamp');
     otherIntakeBox = await Hive.openBox<IntakeDBO>('remap_other_$stamp');
     profileBox = await Hive.openBox<ProfileDBO>('remap_profiles_$stamp');
+    // A new tracked day reads the profile's nutrient goals (#1316).
+    final configBox = await Hive.openBox<ConfigDBO>('remap_config_$stamp');
     await profileBox.addAll([
       ProfileDBO(
         id: 'me',
@@ -78,9 +84,19 @@ void main() {
     db = _ProfilesHiveDBProvider(
       profiles: profileBox,
       scopedIntakeBoxes: {'_partner': otherIntakeBox},
+      scopedTrackedDayBox: await Hive.openBox<TrackedDayDBO>(
+        'remap_other_tracked_$stamp',
+      ),
+      scopedFavouriteBox: await Hive.openBox<FavouriteMealDBO>(
+        'remap_other_favourites_$stamp',
+      ),
       customMealBox: customMealBox,
       intakeBox: intakeBox,
       trackedDayBox: trackedDayBox,
+      userActivityBox: await Hive.openBox<UserActivityDBO>(
+        'remap_activity_$stamp',
+      ),
+      configBox: configBox,
     );
     favourites = _RecordingFavouriteMealRepository();
     bloc = EditMealBloc(
@@ -255,8 +271,10 @@ void main() {
         intakeRepository,
         addTrackedDay,
         favourites,
+        OtherProfileDiariesUsecase(db),
       ),
       favourites,
+      OtherProfileDiariesUsecase(db),
     );
     addTearDown(customMealsBloc.close);
     customMealsBloc.add(DeleteCustomMealEvent('4006381333931'));
@@ -406,6 +424,8 @@ void main() {
 class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
   final Box<ProfileDBO> _profiles;
   final Map<String, Box<IntakeDBO>> scopedIntakeBoxes;
+  final Box<FavouriteMealDBO> scopedFavouriteBox;
+  final Box<TrackedDayDBO> scopedTrackedDayBox;
   final openedScopedBoxes = <(String, String)>[];
 
   /// Makes the next [openScopedBox] fail, as a disk error would.
@@ -415,9 +435,13 @@ class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
   _ProfilesHiveDBProvider({
     required Box<ProfileDBO> profiles,
     required Map<String, Box<IntakeDBO>> scopedIntakeBoxes,
+    required this.scopedFavouriteBox,
+    required this.scopedTrackedDayBox,
     super.customMealBox,
     super.intakeBox,
     super.trackedDayBox,
+    super.userActivityBox,
+    super.configBox,
   }) : _profiles = profiles,
        scopedIntakeBoxes = Map.of(scopedIntakeBoxes),
        super(activeProfileId: 'me');
@@ -427,12 +451,25 @@ class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
 
   @override
   Future<Box<E>> openScopedBox<E>(String baseName, String boxSuffix) async {
-    expect(baseName, HiveDBProvider.intakeBoxName);
+    expect(
+      baseName,
+      anyOf(
+        HiveDBProvider.intakeBoxName,
+        HiveDBProvider.favouriteMealBoxName,
+        HiveDBProvider.trackedDayBoxName,
+      ),
+    );
     if (failNextScopedOpen) {
       failNextScopedOpen = false;
       throw StateError('cannot open $baseName$boxSuffix');
     }
     openedScopedBoxes.add((baseName, boxSuffix));
+    if (baseName == HiveDBProvider.favouriteMealBoxName) {
+      return scopedFavouriteBox as Box<E>;
+    }
+    if (baseName == HiveDBProvider.trackedDayBoxName) {
+      return scopedTrackedDayBox as Box<E>;
+    }
     return scopedIntakeBoxes[boxSuffix]! as Box<E>;
   }
 

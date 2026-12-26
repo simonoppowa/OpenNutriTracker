@@ -57,6 +57,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         trackedDaysOffsetMinutes: (fields[40] as num?)?.toInt(),
         localeSyncSeeded: fields[41] as bool?,
         hasLeftTip: fields[42] as bool?,
+        userNutrientGoals: (fields[48] as Map?)?.cast<String, double>(),
         dailyTotalsEnabled: fields[74] as bool?,
         dailyTotalsState: (fields[75] as Map?)?.cast<String, String>(),
       )
@@ -68,7 +69,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(45)
+      ..writeByte(46)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -155,6 +156,8 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..write(obj.localeSyncSeeded)
       ..writeByte(42)
       ..write(obj.hasLeftTip)
+      ..writeByte(48)
+      ..write(obj.userNutrientGoals)
       ..writeByte(74)
       ..write(obj.dailyTotalsEnabled)
       ..writeByte(75)
@@ -237,6 +240,8 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
             ?.toInt(),
         localeSyncSeeded: json['localeSyncSeeded'] as bool?,
         hasLeftTip: json['hasLeftTip'] as bool?,
+        userNutrientGoals: (json['userNutrientGoals'] as Map<String, dynamic>?)
+            ?.map((k, e) => MapEntry(k, (e as num).toDouble())),
         dailyTotalsEnabled: json['dailyTotalsEnabled'] as bool?,
         dailyTotalsState: (json['dailyTotalsState'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, e as String)),
@@ -293,6 +298,7 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   'hasLeftTip': instance.hasLeftTip,
   'dailyTotalsEnabled': instance.dailyTotalsEnabled,
   'dailyTotalsState': instance.dailyTotalsState,
+  'userNutrientGoals': instance.userNutrientGoals,
 };
 
 const _$AppThemeDBOEnumMap = {

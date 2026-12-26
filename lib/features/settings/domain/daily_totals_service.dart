@@ -493,8 +493,12 @@ class DailyTotalsService extends ChangeNotifier {
       if (activity.externalId == null || !activity.burnedKcal.isFinite) {
         continue;
       }
-      if (DayBoundaryCalc.dayKeyOf(activity.date, offset, clockReading: true) ==
-          day) {
+      final activityDay = DayBoundaryCalc.dayKeyOf(
+        activity.loggedWallClock,
+        offset,
+        clockReading: true,
+      );
+      if (activityDay == day) {
         importedKcal += activity.burnedKcal;
       }
     }
