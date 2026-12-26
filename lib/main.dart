@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/presentation/splash_screen.dart';
 import 'package:opennutritracker/core/presentation/storage_recovery_app.dart';
 import 'package:opennutritracker/core/presentation/widgets/image_full_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/keyboard_dismisser.dart';
+import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/utils/app_locale_service.dart';
@@ -351,9 +352,12 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
           light = light.withAccent(lightDynamic.harmonized().primary);
           dark = dark.withAccent(darkDynamic.harmonized().primary);
         } else if (accentColor != null) {
-          final seed = Color(accentColor);
-          light = light.withAccent(seed);
-          dark = dark.withAccent(seed);
+          light = light.withAccent(
+            resolveAccentColor(accentColor, Brightness.light),
+          );
+          dark = dark.withAccent(
+            resolveAccentColor(accentColor, Brightness.dark),
+          );
         }
         return _buildMaterialApp(context, light, dark);
       },

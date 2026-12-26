@@ -554,12 +554,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// Picks up workouts that landed in the platform health store while the app
   /// was away — at launch and on every resume. Debounced, serialized and
   /// opt-in inside the use case, so this costs nothing on an ordinary resume;
-  /// the diary only reloads when something actually came in. Failures are
+  /// the diary only reloads when a row came in or changed. Failures are
   /// swallowed by [ImportWorkoutsUsecase.importIfDue]: there is no user
   /// waiting on this and nowhere to show an error.
   Future<void> _importHealthWorkouts() async {
-    final imported = await locator<ImportWorkoutsUsecase>().importIfDue();
-    if (imported == 0 || !mounted) return;
+    final changed = await locator<ImportWorkoutsUsecase>().importIfDue();
+    if (changed == 0 || !mounted) return;
     _homeBloc.add(const LoadItemsEvent());
     locator<DiaryBloc>().add(const LoadDiaryYearEvent());
     locator<CalendarDayBloc>().add(RefreshCalendarDayEvent());
