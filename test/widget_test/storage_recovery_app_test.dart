@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/presentation/storage_recovery_app.dart';
 import 'package:opennutritracker/core/utils/hive_box_recovery.dart';
+import 'package:opennutritracker/generated/l10n.dart';
 
 void main() {
   testWidgets('preserves the error code and retries bootstrap safely', (
@@ -59,6 +60,7 @@ void main() {
     keptBytes: 985,
     totalBytes: 1000,
     keptEntries: 612,
+    repair: HiveBoxRepair.cutEnd,
   );
 
   Future<void> confirmRepair(WidgetTester tester) async {
@@ -95,6 +97,7 @@ void main() {
             keptBytes: 5,
             totalBytes: 1000,
             keptEntries: 1,
+            repair: HiveBoxRepair.cutEnd,
           ),
         ],
         onRecover: () async {
@@ -124,6 +127,90 @@ void main() {
 
     expect(calls, isEmpty);
     expect(find.textContaining(unchanged), findsOneWidget);
+  });
+
+  testWidgets('says for each kind of repair what is lost', (tester) async {
+    final s = await S.delegate.load(const Locale('en'));
+    await tester.pumpWidget(
+      StorageRecoveryApp(
+        errorCode: 'hive_box_damaged',
+        onRetry: () async {},
+        damagedBoxes: const [
+          (
+            name: 'cachedoffmealbox',
+            keptBytes: 0,
+            totalBytes: 1000,
+            keptEntries: 0,
+            repair: HiveBoxRepair.reset,
+          ),
+          diary,
+          (
+            name: 'profilebox',
+            keptBytes: 500,
+            totalBytes: 1000,
+            keptEntries: 1,
+            repair: HiveBoxRepair.dropDamaged,
+          ),
+        ],
+        onRecover: () async => (backupDirectory: '', boxNames: <String>[]),
+      ),
+    );
+    await tester.tap(find.text(repair));
+    await tester.pumpAndSettle();
+
+    final texts = tester
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byType(SingleChildScrollView).last,
+            matching: find.byType(Text),
+          ),
+        )
+        .map((text) => text.data);
+    expect(texts, [
+      'Food diary: keeps 612 entries, about 98% of the file',
+      'Everything saved after the damage is lost. Entries you changed or '
+          'deleted since then may return as they were.',
+      'Profiles: keeps 1 entry, about 50% of the file',
+      s.storageRecoveryDamagedEntriesLost,
+      s.storageRecoveryProfileMayBeMissing,
+      'Saved search results',
+      s.storageRecoverySearchResultsLost,
+      'The damaged files are copied on this device first.',
+    ]);
+  });
+
+  testWidgets('when only downloaded data is damaged, the button says that it '
+      'is cleared', (tester) async {
+    final s = await S.delegate.load(const Locale('en'));
+    var repairs = 0;
+    await tester.pumpWidget(
+      StorageRecoveryApp(
+        errorCode: 'hive_box_damaged',
+        onRetry: () async {},
+        damagedBoxes: const [
+          (
+            name: 'cachedoffmealbox',
+            keptBytes: 0,
+            totalBytes: 1000,
+            keptEntries: 0,
+            repair: HiveBoxRepair.reset,
+          ),
+        ],
+        onRecover: () async {
+          repairs++;
+          return (backupDirectory: '/a/damaged-1', boxNames: <String>[]);
+        },
+      ),
+    );
+
+    expect(find.text(repair), findsNothing);
+    await tester.tap(find.text(s.storageRecoveryClearSearchResults));
+    await tester.pumpAndSettle();
+    expect(find.text(s.storageRecoverySearchResultsLost), findsOneWidget);
+    expect(repairs, 0);
+    await tester.tap(find.text('Copy and repair'));
+    await tester.pumpAndSettle();
+    expect(repairs, 1);
   });
 
   testWidgets('a confirmed repair retries, and a screen that comes back for '

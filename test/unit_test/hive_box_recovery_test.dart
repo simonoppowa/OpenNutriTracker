@@ -80,7 +80,13 @@ void main() {
     return box.length;
   }
 
-  group('damage that may be cut', () {
+  /// What Hive reads from the box, refusing it if any of it is damaged.
+  Future<Map<dynamic, String>> contents(String name) async {
+    await entriesLeft(name);
+    return Hive.box<String>(name).toMap();
+  }
+
+  group('damaged boxes', () {
     test('an intact box is not damaged', () async {
       await writeBox('abox', 5);
       expect(await HiveBoxRecovery(dir.path, cipher).findDamagedBoxes(), []);
@@ -98,6 +104,7 @@ void main() {
           keptBytes: cut,
           totalBytes: bytes.length,
           keptEntries: 990,
+          repair: HiveBoxRepair.cutEnd,
         ),
       ]);
     });
@@ -118,27 +125,106 @@ void main() {
     for (final intKeys in [false, true]) {
       final keys = intKeys ? 'int' : 'string';
 
-      test('one flipped bit in the third frame of 1000 gets no cut '
+      test('one flipped bit in the third frame of 1000 loses that entry only '
           '($keys keys)', () async {
         final bytes = await writeBox('abox', 1000, intKeys: intKeys);
-        bytes[frameOffsets(bytes)[2] + 14] ^= 1;
+        final offsets = frameOffsets(bytes);
+        bytes[offsets[2] + 14] ^= 1;
         await boxFile('abox').writeAsBytes(bytes);
 
-        expect(await HiveBoxRecovery(dir.path, cipher).findDamagedBoxes(), []);
+        final recovery = HiveBoxRecovery(dir.path, cipher);
+        final damaged = await recovery.findDamagedBoxes();
+        expect(damaged, [
+          (
+            name: 'abox',
+            keptBytes: bytes.length - (offsets[3] - offsets[2]),
+            totalBytes: bytes.length,
+            keptEntries: 999,
+            repair: HiveBoxRepair.dropDamaged,
+          ),
+        ]);
         expect(await boxFile('abox').readAsBytes(), bytes);
+
+        final result = await recovery.recoverDamagedBoxes(damaged);
+        expect(
+          File('${result.backupDirectory}/abox.hive').readAsBytesSync(),
+          bytes,
+        );
+        expect(Directory(result.backupDirectory).listSync(), hasLength(1));
+        expect(await contents('abox'), {
+          for (var i = 0; i < 1000; i++)
+            if (i != 2) (intKeys ? i : 'k$i'): 'value $i',
+        });
       });
 
-      test('a zeroed 4 KB block with entries after it gets no cut '
+      test('a zeroed 4 KB block with entries after it loses that block only '
           '($keys keys)', () async {
         final bytes = await writeBox('abox', 1000, intKeys: intKeys);
+        final offsets = [...frameOffsets(bytes), bytes.length];
         bytes.fillRange(4096, 8192, 0);
         await boxFile('abox').writeAsBytes(bytes);
 
-        expect(await HiveBoxRecovery(dir.path, cipher).findDamagedBoxes(), []);
+        final recovery = HiveBoxRecovery(dir.path, cipher);
+        await recovery.recoverDamagedBoxes(await recovery.findDamagedBoxes());
+
+        expect(await contents('abox'), {
+          for (var i = 0; i < 1000; i++)
+            if (offsets[i + 1] <= 4096 || offsets[i] >= 8192)
+              (intKeys ? i : 'k$i'): 'value $i',
+        });
       });
     }
 
-    test('a single deletion after the damage is an intact frame', () async {
+    test('a damaged first record does not take the others with it', () async {
+      final bytes = await writeBox('abox', 5);
+      bytes.fillRange(0, 20, 0);
+      await boxFile('abox').writeAsBytes(bytes);
+
+      final recovery = HiveBoxRecovery(dir.path, cipher);
+      final damaged = await recovery.findDamagedBoxes();
+      expect(damaged.single.repair, HiveBoxRepair.dropDamaged);
+      await recovery.recoverDamagedBoxes(damaged);
+      expect((await contents('abox')).keys, ['k1', 'k2', 'k3', 'k4']);
+    });
+
+    test('damage in several places and at the end is taken out at '
+        'once', () async {
+      final bytes = await writeBox('abox', 50);
+      final offsets = frameOffsets(bytes);
+      for (final i in [0, 7, 8, 30, 49]) {
+        bytes[offsets[i] + 14] ^= 1;
+      }
+      await boxFile('abox').writeAsBytes(bytes);
+
+      final recovery = HiveBoxRecovery(dir.path, cipher);
+      await recovery.recoverDamagedBoxes(await recovery.findDamagedBoxes());
+
+      expect((await contents('abox')).keys.toSet(), {
+        for (var i = 0; i < 50; i++)
+          if (![0, 7, 8, 30, 49].contains(i)) 'k$i',
+      });
+    });
+
+    test('a deletion after the damage still deletes', () async {
+      final box = await Hive.openBox<String>(
+        'abox',
+        encryptionCipher: cipher,
+        path: dir.path,
+      );
+      await box.putAll({'a': 'one', 'b': 'two', 'c': 'three'});
+      await box.delete('a');
+      await box.close();
+      final bytes = await boxFile('abox').readAsBytes();
+      bytes[frameOffsets(bytes)[1] + 14] ^= 1;
+      await boxFile('abox').writeAsBytes(bytes);
+
+      final recovery = HiveBoxRecovery(dir.path, cipher);
+      await recovery.recoverDamagedBoxes(await recovery.findDamagedBoxes());
+
+      expect(await contents('abox'), {'c': 'three'});
+    });
+
+    test('a box of which only a deletion is left is not emptied', () async {
       final box = await Hive.openBox<String>(
         'abox',
         encryptionCipher: cipher,
@@ -148,7 +234,7 @@ void main() {
       await box.delete('a');
       await box.close();
       final bytes = await boxFile('abox').readAsBytes();
-      bytes[frameOffsets(bytes)[1] + 14] ^= 1;
+      bytes.fillRange(0, frameOffsets(bytes)[2], 0);
       await boxFile('abox').writeAsBytes(bytes);
 
       expect(await HiveBoxRecovery(dir.path, cipher).findDamagedBoxes(), []);
@@ -191,7 +277,8 @@ void main() {
         middle[offsets[3] + 3] = high;
         await Hive.close();
         await boxFile('abox').writeAsBytes(middle);
-        expect(await recovery.findDamagedBoxes(), []);
+        await recovery.recoverDamagedBoxes(await recovery.findDamagedBoxes());
+        expect(await entriesLeft('abox'), 199);
 
         expect(ProcessInfo.maxRss - rss, lessThan(200 << 20));
       });
@@ -254,18 +341,27 @@ void main() {
         encryptionCipher: cipher,
         path: dir.path,
       );
+      // What each frame in the file did: a null value deletes its key.
+      final writes = <(Object, String?)>[];
       for (var i = 0; i < 1 + random.nextInt(40); i++) {
         final Object key = random.nextBool()
             ? random.nextInt(12)
             : 'kä${random.nextInt(12)}';
-        random.nextInt(4) == 0
-            ? await box.delete(key)
-            : await box.put(key, 'v' * random.nextInt(200));
+        if (random.nextInt(4) == 0) {
+          // Deleting a key that is not there writes nothing.
+          if (box.containsKey(key)) writes.add((key, null));
+          await box.delete(key);
+        } else {
+          final value = '$i ${'v' * random.nextInt(200)}';
+          writes.add((key, value));
+          await box.put(key, value);
+        }
       }
       await box.close();
       final original = await boxFile(name).readAsBytes();
       if (original.isEmpty) continue;
       final offsets = frameOffsets(original);
+      expect(offsets, hasLength(writes.length));
 
       var bytes = Uint8List.fromList(original);
       final at = random.nextInt(bytes.length);
@@ -316,17 +412,42 @@ void main() {
         return true;
       }
 
+      // Everything that survived, and nothing else, is found.
       expect(
-        scan.intactAfterDamage,
+        [
+          for (final (start, end) in scan.intact)
+            for (final offset in offsets)
+              if (offset >= start && offset < end) offset,
+        ],
         [
           for (final (index, offset) in offsets.indexed)
-            if (offset > scan.keptBytes && intact(index)) offset,
-        ].isNotEmpty,
+            if (intact(index)) offset,
+        ],
         reason: reason,
       );
+      final survived = <Object, String>{};
+      for (final (index, (key, value)) in writes.indexed) {
+        if (!intact(index)) continue;
+        value == null ? survived.remove(key) : survived[key] = value;
+      }
+      expect(scan.intactEntries, survived.length, reason: reason);
+      // Not every round: a repair waits for the disk several times.
+      if (round % 5 == 0) {
+        final recovery = HiveBoxRecovery(dir.path, cipher);
+        final damaged = await recovery.findDamagedBoxes();
+        if (damaged.isNotEmpty) {
+          await recovery.recoverDamagedBoxes(damaged);
+          expect(await contents(name), survived, reason: reason);
+          await Hive.close();
+        } else if (survived.isNotEmpty) {
+          expect(bytes, original, reason: reason);
+        }
+      }
+      await boxFile(name).writeAsBytes(bytes);
+
       expect(
-        HiveBoxRecovery.scan(bytes, otherKey.calculateKeyCrc()).keptBytes,
-        0,
+        HiveBoxRecovery.scan(bytes, otherKey.calculateKeyCrc()).intact,
+        isEmpty,
         reason: reason,
       );
 
@@ -345,6 +466,290 @@ void main() {
       }
       await boxFile(name).delete();
     }
+  });
+
+  group('a box of downloaded data that cannot be read', () {
+    HiveBoxRecovery recoveryOf(HiveCipher cipher) =>
+        HiveBoxRecovery(dir.path, cipher, rebuildable: {'cache'});
+
+    Future<Uint8List> writeUnreadableCache() async {
+      final bytes = await writeBox('cache', 5);
+      bytes.fillRange(0, bytes.length, 0);
+      await boxFile('cache').writeAsBytes(bytes);
+      return bytes;
+    }
+
+    test('is emptied after a copy, and nothing else is touched', () async {
+      final diary = await writeBox('diary', 5);
+      final bytes = await writeUnreadableCache();
+
+      final recovery = recoveryOf(cipher);
+      final damaged = await recovery.findDamagedBoxes();
+      expect(damaged, [
+        (
+          name: 'cache',
+          keptBytes: 0,
+          totalBytes: bytes.length,
+          keptEntries: 0,
+          repair: HiveBoxRepair.reset,
+        ),
+      ]);
+      expect(await boxFile('cache').readAsBytes(), bytes);
+
+      final result = await recovery.recoverDamagedBoxes(damaged);
+      expect(
+        File('${result.backupDirectory}/cache.hive').readAsBytesSync(),
+        bytes,
+      );
+      expect(await entriesLeft('cache'), 0);
+      expect(await boxFile('diary').readAsBytes(), diary);
+    });
+
+    test('is emptied when the box that proves the key is open', () async {
+      await writeBox('diary', 5);
+      await writeUnreadableCache();
+      await entriesLeft('diary');
+      expect(Hive.isBoxOpen('diary'), isTrue);
+
+      final damaged = await recoveryOf(cipher).findDamagedBoxes();
+      expect(damaged.single.repair, HiveBoxRepair.reset);
+    });
+
+    test('keeps its readable entries when there are any', () async {
+      final bytes = await writeBox('cache', 5);
+      bytes[14] ^= 1;
+      await boxFile('cache').writeAsBytes(bytes);
+
+      final damaged = await recoveryOf(cipher).findDamagedBoxes();
+      expect(damaged.single.repair, HiveBoxRepair.dropDamaged);
+      expect(damaged.single.keptEntries, 4);
+    });
+
+    test('stays as it is with a wrong key', () async {
+      await writeBox('diary', 5);
+      await writeBox('cache', 5);
+
+      final otherKey = HiveAesCipher(List<int>.generate(32, (i) => 255 - i));
+      expect(await recoveryOf(otherKey).findDamagedBoxes(), []);
+    });
+
+    test('stays as it is while nothing proves the key', () async {
+      await writeUnreadableCache();
+      await boxFile('diary').writeAsBytes([]);
+
+      expect(await recoveryOf(cipher).findDamagedBoxes(), []);
+    });
+
+    test('a box with data of the user is never emptied', () async {
+      await writeBox('cache', 5);
+      final bytes = await writeBox('diary', 5);
+      bytes.fillRange(0, bytes.length, 0);
+      await boxFile('diary').writeAsBytes(bytes);
+
+      expect(await recoveryOf(cipher).findDamagedBoxes(), []);
+      expect(await boxFile('diary').readAsBytes(), bytes);
+    });
+
+    test('is emptied when it is too damaged to be searched, where any other '
+        'box is left out', () async {
+      final intact = await writeBox('diary', 5);
+      // Every fourth byte claims a frame of the right shape that is nearly as
+      // long as what is left, so that each one needs a long checksum.
+      const size = 24 << 20;
+      final garbage = Uint8List(size);
+      final data = ByteData.sublistView(garbage);
+      for (var i = 0; i + 64 < size; i += 64) {
+        data.setUint32(i, 13 + (size - i - 45) ~/ 16 * 16, Endian.little);
+      }
+      await boxFile('cache').writeAsBytes(garbage);
+      await boxFile('other').writeAsBytes([...intact, ...garbage]);
+
+      final damaged = await recoveryOf(cipher).findDamagedBoxes();
+      expect(damaged.map((box) => (box.name, box.repair)), [
+        ('cache', HiveBoxRepair.reset),
+      ]);
+    });
+  });
+
+  group('several damaged boxes', () {
+    /// One box for each kind of repair, and an intact one.
+    Future<Map<String, Uint8List>> writeAll() async {
+      final middle = await writeBox('middle', 5);
+      middle[frameOffsets(middle)[1] + 14] ^= 1;
+      await boxFile('middle').writeAsBytes(middle);
+      final cache = await writeBox('cache', 5);
+      cache.fillRange(0, cache.length, 0);
+      await boxFile('cache').writeAsBytes(cache);
+      return {
+        'cache': cache,
+        'end': await writeTornBox('end'),
+        'intact': await writeBox('intact', 5),
+        'middle': middle,
+      };
+    }
+
+    Future<void> expectUnchanged(Map<String, Uint8List> files) async {
+      for (final MapEntry(key: name, value: bytes) in files.entries) {
+        expect(await boxFile(name).readAsBytes(), bytes, reason: name);
+      }
+    }
+
+    test('are all repaired at once, each its own way', () async {
+      final files = await writeAll();
+      final recovery = HiveBoxRecovery(
+        dir.path,
+        cipher,
+        rebuildable: {'cache'},
+      );
+
+      final damaged = await recovery.findDamagedBoxes();
+      expect(damaged.map((box) => (box.name, box.repair)), [
+        ('cache', HiveBoxRepair.reset),
+        ('end', HiveBoxRepair.cutEnd),
+        ('middle', HiveBoxRepair.dropDamaged),
+      ]);
+      final result = await recovery.recoverDamagedBoxes(damaged);
+
+      expect(await entriesLeft('cache'), 0);
+      expect(await entriesLeft('end'), 4);
+      expect((await contents('middle')).keys, ['k0', 'k2', 'k3', 'k4']);
+      expect(await boxFile('intact').readAsBytes(), files.remove('intact'));
+      for (final MapEntry(key: name, value: bytes) in files.entries) {
+        expect(
+          File('${result.backupDirectory}/$name.hive').readAsBytesSync(),
+          bytes,
+          reason: name,
+        );
+      }
+      await Hive.close();
+      expect(await recovery.findDamagedBoxes(), []);
+    });
+
+    test('stay as they are when a rebuilt file cannot be written', () async {
+      final files = await writeAll();
+      final recovery = HiveBoxRecovery(
+        dir.path,
+        cipher,
+        rebuildable: {'cache'},
+        copyFile: (source, path) {
+          // Something is in the way of the rebuilt file.
+          Directory(
+            path.replaceFirst(RegExp(r'\w+\.hive$'), 'middle.repaired'),
+          ).createSync();
+          return source.copy(path);
+        },
+      );
+
+      await expectLater(
+        recovery.recoverDamagedBoxes(await recovery.findDamagedBoxes()),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      await expectUnchanged(files);
+      expect(backups(), isEmpty);
+    });
+
+    test('stay as they are when a copy has the right length but other '
+        'bytes', () async {
+      final files = await writeAll();
+      final recovery = HiveBoxRecovery(
+        dir.path,
+        cipher,
+        rebuildable: {'cache'},
+        copyFile: (source, path) async {
+          final bytes = await source.readAsBytes();
+          bytes[bytes.length ~/ 2] ^= 1;
+          return File(path).writeAsBytes(bytes);
+        },
+      );
+
+      await expectLater(
+        recovery.recoverDamagedBoxes(await recovery.findDamagedBoxes()),
+        throwsA(
+          isA<FileSystemException>().having(
+            (e) => e.message,
+            'message',
+            'The copy differs from its original',
+          ),
+        ),
+      );
+
+      await expectUnchanged(files);
+      expect(backups(), isEmpty);
+    });
+
+    test('an app killed before the boxes were replaced can repair them on the '
+        'next start', () async {
+      final files = await writeAll();
+      // What a kill leaves behind: copies, and a rebuilt file cut short.
+      final left = Directory('${dir.path}/damaged-before')..createSync();
+      File('${left.path}/middle.hive').writeAsBytesSync(files['middle']!);
+      File('${left.path}/middle.repaired').writeAsBytesSync([1, 2, 3]);
+
+      final recovery = HiveBoxRecovery(
+        dir.path,
+        cipher,
+        rebuildable: {'cache'},
+      );
+      final damaged = await recovery.findDamagedBoxes();
+      expect(damaged, hasLength(3));
+      await recovery.recoverDamagedBoxes(damaged);
+
+      expect(await entriesLeft('middle'), 4);
+      expect(
+        File('${left.path}/middle.hive').readAsBytesSync(),
+        files['middle'],
+      );
+    });
+
+    test('a failure after the first change names the backup and leaves the '
+        'rest for a second run', () async {
+      final files = await writeAll();
+      final recovery = HiveBoxRecovery(
+        dir.path,
+        cipher,
+        rebuildable: {'cache'},
+      );
+      final damaged = await recovery.findDamagedBoxes();
+      // Emptying `cache` works, then `end` cannot be written.
+      final blocked = HiveBoxRecovery(
+        dir.path,
+        cipher,
+        rebuildable: {'cache'},
+        copyFile: (source, path) async {
+          final copy = await source.copy(path);
+          if (path.endsWith('end.hive')) {
+            await Process.run('chmod', ['400', source.path]);
+          }
+          return copy;
+        },
+      );
+
+      late final HiveRecoveryInterruptedException error;
+      try {
+        await blocked.recoverDamagedBoxes(damaged);
+        fail('the second repair should have failed');
+      } on HiveRecoveryInterruptedException catch (e) {
+        error = e;
+      }
+      await Process.run('chmod', ['600', boxFile('end').path]);
+
+      expect(await boxFile('cache').length(), 0);
+      expect(await boxFile('end').readAsBytes(), files['end']);
+      expect(await boxFile('middle').readAsBytes(), files['middle']);
+      for (final name in ['cache', 'end', 'middle']) {
+        expect(
+          File('${error.backupDirectory}/$name.hive').readAsBytesSync(),
+          files[name],
+        );
+      }
+
+      final result = await recovery.recoverDamagedBoxes(damaged);
+      expect(result.boxNames, ['end', 'middle']);
+      expect(result.backupDirectory, isNot(error.backupDirectory));
+      expect(await entriesLeft('end'), 4);
+      expect(await entriesLeft('middle'), 4);
+    });
   });
 
   group('copies', () {

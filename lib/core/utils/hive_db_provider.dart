@@ -94,6 +94,15 @@ class HiveDBProvider extends ChangeNotifier {
     favouriteMealBoxName,
   ];
 
+  // The only boxes that hold nothing the user entered: what a search or a scan
+  // downloaded, and when. A diary entry, recipe or favourite keeps its own copy
+  // of the food. So these, and no other box, may be emptied when nothing in
+  // them can be read (#1628).
+  static const downloadedBoxNames = <String>[
+    cachedOffMealBoxName,
+    cachedOffMealTimestampsBoxName,
+  ];
+
   // Global boxes — opened once, never closed on a profile switch.
   late final Box<MealDBO> cachedOffMealBox;
   late final Box<int> cachedOffMealTimestampsBox;
@@ -300,10 +309,8 @@ class HiveDBProvider extends ChangeNotifier {
     }
   }
 
-  /// A box whose start still reads with the current key and that holds
-  /// nothing intact after the damage lost only its last writes and can be cut
-  /// back; anything else may be a wrong key or damage in the middle, so it
-  /// gets no repair offer.
+  /// Tells damage that can be repaired from a possible wrong key, which gets
+  /// no repair offer. See [HiveBoxRecovery].
   Future<HiveStorageIntegrityException> _classifyDamagedBox(
     String name,
     HiveError error,
@@ -311,11 +318,19 @@ class HiveDBProvider extends ChangeNotifier {
     try {
       // Hive.initFlutter() keeps the boxes in the documents directory.
       final directory = (await getApplicationDocumentsDirectory()).path;
-      final recovery = HiveBoxRecovery(directory, _cipher);
+      final recovery = HiveBoxRecovery(
+        directory,
+        _cipher,
+        rebuildable: {for (final box in downloadedBoxNames) box.toLowerCase()},
+      );
       final damaged = await recovery.findDamagedBoxes();
-      if (damaged.any((box) => box.name == name.toLowerCase())) {
-        return HiveStorageIntegrityException.boxDamagedAtEnd(
+      final failed = damaged
+          .where((box) => box.name == name.toLowerCase())
+          .firstOrNull;
+      if (failed != null) {
+        return HiveStorageIntegrityException.boxDamaged(
           error,
+          atEnd: failed.repair == HiveBoxRepair.cutEnd,
           damagedBoxes: damaged,
           recover: () => recovery.recoverDamagedBoxes(damaged),
         );

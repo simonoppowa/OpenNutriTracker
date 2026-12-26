@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
+import 'package:opennutritracker/core/utils/hive_box_recovery.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/hive_storage_integrity_exception.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -110,7 +111,8 @@ void main() {
     });
   });
 
-  test('a box damaged in the middle gets no recovery', () async {
+  test('a box damaged in the middle can be repaired, and then opens without '
+      'the damaged entry', () async {
     await writeProfileBox(key);
     final bytes = await profileBoxFile.readAsBytes();
     // Inside the second of five frames of equal length.
@@ -119,10 +121,87 @@ void main() {
 
     final error = await openFails(key);
 
+    expect(error.code, 'hive_box_damaged');
+    expect(error.damagedBoxes.single.keptEntries, 4);
+    expect(await profileBoxFile.readAsBytes(), bytes);
+
+    final result = await error.recover!();
+
+    expect(
+      File('${result.backupDirectory}/profilebox.hive').readAsBytesSync(),
+      bytes,
+    );
+    final repaired = await Hive.openBox<String>(
+      HiveDBProvider.profileBoxName,
+      encryptionCipher: HiveAesCipher(key),
+      path: hiveDir.path,
+      crashRecovery: false,
+    );
+    expect(repaired.keys, ['k0', 'k2', 'k3', 'k4']);
+  });
+
+  for (final leftover in [
+    List.filled(30, 0xff),
+    [0, 0, 0, 0x80, 1, 2, 3, 4, 5],
+  ]) {
+    test('leftover bytes that read as a length above 2 GB are cut off '
+        '(${leftover.length} bytes)', () async {
+      await writeProfileBox(key);
+      final intact = await profileBoxFile.readAsBytes();
+      await profileBoxFile.writeAsBytes([...intact, ...leftover]);
+
+      final error = await openFails(key);
+
+      expect(error.code, 'hive_box_damaged_at_end');
+      expect(error.damagedBoxes.single.keptEntries, 5);
+      await error.recover!();
+      expect(await profileBoxFile.readAsBytes(), intact);
+    });
+  }
+
+  for (final name in HiveDBProvider.downloadedBoxNames) {
+    test('an unreadable $name no longer keeps the app from opening once the '
+        'user has it cleared', () async {
+      // Proves the key, as the diary of any user does.
+      final diary = await Hive.openBox<String>(
+        HiveDBProvider.intakeBoxName,
+        encryptionCipher: HiveAesCipher(key),
+        path: hiveDir.path,
+      );
+      await diary.put('k', 'lunch');
+      await diary.close();
+      final cache = File('${hiveDir.path}/${name.toLowerCase()}.hive');
+      final bytes = List.filled(500, 0);
+      await cache.writeAsBytes(bytes);
+
+      // Trying again changes nothing, and nothing happens without the user.
+      for (var i = 0; i < 2; i++) {
+        final error = await openFails(key);
+        expect(error.code, 'hive_box_damaged');
+        expect(error.damagedBoxes.single.repair, HiveBoxRepair.reset);
+        expect(await cache.readAsBytes(), bytes);
+        await Hive.close();
+      }
+
+      await (await openFails(key)).recover!();
+      await Hive.close();
+      await HiveDBProvider().initHiveDB(Uint8List.fromList(key));
+    });
+  }
+
+  test('an unreadable box with data of the user is never offered to be '
+      'emptied', () async {
+    await writeProfileBox(key);
+    final recipes = File('${hiveDir.path}/recipebox.hive');
+    await recipes.writeAsBytes(List.filled(500, 0));
+    // ProfileBox would not decode as profiles; only its key matters here.
+    await profileBoxFile.rename('${hiveDir.path}/intakebox.hive');
+
+    final error = await openFails(key);
+
     expect(error.code, 'hive_wrong_key_or_corrupted');
     expect(error.recover, isNull);
-    expect(error.damagedBoxes, isEmpty);
-    expect(await profileBoxFile.readAsBytes(), bytes);
+    expect(await recipes.readAsBytes(), List.filled(500, 0));
   });
 
   test('a box opened with the wrong key keeps the wrong-key code, offers no '
