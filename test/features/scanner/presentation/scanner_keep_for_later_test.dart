@@ -12,6 +12,7 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dar
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/scanner/data/product_not_found_exception.dart';
 import 'package:opennutritracker/features/scanner/presentation/scanner_bloc.dart';
+import 'package:opennutritracker/features/scanner/presentation/widgets/keep_for_later_panel.dart';
 import 'package:opennutritracker/features/scanner/presentation/widgets/scanner_loading_view.dart';
 import 'package:opennutritracker/features/scanner/scanner_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -157,8 +158,21 @@ void main() {
   testWidgets('a wrong amount is refused and nothing is kept', (tester) async {
     await scan(tester, const SocketException('offline'));
 
-    for (final text in ['abc', '0', '-5', '10001', 'NaN', '1.2.3']) {
+    // The field takes only digits and one separator (#1604), so the last four
+    // leave what was there before in it.
+    for (final (text, held) in [
+      ('0', '0'),
+      ('.', '.'),
+      ('10001', '10001'),
+      ('abc', '10001'),
+      ('-5', '10001'),
+      ('NaN', '10001'),
+      ('1.2.3', '10001'),
+    ]) {
+      expect(KeepForLaterPanel.parseAmount(text), isNull, reason: text);
       await tester.enterText(find.byType(TextField), text);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, held, reason: text);
       await tester.tap(keepButton);
       await tester.pump();
       expect(

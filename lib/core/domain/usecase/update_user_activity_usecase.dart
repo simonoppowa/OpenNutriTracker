@@ -7,10 +7,13 @@ class UpdateUserActivityUsecase {
   final UserActivityRepository _userActivityRepository;
   final GetUserUsecase _getUserUsecase;
 
-  UpdateUserActivityUsecase(
-    this._userActivityRepository,
-    this._getUserUsecase,
-  );
+  UpdateUserActivityUsecase(this._userActivityRepository, this._getUserUsecase);
+
+  /// [shown] as it is on file now. The workout import can have corrected its
+  /// energy, and its day's goals, since the screen drew it, so an edit has to
+  /// start from this row for the day to end up right.
+  Future<UserActivityEntity> currentActivity(UserActivityEntity shown) async =>
+      await _userActivityRepository.getUserActivityById(shown.id) ?? shown;
 
   /// Updates a logged activity. For most activities [newValue] is the new
   /// duration in minutes, and burned kcal is recomputed via MET. For the
