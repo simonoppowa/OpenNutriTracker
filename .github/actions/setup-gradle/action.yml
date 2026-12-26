@@ -1,0 +1,78 @@
+name: Setup Gradle
+description: >-
+  Restores the Gradle cache (read-only on pull requests), downloads the
+  Gradle distribution with retries and makes later builds in the job retry
+  dependency downloads for longer. Run it after Java and Flutter are set up,
+  before the first Flutter build.
+outputs:
+  cache-hit:
+    description: '`true` when the Gradle cache key matched exactly.'
+    value: ${{ steps.cache.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    # One definition for every job: actions/cache folds `path` into the cache
+    # version, so a job listing different paths can never restore an entry
+    # another job saved under the same key.
+    #
+    # The distribution zip is dropped: once unpacked, the wrapper only checks
+    # for the unpacked dir and its `.ok` marker, so the ~220 MB zip is dead
+    # weight. actions/cache doesn't look inside a directory it is given, so
+    # the `!` line only works because the line above it lists what sits next
+    # to the zip (actions/toolkit#713). Transforms stay in: they hold the dexed
+    # and jetified libraries, and rebuilding those on every PR costs minutes.
+    #
+    # The key covers everything that decides what Gradle downloads: the build
+    # files, the plugins in pubspec.lock and the Flutter version. An entry
+    # can't be changed once saved and pull requests save none, so a change the
+    # key misses would be downloaded again by every pull request.
+    - name: Cache Gradle
+      id: cache
+      uses: ./.github/actions/pr-read-only-cache
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper/dists/*/*/*
+          !~/.gradle/wrapper/dists/*/*/*.zip
+        key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle-wrapper.properties', 'pubspec.lock', '.fvmrc') }}
+        restore-keys: |
+          ${{ runner.os }}-gradle-
+
+    # Gradle retries a dependency download on a timeout, a 5xx or a 429, but
+    # only 3 times within 3 s. Maven Central's rate limit outlasted that and
+    # failed android-integration-tests on PR #1704. 7 attempts wait up to 63 s
+    # (1+2+4+8+16+32). A 404 or a broken build still fails at once. This goes
+    # in the user's gradle.properties so it also reaches the builds that
+    # `flutter build` and `flutter test` start.
+    - name: Retry dependency downloads for longer
+      shell: bash
+      run: |
+        mkdir -p ~/.gradle
+        cat >> ~/.gradle/gradle.properties <<'EOF'
+        systemProp.org.gradle.internal.repository.max.tentatives=7
+        systemProp.org.gradle.internal.repository.initial.backoff=1000
+        EOF
+
+    # The wrapper downloads gradle-*-all.zip on its first run and has no
+    # retry, so a single HTTP 504 from services.gradle.org (which redirects to
+    # GitHub releases) failed the whole job before any test ran (PR #1566).
+    # `gradlew` is gitignored; `--config-only` makes Flutter write it without
+    # running Gradle, and `gradlew --version` then fetches the distribution.
+    # With a warm cache the distribution is already there and this takes
+    # seconds.
+    - name: Download Gradle distribution (3 attempts)
+      shell: bash
+      run: |
+        flutter build apk --config-only
+        cd android
+        for attempt in 1 2 3; do
+          if ./gradlew --version; then
+            exit 0
+          fi
+          if [ "$attempt" -lt 3 ]; then
+            echo "::warning::Gradle distribution download failed (attempt $attempt of 3), retrying in $((attempt * 30))s"
+            sleep $((attempt * 30))
+          fi
+        done
+        echo "::error::Gradle distribution download failed 3 times"
+        exit 1
