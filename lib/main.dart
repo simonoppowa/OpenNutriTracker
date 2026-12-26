@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
+import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/l10n/app_locales.dart';
 import 'package:opennutritracker/core/presentation/main_screen.dart';
@@ -150,6 +151,11 @@ Future<void> _bootstrapApp() async {
   // Not awaited: it queues on the scheduler at once, so Settings still runs
   // after it, but start-up never waits on (or fails with) the plugin.
   unawaited(_refreshDailyReminder(savedLocale));
+  // #538: logging food can leave the next reminder out, and deleting it can
+  // bring that reminder back.
+  locator<IntakeRepository>().listen(
+    locator<DailyReminderScheduler>().foodChanged,
+  );
   final hasAcceptedAnonymousData = await configRepo
       .getConfigHasAcceptedAnonymousData();
   final savedAppTheme = await configRepo.getConfigAppTheme();

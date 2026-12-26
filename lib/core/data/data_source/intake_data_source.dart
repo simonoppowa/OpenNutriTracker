@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:logging/logging.dart';
@@ -16,6 +18,35 @@ class IntakeDataSource {
   IntakeDataSource(this._db);
 
   Box<IntakeDBO> get _intakeBox => _db.intakeBox;
+
+  /// Calls [onChange] after every change to the active profile's log, however
+  /// it was made, and when another profile becomes the active one. Runs for
+  /// as long as the app does.
+  void listen(void Function() onChange) {
+    StreamSubscription<BoxEvent>? changes;
+    void follow() {
+      unawaited(changes?.cancel());
+      changes = _intakeBox.watch().listen((_) => onChange());
+    }
+
+    follow();
+    _db.addListener(() {
+      // A switch closed the box this was following and opened another.
+      follow();
+      onChange();
+    });
+  }
+
+  /// Whether anything is logged on the day labelled [day], given the day
+  /// start in minutes after midnight (#139).
+  Future<bool> hasIntakeOn(DateTime day, int dayStartMinutes) async =>
+      _intakeBox.values.any(
+        (intake) => DayBoundaryCalc.isMomentInLogicalDayMinutes(
+          day,
+          intake.loggedWallClock,
+          dayStartMinutes,
+        ),
+      );
 
   Future<void> addIntake(IntakeDBO intakeDBO) async {
     log.fine('Adding new intake item to db');

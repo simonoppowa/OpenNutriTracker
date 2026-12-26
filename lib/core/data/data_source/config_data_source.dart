@@ -301,6 +301,10 @@ class ConfigDataSource {
     });
   }
 
+  Future<void> setReminderSkipsLoggedDays(bool skips) async {
+    await _update((c) => c.reminderSkipsLoggedDays = skips);
+  }
+
   Future<String?> getSelectedLocale() async {
     final raw = _readMerged().selectedLocale;
     // Backward-compat: the project used to ship Czech as 'cz' (non-standard).
