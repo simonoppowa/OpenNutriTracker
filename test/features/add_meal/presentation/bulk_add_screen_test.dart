@@ -298,6 +298,7 @@ MealInterpreterFailure _throwsFor(MealTextModelFailure kind) => switch (kind) {
 bool _offersSettings(BulkAddPhotoError error) => switch (error) {
   BulkAddPhotoError.unavailable ||
   BulkAddPhotoError.auth ||
+  BulkAddPhotoError.forbidden ||
   BulkAddPhotoError.unsupported ||
   BulkAddPhotoError.cutOff ||
   BulkAddPhotoError.insecureDestination => true,
@@ -1524,6 +1525,20 @@ void main() {
       },
     );
   }
+
+  testWidgets('a request the provider refused does not blame the photo', (
+    tester,
+  ) async {
+    await _photoFailure(tester, BulkAddPhotoError.forbidden, pushed: []);
+
+    expect(find.text(l10nEn.bulkAddPhotoForbiddenLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddPhotoUnreadableLabel), findsNothing);
+    expect(
+      l10nEn.bulkAddPhotoForbiddenLabel,
+      isNot(contains('nother photo')),
+      reason: 'a region block refuses every photo',
+    );
+  });
 
   testWidgets('the settings button is reachable at 2x in German', (
     tester,

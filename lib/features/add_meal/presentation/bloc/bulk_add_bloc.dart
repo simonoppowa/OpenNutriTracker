@@ -548,6 +548,7 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
             // The provider will refuse this picture every time, so it lands
             // on "try another photo" rather than on "try again".
             MealPhotoFailure.rejectedImage => BulkAddPhotoError.unreadable,
+            MealPhotoFailure.forbidden => BulkAddPhotoError.forbidden,
             MealPhotoFailure.unsupported => BulkAddPhotoError.unsupported,
             MealPhotoFailure.insecureDestination =>
               BulkAddPhotoError.insecureDestination,

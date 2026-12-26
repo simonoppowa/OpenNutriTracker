@@ -187,6 +187,15 @@ reaches the log as a status code. One path above them is narrower: an interprete
 something no client constructs is a bug, and the use case logs that object and its stack trace
 before falling back to the parser.
 
+**A 403 from OpenRouter is several different answers.** Flagged input, a spent budget, a missing
+permission and a workspace rule all arrive as one, and users report a region block that does too
+(#1710). The chat-completions client reads the documented fields of the error body, never its
+message: flagged input is `rejected`, a spent budget is `billing`, and everything else, a body that
+cannot be read included, is `forbidden`. Its sentence names the region, the account and the key as
+possible causes and never the photo. On the typed path it shows the `unsupported` notice. The direct OpenAI
+client reports `forbidden` for every 403, which OpenAI documents as an unsupported region. The
+direct Anthropic client keeps `auth`, because Anthropic documents a key without permission.
+
 Not every failure is worth interrupting for. `auth`, `unsupported`, `billing`, `timeout` and
 `insecureDestination` produce a notice, because they are permanent until something changes — a
 mistyped key that fails silently forever is a bad afternoon, and it was found exactly that way on
@@ -469,10 +478,11 @@ stateDiagram-v2
 
 **A timeout does not mean the endpoint failed.** It means the app stopped waiting. Recording that
 as `failed` would hide a working camera; recording an unproven guess as `passed` would offer a
-dead end. So no ambiguous outcome closes a capability, and only two failure kinds are conclusive
+dead end. So no ambiguous outcome closes a capability, and only three failure kinds are conclusive
 enough to close a capability: `unsupported` (nothing on the other end can serve this kind of
-request) and `rejected` (the provider refused the request itself — on the photo leg that means the
-picture, which will be refused again tomorrow). A refusal by the app's own plaintext guard is not
+request), `rejected` (the provider refused the request itself — on the photo leg that means the
+picture, which will be refused again tomorrow) and `forbidden` (a 403 that does not say the content
+is why, see above). A refusal by the app's own plaintext guard is not
 one of these: nothing was sent, so nothing was learned, and it lands on `unknown` like a timeout.
 
 **A reply that ran into the token cap before the tool call is `cutOff`.** It proves as little as a

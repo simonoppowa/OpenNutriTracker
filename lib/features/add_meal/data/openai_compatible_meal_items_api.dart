@@ -113,10 +113,13 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
   /// not mean the same thing to every destination — #695 — and a local
   /// runtime's 404 is "that model is not pulled", not "that model was
   /// retired".
+  ///
+  /// The last word and not the first: [failureFromBody], and on a 403
+  /// [_forbiddenBecause], are asked before it.
   final MealInterpreterFailure Function(int statusCode) failureFor;
 
-  /// What an error body says that its status does not, or null to leave it
-  /// to [failureFor].
+  /// What an error body says that its status does not, or null for a
+  /// destination that has nothing of its own to look for.
   ///
   /// Null unless a destination needs it. Google answers a bad Gemini key
   /// with a **400**, the status [failureFor] reads as a rejected request, and
@@ -342,10 +345,12 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
 
     if (response.statusCode != 200) {
       _log.warning('Interpreter call failed with ${response.statusCode}');
+      final body = _errorBodyOf(response);
       throw MealInterpreterException(
         'provider returned ${response.statusCode}',
         failure:
-            failureFromBody?.call(response.body) ??
+            failureFromBody?.call(body) ??
+            (response.statusCode == 403 ? _failureFromForbidden(body) : null) ??
             failureFor(response.statusCode),
         statusCode: response.statusCode,
       );
@@ -430,6 +435,10 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
   List<ParsedMealItem> _itemsFrom(Map<String, dynamic> decoded) {
     final choices = decoded['choices'];
     if (choices is! List || choices.isEmpty) {
+      // OpenRouter's documented form for a provider that fails after the 200
+      // was sent: an error object, and no choices at all.
+      final error = decoded['error'];
+      if (error is Map) throw _failedGeneration(error);
       throw const MealInterpreterException('response has no choices');
     }
 
@@ -491,7 +500,7 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
   /// rare one, and #779's probe has to be able to tell it from a blip.
   ///
   /// **Stopped by a content filter, it is this request that was refused**, as
-  /// a 403 from OpenRouter is: another photo may well be read.
+  /// OpenRouter's 403 for flagged input is: another photo may well be read.
   MealInterpreterException _noToolCall(Map<dynamic, dynamic> choice) {
     if (_hitTheCap(choice)) {
       return const MealInterpreterException(
@@ -519,15 +528,22 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
   /// the status line. A caller should not have to know which envelope its
   /// provider used to report a rate limit.
   void _throwIfFailedGeneration(Map<dynamic, dynamic> choice) {
-    if (choice['finish_reason'] != 'error') return;
+    if (choice['finish_reason'] == 'error') {
+      throw _failedGeneration(choice['error']);
+    }
+  }
 
-    final error = choice['error'];
+  MealInterpreterException _failedGeneration(Object? error) {
     final code = error is Map ? error['code'] : null;
-    _log.warning('Interpreter generation failed with $code');
-    throw MealInterpreterException(
+    // A number or nothing: the field is from outside, and text in it could
+    // quote the request.
+    _log.warning(
+      'Interpreter generation failed with ${code is int ? code : 'no status'}',
+    );
+    return MealInterpreterException(
       'generation failed',
       failure: code is int
-          ? failureFor(code)
+          ? (code == 403 ? _forbiddenBecause(error) : null) ?? failureFor(code)
           : MealInterpreterFailure.transient,
       statusCode: code is int ? code : null,
     );
@@ -554,13 +570,14 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
   static MealInterpreterFailure openRouterFailureFor(int statusCode) =>
       switch (statusCode) {
         401 => MealInterpreterFailure.auth,
-        // **403 is not auth here**, unlike on the direct client, where it is
-        // `permission_error`. OpenRouter documents 403 as a guardrail block
-        // or moderation flag, so treating it as a credential problem tells a
-        // user whose photo tripped a filter to go and check a key that works.
-        // It is the request being refused, which is what `rejected` means —
-        // and on the photo path "try another photo" is the right advice.
-        400 || 403 || 422 => MealInterpreterFailure.rejected,
+        400 || 422 => MealInterpreterFailure.rejected,
+        // **403 is not auth here**, unlike on the Anthropic client, where it
+        // is `permission_error`. OpenRouter sends it for flagged input, a
+        // spent budget, a missing permission, a workspace rule and, users
+        // report, a region block (#1710). [_forbiddenBecause] picks out the
+        // first two by the body. This is the answer for the rest, so it may
+        // claim nothing about the photo or the key.
+        403 => MealInterpreterFailure.forbidden,
         // `payment_required`: "Your account or API key has insufficient
         // credits." Separate from the 429 below, `rate_limit_exceeded`,
         // which clears on its own where this one does not.
@@ -568,6 +585,59 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
         404 => MealInterpreterFailure.unsupported,
         _ => MealInterpreterFailure.transient,
       };
+
+  /// The longest error body worth reading. OpenRouter's are a few hundred
+  /// bytes.
+  static const _maxErrorBytes = 64 * 1024;
+
+  /// The text of an error body, or nothing for one that cannot be read, which
+  /// leaves the status to speak for itself. `Response.body` throws on bytes
+  /// that do not match the charset the server claimed.
+  static String _errorBodyOf(http.Response response) {
+    if (response.bodyBytes.length > _maxErrorBytes) return '';
+    try {
+      return response.body;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// [_forbiddenBecause] for a whole body, or null for one that does not parse.
+  static MealInterpreterFailure? _failureFromForbidden(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      return decoded is Map ? _forbiddenBecause(decoded['error']) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Why OpenRouter refused with a 403, where its error object says so.
+  ///
+  /// Only documented fields decide, and never `message`, which is prose that
+  /// can quote the input. A region block has no documented form, so it is not
+  /// recognised: it is among what is left when this returns null.
+  /// https://openrouter.ai/docs/api/reference/errors-and-debugging
+  static MealInterpreterFailure? _forbiddenBecause(Object? error) {
+    final metadata = error is Map ? error['metadata'] : null;
+    if (metadata is! Map) return null;
+
+    return switch (metadata) {
+      {
+        'limit_source':
+            'openrouter_guardrail_budget' ||
+            'openrouter_workspace_budget' ||
+            'openrouter_key_limit',
+      } =>
+        MealInterpreterFailure.billing,
+      {'error_type': 'content_policy_violation' || 'refusal'} ||
+      // The moderation shape, and the one a guardrail's content check sends.
+      {'reasons': List()} ||
+      {'flagged_input': String()} ||
+      {'patterns': List()} => MealInterpreterFailure.rejected,
+      _ => null,
+    };
+  }
 
   /// `arguments` is documented as a string of JSON. An object is accepted too
   /// rather than failing a reply that is otherwise exactly right — some

@@ -235,6 +235,23 @@ void main() {
       expect((reading as MealPhotoFailed).failure, MealPhotoFailure.billing);
     });
 
+    test('a refusal by the provider is not blamed on the image', () async {
+      // #1710: a region block answered 403 and told the user to try another
+      // photo, which it refuses as well.
+      final s = subject(
+        apiKey: 'k',
+        throws: const MealInterpreterException(
+          'refused',
+          failure: MealInterpreterFailure.forbidden,
+          statusCode: 403,
+        ),
+      );
+
+      final reading = await s.useCase.read(_photo);
+
+      expect((reading as MealPhotoFailed).failure, MealPhotoFailure.forbidden);
+    });
+
     test('a refused image is not offered as retryable', () async {
       // Found by running a corpus of real photographs: a JPEG carrying Adobe
       // APP14 markers is refused with a 400 every single time, while the same
@@ -410,6 +427,7 @@ void main() {
           MealInterpreterFailure.auth,
           MealInterpreterFailure.billing,
           MealInterpreterFailure.rejected,
+          MealInterpreterFailure.forbidden,
           MealInterpreterFailure.insecureDestination,
         ]) {
           final s = subject(

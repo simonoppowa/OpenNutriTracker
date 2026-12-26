@@ -481,10 +481,10 @@ void main() {
       );
     });
 
-    test('403 is still a key problem on the direct path', () async {
-      // `permission_error` here, so it belongs with 401 — the opposite of
-      // OpenRouter, where 403 is a guardrail block. The divergence is the
-      // reason each client owns its own mapping.
+    test('403 is still a key problem on the direct Anthropic path', () async {
+      // `permission_error` here, so it belongs with 401 — unlike on
+      // OpenRouter, where the body has to say what a 403 is. The divergence is
+      // the reason each client owns its own mapping.
       final client = FakeClient(status: 403, body: '{}');
 
       await expectLater(
