@@ -1064,6 +1064,30 @@
   "recipesFilterAllLabel": "All",
   "recipesLabel": "Recipes",
   "recipesLoadErrorLabel": "Could not load recipes. Try again later.",
+  "splitRecipeLabel": "Split into ingredients",
+  "@splitRecipeLabel": {
+    "description": "Menu item of a logged recipe in the diary. Replaces the entry with one entry per ingredient."
+  },
+  "splitRecipeDialogTitle": "Split into ingredients?",
+  "splitRecipeDialogContent": "This entry will be replaced by one entry per ingredient, so you can change each amount. The ingredients come from the recipe as it is saved now.",
+  "splitRecipeChangedLabel": "The nutrition values of the saved recipe differ from this entry, so they will change. Energy: {before} before, {after} after.",
+  "@splitRecipeChangedLabel": {
+    "description": "Warning in the split dialog. before and after are energy values with their unit, such as 562 kcal.",
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "splitRecipeNutrientsChangedLabel": "Some nutrition values of the saved recipe differ from this entry, so they will change. The energy stays the same.",
+  "@splitRecipeNutrientsChangedLabel": {
+    "description": "Warning in the split dialog when the energy is the same but another value, such as a vitamin, is not."
+  },
+  "splitRecipeErrorLabel": "Could not split the recipe. The entry was not changed.",
+  "splitRecipeNotUndoneLabel": "Could not split the recipe, and not everything could be put back. Check the entries of this meal.",
   "reportErrorDialogText": "Do you want to report an error to the developer?",
   "retryLabel": "Retry",
   "saturatedFatLabel": "saturated fat",
