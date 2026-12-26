@@ -23,6 +23,7 @@ import 'package:opennutritracker/core/utils/app_locale_sync.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/core/utils/env.dart';
+import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/hive_storage_integrity_exception.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -88,7 +89,16 @@ Future<void> _bootstrapApp() async {
       error,
       stackTrace,
     );
-    runApp(StorageRecoveryApp(errorCode: error.code, onRetry: _bootstrapApp));
+    final backupFolders = await HiveDBProvider.repairBackupFolders();
+    runApp(
+      StorageRecoveryApp(
+        errorCode: error.code,
+        backupFolders: backupFolders,
+        onRetry: _bootstrapApp,
+        damagedBoxes: error.damagedBoxes,
+        onRecover: error.recover,
+      ),
+    );
     return;
   }
 

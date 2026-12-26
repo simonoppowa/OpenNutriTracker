@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
@@ -169,14 +170,14 @@ void _expectEveryDayOnce(WidgetTester tester) {
 
 void main() {
   tearDown(() async {
-    TrendsPage.clock = DateTime.now;
+    DayBoundaryCalc.clock = DateTime.now;
     await locator.reset();
   });
 
   testWidgets('an empty range still plots a zero for every day', (
     tester,
   ) async {
-    TrendsPage.clock = () => DateTime(2026, 6, 15, 9);
+    DayBoundaryCalc.clock = () => DateTime(2026, 6, 15, 9);
     await _pump(
       tester,
       const TrendsLoaded(
@@ -202,7 +203,7 @@ void main() {
     testWidgets('plots every calendar day once and starts the week right', (
       tester,
     ) async {
-      TrendsPage.clock = () => DateTime(2025, 10, 30, 9);
+      DayBoundaryCalc.clock = () => DateTime(2025, 10, 30, 9);
       await _pump(
         tester,
         _everyDay(DateTime(2025, 10, 1), DateTime(2025, 10, 30)),
@@ -219,7 +220,7 @@ void main() {
     testWidgets('plots every calendar day once and starts the week right', (
       tester,
     ) async {
-      TrendsPage.clock = () => DateTime(2026, 4, 2, 9);
+      DayBoundaryCalc.clock = () => DateTime(2026, 4, 2, 9);
       await _pump(
         tester,
         _everyDay(DateTime(2026, 3, 4), DateTime(2026, 4, 2)),

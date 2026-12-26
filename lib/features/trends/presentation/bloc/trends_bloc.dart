@@ -1,5 +1,4 @@
 import 'package:equatable/equatable.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
@@ -10,6 +9,7 @@ import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 
 part 'trends_event.dart';
 part 'trends_state.dart';
@@ -20,11 +20,6 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
   final GetUserUsecase _getUserUsecase;
   final GetConfigUsecase _getConfigUsecase;
   final GetWaterIntakeUsecase _getWaterIntakeUsecase;
-
-  /// The clock "today" is read from. Tests pin it to a day near a DST
-  /// transition (#1224).
-  @visibleForTesting
-  static DateTime Function() clock = DateTime.now;
 
   /// The range of the last [LoadTrendsEvent], so a [RefreshTrendsEvent]
   /// keeps the chip the user picked. Null until the page first loads.
@@ -46,7 +41,12 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
       _rangeDays = event.rangeDays;
       emit(const TrendsLoading());
       try {
-        final now = clock();
+        // Every window ends on the Diary's logical today, not the wall
+        // clock's date: after midnight but before the configured day start
+        // (#139) the Diary is still on yesterday, and so is this page.
+        final config = await _getConfigUsecase.getConfig();
+        final dayStartMinutes = config.dayStartOffsetTotalMinutes;
+        final now = DayBoundaryCalc.currentLogicalDayMinutes(dayStartMinutes);
         final today = DateTime(now.year, now.month, now.day);
         // Today's tracked day is stamped with the time it was created, so the
         // range end must cover the whole day or today drops out of the result
@@ -74,13 +74,16 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           DateTime(now.year, now.month, now.day - 7, 23, 59, 59),
         );
         final user = await _getUserUsecase.getUserData();
-        final config = await _getConfigUsecase.getConfig();
 
-        // Water totalled per calendar day; the card fills missing days with 0.
+        // Water totalled per logical day, as Home counts it; the card fills
+        // missing days with 0.
         final waterEntries = await _getWaterIntakeUsecase.getAllEntries();
         final waterByDay = <DateTime, int>{};
         for (final e in waterEntries) {
-          final d = DateTime(e.dateTime.year, e.dateTime.month, e.dateTime.day);
+          final d = DayBoundaryCalc.logicalDayOfMinutes(
+            e.dateTime,
+            dayStartMinutes,
+          );
           waterByDay[d] = (waterByDay[d] ?? 0) + e.amountMl;
         }
 
@@ -96,6 +99,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           void consider(DateTime d) {
             if (earliest == null || d.isBefore(earliest!)) earliest = d;
           }
+
           for (final d in days) {
             consider(DateTime(d.day.year, d.day.month, d.day.day));
           }
@@ -116,21 +120,24 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
                 );
         }
 
-        emit(TrendsLoaded(
-          rangeDays: event.rangeDays,
-          windowDays: windowDays,
-          days: days,
-          priorWeek: priorWeek,
-          weight: weight,
-          bodyWeightUnit: config.bodyWeightUnit,
-          targetWeightKg: user.targetWeightKg,
-          waterByDay: waterByDay,
-          waterGoalMl: config.effectiveDailyWaterGoalMl(
-            user.gender,
-            caloriesProfile: user.caloriesProfile,
+        emit(
+          TrendsLoaded(
+            rangeDays: event.rangeDays,
+            windowDays: windowDays,
+            days: days,
+            priorWeek: priorWeek,
+            weight: weight,
+            bodyWeightUnit: config.bodyWeightUnit,
+            targetWeightKg: user.targetWeightKg,
+            waterByDay: waterByDay,
+            waterGoalMl: config.effectiveDailyWaterGoalMl(
+              user.gender,
+              caloriesProfile: user.caloriesProfile,
+            ),
+            usesImperialFoodUnits: config.usesImperialFoodUnits,
+            dayStartMinutes: dayStartMinutes,
           ),
-          usesImperialFoodUnits: config.usesImperialFoodUnits,
-        ));
+        );
       } catch (e) {
         emit(TrendsFailed(e.toString()));
       }

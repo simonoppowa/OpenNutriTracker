@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
@@ -8,9 +9,12 @@ import 'package:opennutritracker/features/profile/presentation/utils/profile_dis
 import 'package:opennutritracker/features/profile/presentation/widgets/profile_avatar.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
+final _log = Logger('CopyToProfileSheet');
+
 /// Bottom sheet that lets the user pick one or more *other* profiles and
 /// copy the given intakes into each. Only profiles other than the active
-/// one are listed. Shows a confirmation snackbar on the calling screen.
+/// one are listed. A snackbar on the calling screen confirms the copy, or
+/// names the profiles that got nothing, or says that the copy failed.
 Future<void> showCopyToProfileSheet(
   BuildContext context,
   List<IntakeEntity> intakes,
@@ -22,8 +26,7 @@ Future<void> showCopyToProfileSheet(
   if (otherProfiles.isEmpty) return;
 
   final messenger = ScaffoldMessenger.of(context);
-  final copiedSnackbar = S.of(context).copiedToProfileSnackbar;
-  final copied = await showModalBottomSheet<bool>(
+  final outcome = await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
@@ -31,8 +34,8 @@ Future<void> showCopyToProfileSheet(
         _CopyToProfileSheet(intakes: intakes, otherProfiles: otherProfiles),
   );
 
-  if (copied == true) {
-    messenger.showSnackBar(SnackBar(content: Text(copiedSnackbar)));
+  if (outcome != null) {
+    messenger.showSnackBar(SnackBar(content: Text(outcome)));
   }
 }
 
@@ -120,9 +123,23 @@ class _CopyToProfileSheetState extends State<_CopyToProfileSheet> {
     final targets = widget.otherProfiles
         .where((p) => _selectedIds.contains(p.id))
         .toList();
-    await locator<SendIntakeToProfilesUsecase>()
-        .copyToProfiles(widget.intakes, targets);
+    List<ProfileEntity>? skipped;
+    try {
+      skipped = await locator<SendIntakeToProfilesUsecase>()
+          .copyToProfiles(widget.intakes, targets);
+    } catch (error, stackTrace) {
+      _log.severe('Could not copy to every profile', error, stackTrace);
+    }
     if (!mounted) return;
-    Navigator.of(context).pop(true);
+    final s = S.of(context);
+    // Closes after a failure too: copying again from here would give the
+    // profiles that were copied to before it a second entry.
+    Navigator.of(context).pop(switch (skipped) {
+      null => s.copyToProfileFailedSnackbar,
+      [] => s.copiedToProfileSnackbar,
+      final skipped => s.copyToProfileSkippedSnackbar(
+        skipped.map((p) => profileDisplayName(context, p)).join(', '),
+      ),
+    });
   }
 }

@@ -362,13 +362,15 @@ for the precise field list.
 Array of the active profile's favourites
 ([#1307](https://github.com/simonoppowa/OpenNutriTracker/issues/1307)), each a
 `meal` — the same `MealDBO` shape as an intake's — and the `addedAt` timestamp
-that orders the list. See `lib/core/data/dbo/favourite_meal_dbo.dart`.
+that orders the list. `addedAt` is written in UTC, with a trailing `Z`; a value
+without an offset, as older builds wrote it, is read as local time. See
+`lib/core/data/dbo/favourite_meal_dbo.dart`.
 
 ```jsonc
 [
   {
     "meal": { "code": "1234567890123", "name": "Whole Milk", "source": "off", /* … as in user_intake.json */ },
-    "addedAt": "2026-05-13T08:15:00.000"
+    "addedAt": "2026-05-13T06:15:00.000Z"
   }
 ]
 ```
