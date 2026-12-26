@@ -246,7 +246,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "Toutes les entrées du journal dans ce profil utilisant ce repas seront également supprimées. Les entrées effectuées avant que vous en changiez le nom ou le code barre pourraient rester dans votre journal.",
   "customMealsDeleteConfirmTitle": "Supprimer le repas personnalisé ?",
   "customMealsEmptyLabel": "Aucun repas personnalisé enregistré.",
   "dailyKcalAdjustmentLabel": "Ajustement quotidien (kcal) :",
@@ -1203,17 +1202,6 @@
   "customMealsMergeChooseSurvivorTitle": "Lequel conserver ?",
   "customMealsMergeContinueAction": "Continuer",
   "customMealsMergeConfirmTitle": "Fusionner les aliments personnalisés ?",
-  "customMealsMergeConfirmContent": "Cette opération remplacera toutes les entrées enregistrées avec {loser} afin qu'elles utilisent {winner} à la place, puis supprimera {loser} de vos aliments personnalisés. Cette action est irréversible.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "Fusionner",
   "customMealsMergeSuccessSnackbarOne": "Fusion effectuée — {winner} possède maintenant 1 entrée enregistrée.",
   "@customMealsMergeSuccessSnackbarOne": {
@@ -1738,5 +1726,175 @@
   "bulkAddYourPhotoLabel": "Votre photo",
   "bulkAddRetakeLabel": "Reprendre",
   "addToListLabel": "Ajouter à la liste",
-  "logTrayAddedLabel": "Ajouté à la liste"
+  "logTrayAddedLabel": "Ajouté à la liste",
+  "logTrayTitle": "À enregistrer · {count}",
+  "@logTrayTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkAddToListLabel": "{count, plural, =1{Ajouter 1 élément} other{Ajouter {count} éléments}}",
+  "@bulkAddToListLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "logTrayRemoveLabel": "Retirer de la liste",
+  "logTrayEditAmountLabel": "Modifier la quantité",
+  "logTrayLogFailedLabel": "Impossible d’enregistrer ces éléments. Réessayez.",
+  "settingsHealthSyncSubtitle": "Importer les entraînements",
+  "healthSyncAutoImportLabel": "Importer automatiquement les entraînements depuis {platform}",
+  "@healthSyncAutoImportLabel": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncKcalMultiplierLabel": "Part des calories à ajouter",
+  "healthSyncKcalMultiplierSubtitle": "Après un effort, votre corps compense généralement en brûlant moins de calories le reste de la journée. À 100 %, toutes les calories brûlées pendant l’entraînement s’ajoutent à votre objectif quotidien.",
+  "healthSyncKcalMultiplierValueLabel": "{percent} %",
+  "@healthSyncKcalMultiplierValueLabel": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "healthSyncSuggestedLabel": "Suggestion pour vous : {percent} %",
+  "@healthSyncSuggestedLabel": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "healthSyncImportNowLabel": "Importer maintenant",
+  "healthSyncLastImportLabel": "Dernier import : {time}",
+  "@healthSyncLastImportLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncImportedCountLabel": "{count, plural, =0{Aucun nouvel entraînement} one{1 entraînement importé} other{{count} entraînements importés}}",
+  "@healthSyncImportedCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "healthSyncNeverImportedLabel": "Aucun entraînement importé pour le moment",
+  "healthSyncDisclosureTitle": "Importer vos entraînements depuis {platform} ?",
+  "@healthSyncDisclosureTitle": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncPermissionDeniedLabel": "Accès à {platform} refusé. Pour importer vos entraînements, autorisez OpenNutriTracker à les lire.",
+  "@healthSyncPermissionDeniedLabel": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncDisclosureBodyFatAddendum": "OpenNutriTracker lira aussi le dernier taux de masse grasse enregistré dans {platform} pour vous suggérer la part de calories à ajouter.",
+  "@healthSyncDisclosureBodyFatAddendum": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncDisclosureBody": "OpenNutriTracker lira les données de vos entraînements terminés dans {platform} : type d’activité, date, heure, durée et dépense énergétique indiquée.\n\nLes entraînements apparaîtront dans votre journal sous forme d’activités que vous pourrez modifier ou supprimer. Vous choisirez la part de la dépense énergétique à ajouter à votre objectif calorique du jour.",
+  "@healthSyncDisclosureBody": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncDisclosureFooter": "OpenNutriTracker n’écrit rien dans {platform} et ne transmet aucune de ces données. Elles restent sur cet appareil.\n\nVous pouvez désactiver cette fonction à tout moment pour arrêter toute nouvelle lecture.",
+  "@healthSyncDisclosureFooter": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncDisclosureContinueAction": "Continuer",
+  "healthSyncUnavailableLabel": "Les données de santé sont indisponibles sur cet appareil. L’importation des entraînements nécessite Santé Connect sur Android ou Santé d’Apple sur iOS.",
+  "sourcesEnergyCompensationTitle": "Part des calories à ajouter",
+  "sourcesEnergyCompensationDescription": "Pour les entraînements importés, seule une partie de la dépense énergétique indiquée par votre appareil est ajoutée à votre objectif. Le corps compense l’effort en brûlant moins de calories le reste de la journée. Cette compensation représente en moyenne 28 % de l’énergie dépensée pendant l’effort et augmente avec le taux de masse grasse. La part suggérée s’appuie sur ces recherches. Vous pouvez la modifier dans Paramètres → Synchronisation des données de santé. La dépense énergétique provient de l’application ou de l’appareil qui a enregistré l’entraînement. OpenNutriTracker n’utilise pas sa formule fondée sur les MET pour la calculer.",
+  "settingsSupportLabel": "Soutenir OpenNutriTracker",
+  "settingsSupportSubtitle": "Faire un don, traduire, coder ou donner un avis",
+  "supportHeader": "OpenNutriTracker est une application libre, gratuite et sans publicité, développée par des bénévoles. Si elle vous est utile, voici quelques façons de contribuer à votre tour.",
+  "supportGroupSpreadWord": "Faire connaître l’application",
+  "supportGroupSkills": "Partager vos compétences",
+  "supportGroupMoney": "Soutenir financièrement le projet",
+  "supportRateTitle": "Noter l’application",
+  "supportRateSubtitle": "Votre avis aide d’autres personnes à découvrir OpenNutriTracker.",
+  "supportShareTitle": "Partager avec un proche",
+  "supportShareSubtitle": "Envoyez un lien avec l’application de votre choix.",
+  "supportStarTitle": "Ajouter une étoile sur GitHub",
+  "supportStarSubtitle": "Aidez les développeurs à découvrir le projet sur GitHub.",
+  "supportTranslateTitle": "Participer à la traduction",
+  "supportTranslateSubtitle": "Traduisez sur Weblate depuis votre navigateur. Pas besoin de savoir programmer.",
+  "supportReportTitle": "Signaler un bug ou proposer une idée",
+  "supportReportSubtitle": "Ouvrez un ticket sur GitHub. Les autres utilisateurs pourront le consulter et voter.",
+  "supportCodeTitle": "Contribuer au code",
+  "supportCodeSubtitle": "Le projet utilise Flutter et Dart. Commencez par le guide de contribution.",
+  "supportTipSubtitle": "Faites un don ponctuel via la boutique. Ce geste soutient le projet sans débloquer de fonctionnalités.",
+  "supportTipTitle": "Faire un don",
+  "supportTipMedium": "Don moyen",
+  "supportTipSmall": "Petit don",
+  "supportTipLarge": "Grand don",
+  "supportTipThanksTitle": "Merci !",
+  "supportTipThanksBody": "Grâce à votre soutien ({tipName}, {price}), OpenNutriTracker peut rester gratuit.",
+  "@supportTipThanksBody": {
+    "placeholders": {
+      "tipName": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "supportTipLeft": "Merci pour votre don !",
+  "supportTipLoadFailed": "Impossible de charger les options de don. Les dons sont disponibles dans les versions de l’application distribuées sur l’App Store et Google Play.",
+  "supportTipPending": "Votre don est en attente de confirmation du paiement.",
+  "supportTipFailed": "Le paiement de votre don a échoué.",
+  "supportShareLinks": "App Store : {appStoreUrl}\nGoogle Play : {playStoreUrl}",
+  "@supportShareLinks": {
+    "placeholders": {
+      "appStoreUrl": {
+        "type": "String"
+      },
+      "playStoreUrl": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarPreviousMonthLabel": "Mois précédent",
+  "@calendarPreviousMonthLabel": {
+    "description": "Screen reader label of the Diary calendar's left arrow."
+  },
+  "calendarNextMonthLabel": "Mois suivant",
+  "@calendarNextMonthLabel": {
+    "description": "Screen reader label of the Diary calendar's right arrow."
+  },
+  "removeIngredientLabel": "Retirer l’ingrédient",
+  "@removeIngredientLabel": {
+    "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
+  }
 }

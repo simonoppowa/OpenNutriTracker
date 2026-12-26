@@ -3,7 +3,7 @@
   "activityLabel": "Aktivitet",
   "addItemLabel": "Lägg till ny post:",
   "addLabel": "Lägg till",
-  "additionalInfoLabelCompendium2011": "Uppgifter från\n'2024 Compendium\nof Physical Activities'",
+  "additionalInfoLabelCompendium2011": "Uppgifter hämtade\nfrån\n'2024 Compendium\nof Physical Activities'",
   "additionalInfoLabelCustom": "Eget livsmedel",
   "additionalInfoLabelFDC": "Mer information på\nFoodData Central",
   "additionalInfoLabelSource": "Mer information på\n{sourceName}",
@@ -191,7 +191,7 @@
   "codeCopiedLabel": "Koden har kopierats",
   "copyCodeLabel": "Kopiera kod",
   "copyDialogTitle": "Vilken måltidstyp vill du kopiera till?",
-  "copyOrDeleteTimeDialogContent": "Med ”Kopiera till i dag” kan du kopiera måltiden till dagens datum. Med ”RADERA” kan du radera måltiden.",
+  "copyOrDeleteTimeDialogContent": "Med ”Kopiera till i dag” kan du kopiera måltiden till dagens datum. Med ”Ta bort” kan du ta bort måltiden.",
   "copyOrDeleteTimeDialogTitle": "Vad vill du göra?",
   "createCustomDialogContent": "Vill du skapa ett eget livsmedel?",
   "createCustomDialogTitle": "Skapa eget livsmedel?",
@@ -246,7 +246,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "Alla dagboksposter som använder det här livsmedlet tas också bort.",
   "customMealsDeleteConfirmTitle": "Radera eget livsmedel?",
   "customMealsEmptyLabel": "Inga egna livsmedel har sparats ännu.",
   "dailyKcalAdjustmentLabel": "Daglig justering i kcal:",
@@ -280,8 +279,8 @@
       }
     }
   },
-  "deleteTimeDialogContent": "Vill du radera den valda posten?",
-  "deleteTimeDialogPluralContent": "Vill du radera alla poster i den här måltiden?",
+  "deleteTimeDialogContent": "Vill du ta bort den valda registreringen?",
+  "deleteTimeDialogPluralContent": "Vill du ta bort alla registreringar för den här måltiden?",
   "deleteTimeDialogPluralTitle": "Radera poster?",
   "deleteTimeDialogTitle": "Radera post?",
   "dialogCancelLabel": "AVBRYT",
@@ -350,7 +349,7 @@
   "errorProductNotFound": "Produkten hittades inte",
   "exportAction": "Exportera",
   "exportImportAppDataLabel": "Exportera/importera appdata",
-  "exportImportCsvRecipesNote": "CSV bevarar dina aktiviteter, din måltidslogg och dina registrerade dagar. Recept och bifogade foton kan bara sparas i JSON-format – välj JSON om du vill ha med dem i säkerhetskopian.",
+  "exportImportCsvRecipesNote": "CSV bevarar dina aktiviteter, din måltidslogg och dina registrerade dagar. Recept, favoriter och bifogade foton kan bara sparas i JSON — välj JSON om du vill ha med dem i säkerhetskopian.",
   "exportImportDescription": "Du kan exportera appdata till en zip-fil och importera dem senare. Det är användbart om du vill säkerhetskopiera dina data eller flytta dem till en annan enhet.\n\nAppen använder ingen molntjänst för att lagra dina data.",
   "exportImportErrorLabel": "Exporten/importen misslyckades",
   "exportImportErrorUnreadableLabel": "Den valda filen kunde inte läsas. Välj säkerhetskopian i zip-format som exporterades från OpenNutriTracker.",
@@ -433,7 +432,7 @@
       }
     }
   },
-  "importRecipeConfirmContent": "Importera det här receptet? Antal ingredienser: {count}.",
+  "importRecipeConfirmContent": "Importera det här receptet med {count} ingrediens(er)?",
   "@importRecipeConfirmContent": {
     "placeholders": {
       "count": {
@@ -716,7 +715,7 @@
   "paBilliardsGeneralDesc": "allmänt",
   "paBowlingGeneral": "bowling",
   "paBowlingGeneralDesc": "allmänt",
-  "paBoxingBag": "boxning",
+  "paBoxingBag": "boxning (boxningssäck)",
   "paBoxingBagDesc": "träning med boxningssäck",
   "paBoxingGeneral": "boxning",
   "paBoxingGeneralDesc": "i ring, allmänt",
@@ -777,7 +776,7 @@
   "paHeadingWinterActivities": "vinteraktiviteter",
   "paHighIntensityIntervalExercise": "högintensiv intervallträning",
   "paHighIntensityIntervalExerciseDesc": "måttlig ansträngning",
-  "paHighIntensityIntervalExerciseVigorous": "högintensiv intervallträning",
+  "paHighIntensityIntervalExerciseVigorous": "ansträngande högintensiv intervallträning",
   "paHighIntensityIntervalExerciseVigorousDesc": "burpees, mountain climbers, upphopp från knäböj, tabata, hög intensitet",
   "paHikingCrossCountry": "vandring",
   "paHikingCrossCountryDesc": "i terräng",
@@ -805,7 +804,7 @@
   "paLawnBowlingDesc": "boccia utomhus",
   "paMartialArtsModerate": "kampsport",
   "paMartialArtsModerateDesc": "olika typer, måttligt tempo (t.ex. judo, jujutsu, karate, kickboxning, taekwondo, tai-bo, thaiboxning)",
-  "paMartialArtsSlower": "kampsport",
+  "paMartialArtsSlower": "kampsport (lägre tempo)",
   "paMartialArtsSlowerDesc": "olika typer, långsammare tempo, nybörjare, övning",
   "paMotoCross": "motocross",
   "paMotoCrossDesc": "motorsport i terräng, terrängfordon, allmänt",
@@ -814,7 +813,7 @@
   "paNordicWalking": "stavgång",
   "paOrienteering": "orientering",
   "paOrienteeringDesc": "allmänt",
-  "paPaddleBoarding": "paddling på SUP-bräda",
+  "paPaddleBoarding": "Paddleboardning",
   "paPaddleBoardingDesc": "stående",
   "paPaddleBoat": "trampbåt",
   "paPaddleBoatDesc": "allmänt",
@@ -840,7 +839,7 @@
   "paRopeSkippingGeneralDesc": "allmänt",
   "paRugbyCompetitive": "rugby",
   "paRugbyCompetitiveDesc": "rugby union, lagspel, tävling",
-  "paRugbyNonCompetitive": "rugby",
+  "paRugbyNonCompetitive": "touchrugby",
   "paRugbyNonCompetitiveDesc": "touchrugby, utan tävling",
   "paRunningGeneral": "löpning",
   "paRunningGeneralDesc": "allmänt",
@@ -1067,7 +1066,7 @@
   "settingsDisclaimerLabel": "Ansvarsfriskrivning",
   "settingsDistanceLabel": "Avstånd",
   "settingsEnergyUnitLabel": "Energienhet",
-  "settingsFibreGoalDescription": "Dagligt mål för fiber i gram. Standardvärdet är 30 g.",
+  "settingsFibreGoalDescription": "Dagligt fibermål i gram. Standardvärdet varierar med ålder och kön (21g till 38g).",
   "settingsFibreGoalLabel": "Fibermål",
   "settingsImperialLabel": "Brittiska måttenheter (lbs, ft, oz)",
   "settingsKcalAdjustmentLabel": "Daglig justering i kcal",
@@ -1290,17 +1289,6 @@
   "customMealsMergeChooseSurvivorTitle": "Vilket ska behållas?",
   "customMealsMergeContinueAction": "Fortsätt",
   "customMealsMergeConfirmTitle": "Slå ihop egna livsmedel?",
-  "customMealsMergeConfirmContent": "Alla registreringar med {loser} ändras så att de visar {winner} i stället, och {loser} tas bort från dina egna livsmedel. Detta kan inte ångras.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "Slå ihop",
   "customMealsMergeSuccessSnackbarOne": "Sammanslagningen är klar – {winner} har nu 1 registrering.",
   "@customMealsMergeSuccessSnackbarOne": {
@@ -1360,7 +1348,7 @@
   "bulkAddTitle": "Lägg till flera livsmedel",
   "bulkAddInputHint": "2 ägg, 100 g rostat bröd, svart kaffe",
   "bulkAddParseLabel": "Hitta livsmedel",
-  "bulkAddSubmitLabel": "Registrera {count} livsmedel",
+  "bulkAddSubmitLabel": "{count, plural, =1{Logga 1 post} other{Logga {count} poster}}",
   "@bulkAddSubmitLabel": {
     "placeholders": {
       "count": {
@@ -1655,5 +1643,258 @@
   "healthSyncDisclosureContinueAction": "Fortsätt",
   "healthSyncUnavailableLabel": "Hälsodata är inte tillgängliga på den här enheten. Import av träningspass kräver Health Connect på Android eller Apple Health på iOS.",
   "sourcesEnergyCompensationTitle": "Tillgodoräknade träningskalorier",
-  "sourcesEnergyCompensationDescription": "För importerade träningspass räknas en mindre energimängd till godo än den som enheten anger. Människor kompenserar för träning genom att förbruka färre kalorier under resten av dagen – ungefär 28 % i genomsnitt, och mer vid högre kroppsfettprocent. Den föreslagna andelen bygger på denna forskning och kan ändras under Inställningar → Hälsosynkronisering. Själva energiförbrukningen anges av appen eller enheten som registrerade träningspasset och beräknas inte med appens MET-formel."
+  "sourcesEnergyCompensationDescription": "För importerade träningspass räknas en mindre energimängd till godo än den som enheten anger. Människor kompenserar för träning genom att förbruka färre kalorier under resten av dagen – ungefär 28 % i genomsnitt, och mer vid högre kroppsfettprocent. Den föreslagna andelen bygger på denna forskning och kan ändras under Inställningar → Hälsosynkronisering. Själva energiförbrukningen anges av appen eller enheten som registrerade träningspasset och beräknas inte med appens MET-formel.",
+  "errorLoadingFavourites": "Kunde inte läsa in favoriter",
+  "calorieWidgetAccessibilityLabel": "{consumed} av {goal} kilokalorier",
+  "@calorieWidgetAccessibilityLabel": {
+    "description": "Spoken by VoiceOver for the iOS home-screen calorie widget.",
+    "placeholders": {
+      "consumed": {
+        "type": "String"
+      },
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "calorieWidgetGoalLabel": "av {goal}",
+  "@calorieWidgetGoalLabel": {
+    "description": "Shown under the kcal eaten inside the calorie widget's progress ring, e.g. 'of 2000'.",
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "calorieWidgetOpenAppHint": "Öppna appen",
+  "@calorieWidgetOpenAppHint": {
+    "description": "Calorie widget placeholder, shown until the app has written today's figures."
+  },
+  "favouriteRemoveTooltip": "Ta bort från favoriter",
+  "favouritesEmptyTitle": "Inga favoriter än",
+  "favouritesLabel": "Favoriter",
+  "sharedMealInvalidCodeLabel": "Ange en giltig måltidskod.",
+  "sharedMealPartialTotalLabel": "Totalt (ofullständigt)",
+  "minuteShortLabel": "min",
+  "@minuteShortLabel": {
+    "description": "Short unit after a duration of activity in minutes, e.g. '30 min'."
+  },
+  "missingProductInfoFields": "Saknas: {fields}",
+  "@missingProductInfoFields": {
+    "description": "Under the missing-information warning on the food detail screen; names the required values the food lacks. {fields} is a comma-separated list of the nutrient labels, e.g. 'Missing: fat, protein'.",
+    "placeholders": {
+      "fields": {
+        "type": "String",
+        "example": "fat, protein"
+      }
+    }
+  },
+  "onboardingPageProgressSemantic": "Sida {current} av {total}",
+  "@onboardingPageProgressSemantic": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingMacrosChangeLaterHint": "Du kan ändra dessa senare i Inställningar → {category} → {item}.",
+  "@onboardingMacrosChangeLaterHint": {
+    "description": "Under the macro gram targets on the onboarding overview. Says the values are not edited here and where they can be changed. {category} is the Settings group name and {item} the row name, both filled in from their own strings.",
+    "placeholders": {
+      "category": {
+        "type": "String",
+        "example": "Goals & nutrition"
+      },
+      "item": {
+        "type": "String",
+        "example": "Macro split"
+      }
+    }
+  },
+  "paCalisthenicsVigorousDesc": "kraftig ansträngning (t.ex. armhävningar, sit-ups, pull-ups, jumping jacks, burpees)",
+  "paCircuitTrainingDesc": "inklusive kettlebells, konditionsövningar med minimal vila, kraftig intensitet",
+  "addToSectionLabel": "Lägg till i {section}",
+  "@addToSectionLabel": {
+    "description": "Screen reader label of the plus at the foot of a meal or activity list, e.g. 'Add to Breakfast'.",
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "calorieWidgetDescription": "Dagens intagna kalorier och ditt mål.",
+  "@calorieWidgetDescription": {
+    "description": "Subtitle of the calorie widget in the iOS widget gallery."
+  },
+  "favouriteAddTooltip": "Spara som favorit",
+  "favouritesEmptySubtitle": "Tryck på stjärnan på valfri mat eller måltid så sparas den här, redo att loggas.",
+  "sharedMealParseLabel": "Hämta",
+  "sharedMealUnnamedLabel": "Namnlös mat",
+  "sharedMealUnavailableLabel": "Ej tillgänglig – måltiden hoppas över.",
+  "sharedMealTotalLabel": "Totalt",
+  "hourShortLabel": "tim",
+  "@hourShortLabel": {
+    "description": "Short unit after a number of hours, e.g. '4 h', read by a screen reader on the day boundary slider."
+  },
+  "noResultsSearchAll": "Sök i allt",
+  "partialResultsNotice": "En livsmedelsdatakälla svarade inte. Vissa resultat kan saknas.",
+  "partialResultsAllSourcesDownNotice": "Ingen livsmedelsdatakälla på nätet svarade. Endast dina sparade livsmedel visas.",
+  "paCalisthenicsVigorous": "Kroppsviktsövningar (hög intensitet)",
+  "paCircuitTraining": "Cirkelträning",
+  "paEllipticalTrainer": "Crosstrainer (elliptisk maskin)",
+  "paRowingMachine": "roddmaskin",
+  "recipeTotalWeightCalculatedHelper": "Beräknas från ingredienserna. Vätskor uppskattas till 1 ml ≈ 1 g.",
+  "recipeTotalWeightManualHelper": "Anges manuellt och ändras därför inte när ingredienserna ändras.",
+  "recipeTotalWeightUseIngredientTotalButton": "Använd ingrediensernas sammanlagda vikt",
+  "paStairTreadmillErgometer": "trappbandsergometer",
+  "paTrackField1": "friidrott (kast)",
+  "paTrackField2": "friidrott (hopp och spjut)",
+  "paTrackField3": "friidrott (häcklöpning)",
+  "paYoga": "yoga",
+  "paYogaDesc": "allmän, hatha",
+  "settingsKjAdjustmentLabel": "Daglig justering i kJ",
+  "addMealSnapMealLabel": "Fotografera måltid",
+  "addMealDescribeLabel": "Beskriv",
+  "bulkAddReviewTitle": "Granska poster",
+  "bulkAddUpdateMatchesLabel": "Uppdatera matchningar",
+  "bulkAddYourPhotoLabel": "Ditt foto",
+  "bulkAddRetakeLabel": "Ta om",
+  "addToListLabel": "Lägg till i listan",
+  "bulkAddToListLabel": "{count, plural, =1{Lägg till 1 post} other{Lägg till {count} poster}}",
+  "@bulkAddToListLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "logTrayTitle": "Att logga · {count}",
+  "@logTrayTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "logTrayRemoveLabel": "Ta bort från listan",
+  "logTrayAddedLabel": "Tillagd i listan",
+  "logTrayLogFailedLabel": "Kunde inte logga posterna. Försök igen.",
+  "settingsShowAiFeaturesLabel": "Visa AI-funktioner",
+  "@settingsShowAiFeaturesLabel": {
+    "description": "Settings switch (#1518). Off hides Snap meal, the AI badges and AI meal assistance, and stops anything being sent to an AI model."
+  },
+  "settingsShowAiFeaturesSubtitle": "Fotografera måltider och få AI-hjälp med måltider. När detta är avstängt skickas inget till en AI-modell.",
+  "settingsSupportLabel": "Stöd OpenNutriTracker",
+  "settingsSupportSubtitle": "Ge en slant, översätt, programmera, betygsätt",
+  "supportHeader": "OpenNutriTracker är gratis, reklamfritt och har öppen källkod. Det utvecklas av frivilliga. Om det hjälper dig finns här några sätt att hjälpa tillbaka.",
+  "supportGroupSpreadWord": "Sprid ordet",
+  "supportGroupSkills": "Bidra med dina kunskaper",
+  "supportGroupMoney": "Ge ett ekonomiskt bidrag",
+  "supportRateTitle": "Betygsätt appen",
+  "supportRateSubtitle": "Ett betyg hjälper andra att hitta OpenNutriTracker.",
+  "supportShareTitle": "Dela med en vän",
+  "supportShareSubtitle": "Skicka en länk via valfri app.",
+  "supportStarTitle": "Stjärnmarkera på GitHub",
+  "supportStarSubtitle": "Visa ditt stöd där utvecklarna letar efter projekt.",
+  "supportTranslateTitle": "Hjälp till att översätta",
+  "supportTranslateSubtitle": "Översätt i webbläsaren på Weblate. Du behöver inte kunna programmera.",
+  "supportReportTitle": "Rapportera ett fel eller en idé",
+  "supportReportSubtitle": "Öppna ett ärende på GitHub. Andra kan se och rösta på det.",
+  "supportCodeTitle": "Bidra med kod",
+  "supportCodeSubtitle": "Flutter och Dart. Börja med bidragsguiden.",
+  "supportTipTitle": "Ge en slant",
+  "supportTipSubtitle": "En engångsgåva via appbutiken. Den låser inte upp något, utan stöder bara projektet.",
+  "supportTipSmall": "Liten gåva",
+  "supportTipMedium": "Medelstor gåva",
+  "supportTipLarge": "Stor gåva",
+  "supportTipThanksTitle": "Tack!",
+  "supportTipThanksBody": "Ditt bidrag {tipName} ({price}) hjälper till att hålla OpenNutriTracker gratis.",
+  "@supportTipThanksBody": {
+    "placeholders": {
+      "tipName": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "supportTipLeft": "Du gav en slant – tack!",
+  "supportTipLoadFailed": "Kunde inte läsa in gåvorna. De fungerar i versionerna från App Store och Google Play.",
+  "supportTipPending": "Din gåva väntar på att betalningen ska gå igenom.",
+  "supportTipFailed": "Betalningen för gåvan gick inte igenom.",
+  "supportShareLinks": "App Store: {appStoreUrl}\nGoogle Play: {playStoreUrl}",
+  "@supportShareLinks": {
+    "placeholders": {
+      "appStoreUrl": {
+        "type": "String"
+      },
+      "playStoreUrl": {
+        "type": "String"
+      }
+    }
+  },
+  "shareCodeErrorLabel": "Kunde inte dela koden. Försök igen eller kopiera den i stället.",
+  "shareFoodLabel": "Dela livsmedel",
+  "shareQrTooLargeLabel": "Koden är för stor för en QR-bild. Kopiera eller dela den som text i stället.",
+  "shareQrUnavailableLabel": "Kunde inte skapa en QR-bild. Kopiera eller dela koden som text i stället.",
+  "logWaterAmountLabelFlOz": "Lägg till {amount} fl.oz",
+  "@logWaterAmountLabelFlOz": {
+    "placeholders": {
+      "amount": {
+        "type": "int"
+      }
+    }
+  },
+  "waterChipLabelFlOz": "{current} / {goal} fl.oz",
+  "@waterChipLabelFlOz": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "goal": {
+        "type": "int"
+      }
+    }
+  },
+  "aiAssistModelCheaperThanRecommendedLabel": "Billigare än den rekommenderade modellen",
+  "@aiAssistModelCheaperThanRecommendedLabel": {
+    "description": "Note under a model in the AI settings: it costs less than the first (recommended) model. A price fact only, no claim about quality."
+  },
+  "aiAssistDisclosureOwnServerGemini": "När en adress har sparats skickas texten du skriver i vyn för att lägga till flera poster och eventuella foton du väljer att läsa in där till Googles Gemini-API på {host}. Du driver inte den här servern. Google tar emot uppgifterna och projektet har ingen relation till Google. Vid obetald användning av Gemini-API kan Google använda det du skickar för att förbättra sina produkter och sin maskininlärning, och mänskliga granskare kan läsa det. Vid betald användning, och vid all användning inom EES, Schweiz och Storbritannien, använder Google inte uppgifterna för att förbättra sina produkter, men loggar dem under en begränsad tid för att upptäcka missbruk.",
+  "@aiAssistDisclosureOwnServerGemini": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarPreviousMonthLabel": "Föregående månad",
+  "@calendarPreviousMonthLabel": {
+    "description": "Screen reader label of the Diary calendar's left arrow."
+  },
+  "calendarNextMonthLabel": "Nästa månad",
+  "@calendarNextMonthLabel": {
+    "description": "Screen reader label of the Diary calendar's right arrow."
+  },
+  "removeIngredientLabel": "Ta bort ingrediens",
+  "@removeIngredientLabel": {
+    "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
+  },
+  "voiceInputStartTooltip": "Säg vad du åt",
+  "voiceInputStopTooltip": "Sluta lyssna",
+  "voiceInputLanguageTooltip": "Dikteringsspråk: {language}. Tryck för att byta.",
+  "@voiceInputLanguageTooltip": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceInputPermissionDenied": "Tillåt åtkomst till mikrofonen och taligenkänning för att diktera en måltid.",
+  "voiceInputUnavailable": "Taligenkänning är inte tillgänglig på den här enheten.",
+  "logTrayEditAmountLabel": "Ändra mängd"
 }

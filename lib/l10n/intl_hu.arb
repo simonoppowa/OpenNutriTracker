@@ -246,7 +246,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "A profilban található összes olyan naplóbejegyzés is törlésre kerül, amely ezt az étkezést tartalmazza.",
   "customMealsDeleteConfirmTitle": "Törli az egyéni étkezést?",
   "customMealsEmptyLabel": "Még nincs elmentett egyéni étkezés.",
   "dailyKcalAdjustmentLabel": "Napi kalória beállítás:",
@@ -1203,17 +1202,6 @@
   "customMealsMergeChooseSurvivorTitle": "Melyik maradjon?",
   "customMealsMergeContinueAction": "Tovább",
   "customMealsMergeConfirmTitle": "Összevonjuk az egyéni ételeket?",
-  "customMealsMergeConfirmContent": "Ezzel az összes {loser} kifejezéssel rögzített bejegyzés helyébe {winner} kerül, és a {loser} kifejezés eltávolításra kerül az egyéni ételei közül. Ez a művelet visszafordíthatatlan.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "Egyesítés",
   "customMealsMergeSuccessSnackbarOne": "Egyesítve — A(z) {winner} bejegyzéshez mostantól 1 naplózott bejegyzés tartozik.",
   "@customMealsMergeSuccessSnackbarOne": {

@@ -225,7 +225,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "Tutte le voci del diario che utilizzano questo pasto verranno rimosse.",
   "customMealsDeleteConfirmTitle": "Eliminare il pasto personalizzato?",
   "customMealsEmptyLabel": "Nessun pasto personalizzato salvato.",
   "dailyKcalAdjustmentLabel": "Regolazione kcal giornaliere:",
@@ -1130,17 +1129,6 @@
   "customMealsMergeChooseSurvivorTitle": "Quale rimane?",
   "customMealsMergeContinueAction": "Continua",
   "customMealsMergeConfirmTitle": "Unire gli alimenti personalizzati?",
-  "customMealsMergeConfirmContent": "Tutte le voci registrate con {loser} verranno sostituite e mostrate come {winner}, e {loser} sarà rimosso dai tuoi alimenti personalizzati. Questa operazione non può essere annullata.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "Unisci",
   "customMealsMergeSuccessSnackbarOne": "Unito — {winner} ora ha 1 voce registrata.",
   "@customMealsMergeSuccessSnackbarOne": {
@@ -1326,5 +1314,119 @@
   "sourcesEnergyCompensationTitle": "Credito calorico degli allenamenti",
   "sourcesEnergyCompensationDescription": "Gli allenamenti importati vengono accreditati con un’energia inferiore a quella riportata dal dispositivo. Le persone compensano l’attività fisica bruciando meno calorie nel resto della giornata: in media circa il 28%, di più con una massa grassa elevata. Il valore consigliato deriva da questa ricerca e puoi modificarlo in Impostazioni → Sincronizzazione salute. L’energia è quella riportata dall’app o dal dispositivo che ha registrato l’allenamento, non è calcolata con la formula MET dell’app.",
   "settingsDefaultToRawFoodUnitsLabel": "Predefinito per peso o volume, non per porzione",
-  "settingsDefaultToRawFoodUnitsSubtitle": "Quando un cibo ha una porzione, registralo per peso o volume. Puoi comunque scegliere le porzioni dal menù a cascata delle unità."
+  "settingsDefaultToRawFoodUnitsSubtitle": "Quando un cibo ha una porzione, registralo per peso o volume. Puoi comunque scegliere le porzioni dal menù a cascata delle unità.",
+  "addToSectionLabel": "Aggiungi a {section}",
+  "@addToSectionLabel": {
+    "description": "Screen reader label of the plus at the foot of a meal or activity list, e.g. 'Add to Breakfast'.",
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "calorieWidgetAccessibilityLabel": "{consumed} su {goal} kcal",
+  "@calorieWidgetAccessibilityLabel": {
+    "description": "Spoken by VoiceOver for the iOS home-screen calorie widget.",
+    "placeholders": {
+      "consumed": {
+        "type": "String"
+      },
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "calorieWidgetDescription": "Calorie assunte oggi e il tuo obiettivo.",
+  "@calorieWidgetDescription": {
+    "description": "Subtitle of the calorie widget in the iOS widget gallery."
+  },
+  "calorieWidgetGoalLabel": "di {goal}",
+  "@calorieWidgetGoalLabel": {
+    "description": "Shown under the kcal eaten inside the calorie widget's progress ring, e.g. 'of 2000'.",
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "calorieWidgetOpenAppHint": "Apri l'app",
+  "@calorieWidgetOpenAppHint": {
+    "description": "Calorie widget placeholder, shown until the app has written today's figures."
+  },
+  "errorLoadingFavourites": "Errore durante il caricamento dei preferiti",
+  "favouriteAddTooltip": "Aggiungi ai preferiti",
+  "favouriteRemoveTooltip": "Rimuovi dai preferiti",
+  "favouritesEmptySubtitle": "Tocca la stella su qualsiasi cibo o pasto per tenerlo lì, pronto ad essere registrato.",
+  "favouritesEmptyTitle": "Nessun preferito aggiunto",
+  "favouritesLabel": "Preferiti",
+  "sharedMealParseLabel": "Interpreta",
+  "sharedMealInvalidCodeLabel": "Inserisci un codice di pasto condiviso valido.",
+  "sharedMealUnnamedLabel": "Cibo senza nome",
+  "sharedMealUnavailableLabel": "Non disponibile — questo elemento verrà saltato.",
+  "sharedMealTotalLabel": "Totale",
+  "sharedMealPartialTotalLabel": "Totale (incompleto)",
+  "hourShortLabel": "ore",
+  "@hourShortLabel": {
+    "description": "Short unit after a number of hours, e.g. '4 h', read by a screen reader on the day boundary slider."
+  },
+  "minuteShortLabel": "min",
+  "@minuteShortLabel": {
+    "description": "Short unit after a duration of activity in minutes, e.g. '30 min'."
+  },
+  "missingProductInfoFields": "Mancanti: {fields}",
+  "@missingProductInfoFields": {
+    "description": "Under the missing-information warning on the food detail screen; names the required values the food lacks. {fields} is a comma-separated list of the nutrient labels, e.g. 'Missing: fat, protein'.",
+    "placeholders": {
+      "fields": {
+        "type": "String",
+        "example": "fat, protein"
+      }
+    }
+  },
+  "noResultsSearchAll": "Cerca tutti",
+  "partialResultsNotice": "Una fonte dei cibi non ha risposto. Alcuni risultati potrebbero essere assenti.",
+  "partialResultsAllSourcesDownNotice": "Nessuna fonte di cibo online ha risposto. Mostro solo i cibi salvati.",
+  "onboardingPageProgressSemantic": "Pagina {current} di {total}",
+  "@onboardingPageProgressSemantic": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingMacrosChangeLaterHint": "Puoi modificare successivamente queste scelte in Impostazioni → {category} → {item}.",
+  "@onboardingMacrosChangeLaterHint": {
+    "description": "Under the macro gram targets on the onboarding overview. Says the values are not edited here and where they can be changed. {category} is the Settings group name and {item} the row name, both filled in from their own strings.",
+    "placeholders": {
+      "category": {
+        "type": "String",
+        "example": "Goals & nutrition"
+      },
+      "item": {
+        "type": "String",
+        "example": "Macro split"
+      }
+    }
+  },
+  "paCalisthenicsVigorous": "calisthenics (intenso)",
+  "paCalisthenicsVigorousDesc": "sforzo intenso (es. push-ups, sit-ups, pull-ups, jumping jacks, burpees)",
+  "paCircuitTraining": "circuito d'allenamento",
+  "paCircuitTrainingDesc": "includendo kettlebells, movimento aerobico con breve riposo, intensità alta",
+  "paTrackField1": "atletica leggera (lanci)",
+  "paTrackField2": "atletica leggera (salti e lancio del giavellotto)",
+  "paYoga": "yoga",
+  "recipeTotalWeightCalculatedHelper": "Calcolato dagli ingredienti. Liquidi approssimati con 1 ml ≈ 1 g.",
+  "recipeTotalWeightManualHelper": "Inserito manualmente, quindi modificare gli ingredienti non lo cambierà.",
+  "settingsKjAdjustmentLabel": "Regolazione giornaliera kJ",
+  "settingsShowAiFeaturesLabel": "Mostra funzionalità AI",
+  "@settingsShowAiFeaturesLabel": {
+    "description": "Settings switch (#1518). Off hides Snap meal, the AI badges and AI meal assistance, and stops anything being sent to an AI model."
+  },
+  "settingsShowAiFeaturesSubtitle": "Snap meal e aiuto pasto con AI. Quando è disattivato, nulla viene mandato al modello AI.",
+  "shareCodeErrorLabel": "Impossibile condividere il codice. Prova di nuovo o copialo.",
+  "shareFoodLabel": "Condividi cibo",
+  "shareQrTooLargeLabel": "Questo codice è troppo grande per un immagine QR. Copia o condividi il codice come testo."
 }
