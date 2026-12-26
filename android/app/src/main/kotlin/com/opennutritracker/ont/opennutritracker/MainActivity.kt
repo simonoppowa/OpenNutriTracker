@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.LocaleList
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -233,6 +235,33 @@ class MainActivity : FlutterFragmentActivity() {
         if (isHealthRationaleIntent(intent)) {
             healthRationalePending = true
         }
+    }
+
+    /**
+     * Closes the keyboard as the app is left (#1325, #1673), and also when
+     * something like a permission prompt only covers it.
+     *
+     * On Android 11 and later it does not survive the return anyway. This
+     * Flutter's `FlutterView` does not report itself as a text editor, so
+     * Android closes the keyboard when the window gets focus back, while the
+     * window itself still asks for it. It opens and closes again within a
+     * second, which moves the form under the user's finger, and Flutter can
+     * miss the second change: it then keeps the space for a keyboard that is
+     * no longer there. Closed on the way out, there is nothing to open, and
+     * the form is already in place on return.
+     *
+     * Older versions are left alone: the part of Flutter that misses the
+     * change only runs from Android 11 on.
+     *
+     * Remove this once the pinned Flutter contains flutter/flutter#193074,
+     * which lets Android keep the keyboard open across the switch.
+     */
+    override fun onPause() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowCompat.getInsetsController(window, window.decorView)
+                .hide(WindowInsetsCompat.Type.ime())
+        }
+        super.onPause()
     }
 
     override fun onDestroy() {
