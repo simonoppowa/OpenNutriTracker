@@ -339,6 +339,31 @@ void main() {
     expect(rowOf(yesterday), isNull);
   });
 
+  testWidgets('an amount changed in servings is stored in grams, with the '
+      'unit, and the day\'s row follows (#1637)', (tester) async {
+    await setUpDiary(yesterdayHasRow: true);
+    await openYesterday(tester);
+
+    await tester.tap(find.text('Toast'));
+    await settle(tester);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await settle(tester);
+    await tester.tap(find.text('Serving (100 g)').last);
+    await settle(tester);
+    await tester.enterText(find.byType(TextFormField), '1.5');
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await settle(tester);
+
+    expect(intakeBox.values.single.amount, 150);
+    expect(intakeBox.values.single.unit, 'serving');
+    expect(rowOf(yesterday)!.caloriesTracked, 300);
+    expect(rowOf(today)!.caloriesTracked, 500);
+
+    await tester.tap(find.text('Toast'));
+    await settle(tester);
+    expect(find.text('1.5'), findsOneWidget, reason: 'reopens in servings');
+  });
+
   group('#1360: "today" moving on while a dialog is open', () {
     late DateTime tomorrow;
 

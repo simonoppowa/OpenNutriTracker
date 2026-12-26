@@ -316,17 +316,17 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     // The day the entry is listed under now: "today" can move on while
     // the dialog is open (#1360), and the row to adjust is this one.
     final day = _selectedDate;
-    final changeIntakeAmount = await showDialog<double>(
+    final edit = await showDialog<IntakeEdit>(
       context: context,
       builder: (context) => EditDialog(
         intakeEntity: intakeEntity,
         usesImperialUnits: usesImperialUnits,
       ),
     );
-    if (changeIntakeAmount != null) {
+    if (edit != null) {
       await _calendarDayBloc.updateIntakeItem(
         intakeEntity.id,
-        {'amount': changeIntakeAmount},
+        edit.fieldsFor(intakeEntity),
         day,
       );
       _diaryBloc.add(const LoadDiaryYearEvent());

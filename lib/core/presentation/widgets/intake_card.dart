@@ -95,11 +95,10 @@ class IntakeCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
-                      MealValueUnitText(
-                        value: intake.amount,
-                        meal: intake.meal,
+                      _Amount(
+                        intake: intake,
                         usesImperialUnits: usesImperialUnits,
-                        textStyle: textTheme.bodySmall?.copyWith(color: palette.textMuted),
+                        editable: onItemTapped != null,
                       ),
                     ],
                   ),
@@ -174,6 +173,57 @@ class IntakeCard extends StatelessWidget {
 
   void onTappedItem(BuildContext context, bool usesImperialUnits) {
     onItemTapped?.call(context, intake, usesImperialUnits);
+  }
+}
+
+/// How much was logged. On a row that can be tapped it is drawn as something
+/// to change, in the accent color with a pencil: nothing else on the row
+/// said that a tap edits the amount (#1637).
+class _Amount extends StatelessWidget {
+  final IntakeEntity intake;
+  final bool usesImperialUnits;
+  final bool editable;
+
+  const _Amount({
+    required this.intake,
+    required this.usesImperialUnits,
+    required this.editable,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = theme.brightness == Brightness.dark
+        ? AppPalette.dark
+        : AppPalette.light;
+    final accent = theme.colorScheme.primary;
+    final style = theme.textTheme.bodySmall;
+    final amount = MealValueUnitText(
+      value: intake.amount,
+      meal: intake.meal,
+      usesImperialUnits: usesImperialUnits,
+      textStyle: editable
+          ? style?.copyWith(color: accent, fontWeight: FontWeight.w700)
+          : style?.copyWith(color: palette.textMuted),
+    );
+    if (!editable) return amount;
+    // Wraps rather than overflows: at a large font on a small screen the
+    // energy leaves the amount little more than the pencil's width.
+    return Wrap(
+      spacing: Dimens.spacing4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        amount,
+        Icon(
+          Icons.edit_rounded,
+          size: 14,
+          color: accent,
+          // Part of the row's own label, so a screen reader says what the
+          // tap does.
+          semanticLabel: S.of(context).logTrayEditAmountLabel,
+        ),
+      ],
+    );
   }
 }
 
