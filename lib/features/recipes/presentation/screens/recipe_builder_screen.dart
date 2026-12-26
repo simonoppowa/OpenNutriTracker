@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
+import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image_picker_tile.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
@@ -22,7 +23,12 @@ import 'package:opennutritracker/generated/l10n.dart';
 
 class RecipeBuilderArguments {
   final RecipeEntity? existing;
-  const RecipeBuilderArguments({this.existing});
+
+  /// What a new recipe starts with (#843).
+  final List<RecipeIngredientEntity> ingredients;
+  const RecipeBuilderArguments({this.existing}) : ingredients = const [];
+  const RecipeBuilderArguments.withIngredients(this.ingredients)
+      : existing = null;
 }
 
 class RecipeBuilderScreen extends StatefulWidget {
@@ -42,6 +48,9 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
 
   bool _initialized = false;
 
+  /// Whether a new recipe opened with ingredients filled in (#843).
+  bool _isPrefilled = false;
+
   @override
   void initState() {
     super.initState();
@@ -60,7 +69,13 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
       _initialized = true;
       final args = ModalRoute.of(context)?.settings.arguments
           as RecipeBuilderArguments?;
-      _bloc.add(InitializeBuilderEvent(existing: args?.existing));
+      final ingredients = args?.ingredients ?? const [];
+      _isPrefilled = ingredients.isNotEmpty;
+      _bloc.add(
+        _isPrefilled
+            ? InitializeBuilderEvent.withIngredients(ingredients)
+            : InitializeBuilderEvent(existing: args?.existing),
+      );
       if (args?.existing != null) {
         final r = args!.existing!;
         _nameController.text = r.name;
@@ -332,8 +347,8 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
     if (state.didSave || state.isSaving) return false;
     // An opened recipe is never empty, so the checks below would always
     // ask. Compare what Save would write with what was loaded instead
-    // (#1443).
-    if (state.isExistingRecipe) {
+    // (#1443). The same goes for one filled in from a meal (#843).
+    if (state.isExistingRecipe || _isPrefilled) {
       final loaded = _bloc.loadedState;
       return loaded == null ||
           !const DeepCollectionEquality()
