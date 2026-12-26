@@ -37,13 +37,19 @@ MealDBO _meal({
   source: source,
 );
 
-IntakeDBO _intake(String id, MealDBO meal, DateTime at) => IntakeDBO(
+IntakeDBO _intake(
+  String id,
+  MealDBO meal,
+  DateTime at, {
+  int? utcOffsetMinutes,
+}) => IntakeDBO(
   id: id,
   unit: 'g',
   amount: 100,
   type: IntakeTypeDBO.lunch,
   meal: meal,
   dateTime: at,
+  loggedUtcOffsetMinutes: utcOffsetMinutes,
 );
 
 void main() {
@@ -118,6 +124,40 @@ void main() {
 
       expect(recent.map((i) => i.id), ['corrected']);
       expect(recent.single.meal.nutriments.energyKcal100, 250);
+    });
+
+    test('a food logged from Home and corrected from the Diary that day is '
+        'offered corrected', () async {
+      await box.addAll([
+        _intake(
+          'home-0800',
+          _meal(code: 'o1', kcal: 400),
+          DateTime(2025, 1, 1, 8),
+        ),
+        _intake('diary', _meal(code: 'o1', kcal: 250), DateTime(2025, 1, 1)),
+      ]);
+
+      final recent = await dataSource.getRecentlyAddedIntake();
+
+      expect(recent.map((i) => i.id), ['diary']);
+    });
+
+    // Tapping a day in the Diary gives its midnight in UTC, swiping to it the
+    // local one.
+    test('a day tapped and the same day swiped to count as one day', () async {
+      await box.addAll([
+        _intake('tapped', _meal(code: 'o1'), DateTime.utc(2025, 1, 1)),
+        _intake(
+          'swiped',
+          _meal(code: 'o1'),
+          DateTime.utc(2024, 12, 31, 22).toLocal(),
+          utcOffsetMinutes: 120,
+        ),
+      ]);
+
+      final recent = await dataSource.getRecentlyAddedIntake();
+
+      expect(recent.map((i) => i.id), ['swiped']);
     });
 
     // List.sort is only stable by accident on short lists, so this needs a
