@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -46,9 +47,18 @@ class _User extends Fake implements GetUserUsecase {
 }
 
 class _Config extends Fake implements GetConfigUsecase {
+  final int dayStartOffsetHours;
+
+  _Config({this.dayStartOffsetHours = 0});
+
   @override
-  Future<ConfigEntity> getConfig() async =>
-      ConfigEntity(true, true, false, AppThemeEntity.system);
+  Future<ConfigEntity> getConfig() async => ConfigEntity(
+    true,
+    true,
+    false,
+    AppThemeEntity.system,
+    dayStartOffsetHours: dayStartOffsetHours,
+  );
 }
 
 class _NoWater extends Fake implements GetWaterIntakeUsecase {
@@ -80,11 +90,11 @@ void main() {
   tearDown(() async => locator.reset());
 
   // Built inside each test, so its streams run on that test's clock.
-  TrendsBloc buildBloc() => TrendsBloc(
+  TrendsBloc buildBloc({int dayStartOffsetHours = 0}) => TrendsBloc(
     _NoTrackedDays(),
     _NoWeight(),
     _User(),
-    _Config(),
+    _Config(dayStartOffsetHours: dayStartOffsetHours),
     _NoWater(),
     getBodyFatLogUsecase: bodyFat,
   );
@@ -142,6 +152,33 @@ void main() {
     await tester.tap(find.bySemanticsIdentifier('trends-body-fat-history'));
     await tester.pumpAndSettle();
     expect(find.text('history opened'), findsOneWidget);
+  });
+
+  // Readings are dated by the wall clock, like weigh-ins, so the chart ends a
+  // day past the Diary's today until the day starts (#139).
+  testWidgets('the All range keeps the oldest reading before the day start', (
+    tester,
+  ) async {
+    DayBoundaryCalc.clock = () =>
+        DateUtils.dateOnly(DateTime.now()).add(const Duration(minutes: 1));
+    addTearDown(() => DayBoundaryCalc.clock = DateTime.now);
+    bodyFat.entries = [_reading(5, 25), _reading(0, 22)];
+    final bloc = buildBloc(dayStartOffsetHours: 4);
+    locator.registerSingleton<TrendsBloc>(bloc);
+    await pump(tester);
+    bloc.add(const LoadTrendsEvent(rangeDays: 0));
+    await tester.pumpAndSettle();
+
+    final chart = tester.widget<LineChart>(
+      find.descendant(
+        of: find.byType(BodyFatCard),
+        matching: find.byType(LineChart),
+      ),
+    );
+    expect(chart.data.lineBarsData.single.spots, const [
+      FlSpot(0, 25),
+      FlSpot(5, 22),
+    ]);
   });
 
   test('the All range reaches back to the oldest reading', () async {
