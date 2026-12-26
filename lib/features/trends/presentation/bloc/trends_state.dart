@@ -27,6 +27,8 @@ class TrendsLoaded extends TrendsState {
   final int waterGoalMl;
   // #1306: water amounts follow the food unit preference (ml / fl oz).
   final bool usesImperialFoodUnits;
+  // #1507: the days with food logged, by day key. Null when not read.
+  final Map<String, LoggedDayEntity>? loggedDays;
   // The configured day start (#139), in minutes after midnight, so the
   // cards' windows end on the same logical today as the bloc's ranges.
   final int dayStartMinutes;
@@ -42,6 +44,7 @@ class TrendsLoaded extends TrendsState {
     required this.waterByDay,
     required this.waterGoalMl,
     this.usesImperialFoodUnits = false,
+    this.loggedDays,
     this.dayStartMinutes = 0,
   });
 
@@ -73,6 +76,7 @@ class TrendsLoaded extends TrendsState {
         waterByDay,
         waterGoalMl,
         usesImperialFoodUnits,
+        loggedDays,
         dayStartMinutes,
       ];
 }

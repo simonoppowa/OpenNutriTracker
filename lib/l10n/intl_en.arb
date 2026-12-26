@@ -520,6 +520,52 @@
   "trendsPerWeekSuffix": "/week",
   "trendsWeeksToGoalLabel": "weeks to goal",
   "trendsWaterLabel": "Water",
+  "trendsPeriodBalanceLabel": "Total intake and goal",
+  "trendsPeriodDaysCounted": "{total, plural, one{{counted} of {total} day counted: only days with food logged.} other{{counted} of {total} days counted: only days with food logged.}}",
+  "@trendsPeriodDaysCounted": {
+    "description": "Trends, under the title of the card that adds up intake and goal over the selected period. total is the length of the period in days, counted how many of them have food logged.",
+    "placeholders": {
+      "counted": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "trendsPeriodTodayIncluded": "Today is included with what is logged so far.",
+  "trendsPeriodNothingLogged": "No food logged in this period.",
+  "trendsPeriodBasedOnDays": "{days, plural, one{Based on {days} day} other{Based on {days} days}}",
+  "@trendsPeriodBasedOnDays": {
+    "description": "Trends: under one nutrient's total, when fewer days have a value and a goal for it than have food logged.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "trendsPeriodIncompleteNote": "Some foods have no value for this, so the total can be too low.",
+  "@trendsPeriodIncompleteNote": {
+    "description": "Trends: under one nutrient's total (calories, carbs, fat or protein). 'this' is that nutrient."
+  },
+  "trendsPeriodUnderGoal": "{amount} under goal",
+  "@trendsPeriodUnderGoal": {
+    "description": "Trends: how far a period's total intake is below its total goal. amount is a number with its unit, for example '638 kcal'.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsPeriodOverGoal": "{amount} over goal",
+  "@trendsPeriodOverGoal": {
+    "description": "Trends: how far a period's total intake is above its total goal. amount is a number with its unit, for example '638 kcal'.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "importAction": "Import",
   "importActivityConfirmContent": "These activities will be added to today.",
   "importActivityConfirmTitle": "Import {count} activities?",

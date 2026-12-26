@@ -161,6 +161,7 @@ test_dst:
   TZ=Europe/Berlin flutter test \
     test/unit_test/calendar_day_calc_test.dart \
     test/features/profile/presentation/widgets/weight_trend_chart_test.dart \
+    test/unit_test/period_balance_calc_test.dart \
     test/unit_test/time_zone_travel_day_keys_test.dart \
     test/features/settings/presentation/bloc/day_boundary_logical_day_goals_test.dart
   TZ=America/Los_Angeles flutter test \
