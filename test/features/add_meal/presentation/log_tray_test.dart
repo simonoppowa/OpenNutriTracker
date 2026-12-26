@@ -53,11 +53,12 @@ MealEntity _meal(
   bool complete = true,
   MealSourceEntity source = MealSourceEntity.custom,
   bool detailed = false,
+  String? mealQuantity,
 }) => MealEntity(
   code: name,
   name: name,
   url: null,
-  mealQuantity: null,
+  mealQuantity: mealQuantity,
   mealUnit: mealUnit,
   servingQuantity: servingQuantity,
   servingUnit: 'g',
@@ -602,6 +603,47 @@ void main() {
       expect(item.amount, closeTo(28.35, 0.01));
       expect(item.quantity, 1);
       expect(item.selectedUnit, 'oz');
+    });
+
+    group('a small package without a serving size (#1755)', () {
+      MealEntity bar({double? servingQuantity, String package = '42'}) => _meal(
+        'Bar',
+        source: MealSourceEntity.off,
+        mealQuantity: package,
+        servingQuantity: servingQuantity,
+      );
+
+      testWidgets('goes on as one package, stored as its weight', (
+        tester,
+      ) async {
+        for (final imperial in [false, true]) {
+          final item = await resolve(tester, bar(), imperial: imperial);
+          expect(item!.unit, 'g');
+          expect(item.amount, 42);
+          expect(item.amountLabel, '1 package');
+          // What the detail screen reopens with when the row is tapped.
+          expect(item.quantity, 1);
+          expect(item.selectedUnit, 'g#package');
+        }
+      });
+
+      testWidgets('but not with raw units, a serving or a large package', (
+        tester,
+      ) async {
+        final raw = await resolve(tester, bar(), raw: true);
+        expect(raw!.amount, 100);
+        final serving = await resolve(tester, bar(servingQuantity: 21));
+        expect(serving!.unit, 'serving');
+        expect(serving.amount, 21);
+        final large = await resolve(tester, bar(package: '500'));
+        expect(large!.amount, 100);
+        final zero = await resolve(
+          tester,
+          bar(package: '500', servingQuantity: 0),
+        );
+        expect(zero!.unit, 'g');
+        expect(zero.amount, 100);
+      });
     });
 
     testWidgets('a database food missing a macro has no default', (

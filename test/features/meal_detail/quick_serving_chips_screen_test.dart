@@ -3,6 +3,7 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
@@ -24,6 +25,7 @@ import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_t
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -62,25 +64,53 @@ MealEntity _solidThirtyGramServing() => MealEntity(
       source: MealSourceEntity.custom,
     );
 
+// #1755: an Open Food Facts food whose package weight is known.
+MealEntity _packaged({
+  String package = '42',
+  String unit = 'g',
+  double? serving,
+  bool detailed = true,
+}) => MealEntity(
+      code: '4000000000001',
+      name: 'Granola bar',
+      url: null,
+      mealQuantity: package,
+      mealUnit: unit,
+      servingQuantity: serving,
+      servingUnit: unit,
+      servingSize: null,
+      nutriments: _nutriments,
+      source: MealSourceEntity.off,
+      detailed: detailed,
+    );
+
 void main() {
   final getIt = GetIt.instance;
   MealDetailBloc? bloc;
+  late List<IntakeEntity> logged;
+  late bool rawFoodUnits;
+  MealEntity? hydrated;
   late FakeFavourites favourites;
 
   setUp(() {
     bloc = null;
+    logged = [];
+    rawFoodUnits = false;
+    hydrated = null;
     getIt.registerLazySingleton<MealDetailBloc>(
       () => bloc = MealDetailBloc(
-        _FakeAddIntakeUsecase(),
+        _FakeAddIntakeUsecase(logged),
         _FakeAddTrackedDayUsecase(),
         _FakeGetKcalGoalUsecase(),
         _FakeGetMacroGoalUsecase(),
         _FakeGetTrackedDayUsecase(),
-        _FakeProductsRepository(),
+        _FakeProductsRepository(() => hydrated),
         _FakeRemoteSearchCacheDataSource(),
       ),
     );
-    getIt.registerLazySingleton<GetConfigUsecase>(_FakeGetConfigUsecase.new);
+    getIt.registerLazySingleton<GetConfigUsecase>(
+      () => _FakeGetConfigUsecase(() => rawFoodUnits),
+    );
     getIt.registerLazySingleton<GetIntakeUsecase>(_FakeGetIntakeUsecase.new);
     getIt.registerLazySingleton<CacheManager>(_FakeCacheManager.new);
     // #1307: the detail page's star.
@@ -97,7 +127,12 @@ void main() {
     await getIt.reset();
   });
 
-  Future<void> pumpMealDetail(WidgetTester tester, MealEntity meal) async {
+  Future<void> pumpMealDetail(
+    WidgetTester tester,
+    MealEntity meal, {
+    bool imperial = false,
+    LogTrayItem? editing,
+  }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -126,7 +161,9 @@ void main() {
                   meal,
                   IntakeTypeEntity.breakfast,
                   DateTime(2026, 9, 14),
-                  false,
+                  imperial,
+                  logTray: editing == null ? null : (LogTray()..add(editing)),
+                  editingTrayItem: editing,
                 ),
               ),
             ),
@@ -197,6 +234,168 @@ void main() {
     },
   );
 
+  group('a package of known weight (#1755)', () {
+    String quantity(WidgetTester tester) => tester
+        .widget<TextFormField>(find.byType(TextFormField).first)
+        .controller!
+        .text;
+
+    testWidgets('is what a small one opens on, logged as its weight', (
+      tester,
+    ) async {
+      await pumpMealDetail(tester, _packaged());
+
+      expect(bloc!.state.selectedUnit, 'g#package');
+      expect(quantity(tester), '1');
+      expect(bloc!.state.totalQuantityConverted, '42.0');
+      expect(find.text(' / 42 g'), findsOneWidget);
+      // The dropdown and the chip.
+      expect(find.text('1 package (42 g)'), findsNWidgets(2));
+
+      await bloc!.addIntake(
+        tester.element(find.byType(MealDetailScreen)),
+        bloc!.state.selectedUnit,
+        bloc!.state.totalQuantityConverted,
+        IntakeTypeEntity.breakfast,
+        _packaged(),
+        DateTime(2026, 9, 14),
+      );
+      // The published unit vocabulary: exports and QR codes know "g".
+      expect(logged.single.unit, 'g');
+      expect(logged.single.amount, 42);
+    });
+
+    testWidgets('opens in ounces for imperial users', (tester) async {
+      await pumpMealDetail(tester, _packaged(), imperial: true);
+
+      expect(bloc!.state.totalQuantityConverted, '42.0');
+      expect(find.text(' / 1.48 oz'), findsOneWidget);
+      expect(find.text('1 package (1.48 oz)'), findsNWidgets(2));
+    });
+
+    testWidgets('a can is what it opens on', (tester) async {
+      await pumpMealDetail(tester, _packaged(package: '330', unit: 'ml'));
+      expect(bloc!.state.selectedUnit, 'ml#package');
+      expect(bloc!.state.totalQuantityConverted, '330.0');
+    });
+
+    testWidgets('a large bottle still opens on 100 ml', (tester) async {
+      await pumpMealDetail(tester, _packaged(package: '1500', unit: 'ml'));
+      expect(bloc!.state.selectedUnit, 'ml');
+      expect(bloc!.state.totalQuantityConverted, '100.0');
+      expect(chip('one-package'), findsOneWidget);
+    });
+
+    testWidgets('a large one is offered but not the default', (tester) async {
+      await pumpMealDetail(tester, _packaged(package: '500'));
+      expect(bloc!.state.selectedUnit, 'g');
+      expect(bloc!.state.totalQuantityConverted, '100.0');
+
+      await tester.tap(chip('one-package'));
+      await tester.pumpAndSettle();
+      expect(bloc!.state.selectedUnit, 'g#package');
+      expect(bloc!.state.totalQuantityConverted, '500.0');
+
+      await tester.enterText(find.byType(TextFormField).first, '0.5');
+      await tester.pumpAndSettle();
+      expect(bloc!.state.totalQuantityConverted, '250.0');
+    });
+
+    testWidgets('a serving size stays the default', (tester) async {
+      await pumpMealDetail(tester, _packaged(serving: 21));
+      expect(bloc!.state.selectedUnit, 'serving');
+      expect(bloc!.state.totalQuantityConverted, '21.0');
+      expect(chip('one-package'), findsOneWidget);
+    });
+
+    testWidgets('stands in for a serving size of zero', (tester) async {
+      await pumpMealDetail(tester, _packaged(serving: 0));
+      expect(bloc!.state.selectedUnit, 'g#package');
+      expect(bloc!.state.totalQuantityConverted, '42.0');
+    });
+
+    testWidgets('a large one with a serving size of zero opens on 100 g', (
+      tester,
+    ) async {
+      await pumpMealDetail(tester, _packaged(package: '500', serving: 0));
+      expect(bloc!.state.selectedUnit, 'g');
+      expect(bloc!.state.totalQuantityConverted, '100.0');
+    });
+
+    testWidgets('a row on the "To log" list reopens on its packages', (
+      tester,
+    ) async {
+      await pumpMealDetail(
+        tester,
+        _packaged(),
+        editing: LogTrayItem(
+          meal: _packaged(),
+          unit: 'g',
+          amount: 84,
+          amountLabel: '2 packages',
+          quantity: 2,
+          selectedUnit: 'g#package',
+        ),
+      );
+      expect(bloc!.state.selectedUnit, 'g#package');
+      expect(quantity(tester), '2');
+      expect(bloc!.state.totalQuantityConverted, '84.0');
+    });
+
+    testWidgets('such a row opens as its weight when the package is gone', (
+      tester,
+    ) async {
+      final meal = _packaged(package: '');
+      await pumpMealDetail(
+        tester,
+        meal,
+        editing: LogTrayItem(
+          meal: meal,
+          unit: 'g',
+          amount: 84,
+          amountLabel: '2 packages',
+          quantity: 2,
+          selectedUnit: 'g#package',
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(bloc!.state.selectedUnit, 'g');
+      expect(quantity(tester), '84');
+    });
+
+    testWidgets('one that equals the serving is not offered twice', (
+      tester,
+    ) async {
+      await pumpMealDetail(tester, _packaged(serving: 42));
+      expect(bloc!.state.selectedUnit, 'serving');
+      expect(chip('one-package'), findsNothing);
+      expect(find.textContaining('package'), findsNothing);
+    });
+
+    testWidgets('the raw-units preference still opens on 100 g', (
+      tester,
+    ) async {
+      rawFoodUnits = true;
+      await pumpMealDetail(tester, _packaged());
+      expect(bloc!.state.selectedUnit, 'g');
+      expect(bloc!.state.totalQuantityConverted, '100.0');
+      expect(chip('one-package'), findsOneWidget);
+    });
+
+    testWidgets('gives way to a serving size the full record brings', (
+      tester,
+    ) async {
+      // The package is the serving, so the unit it opened on goes away.
+      hydrated = _packaged(serving: 42);
+      await pumpMealDetail(tester, _packaged(detailed: false));
+
+      expect(tester.takeException(), isNull);
+      expect(bloc!.state.selectedUnit, 'serving');
+      expect(bloc!.state.totalQuantityConverted, '42.0');
+      expect(chip('one-package'), findsNothing);
+    });
+  });
+
   testWidgets('the app bar star favourites the food and unstars it', (
     tester,
   ) async {
@@ -226,9 +425,18 @@ void main() {
 }
 
 class _FakeGetConfigUsecase implements GetConfigUsecase {
+  final bool Function() rawFoodUnits;
+
+  _FakeGetConfigUsecase(this.rawFoodUnits);
+
   @override
-  Future<ConfigEntity> getConfig() async =>
-      const ConfigEntity(true, true, false, AppThemeEntity.system);
+  Future<ConfigEntity> getConfig() async => ConfigEntity(
+        true,
+        true,
+        false,
+        AppThemeEntity.system,
+        defaultToRawFoodUnits: rawFoodUnits(),
+      );
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
@@ -236,8 +444,13 @@ class _FakeGetConfigUsecase implements GetConfigUsecase {
 }
 
 class _FakeAddIntakeUsecase implements AddIntakeUsecase {
+  final List<IntakeEntity> logged;
+
+  _FakeAddIntakeUsecase(this.logged);
+
   @override
-  Future<void> addIntake(IntakeEntity intakeEntity) async {}
+  Future<void> addIntake(IntakeEntity intakeEntity) async =>
+      logged.add(intakeEntity);
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
@@ -297,6 +510,16 @@ class _FakeGetTrackedDayUsecase implements GetTrackedDayUsecase {
 }
 
 class _FakeProductsRepository implements ProductsRepository {
+  final MealEntity? Function() hydrated;
+
+  _FakeProductsRepository(this.hydrated);
+
+  @override
+  Future<MealEntity> getOFFProductByBarcode(
+    String barcode, {
+    String? knownName,
+  }) async => hydrated() ?? (throw StateError('No product for $barcode'));
+
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('Unexpected call: ${invocation.memberName}');
@@ -305,6 +528,12 @@ class _FakeProductsRepository implements ProductsRepository {
 class _FakeRemoteSearchCacheDataSource implements RemoteSearchCacheDataSource {
   @override
   Future<void> touch(String barcode) async {}
+
+  @override
+  MealDBO? getDetailedByBarcode(String barcode) => null;
+
+  @override
+  Future<void> cache(MealDBO meal) async {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>

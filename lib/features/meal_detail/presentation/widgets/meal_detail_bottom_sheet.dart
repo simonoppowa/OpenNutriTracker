@@ -17,6 +17,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
+import 'package:opennutritracker/features/meal_detail/util/package_portion.dart';
 import 'package:opennutritracker/features/meal_detail/util/quick_serving_option.dart';
 import 'package:opennutritracker/features/meal_detail/util/unit_change.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -229,6 +230,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
             : quickServingOptionsFor(
                 widget.product,
                 S.of(context).gramUnit,
+                packageLabel: _packageLabel(context),
               );
         return Container(
           decoration: BoxDecoration(
@@ -282,7 +284,15 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                               // The 4 pt padding keeps it as tall as the
                               // quantity field at the default size.
                               isDense: false,
-                              initialValue: widget.selectedUnit,
+                              // The bloc follows a frame after the food, so
+                              // its unit can be one this food does not list.
+                              initialValue:
+                                  offersUnit(
+                                    widget.product,
+                                    widget.selectedUnit,
+                                  )
+                                  ? widget.selectedUnit
+                                  : null,
                               key: ValueKey(widget.selectedUnit),
                               decoration: InputDecoration(
                                 border: const OutlineInputBorder(
@@ -299,6 +309,8 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                                 // is a no-op dressed as a unit.
                                 if (offersServingUnit(widget.product))
                                   _getServingDropdownItem(context),
+                                if (_packageLabel(context) case final label?)
+                                  _getPackageDropdownItem(label),
                                 if (offersSolidUnits(widget.product))
                                   ..._getSolidUnitDropdownItems(context),
                                 if (offersLiquidUnits(widget.product))
@@ -640,6 +652,19 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
     );
   }
 
+  String? _packageLabel(BuildContext context) => packageLabelFor(
+    S.of(context),
+    widget.product,
+    usesImperialUnits: widget.usesImperialUnits,
+  );
+
+  DropdownMenuItem<String> _getPackageDropdownItem(String label) =>
+      DropdownMenuItem(
+        value: packageUnitFor(widget.product),
+        // Wraps like the serving, so its weight is never cut off.
+        child: Text(label, overflow: TextOverflow.ellipsis, maxLines: 3),
+      );
+
   List<DropdownMenuItem<String>> _getSolidUnitDropdownItems(
     BuildContext context,
   ) {
@@ -715,6 +740,9 @@ bool offersLiquidUnits(MealEntity meal) =>
 /// Whether [unit] is one of the values the unit dropdown offers for [meal].
 /// A value it does not list would fail the dropdown's assertion.
 bool offersUnit(MealEntity meal, String unit) {
+  if (isPackageUnit(unit)) {
+    return unit == packageUnitFor(meal) && packageAmountOf(meal) != null;
+  }
   if (unit == UnitDropdownItem.serving.toString()) {
     return offersServingUnit(meal);
   }
