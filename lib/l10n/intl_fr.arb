@@ -246,7 +246,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "Toutes les entrées du journal dans ce profil utilisant ce repas seront également supprimées. Les entrées effectuées avant que vous en changiez le nom ou le code barre pourraient rester dans votre journal.",
   "customMealsDeleteConfirmTitle": "Supprimer le repas personnalisé ?",
   "customMealsEmptyLabel": "Aucun repas personnalisé enregistré.",
   "dailyKcalAdjustmentLabel": "Ajustement quotidien (kcal) :",
@@ -1203,17 +1202,6 @@
   "customMealsMergeChooseSurvivorTitle": "Lequel conserver ?",
   "customMealsMergeContinueAction": "Continuer",
   "customMealsMergeConfirmTitle": "Fusionner les aliments personnalisés ?",
-  "customMealsMergeConfirmContent": "Cette opération remplacera toutes les entrées enregistrées avec {loser} afin qu'elles utilisent {winner} à la place, puis supprimera {loser} de vos aliments personnalisés. Cette action est irréversible.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "Fusionner",
   "customMealsMergeSuccessSnackbarOne": "Fusion effectuée — {winner} possède maintenant 1 entrée enregistrée.",
   "@customMealsMergeSuccessSnackbarOne": {

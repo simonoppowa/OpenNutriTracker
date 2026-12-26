@@ -284,7 +284,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "També s'eliminaran totes les entrades del diari d'aquest perfil que facin servir aquest àpat.",
   "customMealsDeleteConfirmTitle": "Voleu suprimir l'àpat personalitzat?",
   "customMealsEmptyLabel": "Encara no heu desat cap àpat personalitzat.",
   "dailyKcalAdjustmentLabel": "Ajust diari de kcal:",
@@ -1430,17 +1429,6 @@
   "customMealsMergeChooseSurvivorTitle": "Quin es conserva?",
   "customMealsMergeContinueAction": "Continua",
   "customMealsMergeConfirmTitle": "Voleu fusionar els aliments personalitzats?",
-  "customMealsMergeConfirmContent": "Totes les entrades registrades amb {loser} passaran a mostrar {winner}, i {loser} s'eliminarà dels vostres aliments personalitzats. Aquesta acció no es pot desfer.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "Fusiona",
   "customMealsMergeSuccessSnackbarOne": "Fusionat — ara {winner} té 1 entrada registrada.",
   "@customMealsMergeSuccessSnackbarOne": {

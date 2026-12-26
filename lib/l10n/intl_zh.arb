@@ -226,7 +226,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "此档案中使用该食物的所有日记记录也会被一并删除。",
   "customMealsDeleteConfirmTitle": "删除自定义餐食？",
   "customMealsEmptyLabel": "尚未保存自定义餐食。",
   "dailyKcalAdjustmentLabel": "每日卡路里调整：",
@@ -1131,17 +1130,6 @@
   "customMealsMergeChooseSurvivorTitle": "保留哪一项?",
   "customMealsMergeContinueAction": "继续",
   "customMealsMergeConfirmTitle": "合并自定义食物?",
-  "customMealsMergeConfirmContent": "这会把所有用 {loser} 记录的条目改为显示 {winner},并把 {loser} 从你的自定义食物中移除。此操作无法撤销。",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "合并",
   "customMealsMergeSuccessSnackbarOne": "已合并 — {winner} 现在有 1 条记录。",
   "@customMealsMergeSuccessSnackbarOne": {

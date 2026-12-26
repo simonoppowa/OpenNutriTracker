@@ -246,7 +246,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "Все записи в дневнике с этим продуктом также будут удалены.",
   "customMealsDeleteConfirmTitle": "Удалить свой продукт?",
   "customMealsEmptyLabel": "Своих продуктов пока не сохранено.",
   "dailyKcalAdjustmentLabel": "Дневная корректировка ккал:",
@@ -1203,17 +1202,6 @@
   "customMealsMergeChooseSurvivorTitle": "Какой из них останется?",
   "customMealsMergeContinueAction": "Продолжить",
   "customMealsMergeConfirmTitle": "Объединить свои продукты?",
-  "customMealsMergeConfirmContent": "Это заменит все записи с {loser} на {winner} и удалит {loser} из ваших своих продуктов. Отменить это нельзя.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "Объединить",
   "customMealsMergeSuccessSnackbarOne": "Объединено — у {winner} теперь 1 запись.",
   "@customMealsMergeSuccessSnackbarOne": {

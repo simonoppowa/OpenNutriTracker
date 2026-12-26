@@ -284,7 +284,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "このプロフィールの食事日記から、この食品を使った記録もすべて削除されます。",
   "customMealsDeleteConfirmTitle": "カスタム食品を削除しますか？",
   "customMealsEmptyLabel": "保存済みのカスタム食品はありません",
   "dailyKcalAdjustmentLabel": "1日あたりの調整量（Kcal）：",
@@ -1430,17 +1429,6 @@
   "customMealsMergeChooseSurvivorTitle": "どちらを残しますか？",
   "customMealsMergeContinueAction": "続ける",
   "customMealsMergeConfirmTitle": "カスタム食品を統合しますか？",
-  "customMealsMergeConfirmContent": "すべての記録で「{loser}」を「{winner}」に置き換え、カスタム食品の一覧から「{loser}」を削除します。この操作は元に戻せません。",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "統合",
   "customMealsMergeSuccessSnackbarOne": "統合しました。「{winner}」の記録は合計1件です。",
   "@customMealsMergeSuccessSnackbarOne": {

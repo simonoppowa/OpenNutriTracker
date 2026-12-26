@@ -225,7 +225,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "Všetky záznamy v denníku, ktoré používajú toto jedlo, budú tiež odstránené.",
   "customMealsDeleteConfirmTitle": "Zmazať vlastné jedlo?",
   "customMealsEmptyLabel": "Zatiaľ nie sú uložené žiadne vlastné jedlá.",
   "dailyKcalAdjustmentLabel": "Denná úprava kcal:",
@@ -1161,17 +1160,6 @@
   "customMealsMergeChooseSurvivorTitle": "Ktoré ostane?",
   "customMealsMergeContinueAction": "Pokračovať",
   "customMealsMergeConfirmTitle": "Zlúčiť vlastné jedlá?",
-  "customMealsMergeConfirmContent": "Tým sa všetky záznamy zapísané s {loser} nahradia, aby zobrazovali {winner}, a {loser} bude odstránené z vašich vlastných jedál. Túto akciu nemožno vrátiť späť.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "Zlúčiť",
   "customMealsMergeSuccessSnackbarOne": "Zlúčené — {winner} má teraz 1 záznam.",
   "@customMealsMergeSuccessSnackbarOne": {
