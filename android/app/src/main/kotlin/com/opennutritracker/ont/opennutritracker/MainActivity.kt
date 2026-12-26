@@ -2,6 +2,7 @@ package com.opennutritracker.ont.opennutritracker
 
 import android.app.LocaleManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.LocaleList
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -21,6 +22,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val localeChannelName = "com.opennutritracker/locale"
     private val healthRationaleChannelName = "com.opennutritracker/health_rationale"
     private val healthConnectChannelName = "com.opennutritracker/health_connect"
+    private val deviceChannelName = "com.opennutritracker/device"
 
     /**
      * Scope for the Health Connect reads, which are suspend functions.
@@ -97,6 +99,29 @@ class MainActivity : FlutterFragmentActivity() {
                             )
                         }
                     }
+                    // The energy behind those sessions. Read here rather than
+                    // through the health plugin, whose getData answers any
+                    // failure, a rate limit included, with an empty list
+                    // (#1459); here a refusal reaches Dart as an error.
+                    "readTotalCaloriesBurned" -> {
+                        val from = call.argument<Number>("fromMillis")?.toLong()
+                        val to = call.argument<Number>("toMillis")?.toLong()
+                        if (from == null || to == null) {
+                            result.error(
+                                "invalid_arguments",
+                                "readTotalCaloriesBurned needs fromMillis and toMillis",
+                                null,
+                            )
+                            return@setMethodCallHandler
+                        }
+                        answerFromHealthConnect(result) {
+                            HealthConnectWorkoutReader.readTotalCaloriesBurned(
+                                applicationContext,
+                                from,
+                                to,
+                            )
+                        }
+                    }
                     // Whether the two grants a workout import needs are still
                     // held. Asked here rather than through the health plugin's
                     // `hasPermissions`, which calls `getGrantedPermissions()`
@@ -109,6 +134,19 @@ class MainActivity : FlutterFragmentActivity() {
                             applicationContext,
                         )
                     }
+                    else -> result.notImplemented()
+                }
+            }
+
+        // The manifest declares the microphone optional, so the app installs
+        // on tablets without one. Voice input asks here first and tells the
+        // user dictation is unavailable instead of failing silently.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, deviceChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "hasMicrophone" -> result.success(
+                        packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE),
+                    )
                     else -> result.notImplemented()
                 }
             }

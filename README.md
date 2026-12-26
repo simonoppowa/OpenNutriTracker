@@ -99,7 +99,7 @@ whether that is losing weight, gaining it, managing a condition, or simply knowi
 | 🍽️ | **Meals and recipes** | Reusable recipes with photo, brand, and barcode. |
 | 🏃 | **Activities and weight** | Workout catalogue or custom activities; weight trend against a target. |
 | 💧 | **Water and fasting** | A home-screen water chip and an optional intermittent-fasting timer. |
-| 🎨 | **Themes and units** | Material You accent on Android 12+, sixteen built-in themes, kcal or kJ. |
+| 🎨 | **Themes and units** | Material You accent on Android 12+, seventeen built-in themes, kcal or kJ. |
 | 📤 | **Export and import** | JSON and CSV export, JSON import, and QR sharing. |
 
 <details>
@@ -116,7 +116,7 @@ whether that is losing weight, gaining it, managing a condition, or simply knowi
 - **💧 Water tracker:** A water chip on the home screen with quick-add increments, an editable goal, and undo for the last entry.
 - **⏱️ Fasting timer:** Optional intermittent-fasting timer with content-warning gate, a home chip showing time remaining, and a completion notification when you reach your window.
 - **⚖️ Weight history:** Capture weight during onboarding and on demand, see the trend on a chart with a dashed line at your target weight, and optionally taper the calorie goal as you approach it.
-- **🎨 Material You + theme picker:** Adopt the system accent colour on Android 12+, or pick from sixteen built-in presets. The app icon adapts to iOS dark and tinted appearances and to Android themed icons.
+- **🎨 Material You + theme picker:** Adopt the system accent colour on Android 12+, or pick from seventeen built-in presets. The app icon adapts to iOS dark and tinted appearances and to Android themed icons.
 - **🔢 kcal or kJ:** Switch the energy unit globally; every diary entry, target, and chart reflects the choice.
 - **📤 Export and import:** Export your diary entries, activities, tracked days, recipes, weight history and custom activity templates to a JSON zip (recipe and custom-meal photos included), or diary, activities and tracked days as a CSV zip — you pick one format, the bundle carries only that one ([bundle format](docs/export-format.md)). Paste a JSON blob to import meals, and share a single meal or activity as a QR code another phone can scan. Your profile, custom-meal catalogue, water and fasting history stay out of the bundle. On Android, **Automatic export** keeps an up-to-date copy of the JSON zip in a folder you choose, for a tool like Syncthing to pick up. Off by default, and the file is not encrypted.
 
