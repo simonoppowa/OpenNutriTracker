@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 
@@ -64,6 +65,10 @@ class ConfigEntity extends Equatable {
   // gendered default at read time. Once the user has touched the
   // setting, their override is persisted and survives a profile edit.
   final int? dailyWaterGoalMl;
+  // #1316: the user's own per-nutrient goals, keyed by [NutrientGoalKeys].
+  // Only valid amounts; a nutrient that is absent uses its default. Null
+  // means never saved, an empty map that the user cleared them.
+  final Map<String, double>? userNutrientGoals;
 
   /// Calorie targets of chosen weekdays in kcal, keyed by ISO weekday
   /// (1 = Monday), as stored (#749). A weekday without an entry uses the
@@ -263,6 +268,7 @@ class ConfigEntity extends Equatable {
     this.dayStartOffsetHours = 0,
     this.dayStartOffsetMinutes = 0,
     this.dailyWaterGoalMl,
+    this.userNutrientGoals,
     this.weekdayKcalTargets = const <int, int>{},
     this.fastingWarningAcknowledged = false,
     this.useMaterialYou = true,
@@ -378,6 +384,9 @@ class ConfigEntity extends Equatable {
     dayStartOffsetHours: _normaliseOffsetHours(dbo.dayStartOffsetHours),
     dayStartOffsetMinutes: _normaliseOffsetMinutes(dbo.dayStartOffsetMinutes),
     dailyWaterGoalMl: _normaliseWaterGoal(dbo.dailyWaterGoalMl),
+    userNutrientGoals: dbo.userNutrientGoals == null
+        ? null
+        : NutrientGoalKeys.sanitise(dbo.userNutrientGoals),
     weekdayKcalTargets: validWeekdayKcalTargets(dbo.weekdayKcalTargets),
     fastingWarningAcknowledged: dbo.fastingWarningAcknowledged ?? false,
     useMaterialYou: dbo.useMaterialYou ?? true,
@@ -503,6 +512,7 @@ class ConfigEntity extends Equatable {
     dayStartOffsetHours,
     dayStartOffsetMinutes,
     dailyWaterGoalMl,
+    userNutrientGoals,
     weekdayKcalTargets,
     fastingWarningAcknowledged,
     useMaterialYou,
