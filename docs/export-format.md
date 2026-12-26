@@ -56,7 +56,9 @@ The **profile box** — height, birthday, PAL, goal — is intentionally not
 included; see `lib/core/data/data_source/user_data_source.dart`. Note this is the
 profile only: your logged **weight history** *is* exported, as `weight_log.json`,
 and so are the **goal settings** you set under Settings → Calculations, as
-`goal_settings.json` ([#1363](https://github.com/simonoppowa/OpenNutriTracker/issues/1363)).
+`goal_settings.json` ([#1363](https://github.com/simonoppowa/OpenNutriTracker/issues/1363)),
+along with the weekly weight goal and the calorie taper from the Profile page
+([#1395](https://github.com/simonoppowa/OpenNutriTracker/issues/1395)).
 
 The user can re-import the same zip via **Settings → Import**, in either format.
 Import merges into what is on the device: an intake, activity or recipe whose
@@ -78,7 +80,8 @@ fields are compared trimmed, with an empty one the same as a missing one, so a
 row's JSON and CSV copies get the same id; and a derived id never repeats an
 `id` another row in the same file already has. The
 goal settings in `goal_settings.json`, when the zip has one, replace the active
-profile's. After
+profile's, except that a weekly weight goal or calorie taper missing from the
+file stays as it is on the device. After
 any import, today's kcal and macro goals are worked out again from the
 profile and goal settings now on the device, as Home shows them. This applies
 to today's row whether it was already on the device or came in the zip. Past
@@ -268,6 +271,8 @@ keeps its own goals. Those older builds ignore the file when they meet it.
     "snack": 10
   },
   "dailyWaterGoalMl": 2600,         // 100..10000
+  "weeklyWeightGoalKg": -0.5,       // weekly weight goal in kg, -1..1; null = none
+  "caloriesTaperEnabled": true,     // ease the calorie change near the target weight
   "nutrientGoals": {                // the Nutrient goals new days start with:
     "iron": 30.0,                   //   amounts of 0 or more, in the unit the
     "fibre": 40.0                   //   screen shows; a nutrient left out has
@@ -285,6 +290,14 @@ The tolerances
 allow for rounding in older builds. `version` goes up only for a change an
 older build would misread; a build that meets a newer version skips this file
 and imports the rest. Unknown keys are ignored.
+
+`weeklyWeightGoalKg` and `caloriesTaperEnabled`
+([#1395](https://github.com/simonoppowa/OpenNutriTracker/issues/1395)) came
+without a version bump, and a missing key means something else for them: a file
+from an older build doesn't have them, so the device keeps its own values. A
+`null` still restores the default, which is no weekly goal and the taper off.
+Both are stored with the body profile, so importing into a profile that has
+none yet skips them, and exporting such a profile leaves the keys out.
 
 Only goals that belong to a profile are in the file:
 

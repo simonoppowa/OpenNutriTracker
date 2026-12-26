@@ -1,6 +1,8 @@
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
+import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 
 /// The active profile's goal settings as they travel in a JSON backup, as
 /// `goal_settings.json` (#1363).
@@ -13,7 +15,13 @@ import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 /// `docs/export-format.md` for why. The goals each past day was logged
 /// with stay on that day, in `user_tracked_day.json`.
 ///
-/// A null field means "no override, use the app's default".
+/// The weekly weight-goal pace and the calorie taper are stored on the
+/// user, not in the config, but they change the kcal goal and onboarding
+/// never asks for them, so they travel here too (#1395).
+///
+/// A null field means "no override, use the app's default", except for
+/// [weeklyWeightGoal] and [caloriesTaperEnabled], where it means the backup
+/// does not carry the setting and the device keeps its own.
 class GoalSettingsBackup {
   /// Bumped only for a change an older reader would misread. A reader
   /// that meets a newer version skips the file rather than guess.
@@ -30,6 +38,9 @@ class GoalSettingsBackup {
   static const minDailyWaterGoalMl = 100;
   static const maxDailyWaterGoalMl = 10000;
 
+  static const _weeklyWeightGoalKey = 'weeklyWeightGoalKg';
+  static const _caloriesTaperKey = 'caloriesTaperEnabled';
+
   static const _mealKeys = [
     ConfigEntity.mealKeyBreakfast,
     ConfigEntity.mealKeyLunch,
@@ -44,6 +55,11 @@ class GoalSettingsBackup {
   final Map<String, int>? mealKcalSharesPct;
   final int? dailyWaterGoalMl;
 
+  /// Wrapped in a record because "no pace" is itself a setting to restore:
+  /// a null `kgPerWeek` clears the pace, a null record leaves it alone.
+  final ({double? kgPerWeek})? weeklyWeightGoal;
+  final bool? caloriesTaperEnabled;
+
   /// Keyed by [NutrientGoalKeys]; null when never saved, empty when the
   /// user cleared them.
   final Map<String, double>? nutrientGoals;
@@ -55,14 +71,19 @@ class GoalSettingsBackup {
     this.fatGoalPct,
     this.mealKcalSharesPct,
     this.dailyWaterGoalMl,
+    this.weeklyWeightGoal,
+    this.caloriesTaperEnabled,
     this.nutrientGoals,
   });
 
-  /// The goals stored in [config], with any value [fromJson] would reject
-  /// written as null instead. A corrupt stored value is already ignored by
-  /// the app (see `ConfigEntity.fromConfigDBO`); exporting it would make
-  /// the whole backup unrestorable.
-  factory GoalSettingsBackup.fromConfigDBO(ConfigDBO config) {
+  /// The goals stored in [config] and [user], with any value [fromJson]
+  /// would reject written as null instead: exporting it would make the
+  /// whole backup unrestorable. The app already ignores a corrupt value in
+  /// [config] (see `ConfigEntity.fromConfigDBO`). It does not check the
+  /// weekly pace, so a corrupt one still counts until it is restored.
+  ///
+  /// Without a [user] the backup carries no weekly pace and no taper.
+  factory GoalSettingsBackup.fromConfigDBO(ConfigDBO config, {UserDBO? user}) {
     final macros = [
       config.userCarbGoalPct,
       config.userProteinGoalPct,
@@ -71,6 +92,7 @@ class GoalSettingsBackup {
     final macrosValid = _macroSplitError(macros) == null;
     final shares = config.mealKcalSharesPct;
     final water = config.dailyWaterGoalMl;
+    final pace = user?.weeklyWeightGoalKg;
     final nutrients = config.userNutrientGoals;
     return GoalSettingsBackup(
       kcalAdjustment: _kcalAdjustmentError(config.userKcalAdjustment) == null
@@ -83,6 +105,10 @@ class GoalSettingsBackup {
           ? {for (final k in _mealKeys) k: shares[k]!}
           : null,
       dailyWaterGoalMl: _waterGoalError(water) == null ? water : null,
+      weeklyWeightGoal: user == null
+          ? null
+          : (kgPerWeek: _weeklyWeightGoalError(pace) == null ? pace : null),
+      caloriesTaperEnabled: user?.caloriesTaperEnabled,
       nutrientGoals: nutrients == null
           ? null
           : NutrientGoalKeys.sanitise(nutrients),
@@ -94,7 +120,9 @@ class GoalSettingsBackup {
   /// Returns null when the file was written by a newer format this build
   /// does not know, so the rest of the backup still restores. Throws a
   /// [FormatException] when the file is not a valid goal-settings object.
-  /// A missing key reads as null, which restores the app's default.
+  /// A missing key reads as null, which restores the app's default, except
+  /// for the weekly pace and the taper: backups from before #1395 lack
+  /// them, so there a missing key leaves the device's own value alone.
   /// Unknown keys are ignored.
   static GoalSettingsBackup? fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
@@ -114,13 +142,15 @@ class GoalSettingsBackup {
     ];
     final shares = _optionalShares(json, 'mealKcalSharesPct');
     final water = _optionalInt(json, 'dailyWaterGoalMl');
+    final pace = _optionalDouble(json, _weeklyWeightGoalKey);
     final nutrients = _optionalNutrientGoals(json, 'nutrientGoals');
 
     final error =
         _kcalAdjustmentError(kcal) ??
         _macroSplitError(macros) ??
         (shares == null ? null : _mealSharesError(shares)) ??
-        _waterGoalError(water);
+        _waterGoalError(water) ??
+        _weeklyWeightGoalError(pace);
     if (error != null) throw FormatException(error);
 
     return GoalSettingsBackup(
@@ -132,6 +162,12 @@ class GoalSettingsBackup {
           ? null
           : {for (final k in _mealKeys) k: shares[k]!},
       dailyWaterGoalMl: water,
+      weeklyWeightGoal: json.containsKey(_weeklyWeightGoalKey)
+          ? (kgPerWeek: pace)
+          : null,
+      caloriesTaperEnabled: json.containsKey(_caloriesTaperKey)
+          ? _boolOrFalse(json, _caloriesTaperKey)
+          : null,
       nutrientGoals: nutrients,
     );
   }
@@ -144,8 +180,20 @@ class GoalSettingsBackup {
     'fatGoalPct': fatGoalPct,
     'mealKcalSharesPct': mealKcalSharesPct,
     'dailyWaterGoalMl': dailyWaterGoalMl,
+    if (weeklyWeightGoal case (:final kgPerWeek))
+      _weeklyWeightGoalKey: kgPerWeek,
+    _caloriesTaperKey: ?caloriesTaperEnabled,
     'nutrientGoals': nutrientGoals,
   };
+
+  static bool _boolOrFalse(Map<String, dynamic> json, String key) {
+    final value = json[key];
+    if (value == null) return false;
+    if (value is! bool) {
+      throw FormatException('$key must be true or false, got $value');
+    }
+    return value;
+  }
 
   static double? _optionalDouble(Map<String, dynamic> json, String key) {
     final value = json[key];
@@ -252,6 +300,18 @@ class GoalSettingsBackup {
     if (water < minDailyWaterGoalMl || water > maxDailyWaterGoalMl) {
       return 'dailyWaterGoalMl $water is outside '
           '$minDailyWaterGoalMl..$maxDailyWaterGoalMl';
+    }
+    return null;
+  }
+
+  static String? _weeklyWeightGoalError(double? kgPerWeek) {
+    if (kgPerWeek == null) return null;
+    // NaN first, as for the kcal adjustment.
+    if (!kgPerWeek.isFinite ||
+        kgPerWeek < Ranges.minWeeklyWeightGoalKg ||
+        kgPerWeek > Ranges.maxWeeklyWeightGoalKg) {
+      return '$_weeklyWeightGoalKey $kgPerWeek is outside '
+          '${Ranges.minWeeklyWeightGoalKg}..${Ranges.maxWeeklyWeightGoalKg}';
     }
     return null;
   }
