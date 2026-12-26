@@ -12,22 +12,48 @@ import 'package:opennutritracker/features/home/presentation/widgets/intake_verti
 
 import '../../../helpers/day_screens.dart';
 
-/// Measured on `develop` before the compact layout existed (#1758): how far
-/// the day scrolls, the top and bottom of the first activity and of the first
-/// food, and the top of the last "+" row.
+/// Measured on `develop` without the compact layout (#1758), since #589 with
+/// macro tiles that shrink their text to one line: how far the day scrolls,
+/// the top and bottom of the first activity and of the first food, and the top
+/// of the last "+" row.
 const _before = <(DayScreen, Size, double, List<double>)>[
-  (DayScreen.home, Size(320, 568), 1, [1806, 708, 794, 928, 1014, 2190]),
-  (DayScreen.home, Size(320, 568), 1.3, [1869, 771, 857, 991, 1077, 2253]),
-  (DayScreen.home, Size(320, 568), 2, [2282, 917, 1050, 1204, 1304, 2666]),
+  (DayScreen.home, Size(320, 568), 1, [1789, 691, 777, 911, 997, 2173]),
+  (
+    DayScreen.home,
+    Size(320, 568),
+    1.3,
+    [1823.38, 725.38, 811.38, 945.38, 1031.38, 2207.38],
+  ),
+  (
+    DayScreen.home,
+    Size(320, 568),
+    2,
+    [2165.87, 800.87, 933.87, 1087.87, 1187.87, 2549.87],
+  ),
   (DayScreen.home, Size(360, 800), 1, [1510, 644, 730, 864, 950, 2126]),
-  (DayScreen.home, Size(360, 800), 1.3, [1615, 749, 835, 969, 1055, 2231]),
-  (DayScreen.home, Size(360, 800), 2, [2000, 882, 991, 1145, 1245, 2616]),
+  (DayScreen.home, Size(360, 800), 1.3, [1593, 727, 813, 947, 1033, 2209]),
+  (
+    DayScreen.home,
+    Size(360, 800),
+    2,
+    [1923.77, 805.77, 914.77, 1068.77, 1168.77, 2539.77],
+  ),
   (DayScreen.home, Size(393, 852), 1, [1458, 644, 730, 864, 950, 2126]),
   (DayScreen.home, Size(393, 852), 1.3, [1487, 673, 759, 893, 979, 2155]),
-  (DayScreen.home, Size(393, 852), 2, [1978, 882, 991, 1145, 1254, 2646]),
+  (
+    DayScreen.home,
+    Size(393, 852),
+    2,
+    [1905.82, 809.82, 918.82, 1072.82, 1181.82, 2573.82],
+  ),
   (DayScreen.home, Size(412, 915), 1, [1395, 644, 730, 864, 950, 2126]),
   (DayScreen.home, Size(412, 915), 1.3, [1424, 673, 759, 893, 979, 2155]),
-  (DayScreen.home, Size(412, 915), 2, [1930, 882, 991, 1145, 1254, 2661]),
+  (
+    DayScreen.home,
+    Size(412, 915),
+    2,
+    [1860.15, 812.15, 921.15, 1075.15, 1184.15, 2591.15],
+  ),
   (DayScreen.home, Size(768, 1024), 1, [1286, 644, 730, 864, 950, 2126]),
   (DayScreen.home, Size(768, 1024), 1.3, [1315, 673, 759, 893, 979, 2155]),
   (DayScreen.home, Size(768, 1024), 2, [1720, 745, 854, 1008, 1117, 2560]),
@@ -353,14 +379,17 @@ void main() {
           );
           final activity = tester.getRect(find.byType(ActivityCard).first);
           final food = tester.getRect(find.byType(IntakeCard).first);
-          expect([
-            scroll,
-            activity.top,
-            activity.bottom,
-            food.top,
-            food.bottom,
-            tester.getRect(find.byType(PlaceholderCard).last).top,
-          ], expected);
+          expect(
+            [
+              scroll,
+              activity.top,
+              activity.bottom,
+              food.top,
+              food.bottom,
+              tester.getRect(find.byType(PlaceholderCard).last).top,
+            ],
+            [for (final y in expected) moreOrLessEquals(y, epsilon: 0.1)],
+          );
         }
       });
     }
