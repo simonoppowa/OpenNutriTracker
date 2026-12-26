@@ -77,6 +77,36 @@ class RecipeEntity extends Equatable {
     );
   }
 
+  /// Whether [totalWeightG] is a sum that holds the placeholder weight of an
+  /// ingredient counted in servings (#1751), and so not a weight. A weight the
+  /// user typed in differs from the sum.
+  bool get isWeightUnknown {
+    if (!ingredients.any((i) => i.snapshotMeal.isCountedInServings)) {
+      return false;
+    }
+    final sum = ingredients.fold<double>(0, (g, i) => g + i.convertedAmountG);
+    return (totalWeightG - sum).abs() <= 0.001;
+  }
+
+  /// The recipe as a food counted in servings: the values of one serving, or
+  /// of the whole recipe when it has no number of servings.
+  MealEntity _toMealInServings(int servings) => MealEntity(
+    code: id,
+    name: name,
+    url: null,
+    mealQuantity: null,
+    mealUnit: null,
+    servingQuantity: null,
+    servingUnit: null,
+    servingSize: null,
+    nutriments: aggregatedNutrimentsPer100.scaledBy(
+      totalWeightG / servings / MealEntity.countedServing,
+    ),
+    source: MealSourceEntity.recipe,
+    // The recipe's photo, as in [toMealEntity] (#675).
+    localImagePath: imagePath,
+  ).asCountedInServings();
+
   // Adapts the recipe to a MealEntity so it slots into the existing search
   // results, MealDetailScreen, and IntakeDBO snapshot pipeline with no
   // special-case branches downstream. When `servingsCount` is set, the
@@ -88,6 +118,9 @@ class RecipeEntity extends Equatable {
   MealEntity toMealEntity() {
     final hasServings =
         servingsCount != null && servingsCount! > 0 && totalWeightG > 0;
+    if (isWeightUnknown) {
+      return _toMealInServings(hasServings ? servingsCount! : 1);
+    }
     final servingG = hasServings ? totalWeightG / servingsCount! : null;
     return MealEntity(
       code: id,

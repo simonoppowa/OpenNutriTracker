@@ -155,6 +155,17 @@ Array of intake records:
 ]
 ```
 
+#### Custom foods without a weight
+
+A custom food saved without the weight of one serving
+([#1751](https://github.com/simonoppowa/OpenNutriTracker/issues/1751)) has
+`servingUnit` `"serving"`, `servingQuantity` `100` and `mealUnit` `"g/ml"`.
+Its `*100` nutriments are the totals of **one serving**, and an entry's
+`amount` is 100 per serving: `200` is two servings, not 200 g. An entry of a
+recipe with such an ingredient and no weight of its own is stored the same way. The CSV carries
+the same values in `meal_serving_unit`, `meal_serving_quantity` and
+`meal_unit`.
+
 #### Micronutrient units on Open Food Facts rows
 
 The `*100` micronutrient fields are stored in the app's units: milligrams

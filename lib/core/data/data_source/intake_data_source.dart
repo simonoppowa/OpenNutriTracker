@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 
 class IntakeDataSource {
   final log = Logger('IntakeDataSource');
@@ -170,12 +171,51 @@ class IntakeDataSource {
   /// kcal/macro deltas before invoking this and apply them to TrackedDay
   /// totals separately.
   ///
+  /// An entry whose amount counts servings while [toMeal] is measured in g or
+  /// ml, or the other way round, takes only its code and name (#1751). There
+  /// is no weight to convert the amount with, so it keeps its own values.
+  ///
   /// Returns the list of `(oldIntake, newIntake)` pairs that were rewritten,
   /// so the caller can recompute totals from the diff.
   Future<List<(IntakeDBO, IntakeDBO)>> remapCustomMealOnIntakes({
     required String fromMealKey,
     required MealDBO toMeal,
-  }) => _rewriteCustomMeal(_intakeBox, fromMealKey, (_) => toMeal);
+  }) {
+    bool counted(MealDBO meal) =>
+        MealEntity.fromMealDBO(meal).isCountedInServings;
+    final toCounted = counted(toMeal);
+    return _rewriteCustomMeal(
+      _intakeBox,
+      fromMealKey,
+      (logged) => counted(logged) == toCounted
+          ? toMeal
+          : _withIdentityOf(toMeal, logged),
+    );
+  }
+
+  /// [logged] under the barcode and name of [toMeal], the rest as it was.
+  static MealDBO _withIdentityOf(MealDBO toMeal, MealDBO logged) {
+    return MealDBO(
+      code: toMeal.code,
+      name: toMeal.name,
+      brands: logged.brands,
+      thumbnailImageUrl: logged.thumbnailImageUrl,
+      mainImageUrl: logged.mainImageUrl,
+      url: logged.url,
+      mealQuantity: logged.mealQuantity,
+      mealUnit: logged.mealUnit,
+      servingQuantity: logged.servingQuantity,
+      servingUnit: logged.servingUnit,
+      servingSize: logged.servingSize,
+      nutriments: logged.nutriments,
+      source: logged.source,
+      localImagePath: logged.localImagePath,
+      detailed: logged.detailed,
+      backendSource: logged.backendSource,
+      machineTranslatedName: logged.machineTranslatedName,
+      dataVersion: logged.dataVersion,
+    );
+  }
 
   /// Moves the entries logged with the custom meal known as [fromMealKey]
   /// to [toMeal]'s identity — its barcode, or its name when it has none —
@@ -200,26 +240,7 @@ class IntakeDataSource {
     required String fromMealKey,
     required MealDBO toMeal,
   }) async {
-    MealDBO moved(MealDBO logged) => MealDBO(
-      code: toMeal.code,
-      name: toMeal.name,
-      brands: logged.brands,
-      thumbnailImageUrl: logged.thumbnailImageUrl,
-      mainImageUrl: logged.mainImageUrl,
-      url: logged.url,
-      mealQuantity: logged.mealQuantity,
-      mealUnit: logged.mealUnit,
-      servingQuantity: logged.servingQuantity,
-      servingUnit: logged.servingUnit,
-      servingSize: logged.servingSize,
-      nutriments: logged.nutriments,
-      source: logged.source,
-      localImagePath: logged.localImagePath,
-      detailed: logged.detailed,
-      backendSource: logged.backendSource,
-      machineTranslatedName: logged.machineTranslatedName,
-      dataVersion: logged.dataVersion,
-    );
+    MealDBO moved(MealDBO logged) => _withIdentityOf(toMeal, logged);
 
     final suffixes = [
       for (final profile in _db.profileBox.values)

@@ -139,18 +139,24 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
     String? barcodeOverride,
     String? localImagePathOverride,
     bool clearLocalImagePath = false,
+    // The values are the totals of one serving nobody weighed (#1751): the
+    // sizes and the unit are then not used.
+    bool countedInServings = false,
   }) {
-    final double factorTo100g = factorTo100gFromBase(baseQuantity);
+    final double factorTo100g = countedInServings
+        ? 100 / MealEntity.countedServing
+        : factorTo100gFromBase(baseQuantity);
 
     double? multiplyIfNotNull(double? nutrimentValue) {
       return nutrimentValue != null ? nutrimentValue * factorTo100g : null;
     }
 
-    // A micronutrient the form did not pass (Simple mode shows none) keeps
-    // its stored value. One it passed is read like a macronutrient, so a
-    // blank field is unset for every nutrient alike (#1466).
+    // A micronutrient the form did not pass keeps its stored value, which is
+    // per 100 already: only a typed one is in the base quantity (#1751). One
+    // it passed is read like a macronutrient, so a blank field is unset for
+    // every nutrient alike (#1466).
     double? fromTextOrOld(String? text, double? oldValue) =>
-        multiplyIfNotNull(text == null ? oldValue : text.toDoubleOrNull());
+        text == null ? oldValue : multiplyIfNotNull(text.toDoubleOrNull());
 
     final newMealNutriments = MealNutrimentsEntity(
       energyKcal100: multiplyIfNotNull(kcalText.toDoubleOrNull()),
@@ -181,7 +187,7 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
       niacin100: oldMealEntity.nutriments.niacin100,
     );
 
-    return MealEntity(
+    final meal = MealEntity(
       // #167: a user-typed or scanned barcode wins over whatever came
       // from the originating OFF/FDC record, but only when the override
       // was actually supplied. Empty-string is treated as "clear" so a
@@ -222,6 +228,7 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
           ? null
           : (localImagePathOverride ?? oldMealEntity.localImagePath),
     );
+    return countedInServings ? meal.asCountedInServings() : meal;
   }
 
   /// Whether the form still holds the serving [old] came with. Imperial shows

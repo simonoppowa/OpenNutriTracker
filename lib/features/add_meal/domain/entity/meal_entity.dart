@@ -158,6 +158,29 @@ class MealEntity extends Equatable {
 
   bool get isSolid => solidUnits.contains(mealUnit);
 
+  /// What one serving of a food counted in servings takes in the per-100
+  /// basis everything is stored in. A placeholder, not a weight.
+  static const countedServing = 100.0;
+
+  /// The [servingUnit] that marks a food counted in servings.
+  static const countedServingUnit = 'serving';
+
+  /// True for a custom food saved without the weight of a serving (#1751).
+  /// Its [nutriments] are the totals of one serving, stored as if that
+  /// serving were [countedServing] g/ml, so it is offered and shown in
+  /// servings only: that 100 would read as a weight the app does not know.
+  ///
+  /// Kept in the fields a meal already had, so nothing stored before can be
+  /// one: the form wrote the food's own g, ml or g/ml as [servingUnit], and
+  /// the JSON import, which takes any unit, writes the same one as [mealUnit].
+  bool get isCountedInServings =>
+      servingUnit == countedServingUnit &&
+      servingQuantity == countedServing &&
+      mealUnit == _countedMealUnit;
+
+  /// The generic unit, as for any food that is neither a solid nor a liquid.
+  static const _countedMealUnit = 'g/ml';
+
   /// The values logging this food needs that it lacks; empty when it can
   /// be logged.
   ///
@@ -346,6 +369,32 @@ class MealEntity extends Equatable {
     servingSizeIsLocalized: servingSizeIsLocalized,
     portions: portions,
     portionsUnavailable: true,
+    localImagePath: localImagePath,
+    detailed: detailed,
+  );
+
+  /// The same meal marked as [isCountedInServings], with [nutriments] taken
+  /// as the totals of one serving. The only place that writes the mark. A
+  /// size goes, because it would be a weight again.
+  MealEntity asCountedInServings() => MealEntity(
+    code: code,
+    name: name,
+    brands: brands,
+    thumbnailImageUrl: thumbnailImageUrl,
+    mainImageUrl: mainImageUrl,
+    url: url,
+    mealQuantity: null,
+    mealUnit: _countedMealUnit,
+    servingQuantity: countedServing,
+    servingUnit: countedServingUnit,
+    servingSize: null,
+    nutriments: nutriments,
+    source: source,
+    backendSource: backendSource,
+    machineTranslatedName: machineTranslatedName,
+    servingSizeIsLocalized: servingSizeIsLocalized,
+    portions: portions,
+    portionsUnavailable: portionsUnavailable,
     localImagePath: localImagePath,
     detailed: detailed,
   );

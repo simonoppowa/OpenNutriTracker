@@ -16,13 +16,12 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dar
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_bloc.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/edit_meal_screen.dart';
-import 'package:opennutritracker/features/edit_meal/util/simple_form.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
-/// The simple form saves every food with a base amount and a serving of
-/// 100 in g/ml. The editor opens a food that form would change in the
-/// advanced form, whatever form the user last chose.
+/// A custom food opens in the form the user last chose. The simple form keeps
+/// whatever serving, size and unit it has (#1751). Any other food has no
+/// choice of form and opens in the advanced one.
 void main() {
   final getIt = GetIt.instance;
 
@@ -120,14 +119,15 @@ void main() {
       expect(advancedForm, findsNothing);
     });
 
-    testWidgets('opens a custom food with a 30 g serving in the advanced '
-        'form', (tester) async {
+    testWidgets('opens a custom food with a 30 g serving in the simple form', (
+      tester,
+    ) async {
       await pumpEditor(
         tester,
         meal(source: MealSourceEntity.custom, servingQuantity: 30),
       );
 
-      expect(advancedForm, findsOneWidget);
+      expect(advancedForm, findsNothing);
     });
 
     testWidgets('opens a food that is not custom in the advanced form', (
@@ -136,38 +136,6 @@ void main() {
       await pumpEditor(tester, meal(source: MealSourceEntity.off));
 
       expect(advancedForm, findsOneWidget);
-    });
-  });
-
-  group('simpleFormKeeps', () {
-    test('holds a food of 100 g/ml with a serving of 100 or none', () {
-      final custom = MealSourceEntity.custom;
-      expect(simpleFormKeeps(meal(source: custom)), isTrue);
-      expect(
-        simpleFormKeeps(meal(source: custom, servingQuantity: null)),
-        isTrue,
-      );
-      expect(
-        simpleFormKeeps(
-          meal(source: custom, mealQuantity: null, mealUnit: null),
-        ),
-        isTrue,
-      );
-      expect(simpleFormKeeps(meal(source: custom, mealUnit: 'g/ml')), isTrue);
-    });
-
-    test('does not hold any other serving, amount or unit', () {
-      final custom = MealSourceEntity.custom;
-      expect(
-        simpleFormKeeps(meal(source: custom, servingQuantity: 30)),
-        isFalse,
-      );
-      expect(
-        simpleFormKeeps(meal(source: custom, mealQuantity: '250')),
-        isFalse,
-      );
-      expect(simpleFormKeeps(meal(source: custom, mealUnit: 'g')), isFalse);
-      expect(simpleFormKeeps(meal(source: custom, mealUnit: 'ml')), isFalse);
     });
   });
 }

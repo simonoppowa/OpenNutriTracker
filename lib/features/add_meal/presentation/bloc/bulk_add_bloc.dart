@@ -325,6 +325,11 @@ class BulkAddRow extends Equatable {
     // relabels the row, clears the warning and logs the same wrong number.
     else if (meal?.servingQuantity != null)
       UnitDropdownItem.serving.toString(),
+    // A food counted in servings has no weight, so nothing else (#1751).
+    if (!(meal?.isCountedInServings ?? false)) ..._weightUnits,
+  ];
+
+  List<String> get _weightUnits => [
     if (meal?.isSolid ?? false) ...[
       UnitDropdownItem.g.toString(),
       UnitDropdownItem.oz.toString(),
@@ -342,8 +347,11 @@ class BulkAddRow extends Equatable {
     UnitDropdownItem.gml.toString(),
   ];
 
-  String get effectiveUnit =>
-      allowedUnits.contains(unit) ? unit : UnitDropdownItem.gml.toString();
+  String get effectiveUnit => allowedUnits.contains(unit)
+      ? unit
+      : (meal?.isCountedInServings ?? false)
+      ? UnitDropdownItem.serving.toString()
+      : UnitDropdownItem.gml.toString();
 
   /// True when the row's number would reach the diary meaning something
   /// other than what was asked for.
@@ -660,6 +668,7 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
   ) {
     final parsedQuantity = parsed.quantity;
     if (parsedQuantity != null) return _amountText(parsedQuantity);
+    if (meal != null && meal.isCountedInServings) return '1';
 
     if (meal != null && meal.hasServingValues) {
       final serving = meal.servingQuantity;
@@ -762,10 +771,17 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
       // warning while the amount stayed a weight, which is the #622
       // failure again with the warning switched off. Only for a pristine
       // row: anything the user typed or chose outranks a default.
-      if (!moved.isPristine) return moved;
+      // Except a weight on a food that has none (#1751): kept, 250 g would
+      // be logged as 250 servings.
+      final weightWithoutOne =
+          (moved.meal?.isCountedInServings ?? false) &&
+          moved.effectiveUnit != moved.unit;
+      if (!moved.isPristine && !weightWithoutOne) return moved;
       return moved.copyWith(
         amountText: _initialAmount(row.resolved.parsed, moved.meal, imperial),
         unit: _initialUnit(row.resolved.parsed, moved.meal, imperial),
+        unitChosenByUser: false,
+        amountEditedByUser: false,
       );
     });
   }

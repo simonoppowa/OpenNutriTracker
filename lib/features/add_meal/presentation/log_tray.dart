@@ -150,7 +150,8 @@ LogTrayItem? defaultLogTrayItem(
 
   final String unit;
   final double quantity;
-  if (meal.scalableServingQuantity != null && !defaultToRawFoodUnits) {
+  if (meal.scalableServingQuantity != null &&
+      (!defaultToRawFoodUnits || meal.isCountedInServings)) {
     unit = UnitDropdownItem.serving.toString();
     quantity = 1;
   } else {
