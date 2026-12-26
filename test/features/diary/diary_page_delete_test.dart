@@ -21,6 +21,7 @@ import 'package:opennutritracker/core/data/repository/tracked_day_repository.dar
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
@@ -62,9 +63,27 @@ import '../../helpers/test_l10n.dart';
 /// debited today's row and deleting its activity lowered today's goal.
 /// These drive the delete through the page itself — swipe back a day,
 /// long-press the entry, confirm — and check which row changed.
-class _FakeMealDetailBloc extends Fake implements MealDetailBloc {}
+class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
+  @override
+  Future<void> addIntake(
+    BuildContext context,
+    String unit,
+    String amountText,
+    IntakeTypeEntity type,
+    MealEntity meal,
+    DateTime day,
+  ) async {}
+}
 
-class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {}
+class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {
+  @override
+  Future<void> persistActivity(
+    String quantityText,
+    double totalKcalBurned,
+    PhysicalActivityEntity activityEntity,
+    DateTime day,
+  ) async {}
+}
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
   @override
@@ -410,5 +429,43 @@ void main() {
       expect(rowOf(today)!.calorieGoal, 1850, reason: 'was left at 2000');
       expect(rowOf(tomorrow), isNull);
     });
+  });
+
+  // #1689: the calendar dots, and the streak that follows the Diary, have to
+  // count the copy.
+  testWidgets('copying an entry to today reloads the Diary', (tester) async {
+    await setUpDiary(yesterdayHasRow: true);
+    await openYesterday(tester);
+    var reloads = 0;
+    final subscription = locator<DiaryBloc>().stream.listen((state) {
+      if (state is DiaryLoadedState) reloads++;
+    });
+    addTearDown(subscription.cancel);
+    final day = tester.widget<DayInfoWidget>(find.byType(DayInfoWidget));
+
+    day.onCopyIntake(day.breakfastIntake.single, null, null);
+    await settle(tester);
+    expect(reloads, 1);
+
+    day.onCopyActivity(
+      UserActivityEntity(
+        'custom',
+        0,
+        150,
+        yesterday,
+        const PhysicalActivityEntity(
+          PhysicalActivityEntity.customCode,
+          'Yoga',
+          '',
+          0,
+          [],
+          PhysicalActivityTypeEntity.sport,
+        ),
+        userKcal: 150,
+      ),
+      null,
+    );
+    await settle(tester);
+    expect(reloads, 2);
   });
 }

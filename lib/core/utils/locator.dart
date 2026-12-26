@@ -349,6 +349,11 @@ Future<void> initLocator() async {
           locator(),
           locator(),
           locator(),
+          onDiaryEntriesChanged: () {
+            locator<HomeBloc>().add(const LoadItemsEvent());
+            locator<DiaryBloc>().add(const LoadDiaryYearEvent());
+            locator<CalendarDayBloc>().add(const RefreshCalendarDayEvent());
+          },
         ),
   );
 

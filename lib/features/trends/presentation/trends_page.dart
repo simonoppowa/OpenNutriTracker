@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/day_rating_info_button.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
@@ -57,6 +58,10 @@ class _TrendsView extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return BlocBuilder<TrendsBloc, TrendsState>(
+      // A reload keeps the loaded page until its result is in: a spinner in
+      // between would flash and lose the scroll position on every resume.
+      buildWhen: (previous, current) =>
+          !(previous is TrendsLoaded && current is TrendsLoading),
       builder: (context, state) {
         if (state is! TrendsLoaded) {
           return const Center(child: CircularProgressIndicator());
@@ -154,7 +159,6 @@ class _StreakCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
-    final errorColor = Theme.of(context).colorScheme.error;
     final text = Theme.of(context).textTheme;
     final windowStart = CalendarDayCalc.addDays(today, -(rangeDays - 1));
     final weekEnd = today;
@@ -162,8 +166,7 @@ class _StreakCard extends StatelessWidget {
     // transition and can pull an eighth day into the week (#1224).
     final weekStart = CalendarDayCalc.addDays(weekEnd, -6);
 
-    bool onTrack(TrackedDayEntity d) =>
-        d.getCalendarDayRatingColor(context) != errorColor;
+    bool onTrack(TrackedDayEntity d) => d.isOnTrack;
 
     final onTrackDays = <DateTime>{
       for (final d in days)
@@ -218,6 +221,18 @@ class _StreakCard extends StatelessWidget {
                 style: text.bodySmall?.copyWith(color: palette.textMuted),
               ),
             ],
+          ),
+          DayRatingInfoButton(
+            identifier: 'trends-streak-info',
+            trackedDay: days
+                .where((d) => DateUtils.isSameDay(d.day, today))
+                .firstOrNull,
+            latestTrackedDay: days.isEmpty
+                ? null
+                : days.reduce((a, b) => a.day.isAfter(b.day) ? a : b),
+            date: today,
+            today: today,
+            pointsToDiary: true,
           ),
         ],
       ),
