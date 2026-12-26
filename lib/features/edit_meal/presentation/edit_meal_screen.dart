@@ -28,6 +28,7 @@ import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_bloc.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/widgets/default_meal_image.dart';
+import 'package:opennutritracker/features/edit_meal/presentation/widgets/salt_field.dart';
 import 'package:opennutritracker/features/edit_meal/util/simple_form.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -672,6 +673,11 @@ class _EditMealScreenState extends State<EditMealScreen> {
           const SizedBox(height: 16),
           _buildMicroField(_sodiumTextController, S.of(context).sodiumLabel, 'mg', perQtyHelper),
           const SizedBox(height: 16),
+          SaltField(
+            sodiumController: _sodiumTextController,
+            decoration: _microDecoration(S.of(context).saltLabel, 'g', perQtyHelper),
+          ),
+          const SizedBox(height: 16),
           _buildMicroField(_calciumTextController, S.of(context).calciumLabel, 'mg', perQtyHelper),
           const SizedBox(height: 16),
           _buildMicroField(_ironTextController, S.of(context).ironLabel, 'mg', perQtyHelper),
@@ -708,15 +714,21 @@ class _EditMealScreenState extends State<EditMealScreen> {
     return TextFormField(
       controller: controller,
       inputFormatters: CustomTextInputFormatter.doubleOnly(),
-      decoration: InputDecoration(
-        labelText: label,
-        suffixText: unit,
-        helperText: helperText,
-        border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM),
-      ),
+      decoration: _microDecoration(label, unit, helperText),
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
     );
   }
+
+  InputDecoration _microDecoration(
+    String label,
+    String unit,
+    String? helperText,
+  ) => InputDecoration(
+    labelText: label,
+    suffixText: unit,
+    helperText: helperText,
+    border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM),
+  );
 
   /// Returns "0" for empty / whitespace-only text, otherwise the original
   /// string. Used on the Simple-mode save path so a blank macro field is
