@@ -18,8 +18,12 @@ import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
+import 'package:opennutritracker/core/utils/day_range.dart';
 import 'package:opennutritracker/core/utils/export_write_verifier.dart';
+import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
@@ -103,6 +107,9 @@ class ExportDataUsecase {
   /// because their shape doesn't flatten cleanly. A user who wants both can
   /// run the export twice. See `docs/export-format.md` for the schema.
   ///
+  /// With a [range], only what the Diary lists on those days goes in; see
+  /// [assembleArchive].
+  ///
   /// Returns the [SavedExport] once the zip is written, or null when the
   /// user dismissed the save dialog. A save under another name than
   /// [exportZipFileName] is a success too: the platform picked a free name
@@ -121,9 +128,11 @@ class ExportDataUsecase {
     String userIntakeCsvFileName = 'user_intake.csv',
     String trackedDayCsvFileName = 'user_tracked_day.csv',
     String goalSettingsJsonFileName = 'goal_settings.json',
+    DayRange? range,
   }) async {
     final archive = await assembleArchive(
       format: format,
+      range: range,
       userActivityJsonFileName: userActivityJsonFileName,
       userIntakeJsonFileName: userIntakeJsonFileName,
       trackedDayJsonFileName: trackedDayJsonFileName,
@@ -219,6 +228,14 @@ class ExportDataUsecase {
   ///
   /// Extracted from @AzazelSensei's #1083, which had the seam and the test
   /// this exists for.
+  ///
+  /// With a [range] the bundle is a part of the diary to hand to someone,
+  /// not a backup (#694). It holds the intakes and activities listed on
+  /// those days, the rows of the days that have either, and the photos on
+  /// those intakes. Everything that belongs to the profile rather than to a
+  /// day (recipes, favourites, weight log, templates, goal settings) stays
+  /// out. A row without an entry is left out because it would read as a day
+  /// of 0 kcal.
   @visibleForTesting
   Future<Archive> assembleArchive({
     required ExportFormat format,
@@ -233,6 +250,7 @@ class ExportDataUsecase {
     String userActivityCsvFileName = 'user_activity.csv',
     String userIntakeCsvFileName = 'user_intake.csv',
     String trackedDayCsvFileName = 'user_tracked_day.csv',
+    DayRange? range,
   }) async {
     final archive = Archive();
     final imagePaths = <String>[];
@@ -240,9 +258,38 @@ class ExportDataUsecase {
     // Serialize the data and its boundary together before a boundary move
     // or profile switch can change either half of the backup.
     await withTrackedDayLock(() async {
+      final config = await _configRepository.getConfigDBO();
+      final offsetMinutes = ConfigEntity.fromConfigDBO(
+        config,
+      ).dayStartOffsetTotalMinutes;
+      // The days in [range] with an entry the export carries.
+      final exportedDays = <String>{};
+      // Also notes the day in [exportedDays], so the entries and activities
+      // have to be filtered before the tracked days.
+      bool takeIfInRange(DateTime moment, {bool clockReading = false}) {
+        if (range == null) return true;
+        final key = DayBoundaryCalc.dayKeyOf(
+          moment,
+          offsetMinutes,
+          clockReading: clockReading,
+        );
+        if (!range.containsKey(key)) return false;
+        exportedDays.add(key);
+        return true;
+      }
+
       // Activity dataset
-      final fullUserActivity = await _userActivityRepository
-          .getAllUserActivityDBO();
+      final fullUserActivity = [
+        for (final activity
+            in await _userActivityRepository.getAllUserActivityDBO())
+          // An imported workout's date is always a clock reading, as in
+          // UserActivityDataSource.
+          if (takeIfInRange(
+            activity.loggedWallClock,
+            clockReading: activity.externalId != null,
+          ))
+            activity,
+      ];
       if (format == ExportFormat.json) {
         final bytes = utf8.encode(
           jsonEncode(fullUserActivity.map((a) => a.toJson()).toList()),
@@ -260,7 +307,10 @@ class ExportDataUsecase {
       }
 
       // Intake dataset
-      final fullIntake = await _intakeRepository.getAllIntakesDBO();
+      final fullIntake = [
+        for (final intake in await _intakeRepository.getAllIntakesDBO())
+          if (takeIfInRange(intake.loggedWallClock)) intake,
+      ];
       if (format == ExportFormat.json) {
         final bytes = utf8.encode(
           jsonEncode(fullIntake.map((i) => i.toJson()).toList()),
@@ -276,7 +326,11 @@ class ExportDataUsecase {
       }
 
       // Tracked day dataset
-      final fullTrackedDay = await _trackedDayRepository.getAllTrackedDaysDBO();
+      final fullTrackedDay = [
+        for (final row in await _trackedDayRepository.getAllTrackedDaysDBO())
+          if (range == null || exportedDays.contains(row.day.toParsedDay()))
+            row,
+      ];
       if (format == ExportFormat.json) {
         final bytes = utf8.encode(
           jsonEncode(fullTrackedDay.map((d) => d.toJson()).toList()),
@@ -296,8 +350,7 @@ class ExportDataUsecase {
       // The boundary those rows are keyed by (#1317), so a restore under
       // another one can move them. Left out while this profile's rows have
       // none on record, which reads the same as a bundle from before it.
-      final keyedBy =
-          (await _configRepository.getConfigDBO()).trackedDaysOffsetMinutes;
+      final keyedBy = config.trackedDaysOffsetMinutes;
       if (keyedBy != null) {
         final bytes = utf8.encode(
           format == ExportFormat.json
@@ -308,6 +361,19 @@ class ExportDataUsecase {
             ? TrackedDayBoundaryRecord.jsonFileName
             : TrackedDayBoundaryRecord.csvFileName;
         archive.addFile(ArchiveFile(name, bytes.length, bytes));
+      }
+
+      if (range != null) {
+        if (format == ExportFormat.json) {
+          imagePaths.addAll(
+            userImagePaths(
+              recipes: const [],
+              customMeals: const [],
+              intakes: fullIntake,
+            ),
+          );
+        }
+        return;
       }
 
       // Recipes, photos, weight log and Custom activity templates — JSON
@@ -385,9 +451,7 @@ class ExportDataUsecase {
 
         // The profile's goal settings (#1363), so a restore after a reset or
         // a reinstall brings back the goals and not just the diary.
-        final goalSettings = GoalSettingsBackup.fromConfigDBO(
-          await _configRepository.getConfigDBO(),
-        );
+        final goalSettings = GoalSettingsBackup.fromConfigDBO(config);
         final goalSettingsBytes = utf8.encode(
           jsonEncode(goalSettings.toJson()),
         );

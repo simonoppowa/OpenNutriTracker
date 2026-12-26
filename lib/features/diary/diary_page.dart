@@ -12,9 +12,11 @@ import 'package:opennutritracker/core/utils/calc/met_calc.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:opennutritracker/features/diary/presentation/period_summary_screen.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/diary_table_calendar.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/day_info_widget.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
@@ -132,17 +134,36 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
           selectedDate: _selectedDate,
           focusedDate: _focusedDate,
         ),
-        if (!DateUtils.isSameDay(_selectedDate, _currentDate))
-          Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.only(right: Dimens.spacing8),
-              child: IconButton(
-                icon: const Icon(Icons.today_rounded),
-                onPressed: () => _onDateSelected(_currentDate, trackedDaysMap),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Dimens.spacing8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Semantics(
+                    identifier: 'diary-period-summary',
+                    child: TextButton.icon(
+                      onPressed: _openPeriodSummary,
+                      icon: const Icon(Icons.date_range_rounded),
+                      label: Text(
+                        S.of(context).periodSummaryLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ),
+              if (!DateUtils.isSameDay(_selectedDate, _currentDate))
+                IconButton(
+                  icon: const Icon(Icons.today_rounded),
+                  onPressed: () =>
+                      _onDateSelected(_currentDate, trackedDaysMap),
+                ),
+            ],
           ),
+        ),
         const SizedBox(height: Dimens.spacing8),
         // Swipe horizontally on the day's detail to step a day back / forward.
         GestureDetector(
@@ -192,6 +213,14 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
       ],
     );
   }
+
+  void _openPeriodSummary() => Navigator.of(context).pushNamed(
+    NavigationOptions.periodSummaryRoute,
+    arguments: PeriodSummaryScreenArguments(
+      today: _currentDate,
+      selectedDay: _selectedDate,
+    ),
+  );
 
   void _onDaySwipe(
     DragEndDetails details,
