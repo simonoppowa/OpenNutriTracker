@@ -86,6 +86,7 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
       try {
         emit(ExportImportLoadingState());
 
+        final previousTargets = await _weekdayKcalTargets();
         final result = event.format == ExportFormat.csv
             ? await _importDataUsecase.importDataCsv()
             : await _importDataUsecase.importData(
@@ -99,7 +100,7 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
                 favouriteJsonFileName: favouriteJsonFileName,
               );
         if (result) {
-          await _syncTodayGoals();
+          await _syncTodayGoals(previousTargets);
           emit(ExportImportSuccess());
         } else {
           emit(ExportImportInitial());
@@ -239,6 +240,17 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
     });
   }
 
+  /// Only used to bring days logged ahead in line afterwards, so failing to
+  /// read them does not fail the import.
+  Future<Map<int, int>> _weekdayKcalTargets() async {
+    try {
+      return await _settingsBloc.getWeekdayKcalTargets();
+    } catch (e, stackTrace) {
+      _log.warning('Could not read the weekday targets', e, stackTrace);
+      return const {};
+    }
+  }
+
   /// Brings today's tracked-day goals in line with the profile and the
   /// goal settings now on the device, the way the kcal, macro and nutrient
   /// goal screens do.
@@ -253,11 +265,15 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
   /// day boundary moved past midnight, an import between midnight and the
   /// boundary still refreshes the day Home and the Diary show (#1394).
   /// Resolved once, so both writes land on the same row.
-  Future<void> _syncTodayGoals() async {
+  ///
+  /// Days logged ahead of time follow when their weekday has a calorie
+  /// target now or had one before, in [previousTargets] (#749).
+  Future<void> _syncTodayGoals(Map<int, int> previousTargets) async {
     try {
       final day = await _settingsBloc.getCurrentLogicalDay();
       await _settingsBloc.updateTrackedDay(day);
       await _settingsBloc.applyUserNutrientGoals(day);
+      await _settingsBloc.updateDaysWithWeekdayTargets(previousTargets);
     } catch (e, stackTrace) {
       // The data is already imported. A stale goal on today's row is not
       // worth reporting the whole import as failed.

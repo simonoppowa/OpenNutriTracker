@@ -13,8 +13,8 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   various view toggles), so it stays consistent whichever profile is
 ///   active;
 /// - the **per-profile** [HiveDBProvider.configBox] holds the personal
-///   nutrition goals (kcal adjustment, macro split, per-meal kcal shares and
-///   the daily water goal) plus the health-import settings (opt-in flag,
+///   nutrition goals (kcal adjustment, macro split, per-meal kcal shares,
+///   weekday calorie targets and the daily water goal) plus the health-import settings (opt-in flag,
 ///   calorie-credit multiplier, import watermark), which differ from one
 ///   profile to the next. The health settings belong here because the
 ///   activity box they write into is itself per-profile
@@ -61,6 +61,7 @@ class ConfigDataSource {
       merged.userFatGoalPct = profile.userFatGoalPct;
       merged.mealKcalSharesPct = profile.mealKcalSharesPct;
       merged.dailyWaterGoalMl = profile.dailyWaterGoalMl;
+      merged.weekdayKcalTargets = profile.weekdayKcalTargets;
       merged.healthImportEnabled = profile.healthImportEnabled;
       merged.healthWorkoutKcalMultiplier = profile.healthWorkoutKcalMultiplier;
       merged.healthLastImportAt = profile.healthLastImportAt;
@@ -80,6 +81,7 @@ class ConfigDataSource {
       merged.userFatGoalPct = null;
       merged.mealKcalSharesPct = null;
       merged.dailyWaterGoalMl = null;
+      merged.weekdayKcalTargets = null;
       merged.healthImportEnabled = null;
       merged.healthWorkoutKcalMultiplier = null;
       merged.healthLastImportAt = null;
@@ -444,6 +446,12 @@ class ConfigDataSource {
     await _update((c) => c.userNutrientGoals = Map<String, double>.from(goals));
   }
 
+  /// Stores the calorie targets of chosen weekdays (#749). An empty map
+  /// turns the schedule off.
+  Future<void> setConfigWeekdayKcalTargets(Map<int, int> targets) async {
+    await _update((c) => c.weekdayKcalTargets = Map<int, int>.from(targets));
+  }
+
   /// Replaces every per-profile goal at once, as a restore from a backup
   /// does (#1363). One write, so the goals cannot end up half restored. A
   /// null clears that override and the app falls back to its default.
@@ -455,6 +463,7 @@ class ConfigDataSource {
     required Map<String, int>? mealKcalSharesPct,
     required int? dailyWaterGoalMl,
     required Map<String, double>? nutrientGoals,
+    required Map<int, int>? weekdayKcalTargets,
   }) async {
     await _update((c) {
       c.userKcalAdjustment = kcalAdjustment;
@@ -469,6 +478,9 @@ class ConfigDataSource {
       c.userNutrientGoals = nutrientGoals == null
           ? null
           : Map<String, double>.from(nutrientGoals);
+      c.weekdayKcalTargets = weekdayKcalTargets == null
+          ? null
+          : Map<int, int>.from(weekdayKcalTargets);
     });
   }
 

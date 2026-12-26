@@ -162,6 +162,7 @@ class SendIntakeToProfilesUsecase {
         // A day with no row has no activity: logging one creates the row.
         final kcalGoal = await getKcalGoal.getKcalGoal(
           totalKcalActivitiesParam: 0,
+          day: day,
         );
         await addTrackedDay.addNewTrackedDayIfAbsent(
           day,

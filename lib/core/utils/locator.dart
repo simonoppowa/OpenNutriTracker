@@ -778,10 +778,12 @@ Future<void> initLocator() async {
 
 /// The goals a tracked day starts from today, before activities — what
 /// `LogUserActivityUsecase` creates a row with. Only asked for when a
-/// profile lists entries without a single row (#1317).
+/// profile lists entries without a single row (#1317). They then start every
+/// one of those days, so today's weekday target must not enter (#749).
 Future<TrackedDayGoals> _currentTrackedDayGoals() async {
   final kcal = await locator<GetKcalGoalUsecase>().getKcalGoal(
     totalKcalActivitiesParam: 0,
+    applySchedule: false,
   );
   final macroGoals = locator<GetMacroGoalUsecase>();
   return (

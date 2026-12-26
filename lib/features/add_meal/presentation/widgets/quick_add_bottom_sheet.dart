@@ -234,6 +234,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       // A day with no row has no activity: logging one creates the row.
       final kcalGoal = await locator<GetKcalGoalUsecase>().getKcalGoal(
         totalKcalActivitiesParam: 0,
+        day: widget.day,
       );
       final macroGoal = locator<GetMacroGoalUsecase>();
       await addTrackedDay.addNewTrackedDayIfAbsent(

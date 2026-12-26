@@ -271,14 +271,19 @@ keeps its own goals. Those older builds ignore the file when they meet it.
   "nutrientGoals": {                // the Nutrient goals new days start with:
     "iron": 30.0,                   //   amounts of 0 or more, in the unit the
     "fibre": 40.0                   //   screen shows; a nutrient left out has
-  }                                 //   no goal of its own
+  },                                //   no goal of its own
+  "weekdayKcalTargets": {           // kcal target of chosen weekdays, 1 = Monday
+    "1": 2400,                      //   to 7 = Sunday, 500..10000; a weekday that
+    "6": 2800                       //   is not listed uses the normal goal
+  }
 }
 ```
 
 `null`, or a missing key, means the app default — no kcal adjustment, the
 60 / 15 / 25 carbs / protein / fat split, the 30 / 40 / 20 / 10 meal shares,
 the water goal seeded from the profile, the reference value for each
-nutrient — and importing it puts that goal back to the default. A file with
+nutrient, no weekday targets — and importing it puts that goal back to the
+default. A file with
 a value outside the ranges above, or a number that is not finite, is
 rejected, and the whole zip with it, before anything on the device changes.
 The tolerances

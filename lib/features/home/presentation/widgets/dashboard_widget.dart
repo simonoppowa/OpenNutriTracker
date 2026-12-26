@@ -6,6 +6,7 @@ import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/utils/weekday_name.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
 import 'package:percent_indicator/circular_percent_indicator.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -23,6 +24,9 @@ class DashboardWidget extends StatefulWidget {
   final double totalFatsGoal;
   final double totalProteinsGoal;
 
+  /// The ISO weekday whose own target [totalKcalDaily] is, or null (#749).
+  final int? kcalTargetWeekday;
+
   const DashboardWidget({
     super.key,
     required this.totalKcalSupplied,
@@ -35,6 +39,7 @@ class DashboardWidget extends StatefulWidget {
     required this.totalCarbsGoal,
     required this.totalFatsGoal,
     required this.totalProteinsGoal,
+    this.kcalTargetWeekday,
   });
 
   @override
@@ -177,6 +182,17 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                     ),
                   ),
                 ),
+                if (widget.kcalTargetWeekday case final weekday?) ...[
+                  const SizedBox(height: Dimens.spacing12),
+                  Text(
+                    S.of(context).homeWeekdayKcalTargetLabel(
+                          weekdayName(context, weekday),
+                        ),
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodySmall
+                        ?.copyWith(color: palette.textMuted),
+                  ),
+                ],
               ],
             ),
           ),

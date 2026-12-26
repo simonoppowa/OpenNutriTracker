@@ -135,6 +135,7 @@ Map<String, dynamic> _goalsJson() => {
   },
   'dailyWaterGoalMl': 2600,
   'nutrientGoals': {'iron': 30.0, 'fibre': 40},
+  'weekdayKcalTargets': {'1': 2400, '6': 2800},
 };
 
 /// Restoring a backup after a reset or reinstall must bring the goal
@@ -341,6 +342,7 @@ void main() {
     });
     await config.setConfigDailyWaterGoalMl(3100);
     await config.setConfigUserNutrientGoals({'iron': 30, 'sugars': 0});
+    await config.setConfigWeekdayKcalTargets({2: 2100, 7: 1900});
   }
 
   Future<Map<String, Object?>> goals() async {
@@ -353,6 +355,7 @@ void main() {
       'mealKcalSharesPct': c.mealKcalSharesPct,
       'dailyWaterGoalMl': c.dailyWaterGoalMl,
       'nutrientGoals': c.userNutrientGoals,
+      'weekdayKcalTargets': c.weekdayKcalTargets,
     };
   }
 
@@ -522,6 +525,22 @@ void main() {
     });
   });
 
+  test('a backup from before the weekday targets (#749) imports, and puts '
+      'them back to the default like any missing goal', () async {
+    await setCustomGoals();
+    writeZip({
+      ExportImportBloc.goalSettingsJsonFileName: jsonEncode(
+        _goalsJson()..remove('weekdayKcalTargets'),
+      ),
+    });
+
+    expect(await importJson(), isTrue);
+
+    final restored = await goals();
+    expect(restored['kcalAdjustment'], -300);
+    expect(restored['weekdayKcalTargets'], isNull);
+  });
+
   test('goal settings from a newer format are skipped and the rest of the '
       'archive still imports', () async {
     await setCustomGoals();
@@ -617,6 +636,26 @@ void main() {
       'nutrient goal negative': jsonEncode({
         ..._goalsJson(),
         'nutrientGoals': {'iron': -1},
+      }),
+      'weekday targets not an object': jsonEncode({
+        ..._goalsJson(),
+        'weekdayKcalTargets': [2400],
+      }),
+      'weekday target for an eighth day': jsonEncode({
+        ..._goalsJson(),
+        'weekdayKcalTargets': {'8': 2400},
+      }),
+      'weekday target under a day name': jsonEncode({
+        ..._goalsJson(),
+        'weekdayKcalTargets': {'monday': 2400},
+      }),
+      'weekday target out of range': jsonEncode({
+        ..._goalsJson(),
+        'weekdayKcalTargets': {'1': 2400, '2': 100},
+      }),
+      'weekday target not a whole number': jsonEncode({
+        ..._goalsJson(),
+        'weekdayKcalTargets': {'1': 2400.5},
       }),
     };
     final intake = jsonEncode([
@@ -943,6 +982,28 @@ void main() {
       },
     );
 
+    test('a day logged ahead follows the weekday target the backup '
+        'restores (#749)', () async {
+      final ahead = today.add(const Duration(days: 9));
+      final label = DateTime.utc(ahead.year, ahead.month, ahead.day);
+      await trackedDayBox.put(
+        label.toParsedDay(),
+        TrackedDayDBO(day: label, calorieGoal: 2744, caloriesTracked: 640),
+      );
+      writeZip({
+        ExportImportBloc.goalSettingsJsonFileName: jsonEncode({
+          ..._goalsJson(),
+          'weekdayKcalTargets': {'${label.weekday}': 2350},
+        }),
+      });
+
+      expect(await runImport(), isA<ExportImportSuccess>());
+
+      final row = trackedDayBox.get(label.toParsedDay())!;
+      expect(row.calorieGoal, 2350);
+      expect(row.caloriesTracked, 640);
+    });
+
     test("a rejected archive leaves today's row alone", () async {
       await trackedDayBox.put(today.toParsedDay(), staleToday());
       writeZip({ExportImportBloc.goalSettingsJsonFileName: '[]'});
@@ -962,7 +1023,8 @@ void main() {
         ..userProteinGoalPct = 0.6
         ..userFatGoalPct = 0.6
         ..mealKcalSharesPct = {'breakfast': 100}
-        ..dailyWaterGoalMl = 20;
+        ..dailyWaterGoalMl = 20
+        ..weekdayKcalTargets = {0: 2000, 1: 2400, 2: 3};
 
       final backup = GoalSettingsBackup.fromConfigDBO(stored);
       final reread = GoalSettingsBackup.fromJson(
@@ -975,6 +1037,7 @@ void main() {
       expect(reread.fatGoalPct, isNull);
       expect(reread.mealKcalSharesPct, isNull);
       expect(reread.dailyWaterGoalMl, isNull);
+      expect(reread.weekdayKcalTargets, {1: 2400});
     });
 
     test('writes a non-finite stored kcal adjustment or macro as null, so '
@@ -1013,6 +1076,7 @@ void main() {
         'mealKcalSharesPct',
         'dailyWaterGoalMl',
         'nutrientGoals',
+        'weekdayKcalTargets',
       });
     });
   });

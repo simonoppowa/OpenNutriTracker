@@ -220,6 +220,12 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // #749: the calorie target of chosen weekdays, in kcal, keyed by ISO
+  // weekday (1 = Monday). A weekday that is not in the map uses the normal
+  // goal, and null or an empty map means no schedule. Per profile, like the
+  // other goals.
+  @HiveField(70)
+  Map<int, int>? weekdayKcalTargets;
 
   // #1316: the goals set under Settings → Nutrient goals, keyed by
   // [NutrientGoalKeys]. Every tracked day created afterwards starts with
@@ -273,6 +279,7 @@ class ConfigDBO extends HiveObject {
     this.trackedDaysOffsetMinutes,
     this.localeSyncSeeded,
     this.hasLeftTip,
+    this.weekdayKcalTargets,
     this.userNutrientGoals,
   });
 

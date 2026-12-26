@@ -1,0 +1,568 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/user_activity_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
+import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_gender_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_pal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
+import 'package:opennutritracker/core/data/repository/config_repository.dart';
+import 'package:opennutritracker/core/data/repository/intake_repository.dart';
+import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
+import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
+import 'package:opennutritracker/core/data/repository/user_repository.dart';
+import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
+import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/add_user_activity_usercase.dart';
+import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_breakdown_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/extensions.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
+import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
+import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
+import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
+
+import '../fixture/physical_activity_entity_fixtures.dart';
+import '../helpers/fake_hive_db_provider.dart';
+import '../helpers/hive_test_setup.dart';
+
+class _FakeProductsRepository extends Fake implements ProductsRepository {}
+
+class _FakeSearchCache extends Fake implements RemoteSearchCacheDataSource {}
+
+class _FakeSetDayBoundary extends Fake implements SetDayBoundaryUsecase {}
+
+class _FakeContext extends Fake implements BuildContext {}
+
+class _FakeHomeBloc extends Fake implements HomeBloc {
+  @override
+  void add(HomeEvent event) {}
+}
+
+class _FakeDiaryBloc extends Fake implements DiaryBloc {
+  @override
+  void add(DiaryEvent event) {}
+}
+
+class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
+  @override
+  void add(CalendarDayEvent event) {}
+}
+
+class _FakeTrendsBloc extends Fake implements TrendsBloc {
+  @override
+  TrendsState get state => const TrendsInitial();
+
+  @override
+  void add(TrendsEvent event) {}
+}
+
+/// Fails to write the goal of [failsOn], as a full disk would.
+class _FlakyAddTrackedDay extends AddTrackedDayUsecase {
+  DateTime? failsOn;
+
+  _FlakyAddTrackedDay(super.trackedDayRepository);
+
+  @override
+  Future<void> updateDayCalorieGoal(DateTime day, double calorieGoal) async {
+    if (day.toParsedDay() == failsOn?.toParsedDay()) {
+      throw StateError('disk full');
+    }
+    await super.updateDayCalorieGoal(day, calorieGoal);
+  }
+}
+
+final _toast = MealEntity(
+  code: null,
+  name: 'Toast',
+  url: null,
+  mealQuantity: '100',
+  mealUnit: 'g',
+  servingQuantity: 100,
+  servingUnit: 'g',
+  servingSize: null,
+  nutriments: MealNutrimentsEntity(
+    energyKcal100: 200,
+    carbohydrates100: 40,
+    fat100: 2,
+    proteins100: 6,
+    sugars100: null,
+    saturatedFat100: null,
+    fiber100: null,
+  ),
+  source: MealSourceEntity.custom,
+);
+
+/// Calorie targets of chosen weekdays (#749), over real boxes.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  // 2026-10-05 is a Monday.
+  final monday = DateTime.utc(2026, 10, 5);
+  DateTime dayAfterMonday(int days) => monday.add(Duration(days: days));
+
+  late Box<ConfigDBO> appConfigBox;
+  late Box<ConfigDBO> configBox;
+  late Box<ConfigDBO> otherConfigBox;
+  late Box<UserDBO> userBox;
+  late Box<IntakeDBO> intakeBox;
+  late Box<TrackedDayDBO> trackedDayBox;
+  late Box<UserActivityDBO> activityBox;
+  late ConfigDataSource config;
+  late GetKcalGoalUsecase kcalGoal;
+  late GetMacroGoalUsecase macroGoal;
+  late GetKcalGoalBreakdownUsecase breakdown;
+  late LogUserActivityUsecase logActivity;
+  late MealDetailBloc mealDetailBloc;
+  late SettingsBloc settingsBloc;
+  late _FlakyAddTrackedDay addTrackedDay;
+  late ProfileBloc profileBloc;
+
+  setUpAll(() {
+    Hive.init('.');
+    registerHiveAdaptersOnce();
+  });
+
+  setUp(() async {
+    DayBoundaryCalc.clock = () => DateTime(2026, 10, 7, 12);
+    addTearDown(() => DayBoundaryCalc.clock = DateTime.now);
+
+    final tag = DateTime.now().microsecondsSinceEpoch;
+    Future<Box<T>> open<T>(String name) =>
+        Hive.openBox<T>('weekday_targets_${name}_$tag');
+    appConfigBox = await open<ConfigDBO>('app_config');
+    configBox = await open<ConfigDBO>('config');
+    otherConfigBox = await open<ConfigDBO>('other_config');
+    userBox = await open<UserDBO>('user');
+    intakeBox = await open<IntakeDBO>('intake');
+    trackedDayBox = await open<TrackedDayDBO>('day');
+    activityBox = await open<UserActivityDBO>('activity');
+    final db = FakeHiveDBProvider(
+      appConfigBox: appConfigBox,
+      configBox: configBox,
+      userBox: userBox,
+      intakeBox: intakeBox,
+      trackedDayBox: trackedDayBox,
+      userActivityBox: activityBox,
+    );
+    config = ConfigDataSource(db);
+    await config.initializeConfig();
+    await UserDataSource(db).saveUserData(
+      UserDBO(
+        birthday: DateTime(1990, 6, 15),
+        heightCM: 175,
+        weightKG: 72,
+        gender: UserGenderDBO.female,
+        goal: UserWeightGoalDBO.loseWeight,
+        pal: UserPALDBO.active,
+      ),
+    );
+
+    final configRepository = ConfigRepository(config);
+    final users = UserRepository(UserDataSource(db));
+    final activities = UserActivityRepository(UserActivityDataSource(db));
+    final trackedDays = TrackedDayRepository(TrackedDayDataSource(db));
+    addTrackedDay = _FlakyAddTrackedDay(trackedDays);
+    kcalGoal = GetKcalGoalUsecase(users, configRepository, activities);
+    macroGoal = GetMacroGoalUsecase(configRepository);
+    breakdown = GetKcalGoalBreakdownUsecase(
+      users,
+      configRepository,
+      activities,
+    );
+    logActivity = LogUserActivityUsecase(
+      AddUserActivityUsecase(activities),
+      addTrackedDay,
+      kcalGoal,
+      macroGoal,
+    );
+    mealDetailBloc = MealDetailBloc(
+      AddIntakeUsecase(IntakeRepository(IntakeDataSource(db))),
+      addTrackedDay,
+      kcalGoal,
+      macroGoal,
+      GetTrackedDayUsecase(trackedDays),
+      _FakeProductsRepository(),
+      _FakeSearchCache(),
+    );
+    settingsBloc = SettingsBloc(
+      GetConfigUsecase(configRepository),
+      AddConfigUsecase(configRepository),
+      addTrackedDay,
+      kcalGoal,
+      macroGoal,
+      _FakeSearchCache(),
+      GetTrackedDayUsecase(trackedDays),
+      _FakeSetDayBoundary(),
+    );
+    profileBloc = ProfileBloc(
+      GetUserUsecase(users),
+      AddUserUsecase(users),
+      addTrackedDay,
+      GetConfigUsecase(configRepository),
+      kcalGoal,
+    );
+    locator.registerSingleton<SettingsBloc>(settingsBloc);
+    locator.registerSingleton<HomeBloc>(_FakeHomeBloc());
+    locator.registerSingleton<DiaryBloc>(_FakeDiaryBloc());
+    locator.registerSingleton<CalendarDayBloc>(_FakeCalendarDayBloc());
+    locator.registerSingleton<TrendsBloc>(_FakeTrendsBloc());
+  });
+
+  tearDown(() async {
+    await mealDetailBloc.close();
+    await settingsBloc.close();
+    await profileBloc.close();
+    await locator.reset();
+    for (final box in <Box<dynamic>>[
+      appConfigBox,
+      configBox,
+      otherConfigBox,
+      userBox,
+      intakeBox,
+      trackedDayBox,
+      activityBox,
+    ]) {
+      await box.deleteFromDisk();
+    }
+  });
+
+  Future<double> normalGoal() => kcalGoal.getKcalGoal(applySchedule: false);
+
+  Future<void> logWalk(DateTime day) => logActivity.logActivity(
+    UserActivityEntity(
+      'walk-${day.toParsedDay()}',
+      30,
+      150,
+      day,
+      PhysicalActivityFixtures.moderateBicycling,
+    ),
+    day: day,
+  );
+
+  Future<void> logToast(DateTime day) => mealDetailBloc.addIntake(
+    _FakeContext(),
+    'g',
+    '100',
+    IntakeTypeEntity.breakfast,
+    _toast,
+    day,
+  );
+
+  TrackedDayDBO? row(DateTime day) => trackedDayBox.get(day.toParsedDay());
+
+  Future<void> putRow(DateTime day, double goal) => trackedDayBox.put(
+    day.toParsedDay(),
+    TrackedDayDBO(day: day, calorieGoal: goal, caloriesTracked: 300),
+  );
+
+  group('the goal of a day', () {
+    test('is the same on every weekday without a schedule', () async {
+      final goals = {
+        for (var i = 0; i < 7; i++)
+          await kcalGoal.getKcalGoal(day: dayAfterMonday(i)),
+        await kcalGoal.getKcalGoal(),
+        await normalGoal(),
+      };
+      expect(goals, hasLength(1));
+    });
+
+    test('is the target itself on its weekday, untouched by the weight goal '
+        'and the manual adjustment, and the normal goal on the rest', () async {
+      final before = await normalGoal();
+      await config.setConfigWeekdayKcalTargets({1: 2600, 6: 1800});
+      expect(await kcalGoal.getKcalGoal(day: monday), 2600);
+      expect(await kcalGoal.getKcalGoal(day: dayAfterMonday(5)), 1800);
+      expect(await kcalGoal.getKcalGoal(day: dayAfterMonday(1)), before);
+
+      await config.setConfigKcalAdjustment(-400);
+      final user = userBox.values.single
+        ..weightKG = 60
+        ..goal = UserWeightGoalDBO.gainWeight;
+      await user.save();
+      expect(await kcalGoal.getKcalGoal(day: monday), 2600);
+      expect(await kcalGoal.getKcalGoal(day: dayAfterMonday(1)), isNot(before));
+    });
+
+    test('adds the activities of that day, not those of today', () async {
+      await config.setConfigWeekdayKcalTargets({1: 2600});
+      await logWalk(DateTime.utc(2026, 10, 7));
+      expect(await kcalGoal.getKcalGoal(day: monday), 2600);
+
+      await logWalk(monday);
+      expect(await kcalGoal.getKcalGoal(day: monday), 2750);
+      expect(await kcalGoal.getKcalGoal(), await normalGoal());
+    });
+
+    test('is never below the recommended minimum of the user', () async {
+      await config.setConfigWeekdayKcalTargets({1: 600});
+      expect(await kcalGoal.getKcalGoal(day: monday), 1200);
+
+      final user = userBox.values.single..gender = UserGenderDBO.male;
+      await user.save();
+      expect(await kcalGoal.getKcalGoal(day: monday), 1500);
+
+      expect(
+        CalorieGoalCalc.effectiveScheduledKcalTarget(
+          600,
+          gender: UserGenderEntity.nonBinary,
+          caloriesProfile: CaloriesProfileEntity.testosteroneTypical,
+        ),
+        1500,
+      );
+    });
+
+    test('is the normal goal where the stored target is damaged', () async {
+      await config.setConfigWeekdayKcalTargets({
+        -1: 2000,
+        0: 2000,
+        1: 0,
+        2: -2000,
+        3: 499,
+        4: 10001,
+        5: 2100,
+        8: 2000,
+      });
+      final normal = await normalGoal();
+      for (var i = 0; i < 7; i++) {
+        expect(
+          await kcalGoal.getKcalGoal(day: dayAfterMonday(i)),
+          i == 4 ? 2100 : normal,
+          reason: 'weekday ${i + 1}',
+        );
+      }
+    });
+
+    test('changes at the day boundary, not at midnight', () async {
+      await config.setConfigDayStartOffset(4, 30);
+      await config.setConfigWeekdayKcalTargets({1: 2600, 2: 2200});
+
+      DayBoundaryCalc.clock = () => DateTime(2026, 10, 6, 4, 29);
+      expect(await kcalGoal.getKcalGoal(), 2600);
+      expect((await breakdown.getBreakdown()).totalKcalGoal, 2600);
+      DayBoundaryCalc.clock = () => DateTime(2026, 10, 6, 4, 30);
+      expect(await kcalGoal.getKcalGoal(), 2200);
+
+      // A moment is resolved, a Diary cell already names its day.
+      expect(await kcalGoal.getKcalGoal(day: DateTime(2026, 10, 6, 2)), 2600);
+      for (final cell in [DateTime.utc(2026, 10, 6), DateTime(2026, 10, 6)]) {
+        expect(await kcalGoal.getKcalGoal(day: cell), 2200);
+      }
+    });
+
+    test('is that of the row it is written to, at every hour of a year, '
+        'clock changes included', () async {
+      const boundary = 4 * 60 + 30;
+      final targets = {for (var day = 1; day <= 7; day++) day: 2000 + day};
+      await config.setConfigDayStartOffset(4, 30);
+      await config.setConfigWeekdayKcalTargets(targets);
+
+      for (var hour = 0; hour < 366 * 24; hour += 5) {
+        final moment = DateTime.fromMillisecondsSinceEpoch(
+          DateTime.utc(2026).millisecondsSinceEpoch + hour * 3600 * 1000 + 1,
+        );
+        final rowDay = DateTime.parse(
+          '${DayBoundaryCalc.dayKeyOf(moment, boundary)}T12:00:00Z',
+        );
+        expect(
+          await kcalGoal.getKcalGoal(day: moment),
+          targets[rowDay.weekday],
+          reason: '$moment',
+        );
+      }
+    });
+
+    test('is explained by the breakdown and split into macros', () async {
+      await config.setConfigWeekdayKcalTargets({3: 2400});
+      await logWalk(DateTime.utc(2026, 10, 7));
+
+      final result = await breakdown.getBreakdown();
+      final goal = await kcalGoal.getKcalGoal();
+      expect(goal, 2550);
+      expect(result.totalKcalGoal, goal);
+      expect(result.scheduledKcalTarget, 2400);
+      expect(result.scheduledWeekday, DateTime.wednesday);
+      expect(result.carbsGoalGrams, await macroGoal.getCarbsGoal(goal));
+    });
+  });
+
+  group('logging', () {
+    test('ahead of time files the goal of that day', () async {
+      final normal = await normalGoal();
+      await config.setConfigWeekdayKcalTargets({1: 2600});
+
+      await logToast(dayAfterMonday(7));
+      await logToast(dayAfterMonday(8));
+      await logWalk(dayAfterMonday(14));
+
+      expect(row(dayAfterMonday(7))!.calorieGoal, 2600);
+      expect(
+        row(dayAfterMonday(7))!.proteinGoal,
+        await macroGoal.getProteinsGoal(2600),
+      );
+      expect(row(dayAfterMonday(8))!.calorieGoal, normal);
+      expect(row(dayAfterMonday(14))!.calorieGoal, 2750);
+    });
+
+    test('shows the goal of a day that has no row yet', () async {
+      await config.setConfigWeekdayKcalTargets({1: 2600});
+      final loaded = mealDetailBloc.stream.first;
+      mealDetailBloc.add(LoadDailyTotalsEvent(dayAfterMonday(7)));
+      expect((await loaded).dayKcalGoal, 2600);
+    });
+  });
+
+  group('changing the schedule', () {
+    // Today is Wednesday, 2026-10-07.
+    test('rewrites today and days logged ahead, and no past day', () async {
+      final wednesdays = {
+        'last': DateTime.utc(2026, 9, 30),
+        'today': DateTime.utc(2026, 10, 7),
+        // A row keyed from a local label.
+        'next': DateTime(2026, 10, 14),
+      };
+      for (final day in wednesdays.values) {
+        await putRow(day, 1999);
+      }
+      await putRow(DateTime.utc(2026, 10, 8), 1888);
+      await logWalk(wednesdays['next']!);
+
+      await settingsBloc.setWeekdayKcalTargets({3: 2400});
+
+      expect(row(wednesdays['last']!)!.calorieGoal, 1999);
+      expect(row(wednesdays['today']!)!.calorieGoal, 2400);
+      expect(row(wednesdays['next']!)!.calorieGoal, 2550);
+      expect(row(wednesdays['next']!)!.caloriesTracked, 300);
+      expect(
+        row(DateTime.utc(2026, 10, 8))!.calorieGoal,
+        1888,
+        reason: 'Thursday has no target before or after',
+      );
+      expect(trackedDayBox, hasLength(4), reason: 'no row is created');
+    });
+
+    test('back to none restores the normal goal from today on', () async {
+      final normal = await normalGoal();
+      await settingsBloc.setWeekdayKcalTargets({3: 2400});
+      await putRow(DateTime.utc(2026, 9, 30), 2400);
+      await putRow(DateTime.utc(2026, 10, 7), 2400);
+      await putRow(DateTime.utc(2026, 10, 14), 2400);
+
+      await settingsBloc.setWeekdayKcalTargets({});
+
+      expect(await settingsBloc.getWeekdayKcalTargets(), isEmpty);
+      expect(row(DateTime.utc(2026, 9, 30))!.calorieGoal, 2400);
+      expect(row(DateTime.utc(2026, 10, 7))!.calorieGoal, normal);
+      expect(row(DateTime.utc(2026, 10, 14))!.calorieGoal, normal);
+    });
+
+    test('counts from the logical today', () async {
+      // 02:00 on Thursday with a 04:00 boundary is still Wednesday.
+      await config.setConfigDayStartOffset(4, 0);
+      DayBoundaryCalc.clock = () => DateTime(2026, 10, 8, 2);
+      await putRow(DateTime.utc(2026, 10, 7), 1999);
+
+      await settingsBloc.setWeekdayKcalTargets({3: 2400});
+
+      expect(row(DateTime.utc(2026, 10, 7))!.calorieGoal, 2400);
+    });
+  });
+
+  test('a failed change leaves the previous schedule and rows, and a retry '
+      'brings every row in line', () async {
+    final normal = await normalGoal();
+    final today = DateTime.utc(2026, 10, 7);
+    final nextWednesday = DateTime.utc(2026, 10, 14);
+    await settingsBloc.setWeekdayKcalTargets({3: 2400});
+    await putRow(today, 2400);
+    await putRow(nextWednesday, 2400);
+
+    addTrackedDay.failsOn = nextWednesday;
+    await expectLater(settingsBloc.setWeekdayKcalTargets({}), throwsStateError);
+    expect(await settingsBloc.getWeekdayKcalTargets(), {3: 2400});
+    expect(row(today)!.calorieGoal, 2400);
+
+    addTrackedDay.failsOn = null;
+    await settingsBloc.setWeekdayKcalTargets({});
+    expect(row(today)!.calorieGoal, normal);
+    expect(row(nextWednesday)!.calorieGoal, normal);
+  });
+
+  test('a profile change that raises the minimum also raises the target of '
+      'a day logged ahead, and of no past day', () async {
+    await settingsBloc.setWeekdayKcalTargets({5: 1200});
+    await putRow(DateTime.utc(2026, 10, 2), 1200);
+    await putRow(DateTime.utc(2026, 10, 9), 1200);
+
+    final user = await profileBloc.getUser();
+    user.gender = UserGenderEntity.male;
+    await profileBloc.updateUser(user);
+
+    expect(row(DateTime.utc(2026, 10, 2))!.calorieGoal, 1200);
+    expect(row(DateTime.utc(2026, 10, 9))!.calorieGoal, 1500);
+  });
+
+  group('storage', () {
+    test('keeps the targets with the profile', () async {
+      await config.setConfigWeekdayKcalTargets({1: 2600});
+      final other = ConfigDataSource(
+        FakeHiveDBProvider(
+          appConfigBox: appConfigBox,
+          configBox: otherConfigBox,
+        ),
+      );
+      expect((await other.getConfig()).weekdayKcalTargets, isNull);
+      await other.initializeConfig();
+      await other.setConfigWeekdayKcalTargets({2: 2000});
+      expect((await config.getConfig()).weekdayKcalTargets, {1: 2600});
+    });
+
+    test(
+      'survives closing the box, and other settings do not drop it',
+      () async {
+        await config.setConfigWeekdayKcalTargets({1: 2600, 7: 1900});
+        await config.setConfigKcalAdjustment(100);
+        await configBox.close();
+        configBox = await Hive.openBox<ConfigDBO>(configBox.name);
+
+        final reopened = ConfigDataSource(
+          FakeHiveDBProvider(appConfigBox: appConfigBox, configBox: configBox),
+        );
+        expect((await reopened.getConfig()).weekdayKcalTargets, {
+          1: 2600,
+          7: 1900,
+        });
+      },
+    );
+  });
+}

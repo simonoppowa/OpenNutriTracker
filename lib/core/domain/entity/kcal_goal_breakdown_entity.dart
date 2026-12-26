@@ -54,8 +54,15 @@ class KcalGoalBreakdownEntity extends Equatable {
   // Step 4 — kcal burned by today's logged activities.
   final double activityKcal;
 
-  /// The resulting goal; always equals
-  /// TDEE + effective adjustment + manual offset + activity kcal, and always
+  /// The target set for today's weekday, or null on a day without one. It
+  /// replaces steps 1 to 3 (#749).
+  final double? scheduledKcalTarget;
+
+  /// The ISO weekday [scheduledKcalTarget] is set for.
+  final int? scheduledWeekday;
+
+  /// The resulting goal: [scheduledKcalTarget], or without one
+  /// TDEE + effective adjustment + manual offset, plus activity kcal. Always
   /// equals [CalorieGoalCalc.getTotalKcalGoal] for the same inputs.
   final double totalKcalGoal;
 
@@ -91,6 +98,8 @@ class KcalGoalBreakdownEntity extends Equatable {
     required this.effectiveAdjustmentKcal,
     required this.manualKcalAdjustment,
     required this.activityKcal,
+    this.scheduledKcalTarget,
+    this.scheduledWeekday,
     required this.totalKcalGoal,
     required this.carbsFractionGoal,
     required this.fatsFractionGoal,
@@ -115,6 +124,8 @@ class KcalGoalBreakdownEntity extends Equatable {
     double? userCarbsGoalPct,
     double? userFatsGoalPct,
     double? userProteinsGoalPct,
+    int? scheduledKcalTarget,
+    int? scheduledWeekday,
   }) {
     final palValue = PalCalc.getPALValueFromActivityCategory(user);
 
@@ -179,6 +190,7 @@ class KcalGoalBreakdownEntity extends Equatable {
       totalKcalActivities,
       kcalUserAdjustment: userKcalAdjustment,
       caloriesTaperEnabled: user.caloriesTaperEnabled,
+      scheduledKcalTarget: scheduledKcalTarget,
     );
 
     final carbsGrams = MacroCalc.getTotalCarbsGoal(
@@ -215,6 +227,14 @@ class KcalGoalBreakdownEntity extends Equatable {
       effectiveAdjustmentKcal: effectiveAdjustment,
       manualKcalAdjustment: userKcalAdjustment ?? 0,
       activityKcal: totalKcalActivities,
+      scheduledKcalTarget: scheduledKcalTarget == null
+          ? null
+          : CalorieGoalCalc.effectiveScheduledKcalTarget(
+              scheduledKcalTarget,
+              gender: user.gender,
+              caloriesProfile: user.caloriesProfile,
+            ),
+      scheduledWeekday: scheduledKcalTarget == null ? null : scheduledWeekday,
       totalKcalGoal: totalGoal,
       carbsFractionGoal: userCarbsGoalPct ?? MacroCalc.defaultCarbsPercentageGoal,
       fatsFractionGoal: userFatsGoalPct ?? MacroCalc.defaultFatsPercentageGoal,
@@ -248,6 +268,8 @@ class KcalGoalBreakdownEntity extends Equatable {
     effectiveAdjustmentKcal,
     manualKcalAdjustment,
     activityKcal,
+    scheduledKcalTarget,
+    scheduledWeekday,
     totalKcalGoal,
     carbsFractionGoal,
     fatsFractionGoal,

@@ -65,6 +65,8 @@ class _GoalWithWorkoutToday extends Fake implements GetKcalGoalUsecase {
     UserEntity? userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
+    DateTime? day,
+    bool applySchedule = true,
   }) async => _baseGoal + (totalKcalActivitiesParam ?? _burnedToday);
 }
 

@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
+import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 
 class ConfigEntity extends Equatable {
   // #150: keys for the per-meal kcal share map. Kept as plain strings rather
@@ -68,6 +69,11 @@ class ConfigEntity extends Equatable {
   // Only valid amounts; a nutrient that is absent uses its default. Null
   // means never saved, an empty map that the user cleared them.
   final Map<String, double>? userNutrientGoals;
+
+  /// Calorie targets of chosen weekdays in kcal, keyed by ISO weekday
+  /// (1 = Monday), as stored (#749). A weekday without an entry uses the
+  /// normal goal; empty means no schedule.
+  final Map<int, int> weekdayKcalTargets;
   // #84: whether the user has acknowledged the one-time content warning
   // shown before the fasting timer becomes usable. Defaults to false; the
   // warning is shown until the user explicitly taps "I understand, enable
@@ -263,6 +269,7 @@ class ConfigEntity extends Equatable {
     this.dayStartOffsetMinutes = 0,
     this.dailyWaterGoalMl,
     this.userNutrientGoals,
+    this.weekdayKcalTargets = const <int, int>{},
     this.fastingWarningAcknowledged = false,
     this.useMaterialYou = true,
     this.accentColor,
@@ -380,6 +387,7 @@ class ConfigEntity extends Equatable {
     userNutrientGoals: dbo.userNutrientGoals == null
         ? null
         : NutrientGoalKeys.sanitise(dbo.userNutrientGoals),
+    weekdayKcalTargets: validWeekdayKcalTargets(dbo.weekdayKcalTargets),
     fastingWarningAcknowledged: dbo.fastingWarningAcknowledged ?? false,
     useMaterialYou: dbo.useMaterialYou ?? true,
     accentColor: _normaliseAccentColor(dbo.accentColor),
@@ -418,6 +426,17 @@ class ConfigEntity extends Equatable {
     if (!keys.every(raw.containsKey)) return null;
     return {for (final k in keys) k: raw[k] ?? 0};
   }
+
+  /// The entries of [raw] that name a weekday and hold a usable target. The
+  /// rest is damaged and dropped, so those days use the normal goal (#749).
+  static Map<int, int> validWeekdayKcalTargets(Map<int, int>? raw) => {
+    for (final MapEntry(key: weekday, value: kcal) in (raw ?? const {}).entries)
+      if (weekday >= DateTime.monday &&
+          weekday <= DateTime.sunday &&
+          kcal >= Ranges.minStoredWeekdayKcalTarget &&
+          kcal <= Ranges.maxWeekdayKcalTarget)
+        weekday: kcal,
+  };
 
   static int _normaliseOffsetHours(int? raw) {
     if (raw == null) return 0;
@@ -494,6 +513,7 @@ class ConfigEntity extends Equatable {
     dayStartOffsetMinutes,
     dailyWaterGoalMl,
     userNutrientGoals,
+    weekdayKcalTargets,
     fastingWarningAcknowledged,
     useMaterialYou,
     accentColor,

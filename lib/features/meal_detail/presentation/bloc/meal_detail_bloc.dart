@@ -125,6 +125,7 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
           // A day with no row has no activity: logging one creates the row.
           final goal = await _getKcalGoalUsecase.getKcalGoal(
             totalKcalActivitiesParam: 0,
+            day: event.day,
           );
           emit(
             state.copyWith(
@@ -319,6 +320,7 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
       // A day with no row has no activity: logging one creates the row.
       final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal(
         totalKcalActivitiesParam: 0,
+        day: day,
       );
       final totalCarbsGoal = await _getMacroGoalUsecase.getCarbsGoal(
         totalKcalGoal,

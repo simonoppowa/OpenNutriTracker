@@ -17,6 +17,9 @@ class HomeLoadingState extends HomeState {
 class HomeLoadedState extends HomeState {
   final bool showDisclaimerDialog;
   final double totalKcalDaily;
+  // #749: the ISO weekday whose own target today's goal is, or null on a
+  // day with the normal goal.
+  final int? kcalTargetWeekday;
   final double totalKcalLeft;
   final double totalKcalSupplied;
   final double totalKcalBurned;
@@ -94,6 +97,7 @@ class HomeLoadedState extends HomeState {
     required this.waterMlToday,
     required this.waterGoalMl,
     required this.waterIntakes,
+    this.kcalTargetWeekday,
     this.showActivityTracking = true,
     this.showMealMacros = true,
   });
@@ -108,6 +112,7 @@ class HomeLoadedState extends HomeState {
     bodyWeightUnit,
     userWeightKg,
     totalKcalDaily,
+    kcalTargetWeekday,
     waterMlToday,
     waterGoalMl,
     waterIntakes,

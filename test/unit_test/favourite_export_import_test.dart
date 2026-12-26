@@ -170,6 +170,7 @@ class _EmptyConfigRepository extends ConfigRepository {
     required Map<String, int>? mealKcalSharesPct,
     required int? dailyWaterGoalMl,
     required Map<String, double>? nutrientGoals,
+    required Map<int, int>? weekdayKcalTargets,
   }) async {}
 }
 

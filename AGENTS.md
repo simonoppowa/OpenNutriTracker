@@ -332,6 +332,7 @@ Calculation utilities live in `lib/core/utils/calc/`:
 - **TDEE** — `TDEECalc.getTDEEKcalIOM2005()` (IOM 2005 gender-specific equation). A WHO 2001 formula exists but is unused.
 - **Calorie goal** — TDEE + weight-goal adjustment (±500 kcal) + optional user kcal offset + today's burned activity kcal.
 - **Macro defaults** — 60% carbs / 25% fat / 15% protein of total kcal goal. Per-macro overrides stored in `ConfigEntity`.
+- **Weekday targets** — an absolute kcal target per ISO weekday (`ConfigEntity.weekdayKcalTargets`) replaces the calorie goal on that day; activities are still added, and it is never below the recommended minimum. `GetKcalGoalUsecase.getKcalGoal(day:)` applies it: pass the day whenever the goal is for a day other than now.
 - **MET** — `MetCalc` converts MET × weight × hours to burned kcal for activities.
 
 ### Data export / import

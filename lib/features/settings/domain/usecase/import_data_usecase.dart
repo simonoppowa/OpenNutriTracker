@@ -179,6 +179,7 @@ class ImportDataUsecase {
         intakeDBOs,
         trackedDayDBOs,
         keyedBy,
+        goalSettings: goalSettings,
       );
       if (recipeDBOs != null) {
         await _recipeRepository.addAllRecipeDBOs(recipeDBOs);
@@ -194,17 +195,6 @@ class ImportDataUsecase {
       if (favouriteDBOs != null) {
         // Upsert by identity while retaining favourites not in this backup.
         await _favouriteMealRepository.addAllFavouriteDBOs(favouriteDBOs);
-      }
-      if (goalSettings != null) {
-        await _configRepository.setConfigGoalSettings(
-          kcalAdjustment: goalSettings.kcalAdjustment,
-          carbGoalPct: goalSettings.carbGoalPct,
-          proteinGoalPct: goalSettings.proteinGoalPct,
-          fatGoalPct: goalSettings.fatGoalPct,
-          mealKcalSharesPct: goalSettings.mealKcalSharesPct,
-          dailyWaterGoalMl: goalSettings.dailyWaterGoalMl,
-          nutrientGoals: goalSettings.nutrientGoals,
-        );
       }
 
       final recipeDir = await UserImageStorage.ensureDirectory(
@@ -285,16 +275,33 @@ class ImportDataUsecase {
   /// boundary the archive recorded, [keyedBy], onto the configured one
   /// (#1317). Under the tracked-day lock, so no writer adds an entry to a
   /// row between the import writing it and the move.
+  ///
+  /// The [goalSettings] go in before the move: a row it has to create starts
+  /// from one with the same weekday target (#749), and the archive's rows
+  /// were stored under the archive's targets.
   Future<void> _writeEntriesAndRows(
     List<UserActivityDBO> activities,
     List<IntakeDBO> intakes,
     List<TrackedDayDBO> trackedDays,
-    int? keyedBy,
-  ) => withTrackedDayLock(() async {
+    int? keyedBy, {
+    GoalSettingsBackup? goalSettings,
+  }) => withTrackedDayLock(() async {
     Future<void> write() async {
       await _userActivityRepository.upsertAllUserActivityDBOs(activities);
       await _intakeRepository.upsertAllIntakeDBOs(intakes);
       await _trackedDayRepository.addAllTrackedDays(trackedDays);
+      if (goalSettings != null) {
+        await _configRepository.setConfigGoalSettings(
+          kcalAdjustment: goalSettings.kcalAdjustment,
+          carbGoalPct: goalSettings.carbGoalPct,
+          proteinGoalPct: goalSettings.proteinGoalPct,
+          fatGoalPct: goalSettings.fatGoalPct,
+          mealKcalSharesPct: goalSettings.mealKcalSharesPct,
+          dailyWaterGoalMl: goalSettings.dailyWaterGoalMl,
+          nutrientGoals: goalSettings.nutrientGoals,
+          weekdayKcalTargets: goalSettings.weekdayKcalTargets,
+        );
+      }
     }
 
     final restore = _restoreTrackedDays;
