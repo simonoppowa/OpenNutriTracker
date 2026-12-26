@@ -65,14 +65,14 @@ import '../../helpers/test_l10n.dart';
 /// long-press the entry, confirm — and check which row changed.
 class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
   @override
-  Future<void> addIntake(
+  Future<bool> addIntake(
     BuildContext context,
     String unit,
     String amountText,
     IntakeTypeEntity type,
     MealEntity meal,
     DateTime day,
-  ) async {}
+  ) async => true;
 }
 
 class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {

@@ -8,8 +8,11 @@ import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart'
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 
 part 'custom_meals_event.dart';
 part 'custom_meals_state.dart';
@@ -25,10 +28,6 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
   final FavouriteMealRepository _favouriteMealRepository; // #1307
   final OtherProfileDiariesUsecase _otherProfileDiaries; // #1421
 
-  /// Called after a delete or merge has changed diary entries and the totals
-  /// of their days, so the tabs that show those can reload (#1689).
-  final void Function()? _onDiaryEntriesChanged;
-
   CustomMealsBloc(
     this._customMealDataSource,
     this._getIntakeUsecase,
@@ -36,10 +35,8 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
     this._addTrackedDayUsecase,
     this._mergeCustomMealsUseCase,
     this._favouriteMealRepository,
-    this._otherProfileDiaries, {
-    void Function()? onDiaryEntriesChanged,
-  }) : _onDiaryEntriesChanged = onDiaryEntriesChanged,
-       super(CustomMealsInitial()) {
+    this._otherProfileDiaries,
+  ) : super(CustomMealsInitial()) {
     on<LoadCustomMealsEvent>((event, emit) async {
       emit(CustomMealsLoadingState());
       try {
@@ -87,12 +84,12 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
           return true;
         });
         if (deleted != true) return;
-        _onDiaryEntriesChanged?.call();
         add(LoadCustomMealsEvent());
       } catch (error) {
         log.severe(error);
         emit(_changeFailed());
       }
+      _reloadDiaryScreens();
     });
 
     on<MergeCustomMealsEvent>((event, emit) async {
@@ -104,7 +101,6 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
               .then((result) => result),
         );
         if (result == null) return;
-        _onDiaryEntriesChanged?.call();
         final meals = _customMealDataSource
             .getAllCustomMeals()
             .map(MealEntity.fromMealDBO)
@@ -120,7 +116,16 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
         log.severe(error);
         emit(_changeFailed());
       }
+      _reloadDiaryScreens();
     });
+  }
+
+  /// Has Home, the Diary and Trends read the entries again, which they keep
+  /// loaded behind the Custom Meals tab. A failed delete or merge needs it
+  /// too: it may have changed some entries before it failed.
+  void _reloadDiaryScreens() {
+    locator<HomeBloc>().add(const LoadItemsEvent());
+    reloadDiaryAndTrends();
   }
 
   /// The state after a failed delete or merge: the list to try again from,
