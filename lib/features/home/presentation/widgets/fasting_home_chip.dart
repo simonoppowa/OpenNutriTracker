@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -15,6 +17,20 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// rest of #84.
 class FastingHomeChip extends StatelessWidget {
   const FastingHomeChip({super.key});
+
+  static const _iconSize = 18.0;
+
+  /// The height of the chip during a fast, also while there is none.
+  static double heightOf(BuildContext context) {
+    final label = TextPainter(
+      text: TextSpan(text: ' ', style: Theme.of(context).textTheme.labelLarge),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final line = math.max(label.height, _iconSize);
+    label.dispose();
+    return Dimens.spacing4 + 2 * (Dimens.spacing12 + Dimens.hairline) + line;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -81,7 +97,11 @@ class _FastingHomeChipView extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.timer_rounded, size: 18, color: accent),
+                      Icon(
+                        Icons.timer_rounded,
+                        size: FastingHomeChip._iconSize,
+                        color: accent,
+                      ),
                       const SizedBox(width: Dimens.spacing8),
                       Text(
                         S.of(context).fastingHomeChipBody(remaining),
