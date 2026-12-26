@@ -304,8 +304,9 @@ Only goals that belong to a profile are in the file:
   puts the nutrient goals back to the defaults, as a `null` does. After an
   import, today's row takes the goals now stored, if any were ever saved.
 - **Device-wide preferences** — theme, accent colour, language, units, kJ /
-  kcal, reminders, the diary day boundary, view toggles, food sources — are
-  shared by every profile on the device, so a restore into one profile should
+  kcal, reminders, the diary day boundary, view toggles (including the one
+  that hides the per-meal calorie targets), food sources — are shared by
+  every profile on the device, so a restore into one profile should
   not change them for the others. Reminders also need the system's permission
   on the new device, and the privacy consents must be given there, not
   carried over in a file. They survive a profile reset; after a reinstall they

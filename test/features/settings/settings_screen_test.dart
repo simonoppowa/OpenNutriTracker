@@ -64,6 +64,15 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   @override
   Future<void> setShowMealMacros(bool showMealMacros) =>
       (mealMacrosSaved = Completer<void>()).future;
+
+  Completer<void>? mealTargetsSaved;
+  bool? mealTargetsValue;
+
+  @override
+  Future<void> setShowMealKcalTargets(bool show) {
+    mealTargetsValue = show;
+    return (mealTargetsSaved = Completer<void>()).future;
+  }
 }
 
 /// The screen resolves these in `initState` and only calls them from
@@ -71,8 +80,10 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
 class _FakeProfileBloc extends Fake implements ProfileBloc {}
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
+  final List<HomeEvent> added = [];
+
   @override
-  void add(HomeEvent event) {}
+  void add(HomeEvent event) => added.add(event);
 }
 
 class _FakeDiaryBloc extends Fake implements DiaryBloc {
@@ -83,8 +94,10 @@ class _FakeDiaryBloc extends Fake implements DiaryBloc {
 }
 
 class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
+  final List<CalendarDayEvent> added = [];
+
   @override
-  void add(CalendarDayEvent event) {}
+  void add(CalendarDayEvent event) => added.add(event);
 }
 
 class _FakeTrendsBloc extends Fake implements TrendsBloc {
@@ -558,6 +571,52 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(diaryBloc.added, contains(isA<LoadDiaryYearEvent>()));
+  });
+
+  testWidgets('the per-meal targets switch is on by default, and turning it '
+      'off reloads Home and the open Diary day once stored (#1642)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    final tile = find.widgetWithText(
+      SwitchListTile,
+      l10nEn.settingsShowMealKcalTargetsLabel,
+    );
+    await tester.scrollUntilVisible(
+      tile,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Semantics &&
+            w.properties.identifier == 'settings-show-meal-kcal-targets',
+      ),
+      findsOneWidget,
+    );
+
+    final homeBloc = locator<HomeBloc>() as _FakeHomeBloc;
+    final dayBloc = locator<CalendarDayBloc>() as _FakeCalendarDayBloc;
+    homeBloc.added.clear();
+    dayBloc.added.clear();
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+
+    // Not before the flag is stored, or both read the old one back.
+    final settingsBloc = locator<SettingsBloc>() as _FakeSettingsBloc;
+    expect(settingsBloc.mealTargetsValue, isFalse);
+    expect(homeBloc.added, isEmpty);
+    expect(dayBloc.added, isEmpty);
+
+    settingsBloc.mealTargetsSaved!.complete();
+    await tester.pumpAndSettle();
+
+    expect(homeBloc.added, contains(isA<LoadItemsEvent>()));
+    expect(dayBloc.added, contains(isA<RefreshCalendarDayEvent>()));
   });
 
   testWidgets('Support OpenNutriTracker is the first About row, with a '

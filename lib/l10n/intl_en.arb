@@ -1160,6 +1160,7 @@
   "settingsSaturatedFatGoalDescription": "Daily saturated fat cap in grams. Default reference is 20g.",
   "settingsSaturatedFatGoalLabel": "Saturated fat goal",
   "settingsShowActivityTracking": "Show Activity Tracking",
+  "settingsShowMealKcalTargetsLabel": "Show Per-Meal Calorie Targets",
   "settingsShowMealMacros": "Show Meal Macros",
   "settingsShowMicronutrientsLabel": "Show Micronutrients",
   "settingsShowAiFeaturesLabel": "Show AI Features",

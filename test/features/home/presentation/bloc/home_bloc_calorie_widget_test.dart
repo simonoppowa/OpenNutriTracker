@@ -142,11 +142,13 @@ void main() {
   tearDown(() => DayBoundaryCalc.clock = DateTime.now);
 
   var boxTag = 0;
+  late ConfigDataSource configs;
 
   /// A Home whose load runs [duringLoad] at its first intake read.
   Future<HomeBloc> home(
     CalorieWidgetStore store, {
     void Function()? duringLoad,
+    bool showMealKcalTargets = true,
   }) async {
     final db = FakeHiveDBProvider(
       configBox: await Hive.openBox<ConfigDBO>(
@@ -154,9 +156,10 @@ void main() {
         bytes: Uint8List(0),
       ),
     );
-    final configs = ConfigDataSource(db);
+    configs = ConfigDataSource(db);
     await configs.initializeConfig();
     await configs.setConfigDayStartOffsetHours(4);
+    await configs.setConfigShowMealKcalTargets(showMealKcalTargets);
     final configRepository = ConfigRepository(configs);
 
     final bloc = HomeBloc(
@@ -186,6 +189,64 @@ void main() {
     await bloc.stream.firstWhere((state) => state is HomeLoadedState);
     await pumpEventQueue();
   }
+
+  for (final (shown, targets) in [
+    (true, [600, 800, 400, 200]),
+    (false, [0, 0, 0, 0]),
+  ]) {
+    test('per-meal targets are $targets when their switch is $shown, with '
+        'the shares and the daily goal unchanged (#1642)', () async {
+      final bloc = await home(_RecordingStore(), showMealKcalTargets: shown);
+      await load(bloc);
+
+      final state = bloc.state as HomeLoadedState;
+      expect([
+        state.breakfastKcalTarget,
+        state.lunchKcalTarget,
+        state.dinnerKcalTarget,
+        state.snackKcalTarget,
+      ], targets);
+      expect(
+        [
+          state.breakfastSharePct,
+          state.lunchSharePct,
+          state.dinnerSharePct,
+          state.snackSharePct,
+        ],
+        [30, 40, 20, 10],
+      );
+      expect(state.totalKcalDaily, 2000);
+    });
+  }
+
+  test('switching the per-meal targets off while Home is still loading '
+      'leaves them off (#1642)', () async {
+    late final HomeBloc bloc;
+    var switched = false;
+    bloc = await home(
+      _RecordingStore(),
+      // The load has already read the config with the targets on.
+      duringLoad: () {
+        if (switched) return;
+        switched = true;
+        unawaited(configs.setConfigShowMealKcalTargets(false));
+        bloc.add(const LoadItemsEvent());
+      },
+    );
+
+    await load(bloc);
+
+    final state = bloc.state as HomeLoadedState;
+    expect(
+      [
+        state.breakfastKcalTarget,
+        state.lunchKcalTarget,
+        state.dinnerKcalTarget,
+        state.snackKcalTarget,
+      ],
+      [0, 0, 0, 0],
+    );
+  });
 
   test('a load that crosses the day boundary stamps the widget with the day '
       'it read, not the one it finished in', () async {

@@ -134,7 +134,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
   bool get _hasMealKcalTarget =>
       widget.mealKcalTarget != null && widget.mealKcalTarget! > 0;
 
-  bool get _shouldShowHeaderSummary => totalKcal > 0 || _hasMealKcalTarget;
+  bool get _shouldShowHeaderSummary =>
+      widget.intakeList.isNotEmpty || _hasMealKcalTarget;
 
   String _buildHeaderSummary(BuildContext context) {
     final consumed = EnergyDisplay.formatValue(context, totalKcal);
@@ -197,8 +198,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                 Flexible(
                   child: Text(
                     _buildHeaderSummary(context),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                    // No line limit: on a narrow phone or at a large font
+                    // the macros wrap rather than being cut off (#1642).
                     style: textTheme.labelMedium?.copyWith(
                       color: palette.textMuted,
                       fontWeight: FontWeight.w700,

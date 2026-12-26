@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
@@ -17,6 +19,8 @@ import 'package:opennutritracker/core/presentation/widgets/intake_card.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/diary_sort_type.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
+import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -111,9 +115,9 @@ IntakeEntity _buildIntake({
   String name = 'Test Meal',
   required double amount,
   required double kcal100,
-  required double carbs100,
-  required double fat100,
-  required double protein100,
+  required double? carbs100,
+  required double? fat100,
+  required double? protein100,
 }) {
   return IntakeEntity(
     id: id,
@@ -530,6 +534,258 @@ void main() {
       expect(paragraph.size.height, lessThan(35));
     },
   );
+
+  // #1642: the per-meal targets can be turned off, which reaches the header
+  // as a target of 0, and each meal's macros stay readable.
+  Widget section({
+    required double? target,
+    required List<IntakeEntity> intakeList,
+    bool usesKilojoules = false,
+    bool diary = false,
+    double textScale = 1,
+    Locale locale = const Locale('en'),
+    String Function(S s)? title,
+  }) => ChangeNotifierProvider<EnergyUnitProvider>(
+    create: (_) => EnergyUnitProvider(usesKilojoules: usesKilojoules),
+    child: MaterialApp(
+      theme: buildAppTheme(AppPalette.light),
+      locale: locale,
+      localizationsDelegates: S.localizationsDelegates,
+      supportedLocales: S.supportedLocales,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: Builder(
+            builder: (context) => IntakeVerticalList(
+              day: DateTime(2026, 1, 1),
+              title: (title ?? (s) => s.breakfastLabel)(S.of(context)),
+              listIcon: Icons.bakery_dining_outlined,
+              addMealType: AddMealType.breakfastType,
+              intakeList: intakeList,
+              usesImperialUnits: false,
+              mealKcalTarget: target,
+              sortType: diary ? DiarySortType.timeAdded : null,
+              onSortTypeChanged: diary ? (_) {} : null,
+              onDeleteIntakeCallback: (_, _) {},
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  String macros(int carbs, int fat, int protein) =>
+      '$carbs ${l10nEn.carbsLabelShort}  '
+      '$fat ${l10nEn.fatLabelShort}  '
+      '$protein ${l10nEn.proteinLabelShort}';
+
+  group('per-meal targets off (#1642)', () {
+    for (final (usesKilojoules, on, off) in [
+      (false, '200 / 583 ', '200 ${l10nEn.kcalLabel}'),
+      (true, '837 / 2439 ', '837 ${l10nEn.kjLabel}'),
+    ]) {
+      final unit = usesKilojoules ? 'kJ' : 'kcal';
+
+      testWidgets('on: the header reads consumed / target in $unit', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          section(
+            target: 583,
+            intakeList: intakes,
+            usesKilojoules: usesKilojoules,
+          ),
+        );
+        await tester.pump();
+
+        expect(find.textContaining(on), findsOneWidget);
+        expect(find.textContaining(macros(20, 10, 5)), findsOneWidget);
+      });
+
+      testWidgets('off: the header reads only what was eaten in $unit, with '
+          'the macros', (tester) async {
+        await tester.pumpWidget(
+          section(
+            target: 0,
+            intakeList: intakes,
+            usesKilojoules: usesKilojoules,
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text('$off\n${macros(20, 10, 5)}'), findsOneWidget);
+        expect(find.textContaining(' / '), findsNothing);
+      });
+    }
+
+    testWidgets('an empty meal reads 0 / target when on, and nothing when '
+        'off', (tester) async {
+      await tester.pumpWidget(section(target: 583, intakeList: const []));
+      await tester.pump();
+      expect(find.textContaining('0 / 583'), findsOneWidget);
+
+      await tester.pumpWidget(section(target: 0, intakeList: const []));
+      await tester.pump();
+      expect(find.textContaining(' / '), findsNothing);
+      expect(find.textContaining(l10nEn.kcalLabel), findsNothing);
+      expect(find.text(l10nEn.breakfastLabel), findsOneWidget);
+    });
+
+    testWidgets('a meal with only 0 kcal foods still reads 0 when off', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        section(
+          target: 0,
+          intakeList: [
+            _buildIntake(
+              id: 'water',
+              amount: 100,
+              kcal100: 0,
+              carbs100: 0,
+              fat100: 0,
+              protein100: 0,
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+
+      // Only the header: the food's own card reads "0 kcal" as well.
+      final header = find
+          .ancestor(
+            of: find.text(l10nEn.breakfastLabel),
+            matching: find.byType(Row),
+          )
+          .first;
+      expect(
+        find.descendant(
+          of: header,
+          matching: find.text('0 ${l10nEn.kcalLabel}'),
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  testWidgets('a food without macros adds nothing to the meal totals', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      section(
+        target: 0,
+        intakeList: [
+          intakes.single,
+          _buildIntake(
+            id: 'no-macros',
+            amount: 100,
+            kcal100: 50,
+            carbs100: null,
+            fat100: null,
+            protein100: null,
+          ),
+          _buildIntake(
+            id: 'carbs-only',
+            amount: 100,
+            kcal100: 40,
+            carbs100: 10,
+            fat100: null,
+            protein100: null,
+          ),
+        ],
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.text('290 ${l10nEn.kcalLabel}\n${macros(30, 10, 5)}'),
+      findsOneWidget,
+    );
+  });
+
+  // In the app's own font: the test font is far wider than Nunito.
+  group('the header shows every macro (#1642)', () {
+    setUpAll(() async {
+      final bytes = File('fonts/Nunito.ttf').readAsBytesSync();
+      final loader = FontLoader('Nunito')
+        ..addFont(Future.value(ByteData.sublistView(bytes)));
+      await loader.load();
+    });
+
+    final large = [
+      _buildIntake(
+        amount: 100,
+        kcal100: 1234,
+        carbs100: 120,
+        fat100: 45,
+        protein100: 60,
+      ),
+    ];
+
+    for (final (locale, scale, target) in [
+      // The Diary's sort button narrows the header, so this one was cut off
+      // at the default font size already.
+      (const Locale('en'), 1.0, 2000.0),
+      (const Locale('en'), 1.0, 0.0),
+      (const Locale('de'), 2.0, 2000.0),
+      (const Locale('de'), 2.0, 0.0),
+    ]) {
+      testWidgets('in ${locale.languageCode} at ${scale}x on a 360 dp phone, '
+          'target $target', (tester) async {
+        tester.view.physicalSize = const Size(360, 1600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final s = lookupS(locale);
+
+        for (final title in [
+          (S s) => s.breakfastLabel,
+          (S s) => s.lunchLabel,
+          (S s) => s.dinnerLabel,
+        ]) {
+          await tester.pumpWidget(
+            section(
+              target: target,
+              intakeList: large,
+              diary: true,
+              textScale: scale,
+              locale: locale,
+              title: title,
+            ),
+          );
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+
+          final summary = tester.renderObject<RenderParagraph>(
+            find.textContaining('120 ${s.carbsLabelShort}'),
+          );
+          expect(summary.didExceedMaxLines, isFalse);
+          // The last macro has to be painted inside the text's own box.
+          final text = summary.text.toPlainText();
+          final protein = '60 ${s.proteinLabelShort}';
+          expect(text, endsWith(protein));
+          final boxes = summary.getBoxesForSelection(
+            TextSelection(
+              baseOffset: text.length - protein.length,
+              extentOffset: text.length,
+            ),
+          );
+          expect(boxes, isNotEmpty);
+          expect(boxes.last.bottom, lessThanOrEqualTo(summary.size.height + 1));
+
+          // One line: two would be taller than twice the font size.
+          final heading = tester.renderObject<RenderParagraph>(
+            find.text(title(s)),
+          );
+          expect(heading.size.height, lessThan(21 * scale * 2));
+        }
+      });
+    }
+  });
 
   testWidgets('a profile switch queued during a drag between meals waits '
       'for the delete', (WidgetTester tester) async {
