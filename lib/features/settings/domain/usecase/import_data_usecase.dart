@@ -25,6 +25,7 @@ import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
+import 'package:opennutritracker/features/settings/domain/health_deletions_backup.dart';
 import 'package:opennutritracker/features/settings/domain/tracked_day_boundary_record.dart';
 
 /// Opens the system file picker for a single file of any type and resolves
@@ -168,12 +169,33 @@ class ImportDataUsecase {
             ),
           );
 
-    final keyedBy = _decodeBoundary(
+    // The health records deleted before the backup (#1422), absent from
+    // zips written before they were exported or without any deletion.
+    final healthDeletions = _decodeOptional(
+      archive.findFile(HealthDeletionsBackup.jsonFileName),
+      HealthDeletionsBackup.fromJson,
+    );
+
+    final keyedBy = _decodeOptional(
       archive.findFile(TrackedDayBoundaryRecord.jsonFileName),
       TrackedDayBoundaryRecord.fromJson,
     );
 
     final imported = await withTrackedDayLockOnProfile(() async {
+      if (healthDeletions != null) {
+        // First, so a write that fails further down cannot leave a restored
+        // diary whose deleted workouts the health import would bring back.
+        // They only steer that import: a workout already in the diary, or
+        // restored by this archive, stays.
+        await _configRepository.mergeConfigHealthDeletedWorkouts(
+          HealthDeletionsBackup.forImportWindow(
+            healthDeletions,
+            now: DateTime.now(),
+            lastImportAt:
+                (await _configRepository.getConfigDBO()).healthLastImportAt,
+          ),
+        );
+      }
       await _writeEntriesAndRows(
         userActivityDBOs,
         intakeDBOs,
@@ -264,7 +286,7 @@ class ImportDataUsecase {
       CsvDataExporter.parseTrackedDaysFromCsv,
     );
 
-    final keyedBy = _decodeBoundary(
+    final keyedBy = _decodeOptional(
       archive.findFile(TrackedDayBoundaryRecord.csvFileName),
       TrackedDayBoundaryRecord.fromCsv,
     );
@@ -307,10 +329,10 @@ class ImportDataUsecase {
     );
   });
 
-  /// The boundary the archive's rows are keyed by, from [entry], or null
-  /// when the archive records none (#1317). A record that is not a
-  /// boundary rejects the archive, like any other unreadable entry.
-  int? _decodeBoundary(ArchiveFile? entry, int? Function(String) parse) {
+  /// What [parse] reads from [entry], or null when the archive has no such
+  /// entry. An entry [parse] refuses rejects the archive, like any other
+  /// unreadable one.
+  T? _decodeOptional<T>(ArchiveFile? entry, T? Function(String) parse) {
     if (entry == null) return null;
     return ExportImportFailure.guardSync(
       ExportImportFailureReason.unreadableOrWrongFormat,
