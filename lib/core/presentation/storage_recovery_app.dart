@@ -1,8 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:opennutritracker/core/l10n/app_locales.dart';
 import 'package:opennutritracker/core/utils/hive_box_recovery.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
+import 'package:opennutritracker/generated/l10n.dart';
 
 class StorageRecoveryApp extends StatelessWidget {
   const StorageRecoveryApp({
@@ -14,6 +17,9 @@ class StorageRecoveryApp extends StatelessWidget {
     super.key,
   });
 
+  /// Computed once: WidgetsApp compares the list by identity.
+  static final _locales = appLocales(S.supportedLocales);
+
   final String errorCode;
   final Future<void> Function() onRetry;
 
@@ -21,17 +27,25 @@ class StorageRecoveryApp extends StatelessWidget {
   /// with any, the data files may have been changed. Null when unknown.
   final List<String>? backupFolders;
 
-  /// The boxes [onRecover] would cut, shown before the user confirms.
+  /// The boxes [onRecover] would repair, shown before the user confirms.
   final List<DamagedHiveBox> damagedBoxes;
 
-  /// Cuts boxes that lost their last writes back to their intact part. Only
-  /// given for `hive_box_damaged_at_end`; never for a possible wrong key.
+  /// Repairs [damagedBoxes]. Only given for `hive_box_damaged_at_end` and
+  /// `hive_box_damaged`; never for a possible wrong key.
   final Future<HiveRecoveryResult> Function()? onRecover;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
+      // Follows the device: the language picked in the app is in a box.
+      localizationsDelegates: const [
+        S.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ],
+      supportedLocales: _locales,
       home: _StorageRecoveryScreen(
         errorCode: errorCode,
         onRetry: onRetry,
@@ -94,17 +108,9 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final box in widget.damagedBoxes)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(_describe(box)),
-                ),
-              const SizedBox(height: 8),
-              const Text(
-                'Everything saved after the damage is lost. Entries you '
-                'changed or deleted since then may return as they were. The '
-                'damaged files are copied on this device first.',
-              ),
+              for (final repair in HiveBoxRepair.values)
+                ..._describeRepair(S.of(context), repair),
+              const Text('The damaged files are copied on this device first.'),
             ],
           ),
         ),
@@ -139,7 +145,7 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
       final result = await widget.onRecover!();
       _backupFolders.add(_folderName(result.backupDirectory));
     } catch (error) {
-      // Any other error came before the first cut: nothing has changed.
+      // Any other error came before the first box was changed.
       if (error is HiveRecoveryInterruptedException) {
         _backupFolders.add(_folderName(error.backupDirectory));
       }
@@ -159,6 +165,48 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
     await _retry();
   }
 
+  /// The boxes that get [repair], each with what it keeps, and what is lost.
+  List<Widget> _describeRepair(S s, HiveBoxRepair repair) {
+    final boxes = widget.damagedBoxes.where((box) => box.repair == repair);
+    if (boxes.isEmpty) return const [];
+    return [
+      for (final box in boxes)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            repair == HiveBoxRepair.reset ? _label(box) : _describe(box),
+          ),
+        ),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Text(switch (repair) {
+          HiveBoxRepair.cutEnd =>
+            'Everything saved after the damage is lost. Entries you '
+                'changed or deleted since then may return as they were.',
+          HiveBoxRepair.dropDamaged => s.storageRecoveryDamagedEntriesLost,
+          HiveBoxRepair.reset => s.storageRecoverySearchResultsLost,
+        }),
+      ),
+      // Without its date a saved result counts as old, and without the
+      // language kept among the dates all of them are dropped.
+      if (repair != HiveBoxRepair.reset &&
+          boxes.any((box) => box.name == _searchDatesBox))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Text(s.storageRecoverySearchResultsMayClear),
+        ),
+      if (boxes.any((box) => box.name == _profileBox))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Text(s.storageRecoveryProfileMayBeMissing),
+        ),
+    ];
+  }
+
+  static final _profileBox = HiveDBProvider.profileBoxName.toLowerCase();
+  static final _searchDatesBox = HiveDBProvider.cachedOffMealTimestampsBoxName
+      .toLowerCase();
+
   /// What happened to the files so far, ending in a space unless empty.
   String get _fileState {
     final folders = {...?widget.backupFolders, ..._backupFolders};
@@ -177,17 +225,20 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
 
   static String _folderName(String path) => path.split('/').last;
 
-  static String _describe(DamagedHiveBox box) {
+  static String _label(DamagedHiveBox box) {
     // Boxes of any profile but the first are named `<base>_<suffix>`.
     final parts = box.name.split('_');
     final label = _boxLabels[parts.first] ?? parts.first;
-    final profile = parts.length > 1 ? ' (additional profile)' : '';
+    return parts.length > 1 ? '$label (additional profile)' : label;
+  }
+
+  static String _describe(DamagedHiveBox box) {
     final entries = box.keptEntries == 1
         ? '1 entry'
         : '${box.keptEntries} entries';
     final percent = box.keptBytes * 100 ~/ box.totalBytes;
     final share = percent == 0 ? 'less than 1%' : 'about $percent%';
-    return '$label$profile: keeps $entries, $share of the file';
+    return '${_label(box)}: keeps $entries, $share of the file';
   }
 
   /// What each box holds, by its name on disk (lower case).
@@ -275,7 +326,14 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
                                 ),
                               )
                             : const Icon(Icons.healing_rounded),
-                        label: const Text('Repair and keep the readable data'),
+                        label: Text(
+                          widget.damagedBoxes.isNotEmpty &&
+                                  widget.damagedBoxes.every(
+                                    (box) => box.repair == HiveBoxRepair.reset,
+                                  )
+                              ? S.of(context).storageRecoveryClearSearchResults
+                              : 'Repair and keep the readable data',
+                        ),
                       ),
                     ),
                     const SizedBox(height: 8),
