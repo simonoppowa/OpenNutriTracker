@@ -2,11 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
+import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 
 // #1689: deleting or merging a custom meal changes diary entries and the
@@ -37,6 +39,20 @@ class _FakeGetIntake extends Fake implements GetIntakeUsecase {
 class _FakeDeleteIntake extends Fake implements DeleteIntakeUsecase {}
 
 class _FakeAddTrackedDay extends Fake implements AddTrackedDayUsecase {}
+
+/// The only profile there is.
+class _FakeOtherProfiles extends Fake implements OtherProfileDiariesUsecase {
+  @override
+  Future<void> forEachLoggingCustomMeal(
+    String mealKey,
+    Future<void> Function(
+      IntakeRepository intakeRepository,
+      AddTrackedDayUsecase addTrackedDayUsecase,
+    )
+    action, {
+    required Future<void> Function() onActive,
+  }) => onActive();
+}
 
 class _FakeMerge extends Fake implements MergeCustomMealsUseCase {
   bool throws = false;
@@ -71,6 +87,7 @@ void main() {
       _FakeAddTrackedDay(),
       merge,
       _FakeFavourites(),
+      _FakeOtherProfiles(),
       onDiaryEntriesChanged: () => reloads++,
     );
   });
@@ -97,9 +114,9 @@ void main() {
     meals.throws = true;
     merge.throws = true;
     bloc.add(DeleteCustomMealEvent('soup'));
-    await bloc.stream.firstWhere((s) => s is CustomMealsFailedState);
+    await bloc.stream.firstWhere((s) => s is CustomMealsChangeFailedState);
     bloc.add(MergeCustomMealsEvent(loserKey: 'a', winnerKey: 'b'));
-    await bloc.stream.firstWhere((s) => s is CustomMealsFailedState);
+    await bloc.stream.firstWhere((s) => s is CustomMealsChangeFailedState);
     expect(reloads, 0);
   });
 }
