@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
+import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
@@ -133,6 +134,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           ),
           usesImperialFoodUnits: config.usesImperialFoodUnits,
           dayStartMinutes: dayStartMinutes,
+          chartOrder: config.trendsChartOrder,
         ));
       } catch (e) {
         emit(TrendsFailed(e.toString()));

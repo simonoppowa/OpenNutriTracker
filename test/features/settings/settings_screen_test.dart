@@ -6,6 +6,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -21,6 +23,7 @@ import 'package:opennutritracker/features/settings/presentation/bloc/tip_jar_cub
 import 'package:opennutritracker/features/settings/presentation/support/support_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/settings_rows.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/ai_assist_dialog.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/trends_chart_order_screen.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -202,6 +205,12 @@ void _register({FlutterSecureStorage? storage}) {
   getIt.registerSingleton<AiEndpointProbeRunner>(
     AiEndpointProbeRunner(credentials, _FakeProber()),
   );
+}
+
+class _FakeGetConfigUsecase extends Fake implements GetConfigUsecase {
+  @override
+  Future<ConfigEntity> getConfig() async =>
+      const ConfigEntity(true, true, false, AppThemeEntity.system);
 }
 
 /// Pushes the settings route the way the app does, so the screen reads its
@@ -410,6 +419,27 @@ void main() {
     expect(find.byType(AiAssistDialog), findsNothing);
     expect(find.byType(SettingsScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the Trends chart order opens from its own tile (#531)', (
+    tester,
+  ) async {
+    locator.registerSingleton<GetConfigUsecase>(_FakeGetConfigUsecase());
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    final tile = find.bySemanticsIdentifier('settings-trends-chart-order');
+    await tester.scrollUntilVisible(
+      tile,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TrendsChartOrderScreen), findsOneWidget);
   });
 
   testWidgets('Show AI Features off hides the AI meal assistance row and '

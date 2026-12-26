@@ -2,6 +2,7 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 
 class AddConfigUsecase {
   final ConfigRepository _configRepository;
@@ -104,6 +105,10 @@ class AddConfigUsecase {
     Map<String, bool> visibility,
   ) async {
     await _configRepository.setConfigNutrientPanelVisibility(visibility);
+  }
+
+  Future<void> setConfigTrendsChartOrder(List<TrendsChart> order) async {
+    await _configRepository.setConfigTrendsChartOrder(order);
   }
 
   Future<void> setConfigDailyWaterGoalMl(int goalMl) async {

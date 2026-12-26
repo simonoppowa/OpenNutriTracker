@@ -520,6 +520,39 @@
   "trendsPerWeekSuffix": "/week",
   "trendsWeeksToGoalLabel": "weeks to goal",
   "trendsWaterLabel": "Water",
+  "trendsChartOrderMoveUp": "Move {chart} up",
+  "@trendsChartOrderMoveUp": {
+    "description": "Tooltip and screen reader label of the up arrow beside a chart in Settings, Trends chart order. {chart} is the chart's heading, such as Weight.",
+    "placeholders": {
+      "chart": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsChartOrderMoveDown": "Move {chart} down",
+  "@trendsChartOrderMoveDown": {
+    "description": "Like trendsChartOrderMoveUp, for the down arrow.",
+    "placeholders": {
+      "chart": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsChartOrderPosition": "{chart}, {position} of {count}",
+  "@trendsChartOrderPosition": {
+    "description": "Read by a screen reader only: a chart's heading and its place in the order, such as Weight, 1 of 4.",
+    "placeholders": {
+      "chart": {
+        "type": "String"
+      },
+      "position": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importAction": "Import",
   "importActivityConfirmContent": "These activities will be added to today.",
   "importActivityConfirmTitle": "Import {count} activities?",
@@ -1182,6 +1215,9 @@
   "settingsThemeLabel": "Theme",
   "settingsThemeLightLabel": "Light",
   "settingsThemeSystemDefaultLabel": "System default",
+  "settingsTrendsChartOrderHelp": "Trends shows the charts in this order, from top to bottom. Use the arrows to move a chart.",
+  "settingsTrendsChartOrderLabel": "Trends chart order",
+  "settingsTrendsChartOrderSubtitle": "Pick which chart comes first on Trends",
   "settingsUnitsLabel": "Units",
   "settingsFoodUnitsLabel": "Food units",
   "settingsHeightUnitsLabel": "Height units",
