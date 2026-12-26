@@ -43,7 +43,18 @@ class SearchProductByBarcodeUseCase {
 
   static final _log = Logger('SearchProductByBarcodeUseCase');
 
-  Future<MealEntity> searchProductByBarcode(String barcode) async {
+  /// The first two steps alone: what the device already has for [barcode],
+  /// or null when only a request could answer.
+  ///
+  /// Open Food Facts stores a 12-digit UPC-A code in its 13-digit form, with
+  /// a zero in front, and the food is kept here under that one.
+  MealEntity? findStored(String barcode) {
+    final stored = _findStoredAs(barcode);
+    if (stored != null || barcode.length != 12) return stored;
+    return _findStoredAs('0$barcode');
+  }
+
+  MealEntity? _findStoredAs(String barcode) {
     final customMatch = _customMealDataSource
         .getAllCustomMeals()
         .where((dbo) => dbo.code != null && dbo.code == barcode)
@@ -56,6 +67,13 @@ class SearchProductByBarcodeUseCase {
     if (cachedMatch != null) {
       return MealEntity.fromMealDBO(cachedMatch);
     }
+
+    return null;
+  }
+
+  Future<MealEntity> searchProductByBarcode(String barcode) async {
+    final stored = findStored(barcode);
+    if (stored != null) return stored;
 
     final remote = await _productsRepository.getOFFProductByBarcode(barcode);
     await _cachedOffMealDataSource.cache(MealDBO.fromMealEntity(remote));

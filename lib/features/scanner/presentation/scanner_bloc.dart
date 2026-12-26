@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/scanner/data/product_not_found_exception.dart';
 import 'package:opennutritracker/features/scanner/domain/usecase/search_product_by_barcode_usecase.dart';
+import 'package:opennutritracker/features/scanner/util/lookup_failure.dart';
 
 part 'scanner_event.dart';
 
@@ -17,7 +18,9 @@ class ScannerBloc extends Bloc<ScannerEvent, ScannerState> {
   ScannerBloc(this._searchProductUseCase, this._getConfigUsecase)
       : super(ScannerInitial()) {
     on<ScannerLoadProductEvent>((event, emit) async {
-      emit(ScannerLoadingState());
+      emit(const ScannerLoadingState());
+      final usesImperialUnits = await _usesImperialUnitsOrMetric();
+      emit(ScannerLoadingState(usesImperialUnits: usesImperialUnits));
 
       try {
         final meal = await _searchProductUseCase.searchProductByBarcode(
@@ -31,14 +34,24 @@ class ScannerBloc extends Bloc<ScannerEvent, ScannerState> {
           ),
         );
       } catch (exception) {
-        if (exception is ProductNotFoundException) {
-          emit(
-            const ScannerFailedState(ScannerFailedStateType.productNotFound),
-          );
-        } else {
-          emit(const ScannerFailedState(ScannerFailedStateType.error));
-        }
+        final type = exception is ProductNotFoundException
+            ? ScannerFailedStateType.productNotFound
+            : isConnectionFailure(exception)
+            ? ScannerFailedStateType.offline
+            : ScannerFailedStateType.error;
+        emit(ScannerFailedState(type, usesImperialUnits: usesImperialUnits));
       }
     });
+  }
+
+  /// The unit setting for the loading and failed states. A config failure
+  /// here must not keep the screen on loading, so it falls back to metric.
+  Future<bool> _usesImperialUnitsOrMetric() async {
+    try {
+      final config = await _getConfigUsecase.getConfig();
+      return config.usesImperialFoodUnits;
+    } catch (_) {
+      return false;
+    }
   }
 }

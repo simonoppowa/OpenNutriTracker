@@ -1610,5 +1610,74 @@
   "removeIngredientLabel": "Remove ingredient",
   "@removeIngredientLabel": {
     "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
+  },
+  "scannerOfflineLabel": "No connection to Open Food Facts",
+  "@scannerOfflineLabel": {
+    "description": "Shown after a scan when no answer came from Open Food Facts, and on the look-up-later list for the same reason."
+  },
+  "keepForLaterOfflineHint": "Keep this barcode and look it up when you are back online.",
+  "@keepForLaterOfflineHint": {
+    "description": "Under the offline message after a scan, above the 'Keep for later' button."
+  },
+  "keepForLaterSlowHint": "This is taking a while. You can keep this barcode and look it up on a better connection.",
+  "@keepForLaterSlowHint": {
+    "description": "Shown while a scanned barcode is still being looked up after some seconds."
+  },
+  "keepForLaterNotFoundHint": "Open Food Facts does not have this product. You can keep the barcode and enter the food by hand later.",
+  "@keepForLaterNotFoundHint": {
+    "description": "Under the 'Product not found' message after a scan, above the 'Keep for later' button."
+  },
+  "keepForLaterButton": "Keep for later",
+  "@keepForLaterButton": {
+    "description": "Button that puts a scanned barcode on the look-up-later list."
+  },
+  "keepForLaterAmountLabel": "Amount (optional)",
+  "@keepForLaterAmountLabel": {
+    "description": "Label of the number field for how much was eaten of a product that is not known yet."
+  },
+  "keepForLaterAmountInvalid": "Enter a number above 0, up to 10,000",
+  "@keepForLaterAmountInvalid": {
+    "description": "Error under the optional amount field."
+  },
+  "keepForLaterSaved": "Barcode kept. You'll find it on Home.",
+  "@keepForLaterSaved": {
+    "description": "Snackbar after a barcode was put on the look-up-later list."
+  },
+  "keepForLaterFailed": "Could not keep this barcode",
+  "@keepForLaterFailed": {
+    "description": "Snackbar when storing a barcode for later failed."
+  },
+  "keptBarcodesTitle": "Look up later",
+  "@keptBarcodesTitle": {
+    "description": "Title of the list of barcodes that were kept to look up later."
+  },
+  "keptBarcodesEmpty": "No barcodes to look up",
+  "@keptBarcodesEmpty": {
+    "description": "Empty state of the look-up-later list."
+  },
+  "keptBarcodesWaitingLabel": "Not looked up yet",
+  "@keptBarcodesWaitingLabel": {
+    "description": "Status of a kept barcode."
+  },
+  "keptBarcodesFoundLabel": "Tap to log",
+  "@keptBarcodesFoundLabel": {
+    "description": "Status of a kept barcode whose product was found."
+  },
+  "keptBarcodesNotFoundLabel": "Product not found. Tap to enter it by hand.",
+  "@keptBarcodesNotFoundLabel": {
+    "description": "Status of a kept barcode whose product was not found."
+  },
+  "keptBarcodesPacedLabel": "Open Food Facts allows only a few lookups a minute. The rest follow shortly.",
+  "@keptBarcodesPacedLabel": {
+    "description": "Shown on the look-up-later list while it waits for the request limit."
+  },
+  "keptBarcodesHomeLabel": "{count, plural, =1{1 barcode to look up} other{{count} barcodes to look up}}",
+  "@keptBarcodesHomeLabel": {
+    "description": "Row on Home that opens the look-up-later list. Hidden when the list is empty.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

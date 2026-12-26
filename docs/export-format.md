@@ -58,6 +58,10 @@ profile only: your logged **weight history** *is* exported, as `weight_log.json`
 and so are the **goal settings** you set under Settings → Calculations, as
 `goal_settings.json` ([#1363](https://github.com/simonoppowa/OpenNutriTracker/issues/1363)).
 
+Barcodes kept under **Look up later** are not included either: they are not
+diary entries until they are logged
+([#1692](https://github.com/simonoppowa/OpenNutriTracker/issues/1692)).
+
 The user can re-import the same zip via **Settings → Import**, in either format.
 Import merges into what is on the device: an intake, activity or recipe whose
 `id` is already stored is replaced by the imported row, as is a Custom activity

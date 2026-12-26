@@ -262,6 +262,7 @@ lib/
     add_activity/ # Log physical activity, including custom kcal templates
     activity_detail/ # View logged activity
     fasting/      # Intermittent-fasting timer with content-warning gate
+    kept_barcodes/ # "Look up later" list of scanned barcodes
     recipes/      # Reusable recipes with photo, brand, ingredient picker
     settings/     # App settings, data export/import, day-start, theme picker
     onboarding/   # First-run user setup flow
@@ -289,7 +290,7 @@ Named routes are defined in `NavigationOptions` and registered in `main.dart`. T
 **GetIt** is the service locator. All registrations happen in `lib/core/utils/locator.dart` (`initLocator()`), called once at startup. Registration order matters — data sources first, then repositories, then use cases, then BLoCs.
 
 - **`registerLazySingleton`** — screen-persistent BLoCs (Home, Diary, CalendarDay, Profile, Settings, Onboarding). `HomeBloc` and `DiaryBloc` cross-reference each other via the locator at runtime.
-- **`registerFactory`** — per-navigation BLoCs (MealDetail, Scanner, EditMeal, AddMeal, Products, Food, Activities, ActivityDetail, ExportImport). A fresh instance is created each navigation.
+- **`registerFactory`** — per-navigation BLoCs (MealDetail, Scanner, EditMeal, AddMeal, Products, Food, Activities, ActivityDetail, ExportImport, KeptBarcodes). A fresh instance is created each navigation.
 
 ### Local database
 
@@ -311,6 +312,7 @@ Named routes are defined in `NavigationOptions` and registered in `main.dart`. T
 | `WaterIntakeBox`               | `WaterIntakeDBO`            | Water log entries powering the home chip                             |
 | `FastingBox`                   | `FastingSessionDBO`         | Fasting sessions (current and historical) for the timer              |
 | `FavouriteMealBox`             | `FavouriteMealDBO`          | Starred foods and meals for the add-food Favourites tab              |
+| `KeptBarcodeBox`               | `KeptBarcodeDBO`            | Scanned barcodes kept to look up later                               |
 
 When adding a new `@HiveType`, assign a unique `typeId`. Check all existing DBOs to avoid collisions — IDs are currently scattered across 0–30+.
 

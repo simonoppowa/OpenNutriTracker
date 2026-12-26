@@ -8,6 +8,7 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/kept_barcode_entity.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
@@ -49,6 +50,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
   late bool _usesImperialUnits;
   LogTray? _logTray;
   LogTrayItem? _editingTrayItem;
+  KeptBarcodeEntity? _keptBarcode;
 
   late bool _editOnly;
 
@@ -188,6 +190,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
     _editOnly = args.editOnly;
     _logTray = args.logTray;
     _editingTrayItem = args.editingTrayItem;
+    _keptBarcode = args.keptBarcode;
 
     _nameTextController.text = _mealEntity.name ?? "";
     _brandsTextController.text = _mealEntity.brands ?? "";
@@ -1034,7 +1037,11 @@ class _EditMealScreenState extends State<EditMealScreen> {
       } else {
         Navigator.of(context).pushNamedAndRemoveUntil(
           NavigationOptions.mealDetailRoute,
-          namedRouteOrFirst(NavigationOptions.addMealRoute),
+          namedRouteOrFirst(
+            _keptBarcode == null
+                ? NavigationOptions.addMealRoute
+                : NavigationOptions.keptBarcodesRoute,
+          ),
           arguments: MealDetailScreenArguments(
             newMealEntity,
             _intakeTypeEntity,
@@ -1042,6 +1049,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
             usesImperialUnits,
             logTray: _logTray,
             editingTrayItem: _editingTrayItem,
+            keptBarcode: _keptBarcode,
           ),
         );
       }
@@ -1219,6 +1227,10 @@ class EditMealScreenArguments {
   /// the detail screen the save opens so that it still saves over that row.
   final LogTrayItem? editingTrayItem;
 
+  /// The row of the "look up later" list the food is entered for, handed on
+  /// to the detail screen the save opens.
+  final KeptBarcodeEntity? keptBarcode;
+
   EditMealScreenArguments(
     this.day,
     this.mealEntity,
@@ -1227,6 +1239,7 @@ class EditMealScreenArguments {
     this.editOnly = false,
     this.logTray,
     this.editingTrayItem,
+    this.keptBarcode,
   });
 }
 

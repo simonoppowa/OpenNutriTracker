@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
 import 'package:opennutritracker/core/presentation/widgets/bottom_sheet_safe_area.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/kept_barcode_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/serving_label_localizer.dart';
@@ -47,6 +50,13 @@ class MealDetailBottomSheet extends StatefulWidget {
   /// tapping it. The button then saves the new amount over that row.
   final LogTrayItem? editingTrayItem;
 
+  /// The row of the "look up later" list this food was found for. Logging
+  /// takes it off that list and returns there.
+  final KeptBarcodeEntity? keptBarcode;
+
+  /// The most of one food that can be logged at once (#210).
+  static const maxAmount = 10000;
+
   const MealDetailBottomSheet({
     super.key,
     required this.product,
@@ -59,6 +69,7 @@ class MealDetailBottomSheet extends StatefulWidget {
     this.usesImperialUnits = false,
     this.logTray,
     this.editingTrayItem,
+    this.keptBarcode,
   }) : assert(
          editingTrayItem == null || logTray != null,
          'a row to edit needs the list it is on',
@@ -69,6 +80,7 @@ class MealDetailBottomSheet extends StatefulWidget {
 }
 
 class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
+  static final _log = Logger('MealDetailBottomSheet');
   final _quantityFocusNode = FocusNode();
 
   /// Set from the first tap on Add until its submission ends. The save can
@@ -471,8 +483,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       return;
     }
 
-    // Reasonable maximum limit per meal (#210)
-    if (quantity > 10000) {
+    if (quantity > MealDetailBottomSheet.maxAmount) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -544,6 +555,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       widget.product,
       widget.day,
     );
+    await _takeOffKeptList();
 
     // Refresh Home Page
     locator<HomeBloc>().add(const LoadItemsEvent());
@@ -557,9 +569,26 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(S.of(context).infoAddedIntakeLabel)));
-    Navigator.of(
-      context,
-    ).popUntil(namedRouteOrFirst(NavigationOptions.mainRoute));
+    Navigator.of(context).popUntil(
+      namedRouteOrFirst(
+        widget.keptBarcode == null
+            ? NavigationOptions.mainRoute
+            : NavigationOptions.keptBarcodesRoute,
+      ),
+    );
+  }
+
+  /// Runs once the food is in the diary, so a row is never lost before that.
+  /// A failure leaves the row on its list, where the user can remove it; it
+  /// must not read as a failed log.
+  Future<void> _takeOffKeptList() async {
+    final kept = widget.keptBarcode;
+    if (kept == null) return;
+    try {
+      await locator<KeptBarcodeRepository>().remove(kept.id);
+    } catch (error, stackTrace) {
+      _log.warning('Could not remove a kept barcode', error, stackTrace);
+    }
   }
 
   // #212: Check if this meal was already added today for the same meal type

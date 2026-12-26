@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
+import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
@@ -28,6 +29,7 @@ import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_det
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
+import '../../helpers/fake_kept_barcodes.dart';
 import '../../helpers/test_l10n.dart';
 
 class _FakeFastingRepository extends Fake implements FastingRepository {
@@ -167,6 +169,7 @@ void main() {
     final config = _FakeConfigRepository();
     locator
       ..registerSingleton<HomeBloc>(homeBloc)
+      ..registerSingleton<KeptBarcodeRepository>(FakeKeptBarcodeRepository())
       ..registerSingleton<ImportWorkoutsUsecase>(_FakeImportWorkouts())
       ..registerSingleton<MealDetailBloc>(_FakeMealDetailBloc())
       ..registerSingleton<NotificationService>(_FakeNotificationService())
