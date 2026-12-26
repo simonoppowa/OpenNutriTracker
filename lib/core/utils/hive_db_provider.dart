@@ -19,6 +19,7 @@ import 'package:opennutritracker/core/utils/hive_box_recovery.dart';
 import 'package:opennutritracker/core/utils/hive_storage_integrity_exception.dart';
 import 'package:opennutritracker/hive_registrar.g.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:synchronized/synchronized.dart';
 
 /// Owns every Hive box the app uses.
 ///
@@ -126,7 +127,23 @@ class HiveDBProvider extends ChangeNotifier {
   String _activeBoxSuffix = '';
   bool _switching = false;
 
+  /// How many callers are using each box opened for a profile other than the
+  /// active one. Hive hands every opener the same box, so it may close only
+  /// when the last of them is done with it.
+  final _scopedBoxUsers = <String, int>{};
+
+  /// Held while per-profile boxes open or close. Hive still hands out a box
+  /// that has begun to close, so a profile switched to or copied into just
+  /// then would be left with a dead one.
+  final _boxSetLock = Lock();
+  int _otherProfilesRevision = 0;
+
   String get activeProfileId => _activeProfileId;
+
+  /// Changes whenever another profile's boxes may have changed: a profile
+  /// switch, a profile's deletion, or a box opened to be written. What was
+  /// read from those boxes stays true for as long as this does (#1250).
+  int get otherProfilesRevision => _otherProfilesRevision;
 
   Box<ConfigDBO> get configBox => _requireBox(_configBox, configBoxName);
   Box<IntakeDBO> get intakeBox => _requireBox(_intakeBox, intakeBoxName);
@@ -211,11 +228,14 @@ class HiveDBProvider extends ChangeNotifier {
     if (profileId == _activeProfileId) return;
     if (_switching) return;
     _switching = true;
+    _otherProfilesRevision++;
     try {
-      await _closeActiveProfileBoxes();
-      _activeProfileId = profileId;
-      _activeBoxSuffix = boxSuffix;
-      await _openActiveProfileBoxes();
+      await _boxSetLock.synchronized(() async {
+        await _closeActiveProfileBoxes();
+        _activeProfileId = profileId;
+        _activeBoxSuffix = boxSuffix;
+        await _openActiveProfileBoxes();
+      });
     } finally {
       _switching = false;
     }
@@ -268,10 +288,6 @@ class HiveDBProvider extends ChangeNotifier {
     _favouriteMealBox = null;
   }
 
-  /// Opens (or returns the already-open) box for an arbitrary profile
-  /// suffix, using the shared encryption cipher. Used to read/write a
-  /// profile other than the active one — e.g. copying a meal into another
-  /// profile — without disturbing the active box-set.
   Future<Box<E>> _openEncryptedBox<E>(String name) async {
     try {
       return await Hive.openBox<E>(
@@ -338,8 +354,21 @@ class HiveDBProvider extends ChangeNotifier {
     }
   }
 
+  /// Opens (or returns the already-open) box for an arbitrary profile
+  /// suffix, using the shared encryption cipher. Used to read/write a
+  /// profile other than the active one — e.g. copying a meal into another
+  /// profile — without disturbing the active box-set.
   Future<Box<E>> openScopedBox<E>(String baseName, String boxSuffix) {
-    return _openEncryptedBox<E>(boxNameFor(baseName, boxSuffix));
+    _otherProfilesRevision++;
+    return _boxSetLock.synchronized(
+      () => _acquireScopedBox<E>(boxNameFor(baseName, boxSuffix)),
+    );
+  }
+
+  Future<Box<E>> _acquireScopedBox<E>(String name) async {
+    final box = await _openEncryptedBox<E>(name);
+    _scopedBoxUsers[name] = (_scopedBoxUsers[name] ?? 0) + 1;
+    return box;
   }
 
   /// Closes a box previously opened via [openScopedBox]. Callers that open a
@@ -348,13 +377,50 @@ class HiveDBProvider extends ChangeNotifier {
   /// stay resident — mirroring how switching profiles closes the outgoing
   /// box-set. A no-op if the box isn't open.
   ///
-  /// [openScopedBox] hands back the box that is already open, so a box
-  /// another caller is using would be closed under it: open, use and close
-  /// a scoped box inside `withTrackedDayLock`.
-  Future<void> closeScopedBox<E>(String baseName, String boxSuffix) async {
+  /// The box stays open while another caller still uses it, or when its
+  /// profile has become the active one in the meantime. Whoever writes to a
+  /// profile's boxes still opens, uses and closes them inside
+  /// `withTrackedDayLock`, so that two changes do not mix.
+  Future<void> closeScopedBox<E>(String baseName, String boxSuffix) {
+    _otherProfilesRevision++;
+    return _releaseScopedBox<E>(baseName, boxSuffix);
+  }
+
+  Future<void> _releaseScopedBox<E>(String baseName, String boxSuffix) =>
+      _boxSetLock.synchronized(() async {
+        final name = boxNameFor(baseName, boxSuffix);
+        final usersLeft = (_scopedBoxUsers.remove(name) ?? 1) - 1;
+        if (usersLeft > 0) {
+          _scopedBoxUsers[name] = usersLeft;
+          return;
+        }
+        final belongsToActive =
+            _activeProfileId.isNotEmpty && boxSuffix == _activeBoxSuffix;
+        if (!belongsToActive && Hive.isBoxOpen(name)) {
+          await Hive.box<E>(name).close();
+        }
+      });
+
+  /// Runs [read] on a box of a profile that need not be active, and closes
+  /// the box again. Returns null, and creates nothing on disk, when that
+  /// profile has no such box. Throws when the box cannot be opened.
+  ///
+  /// [read] must not write; see [openScopedBox] for that.
+  Future<R?> readScopedBox<E, R>(
+    String baseName,
+    String boxSuffix,
+    R Function(Box<E> box) read,
+  ) async {
     final name = boxNameFor(baseName, boxSuffix);
-    if (Hive.isBoxOpen(name)) {
-      await Hive.box<E>(name).close();
+    final box = await _boxSetLock.synchronized(
+      () async =>
+          await Hive.boxExists(name) ? await _acquireScopedBox<E>(name) : null,
+    );
+    if (box == null) return null;
+    try {
+      return read(box);
+    } finally {
+      await _releaseScopedBox<E>(baseName, boxSuffix);
     }
   }
 
@@ -363,9 +429,12 @@ class HiveDBProvider extends ChangeNotifier {
   /// first). The global cache and profile-registry boxes are never
   /// touched here.
   Future<void> deleteProfileBoxes(String boxSuffix) async {
-    for (final base in perProfileBoxNames) {
-      await Hive.deleteBoxFromDisk(boxNameFor(base, boxSuffix));
-    }
+    _otherProfilesRevision++;
+    await _boxSetLock.synchronized(() async {
+      for (final base in perProfileBoxNames) {
+        await Hive.deleteBoxFromDisk(boxNameFor(base, boxSuffix));
+      }
+    });
   }
 
   static List<int> generateNewHiveEncryptionKey() => Hive.generateSecureKey();

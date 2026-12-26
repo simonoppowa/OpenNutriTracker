@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/mix_in_shared_recent_foods_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/profile/presentation/screens/profile_editor_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_display_name.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
@@ -18,24 +23,62 @@ class ManageProfilesScreen extends StatefulWidget {
 }
 
 class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
+  static const double _addButtonClearance =
+      56 + 2 * kFloatingActionButtonMargin;
+
+  final _log = Logger('ManageProfilesScreen');
   late List<ProfileEntity> _profiles;
   late String _activeId;
+  late ProfileStamp _shownProfile;
+
+  /// The active profile's choice to share recent foods, or null until read.
+  bool? _sharesRecentFoods;
 
   @override
   void initState() {
     super.initState();
     _reload();
+    _loadSharesRecentFoods();
+  }
+
+  Future<void> _loadSharesRecentFoods() async {
+    bool? shares;
+    try {
+      shares = (await locator<GetConfigUsecase>().getConfig()).shareRecentFoods;
+    } catch (error) {
+      // Such as a profile switch in progress. No switch is shown then.
+      _log.warning('Could not read the sharing choice: ${error.runtimeType}');
+    }
+    if (mounted) setState(() => _sharesRecentFoods = shares);
+  }
+
+  Future<void> _setSharesRecentFoods(bool value) async {
+    try {
+      // Dropped when the profile named on this screen is no longer active:
+      // one profile's choice must never land in another.
+      await withTrackedDayLockOnProfile(
+        () => locator<AddConfigUsecase>().setConfigShareRecentFoods(value),
+        startedOn: _shownProfile,
+      );
+    } catch (error) {
+      _log.warning('Could not save the sharing choice: ${error.runtimeType}');
+    }
+    // The stored value, so a failed save never shows as done.
+    await _loadSharesRecentFoods();
   }
 
   void _reload() {
     final getProfiles = locator<GetProfilesUsecase>();
     _profiles = getProfiles.getProfiles();
     _activeId = getProfiles.activeProfileId;
+    _shownProfile = ProfileStamp.now();
   }
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final active = _profiles.where((p) => p.id == _activeId).firstOrNull;
+    final sharesRecentFoods = _sharesRecentFoods;
     return Scaffold(
       appBar: AppBar(title: Text(s.manageProfilesLabel)),
       floatingActionButton: Semantics(
@@ -79,6 +122,29 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
                 ],
               ),
             ),
+          // Each profile decides for itself, so this is the active one's
+          // choice, and with a single profile there is nobody to share with.
+          if (_profiles.length > 1 &&
+              active != null &&
+              sharesRecentFoods != null) ...[
+            const Divider(),
+            Semantics(
+              identifier: 'manage-profiles-share-recent-foods',
+              child: SwitchListTile(
+                title: Text(s.shareRecentFoodsTitle),
+                subtitle: Text(
+                  s.shareRecentFoodsSubtitle(
+                    profileDisplayName(context, active),
+                    MixInSharedRecentFoodsUsecase.maxFoodsPerProfile,
+                  ),
+                ),
+                value: sharesRecentFoods,
+                onChanged: _setSharesRecentFoods,
+              ),
+            ),
+            // Room to scroll the text clear of the add button.
+            const SizedBox(height: _addButtonClearance),
+          ],
         ],
       ),
     );

@@ -11,6 +11,7 @@ import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/physical_activity_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/profile_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/shared_recent_foods_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
@@ -55,6 +56,7 @@ import 'package:opennutritracker/core/domain/usecase/get_custom_activity_templat
 import 'package:opennutritracker/core/domain/usecase/get_favourite_meals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_recent_ingredients_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/mix_in_shared_recent_foods_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_breakdown_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
@@ -392,10 +394,16 @@ Future<void> initLocator() async {
     () => ProductsBloc(locator(), locator()),
   );
   locator.registerFactory<FoodBloc>(() => FoodBloc(locator(), locator()));
-  locator.registerFactory(() => RecentMealBloc(locator(), locator()));
+  locator.registerFactory(
+    () => RecentMealBloc(locator(), locator(), mixInSharedFoods: locator()),
+  );
   // #516: the recipe ingredient picker's Recent tab.
   locator.registerFactory(
-    () => RecipeIngredientRecentBloc(locator(), locator()),
+    () => RecipeIngredientRecentBloc(
+      locator(),
+      locator(),
+      mixInSharedFoods: locator(),
+    ),
   );
   // #1307: the add-food Favourites source. Factory, and closed by the screen,
   // because it holds a subscription to the favourites box.
@@ -430,6 +438,16 @@ Future<void> initLocator() async {
   );
   locator.registerLazySingleton<AddUserUsecase>(
     () => AddUserUsecase(locator()),
+  );
+
+  locator.registerLazySingleton<MixInSharedRecentFoodsUsecase>(
+    () => MixInSharedRecentFoodsUsecase(
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+    ),
   );
 
   // Profiles (#471)
@@ -720,6 +738,11 @@ Future<void> initLocator() async {
   );
   locator.registerLazySingleton<IntakeDataSource>(
     () => IntakeDataSource(hiveDBProvider),
+  );
+  // A singleton because it keeps what it read from the other profiles until
+  // something in them can have changed (#1250).
+  locator.registerLazySingleton<SharedRecentFoodsDataSource>(
+    () => SharedRecentFoodsDataSource(hiveDBProvider),
   );
   locator.registerLazySingleton<UserActivityDataSource>(
     () => UserActivityDataSource(hiveDBProvider),

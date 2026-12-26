@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/mix_in_shared_recent_foods_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 
 part 'recent_meal_event.dart';
@@ -15,6 +16,7 @@ class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
 
   final Future<List<MealEntity>> Function() _loadRecentMeals;
   final GetConfigUsecase _getConfigUsecase;
+  final MixInSharedRecentFoodsUsecase? _mixInSharedFoods;
 
   /// The recent history and unit preference from the last read of storage.
   /// Loading recents copies and sorts the whole intake box, so keystrokes
@@ -26,23 +28,28 @@ class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
   /// The add-meal Recently list: the foods this profile logged.
   RecentMealBloc(
     GetIntakeUsecase getIntakeUsecase,
-    GetConfigUsecase getConfigUsecase,
-  ) : this.fromSource(
-        () async => [
-          for (final intake in await getIntakeUsecase.getRecentIntake())
-            intake.meal,
-        ],
-        getConfigUsecase,
-      );
+    GetConfigUsecase getConfigUsecase, {
+    MixInSharedRecentFoodsUsecase? mixInSharedFoods,
+  }) : this.fromSource(
+         () async => [
+           for (final intake in await getIntakeUsecase.getRecentIntake())
+             intake.meal,
+         ],
+         getConfigUsecase,
+         mixInSharedFoods: mixInSharedFoods,
+       );
 
   /// A recent list read from [loadRecentMeals] instead of the intake log,
   /// such as the recipe ingredient picker's (#516). It is called once per
-  /// load, with the newest food first.
+  /// load, with the newest food first. [mixInSharedFoods] adds the foods other
+  /// profiles share (#1250).
   RecentMealBloc.fromSource(
     Future<List<MealEntity>> Function() loadRecentMeals,
-    this._getConfigUsecase,
-  ) : _loadRecentMeals = loadRecentMeals,
-      super(RecentMealInitial()) {
+    this._getConfigUsecase, {
+    MixInSharedRecentFoodsUsecase? mixInSharedFoods,
+  }) : _loadRecentMeals = loadRecentMeals,
+       _mixInSharedFoods = mixInSharedFoods,
+       super(RecentMealInitial()) {
     on<LoadRecentMealEvent>((event, emit) async {
       _snapshot = null;
       await _emitFiltered(event.searchString, emit);
@@ -85,7 +92,8 @@ class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
 
   Future<_RecentSnapshot> _loadSnapshot() async {
     final config = await _getConfigUsecase.getConfig();
-    final recentMeals = await _loadRecentMeals();
+    final ownFoods = await _loadRecentMeals();
+    final recentMeals = await _mixInSharedFoods?.call(ownFoods) ?? ownFoods;
     return _RecentSnapshot(recentMeals, config.usesImperialFoodUnits);
   }
 
