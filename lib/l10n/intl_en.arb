@@ -409,6 +409,35 @@
     }
   },
   "lowKcalWarningViewDisclaimer": "View disclaimer",
+  "diarySelectEntriesLabel": "Select to delete",
+  "deleteSelectedEntriesConfirmTitle": "{count, plural, one{Delete 1 entry?} other{Delete {count} entries?}}",
+  "@deleteSelectedEntriesConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteSelectedEntriesConfirmContent": "They will be removed from this day. This can't be undone.",
+  "diaryEntriesDeletedSnackbar": "{count, plural, one{1 entry deleted} other{{count} entries deleted}}",
+  "@diaryEntriesDeletedSnackbar": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "diaryEntriesPartlyDeletedSnackbar": "Deleted {deleted} of {selected} entries. The rest could not be deleted. Please try again.",
+  "@diaryEntriesPartlyDeletedSnackbar": {
+    "placeholders": {
+      "deleted": {
+        "type": "int"
+      },
+      "selected": {
+        "type": "int"
+      }
+    }
+  },
   "deleteSelectedRecipesConfirmTitle": "Delete {count} recipe(s)?",
   "deleteTimeDialogContent": "Do you want to delete the selected item?",
   "deleteTimeDialogPluralContent": "Do you want to delete all items of this meal?",
