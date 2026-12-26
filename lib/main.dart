@@ -37,6 +37,7 @@ import 'package:opennutritracker/features/activity_detail/activity_detail_screen
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/screens/bulk_add_screen.dart';
 import 'package:opennutritracker/features/add_activity/presentation/add_activity_screen.dart';
+import 'package:opennutritracker/features/add_activity/presentation/describe_activity_screen.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/edit_meal_screen.dart';
 import 'package:opennutritracker/features/onboarding/onboarding_screen.dart';
 import 'package:opennutritracker/features/fasting/presentation/fasting_screen.dart';
@@ -413,6 +414,8 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
         NavigationOptions.editMealRoute: (context) => const EditMealScreen(),
         NavigationOptions.addActivityRoute: (context) =>
             const AddActivityScreen(),
+        NavigationOptions.describeActivityRoute: (context) =>
+            const DescribeActivityScreen(),
         NavigationOptions.activityDetailRoute: (context) =>
             const ActivityDetailScreen(),
         NavigationOptions.imageFullScreenRoute: (context) =>

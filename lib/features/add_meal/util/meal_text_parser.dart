@@ -438,6 +438,10 @@ List<String> _segment(String input) => input
     .where((s) => s.isNotEmpty)
     .toList();
 
+/// The separator rules of [parseMealText] for other typed lists, so an
+/// activity description (#1757) splits exactly where a meal does.
+List<String> splitTypedList(String input) => _segment(input);
+
 /// The unit symbols this parser recognizes as *input*, longest-first so a
 /// longer symbol is never shadowed by one that starts the same way: `毫升`
 /// before `升`, `千克` before `克`. Naming them explicitly (rather than
