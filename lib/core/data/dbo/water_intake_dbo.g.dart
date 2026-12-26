@@ -20,19 +20,22 @@ class WaterIntakeDBOAdapter extends TypeAdapter<WaterIntakeDBO> {
       id: fields[0] as String,
       dateTime: fields[1] as DateTime,
       amountMl: (fields[2] as num).toInt(),
+      loggedUtcOffsetMinutes: (fields[3] as num?)?.toInt(),
     );
   }
 
   @override
   void write(BinaryWriter writer, WaterIntakeDBO obj) {
     writer
-      ..writeByte(3)
+      ..writeByte(4)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
       ..write(obj.dateTime)
       ..writeByte(2)
-      ..write(obj.amountMl);
+      ..write(obj.amountMl)
+      ..writeByte(3)
+      ..write(obj.loggedUtcOffsetMinutes);
   }
 
   @override
@@ -53,8 +56,13 @@ class WaterIntakeDBOAdapter extends TypeAdapter<WaterIntakeDBO> {
 WaterIntakeDBO _$WaterIntakeDBOFromJson(Map<String, dynamic> json) =>
     WaterIntakeDBO(
       id: json['id'] as String,
-      dateTime: DateTime.parse(json['dateTime'] as String),
+      dateTime: LoggedTime.momentOfText(
+        WaterIntakeDBO._loggedAtText(json, 'dateTime') as String,
+      ),
       amountMl: (json['amountMl'] as num).toInt(),
+      loggedUtcOffsetMinutes: LoggedTime.offsetOfText(
+        WaterIntakeDBO._loggedAtText(json, 'loggedUtcOffsetMinutes') as String,
+      ),
     );
 
 Map<String, dynamic> _$WaterIntakeDBOToJson(WaterIntakeDBO instance) =>

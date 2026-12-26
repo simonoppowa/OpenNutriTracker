@@ -26,7 +26,7 @@ next to its CSV counterpart will not find one.
 | `user_activity.json`             | Canonical format the app re-imports from.                |
 | `user_tracked_day.json`          | Canonical format the app re-imports from.                |
 | `user_recipes.json`              | Recipes only. Nested-ingredient shape, no CSV counterpart. |
-| `weight_log.json`                | Weight history.                                          |
+| `weight_log.json`                | Weight history. See [below](#weight_logjson).            |
 | `custom_activity_templates.json` | Saved custom activities — name and typical kcal.         |
 | `goal_settings.json`             | The profile's goal settings. See [below](#goal_settingsjson). |
 | `user_favourites.json`           | The starred foods and meals, each with a meal snapshot. See [below](#user_favouritesjson). |
@@ -209,8 +209,8 @@ duplicating it) and `sourceReportedKcal` (the energy the device reported before
 the workout calorie credit); the latter two are `null` on manually logged
 activities, and all three round-trip on import/export.
 
-<a id="entry-times"></a>**Entry times.** An intake's `dateTime` and an activity's
-`date` are written as the clock showed where the entry was logged, without an
+<a id="entry-times"></a>**Entry times.** An intake's `dateTime`, an activity's
+`date` and a weight reading's `date` are written as the clock showed where the entry was logged, without an
 offset. `loggedUtcOffsetMinutes` beside it is that place's UTC offset in minutes
 (`-180` for UTC−3), so an import restores both the clock and the exact moment. It
 is `null` for an entry with a day but no time, whose time is midnight with a `Z`.
@@ -247,6 +247,29 @@ Array of per-day calorie/macro totals:
   }
 ]
 ```
+
+### `weight_log.json`
+
+Array of weight readings, at most one per day:
+
+```jsonc
+[
+  {
+    "date": "2026-05-13T00:00:00.000", // midnight of the day it is for
+    "weightKg": 71.4,
+    "note": "morning",                 // or null
+    "loggedUtcOffsetMinutes": 120      // see "Entry times" above
+  }
+]
+```
+
+`date` and `loggedUtcOffsetMinutes` follow the rule of [Entry times](#entry-times),
+so a reading restored in another time zone replaces the one of its own day. A
+reading always has an offset, although its time carries no meaning.
+
+A reading stored by a build up to 2.7.0 has no recorded offset and is exported as
+the current zone reads it. After a change of time zone `date` can be a few hours
+off midnight, and so name the day before.
 
 ### `goal_settings.json`
 

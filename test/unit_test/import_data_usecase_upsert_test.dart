@@ -215,6 +215,7 @@ void main() {
     List<Map<String, dynamic>> intakes = const [],
     List<Map<String, dynamic>> activities = const [],
     List<Map<String, dynamic>>? templates,
+    List<Map<String, dynamic>>? weights,
   }) => writeZip({
     ExportImportBloc.userActivityJsonFileName: jsonEncode(activities),
     ExportImportBloc.userIntakeJsonFileName: jsonEncode(intakes),
@@ -223,6 +224,8 @@ void main() {
       ExportImportBloc.customActivityTemplateJsonFileName: jsonEncode(
         templates,
       ),
+    if (weights != null)
+      ExportImportBloc.weightLogJsonFileName: jsonEncode(weights),
   });
 
   Future<bool> importJson() => usecase.importData(
@@ -302,6 +305,40 @@ void main() {
     expect(intakeIds(), ['meal-a']);
     expect(intakeBox.values.single.amount, 70, reason: 'the first row wins');
     expect(activityIds(), ['run-a']);
+  });
+
+  test('a weigh-in from another time zone replaces only its own day, as does '
+      'one from a backup without an offset (#1309)', () async {
+    await weightLogBox.put(
+      '2026-04-08',
+      WeightLogDBO(date: DateTime(2026, 4, 8), weightKg: 80),
+    );
+    writeBundle(
+      weights: [
+        for (final offset in [840, -660])
+          WeightLogDBO(
+            date: DateTime.utc(
+              2026,
+              4,
+              offset > 0 ? 9 : 7,
+            ).subtract(Duration(minutes: offset)).toLocal(),
+            weightKg: 81,
+            loggedUtcOffsetMinutes: offset,
+          ).toJson(),
+        {'date': '2026-04-10T00:00:00.000', 'weightKg': 82, 'note': null},
+      ],
+    );
+
+    await importJson();
+    await importJson();
+
+    expect(
+      {
+        for (final entry in weightLogBox.toMap().entries)
+          entry.key: entry.value.weightKg,
+      },
+      {'2026-04-07': 81, '2026-04-08': 80, '2026-04-09': 81, '2026-04-10': 82},
+    );
   });
 
   test('Custom activity templates are matched by name, as when saved from '

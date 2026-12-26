@@ -31,16 +31,17 @@ class WaterIntakeDataSource {
     return _waterIntakeBox.values.toList();
   }
 
+  /// The entries whose logged clock is from [from] up to [to], in the order
+  /// they were logged. That order is taken from the stored moment: after a
+  /// flight west a later entry can show an earlier clock (#1309).
   Future<List<WaterIntakeDBO>> entriesInRange(
     DateTime from,
     DateTime to,
   ) async {
-    return _waterIntakeBox.values
-        .where(
-          (entry) =>
-              !entry.dateTime.isBefore(from) && entry.dateTime.isBefore(to),
-        )
-        .toList();
+    return _waterIntakeBox.values.where((entry) {
+      final loggedAt = entry.loggedDateTime;
+      return !loggedAt.isBefore(from) && loggedAt.isBefore(to);
+    }).toList()..sort((a, b) => a.dateTime.compareTo(b.dateTime));
   }
 
   Future<WaterIntakeDBO?> getEntry(String id) async {
