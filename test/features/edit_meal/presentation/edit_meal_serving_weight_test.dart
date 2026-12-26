@@ -235,7 +235,7 @@ void main() {
       expect(saves.single.servingUnit, 'g');
     });
 
-    for (final weight in ['0', '0.00', '-50', 'abc', '.', 'NaN', 'Infinity']) {
+    for (final weight in ['0', '0.00', '.']) {
       testWidgets('is not saved with the weight "$weight"', (tester) async {
         await pumpEditor(tester, MealEntity.empty());
         await enterTotals(tester);
@@ -251,6 +251,18 @@ void main() {
         await tester.enterText(weightField(), '');
         await save(tester);
         expectCounted(saves.single);
+      });
+    }
+
+    for (final weight in ['-50', 'abc', 'NaN', 'Infinity']) {
+      testWidgets('takes no "$weight" as a weight', (tester) async {
+        await pumpEditor(tester, MealEntity.empty());
+        await enterTotals(tester);
+        await tester.enterText(weightField(), '250');
+        await tester.enterText(weightField(), weight);
+        await tester.pump();
+        expect(textIn(tester, weightField()), '250');
+        expect(find.text(invalid), findsNothing);
       });
     }
   });
@@ -486,6 +498,34 @@ void main() {
       );
       expect(saves.single.servingQuantity, 30);
       expect(saves.single.mealQuantity, '330');
+    });
+
+    testWidgets('and saving in Advanced keeps the stored values exactly', (
+      tester,
+    ) async {
+      // Shown to two decimals at most (#1466).
+      const kcal = 185.714285714;
+      await pumpEditor(
+        tester,
+        food(
+          mealQuantity: '350',
+          servingQuantity: 350,
+          mealUnit: 'g',
+          servingUnit: 'g',
+          kcal: kcal,
+          carbs: 20.123,
+          protein: 10.68,
+        ),
+      );
+      await switchTo(tester, l10nEn.customMealFormAdvanced);
+      expect(textIn(tester, field(energy)), '185.71');
+
+      await save(tester);
+      final saved = saves.single;
+      expect(saved.nutriments.energyKcal100, closeTo(kcal, 1e-9));
+      expect(saved.nutriments.carbohydrates100, closeTo(20.123, 1e-9));
+      expect(saved.servingQuantity, 350);
+      expect(saved.mealUnit, 'g');
     });
 
     testWidgets('carries a typed weight over as the serving size', (

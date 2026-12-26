@@ -321,6 +321,14 @@ void main() {
       expect(logged(1, meal: whole).totalKcal, closeTo(totalKcal, 1e-6));
     });
 
+    test('keeps its photo while counted in servings', () {
+      final meal = recipe()
+          .copyWith(imagePath: 'recipe_images/recipe.webp')
+          .toMealEntity();
+      expect(meal.isCountedInServings, isTrue);
+      expect(meal.localImagePath, 'recipe_images/recipe.webp');
+    });
+
     test('is logged by weight once it was weighed', () {
       final weighed = recipe(totalWeightG: 134).toMealEntity();
       expect(weighed.isCountedInServings, isFalse);

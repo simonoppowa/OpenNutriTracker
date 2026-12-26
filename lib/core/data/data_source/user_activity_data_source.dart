@@ -2,7 +2,9 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/box_upsert.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
+import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 
 class UserActivityDataSource {
@@ -41,6 +43,7 @@ class UserActivityDataSource {
           userKcal: dbo.userKcal,
           externalId: dbo.externalId,
           sourceReportedKcal: dbo.sourceReportedKcal,
+          loggedUtcOffsetMinutes: dbo.loggedUtcOffsetMinutes,
         ),
       ),
       (dbo) => isBlankId(dbo.id) ? null : dbo.id,
@@ -56,7 +59,7 @@ class UserActivityDataSource {
   /// derived id, and re-importing an old backup would then duplicate its
   /// blank-id rows.
   static List<String?> _contentOf(UserActivityDBO dbo) => [
-    dbo.date.toIso8601String(),
+    LoggedTime.exportText(dbo.date, dbo.loggedUtcOffsetMinutes),
     dbo.physicalActivityDBO.code,
     dbo.physicalActivityDBO.specificActivity,
     contentNumber(dbo.duration),
@@ -66,12 +69,14 @@ class UserActivityDataSource {
   /// Rewrites every stored copy of [id], so an install the old import
   /// doubled (#1357) ends up with copies that agree. The fields an edit
   /// does not set come from the last copy, which is the one the old edit
-  /// appended.
+  /// appended. [sourceReportedKcal] is set only by the workout import, when
+  /// the health store itself corrects what it reported.
   Future<UserActivityDBO?> updateUserActivity(
     String id,
     double newDuration,
     double newBurnedKcal, {
     double? userKcal,
+    double? sourceReportedKcal,
   }) async {
     log.fine('Updating user activity in db');
     final keys = [
@@ -91,11 +96,17 @@ class UserActivityDataSource {
       // Carried over rather than dropped: losing the external id would make
       // an edited imported workout eligible for a second import.
       externalId: existing.externalId,
-      sourceReportedKcal: existing.sourceReportedKcal,
+      sourceReportedKcal: sourceReportedKcal ?? existing.sourceReportedKcal,
+      loggedUtcOffsetMinutes: existing.loggedUtcOffsetMinutes,
     );
     await _userActivityBox.putAll({for (final key in keys) key: edited()});
     return _userActivityBox.get(keys.first);
   }
+
+  /// The activity stored under [id], or null when there is none. Of several
+  /// copies, the last: the one [updateUserActivity] builds an edit on.
+  Future<UserActivityDBO?> getUserActivityById(String id) async =>
+      _userActivityBox.values.where((dbo) => dbo.id == id).lastOrNull;
 
   Future<void> deleteIntakeFromId(String activityId) async {
     log.fine('Deleting activity item from db');
@@ -128,7 +139,7 @@ class UserActivityDataSource {
         .where(
           (activity) => DayBoundaryCalc.isMomentInLogicalDayMinutes(
             day,
-            activity.date,
+            activity.loggedWallClock,
             totalMinutes,
             clockReading: activity.externalId != null,
           ),
@@ -151,6 +162,15 @@ class UserActivityDataSource {
         .toSet();
   }
 
+  /// Every row imported from the platform record [externalId].
+  Future<List<UserActivityDBO>> getUserActivitiesByExternalId(
+    String externalId,
+  ) async {
+    return _userActivityBox.values
+        .where((activity) => activity.externalId == externalId)
+        .toList();
+  }
+
   Future<List<UserActivityDBO>> getRecentlyAddedUserActivity({
     int number = 100,
   }) async {
@@ -159,13 +179,18 @@ class UserActivityDataSource {
     //  sort list by date descending and filter unique activities
     userActivities.sort((a, b) => b.date.compareTo(a.date));
 
-    final filterActivityCodes = <String>{};
-    final uniqueUserActivities = userActivities
-        .where(
-          (activity) =>
-              filterActivityCodes.add(activity.physicalActivityDBO.code),
-        )
-        .toList();
+    // Every Custom activity has the same code, so those are told apart by
+    // the name they were given (#512).
+    final seenActivities = <(String, String?)>{};
+    final uniqueUserActivities = userActivities.where((activity) {
+      final physicalActivity = activity.physicalActivityDBO;
+      final isCustom =
+          physicalActivity.code == PhysicalActivityEntity.customCode;
+      return seenActivities.add((
+        physicalActivity.code,
+        isCustom ? physicalActivity.specificActivity : null,
+      ));
+    }).toList();
 
     // return range or full list
     try {

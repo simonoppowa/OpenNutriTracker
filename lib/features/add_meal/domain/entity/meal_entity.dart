@@ -135,11 +135,12 @@ class MealEntity extends Equatable {
   /// comment already records.
   final bool portionsUnavailable;
 
-  /// Relative path (`meal_images/<code>.webp`) to a user-attached photo
-  /// for a custom meal, or null if none is set. Resolved to an absolute
-  /// path at render time via `MealImageStorage.absolutePath`. Always
-  /// null for OFF / FDC / recipe-derived meals — those carry remote URLs
-  /// in `thumbnailImageUrl` / `mainImageUrl` instead.
+  /// Relative path to a user-attached photo, or null if none is set:
+  /// `meal_images/<code>.webp` for a custom meal, `recipe_images/<id>.webp`
+  /// for a recipe-derived meal (the recipe's own photo, #675). Resolved
+  /// against the documents directory at render time by `UserImage`. Always
+  /// null for OFF / FDC meals, which carry remote URLs in
+  /// `thumbnailImageUrl` / `mainImageUrl` instead.
   final String? localImagePath;
 
   final MealNutrimentsEntity nutriments;
@@ -179,6 +180,27 @@ class MealEntity extends Equatable {
 
   /// The generic unit, as for any food that is neither a solid nor a liquid.
   static const _countedMealUnit = 'g/ml';
+
+  /// The values logging this food needs that it lacks; empty when it can
+  /// be logged.
+  ///
+  /// Energy is always needed. Carbs, fat and protein are needed only from a
+  /// database food, where a gap is missing data the user should see (#1474).
+  /// A food the user made (a Quick Add entry, a custom meal) is stored as it
+  /// was entered, and a macro left out there is unknown: logging it again
+  /// keeps it unknown, as the first log did, rather than refusing it (#1295).
+  List<RequiredNutrient> get missingRequiredNutrients {
+    final n = nutriments;
+    final macrosOptional = source == MealSourceEntity.custom;
+    return [
+      if (n.energyKcal100 == null) RequiredNutrient.energy,
+      if (!macrosOptional) ...[
+        if (n.carbohydrates100 == null) RequiredNutrient.carbohydrates,
+        if (n.fat100 == null) RequiredNutrient.fat,
+        if (n.proteins100 == null) RequiredNutrient.protein,
+      ],
+    ];
+  }
 
   /// The text the search scorers match this meal on: for a backend record
   /// the [name] up to its first comma — "Egg" for "Egg, whole, raw" — and
@@ -417,7 +439,7 @@ class MealEntity extends Equatable {
   factory MealEntity.fromMealDBO(MealDBO mealDBO) => MealEntity(
     code: mealDBO.code,
     name: mealDBO.name,
-    brands: mealDBO.brands,
+    brands: withoutBrandLanguagePrefix(mealDBO.brands),
     thumbnailImageUrl: mealDBO.thumbnailImageUrl,
     mainImageUrl: mealDBO.mainImageUrl,
     url: normalizeWebUrl(mealDBO.url),
@@ -663,6 +685,10 @@ class MealEntity extends Equatable {
   @override
   List<Object?> get props => [code, name];
 }
+
+/// A value a food needs before it can be logged; see
+/// [MealEntity.missingRequiredNutrients].
+enum RequiredNutrient { energy, carbohydrates, fat, protein }
 
 enum MealSourceEntity {
   unknown,

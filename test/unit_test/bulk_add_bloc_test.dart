@@ -22,6 +22,7 @@ MealEntity meal(
   String? servingSize,
   String? mealUnit,
   List<MealPortionEntity> portions = const [],
+  MealSourceEntity source = MealSourceEntity.off,
 }) => MealEntity(
   code: name,
   name: name,
@@ -32,7 +33,7 @@ MealEntity meal(
   servingUnit: servingUnit,
   servingSize: servingSize,
   portions: portions,
-  source: MealSourceEntity.off,
+  source: source,
   nutriments: MealNutrimentsEntity.empty(),
 );
 
@@ -174,6 +175,14 @@ BulkAddBloc blocWith(
   parserOnlyReader(),
   photoReader ?? photoReaderWithoutKey(),
 );
+
+/// The only row, once [event] has changed the state. An event that changes
+/// nothing emits nothing, and would leave this waiting.
+Future<BulkAddRow> rowAfter(BulkAddBloc bloc, BulkAddEvent event) async {
+  final next = bloc.stream.first;
+  bloc.add(event);
+  return (await next as BulkAddLoadedState).rows.single;
+}
 
 /// Candidates come back ranked, not in the order they were faked, so tests
 /// that switch candidates have to look the wanted one up by name.
@@ -1112,6 +1121,15 @@ void main() {
       );
     });
 
+    test('a cut-off reply is not offered as a connection problem', () async {
+      final state = await readPhoto(
+        {},
+        const MealPhotoFailed(MealPhotoFailure.cutOff),
+      );
+
+      expect((state as BulkAddPhotoErrorState).error, BulkAddPhotoError.cutOff);
+    });
+
     test('a refused plaintext photo points at the address, not the model', () async {
       final state = await readPhoto(
         {},
@@ -1408,6 +1426,398 @@ void main() {
     });
   });
 
+  group(
+    'a count on a serving that says nothing about it is marked (#1596)',
+    () {
+      // The breakfast from the report, as the foods it matched carry it: Open
+      // Food Facts servings that are a weight and no more.
+      final foods = {
+        'Toast': [meal('Toast', servingQuantity: 25, servingSize: '25 g')],
+        'Butter': [meal('Butter', servingQuantity: 25, servingSize: '25 g')],
+        'Käse': [meal('Käse', servingQuantity: 100, servingSize: '100 g')],
+        'Kochschinken': [
+          meal('Kochschinken', servingQuantity: 20, servingSize: '20g'),
+        ],
+        'Kaffee': [
+          meal(
+            'Kaffee',
+            servingQuantity: 240,
+            mealUnit: 'ml',
+            portions: const [
+              MealPortionEntity(
+                label: '1 cup',
+                gramWeight: 240,
+                localized: false,
+              ),
+              MealPortionEntity(
+                label: '1 medium',
+                gramWeight: 480,
+                localized: false,
+              ),
+            ],
+          ),
+        ],
+        'Milch': [
+          meal(
+            'Milch',
+            servingQuantity: 100,
+            servingSize: '1 serving (100 ml)',
+            mealUnit: 'ml',
+          ),
+        ],
+      };
+      const reply = [
+        ParsedMealItem(query: 'Toast', quantity: 4),
+        ParsedMealItem(query: 'Butter', quantity: 4),
+        ParsedMealItem(query: 'Käse', quantity: 2, portion: 'slice'),
+        ParsedMealItem(query: 'Kochschinken', quantity: 2, portion: 'slice'),
+        ParsedMealItem(query: 'Kaffee', quantity: 2, portion: 'medium'),
+        ParsedMealItem(query: 'Milch', quantity: 1, portion: 'splash'),
+      ];
+
+      Future<BulkAddRow> rowFor(MealEntity food, ParsedMealItem item) async =>
+          (await parse(
+            blocWithModelReply(
+              {
+                item.query: [food],
+              },
+              [item],
+            ),
+            'a meal',
+          )).rows.single;
+
+      test('the reported breakfast no longer looks settled', () async {
+        final state = await parse(
+          blocWithModelReply(foods, reply),
+          'Zwei toasties, also insgesamt 4 Seiten',
+        );
+
+        expect(
+          {for (final row in state.rows) row.meal!.name: row.servingIsAssumed},
+          {
+            'Toast': true,
+            'Butter': true,
+            'Käse': true,
+            'Kochschinken': true,
+            // A portion row of its own answered this one.
+            'Kaffee': false,
+            'Milch': true,
+          },
+        );
+        // Marked, not held back: the meal can still be logged as it stands.
+        expect(state.loggableCount, 6);
+        expect(state.rows.any((row) => row.amountNeedsCheck), isFalse);
+      });
+
+      test('a slice the food has rows for is used, and unmarked', () async {
+        final row = await rowFor(
+          meal(
+            'Käse',
+            servingQuantity: 100,
+            portions: const [
+              MealPortionEntity(
+                label: '1 cup',
+                gramWeight: 132,
+                localized: false,
+              ),
+              MealPortionEntity(
+                label: '1 Scheibe',
+                englishLabel: '1 slice',
+                gramWeight: 21,
+                localized: true,
+              ),
+            ],
+          ),
+          const ParsedMealItem(query: 'Käse', quantity: 2, portion: 'slice'),
+        );
+
+        expect(row.unit, 'serving#1');
+        expect(row.servingIsAssumed, isFalse);
+      });
+
+      test('a product serving that is one slice is unmarked', () async {
+        final row = await rowFor(
+          meal('Käse', servingQuantity: 20, servingSize: '1 slice (20 g)'),
+          const ParsedMealItem(query: 'Käse', quantity: 2, portion: 'slice'),
+        );
+
+        expect(row.unit, 'serving');
+        expect(row.servingIsAssumed, isFalse);
+      });
+
+      test('a stated weight is unmarked', () async {
+        final row = await rowFor(
+          meal('Käse', servingQuantity: 100, servingSize: '100 g'),
+          const ParsedMealItem(query: 'Käse', quantity: 40, unit: 'g'),
+        );
+
+        expect(row.amountText, '40');
+        expect(row.servingIsAssumed, isFalse);
+
+        final slices = await rowFor(
+          meal('Käse', servingQuantity: 100, servingSize: '100 g'),
+          const ParsedMealItem(
+            query: 'Käse',
+            quantity: 40,
+            unit: 'g',
+            portion: 'slice',
+          ),
+        );
+        expect(slices.servingIsAssumed, isFalse);
+      });
+
+      test('a stated serving is the label serving, unless a piece was named '
+          'too', () async {
+        final food = meal('Käse', servingQuantity: 100, servingSize: '100 g');
+        final stated = await rowFor(
+          food,
+          const ParsedMealItem(query: 'Käse', quantity: 2, unit: 'serving'),
+        );
+        final slices = await rowFor(
+          food,
+          const ParsedMealItem(
+            query: 'Käse',
+            quantity: 2,
+            unit: 'serving',
+            portion: 'slice',
+          ),
+        );
+
+        expect(stated.servingIsAssumed, isFalse);
+        expect(slices.servingIsAssumed, isTrue);
+      });
+
+      test('no count, no assumption about one', () async {
+        final row = await rowFor(
+          meal('Käse', servingQuantity: 100, servingSize: '100 g'),
+          const ParsedMealItem(query: 'Käse', portion: 'slice'),
+        );
+
+        expect(row.servingIsAssumed, isFalse);
+      });
+
+      test('the serving of the user\'s own food is their own', () async {
+        for (final source in [
+          MealSourceEntity.custom,
+          MealSourceEntity.recipe,
+        ]) {
+          final row = await rowFor(
+            meal(
+              'Lasagne',
+              servingQuantity: 300,
+              servingSize: '6 servings',
+              source: source,
+            ),
+            const ParsedMealItem(query: 'Lasagne', quantity: 2),
+          );
+          expect(row.servingIsAssumed, isFalse, reason: '$source');
+        }
+      });
+
+      test(
+        'a food with nothing to scale stays with amountNeedsCheck',
+        () async {
+          final row = await rowFor(
+            meal('Käse', servingSize: '100 g'),
+            const ParsedMealItem(query: 'Käse', quantity: 2, portion: 'slice'),
+          );
+
+          expect(row.amountNeedsCheck, isTrue);
+          expect(row.servingIsAssumed, isFalse);
+        },
+      );
+
+      test(
+        'a photo keeps its size word quiet, and marks a bare weight',
+        () async {
+          Future<BulkAddRow> photoRow(String servingSize) async {
+            final bloc = blocWith(
+              {
+                'banana': [
+                  meal(
+                    'Banana',
+                    servingQuantity: 126,
+                    servingSize: servingSize,
+                  ),
+                ],
+              },
+              photoReader: _StubPhotoReader(
+                const MealPhotoRead(
+                  MealTextParseResult(
+                    items: [
+                      ParsedMealItem(
+                        query: 'banana',
+                        quantity: 1,
+                        portion: 'large',
+                      ),
+                    ],
+                    errors: [],
+                  ),
+                ),
+              ),
+            );
+            bloc.add(
+              ReadMealPhotoEvent(photo: _photo, usesImperialUnits: false),
+            );
+            final state =
+                await bloc.stream.firstWhere((s) => s is BulkAddLoadedState)
+                    as BulkAddLoadedState;
+            return state.rows.single;
+          }
+
+          expect((await photoRow('1 piece (126 g)')).servingIsAssumed, isFalse);
+          expect((await photoRow('126 g')).servingIsAssumed, isTrue);
+        },
+      );
+
+      group('and the user settles it', () {
+        Future<BulkAddRow> after(BulkAddEvent event) async {
+          final bloc = blocWithModelReply(
+            {
+              'Käse': [
+                meal('Käse', servingQuantity: 100, servingSize: '100 g'),
+                meal(
+                  'Käse Scheiben',
+                  servingQuantity: 20,
+                  servingSize: '1 slice (20 g)',
+                ),
+              ],
+            },
+            const [
+              ParsedMealItem(query: 'Käse', quantity: 2, portion: 'slice'),
+            ],
+          );
+          final row = (await parse(bloc, 'Zwei Scheiben Käse')).rows.single;
+          expect(row.meal!.name, 'Käse');
+          expect(row.servingIsAssumed, isTrue);
+
+          bloc.add(event);
+          return (await bloc.stream.first as BulkAddLoadedState).rows.single;
+        }
+
+        test('by picking a unit', () async {
+          final row = await after(const ChangeRowUnitEvent(0, 'g'));
+          expect(row.servingIsAssumed, isFalse);
+        });
+
+        test('by typing an amount', () async {
+          final row = await after(const ChangeRowAmountEvent(0, '0.4'));
+          expect(row.servingIsAssumed, isFalse);
+        });
+
+        test('by picking a food whose serving is one slice', () async {
+          final row = await after(const ChangeRowCandidateEvent(0, 1));
+          expect(row.meal!.name, 'Käse Scheiben');
+          expect(row.servingIsAssumed, isFalse);
+        });
+
+        test('but not by skipping the row and taking it back', () async {
+          final bloc = blocWithModelReply(
+            {
+              'Käse': [
+                meal('Käse', servingQuantity: 100, servingSize: '100 g'),
+              ],
+            },
+            const [
+              ParsedMealItem(query: 'Käse', quantity: 2, portion: 'slice'),
+            ],
+          );
+          await parse(bloc, 'Zwei Scheiben Käse');
+
+          final skipped = await rowAfter(bloc, const ToggleRowSkippedEvent(0));
+          expect(skipped.skipped, isTrue);
+          final included = await rowAfter(bloc, const ToggleRowSkippedEvent(0));
+          expect(included.skipped, isFalse);
+          expect(included.servingIsAssumed, isTrue);
+        });
+      });
+
+      group('and a different food is judged afresh', () {
+        // Opens on a slice that weighs 20 g, unmarked; the other food says
+        // no more than 100 g.
+        Future<BulkAddBloc> onTheSlice() async {
+          final bloc = blocWithModelReply(
+            {
+              'Käse': [
+                meal(
+                  'Käse',
+                  servingQuantity: 20,
+                  servingSize: '1 slice (20 g)',
+                ),
+                meal(
+                  'Käse am Block',
+                  servingQuantity: 100,
+                  servingSize: '100 g',
+                ),
+              ],
+            },
+            const [
+              ParsedMealItem(query: 'Käse', quantity: 2, portion: 'slice'),
+            ],
+          );
+          final row = (await parse(bloc, 'Zwei Scheiben Käse')).rows.single;
+          expect(row.meal!.name, 'Käse');
+          expect(row.servingIsAssumed, isFalse);
+          return bloc;
+        }
+
+        test('after an amount was typed', () async {
+          final bloc = await onTheSlice();
+          await rowAfter(bloc, const ChangeRowAmountEvent(0, '3'));
+
+          final moved = await rowAfter(
+            bloc,
+            const ChangeRowCandidateEvent(0, 1),
+          );
+          expect(moved.amountText, '3');
+          expect(moved.servingIsAssumed, isTrue);
+
+          // Typing the same number again is still an answer.
+          final settled = await rowAfter(
+            bloc,
+            const ChangeRowAmountEvent(0, '3'),
+          );
+          expect(settled.servingIsAssumed, isFalse);
+
+          // And so is keeping the food the row already has.
+          bloc.add(const ChangeRowCandidateEvent(0, 1));
+          bloc.add(const ToggleRowSkippedEvent(0));
+          final kept = await bloc.stream.firstWhere(
+            (s) => (s as BulkAddLoadedState).rows.single.skipped,
+          );
+          expect(
+            (kept as BulkAddLoadedState).rows.single.servingIsAssumed,
+            isFalse,
+          );
+        });
+
+        test('after the serving was picked by hand', () async {
+          final bloc = await onTheSlice();
+          await rowAfter(bloc, const ChangeRowUnitEvent(0, 'g'));
+          await rowAfter(bloc, const ChangeRowUnitEvent(0, 'serving'));
+
+          final moved = await rowAfter(
+            bloc,
+            const ChangeRowCandidateEvent(0, 1),
+          );
+          expect(moved.servingIsAssumed, isTrue);
+        });
+
+        test('and stays unmarked on a weight', () async {
+          final bloc = await onTheSlice();
+          await rowAfter(bloc, const ChangeRowUnitEvent(0, 'g'));
+
+          final moved = await rowAfter(
+            bloc,
+            const ChangeRowCandidateEvent(0, 1),
+          );
+          expect(moved.effectiveUnit, 'g');
+          expect(moved.servingIsAssumed, isFalse);
+        });
+      });
+    },
+  );
+
   group('a named portion the food cannot honour is marked (#1159)', () {
     // Almonds, as the backend serves them: one row, and "handful" is not it.
     const nut = MealPortionEntity(
@@ -1498,7 +1908,7 @@ void main() {
       expect(row.amountNeedsCheck, isFalse);
     });
 
-    test('a food with no portion rows stays quiet', () async {
+    test('a food with no portion rows is not held back', () async {
       // The addendum's gate. Measured over 999 live calls, the ungated
       // clause fired on 40 of 48 German rows because the record had no
       // portion rows at all — and on such a row the dropdown offers `g`,
@@ -1519,6 +1929,9 @@ void main() {
       expect(row.portionKeyMissed, isFalse);
       expect(row.amountNeedsCheck, isFalse);
       expect(row.willBeLogged, isTrue);
+      // Quiet about the portion rows it lacks, not about the serving the
+      // count fell to (#1596).
+      expect(row.servingIsAssumed, isTrue);
     });
 
     test('an unavailable portion lookup stays quiet too', () async {
@@ -1541,6 +1954,7 @@ void main() {
       expect(row.meal?.portionsUnavailable, isTrue);
       expect(row.portionKeyMissed, isFalse);
       expect(row.amountNeedsCheck, isFalse);
+      expect(row.servingIsAssumed, isFalse);
 
       // The rule is the flag, not the list's length. The repository never
       // pairs the flag with a list today, so this state is constructed
