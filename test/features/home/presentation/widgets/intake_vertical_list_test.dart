@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
+import 'package:opennutritracker/core/presentation/widgets/placeholder_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/share_qr_dialog.dart';
 import 'package:opennutritracker/features/home/domain/entity/shared_meal_payload.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
@@ -22,10 +23,12 @@ import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/core/utils/vertical_list_popup_menu_selections.dart';
+import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/home/presentation/screens/import_meal_scanner_screen.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/intake_vertical_list.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -327,6 +330,91 @@ void main() {
     expect(importedRecipe.ingredients.single.snapshotMeal.name, 'Test Meal');
     expect(importedRecipe.ingredients.single.convertedAmountG, 100);
     expect(importedRecipe.aggregatedNutrimentsPer100.energyKcal100, 200);
+  });
+
+  group('the time a food added from a section is logged with (#1218)', () {
+    final builtAt = DateTime(2026, 1, 1, 8);
+
+    /// When the widget had been built and the tap was about to happen.
+    late DateTime beforeTap;
+
+    Future<Object?> argumentsAfter(
+      WidgetTester tester,
+      DateTime day,
+      Future<void> Function() act,
+    ) async {
+      Object? arguments;
+      await tester.pumpWidget(
+        ChangeNotifierProvider<EnergyUnitProvider>(
+          // A fresh navigator each time.
+          key: UniqueKey(),
+          create: (_) => EnergyUnitProvider(),
+          child: MaterialApp(
+            localizationsDelegates: const [S.delegate],
+            supportedLocales: S.supportedLocales,
+            onGenerateRoute: (settings) {
+              arguments = settings.arguments;
+              return MaterialPageRoute<void>(builder: (_) => const SizedBox());
+            },
+            home: Scaffold(
+              body: IntakeVerticalList(
+                day: day,
+                title: 'Lunch',
+                listIcon: Icons.lunch_dining_outlined,
+                addMealType: AddMealType.lunchType,
+                intakeList: const [],
+                usesImperialUnits: false,
+                onDeleteIntakeCallback: (_, _) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      beforeTap = DateTime.now();
+      await act();
+      await tester.pumpAndSettle();
+      return arguments;
+    }
+
+    Future<void> import(WidgetTester tester) async {
+      await tester.tap(
+        find.byType(PopupMenuButton<VerticalListPopupMenuSelections>),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.importMealLabel));
+    }
+
+    testWidgets('is the moment of the tap, not when Home was last built', (
+      tester,
+    ) async {
+      final add = await argumentsAfter(
+        tester,
+        builtAt,
+        () => tester.tap(find.byType(PlaceholderCard)),
+      );
+      expect((add! as AddMealScreenArguments).day.isBefore(beforeTap), isFalse);
+
+      final scan = await argumentsAfter(tester, builtAt, () => import(tester));
+      expect(
+        (scan! as ImportMealScannerArguments).day.isBefore(beforeTap),
+        isFalse,
+      );
+    });
+
+    testWidgets('stays a day without a time in the Diary', (tester) async {
+      for (final day in [DateTime.utc(2025, 12, 30), DateTime(2025, 12, 30)]) {
+        final add = await argumentsAfter(
+          tester,
+          day,
+          () => tester.tap(find.byType(PlaceholderCard)),
+        );
+        expect((add! as AddMealScreenArguments).day, day);
+
+        final scan = await argumentsAfter(tester, day, () => import(tester));
+        expect((scan! as ImportMealScannerArguments).day, day);
+      }
+    });
   });
 
   testWidgets('passes macro sort to rows and drag feedback', (tester) async {

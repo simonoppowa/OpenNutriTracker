@@ -51,6 +51,13 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
   DateTime get _selectedDate => _pickedDate ?? _currentDate;
   DateTime get _focusedDate => _selectedDate;
 
+  // The selected day as the calendar spells a tapped one, for what is added
+  // on it. "Today" and a day swiped to are local midnights, which stop
+  // naming a day without a time in another time zone, or where the clocks
+  // skip midnight (#1218).
+  DateTime get _selectedDayLabel =>
+      DateTime.utc(_selectedDate.year, _selectedDate.month, _selectedDate.day);
+
   // The "today" the day view was last loaded for, so a reload that moves
   // it (a day-boundary change, or a resume past the boundary) moves the
   // day view along with it.
@@ -158,7 +165,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
               } else if (state is CalendarDayLoaded) {
                 return DayInfoWidget(
                 trackedDayEntity: state.trackedDayEntity,
-                selectedDay: _selectedDate,
+                selectedDay: _selectedDayLabel,
                 currentDay: _currentDate,
                 userActivities: state.userActivityList,
                 breakfastIntake: state.breakfastIntakeList,
