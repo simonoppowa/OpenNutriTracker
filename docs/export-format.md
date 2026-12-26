@@ -264,7 +264,12 @@ Array of weight readings, at most one per day:
 ```
 
 `date` and `loggedUtcOffsetMinutes` follow the rule of [Entry times](#entry-times),
-so a reading restored in another time zone replaces the one of its own day.
+so a reading restored in another time zone replaces the one of its own day. A
+reading always has an offset, although its time carries no meaning.
+
+A reading stored by a build up to 2.7.0 has no recorded offset and is exported as
+the current zone reads it. After a change of time zone `date` can be a few hours
+off midnight, and so name the day before.
 
 ### `goal_settings.json`
 

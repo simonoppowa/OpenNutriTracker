@@ -247,11 +247,14 @@ void main() {
 
     test('undo removes the glass logged last, not the one with the latest '
         'clock', () async {
-      // 22:00 on the 9th in UTC+14, and an hour later further west, where it
-      // is still the 9th and earlier on the clock.
-      final before = _loggedAt(_kiribati, 2026, 4, 9, 22);
-      final landed = before.add(const Duration(hours: 1));
-      await glass('z', before, _kiribati);
+      // Logged three hours further east at 14:00, an hour before landing at
+      // 12:00 on the same date.
+      final landed = DateTime(2026, 4, 9, 12);
+      await glass(
+        'z',
+        landed.subtract(const Duration(hours: 1)),
+        landed.timeZoneOffset.inMinutes + 3 * 60,
+      );
       await glass('a', landed, landed.timeZoneOffset.inMinutes);
       DayBoundaryCalc.clock = () => landed;
       final bloc = _homeBloc(water, DeleteWaterIntakeUsecase(repository));
