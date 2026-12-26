@@ -1100,7 +1100,7 @@
   "recipeSaveForLaterDescription": "Activeu-ho per conservar aquest àpat a la llista de desats per a la propera vegada. Deixeu-ho desactivat si és puntual i no el tornareu a menjar.",
   "recipeSaveForLaterLabel": "Desa per a la propera vegada",
   "recipeSaveLabel": "Desa la recepta",
-  "recipeServingsCountHelper": "Permet registrar aquesta recepta per racions en lloc de per grams.",
+  "recipeServingsCountHelper": "Quantes racions surten de tota la recepta. Permet registrar-la per racions en lloc de per grams.",
   "recipeServingsCountLabel": "Racions (opcional)",
   "recipeTagsHelper": "Separades per comes, p. ex. «esmorzar, vegà»",
   "recipeTagsLabel": "Etiquetes",
@@ -1616,8 +1616,8 @@
   "aiAssistProbePassedLabel": "Comprovat: aquest servidor ha respost amb aliments.",
   "aiAssistProbeUnknownLabel": "Encara no s'ha comprovat.",
   "aiAssistProbeNoAnswerLabel": "Comprovat: no ha arribat cap resposta, així que no s'ha pogut saber res d'aquest servidor. Torneu-ho a provar quan estigui actiu i accessible.",
-  "aiAssistProbeTextFailedLabel": "Comprovat: aquest model ha respost sense cap aliment. L'analitzador sense connexió continua llegint els àpats escrits, i encara podeu provar el model.",
-  "aiAssistProbePhotoFailedLabel": "Comprovat: aquest model ha respost sense cap aliment per a una foto, així que per a aquest servidor no s'ofereix la lectura de fotos.",
+  "aiAssistProbeTextFailedLabel": "Comprovat: s'ha rebutjat la sol·licitud o aquest model ha respost sense cap aliment. L'analitzador sense connexió continua llegint els àpats escrits, i encara podeu provar el model.",
+  "aiAssistProbePhotoFailedLabel": "Comprovat: s'ha rebutjat la foto de mostra o aquest model ha respost sense cap aliment. Alguns models només llegeixen text. Amb aquest no s'ofereix la lectura de fotos.",
   "aiAssistLoadModelsLabel": "Carrega els models",
   "aiAssistPickModelLabel": "Trieu un model",
   "aiAssistModelsUnreachableLabel": "No s'ha pogut connectar amb {host}. Pot ser que estigui en repòs, en una altra xarxa o darrere d'una VPN: escriviu el nom del model a mà.",
@@ -1896,5 +1896,82 @@
   "removeIngredientLabel": "Elimina l'ingredient",
   "@removeIngredientLabel": {
     "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
-  }
+  },
+  "baseQuantityRescaleHelper": "Els valors de sota corresponen a aquesta quantitat; si la canvieu, es tornaran a calcular en proporció.",
+  "exportSavedAsLabel": "L'exportació s'ha desat com a {fileName}",
+  "@exportSavedAsLabel": {
+    "description": "Shown after an export, with the name the file was saved under. Android can save it under a new name such as 'opennutritracker-export (1).zip' when the folder already has an export.",
+    "placeholders": {
+      "fileName": {
+        "type": "String",
+        "example": "opennutritracker-export (1).zip"
+      }
+    }
+  },
+  "aiAssistProbeCutOffLabel": "Comprovat: el model ha arribat al límit de llargada de la resposta abans de respondre, així que no se n'ha pogut saber res. Si ho torneu a comprovar, probablement passarà el mateix. Proveu un model que raoni menys abans de respondre.",
+  "aiAssistKeyMalformedLabel": "Aquesta clau té un espai, un salt de línia o un caràcter que una clau no pot contenir. Torneu a copiar-la del vostre proveïdor i enganxeu-la aquí.",
+  "@aiAssistKeyMalformedLabel": {
+    "description": "Error under the API key field when the typed key cannot be sent, for example two lines pasted together. Never shows the key itself."
+  },
+  "bulkAddModelCutOffLabel": "La IA no s'ha executat: la resposta del model s'ha tallat en arribar al límit de llargada.",
+  "bulkAddPhotoCutOffLabel": "La resposta del model s'ha tallat en arribar al límit de llargada abans que llegís la foto. Trieu un altre model a la configuració o bé escriviu els aliments.",
+  "settingsAccentOriginalGreen": "Verd original",
+  "mealShareInvalidValueLabel": "Introduïu un nombre enter de 0 a 100 per a cada àpat.",
+  "mealShareOverLabel": "Supereu el 100 % en un {pct} %. Reduïu algun percentatge per poder desar.",
+  "@mealShareOverLabel": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "mealShareRemainingLabel": "Falta repartir un {pct} % per poder desar.",
+  "@mealShareRemainingLabel": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "mealShareTotalLabel": "Total: {total} %",
+  "@mealShareTotalLabel": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "healthSyncRateLimitedLabel": "Ara mateix {platform} no accepta més lectures. Torneu-ho a provar més tard.",
+  "@healthSyncRateLimitedLabel": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "bulkAddLeftOutLabel": "Encara no s'ha inclòs: trieu la unitat d'aquesta quantitat",
+  "bulkAddLeftOutRecipeLabel": "Encara no s'ha inclòs: comproveu la quantitat, perquè és superior a la que dona la recepta",
+  "customMealsChangeFailedSnackbar": "No s'ha pogut acabar aquest canvi. És possible que algunes entrades ja hagin canviat. Torneu-ho a provar.",
+  "customMealsDeleteConfirmEveryProfileContent": "També s'eliminaran totes les entrades del diari que fan servir aquest àpat, a tots els perfils.",
+  "errorLoadingCustomMeals": "S'ha produït un error en carregar els àpats personalitzats",
+  "customMealsMergeConfirmEveryProfileContent": "Això substituirà totes les entrades registrades amb {loser} a tots els perfils perquè mostrin {winner}, i eliminarà {loser} dels vostres aliments personalitzats. Aquesta acció no es pot desfer.",
+  "@customMealsMergeConfirmEveryProfileContent": {
+    "placeholders": {
+      "loser": {
+        "type": "String"
+      },
+      "winner": {
+        "type": "String"
+      }
+    }
+  },
+  "copyToProfileSkippedSnackbar": "No s'ha copiat res a {profiles}.",
+  "@copyToProfileSkippedSnackbar": {
+    "placeholders": {
+      "profiles": {
+        "type": "String"
+      }
+    }
+  },
+  "copyToProfileFailedSnackbar": "No s'ha pogut acabar la còpia. És possible que algunes entrades ja s'hagin copiat; comproveu-ho abans de tornar-ho a provar."
 }
