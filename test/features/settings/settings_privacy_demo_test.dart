@@ -17,11 +17,13 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
+import '../../helpers/fake_daily_totals_service.dart';
 import '../../helpers/fake_hive_db_provider.dart';
 import '../../helpers/hive_test_setup.dart';
 import '../../helpers/test_l10n.dart';
@@ -134,6 +136,7 @@ void main() {
     getIt.registerSingleton<DiaryBloc>(_FakeDiaryBloc());
     getIt.registerSingleton<CalendarDayBloc>(_FakeCalendarDayBloc());
     getIt.registerSingleton<TrendsBloc>(_FakeTrendsBloc());
+    getIt.registerSingleton<DailyTotalsService>(FakeDailyTotalsService());
     final credentials = AiCredentialStorage(_EmptyStorage());
     getIt.registerSingleton<AiCredentialStorage>(credentials);
     getIt.registerSingleton<AiEndpointProbeRunner>(

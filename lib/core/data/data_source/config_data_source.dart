@@ -23,7 +23,9 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   The boundary the profile's tracked-day rows are keyed by is here for
 ///   the same reason: the rows are per-profile too. So is `isDemoData`:
 ///   it says whether *this* profile holds sample data, and onboarding a
-///   second profile must not take the demo-mode banner off the first.
+///   second profile must not take the demo-mode banner off the first. So
+///   is whether the profile sends its daily totals to an address of its own
+///   (#1674).
 ///
 /// Reads merge the two — shared fields from the app box, personal fields
 /// from the active profile's box. Writes store a detached copy of the merged
@@ -69,6 +71,8 @@ class ConfigDataSource {
       merged.trackedDaysOffsetMinutes = profile.trackedDaysOffsetMinutes;
       merged.isDemoData = profile.isDemoData;
       merged.userNutrientGoals = profile.userNutrientGoals;
+      merged.dailyTotalsEnabled = profile.dailyTotalsEnabled;
+      merged.dailyTotalsState = profile.dailyTotalsState;
     } else {
       // Explicitly clear personal fields so they don't leak from the
       // app box after a profile reset. A fresh profile therefore reads as
@@ -88,6 +92,8 @@ class ConfigDataSource {
       merged.trackedDaysOffsetMinutes = null;
       merged.isDemoData = null;
       merged.userNutrientGoals = null;
+      merged.dailyTotalsEnabled = null;
+      merged.dailyTotalsState = null;
     }
     return merged;
   }
@@ -432,6 +438,14 @@ class ConfigDataSource {
   Future<void> setConfigTrackedDaysOffsetMinutes(int minutes) async {
     await _update((c) => c.trackedDaysOffsetMinutes = minutes);
   }
+
+  /// Records whether the active profile sends its daily totals, and how that
+  /// is going (#1674). See [ConfigDBO.dailyTotalsEnabled].
+  Future<void> setDailyTotals(bool? enabled, Map<String, String>? state) =>
+      _update((c) {
+        c.dailyTotalsEnabled = enabled;
+        c.dailyTotalsState = state;
+      });
 
   Future<void> setConfigDailyWaterGoalMl(int goalMl) async {
     await _update((c) => c.dailyWaterGoalMl = goalMl);

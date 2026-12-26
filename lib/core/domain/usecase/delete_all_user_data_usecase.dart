@@ -36,15 +36,21 @@ class DeleteAllUserDataUsecase {
   /// depend on.
   final void Function()? _forgetTipRecord;
 
+  /// Stops sending the profile's daily totals and removes the address and
+  /// the secret from the platform keystore (#1674). Safe to call twice.
+  final Future<void> Function()? _forgetDailyTotals;
+
   DeleteAllUserDataUsecase(
     this._hiveDBProvider,
     this._reminders,
     this._aiCredentials, {
     CalorieWidgetStore? calorieWidgetStore,
     void Function()? forgetTipRecord,
+    Future<void> Function()? forgetDailyTotals,
   }) : _calorieWidgetStore =
            calorieWidgetStore ?? HomeWidgetCalorieStore(),
-       _forgetTipRecord = forgetTipRecord;
+       _forgetTipRecord = forgetTipRecord,
+       _forgetDailyTotals = forgetDailyTotals;
 
   Future<void> deleteAll() async {
     _log.info('Clearing the active profile\'s Hive boxes on user request');
@@ -53,6 +59,18 @@ class DeleteAllUserDataUsecase {
     // the reminder alive. #764 watched an 08:00 ping survive a delete-all,
     // where only uninstalling the app removed it.
     await _stopScheduledNotifications();
+
+    // Before the boxes as well, or the emptied days would still be sent. A
+    // failure may not keep the data; the second call below reports it.
+    try {
+      await _forgetDailyTotals?.call();
+    } catch (error, stackTrace) {
+      _log.severe(
+        'Could not fully stop sending daily totals (${error.runtimeType})',
+        null,
+        stackTrace,
+      );
+    }
 
     // Closing Sentry before the clear stops any in-flight queue from
     // referencing boxes mid-clear. The user can re-enable crash reporting later from
@@ -97,6 +115,11 @@ class DeleteAllUserDataUsecase {
         stackTrace,
       );
     }
+
+    // Nothing to do unless the call above failed. Not caught here: a reset
+    // may not report success while the address and the secret are still
+    // stored, like the AI credentials next.
+    await _forgetDailyTotals?.call();
 
     // The device-wide exception. This store is keyed by provider, not by
     // profile, so clearing it takes a credential the other profiles share —
