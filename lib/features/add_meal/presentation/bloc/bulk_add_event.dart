@@ -117,6 +117,40 @@ class ChangeRowUnitEvent extends BulkAddEvent {
   List<Object?> get props => [rowIndex, unit];
 }
 
+/// Use [estimate] for a row no database matched: the model's own, or the
+/// user's edit of it. Nothing estimated is logged without this (#1640).
+class UseRowEstimateEvent extends BulkAddEvent {
+  final int rowIndex;
+  final MealEstimate estimate;
+
+  const UseRowEstimateEvent(this.rowIndex, this.estimate);
+
+  @override
+  List<Object?> get props => [rowIndex, estimate];
+}
+
+/// Put a food the user searched for in place of whatever the row holds.
+class ReplaceRowFoodEvent extends BulkAddEvent {
+  final int rowIndex;
+  final MealEntity meal;
+
+  const ReplaceRowFoodEvent(this.rowIndex, this.meal);
+
+  @override
+  List<Object?> get props => [rowIndex, meal];
+}
+
+/// Take back a [ReplaceRowFoodEvent]: the row is a miss again, with its
+/// estimate.
+class UndoReplaceRowFoodEvent extends BulkAddEvent {
+  final int rowIndex;
+
+  const UndoReplaceRowFoodEvent(this.rowIndex);
+
+  @override
+  List<Object?> get props => [rowIndex];
+}
+
 class ToggleRowSkippedEvent extends BulkAddEvent {
   final int rowIndex;
 

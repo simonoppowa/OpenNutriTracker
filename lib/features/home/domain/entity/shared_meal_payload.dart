@@ -65,10 +65,12 @@ class SharedMealOffRef {
 // Array field order: [name, brands, unit, amount, ec, cb, ft, pr, sg, sf, fb,
 //                     thumbUrl, imgUrl, source, code]
 //
-// `source` is 'custom' or 'fdc' — added in v2. Null/absent means 'custom' so
-// v1 payloads still parse correctly. `code` (added in v2) lets cached FDC
-// items round-trip with their fdcId so the receiver can dedupe future
-// searches against the same id.
+// `source` is 'custom', 'fdc' or 'ai' — added in v2. 'ai' marks an AI
+// estimate (#1640). The version stays 2: an app from before it refuses a
+// newer version outright, while it reads an unknown source as 'custom'.
+// Null/absent means 'custom' so v1 payloads still parse correctly. `code`
+// (added in v2) lets cached FDC items round-trip with their fdcId so the
+// receiver can dedupe future searches against the same id.
 class SharedMealItem {
   final String? name;
   final String? brands;
@@ -105,10 +107,16 @@ class SharedMealItem {
   });
 
   factory SharedMealItem.fromIntakeEntity(IntakeEntity intake) {
+    // A weighed estimate can be given a serving size in the food editor. The
+    // payload cannot carry it, and "serving" tells the receiver the counted
+    // kind, so it goes out in the weight or volume its amount is stored in.
+    final sizedServing = intake.meal.isAiEstimate &&
+        !intake.meal.isCountedEstimate &&
+        intake.unit == 'serving';
     return SharedMealItem(
       name: intake.meal.name,
       brands: intake.meal.brands,
-      unit: intake.unit,
+      unit: sizedServing ? intake.meal.mealUnit ?? 'g/ml' : intake.unit,
       amount: intake.amount,
       energyKcal100: intake.meal.nutriments.energyKcal100,
       carbohydrates100: intake.meal.nutriments.carbohydrates100,
@@ -128,9 +136,11 @@ class SharedMealItem {
     num? atNum(int i) => a.length > i ? a[i] as num? : null;
     String? atStr(int i) => a.length > i ? a[i] as String? : null;
     final sourceStr = atStr(13);
-    final source = sourceStr == 'fdc'
-        ? MealSourceEntity.fdc
-        : MealSourceEntity.custom;
+    final source = switch (sourceStr) {
+      'fdc' => MealSourceEntity.fdc,
+      'ai' => MealSourceEntity.aiEstimate,
+      _ => MealSourceEntity.custom,
+    };
     return SharedMealItem(
       name: a[0] as String?,
       brands: a[1] as String?,
@@ -165,12 +175,19 @@ class SharedMealItem {
       _compact(fiber100),
       thumbnailImageUrl,
       mainImageUrl,
-      source == MealSourceEntity.fdc ? 'fdc' : 'custom',
+      switch (source) {
+        MealSourceEntity.fdc => 'fdc',
+        MealSourceEntity.aiEstimate => 'ai',
+        _ => 'custom',
+      },
       code,
     ];
   }
 
   MealEntity toMealEntity() {
+    // The payload has no serving size, but an estimate shared in servings is
+    // always the counted kind, whose serving is a fixed placeholder.
+    final counted = source == MealSourceEntity.aiEstimate && unit == 'serving';
     return MealEntity(
       // FDC items keep their original code so the receiver's cache can dedupe
       // future searches; custom items get a fresh UUID since they're a new
@@ -187,9 +204,9 @@ class SharedMealItem {
       // The payload carries no meal unit, but the entry unit implies it, so
       // the amount reads as grams or millilitres (or oz / fl.oz for imperial
       // users) instead of the generic g/ml.
-      mealUnit: sharedBaseUnitOf(unit),
-      servingQuantity: null,
-      servingUnit: null,
+      mealUnit: counted ? 'gml' : sharedBaseUnitOf(unit),
+      servingQuantity: counted ? MealEntity.countedEstimateServing : null,
+      servingUnit: counted ? 'gml' : null,
       servingSize: null,
       nutriments: MealNutrimentsEntity(
         energyKcal100: energyKcal100,
@@ -236,7 +253,7 @@ class SharedMealRecipeItem {
 
 class SharedMealPayload {
   // v1: [version, offRefs, items]                — no source on items, no recipes
-  // v2: [version, offRefs, items, recipes]       — items carry source ('custom'|'fdc'),
+  // v2: [version, offRefs, items, recipes]       — items carry source ('custom'|'fdc'|'ai'),
   //                                                 recipes are full embedded recipe payloads
   static const int _currentVersion = 2;
   static const int _minSupportedVersion = 1;
@@ -272,6 +289,8 @@ class SharedMealPayload {
   ///                       RecipeRepository). Falls back to a custom
   ///                       SharedMealItem when the repository or recipe
   ///                       isn't found.
+  ///   - aiEstimate      → SharedMealItem with source='ai' (receiver keeps
+  ///                       the mark and saves nothing to a library)
   ///   - custom / other  → SharedMealItem with source='custom' (saved to
   ///                       CustomMealDataSource on receive)
   factory SharedMealPayload.fromIntakeList(

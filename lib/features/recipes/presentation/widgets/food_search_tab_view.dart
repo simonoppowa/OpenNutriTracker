@@ -233,11 +233,17 @@ class _FoodSearchTabViewState extends State<FoodSearchTabView>
           );
         }
         if (state is RecentMealLoadedState) {
-          if (state.recentMeals.isEmpty) return const NoResultsWidget();
+          // No AI estimates (#1640). A recipe adds its ingredients up into one
+          // food, which has no place to say that part of it was estimated.
+          final meals = [
+            for (final meal in state.recentMeals)
+              if (!meal.isAiEstimate) meal,
+          ];
+          if (meals.isEmpty) return const NoResultsWidget();
           return ListView.builder(
-            itemCount: state.recentMeals.length,
+            itemCount: meals.length,
             itemBuilder: (context, index) => _PickableMealCard(
-              meal: state.recentMeals[index],
+              meal: meals[index],
               onTap: widget.onMealSelected,
             ),
           );

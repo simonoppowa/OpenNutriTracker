@@ -198,7 +198,9 @@ class SharedMealImporter {
         if (meal.source == MealSourceEntity.fdc) {
           await locator<RemoteSearchCacheDataSource>()
               .cache(MealDBO.fromMealEntity(meal));
-        } else {
+        } else if (!meal.isAiEstimate) {
+          // An estimate is logged and offered again from Recents, but it is
+          // not one of the user's own foods, so it stays out of that list.
           await locator<CustomMealDataSource>()
               .saveCustomMeal(MealDBO.fromMealEntity(meal));
         }

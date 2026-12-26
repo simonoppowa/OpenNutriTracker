@@ -49,6 +49,9 @@ class _FakeSearch implements SearchProductsUseCase {
   final Set<String> throwOff;
   final Set<String> throwSupabase;
 
+  /// How `SearchProductsUseCase` reports being offline: no throw, no foods.
+  final bool remoteFailed;
+
   /// The full Open Food Facts record behind a thin hit, by code; a code in
   /// [throwFullRecord] fails the lookup instead.
   final Map<String, MealEntity> fullRecords;
@@ -66,6 +69,7 @@ class _FakeSearch implements SearchProductsUseCase {
     Set<String>? throwSupabase,
     Map<String, MealEntity>? fullRecords,
     Set<String>? throwFullRecord,
+    this.remoteFailed = false,
   }) : off = off ?? {},
        supabase = supabase ?? {},
        throwOff = throwOff ?? {},
@@ -88,6 +92,7 @@ class _FakeSearch implements SearchProductsUseCase {
     return SearchProductsResult(
       meals: from[query] ?? const [],
       remoteSourceEmpty: false,
+      remoteSourceFailed: remoteFailed,
     );
   }
 
@@ -171,6 +176,55 @@ void main() {
     expect(resolved[1].confidence, 0.0);
     // Still carries the parsed item so the row can be shown and fixed.
     expect(resolved[1].parsed.query, 'unicorn steak');
+  });
+
+  group('a miss is a food every source answered for (#1640)', () {
+    Future<ResolvedMealItem> resolve(_FakeSearch search) async =>
+        (await ResolveParsedMealsUseCase(
+          search,
+        ).resolve([item('stew')])).single;
+
+    test('no source has it', () async {
+      final resolved = await resolve(_FakeSearch());
+      expect(resolved.isMiss, isTrue);
+      expect(resolved.searchFailed, isFalse);
+    });
+
+    test('a source that could not answer leaves it open', () async {
+      for (final search in [
+        _FakeSearch(throwOff: {'stew'}),
+        _FakeSearch(throwSupabase: {'stew'}),
+        _FakeSearch(remoteFailed: true),
+      ]) {
+        final resolved = await resolve(search);
+        expect(resolved.isResolved, isFalse);
+        expect(resolved.isMiss, isFalse);
+      }
+    });
+
+    test('a weak match is a match', () async {
+      final resolved = await resolve(
+        _FakeSearch(
+          off: {
+            'stew': [meal('Stewed Rhubarb Dessert Family Value Pack')],
+          },
+        ),
+      );
+      expect(resolved.isLowConfidence, isTrue);
+      expect(resolved.isMiss, isFalse);
+    });
+
+    test('a match beside a failed source is a match', () async {
+      final resolved = await resolve(
+        _FakeSearch(
+          off: {
+            'stew': [meal('Stew')],
+          },
+          throwSupabase: {'stew'},
+        ),
+      );
+      expect(resolved.isMiss, isFalse);
+    });
   });
 
   test('results from both sources are merged and ranked together', () async {

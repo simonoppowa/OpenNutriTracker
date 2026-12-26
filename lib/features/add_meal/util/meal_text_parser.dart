@@ -28,10 +28,9 @@ class ParsedMealItem {
   /// photograph above all, where nobody wrote "slices" for anything to match.
   ///
   /// Nothing numeric arrives with it. The grams still come from the portion
-  /// the key resolves to, which came from the food database, so "every number
-  /// is cited" is untouched — the model names, the data measures. A key that
-  /// matches nothing is ignored, which is a far weaker failure than a wrong
-  /// number. #864.
+  /// the key resolves to, which came from the food database — the model
+  /// names, the data measures. A key that matches nothing is ignored, which
+  /// is a far weaker failure than a wrong number. #864.
   final String? portion;
 
   const ParsedMealItem({

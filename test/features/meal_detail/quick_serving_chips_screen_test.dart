@@ -20,7 +20,10 @@ import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_toggle_bloc.dart';
+import 'package:opennutritracker/features/add_meal/util/estimated_meal.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
@@ -196,6 +199,30 @@ void main() {
       expect(bloc!.state.totalQuantityConverted, '100.0');
     },
   );
+
+  testWidgets('a counted AI estimate is marked and only counts servings', (
+    tester,
+  ) async {
+    // #1640: nobody weighed it, so no unit may turn it into grams.
+    await pumpMealDetail(
+      tester,
+      estimatedMeal(
+        const ParsedMealItem(query: 'kottu roti', quantity: 2, unit: null),
+        const MealEstimate(kcal: 520, carbs: 60, fat: 20, protein: 25),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(l10nEn.aiEstimateLabel), findsWidgets);
+    expect(bloc!.state.selectedUnit, 'serving');
+    expect(find.text(l10nEn.perServingLabel), findsOneWidget);
+    expect(find.text(l10nEn.per100gmlLabel), findsNothing);
+    expect(chip('100g'), findsNothing);
+    final units = tester.widget<DropdownButton<String>>(
+      find.byType(DropdownButton<String>),
+    );
+    expect(units.items!.map((i) => i.value), ['serving']);
+  });
 
   testWidgets('the app bar star favourites the food and unstars it', (
     tester,

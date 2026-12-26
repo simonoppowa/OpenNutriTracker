@@ -445,7 +445,7 @@ class CsvDataExporter {
   static MealSourceDBO _parseMealSource(String? raw) {
     final name = (raw ?? '').toLowerCase().trim();
     for (final s in MealSourceDBO.values) {
-      if (s.name == name) return s;
+      if (s.name.toLowerCase() == name) return s;
     }
     return MealSourceDBO.unknown;
   }

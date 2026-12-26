@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image_picker_tile.dart';
@@ -411,8 +412,14 @@ class _EditMealScreenState extends State<EditMealScreen> {
     return const Center(child: CircularProgressIndicator());
   }
 
+  /// A counted AI estimate always gets the per-serving form: the size and
+  /// unit fields would show its placeholder 100 as a weight, and their limits
+  /// per 100 g would refuse an ordinary large serving (#1640).
+  bool get _usesSimpleForm =>
+      _formMode == CustomMealFormMode.simple || _mealEntity.isCountedEstimate;
+
   Widget _getLoadedContent(bool usesImperialUnits, bool usesKj) {
-    final isSimple = _formMode == CustomMealFormMode.simple;
+    final isSimple = _usesSimpleForm;
     final energyUnitSuffix =
         usesKj ? S.of(context).kjLabel : S.of(context).kcalLabel;
     // The mass unit every Advanced field is read in, following the unit
@@ -454,6 +461,10 @@ class _EditMealScreenState extends State<EditMealScreen> {
           )
         else
           Center(child: _buildRemoteMealImage()),
+        if (_mealEntity.isAiEstimate) ...[
+          const SizedBox(height: 16),
+          const Center(child: AiEstimateLabel()),
+        ],
         const SizedBox(height: 24),
         // Simple / Advanced toggle (#232). The reporter wanted to log a
         // homemade meal as "name + per-serving macros" without the per-100g
@@ -802,7 +813,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
       }
 
       final MealEntity newMealEntity;
-      if (_formMode == CustomMealFormMode.simple) {
+      if (_usesSimpleForm) {
         // Simple mode (#232): the user typed totals for one serving. Convert
         // kJ → kcal if needed, then store using baseQuantity="100" so the
         // entered values land in the per-100g fields without scaling.
@@ -830,18 +841,23 @@ class _EditMealScreenState extends State<EditMealScreen> {
         // blocked at log time with a "Product missing required kcal or
         // macronutrients information" message that contradicted the on-
         // screen 0.0 display.
+        //
+        // A counted AI estimate keeps its own unit, which is what marks its
+        // 100 as a placeholder, and a field emptied there stays unknown.
+        final counted = _mealEntity.isCountedEstimate;
+        String field(String text) => counted ? text : _simpleFieldOrZero(text);
         newMealEntity = _editMealBloc.createNewMealEntity(
           _mealEntity,
           _nameTextController.text,
           _brandsTextController.text,
+          counted ? "" : "100",
           "100",
           "100",
-          "100",
-          _units[2], // g/ml
-          _simpleFieldOrZero(kcalTextForSimple),
-          _simpleFieldOrZero(_carbsTextController.text),
-          _simpleFieldOrZero(_fatTextController.text),
-          _simpleFieldOrZero(_proteinTextController.text),
+          counted ? _mealEntity.mealUnit : _units[2], // g/ml
+          field(kcalTextForSimple),
+          field(_carbsTextController.text),
+          field(_fatTextController.text),
+          field(_proteinTextController.text),
           barcodeOverride: rawBarcode,
           localImagePathOverride: _localImagePath,
           clearLocalImagePath: _localImageCleared && _localImagePath == null,

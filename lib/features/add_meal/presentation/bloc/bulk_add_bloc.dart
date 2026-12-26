@@ -2,10 +2,13 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_photo_interpreter.dart';
+import 'package:opennutritracker/features/add_meal/domain/usecase/estimate_missed_meals_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_photo_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_text_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/resolve_parsed_meals_usecase.dart';
+import 'package:opennutritracker/features/add_meal/util/estimated_meal.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_match.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
@@ -94,6 +97,22 @@ class BulkAddRow extends Equatable {
   /// [isPristine], which keeps what they typed across that change.
   final bool servingSettled;
 
+  /// What the model estimated for a row no database matched, for the amount
+  /// in `resolved.parsed`. An offer until the user takes it, which is when
+  /// [meal] becomes a food made from it; kept afterwards so it can still be
+  /// edited.
+  final MealEstimate? estimate;
+
+  /// True while the model is being asked for [estimate].
+  final bool estimatePending;
+
+  /// The row as it was before the user put a searched food in it, so that a
+  /// wrong pick can be taken back. Null on every other row.
+  final BulkAddRow? beforeReplace;
+
+  /// True once the row's food is an estimate the user accepted.
+  bool get usesEstimate => meal?.isAiEstimate ?? false;
+
   /// True while the amount and unit are still what the bloc derived, so
   /// re-deriving them against a newly picked candidate cannot overwrite
   /// anything the user typed or chose.
@@ -109,6 +128,9 @@ class BulkAddRow extends Equatable {
     this.amountEditedByUser = false,
     this.fromPhoto = false,
     this.servingSettled = false,
+    this.estimate,
+    this.estimatePending = false,
+    this.beforeReplace,
   });
 
   bool get isResolved => resolved.isResolved;
@@ -250,8 +272,9 @@ class BulkAddRow extends Equatable {
   ///
   /// Quiet where the count has an answer: a food with [MealEntity.portions]
   /// (where the model named one, a miss is [portionKeyMissed]), a serving
-  /// the user asked for by that name, and the user's own foods and recipes,
-  /// whose serving they set themselves. Quiet too when the portions could
+  /// the user asked for by that name, the user's own foods and recipes,
+  /// whose serving they set themselves, and an accepted estimate, whose
+  /// serving is one of what was counted. Quiet too when the portions could
   /// not be looked up, for the reason [portionKeyMissed] gives, and about
   /// the size word on a photo row (#1159) — though not about a photo's count.
   ///
@@ -265,7 +288,8 @@ class BulkAddRow extends Equatable {
     if (!isPortionUnit(effectiveUnit)) return false;
     if (food.portions.isNotEmpty || food.portionsUnavailable) return false;
     if (food.source == MealSourceEntity.custom ||
-        food.source == MealSourceEntity.recipe) {
+        food.source == MealSourceEntity.recipe ||
+        food.isAiEstimate) {
       return false;
     }
     final parsed = resolved.parsed;
@@ -325,6 +349,11 @@ class BulkAddRow extends Equatable {
     // relabels the row, clears the warning and logs the same wrong number.
     else if (meal?.servingQuantity != null)
       UnitDropdownItem.serving.toString(),
+    // A counted estimate has no weight, so there is nothing else to offer.
+    if (!(meal?.isCountedEstimate ?? false)) ..._weightUnits,
+  ];
+
+  List<String> get _weightUnits => [
     if (meal?.isSolid ?? false) ...[
       UnitDropdownItem.g.toString(),
       UnitDropdownItem.oz.toString(),
@@ -426,6 +455,24 @@ class BulkAddRow extends Equatable {
     return null;
   }
 
+  /// Same row, different food. [estimate] is taken as given: null drops it.
+  BulkAddRow withFood(
+    ResolvedMealItem resolved, {
+    MealEstimate? estimate,
+    BulkAddRow? beforeReplace,
+  }) => BulkAddRow(
+    resolved: resolved,
+    selectedIndex: resolved.selectedIndex,
+    amountText: amountText,
+    unit: unit,
+    skipped: skipped,
+    unitChosenByUser: unitChosenByUser,
+    amountEditedByUser: amountEditedByUser,
+    fromPhoto: fromPhoto,
+    estimate: estimate,
+    beforeReplace: beforeReplace,
+  );
+
   BulkAddRow copyWith({
     int? selectedIndex,
     String? amountText,
@@ -434,6 +481,8 @@ class BulkAddRow extends Equatable {
     bool? unitChosenByUser,
     bool? amountEditedByUser,
     bool? servingSettled,
+    MealEstimate? estimate,
+    bool? estimatePending,
   }) => BulkAddRow(
     resolved: resolved,
     selectedIndex: selectedIndex ?? this.selectedIndex,
@@ -444,6 +493,9 @@ class BulkAddRow extends Equatable {
     amountEditedByUser: amountEditedByUser ?? this.amountEditedByUser,
     fromPhoto: fromPhoto,
     servingSettled: servingSettled ?? this.servingSettled,
+    estimate: estimate ?? this.estimate,
+    estimatePending: estimatePending ?? this.estimatePending,
+    beforeReplace: beforeReplace,
   );
 
   @override
@@ -457,6 +509,13 @@ class BulkAddRow extends Equatable {
     amountEditedByUser,
     fromPhoto,
     servingSettled,
+    // The food, because replacing it can leave every field above as it was.
+    meal,
+    // A thin search hit and its full record are equal as meals.
+    meal?.detailed,
+    estimate,
+    estimatePending,
+    beforeReplace,
   ];
 }
 
@@ -466,6 +525,9 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
   final ResolveParsedMealsUseCase _resolveParsedMealsUseCase;
   final ReadMealTextUseCase _readMealTextUseCase;
   final ReadMealPhotoUseCase _readMealPhotoUseCase;
+
+  /// Null leaves every miss as it is, with no estimate asked for.
+  final EstimateMissedMealsUseCase? _estimateMissedMeals;
 
   /// Which read is current. Bumped by every parse, photo read and cancel, and
   /// compared after every await, so a result that lands for an earlier
@@ -479,8 +541,10 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
   BulkAddBloc(
     this._resolveParsedMealsUseCase,
     this._readMealTextUseCase,
-    this._readMealPhotoUseCase,
-  ) : super(const BulkAddInitial()) {
+    this._readMealPhotoUseCase, {
+    EstimateMissedMealsUseCase? estimateMissedMeals,
+  }) : _estimateMissedMeals = estimateMissedMeals,
+       super(const BulkAddInitial()) {
     on<ParseBulkTextEvent>(_onParse);
     on<ReadMealPhotoEvent>(_onReadPhoto);
     on<ReadMealPhotoFailedEvent>(
@@ -491,6 +555,12 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
     on<ChangeRowAmountEvent>(_onChangeAmount);
     on<ChangeRowUnitEvent>(_onChangeUnit);
     on<ToggleRowSkippedEvent>(_onToggleSkipped);
+    on<UseRowEstimateEvent>(_onUseEstimate);
+    on<ReplaceRowFoodEvent>(_onReplaceFood);
+    on<UndoReplaceRowFoodEvent>(
+      (event, emit) =>
+          _updateRow(event.rowIndex, emit, (row) => row.beforeReplace ?? row),
+    );
   }
 
   Future<void> _onParse(
@@ -613,14 +683,16 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
       return;
     }
 
+    final Map<int, ParsedMealItem> misses;
     try {
       final resolved = await _resolveParsedMealsUseCase.resolve(parsed.items);
       if (emit.isDone || _superseded(attempt)) return;
+      misses = _missesToEstimate(resolved, source);
 
       emit(
         BulkAddLoadedState(
           rows: [
-            for (final item in resolved)
+            for (final (index, item) in resolved.indexed)
               BulkAddRow(
                 resolved: item,
                 selectedIndex: item.selectedIndex,
@@ -635,6 +707,7 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
                   usesImperialUnits,
                 ),
                 fromPhoto: source == BulkAddReadSource.photo,
+                estimatePending: misses.containsKey(index),
               ),
           ],
           parseErrors: parsed.errors,
@@ -647,7 +720,56 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
       log.severe('Bulk resolution failed', e, stackTrace);
       if (emit.isDone || _superseded(attempt)) return;
       emit(const BulkAddErrorState());
+      return;
     }
+    // After the rows are on screen, so nobody waits for an estimate to log
+    // the foods that did match.
+    if (misses.isNotEmpty) await _estimate(misses, emit, attempt);
+  }
+
+  /// The rows a model may be asked about, keyed by row index.
+  ///
+  /// Only where a model did the reading. Rows from the parser mean the
+  /// feature is off or the model just failed, and neither is a reason to
+  /// send something now.
+  Map<int, ParsedMealItem> _missesToEstimate(
+    List<ResolvedMealItem> resolved,
+    BulkAddReadSource source,
+  ) {
+    if (_estimateMissedMeals == null || source == BulkAddReadSource.parser) {
+      return const {};
+    }
+    return Map.fromEntries(
+      resolved.indexed
+          .where((row) => row.$2.isMiss)
+          .take(maxEstimatedFoods)
+          .map((row) => MapEntry(row.$1, row.$2.parsed)),
+    );
+  }
+
+  Future<void> _estimate(
+    Map<int, ParsedMealItem> misses,
+    Emitter<BulkAddState> emit,
+    int attempt,
+  ) async {
+    final estimates = await _estimateMissedMeals!.estimate(
+      misses.values.toList(),
+    );
+    if (emit.isDone || _superseded(attempt)) return;
+    final current = state;
+    if (current is! BulkAddLoadedState) return;
+
+    final rows = [...current.rows];
+    for (final (position, index) in misses.keys.indexed) {
+      // Read as it is now: the user may have put a food here meanwhile, and
+      // that settles the row.
+      if (!rows[index].estimatePending) continue;
+      rows[index] = rows[index].copyWith(
+        estimate: estimates[position],
+        estimatePending: false,
+      );
+    }
+    emit(current.copyWith(rows: rows));
   }
 
   /// The parser leaves quantity null when the user stated none. Fall back to
@@ -793,6 +915,86 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
         unitChosenByUser: true,
         servingSettled: true,
       ),
+    );
+  }
+
+  void _onUseEstimate(UseRowEstimateEvent event, Emitter<BulkAddState> emit) {
+    _updateRow(event.rowIndex, emit, (row) {
+      // Only a miss, or a row already on an estimate: a database food is
+      // never overwritten by one.
+      if (row.isResolved && !row.usesEstimate) return row;
+      final parsed = row.resolved.parsed;
+      final estimated = row.withFood(
+        ResolvedMealItem(
+          parsed: parsed,
+          candidates: [estimatedMeal(parsed, event.estimate)],
+          selectedIndex: 0,
+          confidence: 1,
+        ),
+        estimate: event.estimate,
+      );
+      // An edit after accepting keeps the amount the row has by now.
+      if (row.usesEstimate) return estimated;
+      return estimated.copyWith(
+        amountText: _amountText(parsed.quantity ?? 1),
+        unit: statedBaseAmount(parsed) == null
+            ? UnitDropdownItem.serving.toString()
+            : parsed.unit,
+      );
+    });
+  }
+
+  Future<void> _onReplaceFood(
+    ReplaceRowFoodEvent event,
+    Emitter<BulkAddState> emit,
+  ) async {
+    final attempt = _attempt;
+    final current = state;
+    final imperial = current is BulkAddLoadedState && current.usesImperialUnits;
+    BulkAddRow? before;
+    BulkAddRow? replaced;
+    _updateRow(event.rowIndex, emit, (row) {
+      before = row;
+      return replaced = _rowWithFood(row, event.meal, imperial);
+    });
+    if (replaced == null) return;
+
+    // A search hit from Open Food Facts carries no serving, so "2 X" would be
+    // held back on a product that has one. The row shows the hit at once and
+    // takes the full record when it arrives, as meal detail does.
+    final full = await _resolveParsedMealsUseCase.fullOffRecord(event.meal);
+    if (full == null || emit.isDone || _superseded(attempt)) return;
+    _updateRow(event.rowIndex, emit, (row) {
+      if (!identical(row.meal, event.meal)) return row;
+      // Untouched since, it starts again from what the user had before, so
+      // "3 servings" survives when the full record has servings after all.
+      final from = row == replaced ? before! : row;
+      return _rowWithFood(from, full, imperial);
+    });
+  }
+
+  BulkAddRow _rowWithFood(BulkAddRow row, MealEntity meal, bool imperial) {
+    final parsed = row.resolved.parsed;
+    final replaced = row.withFood(
+      ResolvedMealItem(
+        parsed: parsed,
+        candidates: [meal],
+        selectedIndex: 0,
+        confidence: 1,
+      ),
+      // Settled, or an undo would wait for an answer that has come and gone.
+      beforeReplace: row.beforeReplace ?? row.copyWith(estimatePending: false),
+    );
+    // What the user typed stays, unless it was in a unit the new food does
+    // not have: "2 servings" must not turn into 2 g.
+    if (!row.isPristine && replaced.effectiveUnit == row.unit) {
+      return replaced;
+    }
+    return replaced.copyWith(
+      amountText: _initialAmount(parsed, meal, imperial),
+      unit: _initialUnit(parsed, meal, imperial),
+      unitChosenByUser: false,
+      amountEditedByUser: false,
     );
   }
 

@@ -1366,6 +1366,7 @@
   "voiceInputPermissionDenied": "Allow microphone and speech recognition access to dictate a meal.",
   "voiceInputUnavailable": "Speech recognition is not available on this device.",
   "bulkAddSubmitLabel": "{count, plural, =1{Log 1 item} other{Log {count} items}}",
+  "bulkAddUndoReplaceLabel": "Undo",
   "bulkAddNoMatchLabel": "Couldn't match this item",
   "bulkAddUncertainLabel": "Check this match",
   "bulkAddSkipLabel": "Skip",
@@ -1428,7 +1429,7 @@
   "aiConsentChangeProviderNote": "You can change provider later. Each provider's terms are shown in Settings, and nothing you type or photograph is sent until you use the feature.",
   "aiConsentOwnServerCheckNote": "Saving your server's address also asks it which models it offers, and runs one setup check \u2014 a fixed example line and a sample photograph of ours, never anything of yours.",
   "aiConsentAgreeLabel": "I UNDERSTAND",
-  "aiAssistDisclosureCommon": "Your diary and your profile are never sent. Nutrition values always come from the food databases, never from the model. The key is stored on this device only: OpenNutriTracker never sees it and does not pay for its use.",
+  "aiAssistDisclosureShared": "Your diary and your profile are never sent. Nutrition values come from the food databases. If they do not have a food, its name and amount are sent again so the model can estimate its calories and macros. The estimate is marked, and logged only if you accept it. The key is stored on this device only: OpenNutriTracker never sees it and does not pay for its use.",
   "aiAssistDisclosureAnthropic": "With a key saved, the text you type on the multi-item add screen — and any photo you choose to read there — is sent to Anthropic. Photos are sent for that one request and never saved.",
   "aiAssistDisclosureOpenRouter": "With a key saved, the text you type on the multi-item add screen — and any photo you choose to read there — is sent to OpenRouter, which forwards it to the provider serving your chosen model. OpenRouter also forwards an account-level identity to that provider on every request, and this cannot be switched off. It does not keep your content beyond routing the request, except as required for abuse detection, security, billing or legal compliance. The vendor serving your model keeps what it receives under its own policy.",
   "aiAssistDisclosureOpenAI": "With a key saved, the text you type on the multi-item add screen — and any photo you choose to read there — is sent to OpenAI. OpenAI keeps what you send for up to 30 days to monitor for abuse, and longer if the law requires it or it is reasonably necessary to protect its services or a third party from harm.",
@@ -1610,5 +1611,15 @@
   "removeIngredientLabel": "Remove ingredient",
   "@removeIngredientLabel": {
     "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
-  }
+  },
+  "aiEstimateLabel": "AI estimate",
+  "@aiEstimateLabel": {
+    "description": "Marks a food whose calories and macros an AI model estimated because no food database had it. Shown wherever the food is, before and after logging."
+  },
+  "aiEstimatePendingLabel": "Asking AI for an estimate",
+  "aiEstimateUseLabel": "Use estimate",
+  "@aiEstimateUseLabel": {
+    "description": "Button that accepts the AI estimate for a food, so it will be logged."
+  },
+  "aiEstimateEditLabel": "Edit estimate"
 }

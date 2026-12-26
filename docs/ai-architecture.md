@@ -19,15 +19,16 @@ pays no provider.
 4. [Where a request goes](#where-a-request-goes)
 5. [Choosing a provider](#choosing-a-provider)
 6. [A server you run: the probe](#a-server-you-run-the-probe)
-7. [The guardrails](#the-guardrails)
-8. [What it deliberately does not do](#what-it-deliberately-does-not-do)
-9. [Code map](#code-map)
+7. [A food no database has](#a-food-no-database-has)
+8. [The guardrails](#the-guardrails)
+9. [What it deliberately does not do](#what-it-deliberately-does-not-do)
+10. [Code map](#code-map)
 
 ---
 
 ## The one rule that shapes everything
 
-**A model is never allowed to tell the app a nutrition number.**
+**A model is never allowed to tell the app a nutrition number for a food a database has.**
 
 This is the opposite of what most people expect from an "AI food logger", so it is worth stating
 plainly. The model's entire job is to read *"2 eggs, 100g toast, black coffee"* — or a photograph
@@ -35,12 +36,17 @@ of the same — and answer with **food names and amounts**. Nothing else. Every 
 of protein, every microgram of vitamin B12 is then looked up in the same food databases the app
 has always used: Open Food Facts, USDA FoodData Central, the German BLS.
 
-So the app's older claim — *every number is cited* — survives the feature intact. The model
-changes how a food is **found**, never what it **contains**.
+There is one exception, and it starts where the databases end. When every source answered and
+none of them has the food, the app asks for the model's own estimate of its calories and macros
+([#1640](https://github.com/simonoppowa/OpenNutriTracker/issues/1640)). It is marked as an AI
+estimate, it is logged only if you accept it, and the mark stays on the entry. That is a second
+request with a schema of its own, described under
+[A food no database has](#a-food-no-database-has); everything in this section holds for the
+request that reads a meal, which still has nowhere to put a number.
 
 The rule is enforced structurally rather than by convention. The schema every provider is held to
 is a single top-level constant with no nutrition fields in it, so adding a provider cannot
-introduce a second schema:
+introduce a different one:
 
 ```dart
 /// The schema every provider is held to. **No nutrition fields, by construction.**
@@ -129,6 +135,11 @@ sequenceDiagram
     S->>DB: search each name
     DB-->>S: candidates, with real nutrition data
     S-->>U: review screen — edit, re-match, or skip any row
+    opt a model read the input, and no database has a food
+        S->>M: that food's name and amount, second tool
+        M-->>S: an estimate — kcal, carbs, fat, protein
+        S-->>U: offered on that row, marked, not yet accepted
+    end
     U->>S: confirm
     S->>S: log one intake per row
 ```
@@ -193,7 +204,7 @@ mistyped key that fails silently forever is a bad afternoon, and it was found ex
 a device. A dropped connection or a rate limit produces nothing, because a notice that fires for
 blips is a notice people learn to ignore.
 
-**What travels with a request is a short list, and it is the same list every time.** The model id
+**What travels with that request is a short list, and it is the same list every time.** The model id
 you picked; the system prompt; the line you typed, with the surrounding whitespace off; the tool —
 its name, its one-line description and the schema above — together with the instruction to call
 it; and the cap on the answer. That is the whole body. Two destinations add a field of their own
@@ -516,13 +527,93 @@ two full timeouts long. The wait quoted to you in Settings is derived from that 
 written beside it, rounded up, because a second hardcoded figure is a second thing to forget when
 the timeout moves.
 
+## A food no database has
+
+Some meals are in no food database: a dish from one restaurant, a relative's stew. The row for such
+a food used to be a dead end. It now offers the model's own estimate of four numbers — energy,
+carbohydrates, fat and protein — which you can accept, edit, replace by searching for a food
+yourself, or skip.
+
+**What counts as no match.** Every source you have switched on answered, and none of them returned
+anything. Both halves matter:
+
+- A source that failed or was offline has not said it lacks the food, so the row stays an ordinary
+  unmatched row. Otherwise losing the backend for a minute would turn known foods into estimates.
+- A weak match is a match. The row flags it, and its list may hold the right food. A name-similarity
+  score is not evidence that the databases lack something, so it does not open the door to an
+  estimate. The cost is that a food matched to something quite wrong gets no estimate; you correct
+  it by hand, as before.
+
+**It is a second request, made only after a miss.** Asking for the numbers along with the names
+would have been one round trip fewer, and it was rejected for three reasons. The model answers
+before any database has been searched, so it would have to estimate every food and the app would
+throw nearly all of it away: more output to pay for on every meal, and more room for a small model
+on your own server to get the food list itself wrong. And the schema that reads a meal would need
+nutrition fields, which is the one thing this design rests on not having.
+
+The second request goes to the same provider and model as the first. It carries the names and
+amounts of the missed foods and nothing else — **not the photograph**, not the line you typed, not
+the foods that matched. One request covers all of a meal's misses, up to twelve. The rows are on
+screen before it is sent, so waiting for it never delays the meal. If it fails, times out or
+answers with nothing usable, the row is a plain miss again, with no notice. It is sent only where a
+model read the input: when the offline parser did, whether because AI is off or because the model
+failed, no estimate is asked for.
+
+**The app checks the numbers itself** and shows nothing if any of these fails, in
+[`meal_estimate.dart`](../lib/features/add_meal/domain/meal_estimate.dart):
+
+| Check | Why |
+|---|---|
+| all four numbers are there, are numbers, are finite and are not negative | a missing value would have to be stored as unknown or invented as 0 |
+| energy is above 0 and at most 5000 kcal, and no macro is above 5000 g | the amount of one food in one meal |
+| energy agrees with 4 × carbohydrates + 4 × protein + 9 × fat, within 25 % or 10 kcal | numbers that contradict each other are not an estimate |
+| with a stated weight, the macros weigh no more than the food and the energy is no more than pure fat has | the same, against the amount you gave |
+| the entry repeats the food's number and its name | an answer for the wrong row looks exactly like a right one |
+
+The third check has a known cost: alcohol carries energy that is in none of the three macros, so
+beer, wine and spirits get no estimate. The checks catch impossible numbers, not wrong ones. A
+plausible figure that is off by a third passes, which is why the row says estimate and waits.
+
+**Only four numbers are asked for, and everything else stays unknown.** Sugars, saturated fat, fibre
+and all micronutrients are stored as absent, never as 0, so a day's nutrient panel treats the entry
+like any other food with gaps.
+
+**A food you only counted is stored per serving.** You typed "2 kottu roti" and nobody weighed
+anything, so the app does not invent a weight: the entry is logged and edited in servings, and no
+screen offers it in grams.
+
+**A food you search for replaces the estimate**, and takes its numbers from the database like any
+other. If you picked the wrong one, *Undo* on the row brings the estimate back.
+
+**The mark is the entry's source.** `MealSourceEntity.aiEstimate` is stored with the food, and every
+place that shows the entry reads it from there: the review row, the *To log* list, the Diary,
+Recents, Favourites, the food's own page and the preview of a shared meal. It is text with an icon,
+so a screen reader says it. Editing the numbers does not remove it, because what you edited was
+still an estimate. Day totals add estimates in without a mark of their own.
+
+| Where the entry goes | How the mark travels |
+|---|---|
+| Diary database | a new value of the stored source; an older build reads it as `unknown` |
+| JSON backup | `"source": "unknown"` with `"aiEstimate": true` beside it. An older build refuses a whole backup over a source name it does not know, and ignores a key it does not know |
+| CSV export | `aiEstimate` in `meal_source`; an older build reads it as `unknown` |
+| Shared code (QR) | `ai` as the item's source; an older build reads it as a custom food |
+
+So an older app keeps the entry and its numbers in each case, and loses the mark. Two things an
+estimate never does: it is not offered as a match the next time you search, and it cannot be picked
+from Recents as a recipe ingredient, because a recipe adds its ingredients up into one food that
+could not say part of it was estimated.
+
 ## The guardrails
 
 Independent checks, not a sequence. Each one is pinned by a test that fails if it stops holding.
 
 | Gate | What it stops | Enforced in | Pinned by |
 |---|---|---|---|
-| Schema with no nutrition fields | a model supplying a calorie count | [`meal_items_api.dart`](../lib/features/add_meal/domain/meal_items_api.dart) | [`openrouter_meal_items_api_test.dart`](../test/unit_test/openrouter_meal_items_api_test.dart) — *the schema exposes only query, quantity, unit and portion* |
+| Meal schema with no nutrition fields | a model supplying a calorie count for a food a database has | [`meal_items_api.dart`](../lib/features/add_meal/domain/meal_items_api.dart) | [`openrouter_meal_items_api_test.dart`](../test/unit_test/openrouter_meal_items_api_test.dart) — *the schema exposes only query, quantity, unit and portion* |
+| Estimates only on a miss | an estimate standing in for a database value, or for a lookup that failed | [`bulk_add_bloc.dart`](../lib/features/add_meal/presentation/bloc/bulk_add_bloc.dart), [`resolve_parsed_meals_usecase.dart`](../lib/features/add_meal/domain/usecase/resolve_parsed_meals_usecase.dart) | [`bulk_add_bloc_test.dart`](../test/unit_test/bulk_add_bloc_test.dart) — *is asked for the misses alone, after the rows are shown*; *is not asked for when a food source was down* |
+| Estimate checks | missing, negative, absurd or contradictory numbers | [`meal_estimate.dart`](../lib/features/add_meal/domain/meal_estimate.dart) | [`meal_estimate_test.dart`](../test/unit_test/meal_estimate_test.dart) |
+| Acceptance before logging | an estimate reaching the diary unseen | [`bulk_add_bloc.dart`](../lib/features/add_meal/presentation/bloc/bulk_add_bloc.dart) | [`bulk_add_estimate_test.dart`](../test/features/add_meal/presentation/bulk_add_estimate_test.dart) — *an estimate is marked, and waits to be accepted* |
+| The mark is stored | an estimate passing for a database value later | [`meal_dbo.dart`](../lib/core/data/dbo/meal_dbo.dart) | [`ai_estimate_storage_test.dart`](../test/unit_test/ai_estimate_storage_test.dart) |
 | Dart-side re-validation | a reply that ignored the schema | [`meal_text_parser.dart`](../lib/features/add_meal/util/meal_text_parser.dart) | [`meal_text_parser_test.dart`](../test/unit_test/meal_text_parser_test.dart) |
 | Counts only from a photo | an amount nobody stated arriving as if somebody had | [`model_meal_photo_interpreter.dart`](../lib/features/add_meal/data/model_meal_photo_interpreter.dart) | [`model_meal_photo_interpreter_test.dart`](../test/unit_test/model_meal_photo_interpreter_test.dart) — *a measured amount loses both its unit and its number*; *a fractional amount is not a count, so it goes too* |
 | Payload never logged by a client | the meal you typed, or a photo, reaching a log or an error string from a failed send | all three clients | contract test — *a failing send puts the payload in neither the error nor the log*; *a photo never reaches the error or the log either* |
@@ -565,7 +656,9 @@ address**. An IPv4-only check would never have seen where the connection actuall
 
 - **No inference the project runs, and no key the project holds.** You bring a credential or an
   address. The project pays nothing and is not in the request path.
-- **No nutrition number from a model**, ever — see [the one rule](#the-one-rule-that-shapes-everything).
+- **No nutrition number from a model for a food a database has** — see
+  [the one rule](#the-one-rule-that-shapes-everything). Where none has it, an estimate is
+  [offered and marked](#a-food-no-database-has), never logged on its own.
 - **No on-device model.** The local tier is a deterministic parser, not a small model.
 - **No photo kept.** Not in the documents directory, not in an export, not for a retry.
 - **No silent provider substitution.** A provider name this build does not recognise refuses to
@@ -578,6 +671,9 @@ address**. An IPv4-only check would never have seen where the connection actuall
 | File | Responsibility |
 |---|---|
 | [`meal_items_api.dart`](../lib/features/add_meal/domain/meal_items_api.dart) | The schema, the tool contract, and reading `items` back |
+| [`meal_estimate.dart`](../lib/features/add_meal/domain/meal_estimate.dart) | The second tool, its prompt, and the checks an estimate has to pass |
+| [`estimate_missed_meals_usecase.dart`](../lib/features/add_meal/domain/usecase/estimate_missed_meals_usecase.dart) | Asking for estimates, and treating every failure as none |
+| [`estimated_meal.dart`](../lib/features/add_meal/util/estimated_meal.dart) | Turning an accepted estimate into a marked food |
 | [`meal_text_interpreter.dart`](../lib/features/add_meal/domain/meal_text_interpreter.dart) | What "read this text" means, independent of provider |
 | [`meal_photo_interpreter.dart`](../lib/features/add_meal/domain/meal_photo_interpreter.dart) | The same for a photograph |
 | [`meal_interpreter_exception.dart`](../lib/features/add_meal/domain/meal_interpreter_exception.dart) | The failure kinds every client classifies into |

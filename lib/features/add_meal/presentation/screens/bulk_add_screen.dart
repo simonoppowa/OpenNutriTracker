@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:logging/logging.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
@@ -17,6 +18,8 @@ import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_photo_interpreter.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_text_usecase.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/bulk_add_bloc.dart';
@@ -25,6 +28,7 @@ import 'package:opennutritracker/features/add_meal/util/portion_label.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 import 'package:opennutritracker/features/add_meal/presentation/voice/voice_input_button.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/edit_estimate_dialog.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/own_server_wait_indicator.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/quick_add_bottom_sheet.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
@@ -32,6 +36,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dar
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/util/meal_quantity_converter.dart';
+import 'package:opennutritracker/features/recipes/presentation/widgets/food_search_tab_view.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -66,11 +71,11 @@ class BulkAddScreenArguments {
 /// Type a whole meal, confirm what it matched, log it in one go.
 ///
 /// **The confirmation step is not optional.** It exists so nothing reaches
-/// the diary that the user has not looked at. Tier 0 resolves everything
-/// against the food database and invents no numbers, so today that is a
-/// correctness concern; once a model tier lands it also becomes the human
-/// review that AI Act Art. 50(4) and both providers' usage policies expect.
-/// See #599 before removing it.
+/// the diary that the user has not looked at. A food no database has may
+/// come with a model's estimate (#1640), and accepting that is a step of its
+/// own: confirming the batch does not log an estimate nobody took. This is
+/// also the human review the providers' usage policies expect. See #599
+/// before removing it.
 class BulkAddScreen extends StatefulWidget {
   const BulkAddScreen({super.key});
 
@@ -465,8 +470,8 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
   /// This is the most-seen of them, and marking the quiet surfaces while
   /// leaving the loudest one bare would invert the emphasis.
   ///
-  /// It says nothing about where nutrition values come from. A model may
-  /// never produce them, and that guarantee is reassurance rather than
+  /// It says nothing about where nutrition values come from. That a model
+  /// only estimates foods no database has is reassurance rather than
   /// something that changes whether this tap leads anywhere — it belongs on
   /// the agreement, which is where it is.
   Widget _buildModelHint(BuildContext context) => FutureBuilder<bool>(
@@ -1084,7 +1089,8 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
             final hasOtherFoods = row.resolved.candidates.length > 1;
 
             final nameAndNotes = InkWell(
-              onTap: row.isResolved
+              // An estimate has no other candidates to pick from.
+              onTap: row.isResolved && !row.usesEstimate
                   ? () => _showCandidatePicker(index, row)
                   : null,
               child: Column(
@@ -1133,7 +1139,9 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                  if (!row.isResolved)
+                  if (row.usesEstimate)
+                    const AiEstimateLabel()
+                  else if (!row.isResolved)
                     Text(
                       S.of(context).bulkAddNoMatchLabel,
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -1209,12 +1217,132 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                   ),
                 if (!faded)
                   _buildAmountRow(context, state, index, row, available),
+                if (!row.skipped) _buildEstimate(context, index, row),
               ],
             );
           },
         ),
       ),
     );
+  }
+
+  /// The model's estimate for a row no database matched, and what can be
+  /// done with it, or the way back from a food searched for in its place.
+  /// Nothing on every other row.
+  ///
+  /// Its buttons are lines of their own under the row rather than more
+  /// actions beside the name, which has no width to give them.
+  Widget _buildEstimate(BuildContext context, int index, BulkAddRow row) {
+    final s = S.of(context);
+    final style = Theme.of(context).textTheme.bodySmall;
+    if (row.estimatePending) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(s.aiEstimatePendingLabel, style: style),
+      );
+    }
+    if (row.beforeReplace != null) {
+      return TextButton(
+        onPressed: () {
+          setState(() => _quantityErrors.remove(index));
+          _bloc.add(UndoReplaceRowFoodEvent(index));
+        },
+        child: Text(s.bulkAddUndoReplaceLabel),
+      );
+    }
+    final estimate = row.estimate;
+    if (estimate == null) return const SizedBox.shrink();
+
+    String macro(String label, double grams) =>
+        '${label.toUpperCase()} ${_oneDecimal(grams)}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Once accepted, the amount row above shows the same figures.
+        if (!row.usesEstimate) ...[
+          const SizedBox(height: 8),
+          const AiEstimateLabel(),
+          Text(
+            '${_estimatedAmountLabel(context, row)} · '
+            '${EnergyDisplay.formatWithUnit(context, estimate.kcal)}',
+          ),
+          Text(
+            [
+              macro(s.proteinLabelShort, estimate.protein),
+              macro(s.carbsLabelShort, estimate.carbs),
+              macro(s.fatLabelShort, estimate.fat),
+            ].join(' · '),
+            style: style,
+          ),
+        ],
+        Wrap(
+          spacing: 8,
+          children: [
+            if (!row.usesEstimate)
+              FilledButton.tonal(
+                onPressed: () => _useEstimate(index, estimate),
+                child: Text(s.aiEstimateUseLabel),
+              ),
+            TextButton(
+              onPressed: () => _editEstimate(index, row, estimate),
+              child: Text(s.aiEstimateEditLabel),
+            ),
+            TextButton(
+              onPressed: () => _searchFood(index),
+              child: Text(s.searchLabel),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// The amount an estimate was made for: what the row stated, or one
+  /// serving where it stated none.
+  String _estimatedAmountLabel(BuildContext context, BulkAddRow row) {
+    final parsed = row.resolved.parsed;
+    final unit = statedBaseAmount(parsed) == null
+        ? UnitDropdownItem.serving.toString()
+        : parsed.unit!;
+    final amount = parsed.quantity ?? 1;
+    return '${amount == amount.roundToDouble() ? amount.round() : amount} '
+        '${_fixedUnitLabel(context, unit, row)}';
+  }
+
+  void _useEstimate(int index, MealEstimate estimate) {
+    setState(() => _quantityErrors.remove(index));
+    _bloc.add(UseRowEstimateEvent(index, estimate));
+  }
+
+  Future<void> _editEstimate(
+    int index,
+    BulkAddRow row,
+    MealEstimate estimate,
+  ) async {
+    final edited = await showEditEstimateDialog(
+      context,
+      estimate: estimate,
+      amountLabel: _estimatedAmountLabel(context, row),
+    );
+    if (edited != null && mounted) _useEstimate(index, edited);
+  }
+
+  Future<void> _searchFood(int index) async {
+    final meal = await Navigator.of(context).push<MealEntity>(
+      MaterialPageRoute(
+        builder: (searchContext) => Scaffold(
+          appBar: AppBar(
+            title: Text(S.of(searchContext).bulkAddChooseFoodLabel),
+          ),
+          body: FoodSearchTabView(
+            onMealSelected: (meal) => Navigator.of(searchContext).pop(meal),
+          ),
+        ),
+      ),
+    );
+    if (meal == null || !mounted) return;
+    setState(() => _quantityErrors.remove(index));
+    _bloc.add(ReplaceRowFoodEvent(index, meal));
   }
 
   /// What the row is called, on screen and in any message about it: the
@@ -1468,7 +1596,8 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
     final unit = row.effectiveUnit;
     final base = convertQuantityToBaseUnit(quantity, unit, meal);
     final s = S.of(context);
-    if (isPortionUnit(unit)) {
+    // Not for a counted estimate: nobody knows what it weighs.
+    if (isPortionUnit(unit) && !meal.isCountedEstimate) {
       final baseUnit = meal.isLiquid ? s.milliliterUnit : s.gramUnit;
       return '≈ ${base.round()} $baseUnit';
     }

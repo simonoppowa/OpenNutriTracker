@@ -264,7 +264,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.textContaining(l10nEn.aiAssistDisclosureCommon),
+      find.textContaining(l10nEn.aiAssistDisclosureShared),
       findsOneWidget,
     );
     expect(find.byType(TextField), findsOneWidget);
@@ -291,7 +291,7 @@ void main() {
     // And the shared sentences survive the switch rather than being
     // duplicated into each variant.
     expect(
-      find.textContaining(l10nEn.aiAssistDisclosureCommon),
+      find.textContaining(l10nEn.aiAssistDisclosureShared),
       findsOneWidget,
     );
   });
@@ -711,7 +711,7 @@ void main() {
           .widgetList<Text>(find.byType(Text))
           .map((t) => t.data)
           .whereType<String>()
-          .firstWhere((d) => d.contains(l10nEn.aiAssistDisclosureCommon));
+          .firstWhere((d) => d.contains(l10nEn.aiAssistDisclosureShared));
       expect(disclosure, contains('192.168.1.5:11434'));
     });
 
@@ -736,7 +736,7 @@ void main() {
           .widgetList<Text>(find.byType(Text))
           .map((t) => t.data)
           .whereType<String>()
-          .firstWhere((d) => d.contains(l10nEn.aiAssistDisclosureCommon));
+          .firstWhere((d) => d.contains(l10nEn.aiAssistDisclosureShared));
       expect(disclosure, contains('192.168.1.5:11434'));
       expect(
         disclosure,
@@ -3832,8 +3832,10 @@ void main() {
       // Scrolled to first: the consent screen is a ListView and Decline is its
       // last child, so it sits below the fold on a short viewport. #985 added a
       // paragraph above it, which is what pushed it out of reach here.
-      await tester.ensureVisible(
+      await tester.scrollUntilVisible(
         find.bySemanticsIdentifier('ai-consent-decline'),
+        200,
+        scrollable: find.byType(Scrollable).last,
       );
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsIdentifier('ai-consent-decline'));
@@ -3857,6 +3859,13 @@ void main() {
       await tester.pumpAndSettle();
       await typeKeyAndSave(tester);
 
+      // Below the fold too, since #1640 made the disclosure longer.
+      await tester.scrollUntilVisible(
+        find.bySemanticsIdentifier('ai-consent-agree'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsIdentifier('ai-consent-agree'));
       await tester.pumpAndSettle();
 

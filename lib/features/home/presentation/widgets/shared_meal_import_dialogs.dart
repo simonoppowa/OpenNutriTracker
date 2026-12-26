@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
@@ -162,6 +163,8 @@ class SharedMealPreviewDialog extends StatelessWidget {
                                   context, item.energyKcal!)),
                         ],
                       ),
+                      if (item.meal?.isAiEstimate ?? false)
+                        const AiEstimateLabel(),
                       if (item.meal == null)
                         Text(S.of(context).sharedMealUnavailableLabel),
                     ],

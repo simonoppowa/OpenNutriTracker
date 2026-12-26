@@ -6,7 +6,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/utils/ai_model_catalogue.dart';
 import 'package:opennutritracker/core/utils/plaintext_destination_guard.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_items_api.dart';
-import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_tool.dart';
 
 /// Asks a model for food items through OpenRouter, which brokers the request
 /// on to whichever provider actually serves it.
@@ -77,7 +77,7 @@ class OpenRouterBroker {
 ///
 /// That is the opposite of the split from [AnthropicMealItemsApi], which
 /// exists because those two agree on nothing about shape.
-class OpenAiCompatibleMealItemsApi implements MealItemsApi {
+class OpenAiCompatibleMealItemsApi with MealToolCalls {
   static final _log = Logger('OpenAiCompatibleMealItemsApi');
 
   static final openRouterEndpoint = Uri.parse(
@@ -190,7 +190,8 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
   );
 
   @override
-  Future<MealTextParseResult> requestItems({
+  Future<Object?> callTool({
+    required MealTool tool,
     required MealContent content,
     required String system,
   }) async {
@@ -214,9 +215,9 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
         {
           'type': 'function',
           'function': {
-            'name': mealItemsToolName,
-            'description': mealItemsToolDescription,
-            'parameters': mealItemsToolSchema,
+            'name': tool.name,
+            'description': tool.description,
+            'parameters': tool.schema,
             // **No `strict: true`.** It looks like free rigour and is not.
             //
             // OpenAI's strict mode requires every key in `properties` to
@@ -255,7 +256,7 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
       if (toolChoice == ToolChoiceMode.namedFunction)
         'tool_choice': {
           'type': 'function',
-          'function': {'name': mealItemsToolName},
+          'function': {'name': tool.name},
         }
       else if (toolChoice == ToolChoiceMode.anyTool)
         'tool_choice': 'required',
@@ -360,12 +361,7 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
 
     _warnIfThePinDidNotHold(decoded);
 
-    return validateParsedMealItems(
-      _itemsFrom(decoded),
-      // Only the typed path corroborates: a photograph states no units at
-      // all, and its own counts-only filter already drops them.
-      statedIn: content is MealTextContent ? content.text : null,
-    );
+    return _itemsFrom(decoded, tool);
   }
 
   /// Checks that the provider named in the app is the one that answered.
@@ -427,7 +423,7 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
   /// `finish_reason: "error"` and the real status inside the choice, so the
   /// status line alone cannot be trusted. And `arguments` is a JSON string
   /// rather than an object, so it is decoded a second time.
-  List<ParsedMealItem> _itemsFrom(Map<String, dynamic> decoded) {
+  Object? _itemsFrom(Map<String, dynamic> decoded, MealTool tool) {
     final choices = decoded['choices'];
     if (choices is! List || choices.isEmpty) {
       throw const MealInterpreterException('response has no choices');
@@ -450,10 +446,16 @@ class OpenAiCompatibleMealItemsApi implements MealItemsApi {
       if (call is! Map) continue;
       final function = call['function'];
       if (function is! Map) continue;
-      if (function['name'] != mealItemsToolName) continue;
+      if (function['name'] != tool.name) continue;
 
       try {
-        return mealItemsFromJson(_argumentsFrom(function['arguments']));
+        final items = _argumentsFrom(function['arguments']);
+        // The caller reads the list, but only this class sees that the reply
+        // was cut short, so a list it could not use has to fail here.
+        if (_hitTheCap(choice) && tool.name == mealItemsToolName) {
+          mealItemsFromJson(items);
+        }
+        return items;
       } on MealInterpreterException {
         // Half a tool call. Left as `transient`, it would send the user to
         // check a connection that is fine, and the next try ends here too.

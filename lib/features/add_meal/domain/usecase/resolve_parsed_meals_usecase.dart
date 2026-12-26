@@ -41,14 +41,27 @@ class ResolvedMealItem {
   /// Score of the selected candidate, 0.0-1.0. Zero when unresolved.
   final double confidence;
 
+  /// True when a food source could not be asked, so an empty [candidates]
+  /// says nothing about whether the food exists there.
+  final bool searchFailed;
+
   const ResolvedMealItem({
     required this.parsed,
     required this.candidates,
     required this.selectedIndex,
     required this.confidence,
+    this.searchFailed = false,
   });
 
   bool get isResolved => candidates.isNotEmpty;
+
+  /// Every source answered and none has the food. The one case a model may
+  /// estimate (#1640).
+  ///
+  /// Not a weak match: that row holds a database food the user can check or
+  /// change, and [isLowConfidence] already says so. Not a failed search
+  /// either, or being offline would turn known foods into estimates.
+  bool get isMiss => candidates.isEmpty && !searchFailed;
 
   MealEntity? get selected => isResolved ? candidates[selectedIndex] : null;
 
@@ -66,12 +79,11 @@ class ResolvedMealItem {
 /// Turns the parser's search intents into real food-database entries,
 /// reusing the existing search stack rather than adding a new one.
 ///
-/// Both tiers of #599 converge here: the tier-0 parser emits
-/// `(query, quantity, unit)` and never a nutrient estimate, and a future
-/// model client would emit the same shape plus a fallback macro payload
-/// consulted **only** on a database miss. This class deliberately has no
-/// fallback path yet — tier 1 is not scoped — but the unresolved item is
-/// the seam where one would attach.
+/// Both tiers of #599 converge here: the parser and the model emit the same
+/// `(query, quantity, unit)` and never a nutrient value, so every number this
+/// class returns comes from a food source. It only says when there is none,
+/// through [ResolvedMealItem.isMiss]; asking a model for an estimate then is
+/// `EstimateMissedMealsUseCase` (#1640).
 class ResolveParsedMealsUseCase {
   /// How many thin Open Food Facts hits one counted item may look up in
   /// full — see [_withFullOffRecords]. Enough to get past a few products
@@ -96,18 +108,19 @@ class ResolveParsedMealsUseCase {
   }
 
   /// A source that fails contributes nothing instead of failing the item.
-  Future<List<MealEntity>> _search(
+  Future<({List<MealEntity> meals, bool failed})> _search(
     Future<SearchProductsResult> Function() run,
   ) async {
     try {
-      return (await run()).meals;
+      final result = await run();
+      return (meals: result.meals, failed: result.remoteSourceFailed);
     } catch (e, stackTrace) {
       _log.warning(
         'A food source failed during bulk resolution',
         e,
         stackTrace,
       );
-      return const [];
+      return (meals: const <MealEntity>[], failed: true);
     }
   }
 
@@ -140,7 +153,7 @@ class ResolveParsedMealsUseCase {
     // mergeAndRankMeals still does the work only it does: dedup across
     // sources, near-duplicate collapsing, and keeping the user's own
     // content in a tier above remote results.
-    final merged = mergeAndRankMeals(results[0], results[1], query);
+    final merged = mergeAndRankMeals(results[0].meals, results[1].meals, query);
 
     // Then re-order within those tiers with the inflection-tolerant score.
     // The shared ranker scores `eggs` against `Egg` at exactly 0.0, and
@@ -162,6 +175,7 @@ class ResolveParsedMealsUseCase {
         candidates: const [],
         selectedIndex: 0,
         confidence: 0.0,
+        searchFailed: results.any((result) => result.failed),
       );
     }
 
@@ -234,7 +248,7 @@ class ResolveParsedMealsUseCase {
         .toList();
     if (thin.isEmpty) return ranked;
 
-    final full = await Future.wait(thin.map(_fullOffRecord));
+    final full = await Future.wait(thin.map(fullOffRecord));
     final replacements = Map<MealEntity, MealEntity?>.identity();
     for (var i = 0; i < thin.length; i++) {
       replacements[thin[i]] = full[i];
@@ -247,7 +261,9 @@ class ResolveParsedMealsUseCase {
   static double _scoreOnceDetailed(MealEntity meal, String query) =>
       (scoreMealForResolution(meal, query) + detailedBonus).clamp(0.0, 1.0);
 
-  Future<MealEntity?> _fullOffRecord(MealEntity meal) async {
+  /// The full Open Food Facts record behind [meal], or null when it is not a
+  /// thin search hit or the lookup failed.
+  Future<MealEntity?> fullOffRecord(MealEntity meal) async {
     try {
       return await _searchProductsUseCase.fetchFullOffRecord(meal);
     } catch (e, stackTrace) {

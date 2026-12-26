@@ -64,6 +64,9 @@ class MealInfoButton extends StatelessWidget {
       case MealSourceEntity.recipe:
         siteUrl = "";
         break;
+      case MealSourceEntity.aiEstimate:
+        siteUrl = "";
+        break;
     }
     return siteUrl;
   }
@@ -88,6 +91,9 @@ class MealInfoButton extends StatelessWidget {
         break;
       case MealSourceEntity.recipe:
         infoLabel = S.of(context).additionalInfoLabelRecipe;
+        break;
+      case MealSourceEntity.aiEstimate:
+        infoLabel = S.of(context).aiEstimateLabel;
         break;
     }
     return infoLabel;

@@ -266,7 +266,7 @@ void main() {
 
     expect(find.byType(AiAssistDialog), findsOneWidget);
     expect(
-      find.textContaining(l10nEn.aiAssistDisclosureCommon),
+      find.textContaining(l10nEn.aiAssistDisclosureShared),
       findsOneWidget,
       reason: 'the disclosure comes with the dialog, not from a second copy',
     );
