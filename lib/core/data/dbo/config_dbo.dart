@@ -220,6 +220,11 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // #1758: less spacing on Home and in the Diary. Device-wide like the other
+  // display settings, so it is absent from the personal-field overlay in
+  // `ConfigDataSource._readMerged`. Null means off.
+  @HiveField(69)
+  bool? compactLayout;
 
   // #1316: the goals set under Settings → Nutrient goals, keyed by
   // [NutrientGoalKeys]. Every tracked day created afterwards starts with
@@ -274,6 +279,7 @@ class ConfigDBO extends HiveObject {
     this.localeSyncSeeded,
     this.hasLeftTip,
     this.userNutrientGoals,
+    this.compactLayout,
   });
 
   factory ConfigDBO.empty() =>

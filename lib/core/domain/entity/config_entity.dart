@@ -177,6 +177,10 @@ class ConfigEntity extends Equatable {
   /// Settings → Meal Detail.
   final bool defaultToRawFoodUnits;
 
+  /// #1758: less spacing on Home and in the Diary. Device-wide, off unless
+  /// switched on.
+  final bool compactLayout;
+
   /// Which revision of the privacy policy the user has been shown a *notice*
   /// about. Zero for every install that predates the field, which is exactly
   /// who the notice is for.
@@ -276,6 +280,7 @@ class ConfigEntity extends Equatable {
     this.legacyHealthDeletedExternalIds = const <String>{},
     this.policyNoticeRevisionSeen = 0,
     this.defaultToRawFoodUnits = false,
+    this.compactLayout = false,
   });
 
   /// The multiplier the importer actually applies. Falls back to crediting
@@ -401,6 +406,7 @@ class ConfigEntity extends Equatable {
         ? Set<String>.from(dbo.healthDeletedExternalIds!)
         : const <String>{},
     defaultToRawFoodUnits: dbo.defaultToRawFoodUnits ?? false,
+    compactLayout: dbo.compactLayout ?? false,
   );
 
   /// Returns the recommended kcal target for [mealKey] given a daily goal.
@@ -507,5 +513,6 @@ class ConfigEntity extends Equatable {
     legacyHealthDeletedExternalIds,
     policyNoticeRevisionSeen,
     defaultToRawFoodUnits,
+    compactLayout,
   ];
 }

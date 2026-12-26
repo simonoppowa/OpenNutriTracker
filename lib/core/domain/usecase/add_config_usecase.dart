@@ -92,6 +92,10 @@ class AddConfigUsecase {
     await _configRepository.setConfigDefaultToRawFoodUnits(value);
   }
 
+  Future<void> setConfigCompactLayout(bool value) async {
+    await _configRepository.setConfigCompactLayout(value);
+  }
+
   Future<void> setConfigMealKcalSharesPct(Map<String, int> shares) async {
     await _configRepository.setConfigMealKcalSharesPct(shares);
   }

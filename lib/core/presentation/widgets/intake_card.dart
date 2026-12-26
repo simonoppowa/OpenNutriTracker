@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -20,8 +21,6 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// name and amount, and the energy on the trailing edge. Replaces the old
 /// 120x120 tile so a day's meals read as a clean scannable list.
 class IntakeCard extends StatelessWidget {
-  static const double thumbSize = 52;
-
   final IntakeEntity intake;
   final Function(BuildContext, IntakeEntity)? onItemLongPressed;
   final Function(BuildContext, IntakeEntity, bool)? onItemTapped;
@@ -47,6 +46,7 @@ class IntakeCard extends StatelessWidget {
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final textTheme = Theme.of(context).textTheme;
     final radius = BorderRadius.circular(Dimens.radiusM);
+    final spacing = DaySpacing.of(context);
     final s = S.of(context);
     final macro = switch (sortType) {
       DiarySortType.protein => (intake.totalProteinsGram, s.proteinLabel),
@@ -61,10 +61,7 @@ class IntakeCard extends StatelessWidget {
             decimalDigits: 1,
           ).format(macro.$1);
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Dimens.spacing16,
-        vertical: Dimens.spacing4,
-      ),
+      padding: spacing.rowMargin,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -77,10 +74,17 @@ class IntakeCard extends StatelessWidget {
               : null,
           child: AppCard(
             borderRadius: Dimens.radiusM,
-            padding: const EdgeInsets.all(Dimens.spacing12),
+            padding: EdgeInsets.symmetric(
+              horizontal: Dimens.spacing12,
+              vertical: spacing.rowPadding,
+            ),
             child: Row(
               children: [
-                _Thumbnail(intake: intake, palette: palette),
+                _Thumbnail(
+                  intake: intake,
+                  palette: palette,
+                  size: spacing.thumb,
+                ),
                 const SizedBox(width: Dimens.spacing12),
                 Expanded(
                   child: Column(
@@ -183,8 +187,13 @@ class IntakeCard extends StatelessWidget {
 class _Thumbnail extends StatelessWidget {
   final IntakeEntity intake;
   final AppPalette palette;
+  final double size;
 
-  const _Thumbnail({required this.intake, required this.palette});
+  const _Thumbnail({
+    required this.intake,
+    required this.palette,
+    required this.size,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -211,8 +220,8 @@ class _Thumbnail extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(Dimens.radiusS),
       child: SizedBox(
-        width: IntakeCard.thumbSize,
-        height: IntakeCard.thumbSize,
+        width: size,
+        height: size,
         child: content,
       ),
     );

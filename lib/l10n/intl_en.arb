@@ -1163,6 +1163,11 @@
   "settingsSaturatedFatGoalLabel": "Saturated fat goal",
   "settingsShowActivityTracking": "Show Activity Tracking",
   "settingsShowMealMacros": "Show Meal Macros",
+  "settingsCompactLayoutLabel": "Compact layout",
+  "@settingsCompactLayoutLabel": {
+    "description": "Settings switch (#1758). On, the cards and food rows on Home and in the Diary take less height."
+  },
+  "settingsCompactLayoutSubtitle": "Less space around the cards and shorter food rows on Home and in the Diary.",
   "settingsShowMicronutrientsLabel": "Show Micronutrients",
   "settingsShowAiFeaturesLabel": "Show AI Features",
   "@settingsShowAiFeaturesLabel": {
