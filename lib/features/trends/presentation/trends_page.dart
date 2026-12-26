@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/set_weight_dialog.dart';
@@ -60,26 +61,32 @@ class _TrendsView extends StatelessWidget {
         if (state is! TrendsLoaded) {
           return const Center(child: CircularProgressIndicator());
         }
+        final showEnergyAndMacros = showsEnergyAndMacros(context);
         return ListView(
           padding: const EdgeInsets.fromLTRB(
               Dimens.spacing16, Dimens.spacing8, Dimens.spacing16, Dimens.spacing32),
           children: [
-            _StreakCard(
-              days: state.days,
-              today: state.logicalToday,
-              priorWeek: state.priorWeek,
-              rangeDays: state.windowDays,
-              palette: palette,
-            ),
-            const SizedBox(height: Dimens.spacing16),
-            _RangeSelector(rangeDays: state.rangeDays),
-            const SizedBox(height: Dimens.spacing16),
-            _CaloriesTrendCard(
+            // The streak counts days on track with the calorie goal.
+            if (showEnergyAndMacros) ...[
+              _StreakCard(
                 days: state.days,
                 today: state.logicalToday,
+                priorWeek: state.priorWeek,
                 rangeDays: state.windowDays,
-                palette: palette),
+                palette: palette,
+              ),
+              const SizedBox(height: Dimens.spacing16),
+            ],
+            _RangeSelector(rangeDays: state.rangeDays),
             const SizedBox(height: Dimens.spacing16),
+            if (showEnergyAndMacros) ...[
+              _CaloriesTrendCard(
+                  days: state.days,
+                  today: state.logicalToday,
+                  rangeDays: state.windowDays,
+                  palette: palette),
+              const SizedBox(height: Dimens.spacing16),
+            ],
             _MacrosTrendCard(
                 days: state.days, rangeDays: state.windowDays, palette: palette),
             const SizedBox(height: Dimens.spacing16),
@@ -518,10 +525,12 @@ class _MacrosTrendCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final rows = [
-      (S.of(context).carbsLabel, _avg(days.map((d) => d.carbsTracked)),
-          _avgGoal(days.map((d) => d.carbsGoal)), palette.carbs),
-      (S.of(context).fatLabel, _avg(days.map((d) => d.fatTracked)),
-          _avgGoal(days.map((d) => d.fatGoal)), palette.fat),
+      if (showsEnergyAndMacros(context)) ...[
+        (S.of(context).carbsLabel, _avg(days.map((d) => d.carbsTracked)),
+            _avgGoal(days.map((d) => d.carbsGoal)), palette.carbs),
+        (S.of(context).fatLabel, _avg(days.map((d) => d.fatTracked)),
+            _avgGoal(days.map((d) => d.fatGoal)), palette.fat),
+      ],
       (S.of(context).proteinLabel, _avg(days.map((d) => d.proteinTracked)),
           _avgGoal(days.map((d) => d.proteinGoal)), palette.protein),
     ];

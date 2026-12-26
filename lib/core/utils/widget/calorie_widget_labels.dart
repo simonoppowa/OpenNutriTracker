@@ -36,6 +36,11 @@ class CalorieWidgetLabels {
   final String fat;
   final String gram;
 
+  /// True while the user hides calories, carbs and fat (#1312). Stored with
+  /// the language labels, which a wipe of the figures leaves in place, so a
+  /// later language change still knows it.
+  final bool figuresHidden;
+
   const CalorieWidgetLabels({
     required this.title,
     required this.unit,
@@ -47,6 +52,7 @@ class CalorieWidgetLabels {
     this.carbs = '',
     this.fat = '',
     this.gram = '',
+    this.figuresHidden = false,
   });
 
   /// The labels for [snapshot] in the language of [s]. The goal and the
@@ -57,6 +63,7 @@ class CalorieWidgetLabels {
         s,
         consumedKcal: snapshot.consumedKcal,
         goalKcal: snapshot.goalKcal,
+        figuresHidden: snapshot.figuresHidden,
       );
 
   /// The labels for figures already stored, for when only the language
@@ -65,20 +72,25 @@ class CalorieWidgetLabels {
     S s, {
     required int consumedKcal,
     required int goalKcal,
+    bool figuresHidden = false,
   }) {
     final consumed = '$consumedKcal';
     final goal = '$goalKcal';
     return CalorieWidgetLabels(
-      title: s.trendsCaloriesLabel,
+      // The placeholder's heading: not "Calories" while those are hidden.
+      title: figuresHidden ? s.appTitle : s.trendsCaloriesLabel,
       unit: s.kcalLabel,
       goal: s.calorieWidgetGoalLabel(goal),
       accessibility: s.calorieWidgetAccessibilityLabel(consumed, goal),
-      openApp: s.calorieWidgetOpenAppHint,
+      openApp: figuresHidden
+          ? s.calorieWidgetHiddenHint
+          : s.calorieWidgetOpenAppHint,
       description: s.calorieWidgetDescription,
       protein: s.proteinLabel,
       carbs: s.carbsLabel,
       fat: s.fatLabel,
       gram: s.gramUnit,
+      figuresHidden: figuresHidden,
     );
   }
 
@@ -98,7 +110,7 @@ class CalorieWidgetLabels {
     return lookupS(locale);
   }
 
-  Map<String, String> languageJson() => {
+  Map<String, Object> languageJson() => {
     'title': title,
     'unit': unit,
     'openApp': openApp,
@@ -110,6 +122,7 @@ class CalorieWidgetLabels {
     'carbs': carbs,
     'fat': fat,
     'gram': gram,
+    if (figuresHidden) 'figuresHidden': true,
   };
 
   Map<String, String> figureJson() => {

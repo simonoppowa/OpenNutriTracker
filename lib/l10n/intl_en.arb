@@ -325,6 +325,10 @@
   "@calorieWidgetOpenAppHint": {
     "description": "Calorie widget placeholder, shown until the app has written today's figures."
   },
+  "calorieWidgetHiddenHint": "Hidden in Settings",
+  "@calorieWidgetHiddenHint": {
+    "description": "Calorie widget text in place of the figures while 'Show calories and macros' is off in Settings."
+  },
   "caloriesProfileAveragedLabel": "Averaged reference (default)",
   "caloriesProfileEstrogenTypicalLabel": "Estrogen-typical reference",
   "caloriesProfileInfoBody": "There isn't a published non-binary calorie baseline — the reference equations are built around male and female samples. We use an average of the two by default, a neutral starting point that doesn't ask you to disclose more about your body. The kcal slider in Settings is always available to fine-tune; this is a starting point, not a precise estimate.",
@@ -407,6 +411,10 @@
         "type": "int"
       }
     }
+  },
+  "lowKcalWarningBodyNoFigure": "Your daily calorie goal is below what most adults need. Most adults shouldn't eat this little for any length of time without medical guidance. Please consider speaking with a healthcare professional before sticking with a target this low.",
+  "@lowKcalWarningBodyNoFigure": {
+    "description": "Shown under lowKcalWarningTitle instead of lowKcalWarningBody while calories are hidden, so it names the calorie goal but no figure."
   },
   "lowKcalWarningViewDisclaimer": "View disclaimer",
   "deleteSelectedRecipesConfirmTitle": "Delete {count} recipe(s)?",
@@ -1162,6 +1170,11 @@
   "settingsSaturatedFatGoalDescription": "Daily saturated fat cap in grams. Default reference is 20g.",
   "settingsSaturatedFatGoalLabel": "Saturated fat goal",
   "settingsShowActivityTracking": "Show Activity Tracking",
+  "settingsShowEnergyAndMacrosLabel": "Show calories and macros",
+  "@settingsShowEnergyAndMacrosLabel": {
+    "description": "Display setting, on by default. When off, calories (or kilojoules), carbs and fat are hidden; protein stays. Keep the wording neutral: a display preference, not a health feature."
+  },
+  "settingsShowEnergyAndMacrosSubtitle": "When off, calories, carbs and fat are hidden across the app and on the home-screen widget. Protein and other nutrients stay. Forms you fill in, goal settings, Sources and exported or shared data still include them.",
   "settingsShowMealMacros": "Show Meal Macros",
   "settingsShowMicronutrientsLabel": "Show Micronutrients",
   "settingsShowAiFeaturesLabel": "Show AI Features",

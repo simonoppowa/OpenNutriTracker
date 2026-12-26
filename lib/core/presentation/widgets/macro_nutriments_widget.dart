@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:percent_indicator/circular_percent_indicator.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class MacroNutrientsView extends StatefulWidget {
@@ -33,6 +34,7 @@ class _MacroNutrientsViewState extends State<MacroNutrientsView> {
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     // At a large font the rings stack, so their values are not cut off.
     final stack = MediaQuery.textScalerOf(context).scale(10) > 13;
+    final showEnergyAndMacros = showsEnergyAndMacros(context);
     Widget fit(Widget ring) => stack ? ring : Expanded(child: ring);
     return Flex(
       direction: stack ? Axis.vertical : Axis.horizontal,
@@ -40,24 +42,26 @@ class _MacroNutrientsViewState extends State<MacroNutrientsView> {
           stack ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       mainAxisAlignment: MainAxisAlignment.spaceAround,
       children: [
-        fit(
-          _MacroRing(
-            intake: widget.totalCarbsIntake,
-            goal: widget.totalCarbsGoal,
-            label: S.of(context).carbsLabel,
-            color: palette.carbs,
-            palette: palette,
+        if (showEnergyAndMacros) ...[
+          fit(
+            _MacroRing(
+              intake: widget.totalCarbsIntake,
+              goal: widget.totalCarbsGoal,
+              label: S.of(context).carbsLabel,
+              color: palette.carbs,
+              palette: palette,
+            ),
           ),
-        ),
-        fit(
-          _MacroRing(
-            intake: widget.totalFatsIntake,
-            goal: widget.totalFatsGoal,
-            label: S.of(context).fatLabel,
-            color: palette.fat,
-            palette: palette,
+          fit(
+            _MacroRing(
+              intake: widget.totalFatsIntake,
+              goal: widget.totalFatsGoal,
+              label: S.of(context).fatLabel,
+              color: palette.fat,
+              palette: palette,
+            ),
           ),
-        ),
+        ],
         fit(
           _MacroRing(
             intake: widget.totalProteinsIntake,

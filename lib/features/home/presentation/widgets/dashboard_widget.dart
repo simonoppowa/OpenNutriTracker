@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
 import 'package:percent_indicator/circular_percent_indicator.dart';
@@ -52,6 +53,8 @@ class _DashboardWidgetState extends State<DashboardWidget> {
 
   @override
   Widget build(BuildContext context) {
+    if (!showsEnergyAndMacros(context)) return _buildProteinOnly(context);
+
     double kcalValue = 0;
     double gaugeValue = 0;
     final usesKilojoules = context.watch<EnergyUnitProvider>().usesKilojoules;
@@ -215,6 +218,28 @@ class _DashboardWidgetState extends State<DashboardWidget> {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  /// What is left of the dashboard while calories, carbs and fat are hidden
+  /// (#1312): the protein tile over the full width, with no empty gauge.
+  Widget _buildProteinOnly(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = isDark ? AppPalette.dark : AppPalette.light;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Dimens.spacing16,
+        Dimens.spacing8,
+        Dimens.spacing16,
+        Dimens.spacing4,
+      ),
+      child: _MacroTile(
+        label: S.of(context).proteinLabel,
+        intake: widget.totalProteinsIntake,
+        goal: widget.totalProteinsGoal,
+        color: palette.protein,
+        palette: palette,
       ),
     );
   }

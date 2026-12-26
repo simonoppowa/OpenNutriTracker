@@ -6,6 +6,7 @@ import 'package:opennutritracker/core/presentation/widgets/bottom_sheet_safe_are
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -115,7 +116,9 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
                       return ListTile(
                         leading: const Icon(Icons.bookmark_rounded),
                         title: Text(template.name),
-                        subtitle: Text('${tileValue.toInt()} $tileUnit'),
+                        subtitle: showsEnergyAndMacros(listContext)
+                            ? Text('${tileValue.toInt()} $tileUnit')
+                            : null,
                         onTap: () =>
                             Navigator.of(listContext).pop(template),
                       );

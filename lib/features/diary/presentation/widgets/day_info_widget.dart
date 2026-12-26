@@ -14,6 +14,7 @@ import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/custom_icons.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
@@ -126,12 +127,25 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
   // meal type the user has not yet customised. We keep a local widget-state
   // copy so the picker updates optimistically without waiting for the next
   // calendar-day reload.
-  late Map<IntakeTypeEntity, DiarySortType> _sortByMeal;
+  late Map<IntakeTypeEntity, DiarySortType> _storedSortByMeal;
+
+  /// The orders as applied: while calories, carbs and fat are hidden, an
+  /// order by one of them reads as "time added" (#1312). The stored choice
+  /// stays, so it is back once they are shown again.
+  Map<IntakeTypeEntity, DiarySortType> get _sortByMeal =>
+      showsEnergyAndMacros(context)
+          ? _storedSortByMeal
+          : _storedSortByMeal.map(
+              (meal, sort) => MapEntry(
+                meal,
+                sort.ranksEnergyOrMacros ? DiarySortType.timeAdded : sort,
+              ),
+            );
 
   @override
   void initState() {
     super.initState();
-    _sortByMeal = _seedFromPreferences(widget.diarySortPreferences);
+    _storedSortByMeal = _seedFromPreferences(widget.diarySortPreferences);
   }
 
   @override
@@ -141,7 +155,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
     // user switched days and the freshly loaded config has a different
     // breakfast sort), reseed so the picker reflects what's persisted.
     if (oldWidget.diarySortPreferences != widget.diarySortPreferences) {
-      _sortByMeal = _seedFromPreferences(widget.diarySortPreferences);
+      _storedSortByMeal = _seedFromPreferences(widget.diarySortPreferences);
     }
   }
 
@@ -174,7 +188,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
 
   void _setSortFor(IntakeTypeEntity mealType, DiarySortType sortType) {
     setState(() {
-      _sortByMeal[mealType] = sortType;
+      _storedSortByMeal[mealType] = sortType;
     });
     // Persist asynchronously — we don't block the UI on the write. The
     // optimistic widget-state update above means the picker reflects the
@@ -227,27 +241,29 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: Dimens.spacing16,
-                              vertical: Dimens.spacing12,
-                            ),
-                            decoration: BoxDecoration(
-                              color: widget.trackedDayEntity
-                                  ?.getRatingDayTextBackgroundColor(context),
-                              borderRadius: Dimens.borderRadiusM,
-                            ),
-                            child: Text(
-                              _getCaloriesTrackedDisplayString(
-                                  context, trackedDay),
-                              style: textTheme.titleLarge?.copyWith(
+                          if (showsEnergyAndMacros(context)) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: Dimens.spacing16,
+                                vertical: Dimens.spacing12,
+                              ),
+                              decoration: BoxDecoration(
                                 color: widget.trackedDayEntity
-                                    ?.getRatingDayTextColor(context),
-                                fontWeight: FontWeight.w800,
+                                    ?.getRatingDayTextBackgroundColor(context),
+                                borderRadius: Dimens.borderRadiusM,
+                              ),
+                              child: Text(
+                                _getCaloriesTrackedDisplayString(
+                                    context, trackedDay),
+                                style: textTheme.titleLarge?.copyWith(
+                                  color: widget.trackedDayEntity
+                                      ?.getRatingDayTextColor(context),
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: Dimens.spacing16),
+                            const SizedBox(height: Dimens.spacing16),
+                          ],
                           MacroNutrientsView(
                             totalCarbsIntake: _allIntakes
                                 .fold(0.0, (sum, i) => sum + i.totalCarbsGram),

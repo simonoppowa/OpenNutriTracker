@@ -30,6 +30,7 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/logger_config.dart';
 import 'package:opennutritracker/core/utils/sentry_config.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locale_provider.dart';
 import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
@@ -156,6 +157,7 @@ Future<void> _bootstrapApp() async {
   final savedUsesKilojoules = config.usesKilojoules;
   final savedUseMaterialYou = config.useMaterialYou;
   final savedAccentColor = config.accentColor;
+  final savedShowEnergyAndMacros = config.showEnergyAndMacros;
 
   // If the user has accepted anonymous data collection, run the app with
   // sentry enabled, else run without it
@@ -168,6 +170,7 @@ Future<void> _bootstrapApp() async {
       savedUsesKilojoules,
       savedUseMaterialYou,
       savedAccentColor,
+      showEnergyAndMacros: savedShowEnergyAndMacros,
     );
   } else {
     log.info('Starting App ...');
@@ -178,6 +181,7 @@ Future<void> _bootstrapApp() async {
       savedUsesKilojoules,
       savedUseMaterialYou,
       savedAccentColor,
+      showEnergyAndMacros: savedShowEnergyAndMacros,
     );
   }
 }
@@ -188,8 +192,9 @@ void _runAppWithSentryReporting(
   Locale? savedLocale,
   bool savedUsesKilojoules,
   bool savedUseMaterialYou,
-  int? savedAccentColor,
-) async {
+  int? savedAccentColor, {
+  required bool showEnergyAndMacros,
+}) async {
   await SentryFlutter.init(
     (options) => configureSentryOptions(options, dsn: Env.sentryDns),
     appRunner: () => runAppWithChangeNotifiers(
@@ -199,6 +204,7 @@ void _runAppWithSentryReporting(
       savedUsesKilojoules,
       savedUseMaterialYou,
       savedAccentColor,
+      showEnergyAndMacros: showEnergyAndMacros,
     ),
   );
 }
@@ -209,8 +215,10 @@ void runAppWithChangeNotifiers(
   Locale? savedLocale,
   bool savedUsesKilojoules,
   bool savedUseMaterialYou,
-  int? savedAccentColor,
-) => runApp(
+  int? savedAccentColor, {
+  // Required, so no caller can start the app with hidden figures showing.
+  required bool showEnergyAndMacros,
+}) => runApp(
   MultiProvider(
     providers: [
       ChangeNotifierProvider(
@@ -230,6 +238,10 @@ void runAppWithChangeNotifiers(
       ),
       ChangeNotifierProvider(
         create: (_) => EnergyUnitProvider(usesKilojoules: savedUsesKilojoules),
+      ),
+      ChangeNotifierProvider(
+        create: (_) =>
+            EnergyMacrosVisibilityProvider(shown: showEnergyAndMacros),
       ),
     ],
     child: OpenNutriTrackerApp(userInitialized: userInitialized),

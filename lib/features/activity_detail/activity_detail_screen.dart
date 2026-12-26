@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -133,6 +134,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final accent = Theme.of(context).colorScheme.primary;
+    final showEnergy = showsEnergyAndMacros(context);
     final text = Theme.of(context).textTheme;
     return CustomScrollView(
       controller: _scrollController,
@@ -192,43 +194,47 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
               padding: const EdgeInsets.all(Dimens.spacing16),
               child: Column(
                 children: [
-                  AppCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: Dimens.spacing20,
-                      vertical: Dimens.spacing16,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        // set Focus
-                        Text(
-                          // For Custom activities the user enters kcal/kJ directly,
-                          // so the leading tilde (which implies an estimate) is
-                          // dropped: the figure on screen is exactly what they
-                          // typed in.
-                          activityEntity.isCustom
-                              ? EnergyDisplay.formatWithUnit(context, totalKcal)
-                              : '~${EnergyDisplay.formatWithUnit(context, totalKcal)}',
-                          style: text.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: palette.textStrong,
-                          ),
-                        ),
-                        // For Custom activities the duration line would just
-                        // mirror the kcal figure, which is confusing — so we
-                        // hide it.
-                        if (!activityEntity.isCustom)
-                          Text(
-                            ' / ${totalQuantity.toInt()} ${S.of(context).minuteShortLabel}',
-                            style: text.titleMedium?.copyWith(
-                              color: palette.textMuted,
+                  // A Custom activity has only its energy to show here.
+                  if (showEnergy || !activityEntity.isCustom)
+                    AppCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: Dimens.spacing20,
+                        vertical: Dimens.spacing16,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          // set Focus
+                          if (showEnergy)
+                            Text(
+                              // For Custom activities the user enters kcal/kJ directly,
+                              // so the leading tilde (which implies an estimate) is
+                              // dropped: the figure on screen is exactly what they
+                              // typed in.
+                              activityEntity.isCustom
+                                  ? EnergyDisplay.formatWithUnit(context, totalKcal)
+                                  : '~${EnergyDisplay.formatWithUnit(context, totalKcal)}',
+                              style: text.headlineSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: palette.textStrong,
+                              ),
                             ),
-                          ),
-                      ],
+                          // For Custom activities the duration line would just
+                          // mirror the kcal figure, which is confusing — so we
+                          // hide it.
+                          if (!activityEntity.isCustom)
+                            Text(
+                              '${showEnergy ? ' / ' : ''}'
+                              '${totalQuantity.toInt()} ${S.of(context).minuteShortLabel}',
+                              style: text.titleMedium?.copyWith(
+                                color: palette.textMuted,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
                   const SizedBox(height: Dimens.spacing32),
                   // The Compendium attribution only makes sense for the
                   // built-in activities it actually sourced. Custom activities

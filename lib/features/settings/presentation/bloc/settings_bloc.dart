@@ -67,6 +67,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           bodyWeightUnit: userConfig.bodyWeightUnit,
           showActivityTracking: userConfig.showActivityTracking,
           showMealMacros: userConfig.showMealMacros,
+          showEnergyAndMacros: userConfig.showEnergyAndMacros,
           notificationsEnabled: userConfig.notificationsEnabled,
           notificationHour: userConfig.notificationHour,
           notificationMinute: userConfig.notificationMinute,
@@ -136,6 +137,10 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
 
   Future<void> setShowMealMacros(bool showMealMacros) {
     return _addConfigUsecase.setConfigShowMealMacros(showMealMacros);
+  }
+
+  Future<void> setShowEnergyAndMacros(bool show) {
+    return _addConfigUsecase.setConfigShowEnergyAndMacros(show);
   }
 
   Future<void> setSelectedLocale(String? locale) =>

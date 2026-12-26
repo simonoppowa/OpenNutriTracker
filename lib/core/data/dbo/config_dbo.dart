@@ -220,6 +220,13 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // #1312: whether calories, carbs and fat are shown. Null means shown, as
+  // before the field existed. Device-wide like the other view toggles, so it
+  // is absent from the personal-field overlay in
+  // `ConfigDataSource._readMerged` and from the backup's
+  // `goal_settings.json`. Field 64 because open changes claim 43 to 63.
+  @HiveField(64)
+  bool? showEnergyAndMacros;
 
   // #1316: the goals set under Settings → Nutrient goals, keyed by
   // [NutrientGoalKeys]. Every tracked day created afterwards starts with
@@ -274,6 +281,7 @@ class ConfigDBO extends HiveObject {
     this.localeSyncSeeded,
     this.hasLeftTip,
     this.userNutrientGoals,
+    this.showEnergyAndMacros,
   });
 
   factory ConfigDBO.empty() =>

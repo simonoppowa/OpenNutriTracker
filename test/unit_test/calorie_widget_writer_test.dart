@@ -308,6 +308,45 @@ void main() {
       expect(calls.last, 'updateWidget');
     });
 
+    test('relabel keeps hidden figures and the neutral title (#1312)', () async {
+      final store = HomeWidgetCalorieStore();
+      final hidden = CalorieWidgetSnapshot.fromHome(
+        consumedKcal: 777,
+        goalKcal: 2222,
+        offsetMinutes: 0,
+        figuresHidden: true,
+      );
+      final en = lookupS(const Locale('en'));
+      final de = lookupS(const Locale('de'));
+      await store.write(hidden, CalorieWidgetLabels.of(en, hidden));
+
+      await store.relabel(de);
+
+      final all = stored.values.join();
+      expect(all, isNot(contains('777')));
+      expect(all, isNot(contains('2222')));
+      expect(jsonDecode(stored[labelsKey]! as String)['title'], de.appTitle);
+
+      // A profile switch or reset wipes the figures, not the setting.
+      await store.clear();
+      await store.relabel(en);
+      final labels = jsonDecode(stored[labelsKey]! as String) as Map;
+      expect(labels['title'], en.appTitle);
+      expect(labels['openApp'], en.calorieWidgetHiddenHint);
+
+      // Shown again, the next write brings the usual labels back.
+      final shown = CalorieWidgetSnapshot.fromHome(
+        consumedKcal: 777,
+        goalKcal: 2222,
+        offsetMinutes: 0,
+      );
+      await store.write(shown, CalorieWidgetLabels.of(en, shown));
+      await store.relabel(de);
+      final after = jsonDecode(stored[labelsKey]! as String) as Map;
+      expect(after['title'], de.trendsCaloriesLabel);
+      expect(after['openApp'], de.calorieWidgetOpenAppHint);
+    });
+
     test('relabel after a wipe writes no figure labels', () async {
       final store = HomeWidgetCalorieStore();
       await store.write(snapshot, english);
