@@ -18,6 +18,7 @@ import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
@@ -99,10 +100,11 @@ const _complete = LoggedDayEntity(
   withProtein: 2,
 );
 
-DateTime _daysAgo(int days) {
-  final now = DateTime.now();
-  return DateTime(now.year, now.month, now.day - days);
-}
+// Pinned: with the 04:30 day start below, the hours after midnight still
+// belong to the day before.
+final _now = DateTime(2026, 9, 15, 12);
+
+DateTime _daysAgo(int days) => DateTime(_now.year, _now.month, _now.day - days);
 
 String _key(DateTime day) {
   String two(int value) => '$value'.padLeft(2, '0');
@@ -131,11 +133,15 @@ void main() {
   late _FakeLoggedDays logged;
 
   setUp(() {
+    DayBoundaryCalc.clock = () => _now;
     tracked = _FakeTrackedDays();
     logged = _FakeLoggedDays();
   });
 
-  tearDown(() async => locator.reset());
+  tearDown(() async {
+    DayBoundaryCalc.clock = DateTime.now;
+    await locator.reset();
+  });
 
   TrendsBloc register({bool withLoggedDays = true}) {
     final bloc = TrendsBloc(
@@ -225,6 +231,30 @@ void main() {
     register();
     await pump(tester);
 
+    expect(inCard(find.text(l10nEn.trendsPeriodTodayIncluded)), findsOneWidget);
+  });
+
+  testWidgets('before the day starts, the window ends on the day before', (
+    tester,
+  ) async {
+    // 02:00 on the 15th is still the 14th, so the week is the 8th to the 14th.
+    DayBoundaryCalc.clock = () => DateTime(2026, 9, 15, 2);
+    tracked.rows = [
+      _row(1, kcal: 300, kcalGoal: 2000),
+      _row(7, kcal: 1900, kcalGoal: 2100),
+    ];
+    logged.days = {_key(_daysAgo(1)): _complete, _key(_daysAgo(7)): _complete};
+    register();
+    await pump(tester);
+
+    expect(
+      inCard(find.text('2,200 / 4,100 kcal · 1,900 kcal under goal')),
+      findsOneWidget,
+    );
+    expect(
+      inCard(find.text(l10nEn.trendsPeriodDaysCounted(2, 7))),
+      findsOneWidget,
+    );
     expect(inCard(find.text(l10nEn.trendsPeriodTodayIncluded)), findsOneWidget);
   });
 
@@ -320,7 +350,7 @@ void main() {
                     days: [_row(1, kcal: 1606000, kcalGoal: 1650000)],
                     loggedDays: {_key(_daysAgo(1)): _complete},
                     windowDays: 7,
-                    today: DateTime.now(),
+                    today: _now,
                     palette: AppPalette.light,
                   ),
                 ),

@@ -382,7 +382,8 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "All diary entries in this profile that use this meal will also be removed.",
+  "customMealsChangeFailedSnackbar": "Couldn't finish this change. Some entries may already have changed. Please try again.",
+  "customMealsDeleteConfirmEveryProfileContent": "All diary entries that use this meal will also be removed, in every profile.",
   "customMealsDeleteConfirmTitle": "Delete custom meal?",
   "customMealsEmptyLabel": "No custom meals saved yet.",
   "dailyKcalAdjustmentLabel": "Daily Kcal adjustment:",
@@ -456,6 +457,7 @@
   "energyUnitKjLabel": "Kilojoules (kJ)",
   "errorFetchingProductData": "Error while fetching product data",
   "errorLoadingActivities": "Error while loading activities",
+  "errorLoadingCustomMeals": "Error while loading custom meals",
   "errorLoadingFavourites": "Error while loading favourites",
   "errorMealSave": "Error while saving meal. Did you input the correct meal information?",
   "errorOpeningBrowser": "Error while opening browser app",
@@ -1340,8 +1342,8 @@
   "customMealsMergeChooseSurvivorTitle": "Which one stays?",
   "customMealsMergeContinueAction": "Continue",
   "customMealsMergeConfirmTitle": "Merge custom foods?",
-  "customMealsMergeConfirmContent": "This will replace all entries logged with {loser} so they show {winner} instead, and remove {loser} from your custom foods. This can't be undone.",
-  "@customMealsMergeConfirmContent": {
+  "customMealsMergeConfirmEveryProfileContent": "This will replace all entries logged with {loser} in every profile so they show {winner} instead, and remove {loser} from your custom foods. This can't be undone.",
+  "@customMealsMergeConfirmEveryProfileContent": {
     "placeholders": {
       "loser": { "type": "String" },
       "winner": { "type": "String" }
@@ -1384,6 +1386,13 @@
   "deleteProfileConfirmContent": "This permanently deletes the profile and all of its data and cannot be undone.",
   "copyToProfileLabel": "Copy to profile",
   "copiedToProfileSnackbar": "Meal copied to profile",
+  "copyToProfileSkippedSnackbar": "Nothing was copied to {profiles}.",
+  "@copyToProfileSkippedSnackbar": {
+    "placeholders": {
+      "profiles": { "type": "String" }
+    }
+  },
+  "copyToProfileFailedSnackbar": "Couldn't finish copying. Some entries may already have been copied, so check before you try again.",
   "copyActionLabel": "Copy",
   "quickAddActivityTitleLabel": "Quick add activity",
   "quickAddActivityDurationLabel": "Duration (min, optional)",

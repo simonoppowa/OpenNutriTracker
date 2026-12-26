@@ -29,6 +29,9 @@ class TrendsLoaded extends TrendsState {
   final bool usesImperialFoodUnits;
   // #1507: the days with food logged, by day key. Null when not read.
   final Map<String, LoggedDayEntity>? loggedDays;
+  // The configured day start (#139), in minutes after midnight, so the
+  // cards' windows end on the same logical today as the bloc's ranges.
+  final int dayStartMinutes;
 
   const TrendsLoaded({
     required this.rangeDays,
@@ -42,7 +45,24 @@ class TrendsLoaded extends TrendsState {
     required this.waterGoalMl,
     this.usesImperialFoodUnits = false,
     this.loggedDays,
+    this.dayStartMinutes = 0,
   });
+
+  /// The Diary's today, which every window on the page ends on.
+  DateTime get logicalToday =>
+      DayBoundaryCalc.currentLogicalDayMinutes(dayStartMinutes);
+
+  /// The days the weight chart plots over. Weigh-ins are dated by the wall
+  /// clock, so that chart ends on its date, a day past [logicalToday] until
+  /// the day starts. "All" reaches back that much further, or it would drop
+  /// the first weigh-in.
+  int get weightWindowDays => rangeDays == 0
+      ? windowDays +
+            CalendarDayCalc.daysBetween(
+              logicalToday,
+              DayBoundaryCalc.currentLogicalDayMinutes(0),
+            )
+      : windowDays;
 
   @override
   List<Object?> get props => [
@@ -57,6 +77,7 @@ class TrendsLoaded extends TrendsState {
         waterGoalMl,
         usesImperialFoodUnits,
         loggedDays,
+        dayStartMinutes,
       ];
 }
 

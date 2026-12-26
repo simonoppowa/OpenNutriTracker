@@ -122,7 +122,10 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
             ),
           );
         } else {
-          final goal = await _getKcalGoalUsecase.getKcalGoal();
+          // A day with no row has no activity: logging one creates the row.
+          final goal = await _getKcalGoalUsecase.getKcalGoal(
+            totalKcalActivitiesParam: 0,
+          );
           emit(
             state.copyWith(
               dayKcalConsumed: 0,
@@ -313,7 +316,10 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
   }) async {
     final hasTrackedDay = await _addTrackedDayUsecase.hasTrackedDay(day);
     if (!hasTrackedDay) {
-      final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal();
+      // A day with no row has no activity: logging one creates the row.
+      final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal(
+        totalKcalActivitiesParam: 0,
+      );
       final totalCarbsGoal = await _getMacroGoalUsecase.getCarbsGoal(
         totalKcalGoal,
       );
