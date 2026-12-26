@@ -103,6 +103,10 @@ class ImportWorkoutsUsecase {
 
   /// Runs an import if one is due, swallowing failures.
   ///
+  /// Returns how many diary rows changed: workouts imported plus
+  /// [WorkoutImportReport.energyUpdated]. Zero means there is nothing to
+  /// reload.
+  ///
   /// This is the background entry point — app start and app resume — where
   /// there is no user waiting on an answer and nowhere to show an error, so a
   /// platform that refuses the read is logged and shrugged off. A refusal for
@@ -119,7 +123,7 @@ class ImportWorkoutsUsecase {
       final inFlight = _inFlight;
       if (inFlight != null &&
           _inFlightProfileId == _hiveDBProvider.activeProfileId) {
-        return (await inFlight).imported;
+        return _changedRows(await inFlight);
       }
       final config = await _configRepository.getConfig();
       if (!config.healthImportEnabled) return 0;
@@ -128,7 +132,7 @@ class ImportWorkoutsUsecase {
           clock().difference(lastImportAt) < minimumInterval) {
         return 0;
       }
-      return await importNow();
+      return _changedRows(await _joinOrStart());
     } catch (error, stackTrace) {
       if (HealthConnectWorkoutReader.isRateLimited(error)) {
         // Not a fault in the import: Health Connect is metering this app.
@@ -157,10 +161,13 @@ class ImportWorkoutsUsecase {
   /// Serialized against every other entry point — a call made while a run is
   /// in flight answers with that run's outcome rather than importing the same
   /// window a second time (see [_inFlight]).
-  Future<int> importNow() async {
-    final inFlight = _inFlightForActiveProfile;
-    return (await (inFlight ?? _start(fullWindow: false))).imported;
-  }
+  Future<int> importNow() async => (await _joinOrStart()).imported;
+
+  Future<WorkoutImportReport> _joinOrStart() =>
+      _inFlightForActiveProfile ?? _start(fullWindow: false);
+
+  static int _changedRows(WorkoutImportReport report) =>
+      report.imported + report.energyUpdated;
 
   /// The import a user asked for and is waiting on. Throws like [importNow],
   /// and accounts for every workout it found.
@@ -282,6 +289,7 @@ class ImportWorkoutsUsecase {
     var deletedEarlier = 0;
     var withoutEnergy = 0;
     var withoutDuration = 0;
+    var energyUpdated = 0;
     WorkoutImportReport report({required bool completed}) =>
         WorkoutImportReport(
           completed: completed,
@@ -291,6 +299,7 @@ class ImportWorkoutsUsecase {
           deletedEarlier: deletedEarlier,
           withoutEnergy: withoutEnergy,
           withoutDuration: withoutDuration,
+          energyUpdated: energyUpdated,
         );
 
     for (final workout in workouts) {
@@ -298,6 +307,7 @@ class ImportWorkoutsUsecase {
       // reason it is skipped is that the user already has it or deleted it.
       if (seenIds.contains(workout.id)) {
         alreadyImported++;
+        if (await _refreshEnergy(workout, profileId)) energyUpdated++;
         continue;
       }
       if (deletedIds.contains(workout.id)) {
@@ -365,11 +375,78 @@ class ImportWorkoutsUsecase {
         overlapTolerance: overlapTolerance,
       ),
     );
-    if (imported > 0) {
-      _log.info('Imported $imported workout(s) from the platform health store');
-    }
-    return report(completed: true);
+    final outcome = report(completed: true);
+    _logOutcome(outcome);
+    return outcome;
   }
+
+  /// Brings the row filed for [workout] in line with the energy the health
+  /// store reports now, and returns whether it changed.
+  ///
+  /// A session can reach the health store before all of its calories have, so
+  /// a run in between files a fraction of them. The window of every run
+  /// reaches back [overlapTolerance], which is when the rest is seen.
+  ///
+  /// A row the user edited is left alone. An edit always writes the duration:
+  /// the new one, or 0 for a Custom activity, whose dialog asks for kcal (see
+  /// `UpdateUserActivityUsecase`). The import writes the session's own length,
+  /// so a row still holding exactly that was not edited.
+  ///
+  /// Nor is one whose record has lost its energy or its length since.
+  Future<bool> _refreshEnergy(ExternalWorkout workout, String profileId) =>
+      withTrackedDayLock(() async {
+        final reportedNow = workout.energyBurnedKcal;
+        if (reportedNow == null ||
+            reportedNow <= 0 ||
+            !workout.end.isAfter(workout.start)) {
+          return false;
+        }
+        // Under the lock for the same reasons as a new workout: the profile,
+        // the row and the day boundary can all change while waiting for it.
+        if (!_stillOnProfile(profileId)) return false;
+        final rows = await _userActivityRepository
+            .getUserActivitiesByExternalId(workout.id);
+        // None: the workout was deleted. Several: an old import doubled it,
+        // and which of them its day was credited for is not on record.
+        if (rows.length != 1) return false;
+        final row = rows.single;
+        final reportedBefore = row.sourceReportedKcal;
+        if (reportedBefore == null || reportedBefore <= 0) return false;
+        final edited =
+            (row.duration - _durationMinutes(workout)).abs() >
+            _durationToleranceMinutes;
+        if (edited) return false;
+        if ((reportedNow - reportedBefore).abs() < _minEnergyChangeKcal) {
+          return false;
+        }
+        // At the credit share the row was filed with. Moving the slider does
+        // not change workouts already on file, and neither should this.
+        final creditedKcal = row.burnedKcal * reportedNow / reportedBefore;
+        await _userActivityRepository.updateUserActivity(
+          row.id,
+          row.duration,
+          creditedKcal,
+          userKcal: creditedKcal,
+          sourceReportedKcal: reportedNow,
+        );
+        final offsetMinutes =
+            (await _configRepository.getConfig()).dayStartOffsetTotalMinutes;
+        await _logUserActivityUsecase.changeDayGoals(
+          DayBoundaryCalc.logicalDayOfMinutes(row.date, offsetMinutes),
+          creditedKcal - row.burnedKcal,
+        );
+        return true;
+      });
+
+  static double _durationMinutes(ExternalWorkout workout) =>
+      workout.end.difference(workout.start).inSeconds / 60;
+
+  /// Half a second. Durations are filed in whole seconds, so anything beyond
+  /// rounding is a different length.
+  static const _durationToleranceMinutes = 1 / 120;
+
+  /// Below this a changed figure would not show anywhere.
+  static const _minEnergyChangeKcal = 0.5;
 
   /// Whether the run that started under [profileId] may still write.
   ///
@@ -391,6 +468,31 @@ class ImportWorkoutsUsecase {
     return false;
   }
 
+  /// One line per finished run, in counts only: no workout's type, time or
+  /// energy reaches the log.
+  ///
+  /// Written for every run, an empty one included, because a run that files
+  /// nothing looks the same from outside whatever the reason. The device pass
+  /// for #948 saw "Last import" stamped, no workout in the Diary and nothing
+  /// in logcat, and could not tell an empty window from workouts dropped for
+  /// having no energy.
+  void _logOutcome(WorkoutImportReport report) {
+    if (report.found == 0) {
+      _log.info('Workout import read 0 workout(s)');
+      return;
+    }
+    final unchanged =
+        report.alreadyImported - report.energyUpdated + report.deletedEarlier;
+    _log.info(
+      'Workout import read ${report.found} workout(s): '
+      '${report.imported} imported, '
+      '${report.energyUpdated} updated, '
+      '${report.withoutEnergy + report.withoutDuration} '
+      'without energy or duration, '
+      '$unchanged already imported or deleted',
+    );
+  }
+
   UserActivityEntity _toUserActivity(
     ExternalWorkout workout,
     ConfigEntity config,
@@ -401,7 +503,7 @@ class ImportWorkoutsUsecase {
         reportedKcal * config.effectiveHealthWorkoutKcalMultiplier;
     return UserActivityEntity(
       IdGenerator.getUniqueID(),
-      workout.end.difference(workout.start).inSeconds / 60,
+      _durationMinutes(workout),
       creditedKcal,
       workout.start,
       _physicalActivityFor(workout, activityByCode),

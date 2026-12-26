@@ -38,9 +38,9 @@ import '../helpers/hive_test_setup.dart';
 
 const _samsungHealth = 'com.sec.android.app.shealth';
 
-/// The records in a faked Health Connect. Sessions are answered through the
-/// app's own channel and calories through the plugin, each filtered by the
-/// window that was asked for, so the whole read path runs for real.
+/// The records in a faked Health Connect. Sessions and calories are answered
+/// through the app's own channel, each filtered by the window that was asked
+/// for, so the whole read path runs for real.
 class _FakeHealthConnect extends Fake implements Health {
   final sessions = <Map<String, Object?>>[];
   final calories = <Map<String, Object?>>[];
@@ -110,37 +110,11 @@ class _FakeHealthConnect extends Fake implements Health {
       if (error != null) throw error;
       return _startingIn(sessions, from, to);
     }
+    if (call.method == 'readTotalCaloriesBurned') {
+      return _startingIn(calories, from, to);
+    }
     throw MissingPluginException(call.method);
   }
-
-  @override
-  Future<List<HealthDataPoint>> getHealthDataFromTypes({
-    required List<HealthDataType> types,
-    required DateTime startTime,
-    required DateTime endTime,
-    Map<HealthDataType, HealthDataUnit>? preferredUnits,
-    List<RecordingMethod> recordingMethodsToFilter = const [],
-  }) async => [
-    for (final record in _startingIn(
-      calories,
-      startTime.millisecondsSinceEpoch,
-      endTime.millisecondsSinceEpoch,
-    ))
-      HealthDataPoint(
-        uuid: 'calories-${record['startMillis']}',
-        value: NumericHealthValue(numericValue: record['kcal'] as double),
-        type: HealthDataType.TOTAL_CALORIES_BURNED,
-        unit: HealthDataUnit.KILOCALORIE,
-        dateFrom: DateTime.fromMillisecondsSinceEpoch(
-          record['startMillis'] as int,
-        ),
-        dateTo: DateTime.fromMillisecondsSinceEpoch(record['endMillis'] as int),
-        sourcePlatform: HealthPlatformType.googleHealthConnect,
-        sourceDeviceId: 'device',
-        sourceId: 'source',
-        sourceName: record['sourceName'] as String,
-      ),
-  ];
 }
 
 void main() {
@@ -246,13 +220,15 @@ void main() {
     int deletedEarlier = 0,
     int withoutEnergy = 0,
     int withoutDuration = 0,
+    int energyUpdated = 0,
   }) => isA<WorkoutImportReport>()
       .having((r) => r.completed, 'completed', completed)
       .having((r) => r.imported, 'imported', imported)
       .having((r) => r.alreadyImported, 'alreadyImported', alreadyImported)
       .having((r) => r.deletedEarlier, 'deletedEarlier', deletedEarlier)
       .having((r) => r.withoutEnergy, 'withoutEnergy', withoutEnergy)
-      .having((r) => r.withoutDuration, 'withoutDuration', withoutDuration);
+      .having((r) => r.withoutDuration, 'withoutDuration', withoutDuration)
+      .having((r) => r.energyUpdated, 'energyUpdated', energyUpdated);
 
   group('syncNow accounts for every workout', () {
     test('nothing in Health Connect', () async {
@@ -307,6 +283,21 @@ void main() {
       healthConnect.calories.clear();
 
       expect(await usecase.syncNow(), isReport(alreadyImported: 1));
+    });
+
+    test('an imported workout whose calories changed is updated, and still '
+        'counts once', () async {
+      healthConnect.addWorkout('run', today, kcal: 40);
+      await usecase.syncNow();
+      healthConnect.calories.clear();
+      healthConnect.addCalories(today, 300);
+
+      final report = await usecase.syncNow();
+
+      expect(report, isReport(alreadyImported: 1, energyUpdated: 1));
+      expect(report.found, 1);
+      final row = (await userActivityRepository.getAllUserActivityDBO()).single;
+      expect(row.sourceReportedKcal, closeTo(300, 0.001));
     });
 
     test('a workout deleted from the diary', () async {

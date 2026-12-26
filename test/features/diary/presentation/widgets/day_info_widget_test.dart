@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
@@ -77,11 +78,19 @@ Future<void> _pumpOmadDay(
   void Function(IntakeEntity intake)? onCopyIntake,
   // A past day unless a test says otherwise.
   DateTime? currentDay,
+  Locale locale = const Locale('en'),
 }) async {
   await tester.pumpWidget(ChangeNotifierProvider<EnergyUnitProvider>(
     create: (_) => EnergyUnitProvider(),
     child: MaterialApp(
-      localizationsDelegates: const [S.delegate],
+      locale: locale,
+      // The Global delegates also load the date symbols, as in `main.dart`.
+      localizationsDelegates: const [
+        S.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       supportedLocales: S.supportedLocales,
       home: Scaffold(
         body: SingleChildScrollView(
@@ -125,6 +134,26 @@ void main() {
   tearDownAll(() {
     GetIt.instance.reset();
   });
+
+  // The calendar above it follows the app language (#1442); the heading of the
+  // selected day stayed English in every language.
+  for (final (language, heading) in const [
+    ('en', 'Monday, June 15, 2026'),
+    ('de', 'Montag, 15. Juni 2026'),
+    ('fr', 'lundi 15 juin 2026'),
+    ('zh', '2026年6月15日星期一'),
+  ]) {
+    testWidgets('the date heading follows the app language: $language',
+        (WidgetTester tester) async {
+      await _pumpOmadDay(
+        tester,
+        breakfastIntake: const [],
+        locale: Locale(language),
+      );
+
+      expect(find.text(heading), findsOneWidget);
+    });
+  }
 
   // #1305: OMAD puts breakfast, lunch and snack at 0 %. Food that still lands
   // in breakfast must get a section, or it counts toward the day with no way

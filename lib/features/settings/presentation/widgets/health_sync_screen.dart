@@ -215,7 +215,7 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
       final report = await locator<ImportWorkoutsUsecase>().syncNow();
       // Before anything that needs this screen: the import may outlast it, and
       // the diary has changed either way.
-      if (report.imported > 0) {
+      if (report.imported > 0 || report.energyUpdated > 0) {
         locator<HomeBloc>().add(const LoadItemsEvent());
         locator<DiaryBloc>().add(const LoadDiaryYearEvent());
         locator<CalendarDayBloc>().add(RefreshCalendarDayEvent());
@@ -238,10 +238,15 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
     }
   }
 
-  /// Names the read access only when that is what is missing. Anything else,
-  /// such as Health Connect updating, is not fixed by granting it again.
+  /// Health Connect's request quota refills by itself, so a rate limit asks
+  /// for patience. Names the read access only when that is what is missing.
+  /// Anything else, such as Health Connect updating, is not fixed by granting
+  /// it again.
   String _failureMessage(Object error) {
     final s = S.of(context);
+    if (HealthConnectWorkoutReader.isRateLimited(error)) {
+      return s.healthSyncRateLimitedLabel(healthPlatformName);
+    }
     final accessDenied =
         error is HealthAccessDeniedError ||
         HealthConnectWorkoutReader.isPermissionDenied(error);

@@ -1,8 +1,8 @@
 /// What one workout import did with everything the health store returned.
 ///
 /// Counts only, never a workout's type, time or energy. Every workout found
-/// is in exactly one of the counts, so nothing is left out without a reason
-/// the user can be shown (#1638).
+/// is in exactly one of the counts that make up [found], so nothing is left
+/// out without a reason the user can be shown (#1638).
 class WorkoutImportReport {
   /// Whether the run got to the end. False when import is switched off or the
   /// profile changed mid-run: the counts then say nothing about the workouts
@@ -26,6 +26,11 @@ class WorkoutImportReport {
   /// Skipped because the workout ends when it starts, or before.
   final int withoutDuration;
 
+  /// How many of [alreadyImported] were corrected, because the health store
+  /// now reports a different energy for them. Not a count of its own to the
+  /// user, but a diary on screen has to reload for these too.
+  final int energyUpdated;
+
   const WorkoutImportReport({
     required this.completed,
     this.from,
@@ -34,6 +39,7 @@ class WorkoutImportReport {
     this.deletedEarlier = 0,
     this.withoutEnergy = 0,
     this.withoutDuration = 0,
+    this.energyUpdated = 0,
   });
 
   int get found =>
