@@ -206,9 +206,14 @@ void main() {
     final error = StateError('disk full');
 
     await tapAdd(tester, _OutcomeMealDetailBloc(() async => throw error));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 100)),
-    );
+    // On Linux the report waits for a process Sentry starts to read the
+    // memory size: that needs real time, and then a pump to carry on.
+    for (var i = 0; i < 100 && reported.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
 
     expect(reported, [error]);
   });
