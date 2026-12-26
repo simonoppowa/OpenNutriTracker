@@ -14,6 +14,7 @@ import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 
 /// Records the (start, end) ranges it is asked for so the bloc's date-window
@@ -83,6 +84,7 @@ class _FakeGetUserUsecase implements GetUserUsecase {
 
 class _FakeGetConfigUsecase implements GetConfigUsecase {
   bool usesImperialUnits = false;
+  int dayStartOffsetHours = 0;
 
   @override
   Future<ConfigEntity> getConfig() async => ConfigEntity(
@@ -91,6 +93,7 @@ class _FakeGetConfigUsecase implements GetConfigUsecase {
         false,
         AppThemeEntity.system,
         usesImperialUnits: usesImperialUnits,
+        dayStartOffsetHours: dayStartOffsetHours,
         bodyWeightUnit:
             usesImperialUnits ? BodyWeightUnit.lb : BodyWeightUnit.kg,
       );
@@ -114,6 +117,22 @@ class _FakeGetWaterIntakeUsecase implements GetWaterIntakeUsecase {
 WeightLogEntity _wl(DateTime date, double kg) =>
     WeightLogEntity(date: date, weightKg: kg);
 
+/// Hours in the local calendar day that starts at [day]'s midnight: 24
+/// normally, 25 on a fall-back day, 23 on a spring-forward day.
+int _hoursIn(DateTime day) =>
+    DateTime(day.year, day.month, day.day + 1).difference(day).inHours;
+
+/// The DST groups need a zone with both transitions; `just test` runs in the
+/// process zone (UTC on CI), where they skip, and `just test_dst` reruns this
+/// file under Europe/Berlin, which fell back on 2025-10-26 and springs
+/// forward on 2026-03-29.
+final String? _skipWithoutDst =
+    _hoursIn(DateTime(2025, 10, 26)) == 25 &&
+        _hoursIn(DateTime(2026, 3, 29)) == 23
+    ? null
+    : 'no DST transitions in zone ${DateTime(2026, 1, 1).timeZoneName}; '
+          'run `just test_dst` (TZ=Europe/Berlin)';
+
 void main() {
   // The bloc anchors every window on midnight-today; mirror that here so the
   // expected ranges line up with what the bloc computes.
@@ -124,6 +143,9 @@ void main() {
   final endOfToday = DateTime(now.year, now.month, now.day, 23, 59, 59);
   final endOfPriorWeek =
       DateTime(now.year, now.month, now.day - 7, 23, 59, 59);
+  // Windows are counted in calendar days, so a DST change inside one does
+  // not move its start (#1207).
+  DateTime daysBack(int n) => DateTime(today.year, today.month, today.day - n);
 
   group('TrendsBloc', () {
     late _FakeGetTrackedDayUsecase trackedDay;
@@ -176,7 +198,7 @@ void main() {
       expect((emitted.last as TrendsLoaded).rangeDays, 30);
       expect(
         trackedDay.rangeCalls.first.start,
-        today.subtract(const Duration(days: 29)),
+        daysBack(29),
       );
     });
 
@@ -191,19 +213,16 @@ void main() {
         () async {
       await load(const LoadTrendsEvent());
       // First call is the selected window, second is the prior week.
-      expect(trackedDay.rangeCalls.first.start,
-          today.subtract(const Duration(days: 6)));
+      expect(trackedDay.rangeCalls.first.start, daysBack(6));
       expect(trackedDay.rangeCalls.first.end, endOfToday);
-      expect(trackedDay.rangeCalls[1].start,
-          today.subtract(const Duration(days: 13)));
+      expect(trackedDay.rangeCalls[1].start, daysBack(13));
       expect(trackedDay.rangeCalls[1].end, endOfPriorWeek);
     });
 
     test('a 90-day window pulls 90 days of calories', () async {
       final emitted = await load(const LoadTrendsEvent(rangeDays: 90));
       expect((emitted.last as TrendsLoaded).rangeDays, 90);
-      expect(trackedDay.rangeCalls.first.start,
-          today.subtract(const Duration(days: 89)));
+      expect(trackedDay.rangeCalls.first.start, daysBack(89));
     });
 
     test('weight uses the full history, not a windowed range', () async {
@@ -279,5 +298,148 @@ void main() {
       final emitted = await load(const LoadTrendsEvent());
       expect(emitted.map((s) => s.runtimeType), [TrendsLoading, TrendsFailed]);
     });
+
+    // #139: with the day starting at 04:00, 02:00 on Tuesday the 15th is
+    // still Monday the 14th in the Diary, and so it is here.
+    group('with a day-start offset', () {
+      setUp(() {
+        DayBoundaryCalc.clock = () => DateTime(2026, 9, 15, 2);
+        config.dayStartOffsetHours = 4;
+      });
+      tearDown(() => DayBoundaryCalc.clock = DateTime.now);
+
+      test('the ranges end on the logical today', () async {
+        final emitted = await load(const LoadTrendsEvent());
+        expect(trackedDay.rangeCalls.first, (
+          start: DateTime(2026, 9, 8),
+          end: DateTime(2026, 9, 14, 23, 59, 59),
+        ));
+        expect(trackedDay.rangeCalls[1], (
+          start: DateTime(2026, 9, 1),
+          end: DateTime(2026, 9, 7, 23, 59, 59),
+        ));
+        final loaded = emitted.last as TrendsLoaded;
+        expect(loaded.dayStartMinutes, 240);
+        expect(loaded.logicalToday, DateTime(2026, 9, 14));
+      });
+
+      test('water is filed under its logical day, as Home counts it',
+          () async {
+        water.result = [
+          WaterIntakeEntity(
+            id: 'late',
+            dateTime: DateTime(2026, 9, 15, 2),
+            amountMl: 300,
+          ),
+          WaterIntakeEntity(
+            id: 'evening',
+            dateTime: DateTime(2026, 9, 14, 20),
+            amountMl: 200,
+          ),
+        ];
+        final emitted = await load(const LoadTrendsEvent());
+        expect(
+          (emitted.last as TrendsLoaded).waterByDay,
+          {DateTime(2026, 9, 14): 500},
+        );
+      });
+
+      test('"All" counts its span to the logical today', () async {
+        weightLog.result = [_wl(DateTime(2026, 9, 9), 80)];
+        final emitted = await load(const LoadTrendsEvent(rangeDays: 0));
+        // The 9th to the 14th, inclusive; the wall clock would say 7.
+        expect((emitted.last as TrendsLoaded).windowDays, 6);
+      });
+    });
+
+    test('windows count calendar days across a clock change', () async {
+      // Most of Europe falls back on 25 October 2026, so the window ending
+      // on 1 November holds one 25-hour day.
+      DayBoundaryCalc.clock = () => DateTime(2026, 11, 1, 9);
+      addTearDown(() => DayBoundaryCalc.clock = DateTime.now);
+      await load(const LoadTrendsEvent());
+      expect(trackedDay.rangeCalls[0].start, DateTime(2026, 10, 26));
+      expect(trackedDay.rangeCalls[1].start, DateTime(2026, 10, 19));
+      await load(const LoadTrendsEvent(rangeDays: 90));
+      expect(trackedDay.rangeCalls[2].start, DateTime(2026, 8, 4));
+    });
   });
+
+  // #1224: the tracked-day fetches start at calendar midnight. Each pinned
+  // today puts its transition inside both the 30-day window and the prior
+  // week, so `today.subtract(Duration(days: n))` would start the fetch at
+  // 01:00 (fall-back: an entry stamped before 01:00 drops out) or at 23:00
+  // the evening before (spring-forward: a day too many).
+  final pinned = {
+    'a fall-back': (
+      clock: DateTime(2025, 11, 5, 9),
+      windowStart: DateTime(2025, 10, 7),
+      priorWeekStart: DateTime(2025, 10, 23),
+    ),
+    'a spring-forward': (
+      clock: DateTime(2026, 4, 5, 9),
+      windowStart: DateTime(2026, 3, 7),
+      priorWeekStart: DateTime(2026, 3, 23),
+    ),
+  };
+  for (final MapEntry(key: name, value: p) in pinned.entries) {
+    group('TrendsBloc across $name', () {
+      late _FakeGetTrackedDayUsecase trackedDay;
+      late TrendsBloc bloc;
+      final today = DateTime(p.clock.year, p.clock.month, p.clock.day);
+
+      setUp(() {
+        DayBoundaryCalc.clock = () => p.clock;
+        trackedDay = _FakeGetTrackedDayUsecase();
+        bloc = TrendsBloc(
+          trackedDay,
+          _FakeGetWeightLogUsecase(),
+          _FakeGetUserUsecase(),
+          _FakeGetConfigUsecase(),
+          _FakeGetWaterIntakeUsecase(),
+        );
+      });
+
+      tearDown(() async {
+        DayBoundaryCalc.clock = DateTime.now;
+        await bloc.close();
+      });
+
+      Future<TrendsState> load(int rangeDays) async {
+        bloc.add(LoadTrendsEvent(rangeDays: rangeDays));
+        return bloc.stream.firstWhere((s) => s is! TrendsLoading);
+      }
+
+      test(
+        'the window and prior-week fetches start at calendar midnight',
+        () async {
+          await load(30);
+          expect(trackedDay.rangeCalls.first.start, p.windowStart);
+          expect(
+            trackedDay.rangeCalls.first.end,
+            DateTime(today.year, today.month, today.day, 23, 59, 59),
+          );
+          expect(trackedDay.rangeCalls[1].start, p.priorWeekStart);
+          expect(
+            trackedDay.rangeCalls[1].end,
+            DateTime(today.year, today.month, today.day - 7, 23, 59, 59),
+          );
+        },
+      );
+
+      test('a one-day range fetches today from midnight', () async {
+        await load(1);
+        expect(trackedDay.rangeCalls.first.start, today);
+      });
+
+      test('"All" with no data starts 3650 calendar days back', () async {
+        final state = await load(0) as TrendsLoaded;
+        expect(state.windowDays, 30);
+        expect(
+          trackedDay.rangeCalls.first.start,
+          DateTime(today.year, today.month, today.day - 3649),
+        );
+      });
+    }, skip: _skipWithoutDst);
+  }
 }

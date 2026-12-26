@@ -2,6 +2,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/box_upsert.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
@@ -52,6 +53,24 @@ String _activityKey(
   clockReading: activity.externalId != null,
 );
 
+/// The intake half of [_listedDays].
+Map<String, _ListedDay> _listedIntakes(
+  Iterable<IntakeDBO> intakes,
+  int offsetMinutes,
+) {
+  final days = <String, _ListedDay>{};
+  for (final dbo in intakes) {
+    final intake = IntakeEntity.fromIntakeDBO(dbo);
+    final key = DayBoundaryCalc.dayKeyOf(dbo.loggedWallClock, offsetMinutes);
+    days.putIfAbsent(key, _ListedDay.new)
+      ..kcal += _finiteOrZero(intake.totalKcal)
+      ..carbs += _finiteOrZero(intake.totalCarbsGram)
+      ..fat += _finiteOrZero(intake.totalFatsGram)
+      ..protein += _finiteOrZero(intake.totalProteinsGram);
+  }
+  return days;
+}
+
 /// Groups every intake and activity under the key of the row for the day
 /// the Diary lists it under at [offsetMinutes] — the
 /// [DayBoundaryCalc.dayLabelOf] rule the listing and
@@ -64,18 +83,7 @@ Map<String, _ListedDay> _listedDays(
   int offsetMinutes, {
   int? importOffsetMinutes,
 }) {
-  String keyOf(DateTime moment) =>
-      DayBoundaryCalc.dayKeyOf(moment, offsetMinutes);
-
-  final days = <String, _ListedDay>{};
-  for (final dbo in db.intakeBox.values) {
-    final intake = IntakeEntity.fromIntakeDBO(dbo);
-    days.putIfAbsent(keyOf(dbo.loggedWallClock), _ListedDay.new)
-      ..kcal += _finiteOrZero(intake.totalKcal)
-      ..carbs += _finiteOrZero(intake.totalCarbsGram)
-      ..fat += _finiteOrZero(intake.totalFatsGram)
-      ..protein += _finiteOrZero(intake.totalProteinsGram);
-  }
+  final days = _listedIntakes(db.intakeBox.values, offsetMinutes);
   for (final activity in db.userActivityBox.values) {
     final key = _activityKey(activity, offsetMinutes, importOffsetMinutes);
     days.putIfAbsent(key, _ListedDay.new).burned += _finiteOrZero(
@@ -98,6 +106,31 @@ Map<String, double> _burnedByDay(
     burned[key] = (burned[key] ?? 0) + _finiteOrZero(activity.burnedKcal);
   }
   return burned;
+}
+
+/// Whether [row] counts other totals than [day] lists.
+bool _totalsDiffer(TrackedDayDBO row, _ListedDay day) =>
+    _differs(row.caloriesTracked, day.kcal) ||
+    _differs(row.carbsTracked, day.carbs) ||
+    _differs(row.fatTracked, day.fat) ||
+    _differs(row.proteinTracked, day.protein);
+
+/// Whether every one of [rows] already counts what [intakes] list on its day
+/// at the configured boundary, so [reconcileTrackedDays] would leave their
+/// totals as they are. Compares day by day, since errors on two days can
+/// cancel out in a sum over them.
+///
+/// The boundary is app-wide, so [configDataSource] can be any profile's: this
+/// needs no more of a profile than its entries and rows.
+bool trackedDayTotalsMatch(
+  Iterable<IntakeDBO> intakes,
+  Map<dynamic, TrackedDayDBO> rows,
+  ConfigDataSource configDataSource,
+) {
+  final listed = _listedIntakes(intakes, _offsetMinutesNow(configDataSource));
+  return !rows.entries.any(
+    (row) => _totalsDiffer(row.value, listed[row.key] ?? _ListedDay()),
+  );
 }
 
 /// True unless [stored] is [value] within [_epsilon]; NaN never is.
@@ -224,10 +257,7 @@ Future<int> reconcileTrackedDays(
     // of activities that moved off it, but keeps its row and goals.
     final day = listed[key] ?? _ListedDay();
     var changed = false;
-    if (_differs(row.caloriesTracked, day.kcal) ||
-        _differs(row.carbsTracked, day.carbs) ||
-        _differs(row.fatTracked, day.fat) ||
-        _differs(row.proteinTracked, day.protein)) {
+    if (_totalsDiffer(row, day)) {
       row
         ..caloriesTracked = day.kcal
         ..carbsTracked = day.carbs
