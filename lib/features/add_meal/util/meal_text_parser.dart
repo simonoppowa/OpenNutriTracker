@@ -388,8 +388,16 @@ const _nameOfAFood =
 /// in #600. `2个鸡蛋` splits here for the same reason `2 eggs` splits on a
 /// space.
 const _unspacedScript =
-    r'[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}'
-    r'\p{Script=Hangul}]';
+    r'(?:[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}'
+    '\\p{Script=Hangul}]|$_kanaMark)';
+
+/// The long vowel mark, as in `バター`, and the voicing marks of half-width
+/// kana, as in `ﾀﾏｺﾞ`. Unicode gives them to no single script.
+///
+/// Only after kana: the long vowel mark is also typed as a dash, and `100ー200g`
+/// is a range. `Script_Extensions` would find the marks as well, but not tell
+/// the two apart, and it adds `〜` and the brackets.
+const _kanaMark = r'(?<=[\p{Script=Hiragana}\p{Script=Katakana}ﾞﾟ])[ーｰﾞﾟ]';
 
 /// A number, accepting either decimal separator. `JsonMealImporter` takes
 /// both the same way; [_parseQuantity] does the conversion.
@@ -416,13 +424,16 @@ const _number = r'-?\d+(?:[.,]\d+)?';
 /// makes the engine find the no-unit reading itself.
 ///
 /// A full stop may shorten the unit: `200 gr. pilav`.
+///
+/// A hyphen right after a [_kanaMark] is no minus sign: `コーヒー-200ml` stays a
+/// name rather than being refused as less than nothing.
 final _leadingQuantity = RegExp(
   '^($_number)\\s*(?:($_unitName)\\.?)?(?:\\s+|(?=$_unspacedScript))(.+)\$',
   caseSensitive: false,
   unicode: true,
 );
 final _trailingQuantity = RegExp(
-  '^(.+?)(?:\\s+|(?<=$_unspacedScript))($_number)\\s*'
+  '^(.+?)(?:\\s+|(?<=$_unspacedScript)(?!(?<=$_kanaMark)-))($_number)\\s*'
   '(?:($_unitName)\\.?)?\\s*\$',
   caseSensitive: false,
   unicode: true,
