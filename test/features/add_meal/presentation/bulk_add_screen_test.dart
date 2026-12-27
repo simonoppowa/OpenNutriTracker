@@ -63,6 +63,9 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
   final writes = <_Write>[];
   final bool failOnSecondWrite;
 
+  /// Set to make every write wait for it.
+  Completer<void>? gate;
+
   _FakeMealDetailBloc({this.failOnSecondWrite = false});
 
   @override
@@ -78,6 +81,7 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
       throw StateError('write failed');
     }
     writes.add(_Write(unit, amountText, meal.name));
+    await gate?.future;
     return true;
   }
 }
@@ -1668,6 +1672,24 @@ void main() {
       'Milk',
     ]);
     expect(_homeBloc.refreshed, isTrue);
+  });
+
+  testWidgets('a second tap before the button is disabled writes nothing '
+      'more', (tester) async {
+    await _register({
+      'toast': [_meal('Toast')],
+      'milk': [_meal('Milk')],
+    });
+    await tester.pumpWidget(_app());
+    await _parse(tester, '100g toast, 200g milk');
+
+    final gate = _mealDetailBloc.gate = Completer<void>();
+    await tester.tap(_submitButton());
+    await tester.tap(_submitButton());
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(_mealDetailBloc.writes.map((w) => w.mealName), ['Toast', 'Milk']);
   });
 
   testWidgets('converts the amount before writing it', (tester) async {
