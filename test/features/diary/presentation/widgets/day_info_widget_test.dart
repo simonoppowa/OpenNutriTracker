@@ -287,4 +287,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(l10nEn.dialogCopyLabel), findsOneWidget);
   });
+
+  // #1689: a coloured day says in one tap why it does or does not count.
+  testWidgets('the day total explains its colour, for the day shown',
+      (WidgetTester tester) async {
+    final info = find.bySemanticsIdentifier('diary-day-rating-info');
+    await _pumpOmadDay(tester, breakfastIntake: const []);
+    expect(info, findsNothing);
+
+    Future<void> openOn(DateTime currentDay) async {
+      await _pumpOmadDay(
+        tester,
+        breakfastIntake: const [],
+        currentDay: currentDay,
+        trackedDay: TrackedDayEntity(
+          day: DateTime(2026, 6, 15),
+          calorieGoal: 2000,
+          caloriesTracked: 200,
+        ),
+      );
+      await tester.tap(info);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(l10nEn.dayRatingBelow('200 kcal', '1800 kcal', '2000 kcal')),
+        findsOneWidget,
+      );
+      expect(find.text(l10nEn.dayRatingDiaryHint), findsNothing);
+    }
+
+    await openOn(DateTime(2026, 6, 16));
+    expect(find.text(l10nEn.dayRatingDayOpen), findsNothing);
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pumpAndSettle();
+
+    await openOn(DateTime(2026, 6, 15));
+    expect(find.text(l10nEn.dayRatingDayOpen), findsOneWidget);
+  });
 }
