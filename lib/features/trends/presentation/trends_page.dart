@@ -67,8 +67,12 @@ class _TrendsView extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         }
         return ListView(
-          padding: const EdgeInsets.fromLTRB(
-              Dimens.spacing16, Dimens.spacing8, Dimens.spacing16, Dimens.spacing32),
+          padding: EdgeInsets.fromLTRB(
+            Dimens.spacing16,
+            Dimens.spacing8,
+            Dimens.spacing16,
+            Dimens.spacing32 + MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
             _StreakCard(
               days: state.days,

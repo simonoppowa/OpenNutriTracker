@@ -320,8 +320,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             const SizedBox(height: 48.0),
           ],
         ),
-        Align(
+        Container(
           alignment: Alignment.bottomCenter,
+          // Above the glass bar, which floats over the page; zero otherwise.
+          padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
           child: Visibility(
             visible: _isDragging,
             child: SizedBox(

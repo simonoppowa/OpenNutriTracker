@@ -131,4 +131,40 @@ void main() {
           'next to, the Add button',
     );
   });
+
+  testWidgets('the last row scrolls clear of the glass bar that floats over '
+      'the page on iOS 26 (#1675)', (tester) async {
+    tester.view.physicalSize = const Size(402, 874);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const barHeight = 102.0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          S.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: S.supportedLocales,
+        home: const Scaffold(
+          extendBody: true,
+          body: ProfilePage(),
+          bottomNavigationBar: SizedBox(height: barHeight),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final list = find.byType(Scrollable).first;
+    final position = tester.state<ScrollableState>(list).position;
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getRect(find.byType(ExpansionTile)).bottom,
+      lessThanOrEqualTo(874 - barHeight - 24),
+    );
+  });
 }

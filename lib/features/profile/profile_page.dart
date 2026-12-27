@@ -101,11 +101,11 @@ class _ProfilePageState extends State<ProfilePage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         Dimens.spacing16,
         Dimens.spacing12,
         Dimens.spacing16,
-        _fabClearance,
+        _fabClearance + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
         const ProfileSwitcherHeader(),
