@@ -116,6 +116,37 @@ Future<void> _ok(WidgetTester tester) async {
 }
 
 void main() {
+  group('a food without a weight (#1751)', () {
+    final stew = _meal(source: MealSourceEntity.custom).asCountedInServings();
+
+    test('offers servings only, whatever unit it was logged in', () {
+      for (final imperial in [false, true]) {
+        for (final unit in ['serving', 'g', 'g/ml', 'oz', 'fl.oz']) {
+          final intake = _logged(stew, unit, 200);
+          expect(unitsForLogged(intake, usesImperialUnits: imperial), [
+            'serving',
+          ], reason: '$unit, imperial: $imperial');
+          expect(
+            openingUnitForLogged(intake, usesImperialUnits: imperial),
+            'serving',
+          );
+        }
+      }
+    });
+
+    testWidgets('an amount that is no round count of servings survives an '
+        'untouched OK', (tester) async {
+      final opened = await _open(tester, _logged(stew, 'serving', 33.333));
+
+      expect(_amount(tester), '0.33');
+      expect(find.text(l10nEn.servingLabel), findsOneWidget);
+      expect(find.textContaining('100'), findsNothing);
+      await _ok(tester);
+      expect(opened.edit!.amount, 33.333);
+      expect(opened.edit!.unit, 'serving');
+    });
+  });
+
   group('servings', () {
     testWidgets('an entry logged as servings opens and saves as servings', (
       tester,
@@ -477,7 +508,7 @@ void main() {
   });
 
   group('invalid amounts', () {
-    for (final text in ['', '0', '0.00', '.', '-5', 'abc', 'NaN', 'Infinity']) {
+    for (final text in ['', '0', '0.00', '.']) {
       testWidgets('"$text" is refused with a reason', (tester) async {
         final opened = await _open(tester, _logged(_bar, 'serving', 84));
 
@@ -491,6 +522,19 @@ void main() {
         expect(find.text(l10nEn.bulkAddRowQuantityTooSmall), findsNothing);
         await _ok(tester);
         expect(opened.edit!.amount, 42);
+      });
+    }
+
+    // The decimal field refuses these as typed (#1604), so the amount that was
+    // there stays, and OK keeps the entry as it is.
+    for (final text in ['-5', 'abc', 'NaN', 'Infinity']) {
+      testWidgets('"$text" cannot be typed', (tester) async {
+        final opened = await _open(tester, _logged(_bar, 'serving', 84));
+
+        await _type(tester, text);
+        expect(_amount(tester), '2');
+        await _ok(tester);
+        expect(opened.edit!.amount, 84);
       });
     }
 

@@ -15,7 +15,8 @@ final _serving = UnitDropdownItem.serving.toString();
 ///
 /// The weight follows the user's food units, as the diary row does. An entry
 /// logged in ounces by someone who otherwise uses grams offers both. A food
-/// imported in a unit of its own has only that one.
+/// imported in a unit of its own has only that one, and a food without a
+/// weight only its serving (#1751).
 List<String> unitsForLogged(
   IntakeEntity intake, {
   required bool usesImperialUnits,
@@ -23,6 +24,7 @@ List<String> unitsForLogged(
   final meal = intake.meal;
   final imported = _importedUnit(meal);
   if (imported != null) return [imported];
+  if (meal.isCountedInServings) return [_serving];
   final logged = storedUnit(intake.unit);
   final weight = _weightUnit(meal, usesImperialUnits);
   return [
@@ -98,6 +100,7 @@ String loggedUnitLabel(
 }
 
 String _servingLabel(S s, MealEntity meal, bool usesImperialUnits) {
+  if (meal.isCountedInServings) return s.servingLabel;
   final size = meal.servingSize?.trim() ?? '';
   // A recipe's serving is stored as how many it makes ("4 servings"), which
   // beside a quantity would read as the whole pot.

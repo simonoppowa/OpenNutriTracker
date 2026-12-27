@@ -6,7 +6,9 @@ import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 
 class IntakeDataSource {
   final log = Logger('IntakeDataSource');
@@ -40,6 +42,7 @@ class IntakeDataSource {
           type: dbo.type,
           meal: dbo.meal,
           dateTime: dbo.dateTime,
+          loggedUtcOffsetMinutes: dbo.loggedUtcOffsetMinutes,
         ),
       ),
       (dbo) => isBlankId(dbo.id) ? null : dbo.id,
@@ -55,7 +58,7 @@ class IntakeDataSource {
   /// any two equal rows do. Changing this list moves every derived id, and
   /// re-importing an old backup would then duplicate its blank-id rows.
   static List<String?> _contentOf(IntakeDBO dbo) => [
-    dbo.dateTime.toIso8601String(),
+    LoggedTime.exportText(dbo.dateTime, dbo.loggedUtcOffsetMinutes),
     dbo.type.name,
     contentNumber(dbo.amount),
     dbo.unit,
@@ -134,7 +137,7 @@ class IntakeDataSource {
           (intake) =>
               DayBoundaryCalc.isMomentInLogicalDayMinutes(
                 day,
-                intake.dateTime,
+                intake.loggedWallClock,
                 totalMinutes,
               ) &&
               intake.type == intakeType,
@@ -143,10 +146,20 @@ class IntakeDataSource {
   }
 
   Future<List<IntakeDBO>> getRecentlyAddedIntake({int number = 100000}) async {
-    final intakeList = _intakeBox.values.toList();
-
-    //  sort list by date (newest first) and filter unique intake
-    intakeList.sort((a, b) => (-1) * a.dateTime.compareTo(b.dateTime));
+    // Newest day first and, within a day, last added first. The time of day
+    // says nothing about the order here: an entry logged from the Diary has
+    // its day's midnight, one logged from Home the time it was logged. The
+    // first copy of a food is the one kept, so going by the time brought a
+    // food corrected and logged again back uncorrected (#506).
+    int dayNumberOf(DateTime clock) =>
+        (clock.year * 100 + clock.month) * 100 + clock.day;
+    final byDay = [
+      for (final intake in _intakeBox.values.toList().reversed)
+        (day: dayNumberOf(intake.loggedWallClock), intake: intake),
+    ];
+    // Unlike List.sort, this keeps the order of equal days.
+    mergeSort(byDay, compare: (a, b) => b.day.compareTo(a.day));
+    final intakeList = byDay.map((entry) => entry.intake);
 
     final filterCodes = <String>{};
     final uniqueIntake = intakeList
@@ -169,12 +182,51 @@ class IntakeDataSource {
   /// kcal/macro deltas before invoking this and apply them to TrackedDay
   /// totals separately.
   ///
+  /// An entry whose amount counts servings while [toMeal] is measured in g or
+  /// ml, or the other way round, takes only its code and name (#1751). There
+  /// is no weight to convert the amount with, so it keeps its own values.
+  ///
   /// Returns the list of `(oldIntake, newIntake)` pairs that were rewritten,
   /// so the caller can recompute totals from the diff.
   Future<List<(IntakeDBO, IntakeDBO)>> remapCustomMealOnIntakes({
     required String fromMealKey,
     required MealDBO toMeal,
-  }) => _rewriteCustomMeal(_intakeBox, fromMealKey, (_) => toMeal);
+  }) {
+    bool counted(MealDBO meal) =>
+        MealEntity.fromMealDBO(meal).isCountedInServings;
+    final toCounted = counted(toMeal);
+    return _rewriteCustomMeal(
+      _intakeBox,
+      fromMealKey,
+      (logged) => counted(logged) == toCounted
+          ? toMeal
+          : _withIdentityOf(toMeal, logged),
+    );
+  }
+
+  /// [logged] under the barcode and name of [toMeal], the rest as it was.
+  static MealDBO _withIdentityOf(MealDBO toMeal, MealDBO logged) {
+    return MealDBO(
+      code: toMeal.code,
+      name: toMeal.name,
+      brands: logged.brands,
+      thumbnailImageUrl: logged.thumbnailImageUrl,
+      mainImageUrl: logged.mainImageUrl,
+      url: logged.url,
+      mealQuantity: logged.mealQuantity,
+      mealUnit: logged.mealUnit,
+      servingQuantity: logged.servingQuantity,
+      servingUnit: logged.servingUnit,
+      servingSize: logged.servingSize,
+      nutriments: logged.nutriments,
+      source: logged.source,
+      localImagePath: logged.localImagePath,
+      detailed: logged.detailed,
+      backendSource: logged.backendSource,
+      machineTranslatedName: logged.machineTranslatedName,
+      dataVersion: logged.dataVersion,
+    );
+  }
 
   /// Moves the entries logged with the custom meal known as [fromMealKey]
   /// to [toMeal]'s identity — its barcode, or its name when it has none —
@@ -199,26 +251,7 @@ class IntakeDataSource {
     required String fromMealKey,
     required MealDBO toMeal,
   }) async {
-    MealDBO moved(MealDBO logged) => MealDBO(
-      code: toMeal.code,
-      name: toMeal.name,
-      brands: logged.brands,
-      thumbnailImageUrl: logged.thumbnailImageUrl,
-      mainImageUrl: logged.mainImageUrl,
-      url: logged.url,
-      mealQuantity: logged.mealQuantity,
-      mealUnit: logged.mealUnit,
-      servingQuantity: logged.servingQuantity,
-      servingUnit: logged.servingUnit,
-      servingSize: logged.servingSize,
-      nutriments: logged.nutriments,
-      source: logged.source,
-      localImagePath: logged.localImagePath,
-      detailed: logged.detailed,
-      backendSource: logged.backendSource,
-      machineTranslatedName: logged.machineTranslatedName,
-      dataVersion: logged.dataVersion,
-    );
+    MealDBO moved(MealDBO logged) => _withIdentityOf(toMeal, logged);
 
     final suffixes = [
       for (final profile in _db.profileBox.values)
@@ -287,6 +320,7 @@ class IntakeDataSource {
         type: dbo.type,
         meal: rewrite(dbo.meal),
         dateTime: dbo.dateTime,
+        loggedUtcOffsetMinutes: dbo.loggedUtcOffsetMinutes,
       );
       await box.put(entry.key, updated);
       undo?.add(() => box.put(entry.key, dbo));
