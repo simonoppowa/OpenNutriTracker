@@ -48,6 +48,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       emit(OnboardingLoadingState());
       await _seedUnitSelection();
       await _seedFoodSourceSelection();
+      await _seedAppearanceSelection();
       emit(OnboardingLoadedState());
     });
   }
@@ -102,6 +103,16 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     userSelection.foodSourceToggles = defaultFoodSourceToggles(
       Platform.localeName,
     );
+  }
+
+  /// Starts the theme and accent on the stored choices. All profiles share
+  /// them and finishing onboarding writes them back, so without this adding a
+  /// second profile would drop them. An untouched config reads as the default.
+  Future<void> _seedAppearanceSelection() async {
+    final config = await _getConfigUsecase.getConfig();
+    userSelection.appTheme = config.appTheme;
+    userSelection.useMaterialYou = config.useMaterialYou;
+    userSelection.accentColor = config.accentColor;
   }
 
   Future<void> saveOnboardingData(
