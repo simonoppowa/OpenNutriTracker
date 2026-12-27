@@ -1218,7 +1218,8 @@ class _EditMealScreenState extends State<EditMealScreen> {
         );
       }
 
-      if (!mounted) return;
+      // Still mounted, but no longer current, right after Back.
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
       if (_editOnly) {
         Navigator.of(context).pop();
       } else {
@@ -1539,7 +1540,7 @@ class _EditMealBarcodeScanPageState extends State<_EditMealBarcodeScanPage>
     _log.fine('onDetect: ${capture.barcodes.length} barcodes; '
         'types=${capture.barcodes.map((b) => b.type.name).toList()}; '
         'rawValues=${capture.barcodes.map((b) => b.rawValue).toList()}');
-    if (_done) return;
+    if (_done || ModalRoute.of(context)?.isCurrent == false) return;
     for (final b in capture.barcodes) {
       // Accept any non-null raw value. ML Kit's type classifier is reliable
       // for QR / data-matrix but sometimes labels a valid retail barcode as
