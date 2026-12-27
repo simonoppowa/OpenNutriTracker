@@ -144,10 +144,20 @@ class IntakeDataSource {
   }
 
   Future<List<IntakeDBO>> getRecentlyAddedIntake({int number = 100000}) async {
-    final intakeList = _intakeBox.values.toList();
-
-    //  sort list by date (newest first) and filter unique intake
-    intakeList.sort((a, b) => (-1) * a.dateTime.compareTo(b.dateTime));
+    // Newest day first and, within a day, last added first. The time of day
+    // says nothing about the order here: an entry logged from the Diary has
+    // its day's midnight, one logged from Home the time it was logged. The
+    // first copy of a food is the one kept, so going by the time brought a
+    // food corrected and logged again back uncorrected (#506).
+    int dayNumberOf(DateTime clock) =>
+        (clock.year * 100 + clock.month) * 100 + clock.day;
+    final byDay = [
+      for (final intake in _intakeBox.values.toList().reversed)
+        (day: dayNumberOf(intake.loggedWallClock), intake: intake),
+    ];
+    // Unlike List.sort, this keeps the order of equal days.
+    mergeSort(byDay, compare: (a, b) => b.day.compareTo(a.day));
+    final intakeList = byDay.map((entry) => entry.intake);
 
     final filterCodes = <String>{};
     final uniqueIntake = intakeList

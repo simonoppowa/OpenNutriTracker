@@ -287,6 +287,7 @@ class AutoExportService extends ChangeNotifier {
     for (final box in <Box<dynamic>>[
       _hive.intakeBox,
       _hive.userActivityBox,
+      _hive.userBox,
       _hive.trackedDayBox,
       _hive.weightLogBox,
       _hive.favouriteMealBox,

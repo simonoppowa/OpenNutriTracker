@@ -5,6 +5,10 @@ import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/profile_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_gender_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_pal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/data/repository/profile_repository.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart';
@@ -150,6 +154,29 @@ void main() {
     expect(h.service.settings.pending, isFalse);
 
     await ConfigDataSource(db).setConfigDailyWaterGoalMl(2500);
+    await pumpEventQueue();
+    expect(h.service.settings.pending, isTrue);
+  });
+
+  test('a new weekly weight goal is a change: it is in the goal settings '
+      'of the export (#1395)', () async {
+    h.service.start();
+    await h.service.chooseFolder();
+    await pumpEventQueue();
+    expect(h.service.settings.pending, isFalse);
+
+    await db.userBox.put(
+      'UserKey',
+      UserDBO(
+        birthday: DateTime(1990),
+        heightCM: 180,
+        weightKG: 80,
+        gender: UserGenderDBO.male,
+        goal: UserWeightGoalDBO.loseWeight,
+        pal: UserPALDBO.active,
+        weeklyWeightGoalKg: -0.5,
+      ),
+    );
     await pumpEventQueue();
     expect(h.service.settings.pending, isTrue);
   });

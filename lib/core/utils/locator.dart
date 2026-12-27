@@ -600,6 +600,7 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      userRepository: locator(),
     ),
   );
   // #1356: the export of Settings → Export in its JSON format, under the
@@ -634,6 +635,8 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      userRepository: locator(),
+      customMealDataSource: locator(),
       restoreTrackedDays:
           (
             write, {
