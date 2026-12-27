@@ -210,7 +210,7 @@ class ImportDataUsecase {
       TrackedDayBoundaryRecord.fromJson,
     );
 
-    final imported = await withTrackedDayLockOnProfile(() async {
+    final imported = await storeImportOnProfile(() async {
       if (healthDeletions != null) {
         // First, so a write that fails further down cannot leave a restored
         // diary whose deleted workouts the health import would bring back.
@@ -324,7 +324,7 @@ class ImportDataUsecase {
       TrackedDayBoundaryRecord.fromCsv,
     );
 
-    final imported = await withTrackedDayLockOnProfile(
+    final imported = await storeImportOnProfile(
       () => _writeEntriesAndRows(
         activityDBOs,
         intakeDBOs,
