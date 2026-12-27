@@ -754,7 +754,21 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
     Navigator.of(context).pop(_changed);
   }
 
+  /// Set while a save runs, so a second tap on OK does nothing. A save that
+  /// fails lets the user try again.
+  bool _saving = false;
+
   Future<void> _save() async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      await _saveAndClose();
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _saveAndClose() async {
     final s = S.of(context);
     // Read before the first `await`, because the check below is started after
     // one and `context` may no longer be usable by then.
@@ -881,7 +895,10 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
       unawaited(runner.start(provider, localeCode: localeCode));
     }
 
-    if (!mounted) return;
+    // Back or Cancel during the save has closed the dialog already, and it
+    // stays mounted while it fades out: another pop would close the screen
+    // below it.
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
     Navigator.of(context).pop(changed);
   }
 
