@@ -33,14 +33,12 @@ updates:
       pub:
         patterns:
           - "*"
-    # Dependabot resolves with its own Dart, not the Flutter 3.44.6 in
-    # .fvmrc. These three are held back because their newer versions need
-    # analyzer >=13, whose meta ^1.18.3 the SDK's flutter_test cannot
-    # satisfy (see #1192). Drop the entries on the next Flutter bump.
+    # 10.3.4 cannot read the Hive key that app 1.1.0 and older stored, and
+    # 11 drops the Android options that hold it for every release so far.
+    # Drop this once #1210 has shipped in a release and the app moves to 11.
     ignore:
-      - dependency-name: "build_runner"
-      - dependency-name: "hive_ce_generator"
-      - dependency-name: "mockito"
+      - dependency-name: "flutter_secure_storage"
+        versions: [">=10.3.4"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

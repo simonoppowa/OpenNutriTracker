@@ -67,9 +67,11 @@ import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 ) {
   if (points.length < 2) return null;
 
+  // One calendar day is one x unit, however many hours it had (#1224).
   final first = points.first.date;
   final xs = [
-    for (final p in points) p.date.difference(first).inDays.toDouble(),
+    for (final p in points)
+      CalendarDayCalc.daysBetween(first, p.date).toDouble(),
   ];
   final ys = [for (final p in points) p.kg];
   final n = points.length;
