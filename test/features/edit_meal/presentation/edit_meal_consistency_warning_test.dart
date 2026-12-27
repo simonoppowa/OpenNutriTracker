@@ -42,13 +42,15 @@ void main() {
     await getIt.reset();
   });
 
-  /// Types a food per 100 g/ml into the Advanced form and presses Save.
+  /// Types a food into the Advanced form, per 100 g/ml unless [per] says
+  /// otherwise, and presses Save.
   Future<void> saveFood(
     WidgetTester tester, {
     required String energy,
     required String carbs,
     required String fat,
     required String protein,
+    String? per,
     bool usesKj = false,
   }) async {
     tester.view.physicalSize = const Size(1080, 2400);
@@ -86,6 +88,16 @@ void main() {
     await tester.pumpAndSettle();
 
     final energyUnit = usesKj ? l10nEn.kjLabel : l10nEn.kcalLabel;
+    // First: a new base quantity rescales the values below it.
+    if (per != null) {
+      await tester.enterText(
+        find.widgetWithText(
+          TextFormField,
+          '${l10nEn.baseQuantityLabel} (${l10nEn.gramMilliliterUnit})',
+        ),
+        per,
+      );
+    }
     for (final (label, text) in [
       (l10nEn.mealNameLabel, 'Granola'),
       ('${l10nEn.mealEnergyLabel} ($energyUnit)', energy),
@@ -151,6 +163,38 @@ void main() {
 
     expect(warning, findsNothing);
     expect(dataSource.saves.single.nutriments.energyKcal100, 1);
+  });
+
+  // 5 kcal are rounding per 100 g, not per 1 g: this food is stored as
+  // 400 kcal with 100 g of fat per 100 g.
+  testWidgets('warns about a gap of 5 kcal in 1 g', (tester) async {
+    await saveFood(
+      tester,
+      per: '1',
+      energy: '4',
+      carbs: '0',
+      fat: '1',
+      protein: '0',
+    );
+
+    expect(warning, findsOneWidget);
+    expect(find.textContaining('You entered 4 kcal.'), findsOneWidget);
+    expect(find.textContaining('about 9 kcal.'), findsOneWidget);
+    expect(dataSource.saves, isEmpty);
+  });
+
+  testWidgets('allows a gap of 5 kcal in more than 100 g', (tester) async {
+    await saveFood(
+      tester,
+      per: '250',
+      energy: '5',
+      carbs: '0',
+      fat: '0',
+      protein: '0',
+    );
+
+    expect(warning, findsNothing);
+    expect(dataSource.saves, hasLength(1));
   });
 
   testWidgets('warns when the energy is 0 but the macros are not', (
