@@ -28,6 +28,7 @@ next to its CSV counterpart will not find one.
 | `user_recipes.json`              | Recipes only. Nested-ingredient shape, no CSV counterpart. |
 | `user_custom_meals.json`         | The saved custom meals. See [below](#user_custom_mealsjson). |
 | `weight_log.json`                | Weight history.                                          |
+| `waist_log.json`                 | Waist history. See [below](#waist_logjson).              |
 | `custom_activity_templates.json` | Saved custom activities — name and typical kcal.         |
 | `goal_settings.json`             | The profile's goal settings. See [below](#goal_settingsjson). |
 | `user_favourites.json`           | The starred foods and meals, each with a meal snapshot. See [below](#user_favouritesjson). |
@@ -67,7 +68,7 @@ Import merges into what is on the device: an intake, activity or recipe whose
 template with the same name, a saved custom meal with the same `code` (see
 [`user_custom_meals.json`](#user_custom_mealsjson)), a favourite for the same
 food (see [`user_favourites.json`](#user_favouritesjson)), and tracked days and
-weight-log points replace by day. Entries the zip does not carry are kept, and importing the same zip twice
+weight-log and waist-log points replace by day. Entries the zip does not carry are kept, and importing the same zip twice
 changes nothing. Where the zip holds one `id` (or template name) more than
 once — an install hit by #1357 exports two copies — the copy edited before
 the fix wins: the first row for intakes, the last row for activities and
@@ -383,6 +384,30 @@ older builds ignore it. A meal is known by its `code`, or by its `name` when it
 has none. An imported meal replaces the saved one it matches, so importing the
 same zip twice changes nothing; saved meals the zip does not carry stay. Like
 every other file, it is parsed in full before anything on the device changes.
+
+### `waist_log.json`
+
+Array of the active profile's waist measurements
+([#1629](https://github.com/simonoppowa/OpenNutriTracker/issues/1629)), one per
+day at most:
+
+```jsonc
+[
+  {
+    "day": "2026-05-13",  // calendar day, no time or zone
+    "waistCm": 82.5       // always cm, also when the app shows inches
+  }
+]
+```
+
+The file is optional on import, so zips from before the log existed still
+restore, and an app version without the log ignores it. It goes into the
+profile that is active when you import. An imported measurement replaces the
+one already stored for that day; measurements on other days stay. A `day` that
+is not a real date, or a `waistCm` outside the 40 to 300 the app accepts by
+hand, makes the file unreadable, so the zip is rejected before anything on the
+device changes. The waist-to-height ratio is not in the bundle: the app works
+it out from the latest measurement and the profile's height.
 
 ### `user_favourites.json`
 

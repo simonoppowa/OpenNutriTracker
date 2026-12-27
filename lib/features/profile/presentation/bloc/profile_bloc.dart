@@ -8,7 +8,9 @@ import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_waist_log_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/bmi_calc.dart';
+import 'package:opennutritracker/core/utils/calc/waist_to_height_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
@@ -27,13 +29,18 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
   final GetConfigUsecase _getConfigUsecase;
   final GetKcalGoalUsecase _getKcalGoalUsecase;
 
+  /// Null only in tests that do not look at the waist log.
+  final GetWaistLogUsecase? _getWaistLogUsecase;
+
   ProfileBloc(
     this._getUserUsecase,
     this._addUserUsecase,
     this._addTrackedDayUsecase,
     this._getConfigUsecase,
-    this._getKcalGoalUsecase,
-  ) : super(ProfileInitial()) {
+    this._getKcalGoalUsecase, {
+    GetWaistLogUsecase? getWaistLogUsecase,
+  }) : _getWaistLogUsecase = getWaistLogUsecase,
+       super(ProfileInitial()) {
     on<LoadProfileEvent>((event, emit) async {
       emit(ProfileLoadingState());
 
@@ -44,6 +51,8 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         nutritionalStatus: BMICalc.getNutritionalStatus(userBMIValue),
       );
       final userConfig = await _getConfigUsecase.getConfig();
+      final latestWaist =
+          (await _getWaistLogUsecase?.getAllEntries())?.firstOrNull;
 
       emit(
         ProfileLoadedState(
@@ -55,6 +64,10 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
           effectiveWaterGoalMl: userConfig.effectiveDailyWaterGoalMl(
             user.gender,
             caloriesProfile: user.caloriesProfile,
+          ),
+          waistToHeightRatio: WaistToHeightCalc.getRatio(
+            waistCm: latestWaist?.waistCm,
+            heightCm: user.heightCM,
           ),
         ),
       );

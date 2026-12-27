@@ -33,6 +33,15 @@ class Ranges {
   static const double plausibleMinWeight = 30;
   static const double plausibleMaxWeight = 300;
 
+  /// Bounds for a typed waist circumference (#1629). They catch typing errors
+  /// and say nothing about health: a forgotten decimal mark ("825" for 82.5)
+  /// lands above them, a misplaced one ("8.25") or most waists typed in
+  /// inches while the app shows cm below.
+  static const double minWaistCm = 40;
+  static const double maxWaistCm = 300;
+
+  static bool isValidWaistCm(double cm) => cm >= minWaistCm && cm <= maxWaistCm;
+
   /// The weekly weight-goal pace in kg the Profile dialog offers. A backup
   /// with a pace outside it is rejected (#1395).
   static const double minWeeklyWeightGoalKg = -1.0;

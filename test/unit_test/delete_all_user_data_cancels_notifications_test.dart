@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_gender_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_pal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/waist_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
@@ -126,6 +127,7 @@ void main() {
         userBox: userBox = await Hive.openBox<UserDBO>('delete_all_user'),
         trackedDayBox: await Hive.openBox<TrackedDayDBO>('delete_all_days'),
         weightLogBox: await Hive.openBox<WeightLogDBO>('delete_all_weight'),
+        waistLogBox: await Hive.openBox<WaistLogDBO>('delete_all_waist'),
         waterIntakeBox: await Hive.openBox<WaterIntakeDBO>('delete_all_water'),
         fastingBox: await Hive.openBox<FastingSessionDBO>('delete_all_fast'),
         favouriteMealBox:
