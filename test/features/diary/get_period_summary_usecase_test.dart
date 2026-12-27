@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
@@ -12,6 +13,8 @@ import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/utils/day_range.dart';
 import 'package:opennutritracker/features/diary/domain/entity/period_summary_entity.dart';
 import 'package:opennutritracker/features/diary/domain/usecase/get_period_summary_usecase.dart';
+
+import '../../helpers/hive_test_setup.dart';
 
 class _Intakes extends Fake implements IntakeRepository {
   _Intakes(this.dbos);
@@ -211,6 +214,27 @@ void main() {
 
     expect(result.days.map((day) => day.eaten?.kcal), [200, null, 300]);
   });
+
+  test(
+    'keeps a goal on the day it was stored for after a zone change',
+    () async {
+      Hive.init('.');
+      registerHiveAdaptersOnce();
+      final box = await Hive.openBox<TrackedDayDBO>(
+        'period_summary_${DateTime.now().microsecondsSinceEpoch}',
+      );
+      addTearDown(box.deleteFromDisk);
+      // Midnights written further east read as the evening before here, so
+      // only a row's key still names its day (#1309).
+      await box.put('2026-10-05', _row(DateTime(2026, 10, 4, 19), 1900));
+      await box.put('2026-10-06', _row(DateTime(2026, 10, 5, 19), 2100));
+      await box.put('2026-10-08', _row(DateTime(2026, 10, 7, 19), 2500));
+
+      final result = await summary(week, rows: box.values.toList());
+
+      expect(result.days.map((day) => day.kcalGoal), [1900, 2100, null]);
+    },
+  );
 
   test('has no average without a logged day', () async {
     final result = await summary(

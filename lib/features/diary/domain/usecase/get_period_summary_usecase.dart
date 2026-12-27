@@ -44,7 +44,9 @@ class GetPeriodSummaryUsecase {
         final goals = <String, double>{};
         for (final dbo in await _trackedDayRepository.getAllTrackedDaysDBO()) {
           final goal = dbo.calorieGoal;
-          if (goal.isFinite && goal > 0) goals[dbo.day.toParsedDay()] = goal;
+          if (goal.isFinite && goal > 0) {
+            goals[dbo.calendarDay.toParsedDay()] = goal;
+          }
         }
 
         return PeriodSummaryEntity(

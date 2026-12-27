@@ -658,6 +658,32 @@ void main() {
       }
     });
 
+    test('takes the row stored for a day after a zone change', () async {
+      await fillDiary();
+      // Midnights written further east read as the evening before here, so
+      // only a row's key still names its day (#1309).
+      for (var day = 2; day <= 7; day++) {
+        await trackedDayBox.put(
+          '2026-10-0$day',
+          toastRow(DateTime(2026, 10, day - 1, 19))..calorieGoal = 2000.0 + day,
+        );
+      }
+
+      final json = await export(ExportFormat.json, range: range);
+      final csv = await export(ExportFormat.csv, range: range);
+
+      expect(
+        (jsonDecode(text(json, 'user_tracked_day.json')) as List).map(
+          (row) => (row['day'], row['calorieGoal']),
+        ),
+        [('2026-10-04T00:00:00.000', 2004), ('2026-10-06T00:00:00.000', 2006)],
+      );
+      expect(text(csv, 'user_tracked_day.csv').trim().split('\n').skip(1), [
+        startsWith('2026-10-04T00:00:00.000,2004,'),
+        startsWith('2026-10-06T00:00:00.000,2006,'),
+      ]);
+    });
+
     test('as CSV has a header and one line per day with an entry', () async {
       await fillDiary();
 

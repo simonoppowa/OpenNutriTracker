@@ -338,7 +338,8 @@ class ExportDataUsecase {
       // Tracked day dataset
       final fullTrackedDay = [
         for (final row in await _trackedDayRepository.getAllTrackedDaysDBO())
-          if (range == null || exportedDays.contains(row.day.toParsedDay()))
+          if (range == null ||
+              exportedDays.contains(row.calendarDay.toParsedDay()))
             row,
       ];
       if (format == ExportFormat.json) {
