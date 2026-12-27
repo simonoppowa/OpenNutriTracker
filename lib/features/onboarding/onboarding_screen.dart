@@ -125,31 +125,48 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
+  /// Set while a cancel runs, so a second Back does nothing. One that fails
+  /// lets the user try again.
+  bool _cancelling = false;
+
+  /// The profile being added, as of the first Back. Deleting it activates
+  /// another profile first, so after a deletion that failed the active
+  /// profile is a finished one.
+  String? _draftId;
+
   /// Backs out of onboarding for a freshly-added profile: deletes that
   /// half-created profile and its boxes, then returns to the profile the
   /// user came from. Keeps an abandoned add from stranding them on an
   /// empty profile on the next launch.
   Future<void> _onCancelAddProfile(String cancelToProfileId) async {
-    final getProfiles = locator<GetProfilesUsecase>();
-    final draft = getProfiles.getActiveProfile();
-    ProfileEntity? cancelTo;
-    for (final profile in getProfiles.getProfiles()) {
-      if (profile.id == cancelToProfileId) {
-        cancelTo = profile;
-        break;
+    if (_cancelling) return;
+    _cancelling = true;
+    try {
+      final getProfiles = locator<GetProfilesUsecase>();
+      final draftId = _draftId ??= getProfiles.activeProfileId;
+      ProfileEntity? draft;
+      ProfileEntity? cancelTo;
+      for (final profile in getProfiles.getProfiles()) {
+        if (profile.id == cancelToProfileId) {
+          cancelTo = profile;
+        } else if (profile.id == draftId) {
+          draft = profile;
+        }
       }
-    }
 
-    if (draft != null && draft.id != cancelToProfileId) {
-      await locator<DeleteProfileUsecase>().deleteProfile(draft);
-    }
-    if (!mounted) return;
+      if (draft != null) {
+        await locator<DeleteProfileUsecase>().deleteProfile(draft);
+      }
+      if (!mounted) return;
 
-    if (cancelTo != null) {
-      await locator<ProfileSwitchCoordinator>().switchTo(context, cancelTo);
-    } else {
-      ProfileSwitchCoordinator.reloadTabBlocs();
-      Navigator.pushReplacementNamed(context, NavigationOptions.mainRoute);
+      if (cancelTo != null) {
+        await locator<ProfileSwitchCoordinator>().switchTo(context, cancelTo);
+      } else {
+        ProfileSwitchCoordinator.reloadTabBlocs();
+        Navigator.pushReplacementNamed(context, NavigationOptions.mainRoute);
+      }
+    } finally {
+      _cancelling = false;
     }
   }
 
