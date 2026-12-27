@@ -14,7 +14,6 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
-import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/quick_add_bottom_sheet.dart';
@@ -114,23 +113,15 @@ Future<void> _openSheet(
         locale: locale,
         localizationsDelegates: S.localizationsDelegates,
         supportedLocales: S.supportedLocales,
-        routes: {
-          NavigationOptions.mainRoute: (_) =>
-              const Scaffold(body: Text('main')),
-        },
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
-              onPressed: () => showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                showDragHandle: true,
-                builder: (_) => QuickAddBottomSheet(
-                  intakeType: IntakeTypeEntity.lunch,
-                  day: DateTime(2026, 12, 24),
-                  logTray: tray,
-                  addsToListOnly: tray != null,
-                ),
+              onPressed: () => showQuickAddBottomSheet(
+                context,
+                intakeType: IntakeTypeEntity.lunch,
+                day: DateTime(2026, 12, 24),
+                logTray: tray,
+                addsToListOnly: tray != null,
               ),
               child: const Text('open'),
             ),
@@ -200,6 +191,21 @@ Future<IntakeEntity> _add(
 
 void main() {
   group('the section', () {
+    testWidgets('asks before a value typed in it is dropped, also closed', (
+      tester,
+    ) async {
+      await _openSheet(tester);
+      await _toggleSection(tester);
+      await _enter(tester, _extraField(ExtraNutrient.vitaminB12), '2');
+      await _toggleSection(tester);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10nEn.discardChangesTitle), findsOneWidget);
+      expect(find.byType(QuickAddBottomSheet), findsOneWidget);
+    });
+
     testWidgets('starts closed, and an entry without it knows no nutrient', (
       tester,
     ) async {
@@ -491,7 +497,9 @@ void main() {
       await _enter(tester, _extraField(ExtraNutrient.vitaminB12), '2,4');
       await _submit(tester);
 
-      expect(find.text('main'), findsOneWidget);
+      // Back on the page the sheet was opened from.
+      expect(find.byType(QuickAddBottomSheet), findsNothing);
+      expect(find.text('open'), findsOneWidget);
       expect(_stored(logged.single.meal.nutriments), {
         for (final nutrient in ExtraNutrient.values)
           nutrient: nutrient == ExtraNutrient.vitaminB12 ? 2.4 : null,
