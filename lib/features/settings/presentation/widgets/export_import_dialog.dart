@@ -4,7 +4,6 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
-import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/export_data_usecase.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
@@ -171,10 +170,9 @@ class _ExportImportDialogState extends State<ExportImportDialog> {
     _diaryBloc.add(const LoadDiaryYearEvent());
     _calendarDayBloc.add(RefreshCalendarDayEvent());
     // A restore can replace the goal settings (#1363): the Settings
-    // dialogs, the Profile water goal and Trends' goal lines read them
-    // from blocs that keep their loaded state until told to reload.
+    // dialogs and Trends' goal lines read them from blocs that keep their
+    // loaded state until told to reload. ExportImportBloc reloads Profile.
     locator<SettingsBloc>().add(LoadSettingsEvent());
-    locator<ProfileBloc>().add(LoadProfileEvent());
     final trendsBloc = locator<TrendsBloc>();
     final trendsState = trendsBloc.state;
     if (trendsState is TrendsLoaded) {

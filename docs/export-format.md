@@ -26,6 +26,7 @@ next to its CSV counterpart will not find one.
 | `user_activity.json`             | Canonical format the app re-imports from.                |
 | `user_tracked_day.json`          | Canonical format the app re-imports from.                |
 | `user_recipes.json`              | Recipes only. Nested-ingredient shape, no CSV counterpart. |
+| `user_custom_meals.json`         | The saved custom meals. See [below](#user_custom_mealsjson). |
 | `weight_log.json`                | Weight history. See [below](#weight_logjson).            |
 | `custom_activity_templates.json` | Saved custom activities — name and typical kcal.         |
 | `goal_settings.json`             | The profile's goal settings. See [below](#goal_settingsjson). |
@@ -56,13 +57,16 @@ The **profile box** — height, birthday, PAL, goal — is intentionally not
 included; see `lib/core/data/data_source/user_data_source.dart`. Note this is the
 profile only: your logged **weight history** *is* exported, as `weight_log.json`,
 and so are the **goal settings** you set under Settings → Calculations, as
-`goal_settings.json` ([#1363](https://github.com/simonoppowa/OpenNutriTracker/issues/1363)).
+`goal_settings.json` ([#1363](https://github.com/simonoppowa/OpenNutriTracker/issues/1363)),
+along with the weekly weight goal and the calorie taper from the Profile page
+([#1395](https://github.com/simonoppowa/OpenNutriTracker/issues/1395)).
 
 The user can re-import the same zip via **Settings → Import**, in either format.
 Import merges into what is on the device: an intake, activity or recipe whose
 `id` is already stored is replaced by the imported row, as is a Custom activity
-template with the same name, a favourite for the same food (see
-[`user_favourites.json`](#user_favouritesjson)), and tracked days and
+template with the same name, a saved custom meal with the same `code` (see
+[`user_custom_meals.json`](#user_custom_mealsjson)), a favourite for the same
+food (see [`user_favourites.json`](#user_favouritesjson)), and tracked days and
 weight-log points replace by day. Entries the zip does not carry are kept, and importing the same zip twice
 changes nothing. Where the zip holds one `id` (or template name) more than
 once — an install hit by #1357 exports two copies — the copy edited before
@@ -78,7 +82,8 @@ fields are compared trimmed, with an empty one the same as a missing one, so a
 row's JSON and CSV copies get the same id; and a derived id never repeats an
 `id` another row in the same file already has. The
 goal settings in `goal_settings.json`, when the zip has one, replace the active
-profile's. After
+profile's, except that a weekly weight goal or calorie taper missing from the
+file stays as it is on the device. After
 any import, today's kcal and macro goals are worked out again from the
 profile and goal settings now on the device, as Home shows them. This applies
 to today's row whether it was already on the device or came in the zip. Past
@@ -173,10 +178,9 @@ from every other source are never scaled. Tooling that writes `off` rows in
 app units should set the version to `1`, or the importer will scale them a
 second time. The same repair runs once over the on-device data on the first
 launch after the upgrade — the diary, the Open Food Facts cache, the saved
-custom meals and the recipe library. Saved custom meals are not part of the
-bundle, so they are repaired on the device only (the app itself never saves
-an `off` product for reuse, so that box is covered for completeness rather
-than for a known row).
+custom meals and the recipe library. The app itself never saves an `off`
+product for reuse, so the saved custom meals are covered, on the device and on
+import, for completeness rather than for a known row.
 
 ### `user_activity.json`
 
@@ -291,6 +295,8 @@ keeps its own goals. Those older builds ignore the file when they meet it.
     "snack": 10
   },
   "dailyWaterGoalMl": 2600,         // 100..10000
+  "weeklyWeightGoalKg": -0.5,       // weekly weight goal in kg, -1..1; null = none
+  "caloriesTaperEnabled": true,     // ease the calorie change near the target weight
   "nutrientGoals": {                // the Nutrient goals new days start with:
     "iron": 30.0,                   //   amounts of 0 or more, in the unit the
     "fibre": 40.0                   //   screen shows; a nutrient left out has
@@ -308,6 +314,14 @@ The tolerances
 allow for rounding in older builds. `version` goes up only for a change an
 older build would misread; a build that meets a newer version skips this file
 and imports the rest. Unknown keys are ignored.
+
+`weeklyWeightGoalKg` and `caloriesTaperEnabled`
+([#1395](https://github.com/simonoppowa/OpenNutriTracker/issues/1395)) came
+without a version bump, and a missing key means something else for them: a file
+from an older build doesn't have them, so the device keeps its own values. A
+`null` still restores the default, which is no weekly goal and the taper off.
+Both are stored with the body profile, so importing into a profile that has
+none yet skips them, and exporting such a profile leaves the keys out.
 
 Only goals that belong to a profile are in the file:
 
@@ -379,6 +393,19 @@ Array of recipe records, each holding an `ingredients` list referencing
 external food items by code. The nested-ingredient shape makes CSV a poor fit
 here, so recipes ship as JSON only. See `lib/core/data/dbo/recipe_dbo.dart`
 for the precise field list.
+
+### `user_custom_meals.json`
+
+Array of the saved custom meals, each the same `MealDBO` shape as an intake's
+`meal` ([#1752](https://github.com/simonoppowa/OpenNutriTracker/issues/1752)).
+The list is shared by every profile on the device, like the recipes, so an
+export from any profile carries all of it.
+
+The file is optional on import: zips from before it existed still restore, and
+older builds ignore it. A meal is known by its `code`, or by its `name` when it
+has none. An imported meal replaces the saved one it matches, so importing the
+same zip twice changes nothing; saved meals the zip does not carry stay. Like
+every other file, it is parsed in full before anything on the device changes.
 
 ### `user_favourites.json`
 
