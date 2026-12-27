@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
@@ -1001,19 +1002,29 @@ class _AddMealScreenState extends State<AddMealScreen> {
     setState(() => _logging = true);
     final mealDetailBloc = locator<MealDetailBloc>();
     final type = _mealType.getIntakeType();
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
     final written = <LogTrayItem>[];
+    // One stamp for the whole list: `addIntake` takes its own per item, so
+    // after a switch the items left would go to the other profile.
+    final startedOn = ProfileStamp.now();
+    var profileChanged = false;
     try {
       // Sequential, not concurrent: the tracked-day totals are a
       // read-modify-write, and overlapping writes would lose updates.
       for (final item in _logTray.items) {
-        await mealDetailBloc.addIntake(
-          context,
-          item.unit,
-          item.amount.toString(),
-          type,
-          item.meal,
-          _day,
-        );
+        if (!startedOn.isCurrent ||
+            !await mealDetailBloc.addIntake(
+              context,
+              item.unit,
+              item.amount.toString(),
+              type,
+              item.meal,
+              _day,
+            )) {
+          profileChanged = true;
+          break;
+        }
         written.add(item);
       }
     } catch (e, stackTrace) {
@@ -1029,6 +1040,18 @@ class _AddMealScreenState extends State<AddMealScreen> {
       return;
     } finally {
       _refreshLoggedDays(written.length);
+    }
+    if (profileChanged) {
+      // Said even if the switch has already replaced this screen.
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(s.infoIntakeProfileChangedLabel)),
+        );
+      if (!mounted) return;
+      _logTray.removeAll(written);
+      setState(() => _logging = false);
+      return;
     }
     if (!mounted) return;
     _logTray.clear();

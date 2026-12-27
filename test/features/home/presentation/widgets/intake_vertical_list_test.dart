@@ -48,11 +48,15 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
     IntakeTypeEntity type,
     MealEntity meal,
     DateTime day,
-  ) => withTrackedDayLock(() async {
-    await _addGate?.future;
-    _dropLog.add('add');
-    return true;
-  });
+  ) async {
+    final written = await withTrackedDayLockOnProfile(() async {
+      await _addGate?.future;
+      _dropLog.add('add');
+      return true;
+    });
+    if (written == null) _dropLog.add('add dropped');
+    return written ?? false;
+  }
 }
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
@@ -559,13 +563,56 @@ void main() {
     );
     await tester.pump();
     // The switch takes the lock from the box swap on.
-    final switched = withTrackedDayLock(() async => _dropLog.add('switch'));
+    final switched = withProfileSwitchLock(
+      () async => _dropLog.add('switch'),
+    );
     _addGate!.complete();
     await tester.pump();
     await switched;
     await tester.pump();
 
     expect(_dropLog, ['add', 'delete', 'switch']);
+  });
+
+  // The add inside the move cannot be dropped on its own, which would leave
+  // the delete to lose the entry: the move holds the lock a switch needs.
+  testWidgets('a drag between meals that a profile switch overtakes neither '
+      'adds nor deletes', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        IntakeVerticalList(
+          day: DateTime(2026, 1, 1),
+          title: 'Lunch',
+          listIcon: Icons.lunch_dining_outlined,
+          addMealType: AddMealType.lunchType,
+          intakeList: const [],
+          usesImperialUnits: false,
+          onDeleteIntakeCallback: (_, _) {},
+        ),
+      ),
+    );
+    _dropLog.clear();
+    final target = tester.widget<DragTarget<IntakeEntity>>(
+      find.byType(DragTarget<IntakeEntity>),
+    );
+    void drop() => target.onAcceptWithDetails!(
+      DragTargetDetails(data: intakes.single, offset: Offset.zero),
+    );
+
+    final otherWrite = Completer<void>();
+    final writing = withTrackedDayLock(() => otherWrite.future);
+    final release = Completer<void>();
+    final switched = withProfileSwitchLock(() => release.future);
+    drop(); // Before the switch starts.
+    otherWrite.complete();
+    await writing;
+    await tester.pump();
+    drop(); // While it runs.
+    release.complete();
+    await switched;
+    await tester.pumpAndSettle();
+
+    expect(_dropLog, isEmpty);
   });
 
   testWidgets('the section title is a heading and its menu names the section', (
