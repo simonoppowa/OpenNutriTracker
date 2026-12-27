@@ -236,7 +236,8 @@ class ImportWorkoutsUsecase {
       // profile; abandoning here leaves the watermark unmoved, so the next
       // run re-reads the same window and the external-id dedupe absorbs it.
       if (!_stillOnProfile(profileId)) return imported;
-      final logged = await withTrackedDayLock(() async {
+      // Null for a workout deleted since this run started.
+      final logged = await withTrackedDayLock<bool?>(() async {
         // Checked again once the lock is held: a profile switch holds it
         // from the box swap on, so a workout waiting behind one would
         // otherwise be filed into the profile it switched to (#1317).
@@ -244,9 +245,11 @@ class ImportWorkoutsUsecase {
         // The boundary is read again under the lock, not taken from the
         // config this run started with: a boundary move in between would
         // otherwise credit the day the workout was listed under before
-        // it (#1317).
-        final offsetMinutes =
-            (await _configRepository.getConfig()).dayStartOffsetTotalMinutes;
+        // it (#1317). So are the deletions: a backup restored since then
+        // may have brought this workout's (#1422).
+        final current = await _configRepository.getConfig();
+        if (current.healthDeletedExternalIds.contains(workout.id)) return null;
+        final offsetMinutes = current.dayStartOffsetTotalMinutes;
         await _logUserActivityUsecase.logActivity(
           _toUserActivity(workout, config, activityByCode),
           // A workout that started at 00:30 under an 03:00 day boundary
@@ -259,6 +262,7 @@ class ImportWorkoutsUsecase {
         );
         return true;
       });
+      if (logged == null) continue;
       if (!logged) return imported;
       imported++;
     }
