@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/export_weights_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
@@ -78,6 +79,11 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {}
 
 class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {}
 
+class _NoWeightExport extends Fake implements ExportWeightsToHealthUsecase {
+  @override
+  Future<void> writePending() async {}
+}
+
 class _NoWorkouts extends Fake implements ImportWorkoutsUsecase {
   @override
   dynamic noSuchMethod(Invocation invocation) => Future.value(0);
@@ -140,6 +146,7 @@ void main() {
       ..registerSingleton<MealDetailBloc>(_FakeMealDetailBloc())
       ..registerSingleton<ActivityDetailBloc>(_FakeActivityDetailBloc())
       ..registerSingleton<ImportWorkoutsUsecase>(_NoWorkouts())
+      ..registerSingleton<ExportWeightsToHealthUsecase>(_NoWeightExport())
       ..registerSingleton<ProfileBloc>(_IdleProfileBloc())
       // Lazy, so it is created inside the test's fake clock.
       ..registerLazySingleton<TrendsBloc>(

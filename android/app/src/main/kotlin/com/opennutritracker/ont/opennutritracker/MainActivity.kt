@@ -118,6 +118,9 @@ class MainActivity : FlutterFragmentActivity() {
                             )
                         }
                     }
+                    "hasWeightWritePermission" -> answerFromHealthConnect(result) {
+                        HealthConnectWeightPermission.isWriteGranted(applicationContext)
+                    }
                     // Whether the two grants a workout import needs are still
                     // held. Asked here rather than through the health plugin's
                     // `hasPermissions`, which calls `getGrantedPermissions()`

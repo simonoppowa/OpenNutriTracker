@@ -18,6 +18,7 @@ import 'package:opennutritracker/core/presentation/widgets/edit_activity_dialog.
 import 'package:opennutritracker/core/presentation/widgets/edit_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
+import 'package:opennutritracker/core/domain/usecase/export_weights_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
@@ -55,6 +56,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // from here rather than from bootstrap so a launch import reaches the
     // same diary refresh a resume import does.
     unawaited(_importHealthWorkouts());
+    // Weights a health store refused or could not take earlier.
+    unawaited(locator<ExportWeightsToHealthUsecase>().writePending());
     super.initState();
   }
 
@@ -124,6 +127,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       log.info('App resumed');
       _refreshPageOnDayChange();
       unawaited(_importHealthWorkouts());
+      unawaited(locator<ExportWeightsToHealthUsecase>().writePending());
     }
     super.didChangeAppLifecycleState(state);
   }

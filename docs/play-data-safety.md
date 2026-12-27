@@ -123,6 +123,10 @@ and `READ_TOTAL_CALORIES_BURNED`. The **Health apps declaration** (Play Console
 → App content) has to be brought in line with that in the same pass — it was
 last edited before any health permission existed in the app.
 
+Writing weights (#1639) adds `WRITE_WEIGHT`, behind its own opt-in. The Health
+apps declaration has to list it, and the privacy policy has to say that weights
+are written, before a build that declares it is submitted.
+
 ## "Encrypted in transit": stays Yes, and what that rests on
 
 Decided by the maintainer on 2026-09-28

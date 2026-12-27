@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/data/repository/health_import_repository.d
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/export_weights_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
@@ -134,6 +135,19 @@ Finder _byIdentifier(String identifier) => find.byWidgetPredicate(
   (widget) => widget is Semantics && widget.properties.identifier == identifier,
 );
 
+/// The workout import's switch, not the weight export's below it.
+final _importSwitch = find.descendant(
+  of: _byIdentifier('health-sync-auto-import'),
+  matching: find.byType(SwitchListTile),
+);
+
+/// The weight export has its own test file.
+class _NoWeightExport extends Fake implements ExportWeightsToHealthUsecase {
+  @override
+  Future<HealthWeightExportStatus> getStatus() async =>
+      (isAvailable: true, isEnabled: false, isPermitted: true, pendingCount: 0);
+}
+
 void main() {
   late _FakeSettingsBloc settingsBloc;
   late _FakeGetConfigUsecase getConfigUsecase;
@@ -160,6 +174,7 @@ void main() {
     locator.registerSingleton<HealthImportRepository>(healthImportRepository);
     locator.registerSingleton<ImportWorkoutsUsecase>(importWorkoutsUsecase);
     locator.registerSingleton<GetUserUsecase>(_FakeGetUserUsecase(user));
+    locator.registerSingleton<ExportWeightsToHealthUsecase>(_NoWeightExport());
   });
 
   tearDown(() async {
@@ -211,10 +226,7 @@ void main() {
 
     await pumpScreen(tester);
 
-    expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-      isFalse,
-    );
+    expect(tester.widget<SwitchListTile>(_importSwitch).value, isFalse);
     // A null onChanged is what makes a Slider unusable, so it is the honest
     // assertion for "disabled while import is off".
     expect(tester.widget<Slider>(find.byType(Slider)).onChanged, isNull);
@@ -237,10 +249,7 @@ void main() {
     expect(healthImportRepository.requestPermissionsCalls, 1);
     expect(settingsBloc.importEnabledCalls, [true]);
     expect(settingsBloc.multiplierCalls, [suggestedMultiplier]);
-    expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-      isTrue,
-    );
+    expect(tester.widget<SwitchListTile>(_importSwitch).value, isTrue);
     expect(
       tester.widget<Slider>(find.byType(Slider)).value,
       suggestedMultiplier,
@@ -259,10 +268,7 @@ void main() {
     await pumpScreen(tester);
     await optIn(tester);
 
-    expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-      isFalse,
-    );
+    expect(tester.widget<SwitchListTile>(_importSwitch).value, isFalse);
     expect(settingsBloc.importEnabledCalls, isEmpty);
     expect(importWorkoutsUsecase.importNowCalls, 0);
     expect(
@@ -474,10 +480,7 @@ void main() {
     expect(healthImportRepository.requestPermissionsCalls, 0);
     expect(settingsBloc.importEnabledCalls, isEmpty);
     expect(importWorkoutsUsecase.importNowCalls, 0);
-    expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-      isFalse,
-    );
+    expect(tester.widget<SwitchListTile>(_importSwitch).value, isFalse);
   });
 
   // A dialog that a stray tap could dismiss into a permission prompt would not

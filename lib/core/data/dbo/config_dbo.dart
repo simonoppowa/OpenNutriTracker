@@ -232,6 +232,19 @@ class ConfigDBO extends HiveObject {
   @HiveField(48)
   Map<String, double>? userNutrientGoals;
 
+  // #1639: opt-in for writing the weights this profile logs to Health Connect
+  // / Apple Health. Per profile, like the workout import. Null reads as off.
+  // Fields 77 and 78 because the numbers up to 76 are claimed by other open
+  // changes.
+  @HiveField(77)
+  bool? healthWeightExportEnabled;
+  // #1639: what this profile has written there or still has to, keyed by the
+  // day of the weight log. The values are `HealthWeightRecord.encode` text.
+  // Kept while the export is off, so that switching it on again finds its own
+  // records instead of writing them twice.
+  @HiveField(78)
+  Map<String, String>? healthWeightRecords;
+
   ConfigDBO(
     this.hasAcceptedDisclaimer,
     this.hasAcceptedPolicy,
@@ -274,6 +287,8 @@ class ConfigDBO extends HiveObject {
     this.localeSyncSeeded,
     this.hasLeftTip,
     this.userNutrientGoals,
+    this.healthWeightExportEnabled,
+    this.healthWeightRecords,
   });
 
   factory ConfigDBO.empty() =>

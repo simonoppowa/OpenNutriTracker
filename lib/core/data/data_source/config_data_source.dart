@@ -66,6 +66,8 @@ class ConfigDataSource {
       merged.healthLastImportAt = profile.healthLastImportAt;
       merged.healthDeletedExternalIds = profile.healthDeletedExternalIds;
       merged.healthDeletedWorkouts = profile.healthDeletedWorkouts;
+      merged.healthWeightExportEnabled = profile.healthWeightExportEnabled;
+      merged.healthWeightRecords = profile.healthWeightRecords;
       merged.trackedDaysOffsetMinutes = profile.trackedDaysOffsetMinutes;
       merged.isDemoData = profile.isDemoData;
       merged.userNutrientGoals = profile.userNutrientGoals;
@@ -85,6 +87,8 @@ class ConfigDataSource {
       merged.healthLastImportAt = null;
       merged.healthDeletedExternalIds = null;
       merged.healthDeletedWorkouts = null;
+      merged.healthWeightExportEnabled = null;
+      merged.healthWeightRecords = null;
       merged.trackedDaysOffsetMinutes = null;
       merged.isDemoData = null;
       merged.userNutrientGoals = null;
@@ -516,6 +520,23 @@ class ConfigDataSource {
 
   Future<void> setConfigHealthLastImportAt(DateTime? importedAt) async {
     await _update((c) => c.healthLastImportAt = importedAt);
+  }
+
+  Future<void> setConfigHealthWeightExportEnabled(bool enabled) async {
+    await _update((c) => c.healthWeightExportEnabled = enabled);
+  }
+
+  /// Stores [record] for [day] of the weight log; null forgets the day.
+  Future<void> setConfigHealthWeightRecord(String day, String? record) async {
+    await _update((c) {
+      final records = {...?c.healthWeightRecords};
+      if (record == null) {
+        records.remove(day);
+      } else {
+        records[day] = record;
+      }
+      c.healthWeightRecords = records;
+    });
   }
 
   /// Records that the imported workout behind [externalId], which started at

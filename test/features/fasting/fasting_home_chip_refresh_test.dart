@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/export_weights_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
@@ -82,6 +83,11 @@ class _FakeHomeBloc extends Fake implements HomeBloc {
     }
     _states.add(state = _loaded);
   }
+}
+
+class _NoWeightExport extends Fake implements ExportWeightsToHealthUsecase {
+  @override
+  Future<void> writePending() async {}
 }
 
 class _FakeImportWorkouts extends Fake implements ImportWorkoutsUsecase {
@@ -168,6 +174,7 @@ void main() {
     locator
       ..registerSingleton<HomeBloc>(homeBloc)
       ..registerSingleton<ImportWorkoutsUsecase>(_FakeImportWorkouts())
+      ..registerSingleton<ExportWeightsToHealthUsecase>(_NoWeightExport())
       ..registerSingleton<MealDetailBloc>(_FakeMealDetailBloc())
       ..registerSingleton<NotificationService>(_FakeNotificationService())
       ..registerFactory<FastingBloc>(
