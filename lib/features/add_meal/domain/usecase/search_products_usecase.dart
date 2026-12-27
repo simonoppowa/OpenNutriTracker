@@ -22,9 +22,10 @@ import 'package:opennutritracker/features/meal_detail/util/hydrate_off_meal.dart
 /// genuine zero-row answer leaves it false. The "All" view needs the two
 /// apart: a provider outage must not read as "no matching foods".
 ///
-/// [renamedCopies] are logged copies of the user's own foods that hold the
-/// typed text as one piece, where [meals] lists the food under another name
-/// that only holds its words. For the AI logger, which takes no such food.
+/// [renamedCopies] are logged copies of the user's own foods that fit the
+/// typed text well enough to log unread ([mealFitsUnread]), where [meals]
+/// lists the food under another name that does not. For the AI logger, which
+/// takes no such food.
 class SearchProductsResult {
   final List<MealEntity> meals;
   final List<MealEntity> renamedCopies;
@@ -213,7 +214,8 @@ class SearchProductsUseCase {
 
     // Foods that hold the typed text as one piece stay above those that only
     // hold its words. Deduplicated first, so a saved meal is not replaced by
-    // an older logged copy of it whose name happened to match better.
+    // an older logged copy of it whose name happened to match better. Within
+    // each of the two, names with the accents as typed come first (#576).
     final own = _deduplicateMeals([
       ...fromCustomMealBox,
       ...fromRecipes,
@@ -221,7 +223,7 @@ class SearchProductsUseCase {
     ]);
     final looseKeys = {
       for (final meal in own)
-        if (!mealHasPhrase(meal, searchString)) _dedupKey(meal),
+        if (!mealFitsUnread(meal, searchString)) _dedupKey(meal),
     };
 
     // Sorted with the most recently touched entries first.
@@ -253,16 +255,16 @@ class SearchProductsUseCase {
     final freshByKey = {
       for (final meal in remoteResults) _dedupKey(meal): meal,
     };
-    final fromCache = _cachedOffMealDataSource
-        .getAllByMostRecentlyTouched()
-        .map(MealEntity.fromMealDBO)
-        .where((meal) => meal.source == cacheSource)
-        .where((meal) =>
-            meal.backendSource == null ||
-            config.isFoodSourceEnabled(meal.backendSource!))
-        .where((meal) => mealHasPhrase(meal, searchString))
-        .map((meal) => _freshest(meal, freshByKey))
-        .toList();
+    final fromCache = mealsWithPhrase(
+      _cachedOffMealDataSource
+          .getAllByMostRecentlyTouched()
+          .map(MealEntity.fromMealDBO)
+          .where((meal) => meal.source == cacheSource)
+          .where((meal) =>
+              meal.backendSource == null ||
+              config.isFoodSourceEnabled(meal.backendSource!)),
+      searchString,
+    ).map((meal) => _freshest(meal, freshByKey)).toList();
 
     // The page in the order its source ranked it, each record as the
     // cached copy above has it — which is the fresh one but for the
@@ -292,8 +294,11 @@ class SearchProductsUseCase {
 
     return SearchProductsResult(
       meals: _deduplicateMeals([
-        ...own.where((meal) => mealHasPhrase(meal, searchString)),
-        ...own.where((meal) => !mealHasPhrase(meal, searchString)),
+        ...mealsWithPhrase(own, searchString),
+        ...mealsMatchingSearch(
+          own.where((meal) => !mealHasPhrase(meal, searchString)),
+          searchString,
+        ),
         ...fromCache.where(logged),
         ...fromRemote.where(logged),
         ...fromRemote,
@@ -302,7 +307,7 @@ class SearchProductsUseCase {
       renamedCopies: _deduplicateMeals([
         for (final meal in fromIntakeHistory)
           if (looseKeys.contains(_dedupKey(meal)) &&
-              mealHasPhrase(meal, searchString))
+              mealFitsUnread(meal, searchString))
             meal,
       ]),
       remoteSourceEmpty: remoteSourceEmpty,

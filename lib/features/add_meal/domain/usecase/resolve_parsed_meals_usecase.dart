@@ -102,8 +102,8 @@ class ResolveParsedMealsUseCase {
   /// foods stand above every database result. So one that only holds the
   /// words of the query somewhere in its name, which is enough for a list
   /// they read (#1752), is left out here: "Milk chocolate" must not become
-  /// their "Chocolate cake with milk". A copy they logged under a name that
-  /// does hold the query stands in for it.
+  /// their "Chocolate cake with milk". [mealFitsUnread] is the rule. A copy
+  /// they logged under a name that does fit stands in for it.
   ///
   /// A source that fails contributes nothing instead of failing the item.
   Future<List<MealEntity>> _search(
@@ -118,7 +118,7 @@ class ResolveParsedMealsUseCase {
           (meal) =>
               (meal.source != MealSourceEntity.custom &&
                   meal.source != MealSourceEntity.recipe) ||
-              mealHasPhrase(meal, query),
+              mealFitsUnread(meal, query),
         ),
       ];
     } catch (e, stackTrace) {

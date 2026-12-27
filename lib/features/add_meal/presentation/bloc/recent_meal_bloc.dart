@@ -68,12 +68,10 @@ class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
       if (emit.isDone) return;
       final matches = searchString.trim().isEmpty
           ? snapshot.meals
-          : snapshot.meals.where(
-              (meal) => mealMatchesSearch(meal, searchString),
-            );
+          : mealsMatchingSearch(snapshot.meals, searchString);
       emit(
         RecentMealLoadedState(
-          recentMeals: matches.toList(),
+          recentMeals: matches,
           usesImperialUnits: snapshot.usesImperialUnits,
         ),
       );
