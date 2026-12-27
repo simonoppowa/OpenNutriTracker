@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/search_text.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/edit_meal_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
@@ -204,7 +205,7 @@ class _RecipesPageState extends State<RecipesPage>
           );
         } else if (state is RecipesLoaded) {
           if (state.recipes.isEmpty) return _buildEmptyState(context);
-          final q = _searchQuery.trim().toLowerCase();
+          final typed = SearchText(_searchQuery);
           // Build the union of all tags across recipes (sorted) for the
           // filter chip row. Skipped entirely when no recipe has tags.
           final allTags = state.recipes
@@ -219,13 +220,12 @@ class _RecipesPageState extends State<RecipesPage>
               (_) => setState(() => _activeTag = null),
             );
           }
-          final filtered = state.recipes.where((r) {
-            final matchesQuery =
-                q.isEmpty || r.name.toLowerCase().contains(q);
-            final matchesTag =
-                _activeTag == null || r.tags.contains(_activeTag);
-            return matchesQuery && matchesTag;
-          }).toList();
+          final tagged = state.recipes
+              .where((r) => _activeTag == null || r.tags.contains(_activeTag))
+              .toList();
+          final filtered = typed.isEmpty
+              ? tagged
+              : exactFirst(tagged, (r) => SearchText(r.name).contains(typed));
           final isDark = Theme.of(context).brightness == Brightness.dark;
           final palette = isDark ? AppPalette.dark : AppPalette.light;
           return Column(
