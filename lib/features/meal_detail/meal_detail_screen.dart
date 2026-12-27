@@ -343,53 +343,77 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Built here rather than inside the Builder below, so the frames of the
+    // keyboard animation reuse them instead of rebuilding the whole page.
+    final body = SafeArea(
+      top: false,
+      child: BlocBuilder<MealDetailBloc, MealDetailState>(
+        bloc: _mealDetailBloc,
+        builder: (context, state) {
+          if (state is MealDetailInitial) {
+            return _getLoadedContent(
+              context,
+              state.totalQuantityConverted,
+              state.totalKcal,
+              state.totalCarbs,
+              state.totalFat,
+              state.totalProtein,
+              state.selectedUnit,
+              state.dayKcalConsumed,
+              state.dayKcalGoal,
+              state.isHydrating,
+            );
+          }
+          return const Center(child: CircularProgressIndicator());
+        },
+      ),
+    );
+    final sheet = BlocSelector<MealDetailBloc, MealDetailState, String>(
+      bloc: _mealDetailBloc,
+      selector: (state) => state.selectedUnit,
+      builder: (context, selectedUnit) {
+        return MealDetailBottomSheet(
+          product: meal,
+          day: _day,
+          intakeTypeEntity: intakeTypeEntity,
+          selectedUnit: selectedUnit,
+          usesImperialUnits: _usesImperialUnits,
+          mealDetailBloc: _mealDetailBloc,
+          quantityTextController: quantityTextController,
+          onQuantityOrUnitChanged: onQuantityOrUnitChanged,
+          logTray: _logTray,
+          editingTrayItem: _editingTrayItem,
+        );
+      },
+    );
     return BlocListener<MealDetailBloc, MealDetailState>(
       bloc: _mealDetailBloc,
       listenWhen: (prev, curr) =>
           curr.hydratedMeal != null && curr.hydratedMeal != prev.hydratedMeal,
       listener: (context, state) => _onMealHydrated(state.hydratedMeal!),
-      child: SafeArea(
-        child: Scaffold(
+      // The Scaffold fills the screen so its canvas colour paints behind the
+      // status bar and the home indicator. A SafeArea around it left those
+      // insets unpainted, and they showed black. The pinned SliverAppBar
+      // clears the status bar, and the SafeArea on the body keeps the content
+      // clear of the side insets in landscape.
+      //
+      // The Builder takes the MediaQuery dependency the bottom sheet needs.
+      // On this State's own context, every frame of the keyboard animation
+      // would run didChangeDependencies and reload the day's totals.
+      child: Builder(
+        builder: (context) => Scaffold(
           backgroundColor:
-              (Theme.of(context).brightness == Brightness.dark ? AppPalette.dark : AppPalette.light).canvas,
-          body: BlocBuilder<MealDetailBloc, MealDetailState>(
-            bloc: _mealDetailBloc,
-            builder: (context, state) {
-              if (state is MealDetailInitial) {
-                return _getLoadedContent(
-                  context,
-                  state.totalQuantityConverted,
-                  state.totalKcal,
-                  state.totalCarbs,
-                  state.totalFat,
-                  state.totalProtein,
-                  state.selectedUnit,
-                  state.dayKcalConsumed,
-                  state.dayKcalGoal,
-                  state.isHydrating,
-                );
-              }
-              return const Center(child: CircularProgressIndicator());
-            },
-          ),
-        bottomSheet: BlocSelector<MealDetailBloc, MealDetailState, String>(
-          bloc: _mealDetailBloc,
-          selector: (state) => state.selectedUnit,
-          builder: (context, selectedUnit) {
-            return MealDetailBottomSheet(
-              product: meal,
-              day: _day,
-              intakeTypeEntity: intakeTypeEntity,
-              selectedUnit: selectedUnit,
-              usesImperialUnits: _usesImperialUnits,
-              mealDetailBloc: _mealDetailBloc,
-              quantityTextController: quantityTextController,
-              onQuantityOrUnitChanged: onQuantityOrUnitChanged,
-              logTray: _logTray,
-              editingTrayItem: _editingTrayItem,
-            );
-          },
-          ),
+              (Theme.of(context).brightness == Brightness.dark
+                      ? AppPalette.dark
+                      : AppPalette.light)
+                  .canvas,
+          body: body,
+          // Scaffold strips the bottom padding from the bottom sheet's
+          // MediaQuery, so the sheet's BottomSheetSafeArea would see none and
+          // leave Add behind the home indicator. Hand it the screen's insets
+          // back: its surface still paints behind the indicator, its content
+          // sits above it.
+          bottomSheet: MediaQuery(data: MediaQuery.of(context), child: sheet),
         ),
       ),
     );
