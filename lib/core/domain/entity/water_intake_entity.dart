@@ -15,7 +15,7 @@ class WaterIntakeEntity extends Equatable {
   factory WaterIntakeEntity.fromWaterIntakeDBO(WaterIntakeDBO dbo) {
     return WaterIntakeEntity(
       id: dbo.id,
-      dateTime: dbo.dateTime,
+      dateTime: dbo.loggedDateTime,
       amountMl: dbo.amountMl,
     );
   }

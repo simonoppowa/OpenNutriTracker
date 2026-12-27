@@ -74,6 +74,9 @@ class _IdleOnboardingBloc extends Cubit<OnboardingState>
 
 class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
   @override
+  CalendarDayState get state => CalendarDayInitial();
+
+  @override
   void add(CalendarDayEvent event) {}
 }
 

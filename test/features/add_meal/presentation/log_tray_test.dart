@@ -40,6 +40,7 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/scanner/scanner_screen.dart';
+import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 import '../../../helpers/fake_favourites.dart';
@@ -194,7 +195,7 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
   Completer<void>? gate;
 
   @override
-  Future<void> addIntake(
+  Future<bool> addIntake(
     BuildContext context,
     String unit,
     String amountText,
@@ -205,6 +206,7 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
     if (failAt == writes.length) throw StateError('write failed');
     await gate?.future;
     writes.add((unit: unit, amount: amountText, name: meal.name, meal: meal));
+    return true;
   }
 }
 
@@ -223,6 +225,11 @@ class _FakeDiaryBloc extends Fake implements DiaryBloc {
 class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
   @override
   void add(CalendarDayEvent event) {}
+}
+
+class _FakeTrendsBloc extends Fake implements TrendsBloc {
+  @override
+  void add(TrendsEvent event) {}
 }
 
 /// Quick add's direct write: records the intakes it stores.
@@ -288,6 +295,7 @@ Future<void> _register(List<MealEntity> recent) async {
   getIt.registerFactory<HomeBloc>(() => _homeBloc);
   getIt.registerFactory<DiaryBloc>(() => _FakeDiaryBloc());
   getIt.registerFactory<CalendarDayBloc>(() => _FakeCalendarDayBloc());
+  getIt.registerFactory<TrendsBloc>(() => _FakeTrendsBloc());
   _products = _FakeProducts();
   getIt.registerSingleton<RemoteSearchCacheDataSource>(_FakeCache());
   getIt.registerSingleton<ProductsRepository>(_products);
