@@ -6,13 +6,16 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/core/presentation/widgets/image_full_screen.dart';
+import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/demo/unsplash_attribution.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/favourite_toggle_button.dart';
@@ -53,6 +56,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   final quantityTextController = TextEditingController();
   late bool _usesImperialUnits;
   LogTray? _logTray;
+  LogTrayItem? _editingTrayItem;
   bool _showMicronutrients = false;
   // #1126: preloaded from `ConfigEntity.defaultToRawFoodUnits`. False keeps
   // the pre-existing "serving wins whenever one exists" default; true
@@ -65,6 +69,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   // Set on the first didChangeDependencies pass, which is the only one that
   // reads the route arguments and requests hydration (see there).
   bool _argumentsRead = false;
+
+  /// The photographer of a demo food's stored photo, null for a user's own.
+  Future<({String name, String profileUrl})?>? _photoCredit;
   bool _userChangedSelection = false;
 
   /// True while `_applyInitialSelection` is running. The bottom sheet's
@@ -148,7 +155,13 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       intakeTypeEntity = args.intakeTypeEntity;
       _usesImperialUnits = args.usesImperialUnits;
       _logTray = args.logTray;
+      _editingTrayItem = args.editingTrayItem;
       _argumentsRead = true;
+      final localImagePath = meal.localImagePath;
+      if (localImagePath != null) {
+        _photoCredit = UserImageStorage.readCredit(localImagePath);
+      }
+      _applyEditedSelection();
 
       // Thin OFF search results get hydrated to the full product record
       // (serving fields + micronutrients) once, in the background; the
@@ -163,6 +176,58 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     super.didChangeDependencies();
   }
 
+  /// Opened from a row on the To-log list: start from that row's amount, and
+  /// mark it as the user's choice so neither the raw-units preference nor
+  /// hydration replaces it with a default.
+  ///
+  /// A unit the dropdown does not list for this food — a Describe row's
+  /// second portion — opens as its weight in g/ml instead, which is the same
+  /// amount and keeps the dropdown valid.
+  void _applyEditedSelection() {
+    final item = _editingTrayItem;
+    if (item == null || !item.canChangeAmount) return;
+    var unit = item.selectedUnit!;
+    var quantity = item.quantity!;
+    if (!offersUnit(meal, unit)) {
+      unit = _baseUnitFor(meal);
+      // A row whose food has since lost its weight cannot be converted.
+      quantity = meal.isCountedInServings ? 1 : item.amount;
+    }
+    _initialUnit = unit;
+    _initialQuantity = _formatQuantity(quantity);
+    _userChangedSelection = true;
+    _applyingInitialSelection = true;
+    try {
+      quantityTextController.text = _initialQuantity;
+    } finally {
+      _applyingInitialSelection = false;
+    }
+    _mealDetailBloc.add(
+      UpdateKcalEvent(
+        meal: meal,
+        totalQuantity: _initialQuantity,
+        selectedUnit: _initialUnit,
+      ),
+    );
+  }
+
+  /// The g, ml or g/ml unit the dropdown always offers for [meal], or a
+  /// serving where that is the only unit it has.
+  static String _baseUnitFor(MealEntity meal) => meal.isCountedInServings
+      ? UnitDropdownItem.serving.toString()
+      : meal.isLiquid
+      ? UnitDropdownItem.ml.toString()
+      : meal.isSolid
+      ? UnitDropdownItem.g.toString()
+      : UnitDropdownItem.gml.toString();
+
+  static String _formatQuantity(double value) {
+    final rounded = (value * 100).round() / 100;
+    return rounded == rounded.roundToDouble()
+        ? rounded.toStringAsFixed(0)
+        : rounded.toString();
+  }
+
   /// Pick the default unit and quantity from the meal's shape. Serving-based
   /// meals default to 1 serving; otherwise to 100 g/ml (or 1 oz/fl oz in
   /// imperial). Guarded so it only runs while the user hasn't chosen yet, and
@@ -174,7 +239,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     // stays the classifier — a record with no parseable serving still
     // falls through to weight/volume the same way it always did.
     final preferServing =
-        meal.scalableServingQuantity != null && !_defaultToRawFoodUnits;
+        meal.scalableServingQuantity != null &&
+        (!_defaultToRawFoodUnits || meal.isCountedInServings);
 
     _applyingInitialSelection = true;
     try {
@@ -206,7 +272,10 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
         if (preferServing) {
           _initialQuantity = "1";
           quantityTextController.text = "1";
-        } else if (_usesImperialUnits) {
+        } else if (_usesImperialUnits &&
+            _initialUnit != UnitDropdownItem.gml.toString()) {
+          // 1 means an ounce; in g/ml it would be a hundredth of a Quick Add
+          // entry (#1295).
           _initialQuantity = _initialQuantityImperial;
           quantityTextController.text = _initialQuantityImperial;
         } else {
@@ -238,8 +307,31 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   /// default now that serving data exists); otherwise just recompute totals
   /// against the fuller nutriments while keeping the user's selection.
   void _onMealHydrated(MealEntity full) {
+    final previous = _mealDetailBloc.state;
     setState(() => meal = full);
-    if (_userChangedSelection) {
+    if (_userChangedSelection && !offersUnit(meal, previous.selectedUnit)) {
+      // The full record changed the food's shape — a thin hit read as a
+      // solid turns out to be a drink — and the kept unit is no longer in
+      // the dropdown. Keep the amount, in the unit it now offers.
+      final amount = previous.totalQuantityConverted.toLenientDoubleOrNull();
+      final unit = _baseUnitFor(meal);
+      final quantity = amount == null
+          ? quantityTextController.text
+          : _formatQuantity(amount);
+      _applyingInitialSelection = true;
+      try {
+        quantityTextController.text = quantity;
+      } finally {
+        _applyingInitialSelection = false;
+      }
+      _mealDetailBloc.add(
+        UpdateKcalEvent(
+          meal: meal,
+          totalQuantity: quantity,
+          selectedUnit: unit,
+        ),
+      );
+    } else if (_userChangedSelection) {
       _mealDetailBloc.add(
         UpdateKcalEvent(
           meal: meal,
@@ -256,52 +348,77 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Built here rather than inside the Builder below, so the frames of the
+    // keyboard animation reuse them instead of rebuilding the whole page.
+    final body = SafeArea(
+      top: false,
+      child: BlocBuilder<MealDetailBloc, MealDetailState>(
+        bloc: _mealDetailBloc,
+        builder: (context, state) {
+          if (state is MealDetailInitial) {
+            return _getLoadedContent(
+              context,
+              state.totalQuantityConverted,
+              state.totalKcal,
+              state.totalCarbs,
+              state.totalFat,
+              state.totalProtein,
+              state.selectedUnit,
+              state.dayKcalConsumed,
+              state.dayKcalGoal,
+              state.isHydrating,
+            );
+          }
+          return const Center(child: CircularProgressIndicator());
+        },
+      ),
+    );
+    final sheet = BlocSelector<MealDetailBloc, MealDetailState, String>(
+      bloc: _mealDetailBloc,
+      selector: (state) => state.selectedUnit,
+      builder: (context, selectedUnit) {
+        return MealDetailBottomSheet(
+          product: meal,
+          day: _day,
+          intakeTypeEntity: intakeTypeEntity,
+          selectedUnit: selectedUnit,
+          usesImperialUnits: _usesImperialUnits,
+          mealDetailBloc: _mealDetailBloc,
+          quantityTextController: quantityTextController,
+          onQuantityOrUnitChanged: onQuantityOrUnitChanged,
+          logTray: _logTray,
+          editingTrayItem: _editingTrayItem,
+        );
+      },
+    );
     return BlocListener<MealDetailBloc, MealDetailState>(
       bloc: _mealDetailBloc,
       listenWhen: (prev, curr) =>
           curr.hydratedMeal != null && curr.hydratedMeal != prev.hydratedMeal,
       listener: (context, state) => _onMealHydrated(state.hydratedMeal!),
-      child: SafeArea(
-        child: Scaffold(
+      // The Scaffold fills the screen so its canvas colour paints behind the
+      // status bar and the home indicator. A SafeArea around it left those
+      // insets unpainted, and they showed black. The pinned SliverAppBar
+      // clears the status bar, and the SafeArea on the body keeps the content
+      // clear of the side insets in landscape.
+      //
+      // The Builder takes the MediaQuery dependency the bottom sheet needs.
+      // On this State's own context, every frame of the keyboard animation
+      // would run didChangeDependencies and reload the day's totals.
+      child: Builder(
+        builder: (context) => Scaffold(
           backgroundColor:
-              (Theme.of(context).brightness == Brightness.dark ? AppPalette.dark : AppPalette.light).canvas,
-          body: BlocBuilder<MealDetailBloc, MealDetailState>(
-            bloc: _mealDetailBloc,
-            builder: (context, state) {
-              if (state is MealDetailInitial) {
-                return _getLoadedContent(
-                  context,
-                  state.totalQuantityConverted,
-                  state.totalKcal,
-                  state.totalCarbs,
-                  state.totalFat,
-                  state.totalProtein,
-                  state.selectedUnit,
-                  state.dayKcalConsumed,
-                  state.dayKcalGoal,
-                  state.isHydrating,
-                );
-              }
-              return const Center(child: CircularProgressIndicator());
-            },
-          ),
-        bottomSheet: BlocSelector<MealDetailBloc, MealDetailState, String>(
-          bloc: _mealDetailBloc,
-          selector: (state) => state.selectedUnit,
-          builder: (context, selectedUnit) {
-            return MealDetailBottomSheet(
-              product: meal,
-              day: _day,
-              intakeTypeEntity: intakeTypeEntity,
-              selectedUnit: selectedUnit,
-              usesImperialUnits: _usesImperialUnits,
-              mealDetailBloc: _mealDetailBloc,
-              quantityTextController: quantityTextController,
-              onQuantityOrUnitChanged: onQuantityOrUnitChanged,
-              logTray: _logTray,
-            );
-          },
-          ),
+              (Theme.of(context).brightness == Brightness.dark
+                      ? AppPalette.dark
+                      : AppPalette.light)
+                  .canvas,
+          body: body,
+          // Scaffold strips the bottom padding from the bottom sheet's
+          // MediaQuery, so the sheet's BottomSheetSafeArea would see none and
+          // leave Add behind the home indicator. Hand it the screen's insets
+          // back: its surface still paints behind the indicator, its content
+          // sits above it.
+          bottomSheet: MediaQuery(data: MediaQuery.of(context), child: sheet),
         ),
       ),
     );
@@ -373,19 +490,26 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
             Semantics(
               identifier: 'meal-detail-edit',
               child: IconButton(
-                onPressed: () {
-                  Navigator.of(context).pushNamed(
-                    NavigationOptions.editMealRoute,
-                    arguments: EditMealScreenArguments(
-                      _day,
-                      meal,
-                      intakeTypeEntity,
-                      _usesImperialUnits,
-                      logTray: _logTray,
-                    ),
-                  );
-                },
+                // The editor saves what it is given as the full record, so it
+                // must not open on a search hit that is still being filled in
+                // (#1597). A failed load ends the wait too.
+                onPressed: isHydrating
+                    ? null
+                    : () {
+                        Navigator.of(context).pushNamed(
+                          NavigationOptions.editMealRoute,
+                          arguments: EditMealScreenArguments(
+                            _day,
+                            meal,
+                            intakeTypeEntity,
+                            _usesImperialUnits,
+                            logTray: _logTray,
+                            editingTrayItem: _editingTrayItem,
+                          ),
+                        );
+                      },
                 icon: const Icon(Icons.edit_rounded),
+                tooltip: S.of(context).editMealLabel,
               ),
             ),
           ],
@@ -397,31 +521,48 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(80),
                 child: GestureDetector(
+                  // The full-screen viewer only loads remote images, so a
+                  // tap opens it for those alone.
+                  onTap: meal.localImagePath != null
+                      ? null
+                      : () {
+                          Navigator.of(context).pushNamed(
+                            NavigationOptions.imageFullScreenRoute,
+                            arguments: ImageFullScreenArguments(
+                              meal.mainImageUrl ?? "",
+                            ),
+                          );
+                        },
                   child: Hero(
                     tag: ImageFullScreen.fullScreenHeroTag,
-                    child: CachedNetworkImage(
-                      width: 250,
-                      height: 250,
-                      cacheManager: locator<CacheManager>(),
-                      imageUrl: meal.mainImageUrl ?? "",
-                      fit: BoxFit.cover,
-                      placeholder: (context, string) => const MealPlaceholder(),
-                      errorWidget: (context, url, error) =>
-                          const MealPlaceholder(),
-                    ),
+                    // A recipe's or custom meal's own photo fills the slot
+                    // (#675).
+                    child: meal.localImagePath != null
+                        ? UserImage(
+                            storedPath: meal.localImagePath!,
+                            width: 250,
+                            height: 250,
+                            fallback: const MealPlaceholder(),
+                          )
+                        : CachedNetworkImage(
+                            width: 250,
+                            height: 250,
+                            cacheManager: locator<CacheManager>(),
+                            imageUrl: meal.mainImageUrl ?? "",
+                            fit: BoxFit.cover,
+                            placeholder: (context, string) =>
+                                const MealPlaceholder(),
+                            errorWidget: (context, url, error) =>
+                                const MealPlaceholder(),
+                          ),
                   ),
-                  onTap: () {
-                    Navigator.of(context).pushNamed(
-                      NavigationOptions.imageFullScreenRoute,
-                      arguments: ImageFullScreenArguments(
-                        meal.mainImageUrl ?? "",
-                      ),
-                    );
-                  },
                 ),
               ),
             ),
-            UnsplashCreditLine(imageUrl: meal.mainImageUrl),
+            if (_photoCredit case final credit?)
+              UnsplashCreditFromSidecar(credit: credit)
+            else
+              UnsplashCreditLine(imageUrl: meal.mainImageUrl),
             Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(
@@ -558,12 +699,18 @@ class MealDetailScreenArguments {
   /// to it and returns there instead of logging.
   final LogTray? logTray;
 
+  /// The row of [logTray] being changed, when the screen was opened by
+  /// tapping it: the screen opens with that row's amount, and its button
+  /// saves over the row instead of adding another.
+  final LogTrayItem? editingTrayItem;
+
   MealDetailScreenArguments(
     this.mealEntity,
     this.intakeTypeEntity,
     this.day,
     this.usesImperialUnits, {
     this.logTray,
+    this.editingTrayItem,
   });
 }
 

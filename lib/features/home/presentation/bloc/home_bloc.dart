@@ -507,7 +507,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       dayStartOffsetTotalMinutes: config.dayStartOffsetTotalMinutes,
     );
     if (entries.isEmpty) return false;
-    entries.sort((a, b) => a.dateTime.compareTo(b.dateTime));
+    // In the order they were logged. Their clocks can disagree with it after
+    // a flight (#1309).
     await _deleteWaterIntakeUsecase.deleteEntry(entries.last.id);
     add(const LoadItemsEvent());
     return true;

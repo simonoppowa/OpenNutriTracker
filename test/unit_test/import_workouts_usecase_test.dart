@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +30,7 @@ import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
+import 'package:opennutritracker/core/domain/entity/workout_import_report.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_activity_usercase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
@@ -41,6 +43,7 @@ import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.d
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
+import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
 
@@ -266,6 +269,57 @@ void main() {
     await Hive.close();
     await Hive.deleteFromDisk();
   });
+
+  // #1309: a backup wrote only the clock a workout was logged on, so one
+  // logged in UTC−3 and restored in another zone moved by the difference.
+  // Near the start of the window that put it outside, where the import did
+  // not recognise it and filed it, and its credit, again.
+  for (final (format, restore) in [
+    (
+      'JSON',
+      (UserActivityDBO a) =>
+          UserActivityDBO.fromJson(jsonDecode(jsonEncode(a.toJson()))),
+    ),
+    (
+      'CSV',
+      (UserActivityDBO a) => CsvDataExporter.parseUserActivitiesFromCsv(
+        CsvDataExporter.userActivitiesToCsv([a]),
+      ).single,
+    ),
+  ]) {
+    test('a workout restored from $format after travel is not imported '
+        'again', () async {
+      // Each zone moves it one way or the other in the test's own zone.
+      for (final offset in [-11 * 60, -180, 13 * 60]) {
+        await activityBox.clear();
+        // Ten minutes inside the window.
+        final from = now.subtract(ImportWorkoutsUsecase.overlapTolerance);
+        await configDataSource.setConfigHealthLastImportAt(now);
+        final start = from.add(const Duration(minutes: 10));
+        healthService.workouts = [_workout(start: start)];
+        expect(await usecase.importNow(), 1);
+
+        final filed = activityBox.values.single;
+        final logged = UserActivityDBO(
+          filed.id,
+          filed.duration,
+          filed.burnedKcal,
+          filed.date,
+          filed.physicalActivityDBO,
+          userKcal: filed.userKcal,
+          externalId: filed.externalId,
+          sourceReportedKcal: filed.sourceReportedKcal,
+          loggedUtcOffsetMinutes: offset,
+        );
+        await userActivityRepository.upsertAllUserActivityDBOs([
+          restore(logged),
+        ]);
+
+        expect(await usecase.importNow(), 0, reason: 'offset $offset');
+        expect(activityBox.length, 1);
+      }
+    });
+  }
 
   group('ImportWorkoutsUsecase budget invariant', () {
     test(
@@ -926,6 +980,9 @@ void main() {
     final start = DateTime(2026, 5, 23, 7, 0);
     final day = DateTime(2026, 5, 23);
 
+    /// Of the last [importWith].
+    late WorkoutImportReport report;
+
     Future<UserActivityEntity> row() async =>
         UserActivityEntity.fromUserActivityDBO(
           (await userActivityRepository.getAllUserActivityDBO()).single,
@@ -969,7 +1026,7 @@ void main() {
       healthService.workouts = [
         _workout(start: start, energyBurnedKcal: kcal, activityTypeName: type),
       ];
-      await usecase.importNow();
+      report = await usecase.syncNow();
     }
 
     test('a higher figure raises the row and its day', () async {
@@ -980,7 +1037,7 @@ void main() {
       expect((await row()).userKcal, closeTo(500, 0.001));
       expect((await row()).sourceReportedKcal, closeTo(500, 0.001));
       expect((await row()).externalId, 'record-1');
-      expect(usecase.energyUpdates, 1);
+      expect(report.energyUpdated, 1);
       await expectDayCredited(500);
     });
 
@@ -996,7 +1053,7 @@ void main() {
       await importWith(500);
       await importWith(500);
 
-      expect(usecase.energyUpdates, 0);
+      expect(report.energyUpdated, 0);
       await expectDayCredited(500);
     });
 
@@ -1031,7 +1088,7 @@ void main() {
       expect(edited!.burnedKcal, closeTo(50, 0.001));
       expect((await row()).burnedKcal, closeTo(50, 0.001));
       expect((await row()).duration, 30);
-      expect(usecase.energyUpdates, 0);
+      expect(report.energyUpdated, 0);
     });
 
     test('a custom workout whose kcal the user edited keeps it', () async {
@@ -1044,7 +1101,7 @@ void main() {
       await importWith(500, type: 'OTHER');
 
       expect((await row()).burnedKcal, 250);
-      expect(usecase.energyUpdates, 0);
+      expect(report.energyUpdated, 0);
     });
 
     test('an unedited custom workout is updated', () async {
@@ -1062,7 +1119,7 @@ void main() {
       await importWith(500);
 
       expect(await userActivityRepository.getAllUserActivityDBO(), isEmpty);
-      expect(usecase.energyUpdates, 0);
+      expect(report.energyUpdated, 0);
     });
 
     test('two rows holding one record are left alone', () async {
@@ -1072,7 +1129,7 @@ void main() {
       );
       await importWith(500);
 
-      expect(usecase.energyUpdates, 0);
+      expect(report.energyUpdated, 0);
       await expectDayCredited(100);
     });
 

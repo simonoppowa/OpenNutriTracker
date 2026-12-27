@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/presentation/widgets/bottom_sheet_safe_area.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
@@ -17,7 +19,9 @@ import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dar
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/util/quick_serving_option.dart';
+import 'package:opennutritracker/features/meal_detail/util/unit_change.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class MealDetailBottomSheet extends StatefulWidget {
   final MealEntity product;
@@ -41,6 +45,10 @@ class MealDetailBottomSheet extends StatefulWidget {
   /// instead (#1520). Once the list has items, the main button adds to it.
   final LogTray? logTray;
 
+  /// The row of [logTray] being changed, when the sheet was opened by
+  /// tapping it. The button then saves the new amount over that row.
+  final LogTrayItem? editingTrayItem;
+
   const MealDetailBottomSheet({
     super.key,
     required this.product,
@@ -52,13 +60,19 @@ class MealDetailBottomSheet extends StatefulWidget {
     required this.selectedUnit,
     this.usesImperialUnits = false,
     this.logTray,
-  });
+    this.editingTrayItem,
+  }) : assert(
+         editingTrayItem == null || logTray != null,
+         'a row to edit needs the list it is on',
+       );
 
   @override
   State<MealDetailBottomSheet> createState() => _MealDetailBottomSheetState();
 }
 
 class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
+  static final _log = Logger('MealDetailBottomSheet');
+
   final _quantityFocusNode = FocusNode();
 
   /// Set from the first tap on Add until its submission ends. The save can
@@ -66,6 +80,10 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   /// a second tap would pass the duplicate check again and log the meal
   /// twice.
   bool _submitting = false;
+
+  /// What the last unit change wrote, and the amount it was converted from.
+  /// Null once the user types or picks another amount.
+  ({String text, String unit, ({String text, String unit}) chosen})? _converted;
 
   @override
   void initState() {
@@ -90,6 +108,11 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
 
   /// Whether Add puts the food on the list rather than logging it: the list
   /// holds something or a food is on its way onto it (LogTray.collects).
+  /// The row being edited — only with a list to save it to, so a release
+  /// build that broke the pairing logs as a normal Add, label included.
+  LogTrayItem? get _editing =>
+      widget.logTray == null ? null : widget.editingTrayItem;
+
   bool get _addsToList {
     final logTray = widget.logTray;
     return logTray != null && logTray.collects;
@@ -113,6 +136,9 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   }
 
   void _onQuantityChanged() {
+    if (widget.quantityTextController.text != _converted?.text) {
+      _converted = null;
+    }
     widget.onQuantityOrUnitChanged(
       widget.quantityTextController.text,
       widget.selectedUnit,
@@ -120,16 +146,56 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   }
 
   void _onQuickServingSelected(QuickServingOption option) {
-    final quantityText = _formatQuantity(option.quantity);
+    _converted = null;
+    _setQuantityAndUnit(_formatQuantity(option.quantity), option.unit);
+  }
+
+  /// Switches to [unit], keeping the amount of food rather than the number:
+  /// 180 g becomes 1 serving, not 180 servings.
+  void _onUnitSelected(String unit) {
+    final shown = (
+      text: widget.quantityTextController.text,
+      unit: widget.selectedUnit,
+    );
+    if (unit == shown.unit) {
+      // Nothing to convert, but still a choice: the page must know, or it
+      // puts its own default here when the full record arrives.
+      widget.onQuantityOrUnitChanged(shown.text, unit);
+      return;
+    }
+    // Converted from the amount the user chose, not from the last converted
+    // one, so going through several units does not add up their rounding and
+    // going back gives the number that was typed.
+    final converted = _converted;
+    final chosen =
+        converted != null &&
+            converted.text == shown.text &&
+            converted.unit == shown.unit
+        ? converted.chosen
+        : shown;
+    final text = unit == chosen.unit
+        ? chosen.text
+        : amountInUnit(chosen.text, chosen.unit, unit, widget.product);
+    if (text == null) {
+      // No amount to convert: only the unit changes.
+      _converted = null;
+      widget.onQuantityOrUnitChanged(shown.text, unit);
+      return;
+    }
+    _converted = (text: text, unit: unit, chosen: chosen);
+    _setQuantityAndUnit(text, unit);
+  }
+
+  void _setQuantityAndUnit(String text, String unit) {
     // Detach the change listener before the programmatic write, otherwise
     // setting the controller's text fires _onQuantityChanged with the OLD
-    // unit before the callback below applies option.unit — so every chip
+    // unit before the callback below applies the new one — so every chip
     // tap emitted a stale-unit UpdateKcalEvent (100 g briefly computed as
     // 100 servings) before landing on the right one.
     widget.quantityTextController.removeListener(_onQuantityChanged);
-    widget.quantityTextController.text = quantityText;
+    widget.quantityTextController.text = text;
     widget.quantityTextController.addListener(_onQuantityChanged);
-    widget.onQuantityOrUnitChanged(quantityText, option.unit);
+    widget.onQuantityOrUnitChanged(text, unit);
   }
 
   String _formatQuantity(double value) {
@@ -142,9 +208,12 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final productMissingRequiredInfo = _hasRequiredProductInfoMissing();
+    // A row already on the list (the review screen accepts a food with a
+    // value missing) keeps the warning but can still change its amount.
+    final amountLocked = productMissingRequiredInfo && _editing == null;
     final logTray = widget.logTray;
     final addsToList = _addsToList;
-    final canSubmit = !productMissingRequiredInfo && !_submitting;
+    final canSubmit = !amountLocked && !_submitting;
     final missingFieldsText = S.of(
       context,
     ).missingProductInfoFields(_missingRequiredProductInfo().join(', '));
@@ -159,7 +228,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
         // typing. Uses the food's own serving when it has one and 100 g
         // for solids. Computed once so the collection-if below can drop
         // the row entirely when nothing applies (no orphan SizedBox).
-        final quickOptions = productMissingRequiredInfo
+        final quickOptions = amountLocked
             ? const <QuickServingOption>[]
             : quickServingOptionsFor(
                 widget.product,
@@ -176,8 +245,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
               topRight: Radius.circular(Dimens.radiusL),
             ),
           ),
-          child: SafeArea(
-            top: false,
+          child: BottomSheetSafeArea(
             child: Wrap(
               children: [
                 Padding(
@@ -188,7 +256,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                         children: [
                           Expanded(
                             child: TextFormField(
-                              enabled: !productMissingRequiredInfo,
+                              enabled: !amountLocked,
                               controller: widget.quantityTextController,
                               focusNode: _quantityFocusNode,
                               onTap: _selectAllQuantityText,
@@ -218,7 +286,15 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                               // The 4 pt padding keeps it as tall as the
                               // quantity field at the default size.
                               isDense: false,
-                              initialValue: widget.selectedUnit,
+                              // The bloc follows a frame after the food, so
+                              // its unit can be one this food does not list.
+                              initialValue:
+                                  offersUnit(
+                                    widget.product,
+                                    widget.selectedUnit,
+                                  )
+                                  ? widget.selectedUnit
+                                  : null,
                               key: ValueKey(widget.selectedUnit),
                               decoration: InputDecoration(
                                 border: const OutlineInputBorder(
@@ -233,24 +309,17 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                               items: <DropdownMenuItem<String>>[
                                 // #629: a serving the app cannot scale
                                 // is a no-op dressed as a unit.
-                                if (widget.product.scalableServingQuantity !=
-                                    null)
+                                if (offersServingUnit(widget.product))
                                   _getServingDropdownItem(context),
-                                if (widget.product.isSolid ||
-                                    !widget.product.isLiquid &&
-                                        !widget.product.isSolid)
+                                if (offersSolidUnits(widget.product))
                                   ..._getSolidUnitDropdownItems(context),
-                                if (widget.product.isLiquid ||
-                                    !widget.product.isLiquid &&
-                                        !widget.product.isSolid)
+                                if (offersLiquidUnits(widget.product))
                                   ..._getLiquidUnitDropdownItems(context),
-                                ..._getOtherDropdownItems(context),
+                                if (offersBaseUnit(widget.product))
+                                  ..._getOtherDropdownItems(context),
                               ],
                               onChanged: (value) {
-                                widget.onQuantityOrUnitChanged(
-                                  widget.quantityTextController.text,
-                                  value,
-                                );
+                                if (value != null) _onUnitSelected(value);
                               },
                             ),
                           ),
@@ -302,7 +371,9 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                             ),
                             icon: const Icon(Icons.add_rounded),
                             label: Text(
-                              addsToList
+                              _editing != null
+                                  ? S.of(context).buttonSaveLabel
+                                  : addsToList
                                   ? S.of(context).addToListLabel
                                   : S.of(context).addLabel,
                             ),
@@ -364,13 +435,15 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   /// The labels of the required values the product lacks, so the warning
   /// can say which one is missing (#1474).
   List<String> _missingRequiredProductInfo() {
-    final productNutriments = widget.product.nutriments;
     final s = S.of(context);
     return [
-      if (productNutriments.energyKcal100 == null) s.energyLabel,
-      if (productNutriments.carbohydrates100 == null) s.carbohydrateLabel,
-      if (productNutriments.fat100 == null) s.fatLabel,
-      if (productNutriments.proteins100 == null) s.proteinLabel,
+      for (final nutrient in widget.product.missingRequiredNutrients)
+        switch (nutrient) {
+          RequiredNutrient.energy => s.energyLabel,
+          RequiredNutrient.carbohydrates => s.carbohydrateLabel,
+          RequiredNutrient.fat => s.fatLabel,
+          RequiredNutrient.protein => s.proteinLabel,
+        },
     ];
   }
 
@@ -423,8 +496,11 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       return;
     }
 
-    // Check for duplicate additions (#212)
-    final isDuplicate = await _checkForDuplicate(context);
+    final editing = _editing;
+
+    // Check for duplicate additions (#212). Changing the amount of a row
+    // already on the list adds nothing, so there is nothing to ask.
+    final isDuplicate = editing == null && await _checkForDuplicate(context);
     if (!context.mounted) return;
     if (isDuplicate) {
       final shouldAdd = await _showDuplicateDialog(context);
@@ -435,28 +511,34 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
     final logTray = widget.logTray;
     // Asked again rather than taken from the press: a food can reach the
     // list during the checks above, and logging on its own would leave it.
-    if (logTray != null && (toList || logTray.collects)) {
+    // An edited row goes back on the list even if the list emptied
+    // meanwhile; it was never meant to be logged on its own.
+    if (logTray != null && (toList || editing != null || logTray.collects)) {
       // Onto the list, with exactly what `addIntake` below would have been
       // given; the add-food screen writes it when the list is logged.
       final state = widget.mealDetailBloc.state;
-      logTray.add(
-        LogTrayItem(
-          meal: widget.product,
-          unit: storedUnit(state.selectedUnit),
-          amount: double.parse(
-            state.totalQuantityConverted.replaceAll(',', '.'),
-          ),
-          amountLabel: logTrayAmountLabel(
-            context,
-            quantity,
-            state.selectedUnit,
-            widget.product,
-          ),
+      final item = LogTrayItem(
+        meal: widget.product,
+        unit: storedUnit(state.selectedUnit),
+        amount: double.parse(state.totalQuantityConverted.replaceAll(',', '.')),
+        amountLabel: logTrayAmountLabel(
+          context,
+          quantity,
+          state.selectedUnit,
+          widget.product,
         ),
+        quantity: quantity,
+        selectedUnit: state.selectedUnit,
       );
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(S.of(context).logTrayAddedLabel)));
+      if (editing != null) {
+        // The row itself shows the new amount; no snackbar needed.
+        logTray.replace(editing, item);
+      } else {
+        logTray.add(item);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(S.of(context).logTrayAddedLabel)),
+        );
+      }
       // Back to the list, past the scanner too when that is how the user
       // came: it replaced itself with this screen.
       Navigator.of(
@@ -467,14 +549,33 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
 
     // The refreshes below only see the intake once it is stored, which
     // can wait for the tracked-day lock (#1317).
-    await widget.mealDetailBloc.addIntake(
-      context,
-      widget.mealDetailBloc.state.selectedUnit,
-      widget.mealDetailBloc.state.totalQuantityConverted,
-      widget.intakeTypeEntity,
-      widget.product,
-      widget.day,
-    );
+    //
+    // A write that failed, or that a profile switch dropped, says so and
+    // stays on the page so the user can try again; "Added" would claim a
+    // food the diary does not have.
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    final bool written;
+    try {
+      written = await widget.mealDetailBloc.addIntake(
+        context,
+        widget.mealDetailBloc.state.selectedUnit,
+        widget.mealDetailBloc.state.totalQuantityConverted,
+        widget.intakeTypeEntity,
+        widget.product,
+        widget.day,
+      );
+    } catch (error, stackTrace) {
+      _log.severe('Adding the intake failed', error, stackTrace);
+      // Caught here, it no longer reaches crash reports on its own.
+      Sentry.captureException(error, stackTrace: stackTrace);
+      _showNotAdded(messenger, s.infoIntakeNotSavedLabel);
+      return;
+    }
+    if (!written) {
+      _showNotAdded(messenger, s.infoIntakeProfileChangedLabel);
+      return;
+    }
 
     // Refresh Home Page
     locator<HomeBloc>().add(const LoadItemsEvent());
@@ -491,6 +592,12 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
     Navigator.of(
       context,
     ).popUntil(namedRouteOrFirst(NavigationOptions.mainRoute));
+  }
+
+  void _showNotAdded(ScaffoldMessengerState messenger, String message) {
+    messenger
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   // #212: Check if this meal was already added today for the same meal type
@@ -553,7 +660,9 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
     // servingSize string rather than null. An empty (or whitespace-only)
     // description should fall through to the constructed label so the option
     // doesn't render blank — otherwise '' wins over the ?? fallback (#495).
-    final servingSize = widget.product.servingSize;
+    final servingSize = widget.product.isCountedInServings
+        ? S.of(context).servingLabel
+        : widget.product.servingSize;
     // Serving labels are stored in English (see MealEntity._spServingLabel);
     // translate the common household units at display time.
     final servingLabel = (servingSize != null && servingSize.trim().isNotEmpty)
@@ -629,4 +738,37 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       ),
     ];
   }
+}
+
+/// Whether the unit dropdown lists a serving for [meal]. #629: a serving the
+/// app cannot scale is a no-op dressed as a unit.
+bool offersServingUnit(MealEntity meal) => meal.scalableServingQuantity != null;
+
+/// Whether the unit dropdown lists g and oz for [meal].
+bool offersSolidUnits(MealEntity meal) =>
+    meal.isSolid || !meal.isLiquid && offersBaseUnit(meal);
+
+/// Whether the unit dropdown lists ml and fl oz for [meal].
+bool offersLiquidUnits(MealEntity meal) =>
+    meal.isLiquid || !meal.isSolid && offersBaseUnit(meal);
+
+/// Whether the unit dropdown lists g/ml for [meal]: always, except for a food
+/// counted in servings, which has no weight to measure against (#1751).
+bool offersBaseUnit(MealEntity meal) => !meal.isCountedInServings;
+
+/// Whether [unit] is one of the values the unit dropdown offers for [meal].
+/// A value it does not list would fail the dropdown's assertion.
+bool offersUnit(MealEntity meal, String unit) {
+  if (unit == UnitDropdownItem.serving.toString()) {
+    return offersServingUnit(meal);
+  }
+  if (unit == UnitDropdownItem.g.toString() ||
+      unit == UnitDropdownItem.oz.toString()) {
+    return offersSolidUnits(meal);
+  }
+  if (unit == UnitDropdownItem.ml.toString() ||
+      unit == UnitDropdownItem.flOz.toString()) {
+    return offersLiquidUnits(meal);
+  }
+  return unit == UnitDropdownItem.gml.toString() && offersBaseUnit(meal);
 }
