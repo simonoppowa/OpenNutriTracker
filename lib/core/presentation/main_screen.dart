@@ -235,22 +235,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final day = pickedDay ?? DateTime.now();
     final config = await locator<GetConfigUsecase>().getConfig();
     if (!context.mounted) return;
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      // A tall sheet (large font) stops below the status bar.
-      useSafeArea: true,
-      builder: (BuildContext context) {
-        return AddItemBottomSheet(
-          day: day,
-          showActivityTracking: config.showActivityTracking,
-          usesImperialUnits: config.usesImperialFoodUnits,
-          suggestedType: MealTypeSuggester.suggestFromTime(
-            DateTime.now(),
-            mealSharesPct: config.mealKcalSharesPct,
-          ),
-        );
-      },
+    showAddItemBottomSheet(
+      context,
+      day: day,
+      showActivityTracking: config.showActivityTracking,
+      usesImperialUnits: config.usesImperialFoodUnits,
+      suggestedType: MealTypeSuggester.suggestFromTime(
+        DateTime.now(),
+        mealSharesPct: config.mealKcalSharesPct,
+      ),
     );
   }
 }
