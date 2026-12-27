@@ -18,9 +18,9 @@ import 'package:provider/provider.dart';
 
 /// Onboarding "Other options" page: app theme, the food databases used by
 /// search, the daily logging reminder, and AI meal assistance. Everything
-/// here is optional — the page is pre-filled with the defaults (system theme,
-/// all sources on, no reminder, no AI key) and can be skipped by tapping next;
-/// each choice can be revisited later in Settings.
+/// here is optional — the page is pre-filled (on a first run with the system
+/// theme, no reminder and no AI key) and can be skipped by tapping next; each
+/// choice can be revisited later in Settings.
 ///
 /// **AI meal assistance is the one row that does not follow the page's staging
 /// model**, and deliberately. Every other control publishes to the bloc and is
