@@ -11,6 +11,7 @@ import 'package:opennutritracker/features/add_activity/presentation/add_activity
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/meal_item_card.dart';
+import 'package:opennutritracker/features/recipes/presentation/screens/recipes_page.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// Opens the sheet the centre "+" shows.
@@ -256,7 +257,10 @@ class AddItemBottomSheet extends StatelessWidget {
               ),
               onTap: () {
                 Navigator.of(context).pop();
-                Navigator.of(context).pushNamed(NavigationOptions.recipesRoute);
+                Navigator.of(context).pushNamed(
+                  NavigationOptions.recipesRoute,
+                  arguments: RecipesPageArguments(day: day),
+                );
               },
             ),
           ),

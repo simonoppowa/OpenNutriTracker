@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_favourite_meals_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_search_match.dart';
 
 part 'favourite_meal_event.dart';
 
@@ -47,12 +48,13 @@ class FavouriteMealBloc extends Bloc<FavouriteMealEvent, FavouriteMealState> {
     try {
       final config = await _getConfigUsecase.getConfig();
       final favourites = await _getFavouriteMealsUsecase.getAllFavourites();
-      final query = _searchString.trim().toLowerCase();
       emit(
         FavouriteMealLoadedState(
-          favourites: query.isEmpty
+          favourites: _searchString.trim().isEmpty
               ? favourites
-              : favourites.where(_matches(query)).toList(),
+              : favourites
+                    .where((meal) => mealMatchesSearch(meal, _searchString))
+                    .toList(),
           usesImperialUnits: config.usesImperialFoodUnits,
         ),
       );
@@ -61,11 +63,6 @@ class FavouriteMealBloc extends Bloc<FavouriteMealEvent, FavouriteMealState> {
       emit(FavouriteMealFailedState());
     }
   }
-
-  bool Function(MealEntity) _matches(String query) =>
-      (meal) =>
-          (meal.name?.toLowerCase().contains(query) ?? false) ||
-          (meal.brands?.toLowerCase().contains(query) ?? false);
 
   @override
   Future<void> close() async {
