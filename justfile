@@ -166,6 +166,7 @@ test_dst:
     test/features/settings/presentation/bloc/day_boundary_logical_day_goals_test.dart \
     test/unit_test/trends_calc_test.dart \
     test/unit_test/trends_bloc_test.dart \
+    test/unit_test/logical_day_window_test.dart \
     test/unit_test/demo_seeder_weight_log_test.dart \
     test/features/trends/trends_page_calendar_days_test.dart
   TZ=America/Los_Angeles flutter test \

@@ -79,6 +79,22 @@ class DayBoundaryCalc {
   static DateTime currentLogicalDayMinutes(int? offsetTotalMinutes) =>
       logicalDayOfMinutes(clock(), offsetTotalMinutes);
 
+  /// When the logical day labelled [dayLabel] begins and ends, in the time
+  /// zone the device is in now, for a query that takes moments (#1756).
+  ///
+  /// The end of a day is the start of the next by construction, so no moment
+  /// falls in two days or in none, also on the 23 or 25 hours of a clock
+  /// change.
+  static ({DateTime start, DateTime end}) logicalDayWindow(
+    DateTime dayLabel,
+    int? offsetTotalMinutes,
+  ) {
+    final minutes = _sanitiseTotalMinutes(offsetTotalMinutes);
+    DateTime startOf(int day) =>
+        DateTime(dayLabel.year, dayLabel.month, day, 0, minutes);
+    return (start: startOf(dayLabel.day), end: startOf(dayLabel.day + 1));
+  }
+
   /// Composes the hours + minutes pair the data layer passes around into
   /// the single total-minutes value the calculations below expect. A
   /// stored minute value outside 0-59 cannot inflate the total.
