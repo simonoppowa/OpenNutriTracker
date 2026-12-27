@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/core/utils/locale_units.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
@@ -40,6 +41,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   final GetConfigUsecase _getConfigUsecase;
   final AddWeightLogUsecase _addWeightLogUsecase;
   final DailyReminderScheduler _reminderScheduler;
+  final GetProfilesUsecase? _getProfilesUsecase;
   final _log = Logger('OnboardingBloc');
 
   OnboardingBloc(
@@ -47,8 +49,10 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     this._addConfigUsecase,
     this._getConfigUsecase,
     this._addWeightLogUsecase,
-    this._reminderScheduler,
-  ) : super(OnboardingInitialState()) {
+    this._reminderScheduler, {
+    GetProfilesUsecase? getProfilesUsecase,
+  }) : _getProfilesUsecase = getProfilesUsecase,
+       super(OnboardingInitialState()) {
     on<LoadOnboardingEvent>((event, emit) async {
       emit(OnboardingLoadingState());
       await _seedUnitSelection();
@@ -70,6 +74,13 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   void resetSelection() {
     userSelection = UserDataMaskEntity();
   }
+
+  /// Whether a profile is being added next to others, rather than the app
+  /// being set up for the first time. The settings they share are then in use
+  /// as they are, even one that nobody ever chose. The profile being set up is
+  /// already in the list. Without a [GetProfilesUsecase] it counts as alone.
+  bool get _otherProfilesExist =>
+      (_getProfilesUsecase?.getProfiles().length ?? 1) > 1;
 
   /// Picks the unit toggles the height/weight page opens on.
   ///
@@ -97,9 +108,12 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
 
   /// Picks which food databases the "Other options" page starts with.
   /// Follows the same rule as the units: a stored choice wins, and only a
-  /// first run falls back to the locale.
+  /// first run falls back to the locale. With other profiles there, having
+  /// stored nothing means every database is on, and that is kept too: the
+  /// locale would switch some of them off for everyone.
   Future<void> _seedFoodSourceSelection() async {
-    if (await _getConfigUsecase.hasExplicitFoodSourceToggles()) {
+    if (_otherProfilesExist ||
+        await _getConfigUsecase.hasExplicitFoodSourceToggles()) {
       final config = await _getConfigUsecase.getConfig();
       userSelection.foodSourceToggles = Map<String, bool>.from(
         config.foodSourceToggles,
