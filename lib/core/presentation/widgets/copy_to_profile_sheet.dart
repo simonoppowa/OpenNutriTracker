@@ -119,6 +119,9 @@ class _CopyToProfileSheetState extends State<_CopyToProfileSheet> {
   }
 
   Future<void> _onConfirm() async {
+    // Checked here, not only through the disabled button: a second tap can
+    // land before the rebuild that disables it.
+    if (_copying) return;
     setState(() => _copying = true);
     final targets = widget.otherProfiles
         .where((p) => _selectedIds.contains(p.id))
@@ -130,7 +133,9 @@ class _CopyToProfileSheetState extends State<_CopyToProfileSheet> {
     } catch (error, stackTrace) {
       _log.severe('Could not copy to every profile', error, stackTrace);
     }
-    if (!mounted) return;
+    // Closed during the copy, the sheet stays mounted while it slides out:
+    // another pop would close the main screen below it.
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
     final s = S.of(context);
     // Closes after a failure too: copying again from here would give the
     // profiles that were copied to before it a second entry.
