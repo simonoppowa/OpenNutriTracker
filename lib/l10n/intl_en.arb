@@ -1459,6 +1459,22 @@
   "profileImageReplace": "Change photo",
   "profileImageRemove": "Remove photo",
   "switchProfileLabel": "Switch profile",
+  "startupFailedTitle": "The app could not start",
+  "@startupFailedTitle": {
+    "description": "Title of the screen shown when the app fails to start for a reason other than damaged data."
+  },
+  "startupFailedMessage": "This error does not delete your data. Try again. If that does not help, restart the device. If the problem persists, contact support before clearing the app data or reinstalling.",
+  "@startupFailedMessage": {
+    "description": "On the screen shown when the app fails to start, above the error code and a Retry button that is not translated."
+  },
+  "startupFailedDiskFull": "There is not enough free space on this device. Free up some space, then try again.",
+  "@startupFailedDiskFull": {
+    "description": "On the screen shown when the app fails to start because the device is full. The startupFailedMessage text follows it."
+  },
+  "startupFailedUnknownData": "This version of the app cannot read some of your data. A newer version probably saved it, so update the app first.",
+  "@startupFailedUnknownData": {
+    "description": "On the screen shown when the app fails to start after an older version was installed over a newer one. The startupFailedMessage text follows it."
+  },
   "storageRecoveryClearSearchResults": "Clear the damaged search results",
   "@storageRecoveryClearSearchResults": {
     "description": "Button on the screen shown when the local database cannot be opened, if only downloaded food data is damaged. Opens a confirmation."
