@@ -31,6 +31,7 @@ import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_physical_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 
 import '../fixture/user_entity_fixtures.dart';
 import '../helpers/fake_hive_db_provider.dart';
@@ -322,6 +323,29 @@ void main() {
 
       expect(await sync, isReport(deletedEarlier: 1));
       expect(await importedIds(), isEmpty);
+    });
+
+    test('a deletion restored while the import writes', () async {
+      healthConnect.addWorkout('kept', DateTime(2026, 5, 20, 7));
+      healthConnect.addWorkout('restored', today);
+      healthConnect.addWorkout('later', DateTime(2026, 5, 23, 9));
+
+      // A restore that lands after the run read the deletions on file, so
+      // only the check before each write can see it (#1422).
+      final lockHeld = Completer<void>();
+      final held = withTrackedDayLock(() => lockHeld.future);
+      final sync = usecase.syncNow();
+      await pumpEventQueue();
+      await configRepository.mergeConfigHealthDeletedWorkouts({
+        'restored': today,
+      });
+      lockHeld.complete();
+      await held;
+
+      final report = await sync;
+      expect(report, isReport(imported: 2, deletedEarlier: 1));
+      expect(report.found, healthConnect.sessions.length);
+      expect(await importedIds(), unorderedEquals(['kept', 'later']));
     });
 
     test('a mix adds up to what was found', () async {

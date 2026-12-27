@@ -212,6 +212,26 @@ void main() {
     expect(resolved.single.selected!.source, MealSourceEntity.custom);
   });
 
+  test('own content that only holds the words of the query is not selected, '
+      'for the user does not pick the first candidate (#1752)', () async {
+    for (final source in [MealSourceEntity.custom, MealSourceEntity.recipe]) {
+      final search = _FakeSearch(
+        off: {
+          'milk chocolate': [
+            meal('Chocolate cake with milk', source: source),
+            meal('Milk chocolate'),
+          ],
+        },
+      );
+
+      final resolved = await ResolveParsedMealsUseCase(
+        search,
+      ).resolve([item('milk chocolate')]);
+
+      expect(resolved.single.candidates.map((m) => m.name), ['Milk chocolate']);
+    }
+  });
+
   test('one source throwing still yields results from the other', () async {
     final search = _FakeSearch(
       supabase: {

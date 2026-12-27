@@ -16,15 +16,19 @@ class WeightLogDataSource {
   /// for the same calendar day overwrite each other so the log carries
   /// at most one weight reading per day — the reporters in #38 were
   /// asking for a daily trend, not minute-by-minute samples.
+  ///
+  /// The day is the one the entry was logged for in its own time zone, so
+  /// one restored from a backup made elsewhere replaces that day's reading
+  /// and not a neighbour's (#1309).
   Future<void> addEntry(WeightLogDBO entry) async {
     log.fine('Adding weight log entry for ${entry.date}');
-    await _weightLogBox.put(entry.date.toParsedDay(), entry);
+    await _weightLogBox.put(entry.loggedDay.toParsedDay(), entry);
   }
 
   Future<void> addAllEntries(List<WeightLogDBO> entries) async {
     log.fine('Adding ${entries.length} weight log entries');
     await _weightLogBox.putAll({
-      for (final entry in entries) entry.date.toParsedDay(): entry,
+      for (final entry in entries) entry.loggedDay.toParsedDay(): entry,
     });
   }
 
@@ -38,7 +42,8 @@ class WeightLogDataSource {
   ) async {
     return _weightLogBox.values
         .where(
-          (entry) => !entry.date.isBefore(from) && !entry.date.isAfter(to),
+          (entry) =>
+              !entry.loggedDay.isBefore(from) && !entry.loggedDay.isAfter(to),
         )
         .toList();
   }

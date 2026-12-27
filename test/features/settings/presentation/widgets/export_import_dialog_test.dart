@@ -6,7 +6,6 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
-import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_dialog.dart';
@@ -50,11 +49,6 @@ class _SettingsBloc extends Fake implements SettingsBloc {
   void add(SettingsEvent event) => _events.add(event);
 }
 
-class _ProfileBloc extends Fake implements ProfileBloc {
-  @override
-  void add(ProfileEvent event) => _events.add(event);
-}
-
 class _TrendsBloc extends Fake implements TrendsBloc {
   _TrendsBloc(this.state);
 
@@ -76,7 +70,6 @@ void main() {
       ..registerSingleton<DiaryBloc>(_DiaryBloc())
       ..registerSingleton<CalendarDayBloc>(_CalendarDayBloc())
       ..registerSingleton<SettingsBloc>(_SettingsBloc())
-      ..registerSingleton<ProfileBloc>(_ProfileBloc())
       ..registerSingleton<TrendsBloc>(_TrendsBloc(trendsState));
   }
 
@@ -114,7 +107,6 @@ void main() {
     await pumpDialog(tester);
 
     expect(_events, contains(isA<LoadSettingsEvent>()));
-    expect(_events, contains(isA<LoadProfileEvent>()));
     expect(_events, contains(isA<LoadItemsEvent>()));
     expect(_events, contains(isA<LoadDiaryYearEvent>()));
     expect(_events, contains(const LoadTrendsEvent(rangeDays: 30)));
