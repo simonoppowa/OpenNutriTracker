@@ -1,3 +1,4 @@
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
@@ -8,6 +9,7 @@ import 'package:opennutritracker/core/presentation/widgets/activity_vertial_list
 import 'package:opennutritracker/core/presentation/widgets/copy_or_delete_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/macro_nutriments_widget.dart';
 import 'package:opennutritracker/core/presentation/widgets/copy_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/day_rating_info_button.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
@@ -227,25 +229,40 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: Dimens.spacing16,
-                              vertical: Dimens.spacing12,
-                            ),
-                            decoration: BoxDecoration(
-                              color: widget.trackedDayEntity
-                                  ?.getRatingDayTextBackgroundColor(context),
-                              borderRadius: Dimens.borderRadiusM,
-                            ),
-                            child: Text(
-                              _getCaloriesTrackedDisplayString(
-                                  context, trackedDay),
-                              style: textTheme.titleLarge?.copyWith(
-                                color: widget.trackedDayEntity
-                                    ?.getRatingDayTextColor(context),
-                                fontWeight: FontWeight.w800,
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: Dimens.spacing16,
+                                    vertical: Dimens.spacing12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: widget.trackedDayEntity
+                                        ?.getRatingDayTextBackgroundColor(context),
+                                    borderRadius: Dimens.borderRadiusM,
+                                  ),
+                                  child: AutoSizeText(
+                                    _getCaloriesTrackedDisplayString(
+                                        context, trackedDay),
+                                    maxLines: 1,
+                                    minFontSize: 12,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: textTheme.titleLarge?.copyWith(
+                                      color: widget.trackedDayEntity
+                                          ?.getRatingDayTextColor(context),
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
+                              DayRatingInfoButton(
+                                identifier: 'diary-day-rating-info',
+                                trackedDay: trackedDay,
+                                date: widget.selectedDay,
+                                today: widget.currentDay,
+                              ),
+                            ],
                           ),
                           const SizedBox(height: Dimens.spacing16),
                           MacroNutrientsView(

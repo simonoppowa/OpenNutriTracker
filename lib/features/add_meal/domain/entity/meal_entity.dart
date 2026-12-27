@@ -390,7 +390,7 @@ class MealEntity extends Equatable {
   factory MealEntity.fromMealDBO(MealDBO mealDBO) => MealEntity(
     code: mealDBO.code,
     name: mealDBO.name,
-    brands: mealDBO.brands,
+    brands: withoutBrandLanguagePrefix(mealDBO.brands),
     thumbnailImageUrl: mealDBO.thumbnailImageUrl,
     mainImageUrl: mealDBO.mainImageUrl,
     url: normalizeWebUrl(mealDBO.url),

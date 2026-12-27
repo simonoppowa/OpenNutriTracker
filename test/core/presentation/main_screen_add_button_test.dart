@@ -48,6 +48,9 @@ class _IdleDiaryBloc extends Cubit<DiaryState> implements DiaryBloc {
   _IdleDiaryBloc() : super(DiaryLoadingState());
 
   @override
+  DateTime currentDay = DateTime.now();
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
@@ -64,7 +67,10 @@ class _IdleProfileBloc extends Cubit<ProfileState> implements ProfileBloc {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {}
+class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
+  @override
+  CalendarDayState get state => CalendarDayInitial();
+}
 
 class _FakeMealDetailBloc extends Fake implements MealDetailBloc {}
 
