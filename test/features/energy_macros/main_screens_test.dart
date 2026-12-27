@@ -25,6 +25,7 @@ import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
+import 'package:opennutritracker/core/presentation/widgets/day_rating_info_button.dart';
 import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/features/activity_detail/activity_detail_screen.dart';
@@ -427,6 +428,8 @@ void main() {
         await pump(tester, screen(), shown: false, usesKilojoules: kilojoules);
 
         expectNoEnergyOrMacros(tester, allowed: allowed);
+        // It explains the calorie goal the total and the streak are rated by.
+        expect(find.byType(DayRatingInfoButton), findsNothing);
         expect(tester.takeException(), isNull);
       });
 

@@ -5,6 +5,7 @@ import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -78,6 +79,7 @@ Future<void> _pumpOmadDay(
   void Function(IntakeEntity intake)? onCopyIntake,
   // A past day unless a test says otherwise.
   DateTime? currentDay,
+  TrackedDayEntity? trackedDay,
   Locale locale = const Locale('en'),
 }) async {
   await tester.pumpWidget(ChangeNotifierProvider<EnergyUnitProvider>(
@@ -97,7 +99,7 @@ Future<void> _pumpOmadDay(
           child: DayInfoWidget(
             selectedDay: DateTime(2026, 6, 15),
             currentDay: currentDay ?? DateTime(2026, 6, 16),
-            trackedDayEntity: null,
+            trackedDayEntity: trackedDay,
             userActivities: const [],
             breakfastIntake: breakfastIntake,
             lunchIntake: const [],
@@ -256,5 +258,41 @@ void main() {
     await tester.tap(find.bySemanticsIdentifier('intake-section-menu'));
     await tester.pumpAndSettle();
     expect(find.text(l10nEn.dialogCopyLabel), findsOneWidget);
+  });
+
+  // #1689: a coloured day says in one tap why it does or does not count.
+  testWidgets('the day total explains its colour, for the day shown',
+      (WidgetTester tester) async {
+    final info = find.bySemanticsIdentifier('diary-day-rating-info');
+    await _pumpOmadDay(tester, breakfastIntake: const []);
+    expect(info, findsNothing);
+
+    Future<void> openOn(DateTime currentDay) async {
+      await _pumpOmadDay(
+        tester,
+        breakfastIntake: const [],
+        currentDay: currentDay,
+        trackedDay: TrackedDayEntity(
+          day: DateTime(2026, 6, 15),
+          calorieGoal: 2000,
+          caloriesTracked: 200,
+        ),
+      );
+      await tester.tap(info);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(l10nEn.dayRatingBelow('200 kcal', '1800 kcal', '2000 kcal')),
+        findsOneWidget,
+      );
+      expect(find.text(l10nEn.dayRatingDiaryHint), findsNothing);
+    }
+
+    await openOn(DateTime(2026, 6, 16));
+    expect(find.text(l10nEn.dayRatingDayOpen), findsNothing);
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pumpAndSettle();
+
+    await openOn(DateTime(2026, 6, 15));
+    expect(find.text(l10nEn.dayRatingDayOpen), findsOneWidget);
   });
 }

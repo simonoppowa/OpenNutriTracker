@@ -21,7 +21,8 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// The list remains the source of truth — the chart is a complementary
 /// visualisation. When the user has logged fewer than two days the chart
 /// area gives way to a gentle nudge to log more data, because a single
-/// point doesn't yet describe a trend.
+/// point doesn't yet describe a trend. When the readings are there but the
+/// selected range is too short for them, it says so instead.
 ///
 /// Dependencies are resolved from the locator by default; the optional
 /// constructor parameters exist so widget tests can inject fakes without
@@ -219,6 +220,8 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
                         bodyWeightUnit: _bodyWeightUnit,
                         targetWeightKg: _targetWeightKg,
                         windowDays: _calculateWindowDays(),
+                        onShowAll: () =>
+                            setState(() => _selectedRange = _ChartRange.all),
                       ),
                     ],
                   );

@@ -58,8 +58,8 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
         final fetchDays = isAll ? 3650 : event.rangeDays;
         final days = await _getTrackedDayUsecase.getTrackedDaysByRange(
           // Calendar days, not 24-hour spans, so a DST change inside the
-          // window cannot shift its start by a day (#1207).
-          DateTime(today.year, today.month, today.day - (fetchDays - 1)),
+          // window cannot shift its start by a day (#1207, #1224).
+          CalendarDayCalc.addDays(today, -(fetchDays - 1)),
           endOfToday,
         );
         // The full weight history; the chart windows it for display. This
@@ -69,7 +69,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
         weight.sort((a, b) => a.date.compareTo(b.date));
         // The 7 days before this week, for a week-over-week consistency delta.
         final priorWeek = await _getTrackedDayUsecase.getTrackedDaysByRange(
-          DateTime(today.year, today.month, today.day - 13),
+          CalendarDayCalc.addDays(today, -13),
           DateTime(now.year, now.month, now.day - 7, 23, 59, 59),
         );
         final user = await _getUserUsecase.getUserData();
