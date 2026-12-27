@@ -89,6 +89,9 @@ class _IdleOnboardingBloc extends Cubit<OnboardingState>
 
 class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
   @override
+  CalendarDayState get state => CalendarDayInitial();
+
+  @override
   void add(CalendarDayEvent event) {}
 }
 
@@ -99,7 +102,7 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
   Completer<void>? gate;
 
   @override
-  Future<void> addIntake(
+  Future<bool> addIntake(
     BuildContext context,
     String unit,
     String amountText,
@@ -109,6 +112,7 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
   ) async {
     await gate?.future;
     writes.add((meal.name, intakeTypeEntity));
+    return true;
   }
 }
 

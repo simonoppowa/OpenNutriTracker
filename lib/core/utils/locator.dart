@@ -45,6 +45,7 @@ import 'package:opennutritracker/core/domain/usecase/delete_custom_activity_temp
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_recipe_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_weight_log_usecase.dart';
@@ -67,6 +68,7 @@ import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.da
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/refresh_today_goals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/send_intake_to_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
@@ -346,6 +348,7 @@ Future<void> initLocator() async {
           locator(),
           locator(),
           locator(),
+          locator(),
         ),
   );
 
@@ -442,6 +445,12 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       currentTrackedDayGoals: _currentTrackedDayGoals,
+      refreshTodayGoalsUsecase: RefreshTodayGoalsUsecase(
+        locator(),
+        locator(),
+        locator(),
+        locator(),
+      ),
     ),
   );
   locator.registerLazySingleton<UpdateProfileUsecase>(
@@ -582,6 +591,7 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      userRepository: locator(),
     ),
   );
   locator.registerLazySingleton(
@@ -594,6 +604,8 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      userRepository: locator(),
+      customMealDataSource: locator(),
       restoreTrackedDays:
           (
             write, {
@@ -644,7 +656,16 @@ Future<void> initLocator() async {
     () => GetRecentIngredientsUsecase(locator(), locator(), locator()),
   );
   locator.registerLazySingleton(
-    () => MergeCustomMealsUseCase(locator(), locator(), locator(), locator()),
+    () => MergeCustomMealsUseCase(
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+    ),
+  );
+  locator.registerLazySingleton<OtherProfileDiariesUsecase>(
+    () => OtherProfileDiariesUsecase(locator()),
   );
 
   // Repositories

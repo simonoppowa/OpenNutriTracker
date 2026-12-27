@@ -54,16 +54,12 @@ class AppShortcutOpener {
           );
       switch (request) {
         case QuickAddShortcutRequest():
-          showModalBottomSheet<void>(
-            context: navigator.context,
-            isScrollControlled: true,
-            showDragHandle: true,
-            builder: (_) => QuickAddBottomSheet(
-              intakeType: meal,
-              day: now,
-              prefill: request,
-              returnsToCaller: true,
-            ),
+          showQuickAddBottomSheet(
+            navigator.context,
+            intakeType: meal,
+            day: now,
+            prefill: request,
+            returnsToCaller: true,
           );
         case DescribeMealShortcutRequest():
           navigator.pushNamed(

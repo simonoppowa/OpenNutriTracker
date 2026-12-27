@@ -51,6 +51,14 @@ class SpFoodDataSource {
   /// twenty best of the backend.
   static const _candidatePoolSize = SPConst.maxNumberOfItems * 5;
 
+  /// Rows asked for when a disabled source used up [_candidatePoolSize].
+  ///
+  /// `search_food_translation` cannot filter by source and puts foods with a
+  /// portion first, which no BLS food has. For "Reis" and "Brot" all hundred
+  /// German rows are survey rows, so with FDC off nothing is left of them
+  /// (#1272). A thousand is also the most rows Supabase returns by default.
+  static const _filteredPoolSize = 1000;
+
   /// The backend localizes names server-side, so a response is in the
   /// language that was current when the request left. If the app's
   /// language changes while a request is in flight — Android's per-app
@@ -308,6 +316,34 @@ class SpFoodDataSource {
     );
   }
 
+  /// The [rows] whose food is in one of [sources], with those foods'
+  /// summaries.
+  Future<
+    ({List<Map<String, dynamic>> pool, List<Map<String, dynamic>> summaries})
+  >
+  _enabledOf(
+    SupabaseClient client,
+    List<Map<String, dynamic>> rows,
+    List<String> sources,
+  ) async {
+    final summaries = await _rpcRows(client, SPConst.foodSummaryByIdsFn, {
+      'ids': {
+        for (final row in rows) row[SPConst.translationFoodId] as int,
+      }.toList(),
+      'sources': sources,
+    });
+    final enabledIds = {
+      for (final summary in summaries) summary[SPConst.foodId],
+    };
+    return (
+      pool: [
+        for (final row in rows)
+          if (enabledIds.contains(row[SPConst.translationFoodId])) row,
+      ],
+      summaries: summaries,
+    );
+  }
+
   /// Two-step localized search: `food_summary` is a materialized view, so
   /// PostgREST cannot embed `food_translation` into it (no FK to follow).
   /// Match the translated descriptions first, then fetch the summary rows
@@ -319,13 +355,53 @@ class SpFoodDataSource {
     List<String>? enabledSources, {
     required bool forResolution,
   }) async {
-    final unrankedRows = await _rpcRows(
+    Future<List<Map<String, dynamic>>> matches(int maxRows) => _rpcRows(
       client,
       SPConst.searchFoodTranslationFn,
-      {'term': searchString, 'loc': locale, 'max_rows': _candidatePoolSize},
+      {'term': searchString, 'loc': locale, 'max_rows': maxRows},
     );
 
+    final unrankedRows = await matches(_candidatePoolSize);
+
     if (unrankedRows.isEmpty) return const [];
+
+    // The source filter has to run before the cut, not after it (#1272).
+    // food_translation has no source column, so the pool is drawn from every
+    // source; cut first and the twenty can be all rows of a disabled source,
+    // which the filter then empties. With FDC off in German that is the
+    // common case on the resolver's page, where every BLS row takes the
+    // no-portion penalty and twenty portion-bearing FDC rows outrank it.
+    // So when a filter is set, the summaries for the whole pool are fetched
+    // with it first, and only the rows that come back are ranked. With every
+    // source enabled there is nothing to filter, and only the twenty are
+    // fetched, after the cut, as before.
+    List<Map<String, dynamic>>? enabledSummaries;
+    var pool = unrankedRows;
+    if (enabledSources != null) {
+      (:pool, summaries: enabledSummaries) = await _enabledOf(
+        client,
+        unrankedRows,
+        enabledSources,
+      );
+      if (unrankedRows.length >= _candidatePoolSize &&
+          pool.length < SPConst.maxNumberOfItems) {
+        try {
+          (:pool, summaries: enabledSummaries) = await _enabledOf(
+            client,
+            await matches(_filteredPoolSize),
+            enabledSources,
+          );
+        } catch (e) {
+          // A short page is still worth showing. With nothing on it the
+          // failure has to surface, or it would read as "no match" and fall
+          // through to the English search. Only the type is logged: a
+          // backend message can quote the search term.
+          if (pool.isEmpty) rethrow;
+          log.fine('Wider search unavailable: ${e.runtimeType}');
+        }
+      }
+      if (pool.isEmpty) return const [];
+    }
 
     // PostgREST's `order` query parameter only accepts column references,
     // not computed expressions — `.order(ts_rank(...))` is rejected outright
@@ -334,7 +410,7 @@ class SpFoodDataSource {
     // _searchEnglish). Rank the whole candidate pool, then truncate — see
     // _candidatePoolSize for why truncating first would be wrong.
     final translationRows = rankAndTruncateTranslationRows(
-      [...unrankedRows],
+      [...pool],
       searchString,
       forResolution: forResolution,
     );
@@ -357,18 +433,23 @@ class SpFoodDataSource {
       for (final (rank, foodId) in nameByFoodId.keys.indexed) foodId: rank,
     };
 
-    // The source filter is applied on the summary fetch rather than the
-    // translation match: food_translation has no source column.
-    //
     // An RPC for the same reason the search above is one, and it is worth
     // being explicit about why: these ids are *derived from the search
     // term*, so an `in.(...)` filter would put a fingerprint of what the
     // user typed straight back into the URL the gateway logs. Removing the
     // term while leaving its shadow behind would not be worth doing.
-    final response = await _rpcRows(client, SPConst.foodSummaryByIdsFn, {
-      'ids': nameByFoodId.keys.toList(),
-      'sources': enabledSources,
-    });
+    //
+    // With a filter set, the summaries were fetched above for the whole
+    // pool; the twenty kept are taken from those.
+    final response = enabledSummaries != null
+        ? [
+            for (final summary in enabledSummaries)
+              if (nameByFoodId.containsKey(summary[SPConst.foodId])) summary,
+          ]
+        : await _rpcRows(client, SPConst.foodSummaryByIdsFn, {
+            'ids': nameByFoodId.keys.toList(),
+            'sources': enabledSources,
+          });
 
     // A WHERE-IN fetch has no guaranteed relationship to its id list's
     // order, so re-sort onto the translation-relevance order captured above

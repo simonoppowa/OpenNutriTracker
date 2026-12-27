@@ -4,9 +4,11 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/app_theme_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
+import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
@@ -21,9 +23,9 @@ import '../helpers/fake_hive_db_provider.dart';
 import '../helpers/hive_test_setup.dart';
 import '../helpers/recording_add_weight_log_usecase.dart';
 
-/// The accent is shared by all profiles and finishing onboarding writes it.
-/// Adding a second profile must therefore start from the stored accent, or it
-/// would drop the first profile's colour (#523).
+/// The theme and the accent are shared by all profiles and finishing onboarding
+/// writes them. Adding a second profile must therefore start from the stored
+/// ones, or it would drop the first profile's choice (#523).
 
 class _FakeUserRepository extends Fake implements UserRepository {
   @override
@@ -42,7 +44,7 @@ void main() {
 
   setUp(() async {
     registerHiveAdaptersOnce();
-    dir = await Directory.systemTemp.createTemp('onboarding_accent_');
+    dir = await Directory.systemTemp.createTemp('onboarding_appearance_');
     Hive.init(dir.path);
     box = await Hive.openBox<ConfigDBO>('config');
     await box.put('ConfigKey', ConfigDBO.empty());
@@ -129,5 +131,49 @@ void main() {
 
     expect(config.accentColor, isNull);
     expect(config.useMaterialYou, isTrue);
+  });
+
+  for (final theme in [AppThemeEntity.dark, AppThemeEntity.light]) {
+    test('adding a profile keeps the stored ${theme.name} theme', () async {
+      await source.setConfigAppTheme(AppThemeDBO.fromAppThemeEntity(theme));
+
+      final config = await onboard();
+
+      expect(config.appTheme, theme);
+    });
+  }
+
+  test('a theme picked while adding the profile still wins', () async {
+    await source.setConfigAppTheme(AppThemeDBO.dark);
+
+    final config = await onboard(
+      answer: (bloc) => bloc.userSelection.appTheme = AppThemeEntity.light,
+    );
+
+    expect(config.appTheme, AppThemeEntity.light);
+  });
+
+  test(
+    'going back to the system theme while adding the profile is saved',
+    () async {
+      await source.setConfigAppTheme(AppThemeDBO.dark);
+
+      final config = await onboard(
+        answer: (bloc) => bloc.userSelection.appTheme = AppThemeEntity.system,
+      );
+
+      expect(config.appTheme, AppThemeEntity.system);
+    },
+  );
+
+  test('a first run starts on the system theme', () async {
+    AppThemeEntity? offered;
+
+    final config = await onboard(
+      answer: (bloc) => offered = bloc.userSelection.appTheme,
+    );
+
+    expect(offered, AppThemeEntity.system);
+    expect(config.appTheme, AppThemeEntity.system);
   });
 }
