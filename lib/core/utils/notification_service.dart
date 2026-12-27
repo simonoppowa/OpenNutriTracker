@@ -208,22 +208,29 @@ class NotificationService {
   /// rolls forward to the next day. Pure function — extracted from
   /// [scheduleDailyReminder] so it can be unit-tested across timezones / DST
   /// transitions without touching the notification plugin.
+  ///
+  /// The plugin repeats the reminder at the hour and minute of the result, so
+  /// those have to be the ones asked for. Hence calendar days, not 24 hours,
+  /// and no day on which the clocks skip that time: [tz.TZDateTime] would
+  /// move it by the length of the gap. The day after such a day has it.
   static tz.TZDateTime computeNextOccurrence(
     tz.TZDateTime now,
     int hour,
     int minute,
   ) {
-    var scheduled = tz.TZDateTime(
+    tz.TZDateTime slot(int daysAhead) => tz.TZDateTime(
       now.location,
       now.year,
       now.month,
-      now.day,
+      now.day + daysAhead,
       hour,
       minute,
     );
-    if (!scheduled.isAfter(now)) {
-      scheduled = scheduled.add(const Duration(days: 1));
+    for (var daysAhead = 0; daysAhead < 2; daysAhead++) {
+      final scheduled = slot(daysAhead);
+      final exists = scheduled.hour == hour && scheduled.minute == minute;
+      if (exists && scheduled.isAfter(now)) return scheduled;
     }
-    return scheduled;
+    return slot(2);
   }
 }
