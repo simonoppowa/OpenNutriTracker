@@ -11,6 +11,9 @@ Future<void> ensureConfigInitialized(ConfigDataSource configDataSource) async {
   // Carry an existing single-user install's settings into the shared app
   // config before seeding any defaults.
   await configDataSource.migrateAppConfigFromProfile();
+  // Before anything else writes the config, since a write clears the mark
+  // an older build left in the app box.
+  await configDataSource.dropStaleDemoFlags();
   if (!await configDataSource.configInitialized()) {
     await configDataSource.initializeConfig();
   }

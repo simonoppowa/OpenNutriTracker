@@ -124,11 +124,23 @@ private struct CalorieReading {
         return dayId == Self.dayId(for: moment, offsetMinutes: offsetMinutes)
     }
 
+    /// The next time the clock reads the boundary and the day has changed.
+    /// A boundary the clocks skip that night resolves to the moment they
+    /// skip to, which is past it. One they repeat is read twice, and the
+    /// second reading starts no new day.
     func nextBoundary(after moment: Date) -> Date {
         let offset = Self.sanitisedOffset(offsetMinutes)
-        let start = Self.logicalDayStart(for: moment, offsetMinutes: offset)
-        let nextDay = Self.calendar.date(byAdding: .day, value: 1, to: start) ?? moment
-        return nextDay.addingTimeInterval(TimeInterval(offset * 60))
+        let day = Self.dayId(for: moment, offsetMinutes: offset)
+        var boundary = moment
+        repeat {
+            guard let next = Self.calendar.nextDate(
+                after: boundary,
+                matching: DateComponents(hour: offset / 60, minute: offset % 60, second: 0),
+                matchingPolicy: .nextTime
+            ) else { return moment.addingTimeInterval(24 * 60 * 60) }
+            boundary = next
+        } while Self.dayId(for: boundary, offsetMinutes: offset) == day
+        return boundary
     }
 
     /// Dart's `DateTime` is always Gregorian, so the day id has to be too.
@@ -145,20 +157,25 @@ private struct CalorieReading {
         return minutes
     }
 
-    private static func logicalDayStart(for moment: Date, offsetMinutes: Int) -> Date {
-        let offset = sanitisedOffset(offsetMinutes)
-        let shifted = moment.addingTimeInterval(TimeInterval(-offset * 60))
-        return calendar.startOfDay(for: shifted)
-    }
-
+    /// Same rule as `DayBoundaryCalc` on the Dart side: the offset comes off
+    /// the clock reading, not off elapsed time, so a clock change the same
+    /// night does not move the boundary. UTC has no change to cross.
     private static func dayId(for moment: Date, offsetMinutes: Int) -> String {
-        let start = logicalDayStart(for: moment, offsetMinutes: offsetMinutes)
+        let clock = calendar.dateComponents(
+            [.year, .month, .day, .hour, .minute, .second],
+            from: moment
+        )
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0)!
+        let reading = utc.date(from: clock) ?? moment
+        let offset = sanitisedOffset(offsetMinutes)
+        let shifted = reading.addingTimeInterval(TimeInterval(-offset * 60))
         let formatter = DateFormatter()
-        formatter.calendar = calendar
+        formatter.calendar = utc
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = calendar.timeZone
+        formatter.timeZone = utc.timeZone
         formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: start)
+        return formatter.string(from: shifted)
     }
 }
 

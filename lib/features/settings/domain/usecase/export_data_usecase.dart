@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive_io.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:meta/meta.dart';
+import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
@@ -17,19 +18,54 @@ import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
+import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/export_write_verifier.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
+import 'package:opennutritracker/features/settings/domain/custom_meal_backup.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
+import 'package:opennutritracker/features/settings/domain/health_deletions_backup.dart';
 import 'package:opennutritracker/features/settings/domain/tracked_day_boundary_record.dart';
 
 /// The two export shapes available from Settings → Export / Import App Data.
 /// JSON is the canonical backup-and-restore format the app re-imports from;
 /// CSV is a one-way spreadsheet-friendly view for analysis / sharing.
 enum ExportFormat { json, csv }
+
+/// Hands [bytes] to the platform's save dialog, offering [fileName].
+///
+/// Returns where the platform says the file went, or null when the user
+/// dismissed the dialog. Throws when the platform reports the write failed.
+typedef SaveExportFile =
+    Future<Uri?> Function(String fileName, Uint8List bytes);
+
+Future<Uri?> _saveWithFilePicker(String fileName, Uint8List bytes) =>
+    FilePicker.saveFile(
+      fileName: fileName,
+      type: FileType.custom,
+      allowedExtensions: [_exportExtension],
+      bytes: bytes,
+    );
+
+const _exportExtension = 'zip';
+
+/// An export whose bytes reached the location the user picked.
+class SavedExport {
+  /// The name the file was saved under, when the platform's answer carries
+  /// one.
+  ///
+  /// It can differ from the name offered in the save dialog: Android's
+  /// document providers rename a file that would replace an existing one,
+  /// so a second export to Downloads lands as
+  /// `opennutritracker-export (1).zip` (#763). Null when the answer names
+  /// no file, for example a Downloads document id like `msf:1234`.
+  final String? fileName;
+
+  const SavedExport({this.fileName});
+}
 
 class ExportDataUsecase {
   final UserActivityRepository _userActivityRepository;
@@ -42,6 +78,13 @@ class ExportDataUsecase {
   final ConfigRepository _configRepository;
   final FavouriteMealRepository _favouriteMealRepository;
 
+  /// Null only in tests that do not look at the user's goal settings.
+  final UserRepository? _userRepository;
+
+  /// Seam for tests: `FilePicker.saveFile` is static and needs a platform
+  /// channel.
+  final SaveExportFile _saveFile;
+
   ExportDataUsecase(
     this._userActivityRepository,
     this._intakeRepository,
@@ -51,21 +94,30 @@ class ExportDataUsecase {
     this._weightLogRepository,
     this._customActivityTemplateRepository,
     this._configRepository,
-    this._favouriteMealRepository,
-  );
+    this._favouriteMealRepository, {
+    UserRepository? userRepository,
+    SaveExportFile saveFile = _saveWithFilePicker,
+  }) : _userRepository = userRepository,
+       _saveFile = saveFile;
 
-  /// Exports user activity, intake, tracked day, recipe, weight-log, Custom
-  /// activity template and favourites data, plus the profile's goal
-  /// settings, to a zip at a user-specified location, in the [format] the
-  /// user picked.
+  /// Exports user activity, intake, tracked day, recipe, custom meal,
+  /// weight-log, Custom activity template and favourites data, plus the
+  /// profile's goal settings, to a zip at a user-specified location, in the
+  /// [format] the user picked.
   ///
   /// JSON export contains JSON files only and is what the app re-imports
   /// from. CSV export contains CSV files only and is intended for
-  /// opening in a spreadsheet — recipes, photos, the weight log, Custom
-  /// activity templates, goal settings and favourites are omitted from CSV
-  /// because their shape doesn't flatten cleanly. A user who wants both can
-  /// run the export twice. See `docs/export-format.md` for the schema.
-  Future<bool> exportData(
+  /// opening in a spreadsheet — recipes, custom meals, photos, the weight
+  /// log, Custom activity templates, goal settings and favourites are
+  /// omitted from CSV because their shape doesn't flatten cleanly. A user
+  /// who wants both can run the export twice. See `docs/export-format.md`
+  /// for the schema.
+  ///
+  /// Returns the [SavedExport] once the zip is written, or null when the
+  /// user dismissed the save dialog. A save under another name than
+  /// [exportZipFileName] is a success too: the platform picked a free name
+  /// rather than replace an older export (#763).
+  Future<SavedExport?> exportData(
     String exportZipFileName,
     String userActivityJsonFileName,
     String userIntakeJsonFileName,
@@ -113,30 +165,65 @@ class ExportDataUsecase {
       ExportImportFailureReason.writeFailed,
       'Could not save $exportZipFileName',
       () async {
-        final result = await FilePicker.saveFile(
-          fileName: exportZipFileName,
-          type: FileType.custom,
-          allowedExtensions: ['zip'],
-          bytes: Uint8List.fromList(zipBytes),
+        final savedUri = await _saveFile(
+          exportZipFileName,
+          Uint8List.fromList(zipBytes),
         );
 
-        if (result == null) {
+        if (savedUri == null) {
           // User cancelled the save dialog.
-          return false;
+          return null;
         }
 
-        ExportWriteVerifier.verify(result, zipBytes.length);
-        return true;
+        // Reads back whatever savedUri points at, so a renamed file is
+        // checked at its new name, not the one we offered.
+        ExportWriteVerifier.verify(savedUri, zipBytes.length);
+        return SavedExport(fileName: _savedFileName(savedUri));
       },
     );
+  }
+
+  /// The file name at the end of [savedUri], or null when it is not one.
+  ///
+  /// Android hands back the saved document's URI path. It ends in the file
+  /// name when the user saves through the device's storage root
+  /// (`/document/primary:Download/x (1).zip`), but is an opaque id when
+  /// they save through the Downloads root (`/document/2106` on a Pixel 6,
+  /// `/document/msf:1234` elsewhere). Only a last segment ending in `.zip`
+  /// is taken for a name, so an id is never shown to the user as one.
+  ///
+  /// Saved with no folder in between, the segment starts with the volume
+  /// (`/document/primary:x.zip`, `home:` for the Documents root, an id like
+  /// `1A2B-3C4D:` for an SD card), which is no part of the name.
+  ///
+  /// Only the last segment is decoded, and a name that does not decode
+  /// (`%FF` is valid URI syntax but not UTF-8) is left unknown. The file is
+  /// already written by now, so this must never throw: anything thrown
+  /// here would be reported as a failed write.
+  static String? _savedFileName(Uri savedUri) {
+    final segments = savedUri.path.split('/');
+    final startsWithVolume =
+        !savedUri.isScheme('file') &&
+        segments.length > 1 &&
+        segments[segments.length - 2] == 'document';
+    String last;
+    try {
+      last = Uri.decodeComponent(segments.last);
+    } on FormatException {
+      return null;
+    } on ArgumentError {
+      return null;
+    }
+    if (startsWithVolume) last = last.substring(last.indexOf(':') + 1);
+    if (!last.toLowerCase().endsWith('.$_exportExtension')) return null;
+    return last;
   }
 
   /// Builds the bundle in memory, without touching the file picker.
   ///
   /// Split out so a test can assert what actually lands in the archive.
-  /// `exportData` cannot be driven from a test — it ends in
-  /// `FilePicker.saveFile` — so before this seam existed, the only thing
-  /// covered was which photo paths get *collected*. Nothing checked that
+  /// Before this seam existed, the only thing covered was which photo
+  /// paths get *collected*. Nothing checked that
   /// the bytes reached the zip under the right name, which is the half of
   /// #1061 that matters to someone restoring a backup.
   ///
@@ -239,7 +326,7 @@ class ExportDataUsecase {
       // weight log is a JSON-only dataset for now; templates are a small
       // JSON-only convenience. A user who needs spreadsheet-shaped
       // recipes can fall back to the dedicated Sample / Import recipes
-      // CSV path under Import Custom Food Data.
+      // CSV path under Import Custom Meal Data.
       if (format == ExportFormat.json) {
         final fullRecipes = _recipeRepository.getAllRecipesDBO();
         final recipeBytes = utf8.encode(
@@ -249,8 +336,23 @@ class ExportDataUsecase {
           ArchiveFile(recipeJsonFileName, recipeBytes.length, recipeBytes),
         );
 
+        // The saved custom meals. The diary holds only those that were
+        // logged, so without this file a restore on another device lost the
+        // rest, and left the saved meals empty (#1752).
+        final customMeals = _customMealDataSource.getAllCustomMeals();
+        final customMealBytes = utf8.encode(
+          jsonEncode(customMeals.map(CustomMealBackup.toJson).toList()),
+        );
+        archive.addFile(
+          ArchiveFile(
+            CustomMealBackup.jsonFileName,
+            customMealBytes.length,
+            customMealBytes,
+          ),
+        );
+
         // Export the current library version while preserving when it was
-        // starred. The custom-meal and recipe libraries are not exported.
+        // starred.
         final fullFavourites = await _favouriteMealRepository
             .getAllFavouritesDBO();
         final favouriteBytes = utf8.encode(
@@ -271,7 +373,7 @@ class ExportDataUsecase {
         imagePaths.addAll(
           userImagePaths(
             recipes: fullRecipes,
-            customMeals: _customMealDataSource.getAllCustomMeals(),
+            customMeals: customMeals,
             intakes: fullIntake,
             favourites: fullFavourites,
           ),
@@ -307,9 +409,15 @@ class ExportDataUsecase {
         );
 
         // The profile's goal settings (#1363), so a restore after a reset or
-        // a reinstall brings back the goals and not just the diary.
+        // a reinstall brings back the goals and not just the diary. The
+        // weekly pace and the taper come from the user (#1395).
+        final config = await _configRepository.getConfigDBO();
+        final users = _userRepository;
         final goalSettings = GoalSettingsBackup.fromConfigDBO(
-          await _configRepository.getConfigDBO(),
+          config,
+          user: users != null && await users.hasUserData()
+              ? await users.getUserDBO()
+              : null,
         );
         final goalSettingsBytes = utf8.encode(
           jsonEncode(goalSettings.toJson()),
@@ -321,6 +429,25 @@ class ExportDataUsecase {
             goalSettingsBytes,
           ),
         );
+
+        // The health records the user deleted (#1422), so the health import
+        // does not bring them back after a restore. Left out when there are
+        // none, which reads the same as a bundle from before the file.
+        final healthDeletions = HealthDeletionsBackup.toJson(
+          ConfigDataSource.datedHealthDeletions(config),
+          now: DateTime.now(),
+          lastImportAt: config.healthLastImportAt,
+        );
+        if (healthDeletions != null) {
+          final bytes = utf8.encode(healthDeletions);
+          archive.addFile(
+            ArchiveFile(
+              HealthDeletionsBackup.jsonFileName,
+              bytes.length,
+              bytes,
+            ),
+          );
+        }
       }
     });
 
