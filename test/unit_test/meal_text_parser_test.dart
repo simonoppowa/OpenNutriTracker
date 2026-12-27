@@ -559,6 +559,141 @@ void main() {
     });
   });
 
+  group('an amount inside a phrase states a unit', () {
+    for (final text in [
+      'a 330 ml can of coke and a cheeseburger',
+      '1 apple and 30 g almonds',
+      'grey peas with bacon, 300 g',
+      'a 1.5l bottle of water',
+      'a 0.5 L beer',
+      '一碗200克米饭',
+      // Joined to the word it describes, as English and German write it.
+      'a 12-oz steak with salad',
+      'eine 330-ml-Dose Cola',
+      'eine 0,5-l-Flasche Wasser',
+      // A Latin symbol in a script that puts no space after it.
+      '一碗200g米饭',
+      '牛乳200mlとパン',
+      '우유 200ml랑 빵',
+      // `fl.oz` is a unit the model may answer with.
+      'a 12 fl oz can of coke',
+      'a 12 fl. oz. can of coke',
+      // Amounts under one.
+      'a ½ l bottle of water',
+      'a 1½ l bottle of water',
+      'a .5 l bottle of water',
+      '3x330ml beer',
+    ]) {
+      test(text, () => expect(textStatesAUnit(text), isTrue));
+    }
+
+    for (final text in [
+      '2 large eggs',
+      '3 lemons and a glass of milk',
+      'vitamin B12 tablet',
+      'a bowl of borscht with sour cream',
+      '4 olives and 2 lychees',
+      '1 egg and 5 gummies',
+      '3x large eggs',
+    ]) {
+      test('but not $text', () => expect(textStatesAUnit(text), isFalse));
+    }
+
+    test('so the model\'s unit is kept', () {
+      // The model answered 330 ml; with the unit dropped, the bare 330 was
+      // logged as 330 servings of coke.
+      final result = validateParsedMealItems(
+        const [ParsedMealItem(query: 'coke', quantity: 330, unit: 'ml')],
+        statedIn: 'a 330 ml can of coke and a cheeseburger',
+      );
+
+      expect(result.items.single.unit, 'ml');
+      expect(result.items.single.quantity, 330);
+    });
+
+    // #1759: both models tried there answered `3 ml` to this line.
+    for (final text in ['3 x 330 ml beer', '3x330ml beer', '3 × 330 ml beer']) {
+      test('but not for the count in $text', () {
+        ParsedMealItem read(double quantity) => validateParsedMealItems([
+          ParsedMealItem(query: 'beer', quantity: quantity, unit: 'ml'),
+        ], statedIn: text).items.single;
+
+        expect(read(3).unit, isNull);
+        expect(read(3).quantity, 3);
+        expect(read(330).unit, 'ml');
+        expect(read(990).unit, 'ml');
+      });
+    }
+
+    test('unless the same number is an amount as well', () {
+      final result = validateParsedMealItems(const [
+        ParsedMealItem(query: 'pasta', quantity: 200, unit: 'g'),
+        ParsedMealItem(query: 'salt', quantity: 2, unit: 'g'),
+      ], statedIn: '2 x 100 g pasta and 2 g salt');
+
+      expect(result.items.map((item) => item.unit), ['g', 'g']);
+    });
+
+    // With packs of one, the total is the same number as the count.
+    for (final (text, unit, quantity, base) in [
+      ('100 g nuts, 2 x 1 kg potatoes', 'kg', 2000, 'g'),
+      ('2 x 1 kg potatoes', 'kg', 2000, 'g'),
+      ('2x1kg potatoes', 'KG', 2000, 'g'),
+      ('2 x 1.0 l water', 'l', 2000, 'ml'),
+      ('2 x 1千克 土豆', 'kg', 2000, 'g'),
+      ('2 x 330 ml cola, 2 x 1 l water', 'l', 2000, 'ml'),
+      ('2 x 330 ml cola, 4 x 0,5 l water', 'l', 2000, 'ml'),
+    ]) {
+      test('and the total of $text keeps its unit', () {
+        final item = validateParsedMealItems([
+          ParsedMealItem(query: 'x', quantity: 2, unit: unit),
+        ], statedIn: text).items.single;
+
+        expect(item.quantity, quantity);
+        expect(item.unit, base);
+      });
+    }
+
+    for (final (text, unit) in [
+      ('2 x 330 ml cola, 2 x 1 l water', 'ml'),
+      ('2 x 330 ml beer, 2 x 1 kg potatoes', 'ml'),
+      ('100 g nuts, 2 x 330 ml beer', 'l'),
+      ('100 g nuts, 2 x 330 ml beer', 'oz'),
+      ('100 g nuts, 2 x 1½ l water', 'l'),
+      ('100 g nuts, 2 x .1 l water', 'l'),
+      ('100 g nuts, 2 x 10 kg potatoes', 'kg'),
+    ]) {
+      test('while 2 $unit is still a count in $text', () {
+        final item = validateParsedMealItems([
+          ParsedMealItem(query: 'x', quantity: 2, unit: unit),
+        ], statedIn: text).items.single;
+
+        expect(item.quantity, 2);
+        expect(item.unit, isNull);
+      });
+    }
+
+    // The text and the reply spell a fluid ounce differently.
+    for (final unit in ['fl.oz', 'oz']) {
+      test('and an ounce stated beside a count is kept as $unit', () {
+        final item = validateParsedMealItems([
+          ParsedMealItem(query: 'rum', quantity: 2, unit: unit),
+        ], statedIn: '2 x 330 ml cola and 2 fl oz rum').items.single;
+
+        expect(item.unit, unit);
+      });
+    }
+
+    test('and a count of volumes says nothing about a weight', () {
+      final item = validateParsedMealItems(const [
+        ParsedMealItem(query: 'mince', quantity: 2, unit: 'lb'),
+      ], statedIn: '2 x 330 ml beer, 2 pounds of mince').items.single;
+
+      expect(item.quantity, closeTo(907.18, 0.01));
+      expect(item.unit, 'g');
+    });
+  });
+
   group('validateParsedMealItems', () {
     // The gate every non-deterministic source passes through, so a model
     // can never reach the diary under looser rules than the regex does.

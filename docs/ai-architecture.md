@@ -79,7 +79,11 @@ review screen resolves against the food's own serving: that is how the `Glas` an
 right figure today, by being unrecognised rather than by being right.
 
 It reuses the parser rather than scanning for the symbols because `l` occurs inside `Glas`, so a
-substring test would report a unit in exactly the phrase this exists to catch. And it asks the
+substring test would report a unit in exactly the phrase this exists to catch. The parser only
+looks at either end of a segment, so the middle of one (*"a 330 ml can of coke"*) is read by a
+pattern of its own, which takes a symbol only as a whole word with a number against it. In
+*"3 x 330 ml beer"* the 3 is a count, so a reply of `3 ml` loses its unit too, unless the text
+states that amount as well: *"2 x 1 kg potatoes"* is `2 kg`. And it asks the
 question of the whole input rather than of each row, because a model's rows do not map onto the
 input's segments reliably enough to ask per row — *"100g Toast, 2 Eier"* states a unit, so nothing
 in that batch is touched. Only the typed path corroborates: a photograph states nothing, and the
