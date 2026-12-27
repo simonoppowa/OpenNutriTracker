@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
@@ -59,7 +61,10 @@ class LoggedMealUpdate {
 ///    is now in ml, and the other way round: its 100 g would read as 100 ml.
 ///    "g/ml" goes with both, unless the entry was weighed in one of them. An
 ///    entry from a pasted import can hold its amount in any unit at all
-///    ("5 oz", "1 can"), and is always left alone.
+///    ("5 oz", "1 can"), and is always left alone. So is an entry counted in
+///    servings when the meal now has a weight, and one with a weight when
+///    the meal has none any more (#1751): nothing converts the one amount
+///    into the other.
 ///
 /// Every entry is compared with the meal as it is now, not with the version
 /// before the last edit, so entries logged before several edits are all
@@ -169,7 +174,8 @@ class UpdateLoggedMealUsecase {
   /// brand, unit or any nutrient. A new serving or package size or photo is
   /// taken over with those, but changes nothing about an entry by itself, so
   /// it is no reason to ask. Nor is a nutrient going from unset to 0, which
-  /// the simple form does to every field left blank.
+  /// the simple form does to every field left blank, nor the rounding error
+  /// left by its way from 100 g to one serving and back (#1751).
   static bool _differs(MealDBO logged, MealDBO now) {
     if (logged.name != now.name ||
         (logged.brands ?? '') != (now.brands ?? '') ||
@@ -178,9 +184,12 @@ class UpdateLoggedMealUsecase {
     }
     final before = logged.nutriments.toJson();
     final after = now.nutriments.toJson();
-    return after.keys.any(
-      (nutrient) => (before[nutrient] ?? 0) != (after[nutrient] ?? 0),
-    );
+    return after.keys.any((nutrient) {
+      final num a = before[nutrient] ?? 0;
+      final num b = after[nutrient] ?? 0;
+      // Negated, so that a stored NaN or infinity (#1254) differs too.
+      return a != b && !((a - b).abs() <= 1e-9 * min(a.abs(), b.abs()));
+    });
   }
 
   /// The unit as the editor's selector shows it, which has "g/ml" for
@@ -194,6 +203,12 @@ class UpdateLoggedMealUsecase {
     if (!const {'g', 'ml', 'g/ml', 'gml', '', null}.contains(loggedUnit)) {
       return false;
     }
+    final countsServings = MealEntity.fromMealDBO(now).isCountedInServings;
+    if (MealEntity.fromMealDBO(intake.meal).isCountedInServings !=
+        countsServings) {
+      return false;
+    }
+    if (countsServings) return true;
     // A "g/ml" meal does not say which of the two was measured; the unit
     // picked when logging does, except for a serving.
     final measuredIn = const {'g', 'ml'}.contains(loggedUnit)

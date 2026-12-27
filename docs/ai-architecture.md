@@ -70,30 +70,53 @@ Adding them opened the failure on the other side: a model answering with a unit 
 spell. The litre was recognised, multiplied by a thousand, and logged as 470 kcal for a glass of
 milk; `Glas` was dropped as unrecognised and came out right.
 
-**So a unit in a reply is now corroborated against the text the model was given.**
-`textStatesAUnit` runs the parser's own segmentation and extraction over that text and asks
-whether any segment carries a number with a unit against it. If none does, every unit in the
-batch is dropped — before the kg/l conversion, because after it `1 l` is already 1000 ml and the
-number cannot be put back. The quantities survive, so each row arrives as a bare count, which the
-review screen resolves against the food's own serving: that is how the `Glas` answer reaches the
-right figure today, by being unrecognised rather than by being right.
+**So a unit in a reply is now corroborated against the text the model was given.** A weight or
+volume is kept only if the line states that amount, in that unit or in one it converts to: 2000 g
+answers *"2 kg potatoes"*, and *"3 x 330 ml"* is 990 ml. A unit elsewhere in the line is not enough
+— the toast in *"ein Glas Milch, 100g Toast"* once let a litre of milk through (#1759). Nor does one
+stated amount answer for two rows: with a litre in both and once in the line, one of them is made
+up. Nor is a pack size the total: 330 ml for *"2 Dosen Cola 330 ml"* is one can, so a count beside
+the amount has to turn up in a row of its own. The same goes for both parts of *"1 kg 200 g"*. And
+an amount in the parser's own symbols is kept only if `textStatesAUnit` sees a unit in the line.
+That runs the parser's own segmentation and extraction rather than looking for the symbols, because
+`l` occurs inside `Glas`. The parser only looks at either end of a segment, so the middle of one
+(*"a 330 ml can of coke"*) is read by a pattern of its own, which takes a symbol only as a whole word
+with a number against it. What neither can read, *"500 grams of rice"*, is kept where the parser
+would look for it, at the start or end of its part of the line.
 
-It reuses the parser rather than scanning for the symbols because `l` occurs inside `Glas`, so a
-substring test would report a unit in exactly the phrase this exists to catch. And it asks the
-question of the whole input rather than of each row, because a model's rows do not map onto the
-input's segments reliably enough to ask per row — *"100g Toast, 2 Eier"* states a unit, so nothing
-in that batch is touched. Only the typed path corroborates: a photograph states nothing, and the
-photo path's counts-only rule already drops every unit it gets.
+A weight or volume that is not confirmed loses its unit — before the kg/l conversion, because after
+it `1 l` is already 1000 ml and the number cannot be put back. The number stays, but it is not a
+count, so the item is marked `unitUnconfirmed` and its row says *check the unit* and is held out of
+the batch until you pick one. The same goes for a number that came back without the unit it had in
+the line, which is what the prompt asks for when a unit is not on the list: the 2 of *"2 dl milk"*.
+Right answers are held back too where the check cannot read the amount (*"two kg"*, *"half a
+litre"*): that costs a tap, where a wrong one would go unnoticed. Any other unit, like `Glas`, still
+leaves a plain count, which the review screen resolves against the food's own serving.
+
+One wrong answer still passes: a pack size beside a count in words, 330 ml for *"zwei Dosen Cola
+330 ml"*. Seeing that count would take a list of number words for every language.
+
+The check knows the usual unit names in the languages the app ships
+([`stated_amounts.dart`](../lib/features/add_meal/util/stated_amounts.dart)); a name it lacks is
+taken for a count. The parser itself still has no word list. Only the typed path corroborates: a photograph states nothing, and the photo
+path's counts-only rule already drops every unit it gets.
 
 `portion` is a word, never a number — the schema says so in as many words: *"one English word
 whatever language the user wrote in … Never a weight, a count, or a unit from the unit list."* It
 is a lookup key into the matched food's own portion list ("slice", "cup"), matched against the
 English label the backend sends beside the translated one, so the gram weight still comes from
 the database row. On the typed path a key that matches no row — neither it nor the user's own
-words — raises the row's existing *check the amount* flag when the food has rows to choose from:
-the word was discarded and a default took its place looking settled, and the dropdown holds the
-answer. On the photo path the key is only ever `small`, `medium` or `large` riding on a count, and
-a miss stays quiet — the batch banner is the marker there.
+words — leaves the row out of the batch, and it says *not included yet*, when the food has rows to
+choose from: the word was discarded and a default took its place looking settled, and the dropdown
+holds the answer. A food with no portion rows — every Open Food Facts product — can only count in the serving
+its label declares, so the label has to say that one serving is one of what was counted: the portion
+that was named, or for a plain count the food itself, a slice, a piece or a size. *"1 slice (20 g)"*
+does that for two slices of cheese; *"100 g"* and *"1 pack (250 g)"* do not, and the row then
+carries the *check the unit* line but stays in the batch, until you set an amount or a unit.
+Picking a different food asks the question again. The label's words are only known in English and
+German, so a label in another language can mark a row that was right. On the photo path the key is
+only ever `small`, `medium` or `large` riding on a count, and a miss stays quiet — the batch banner
+is the marker there. A photo's count is held against the label like a typed one.
 
 ## A typed meal, end to end
 

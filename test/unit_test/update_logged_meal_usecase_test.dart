@@ -254,6 +254,25 @@ void main() {
     expect((await updateLoggedMeal.preview(oats(kcal: 200))).count, 0);
   });
 
+  test('a rounding error is no other value, a small edit is', () async {
+    await log('a', oats(kcal: 333.3333, iron: 0.004), monday);
+    final updateLoggedMeal = await usecase();
+
+    final noise = oats(kcal: 333.3333 * (1 + 1e-12), iron: 0.004 * (1 + 1e-12));
+    expect((await updateLoggedMeal.preview(noise)).count, 0);
+    final edited = oats(kcal: 333.3333, iron: 0.0041);
+    expect((await updateLoggedMeal.preview(edited)).count, 1);
+    final cleared = oats(kcal: 333.3333, iron: 0);
+    expect((await updateLoggedMeal.preview(cleared)).count, 1);
+  });
+
+  test('an entry stored with a broken value can take the new one', () async {
+    await log('nan', oats(kcal: double.nan), monday);
+    await log('infinite', oats(kcal: double.infinity), monday);
+
+    expect((await (await usecase()).preview(oats(kcal: 200))).count, 2);
+  });
+
   test('a new serving or package size alone has nothing to update', () async {
     await log('a', oats(unit: 'gml'), monday);
     final updateLoggedMeal = await usecase();
@@ -372,6 +391,76 @@ void main() {
       expect(kcalOf('either'), 200);
       expect(kcalOf('ml'), 200);
       expect(trackedOn(monday), 500);
+    });
+  });
+
+  group('a meal without a weight (#1751)', () {
+    // Its values are the totals of one serving, stored as 100.
+    MealEntity counted({double kcal = 100}) =>
+        oats(kcal: kcal, unit: 'g/ml').asCountedInServings();
+
+    test('entries in servings are left as logged once it gets a '
+        'weight', () async {
+      await log('two', counted(kcal: 420), monday, amount: 200);
+      await row(monday, 840);
+      final updateLoggedMeal = await usecase();
+
+      for (final unit in ['g', 'ml', 'g/ml']) {
+        // The same serving, now known to weigh 250: 168 kcal per 100.
+        final weighed = oats(kcal: 168, unit: unit, serving: 250);
+        final preview = await updateLoggedMeal.preview(weighed);
+        expect(preview.count, 0, reason: unit);
+        expect(preview.otherUnitCount, 1, reason: unit);
+        expect(await apply(updateLoggedMeal, weighed), 0, reason: unit);
+      }
+      expect(kcalOf('two'), 420);
+      expect(trackedOn(monday), 840);
+
+      // Next to an entry with a weight, only that one changes.
+      await log('grams', oats(unit: 'g/ml'), tuesday);
+      await row(tuesday, 100);
+      final weighed = oats(kcal: 168, unit: 'g', serving: 250);
+      expect((await updateLoggedMeal.preview(weighed)).count, 1);
+      expect(await apply(updateLoggedMeal, weighed), 1);
+      expect(trackedOn(monday), 840);
+      expect(trackedOn(tuesday), 168);
+    });
+
+    test('entries with a weight are left as logged once it has none', () async {
+      await log('grams', oats(kcal: 168, serving: 250), monday, amount: 250);
+      await log(
+        'either',
+        oats(kcal: 168, unit: 'g/ml', serving: 250),
+        monday,
+        amount: 250,
+        unit: 'serving',
+      );
+      await row(monday, 840);
+      final updateLoggedMeal = await usecase();
+
+      final preview = await updateLoggedMeal.preview(counted(kcal: 420));
+      expect(preview.count, 0);
+      expect(preview.otherUnitCount, 2);
+      expect(await apply(updateLoggedMeal, counted(kcal: 420)), 0);
+
+      expect(kcalOf('grams'), 168);
+      expect(kcalOf('either'), 168);
+      expect(trackedOn(monday), 840);
+    });
+
+    test('entries in servings take new values while it has none', () async {
+      await log('two', counted(), monday, amount: 200, unit: 'serving');
+      await row(monday, 200);
+      final updateLoggedMeal = await usecase();
+
+      final preview = await updateLoggedMeal.preview(counted(kcal: 420));
+      expect(preview.count, 1);
+      expect(preview.otherUnitCount, 0);
+      expect(preview.servingChanged, isFalse);
+      expect(await apply(updateLoggedMeal, counted(kcal: 420)), 1);
+
+      expect(stored('two').amount, 200);
+      expect(trackedOn(monday), 840);
     });
   });
 
