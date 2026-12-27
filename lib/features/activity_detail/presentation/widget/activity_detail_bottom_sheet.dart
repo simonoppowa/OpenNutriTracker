@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/domain/entity/custom_activity_template_entity.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/bottom_sheet_safe_area.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
@@ -197,11 +198,10 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
               BoxShadow(color: palette.shadow, blurRadius: 18, offset: const Offset(0, -6)),
             ],
           ),
-          // SafeArea(top: false) — keeps the sticky bottom Add button above
+          // BottomSheetSafeArea — keeps the sticky bottom Add button above
           // the gesture-nav strip on devices that don't reserve insets
-          // (#156). top:false because the curved top edge handles that side.
-          child: SafeArea(
-            top: false,
+          // (#156).
+          child: BottomSheetSafeArea(
             child: Wrap(
               children: [
                 Padding(

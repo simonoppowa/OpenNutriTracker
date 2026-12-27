@@ -382,7 +382,8 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "All diary entries in this profile that use this meal will also be removed.",
+  "customMealsChangeFailedSnackbar": "Couldn't finish this change. Some entries may already have changed. Please try again.",
+  "customMealsDeleteConfirmEveryProfileContent": "All diary entries that use this meal will also be removed, in every profile.",
   "customMealsDeleteConfirmTitle": "Delete custom meal?",
   "customMealsEmptyLabel": "No custom meals saved yet.",
   "dailyKcalAdjustmentLabel": "Daily Kcal adjustment:",
@@ -456,6 +457,7 @@
   "energyUnitKjLabel": "Kilojoules (kJ)",
   "errorFetchingProductData": "Error while fetching product data",
   "errorLoadingActivities": "Error while loading activities",
+  "errorLoadingCustomMeals": "Error while loading custom meals",
   "errorLoadingFavourites": "Error while loading favourites",
   "errorMealSave": "Error while saving meal. Did you input the correct meal information?",
   "errorOpeningBrowser": "Error while opening browser app",
@@ -515,6 +517,98 @@
   "trendsDaysOnTrack": "days on track this week",
   "trendsDayStreakLabel": "day streak",
   "trendsBestStreakLabel": "best",
+  "dayRatingInfoTitle": "Which days count?",
+  "@dayRatingInfoTitle": {
+    "description": "Title of the dialog, and tooltip of the info icon next to the day streak and the Diary's day total."
+  },
+  "dayRatingInfoRule": "A day counts towards your streak when the calories you logged are less than {under} below or less than {over} above that day's calorie goal. Logging food is not enough on its own.",
+  "@dayRatingInfoRule": {
+    "description": "The rule in the 'Which days count?' dialog. Neutral wording: no praise, no blame.",
+    "placeholders": {
+      "under": {
+        "type": "String",
+        "example": "1000 kcal"
+      },
+      "over": {
+        "type": "String",
+        "example": "500 kcal"
+      }
+    }
+  },
+  "dayRatingTodayLabel": "Today",
+  "@dayRatingTodayLabel": {
+    "description": "Heading over today's figures in the 'Which days count?' dialog."
+  },
+  "dayRatingCounts": "Counts: {logged} logged, goal {goal}.",
+  "@dayRatingCounts": {
+    "description": "Below the date in the 'Which days count?' dialog, for a day that counts towards the streak.",
+    "placeholders": {
+      "logged": {
+        "type": "String",
+        "example": "700 kcal"
+      },
+      "goal": {
+        "type": "String",
+        "example": "2000 kcal"
+      }
+    }
+  },
+  "dayRatingBelow": "Does not count: {logged} logged, {difference} below the goal of {goal}.",
+  "@dayRatingBelow": {
+    "description": "Below the date in the 'Which days count?' dialog. States figures only: no blame, no call to eat more.",
+    "placeholders": {
+      "logged": {
+        "type": "String",
+        "example": "700 kcal"
+      },
+      "difference": {
+        "type": "String",
+        "example": "1300 kcal"
+      },
+      "goal": {
+        "type": "String",
+        "example": "2000 kcal"
+      }
+    }
+  },
+  "dayRatingAbove": "Does not count: {logged} logged, {difference} above the goal of {goal}.",
+  "@dayRatingAbove": {
+    "description": "Below the date in the 'Which days count?' dialog. States figures only: no blame, no call to eat less.",
+    "placeholders": {
+      "logged": {
+        "type": "String",
+        "example": "2700 kcal"
+      },
+      "difference": {
+        "type": "String",
+        "example": "700 kcal"
+      },
+      "goal": {
+        "type": "String",
+        "example": "2000 kcal"
+      }
+    }
+  },
+  "dayRatingDayOpen": "This day is not over, so this can still change.",
+  "@dayRatingDayOpen": {
+    "description": "Follows the figures of today, or of a day to come, in the 'Which days count?' dialog."
+  },
+  "dayRatingDotCounts": "Calendar dot of a day that counts",
+  "@dayRatingDotCounts": {
+    "description": "Next to a dot in the colour such a day has in the Diary calendar."
+  },
+  "dayRatingDotDoesNotCount": "Calendar dot of any other day with food logged",
+  "@dayRatingDotDoesNotCount": {
+    "description": "Next to a dot in the colour such a day has in the Diary calendar."
+  },
+  "dayRatingDiaryHint": "To look up another day, open it in the Diary.",
+  "@dayRatingDiaryHint": {
+    "description": "In the 'Which days count?' dialog on the Trends page. 'Diary' is the tab named by diaryLabel."
+  },
+  "dayRatingNeutralNote": "This only compares numbers. It does not say whether a day was good or bad.",
+  "@dayRatingNeutralNote": {
+    "description": "Last line of the 'Which days count?' dialog. Keep it neutral."
+  },
   "trendsPerWeekSuffix": "/week",
   "trendsWeeksToGoalLabel": "weeks to goal",
   "trendsWaterLabel": "Water",
@@ -551,6 +645,14 @@
   "inconsistentNutritionWarningTitle": "Numbers don't quite line up",
   "infoAddedActivityLabel": "Added new activity",
   "infoAddedIntakeLabel": "Added new intake",
+  "infoIntakeNotSavedLabel": "Not added: it couldn't be saved.",
+  "@infoIntakeNotSavedLabel": {
+    "description": "Snackbar on the food page when tapping Add failed to save the food. The page stays open so the user can try again."
+  },
+  "infoIntakeProfileChangedLabel": "Not added: the profile changed.",
+  "@infoIntakeProfileChangedLabel": {
+    "description": "Snackbar on the food page when the active profile was switched while the food was being added, so it was not saved to either profile."
+  },
   "ironLabel": "iron",
   "itemDeletedSnackbar": "Item deleted",
   "itemUpdatedSnackbar": "Item updated",
@@ -1244,6 +1346,7 @@
   "weeklyWeightGoalNoneLabel": "Not set",
   "weightHistoryAddEntry": "Add entry",
   "weightHistoryChartEmptyState": "Log at least two days to see your trend.",
+  "weightHistoryChartRangeEmptyState": "Your older readings are outside this range. Pick a longer one.",
   "weightHistoryDateLabel": "Date",
   "weightHistoryNoEntries": "No weight readings yet. Add your first one to start tracking a trend.",
   "weightHistoryNoteLabel": "Note (optional)",
@@ -1302,8 +1405,8 @@
   "customMealsMergeChooseSurvivorTitle": "Which one stays?",
   "customMealsMergeContinueAction": "Continue",
   "customMealsMergeConfirmTitle": "Merge custom foods?",
-  "customMealsMergeConfirmContent": "This will replace all entries logged with {loser} so they show {winner} instead, and remove {loser} from your custom foods. This can't be undone.",
-  "@customMealsMergeConfirmContent": {
+  "customMealsMergeConfirmEveryProfileContent": "This will replace all entries logged with {loser} in every profile so they show {winner} instead, and remove {loser} from your custom foods. This can't be undone.",
+  "@customMealsMergeConfirmEveryProfileContent": {
     "placeholders": {
       "loser": { "type": "String" },
       "winner": { "type": "String" }
@@ -1335,6 +1438,26 @@
   "profileImageReplace": "Change photo",
   "profileImageRemove": "Remove photo",
   "switchProfileLabel": "Switch profile",
+  "storageRecoveryClearSearchResults": "Clear the damaged search results",
+  "@storageRecoveryClearSearchResults": {
+    "description": "Button on the screen shown when the local database cannot be opened, if only downloaded food data is damaged. Opens a confirmation."
+  },
+  "storageRecoverySearchResultsLost": "All saved search results are cleared and fill again as you search and scan. They only hold foods the app downloaded, nothing you entered.",
+  "@storageRecoverySearchResultsLost": {
+    "description": "In the confirmation of a data repair, below a list with 'Saved search results' and/or 'Search result dates'."
+  },
+  "storageRecoverySearchResultsMayClear": "The saved search results can be cleared too. They only hold foods the app downloaded, nothing you entered.",
+  "@storageRecoverySearchResultsMayClear": {
+    "description": "In the confirmation of a data repair, when the dates of the saved search results are damaged but the results are not."
+  },
+  "storageRecoveryDamagedEntriesLost": "The damaged entries are lost, and the app cannot tell which ones they are. Entries you changed or deleted may return as they were.",
+  "@storageRecoveryDamagedEntriesLost": {
+    "description": "In the confirmation of a data repair, below a list such as 'Food diary: keeps 612 entries, about 98% of the file'."
+  },
+  "storageRecoveryProfileMayBeMissing": "A profile may be missing afterwards. Its data stays on this device, but the app can no longer show it.",
+  "@storageRecoveryProfileMayBeMissing": {
+    "description": "In the confirmation of a data repair, when the list of profiles itself is damaged."
+  },
   "addProfileLabel": "Add profile",
   "manageProfilesLabel": "Manage profiles",
   "editProfileTitle": "Edit profile",
@@ -1346,6 +1469,13 @@
   "deleteProfileConfirmContent": "This permanently deletes the profile and all of its data and cannot be undone.",
   "copyToProfileLabel": "Copy to profile",
   "copiedToProfileSnackbar": "Meal copied to profile",
+  "copyToProfileSkippedSnackbar": "Nothing was copied to {profiles}.",
+  "@copyToProfileSkippedSnackbar": {
+    "placeholders": {
+      "profiles": { "type": "String" }
+    }
+  },
+  "copyToProfileFailedSnackbar": "Couldn't finish copying. Some entries may already have been copied, so check before you try again.",
   "copyActionLabel": "Copy",
   "quickAddActivityTitleLabel": "Quick add activity",
   "quickAddActivityDurationLabel": "Duration (min, optional)",
@@ -1374,6 +1504,8 @@
   "bulkAddSearchFailedLabel": "Couldn't search for these foods",
   "@bulkAddSubmitLabel": {"placeholders": {"count": {"type": "int"}}},
   "bulkAddCheckAmountLabel": "Check the unit for this amount",
+  "bulkAddLeftOutLabel": "Not included yet: choose the unit for this amount",
+  "bulkAddLeftOutRecipeLabel": "Not included yet: check the amount, it is more than the recipe makes",
   "bulkAddDefaultAmountLabel": "Amount not stated",
   "bulkAddErrorInvalidName": "Item {number}: not a valid food name",
   "@bulkAddErrorInvalidName": {
@@ -1550,6 +1682,8 @@
   "@healthSyncImportedCountLabel": {"placeholders": {"count": {"type": "num"}}},
   "healthSyncPermissionDeniedLabel": "{platform} access was not granted. Allow OpenNutriTracker to read workouts to import them.",
   "@healthSyncPermissionDeniedLabel": {"placeholders": {"platform": {"type": "String"}}},
+  "healthSyncRateLimitedLabel": "{platform} is not accepting more reads right now. Try again later.",
+  "@healthSyncRateLimitedLabel": {"placeholders": {"platform": {"type": "String"}}},
   "healthSyncDisclosureTitle": "Import workouts from {platform}?",
   "@healthSyncDisclosureTitle": {"placeholders": {"platform": {"type": "String"}}},
   "healthSyncDisclosureBody": "OpenNutriTracker will read your finished workouts from {platform} — their type, when they happened, how long they lasted and the energy they report.\n\nWorkouts are filed in your diary as activities you can edit or delete, and the energy they report raises that day's calorie goal by a share you choose.",
