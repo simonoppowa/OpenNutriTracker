@@ -43,14 +43,18 @@ void main() {
     await getIt.reset();
   });
 
-  Future<void> pumpEditor(WidgetTester tester, {double? sodium100}) async {
+  Future<void> pumpEditor(
+    WidgetTester tester, {
+    double? sodium100,
+    double serving = 100,
+  }) async {
     final meal = MealEntity(
       code: 'uuid-soup',
       name: 'Soup',
       url: null,
       mealQuantity: '200',
       mealUnit: 'g',
-      servingQuantity: 100,
+      servingQuantity: serving,
       servingUnit: 'g',
       servingSize: '',
       nutriments: MealNutrimentsEntity(
@@ -275,6 +279,70 @@ void main() {
 
     expect(await saveAndReadSodium(tester), 480);
   });
+
+  group('one serving instead of 100 g (#1751)', () {
+    final weightField = find.descendant(
+      of: find.byWidgetPredicate(
+        (w) =>
+            w is Semantics &&
+            w.properties.identifier == 'edit-meal-serving-weight',
+      ),
+      matching: find.byType(TextFormField),
+    );
+
+    Future<void> switchTo(WidgetTester tester, String view) async {
+      await tester.tap(find.text(view));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('salt typed per 100 g follows a new serving weight', (
+      tester,
+    ) async {
+      await pumpEditor(tester);
+      await tester.enterText(saltField, '1.23');
+
+      // The 492 mg are now what one serving of 250 g holds.
+      await switchTo(tester, l10nEn.customMealFormSimple);
+      expect(saltField, findsNothing);
+      await tester.enterText(weightField, '250');
+      await switchTo(tester, l10nEn.customMealFormAdvanced);
+
+      expect(textOf(tester, sodiumField), '196.8');
+      expect(textOf(tester, saltField), '0.492');
+      expect(await saveAndReadSodium(tester), closeTo(196.8, 1e-9));
+    });
+
+    testWidgets('salt typed for a serving without a weight is stored for '
+        'that serving', (tester) async {
+      await pumpEditor(tester, serving: 50);
+      await switchTo(tester, l10nEn.customMealFormSimple);
+      await tester.enterText(weightField, '');
+      await switchTo(tester, l10nEn.customMealFormAdvanced);
+      await tester.enterText(saltField, '2.4');
+      await switchTo(tester, l10nEn.customMealFormSimple);
+
+      expect(await saveAndReadSodium(tester), 960);
+      expect(
+        MealEntity.fromMealDBO(dataSource.saves.single).isCountedInServings,
+        isTrue,
+      );
+    });
+
+    testWidgets('switching and back keeps the salt and the exact sodium', (
+      tester,
+    ) async {
+      const stored = 481.23456789;
+      await pumpEditor(tester, sodium100: stored, serving: 30);
+
+      await switchTo(tester, l10nEn.customMealFormSimple);
+      await switchTo(tester, l10nEn.customMealFormAdvanced);
+      expect(textOf(tester, saltField), '1.203');
+      await tester.enterText(saltField, '1');
+      await tester.enterText(saltField, '1.203');
+
+      expect(await saveAndReadSodium(tester), closeTo(stored, 1e-8));
+    });
+  });
 }
 
 class _RecordingCustomMealDataSource implements CustomMealDataSource {
@@ -314,6 +382,9 @@ class _FakeConfigRepository implements ConfigRepository {
   @override
   Future<String?> getCustomMealFormMode() async =>
       CustomMealFormMode.advanced.name;
+
+  @override
+  Future<void> setCustomMealFormMode(String mode) async {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
