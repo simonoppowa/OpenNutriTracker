@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/data/repository/health_import_repository.d
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
+import 'package:opennutritracker/core/domain/entity/workout_import_report.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
@@ -77,16 +78,19 @@ class _FakeImportWorkoutsUsecase extends Fake implements ImportWorkoutsUsecase {
   int importedCount = 0;
   int importNowCalls = 0;
   Object? importError;
-
-  @override
   int energyUpdates = 0;
 
   @override
-  Future<int> importNow() async {
+  Future<WorkoutImportReport> syncNow() async {
     importNowCalls++;
     final error = importError;
     if (error != null) throw error;
-    return importedCount;
+    return WorkoutImportReport(
+      completed: true,
+      imported: importedCount,
+      alreadyImported: energyUpdates,
+      energyUpdated: energyUpdates,
+    );
   }
 }
 
