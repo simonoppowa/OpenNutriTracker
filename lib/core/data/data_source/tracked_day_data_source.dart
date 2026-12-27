@@ -3,6 +3,8 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
+import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
@@ -32,6 +34,13 @@ class TrackedDayDataSource {
     );
     return DayBoundaryCalc.dayLabelOf(day, config.dayStartOffsetTotalMinutes);
   }
+
+  /// The nutrient goals the user has set for this source's profile, the
+  /// ones a newly created day starts with (#1316). Read without a yield,
+  /// so a caller can stamp them and write the row in one step.
+  Map<String, double> userNutrientGoalsNow() => NutrientGoalKeys.sanitise(
+    ConfigDataSource(_db).getConfigNow().userNutrientGoals,
+  );
 
   Future<void> saveTrackedDay(TrackedDayDBO trackedDayDBO) async {
     log.fine('Updating tracked day in db');
@@ -79,6 +88,11 @@ class TrackedDayDataSource {
     return _trackedDayBox.get((await _diaryDayOf(day)).toParsedDay());
   }
 
+  /// The rows of the days from [start] to [end], both included.
+  ///
+  /// Only the calendar dates count, not the instants: a row created from a
+  /// Diary cell holds a UTC midnight, which west of UTC is the evening
+  /// before in local time and fell out of a range starting on its own day.
   Future<List<TrackedDayDBO>> getTrackedDaysInRange(
     DateTime start,
     DateTime end,
@@ -86,7 +100,8 @@ class TrackedDayDataSource {
     List<TrackedDayDBO> trackedDays = _trackedDayBox.values
         .where(
           (trackedDay) =>
-              !trackedDay.day.isBefore(start) && !trackedDay.day.isAfter(end),
+              CalendarDayCalc.daysBetween(start, trackedDay.calendarDay) >= 0 &&
+              CalendarDayCalc.daysBetween(trackedDay.calendarDay, end) >= 0,
         )
         .toList();
     return trackedDays;

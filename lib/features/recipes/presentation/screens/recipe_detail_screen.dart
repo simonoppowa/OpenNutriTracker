@@ -18,7 +18,11 @@ import 'package:opennutritracker/generated/l10n.dart';
 
 class RecipeDetailArguments {
   final String recipeId;
-  const RecipeDetailArguments({required this.recipeId});
+
+  /// The day the recipe is logged to, null for now.
+  final DateTime? day;
+
+  const RecipeDetailArguments({required this.recipeId, this.day});
 }
 
 enum _RecipeMenuAction { duplicate, delete }
@@ -33,6 +37,7 @@ class RecipeDetailScreen extends StatefulWidget {
 class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   late RecipeDetailBloc _bloc;
   bool _initialized = false;
+  DateTime? _day;
 
   @override
   void initState() {
@@ -47,6 +52,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       _initialized = true;
       final args = ModalRoute.of(context)?.settings.arguments
           as RecipeDetailArguments;
+      _day = args.day;
       _bloc.add(LoadRecipeEvent(args.recipeId));
     }
   }
@@ -146,6 +152,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           RecipeNutritionSummary(
             nutrimentsPer100: recipe.aggregatedNutrimentsPer100,
             totalWeightG: recipe.totalWeightG,
+            weightUnknown: recipe.isWeightUnknown,
           ),
           const SizedBox(height: Dimens.spacing24),
           Text(
@@ -249,7 +256,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       arguments: MealDetailScreenArguments(
         recipe.toMealEntity(),
         intakeType,
-        DateTime.now(),
+        _day ?? DateTime.now(),
         config.usesImperialFoodUnits,
       ),
     );

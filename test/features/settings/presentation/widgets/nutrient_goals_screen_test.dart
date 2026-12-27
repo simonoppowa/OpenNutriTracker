@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -21,11 +20,13 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   bool? savedClearAll;
   Map<String, double?> savedGoals = {};
 
-  /// Today's row as the screen loads it; null means no row yet.
-  TrackedDayEntity? today;
+  /// The goals the screen opens at (#1316). It has no other source:
+  /// reading today's row would throw here.
+  Map<String, double> goals = {};
 
   @override
-  Future<TrackedDayEntity?> getTodayTrackedDay(DateTime day) async => today;
+  Future<Map<String, double>> getNutrientGoalsToEdit(DateTime day) async =>
+      goals;
 
   @override
   Future<DateTime> getCurrentLogicalDay() async => DateTime(2026, 10, 10);
@@ -192,13 +193,7 @@ void main() {
     testWidgets('editing only fibre keeps a fractional iron goal of 12.5', (
       tester,
     ) async {
-      final settingsBloc = _FakeSettingsBloc()
-        ..today = TrackedDayEntity(
-          day: DateTime(2026, 10, 14),
-          calorieGoal: 2000,
-          caloriesTracked: 0,
-          ironGoal: 12.5,
-        );
+      final settingsBloc = _FakeSettingsBloc()..goals = {'iron': 12.5};
       await openScreen(tester, settingsBloc);
 
       // The field reopens as the stored "12.5" (#1444); Save must leave
@@ -211,18 +206,54 @@ void main() {
       expect(settingsBloc.savedIron, 12.5);
     });
 
+    testWidgets('every nutrient opens in its own field and saves as itself', (
+      tester,
+    ) async {
+      final goals = {
+        'fibre': 1.0,
+        'satFat': 2.0,
+        'sugars': 3.0,
+        'sodium': 4.0,
+        'calcium': 5.0,
+        'iron': 6.0,
+        'potassium': 7.0,
+        'magnesium': 8.0,
+        'vitaminD': 9.0,
+        'vitaminB12': 10.0,
+      };
+      final settingsBloc = _FakeSettingsBloc()..goals = goals;
+      await openScreen(tester, settingsBloc);
+
+      // The fields in the order the screen lists them, as in the map.
+      expect(
+        tester
+            .widgetList<TextField>(find.byType(TextField))
+            .map((field) => field.controller!.text),
+        ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
+      );
+      await tapSave(tester);
+
+      expect(settingsBloc.savedGoals, goals);
+    });
+
+    testWidgets('a goal of 0 opens and saves as 0, not as the default', (
+      tester,
+    ) async {
+      final settingsBloc = _FakeSettingsBloc()..goals = {'sugars': 0};
+      await openScreen(tester, settingsBloc);
+
+      expect(find.widgetWithText(TextField, '0'), findsOneWidget);
+      await tapSave(tester);
+
+      expect(settingsBloc.savedGoals['sugars'], 0);
+      expect(settingsBloc.savedGoals['iron'], isNull);
+    });
+
     testWidgets('saving without edits stores every goal exactly as loaded', (
       tester,
     ) async {
       final settingsBloc = _FakeSettingsBloc()
-        ..today = TrackedDayEntity(
-          day: DateTime(2026, 10, 14),
-          calorieGoal: 2000,
-          caloriesTracked: 0,
-          sugarsGoal: 42.4,
-          ironGoal: 12.5,
-          magnesiumGoal: 333.3,
-        );
+        ..goals = {'sugars': 42.4, 'iron': 12.5, 'magnesium': 333.3};
       await openScreen(tester, settingsBloc);
 
       await tapSave(tester);
@@ -264,13 +295,7 @@ void main() {
     tester,
   ) async {
     final settingsBloc = _FakeSettingsBloc()
-      ..today = TrackedDayEntity(
-        day: DateTime(2026, 10, 14),
-        calorieGoal: 2000,
-        caloriesTracked: 0,
-        fibreGoal: 32,
-        ironGoal: 12.5,
-      );
+      ..goals = {'fibre': 32, 'iron': 12.5};
     await openScreen(tester, settingsBloc);
 
     await tester.tap(find.text(l10nEn.buttonResetLabel));
