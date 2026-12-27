@@ -6,7 +6,6 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
-import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_dialog.dart';
@@ -15,8 +14,13 @@ import 'package:opennutritracker/generated/l10n.dart';
 
 /// Sits in the state an import ends in, so the dialog runs its reload.
 class _SucceededExportImportBloc extends Fake implements ExportImportBloc {
+  _SucceededExportImportBloc([this.savedFileName]);
+
+  final String? savedFileName;
+
   @override
-  ExportImportState get state => ExportImportSuccess();
+  ExportImportState get state =>
+      ExportImportSuccess(savedFileName: savedFileName);
 
   @override
   Stream<ExportImportState> get stream =>
@@ -45,11 +49,6 @@ class _SettingsBloc extends Fake implements SettingsBloc {
   void add(SettingsEvent event) => _events.add(event);
 }
 
-class _ProfileBloc extends Fake implements ProfileBloc {
-  @override
-  void add(ProfileEvent event) => _events.add(event);
-}
-
 class _TrendsBloc extends Fake implements TrendsBloc {
   _TrendsBloc(this.state);
 
@@ -61,15 +60,16 @@ class _TrendsBloc extends Fake implements TrendsBloc {
 }
 
 void main() {
-  void register(TrendsState trendsState) {
+  void register(TrendsState trendsState, {String? savedFileName}) {
     _events.clear();
     locator
-      ..registerSingleton<ExportImportBloc>(_SucceededExportImportBloc())
+      ..registerSingleton<ExportImportBloc>(
+        _SucceededExportImportBloc(savedFileName),
+      )
       ..registerSingleton<HomeBloc>(_HomeBloc())
       ..registerSingleton<DiaryBloc>(_DiaryBloc())
       ..registerSingleton<CalendarDayBloc>(_CalendarDayBloc())
       ..registerSingleton<SettingsBloc>(_SettingsBloc())
-      ..registerSingleton<ProfileBloc>(_ProfileBloc())
       ..registerSingleton<TrendsBloc>(_TrendsBloc(trendsState));
   }
 
@@ -107,7 +107,6 @@ void main() {
     await pumpDialog(tester);
 
     expect(_events, contains(isA<LoadSettingsEvent>()));
-    expect(_events, contains(isA<LoadProfileEvent>()));
     expect(_events, contains(isA<LoadItemsEvent>()));
     expect(_events, contains(isA<LoadDiaryYearEvent>()));
     expect(_events, contains(const LoadTrendsEvent(rangeDays: 30)));
@@ -121,5 +120,32 @@ void main() {
     await pumpDialog(tester);
 
     expect(_events.whereType<LoadTrendsEvent>(), isEmpty);
+  });
+
+  testWidgets('an export saved under a new name shows that name (#763)', (
+    tester,
+  ) async {
+    register(
+      const TrendsInitial(),
+      savedFileName: 'opennutritracker-export (2).zip',
+    );
+
+    await pumpDialog(tester);
+
+    expect(
+      find.text('Export saved as opennutritracker-export (2).zip'),
+      findsOneWidget,
+    );
+    expect(find.text('Export / Import successful'), findsNothing);
+  });
+
+  testWidgets('a success without a saved name keeps the generic message', (
+    tester,
+  ) async {
+    register(const TrendsInitial());
+
+    await pumpDialog(tester);
+
+    expect(find.text('Export / Import successful'), findsOneWidget);
   });
 }

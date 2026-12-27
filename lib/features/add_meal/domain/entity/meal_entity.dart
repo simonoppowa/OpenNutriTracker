@@ -135,11 +135,12 @@ class MealEntity extends Equatable {
   /// comment already records.
   final bool portionsUnavailable;
 
-  /// Relative path (`meal_images/<code>.webp`) to a user-attached photo
-  /// for a custom meal, or null if none is set. Resolved to an absolute
-  /// path at render time via `MealImageStorage.absolutePath`. Always
-  /// null for OFF / FDC / recipe-derived meals — those carry remote URLs
-  /// in `thumbnailImageUrl` / `mainImageUrl` instead.
+  /// Relative path to a user-attached photo, or null if none is set:
+  /// `meal_images/<code>.webp` for a custom meal, `recipe_images/<id>.webp`
+  /// for a recipe-derived meal (the recipe's own photo, #675). Resolved
+  /// against the documents directory at render time by `UserImage`. Always
+  /// null for OFF / FDC meals, which carry remote URLs in
+  /// `thumbnailImageUrl` / `mainImageUrl` instead.
   final String? localImagePath;
 
   final MealNutrimentsEntity nutriments;
@@ -156,6 +157,50 @@ class MealEntity extends Equatable {
   bool get isLiquid => liquidUnits.contains(mealUnit);
 
   bool get isSolid => solidUnits.contains(mealUnit);
+
+  /// What one serving of a food counted in servings takes in the per-100
+  /// basis everything is stored in. A placeholder, not a weight.
+  static const countedServing = 100.0;
+
+  /// The [servingUnit] that marks a food counted in servings.
+  static const countedServingUnit = 'serving';
+
+  /// True for a custom food saved without the weight of a serving (#1751).
+  /// Its [nutriments] are the totals of one serving, stored as if that
+  /// serving were [countedServing] g/ml, so it is offered and shown in
+  /// servings only: that 100 would read as a weight the app does not know.
+  ///
+  /// Kept in the fields a meal already had, so nothing stored before can be
+  /// one: the form wrote the food's own g, ml or g/ml as [servingUnit], and
+  /// the JSON import, which takes any unit, writes the same one as [mealUnit].
+  bool get isCountedInServings =>
+      servingUnit == countedServingUnit &&
+      servingQuantity == countedServing &&
+      mealUnit == _countedMealUnit;
+
+  /// The generic unit, as for any food that is neither a solid nor a liquid.
+  static const _countedMealUnit = 'g/ml';
+
+  /// The values logging this food needs that it lacks; empty when it can
+  /// be logged.
+  ///
+  /// Energy is always needed. Carbs, fat and protein are needed only from a
+  /// database food, where a gap is missing data the user should see (#1474).
+  /// A food the user made (a Quick Add entry, a custom meal) is stored as it
+  /// was entered, and a macro left out there is unknown: logging it again
+  /// keeps it unknown, as the first log did, rather than refusing it (#1295).
+  List<RequiredNutrient> get missingRequiredNutrients {
+    final n = nutriments;
+    final macrosOptional = source == MealSourceEntity.custom;
+    return [
+      if (n.energyKcal100 == null) RequiredNutrient.energy,
+      if (!macrosOptional) ...[
+        if (n.carbohydrates100 == null) RequiredNutrient.carbohydrates,
+        if (n.fat100 == null) RequiredNutrient.fat,
+        if (n.proteins100 == null) RequiredNutrient.protein,
+      ],
+    ];
+  }
 
   /// The text the search scorers match this meal on: for a backend record
   /// the [name] up to its first comma — "Egg" for "Egg, whole, raw" — and
@@ -328,6 +373,32 @@ class MealEntity extends Equatable {
     detailed: detailed,
   );
 
+  /// The same meal marked as [isCountedInServings], with [nutriments] taken
+  /// as the totals of one serving. The only place that writes the mark. A
+  /// size goes, because it would be a weight again.
+  MealEntity asCountedInServings() => MealEntity(
+    code: code,
+    name: name,
+    brands: brands,
+    thumbnailImageUrl: thumbnailImageUrl,
+    mainImageUrl: mainImageUrl,
+    url: url,
+    mealQuantity: null,
+    mealUnit: _countedMealUnit,
+    servingQuantity: countedServing,
+    servingUnit: countedServingUnit,
+    servingSize: null,
+    nutriments: nutriments,
+    source: source,
+    backendSource: backendSource,
+    machineTranslatedName: machineTranslatedName,
+    servingSizeIsLocalized: servingSizeIsLocalized,
+    portions: portions,
+    portionsUnavailable: portionsUnavailable,
+    localImagePath: localImagePath,
+    detailed: detailed,
+  );
+
   /// The same meal under [newName]; nothing else moves.
   MealEntity withName(String? newName) => MealEntity(
     code: code,
@@ -368,7 +439,7 @@ class MealEntity extends Equatable {
   factory MealEntity.fromMealDBO(MealDBO mealDBO) => MealEntity(
     code: mealDBO.code,
     name: mealDBO.name,
-    brands: mealDBO.brands,
+    brands: withoutBrandLanguagePrefix(mealDBO.brands),
     thumbnailImageUrl: mealDBO.thumbnailImageUrl,
     mainImageUrl: mealDBO.mainImageUrl,
     url: normalizeWebUrl(mealDBO.url),
@@ -614,6 +685,10 @@ class MealEntity extends Equatable {
   @override
   List<Object?> get props => [code, name];
 }
+
+/// A value a food needs before it can be logged; see
+/// [MealEntity.missingRequiredNutrients].
+enum RequiredNutrient { energy, carbohydrates, fat, protein }
 
 enum MealSourceEntity {
   unknown,
