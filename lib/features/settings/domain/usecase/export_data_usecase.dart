@@ -18,11 +18,13 @@ import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
+import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/export_write_verifier.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
+import 'package:opennutritracker/features/settings/domain/custom_meal_backup.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
 import 'package:opennutritracker/features/settings/domain/tracked_day_boundary_record.dart';
@@ -75,6 +77,9 @@ class ExportDataUsecase {
   final ConfigRepository _configRepository;
   final FavouriteMealRepository _favouriteMealRepository;
 
+  /// Null only in tests that do not look at the user's goal settings.
+  final UserRepository? _userRepository;
+
   /// Null only in tests that do not look at the body fat log.
   final BodyFatLogRepository? _bodyFatLogRepository;
 
@@ -92,22 +97,25 @@ class ExportDataUsecase {
     this._customActivityTemplateRepository,
     this._configRepository,
     this._favouriteMealRepository, {
+    UserRepository? userRepository,
     SaveExportFile saveFile = _saveWithFilePicker,
     BodyFatLogRepository? bodyFatLogRepository,
-  }) : _saveFile = saveFile,
-       _bodyFatLogRepository = bodyFatLogRepository;
+  }) : _userRepository = userRepository,
+       _bodyFatLogRepository = bodyFatLogRepository,
+       _saveFile = saveFile;
 
-  /// Exports user activity, intake, tracked day, recipe, weight-log,
-  /// body-fat-log, Custom activity template and favourites data, plus the profile's goal
-  /// settings, to a zip at a user-specified location, in the [format] the
-  /// user picked.
+  /// Exports user activity, intake, tracked day, recipe, custom meal,
+  /// weight-log, body-fat-log, Custom activity template and favourites data,
+  /// plus the profile's goal settings, to a zip at a user-specified location,
+  /// in the [format] the user picked.
   ///
   /// JSON export contains JSON files only and is what the app re-imports
   /// from. CSV export contains CSV files only and is intended for
-  /// opening in a spreadsheet — recipes, photos, the weight and body
-  /// fat logs, Custom activity templates, goal settings and favourites are omitted from CSV
-  /// because their shape doesn't flatten cleanly. A user who wants both can
-  /// run the export twice. See `docs/export-format.md` for the schema.
+  /// opening in a spreadsheet — recipes, custom meals, photos, the weight
+  /// and body fat logs, Custom activity templates, goal settings and
+  /// favourites are omitted from CSV because their shape doesn't flatten
+  /// cleanly. A user who wants both can run the export twice. See
+  /// `docs/export-format.md` for the schema.
   ///
   /// Returns the [SavedExport] once the zip is written, or null when the
   /// user dismissed the save dialog. A save under another name than
@@ -332,8 +340,23 @@ class ExportDataUsecase {
           ArchiveFile(recipeJsonFileName, recipeBytes.length, recipeBytes),
         );
 
+        // The saved custom meals. The diary holds only those that were
+        // logged, so without this file a restore on another device lost the
+        // rest, and left the saved meals empty (#1752).
+        final customMeals = _customMealDataSource.getAllCustomMeals();
+        final customMealBytes = utf8.encode(
+          jsonEncode(customMeals.map(CustomMealBackup.toJson).toList()),
+        );
+        archive.addFile(
+          ArchiveFile(
+            CustomMealBackup.jsonFileName,
+            customMealBytes.length,
+            customMealBytes,
+          ),
+        );
+
         // Export the current library version while preserving when it was
-        // starred. The custom-meal and recipe libraries are not exported.
+        // starred.
         final fullFavourites = await _favouriteMealRepository
             .getAllFavouritesDBO();
         final favouriteBytes = utf8.encode(
@@ -354,7 +377,7 @@ class ExportDataUsecase {
         imagePaths.addAll(
           userImagePaths(
             recipes: fullRecipes,
-            customMeals: _customMealDataSource.getAllCustomMeals(),
+            customMeals: customMeals,
             intakes: fullIntake,
             favourites: fullFavourites,
           ),
@@ -406,9 +429,14 @@ class ExportDataUsecase {
         );
 
         // The profile's goal settings (#1363), so a restore after a reset or
-        // a reinstall brings back the goals and not just the diary.
+        // a reinstall brings back the goals and not just the diary. The
+        // weekly pace and the taper come from the user (#1395).
+        final users = _userRepository;
         final goalSettings = GoalSettingsBackup.fromConfigDBO(
           await _configRepository.getConfigDBO(),
+          user: users != null && await users.hasUserData()
+              ? await users.getUserDBO()
+              : null,
         );
         final goalSettingsBytes = utf8.encode(
           jsonEncode(goalSettings.toJson()),
