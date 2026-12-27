@@ -25,6 +25,7 @@ import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dar
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/off/off_product_dto.dart';
+import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_food_dto.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_toggle_bloc.dart';
@@ -67,6 +68,20 @@ MealEntity _fullRecord() => MealEntity.fromOFFProduct(
     'nutriments': <String, dynamic>{'vitamin-c_100g': 0.05},
   }),
   detailed: true,
+);
+
+/// A food from the backend's tables (USDA, BLS, ...), which nothing hydrates.
+MealEntity _backendFood() => MealEntity.fromSpFood(
+  SpFoodDTO.fromJson(const {
+    'food_id': 456,
+    'source': 'bls',
+    'source_code': 'C123',
+    'name': 'Muesli',
+    'energy_kcal_100': 400.0,
+    'carbohydrates_100': 60.0,
+    'fat_100': 12.0,
+    'proteins_100': 8.0,
+  }),
 );
 
 void main() {
@@ -204,6 +219,7 @@ void main() {
   for (final (origin, open) in [
     ('a scanned product', _scanned),
     ('a search result', _searchHit),
+    ('a backend food', _backendFood),
   ]) {
     testWidgets('$origin keeps the typed values on the page, in the log and '
         'when picked from Recents', (tester) async {
