@@ -66,7 +66,7 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
   _FakeMealDetailBloc({this.failOnSecondWrite = false});
 
   @override
-  Future<void> addIntake(
+  Future<bool> addIntake(
     BuildContext context,
     String unit,
     String amountText,
@@ -78,6 +78,7 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
       throw StateError('write failed');
     }
     writes.add(_Write(unit, amountText, meal.name));
+    return true;
   }
 }
 
@@ -1892,6 +1893,65 @@ void main() {
     await _parse(tester, '2 eggs');
 
     expect(find.text(l10nEn.bulkAddLeftOutLabel), findsOneWidget);
+  });
+
+  testWidgets('a weight the line does not confirm is flagged', (tester) async {
+    // #1759. The potatoes have a serving, so the 2 of `two kg` was logged as
+    // two of them, with nothing on the row.
+    const line = 'two kg potatoes, 100g toast';
+    final interpreter = await _registerWithGatedReader({
+      'potatoes': [_meal('Potatoes', servingQuantity: 200)],
+      'toast': [_meal('Toast')],
+    }, _hostedStored);
+    await _startWaiting(tester, line);
+    interpreter.gate.complete(
+      validateParsedMealItems(const [
+        ParsedMealItem(query: 'potatoes', quantity: 2, unit: 'kg'),
+        ParsedMealItem(query: 'toast', quantity: 100, unit: 'g'),
+      ], statedIn: line),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
+
+    await tester.tap(_submitButton());
+    await tester.pumpAndSettle();
+
+    expect(_mealDetailBloc.writes.map((w) => w.mealName), ['Toast']);
+  });
+
+  testWidgets('a weight the line does not confirm asks for the unit on a '
+      'recipe too', (tester) async {
+    // 200 is more servings than the recipe makes, but it counts none, and no
+    // other amount would include the row.
+    const line = 'two hundred g pelmeni';
+    final interpreter = await _registerWithGatedReader({
+      'pelmeni': [
+        MealEntity(
+          code: 'pelmeni',
+          name: 'Pelmeni',
+          url: null,
+          mealQuantity: '1200.0',
+          mealUnit: 'g',
+          servingQuantity: 200,
+          servingUnit: 'g',
+          servingSize: '6 servings',
+          source: MealSourceEntity.recipe,
+          nutriments: MealNutrimentsEntity.empty(),
+        ),
+      ],
+    }, _hostedStored);
+    await _startWaiting(tester, line);
+    interpreter.gate.complete(
+      validateParsedMealItems(const [
+        ParsedMealItem(query: 'pelmeni', quantity: 200, unit: 'g'),
+      ], statedIn: line),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddLeftOutRecipeLabel), findsNothing);
   });
 
   testWidgets('a flagged row is not written by Save all', (tester) async {

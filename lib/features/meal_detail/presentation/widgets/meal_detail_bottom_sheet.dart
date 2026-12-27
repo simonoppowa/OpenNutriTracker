@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/presentation/widgets/bottom_sheet_safe_area.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -18,7 +19,9 @@ import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dar
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/util/quick_serving_option.dart';
+import 'package:opennutritracker/features/meal_detail/util/unit_change.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class MealDetailBottomSheet extends StatefulWidget {
   final MealEntity product;
@@ -68,6 +71,8 @@ class MealDetailBottomSheet extends StatefulWidget {
 }
 
 class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
+  static final _log = Logger('MealDetailBottomSheet');
+
   final _quantityFocusNode = FocusNode();
 
   /// Set from the first tap on Add until its submission ends. The save can
@@ -75,6 +80,10 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   /// a second tap would pass the duplicate check again and log the meal
   /// twice.
   bool _submitting = false;
+
+  /// What the last unit change wrote, and the amount it was converted from.
+  /// Null once the user types or picks another amount.
+  ({String text, String unit, ({String text, String unit}) chosen})? _converted;
 
   @override
   void initState() {
@@ -127,6 +136,9 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   }
 
   void _onQuantityChanged() {
+    if (widget.quantityTextController.text != _converted?.text) {
+      _converted = null;
+    }
     widget.onQuantityOrUnitChanged(
       widget.quantityTextController.text,
       widget.selectedUnit,
@@ -134,16 +146,56 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   }
 
   void _onQuickServingSelected(QuickServingOption option) {
-    final quantityText = _formatQuantity(option.quantity);
+    _converted = null;
+    _setQuantityAndUnit(_formatQuantity(option.quantity), option.unit);
+  }
+
+  /// Switches to [unit], keeping the amount of food rather than the number:
+  /// 180 g becomes 1 serving, not 180 servings.
+  void _onUnitSelected(String unit) {
+    final shown = (
+      text: widget.quantityTextController.text,
+      unit: widget.selectedUnit,
+    );
+    if (unit == shown.unit) {
+      // Nothing to convert, but still a choice: the page must know, or it
+      // puts its own default here when the full record arrives.
+      widget.onQuantityOrUnitChanged(shown.text, unit);
+      return;
+    }
+    // Converted from the amount the user chose, not from the last converted
+    // one, so going through several units does not add up their rounding and
+    // going back gives the number that was typed.
+    final converted = _converted;
+    final chosen =
+        converted != null &&
+            converted.text == shown.text &&
+            converted.unit == shown.unit
+        ? converted.chosen
+        : shown;
+    final text = unit == chosen.unit
+        ? chosen.text
+        : amountInUnit(chosen.text, chosen.unit, unit, widget.product);
+    if (text == null) {
+      // No amount to convert: only the unit changes.
+      _converted = null;
+      widget.onQuantityOrUnitChanged(shown.text, unit);
+      return;
+    }
+    _converted = (text: text, unit: unit, chosen: chosen);
+    _setQuantityAndUnit(text, unit);
+  }
+
+  void _setQuantityAndUnit(String text, String unit) {
     // Detach the change listener before the programmatic write, otherwise
     // setting the controller's text fires _onQuantityChanged with the OLD
-    // unit before the callback below applies option.unit — so every chip
+    // unit before the callback below applies the new one — so every chip
     // tap emitted a stale-unit UpdateKcalEvent (100 g briefly computed as
     // 100 servings) before landing on the right one.
     widget.quantityTextController.removeListener(_onQuantityChanged);
-    widget.quantityTextController.text = quantityText;
+    widget.quantityTextController.text = text;
     widget.quantityTextController.addListener(_onQuantityChanged);
-    widget.onQuantityOrUnitChanged(quantityText, option.unit);
+    widget.onQuantityOrUnitChanged(text, unit);
   }
 
   String _formatQuantity(double value) {
@@ -258,10 +310,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                                 ..._getOtherDropdownItems(context),
                               ],
                               onChanged: (value) {
-                                widget.onQuantityOrUnitChanged(
-                                  widget.quantityTextController.text,
-                                  value,
-                                );
+                                if (value != null) _onUnitSelected(value);
                               },
                             ),
                           ),
@@ -491,14 +540,33 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
 
     // The refreshes below only see the intake once it is stored, which
     // can wait for the tracked-day lock (#1317).
-    await widget.mealDetailBloc.addIntake(
-      context,
-      widget.mealDetailBloc.state.selectedUnit,
-      widget.mealDetailBloc.state.totalQuantityConverted,
-      widget.intakeTypeEntity,
-      widget.product,
-      widget.day,
-    );
+    //
+    // A write that failed, or that a profile switch dropped, says so and
+    // stays on the page so the user can try again; "Added" would claim a
+    // food the diary does not have.
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    final bool written;
+    try {
+      written = await widget.mealDetailBloc.addIntake(
+        context,
+        widget.mealDetailBloc.state.selectedUnit,
+        widget.mealDetailBloc.state.totalQuantityConverted,
+        widget.intakeTypeEntity,
+        widget.product,
+        widget.day,
+      );
+    } catch (error, stackTrace) {
+      _log.severe('Adding the intake failed', error, stackTrace);
+      // Caught here, it no longer reaches crash reports on its own.
+      Sentry.captureException(error, stackTrace: stackTrace);
+      _showNotAdded(messenger, s.infoIntakeNotSavedLabel);
+      return;
+    }
+    if (!written) {
+      _showNotAdded(messenger, s.infoIntakeProfileChangedLabel);
+      return;
+    }
 
     // Refresh Home Page
     locator<HomeBloc>().add(const LoadItemsEvent());
@@ -515,6 +583,12 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
     Navigator.of(
       context,
     ).popUntil(namedRouteOrFirst(NavigationOptions.mainRoute));
+  }
+
+  void _showNotAdded(ScaffoldMessengerState messenger, String message) {
+    messenger
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   // #212: Check if this meal was already added today for the same meal type
