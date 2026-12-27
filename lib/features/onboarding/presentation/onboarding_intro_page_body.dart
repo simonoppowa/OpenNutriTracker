@@ -14,11 +14,18 @@ class OnboardingIntroPageBody extends StatefulWidget {
   const OnboardingIntroPageBody({
     super.key,
     required this.setPageContent,
+    this.runDemoSetup = _run,
     this.initialAcceptedPolicy = false,
     this.initialAcceptedDataCollection = false,
   });
 
   final Function(bool active, bool acceptedDataCollection) setPageContent;
+
+  /// Runs the demo setup it is given, or skips it while the profile it would
+  /// fill is being deleted.
+  final Future<void> Function(Future<void> Function() setup) runDemoSetup;
+  static Future<void> _run(Future<void> Function() setup) => setup();
+
   final bool initialAcceptedPolicy;
   final bool initialAcceptedDataCollection;
 
@@ -199,12 +206,14 @@ class _OnboardingIntroPageBodyState extends State<OnboardingIntroPageBody> {
       );
   }
 
+  Future<void> _tryDemo() => widget.runDemoSetup(_seedDemo);
+
   /// Seeds the active profile with sample data and jumps straight to Home.
   /// Requires the privacy-policy checkbox (same bar as Start) so demo entry
   /// still records legal acceptance; anonymous crash reporting stays off
   /// unless the user opts in later from Settings (and is locked while demo
   /// data is active). Data-collection checkbox is intentionally independent.
-  Future<void> _tryDemo() async {
+  Future<void> _seedDemo() async {
     if (!_acceptedPolicy) return;
     setState(() => _seedingDemo = true);
     try {
