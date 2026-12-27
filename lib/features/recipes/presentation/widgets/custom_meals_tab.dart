@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -25,8 +26,17 @@ class CustomMealsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<CustomMealsBloc, CustomMealsState>(
-      listenWhen: (prev, curr) => curr is CustomMealsMergedState,
+      listenWhen: (prev, curr) =>
+          curr is CustomMealsMergedState ||
+          curr is CustomMealsChangeFailedState,
       listener: (context, state) {
+        if (state is CustomMealsChangeFailedState) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(S.of(context).customMealsChangeFailedSnackbar),
+            ),
+          );
+        }
         if (state is CustomMealsMergedState) {
           final s = S.of(context);
           ScaffoldMessenger.of(context).showSnackBar(
@@ -143,7 +153,16 @@ class CustomMealsTab extends StatelessWidget {
             },
           );
         }
-        return const SizedBox.shrink();
+        return SingleChildScrollView(
+          child: Center(
+            child: ErrorDialog(
+              errorText: S.of(context).errorLoadingCustomMeals,
+              onRefreshPressed: () =>
+                  context.read<CustomMealsBloc>().add(LoadCustomMealsEvent()),
+              retryIdentifier: 'custom-foods-retry',
+            ),
+          ),
+        );
       },
     );
   }
@@ -169,7 +188,9 @@ class CustomMealsTab extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(S.of(context).customMealsDeleteConfirmTitle),
-        content: Text(S.of(context).customMealsDeleteConfirmContent),
+        content: Text(
+          S.of(context).customMealsDeleteConfirmEveryProfileContent,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -332,7 +353,7 @@ class CustomMealsTab extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: Text(s.customMealsMergeConfirmTitle),
         content: Text(
-          s.customMealsMergeConfirmContent(
+          s.customMealsMergeConfirmEveryProfileContent(
             loser.name ?? '',
             winner.name ?? '',
           ),
