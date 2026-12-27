@@ -82,8 +82,20 @@ If they hold energy, today is 0 so far.
 ## Which energy belongs to which day
 
 `DayBoundaryCalc.logicalDayWindow` gives the start and end of a day for a "Day
-starts at" setting. The end of a day is the start of the next, so energy is
-never in two days or in none, also on days of 23 or 25 hours.
+starts at" setting. A day begins at the first moment the clock shows that time
+or a later one, and ends where the next begins, so energy is never in two days
+or in none. That is the day the Diary lists an entry on, with one exception
+below. For "Day starts at" 02:30 in Berlin, on the nights the clocks change:
+
+- **Spring:** 02:30 is skipped, so the day begins at 03:00.
+- **Autumn:** 02:30 comes twice, and the day begins the first time. The Diary
+  lists the repeated 02:00 to 02:29 on the day before again; their energy stays
+  in the day that has begun. One window can't follow the Diary here. Starting
+  at the second 02:30 instead would leave "today" with nothing to read for half
+  an hour after the first 02:30.
+
+The autumn exception is shorter than the repeated hour, happens one night a
+year, and needs a start time inside that hour.
 
 After a flight, the current day is read in the new time zone. Days already
 stored are not read again.
