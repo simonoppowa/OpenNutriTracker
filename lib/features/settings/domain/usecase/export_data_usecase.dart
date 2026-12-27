@@ -17,6 +17,7 @@ import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
+import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/export_write_verifier.dart';
@@ -74,6 +75,9 @@ class ExportDataUsecase {
   final ConfigRepository _configRepository;
   final FavouriteMealRepository _favouriteMealRepository;
 
+  /// Null only in tests that do not look at the user's goal settings.
+  final UserRepository? _userRepository;
+
   /// Seam for tests: `FilePicker.saveFile` is static and needs a platform
   /// channel.
   final SaveExportFile _saveFile;
@@ -88,8 +92,10 @@ class ExportDataUsecase {
     this._customActivityTemplateRepository,
     this._configRepository,
     this._favouriteMealRepository, {
+    UserRepository? userRepository,
     SaveExportFile saveFile = _saveWithFilePicker,
-  }) : _saveFile = saveFile;
+  }) : _userRepository = userRepository,
+       _saveFile = saveFile;
 
   /// Exports user activity, intake, tracked day, recipe, weight-log, Custom
   /// activity template and favourites data, plus the profile's goal
@@ -384,9 +390,14 @@ class ExportDataUsecase {
         );
 
         // The profile's goal settings (#1363), so a restore after a reset or
-        // a reinstall brings back the goals and not just the diary.
+        // a reinstall brings back the goals and not just the diary. The
+        // weekly pace and the taper come from the user (#1395).
+        final users = _userRepository;
         final goalSettings = GoalSettingsBackup.fromConfigDBO(
           await _configRepository.getConfigDBO(),
+          user: users != null && await users.hasUserData()
+              ? await users.getUserDBO()
+              : null,
         );
         final goalSettingsBytes = utf8.encode(
           jsonEncode(goalSettings.toJson()),
