@@ -47,6 +47,12 @@ is **not** dev-only, since the onboarding flow needs it in every build:
 - `demo_content.dart` — the food set, activity pool, recipes, and the
   per-day macro-targeting algorithm. Duration-agnostic; reused unchanged by
   both presets.
+- `demo_shared_content.dart` — takes the sample recipes and the sample
+  activity template back out when the demo is left or seeded again. Those
+  libraries belong to every profile, so only a sample nobody changed is
+  removed; it is recognised by its content, because samples stored by older
+  builds carry no mark. Changing a sample in `demo_content.dart` means adding
+  the new version there and keeping the old one.
 - `unsplash_attribution.dart` — a small, hand-picked set of Unsplash photo
   ids (not a live search), so seeding needs network access only to fetch
   those fixed URLs (and downloads the profile picture locally); a failed
