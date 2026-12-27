@@ -48,7 +48,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       emit(OnboardingLoadingState());
       await _seedUnitSelection();
       await _seedFoodSourceSelection();
-      await _seedAccentSelection();
+      await _seedAppearanceSelection();
       emit(OnboardingLoadedState());
     });
   }
@@ -105,11 +105,12 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     );
   }
 
-  /// Starts the accent on the stored choice. All profiles share it and
-  /// finishing onboarding writes it back, so without this adding a second
-  /// profile would drop it. An untouched config reads as the default.
-  Future<void> _seedAccentSelection() async {
+  /// Starts the theme and accent on the stored choices. All profiles share
+  /// them and finishing onboarding writes them back, so without this adding a
+  /// second profile would drop them. An untouched config reads as the default.
+  Future<void> _seedAppearanceSelection() async {
     final config = await _getConfigUsecase.getConfig();
+    userSelection.appTheme = config.appTheme;
     userSelection.useMaterialYou = config.useMaterialYou;
     userSelection.accentColor = config.accentColor;
   }
