@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive_io.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:meta/meta.dart';
+import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
@@ -30,6 +31,7 @@ import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/settings/domain/custom_meal_backup.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
+import 'package:opennutritracker/features/settings/domain/health_deletions_backup.dart';
 import 'package:opennutritracker/features/settings/domain/tracked_day_boundary_record.dart';
 
 /// The two export shapes available from Settings → Export / Import App Data.
@@ -242,8 +244,8 @@ class ExportDataUsecase {
   /// those days, the rows of the days that have either, and the photos on
   /// those intakes. Everything that belongs to the profile rather than to a
   /// day (recipes, saved custom meals, favourites, weight log, templates,
-  /// goal settings) stays out. A row without an entry is left out because it
-  /// would read as a day of 0 kcal.
+  /// goal settings, health deletions) stays out. A row without an entry is
+  /// left out because it would read as a day of 0 kcal.
   @visibleForTesting
   Future<Archive> assembleArchive({
     required ExportFormat format,
@@ -492,6 +494,25 @@ class ExportDataUsecase {
             goalSettingsBytes,
           ),
         );
+
+        // The health records the user deleted (#1422), so the health import
+        // does not bring them back after a restore. Left out when there are
+        // none, which reads the same as a bundle from before the file.
+        final healthDeletions = HealthDeletionsBackup.toJson(
+          ConfigDataSource.datedHealthDeletions(config),
+          now: DateTime.now(),
+          lastImportAt: config.healthLastImportAt,
+        );
+        if (healthDeletions != null) {
+          final bytes = utf8.encode(healthDeletions);
+          archive.addFile(
+            ArchiveFile(
+              HealthDeletionsBackup.jsonFileName,
+              bytes.length,
+              bytes,
+            ),
+          );
+        }
       }
     });
 

@@ -33,6 +33,7 @@ next to its CSV counterpart will not find one.
 | `custom_activity_templates.json` | Saved custom activities — name and typical kcal.         |
 | `goal_settings.json`             | The profile's goal settings. See [below](#goal_settingsjson). |
 | `user_favourites.json`           | The starred foods and meals, each with a meal snapshot. See [below](#user_favouritesjson). |
+| `health_deletions.json`          | The health-store records you deleted, so the health import does not bring them back. Only present when there are any. See [below](#health_deletionsjson). |
 | `tracked_day_boundary.json`      | The day boundary the tracked days are keyed by. See [below](#tracked_day_boundaryjson--tracked_day_boundarycsv). |
 
 **CSV bundle**
@@ -92,7 +93,8 @@ to today's row whether it was already on the device or came in the zip. Past
 days keep the goals they were logged with. A zip missing a required file, or
 with any file that does not parse, is rejected before anything on the device
 changes; in a CSV file, a number written as `Infinity` or `NaN` counts as not
-parsing.
+parsing. The deletions in `health_deletions.json` are
+[merged](#health_deletionsjson) with the ones on the device.
 The CSV files also exist so a spreadsheet, a Syncthing-style backup, or external
 tooling can read the same data without going through Hive.
 
@@ -112,7 +114,8 @@ have the schemas described here, with fewer rows and fewer files:
 - `tracked_day_boundary` is there as in a full export.
 - The JSON bundle carries the photos on those entries. It leaves out what
   belongs to the profile and not to a day: recipes, saved custom meals,
-  favourites, the weight log, activity templates and goal settings.
+  favourites, the weight log, activity templates, goal settings and the
+  deleted health records.
 
 The figures are in kcal and grams, whatever units the app shows. The zip
 imports like any other and leaves other days alone, but it is not a backup.
@@ -182,6 +185,17 @@ Array of intake records:
   }
 ]
 ```
+
+#### Custom foods without a weight
+
+A custom food saved without the weight of one serving
+([#1751](https://github.com/simonoppowa/OpenNutriTracker/issues/1751)) has
+`servingUnit` `"serving"`, `servingQuantity` `100` and `mealUnit` `"g/ml"`.
+Its `*100` nutriments are the totals of **one serving**, and an entry's
+`amount` is 100 per serving: `200` is two servings, not 200 g. An entry of a
+recipe with such an ingredient and no weight of its own is stored the same way. The CSV carries
+the same values in `meal_serving_unit`, `meal_serving_quantity` and
+`meal_unit`.
 
 #### Micronutrient units on Open Food Facts rows
 
@@ -372,7 +386,52 @@ Only goals that belong to a profile are in the file:
   are set once by hand.
 - **Workout import** settings from Health Connect / Apple Health are left out:
   switching it on needs the system's permission on the new device, and the
-  multiplier is suggested again when it is.
+  multiplier is suggested again when it is. The workouts you deleted do travel,
+  in [`health_deletions.json`](#health_deletionsjson).
+
+### `health_deletions.json`
+
+The imported workouts the active profile deleted
+([#1422](https://github.com/simonoppowa/OpenNutriTracker/issues/1422)). The
+workout import skips these records. Without them, switching it back on after a
+restore would file every workout deleted in the last month again.
+
+```jsonc
+{
+  "version": 1,                     // format version, as in goal_settings.json
+  "deletions": {
+    // health-store record id: when the workout started, in UTC
+    "0b7c…": "2026-12-20T17:30:00.000Z"
+  }
+}
+```
+
+The date is the workout's start, not the moment it was deleted, because that is
+what the import window is compared with. A record is left out, on export and on
+import, once it is older than any window a workout import can still ask for: 31
+days, or a day before the last import when that is longer ago. A date more than
+two days ahead is capped at two days, so a wrong clock cannot make a record
+permanent.
+
+The key is opaque text of up to 512 characters. Another import from the health
+store can keep its deletions here under keys of its own; a build that does not
+know such a key keeps it and matches it against nothing.
+
+Importing merges:
+
+- A deletion only the device has stays. A deletion only the zip has is added.
+  Where both have the key, the later date is kept.
+- Deletions only steer the health import. They never remove a workout that is in
+  the diary or in the zip's `user_activity.json`.
+- A workout that is in the zip but was deleted on the device since comes back,
+  like any other deleted entry in a zip. The device keeps its deletion record, so
+  the health import does not add the workout a second time.
+
+A file that does not parse, a missing version, a value that is not a date, a
+blank or longer key, or more than 10,000 records rejects the whole zip before
+anything on the device changes. A file with a newer `version` is skipped and the
+rest is imported. Unknown keys next to `deletions` are ignored. Zips from builds
+that predate the file don't have one, and older builds ignore it.
 
 ### `tracked_day_boundary.json` / `tracked_day_boundary.csv`
 
