@@ -308,6 +308,14 @@ void main() {
     });
   }
 
+  testWidgets('the new custom food button says what it does', (tester) async {
+    await _register();
+    await tester.pumpWidget(_app([]));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip(l10nEn.newCustomMealLabel), findsOneWidget);
+  });
+
   // #641: scanning is how many people log, so the way in is a labelled tile
   // the width of a third of the screen, not an icon inside the search field.
   // Each case also opens the scanner, so a tile that fits but no longer

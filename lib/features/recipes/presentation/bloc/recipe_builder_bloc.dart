@@ -216,6 +216,10 @@ class RecipeBuilderBloc
     SaveRecipeEvent event,
     Emitter<RecipeBuilderState> emit,
   ) async {
+    // A second tap on Save can land before the rebuild that removes the
+    // button. A duplicated recipe has no id until it is saved, so it would
+    // be stored twice.
+    if (state.isSaving || state.didSave) return;
     final trimmedName = state.name.trim();
     if (trimmedName.isEmpty) {
       emit(state.copyWith(saveError: SaveError.nameRequired));
