@@ -8,6 +8,7 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dar
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_bottom_sheet.dart';
+import 'package:opennutritracker/features/meal_detail/util/default_amount.dart';
 import 'package:opennutritracker/features/meal_detail/util/meal_quantity_converter.dart';
 import 'package:opennutritracker/features/meal_detail/util/package_portion.dart';
 import 'package:opennutritracker/features/meal_detail/util/quick_serving_option.dart';
@@ -124,6 +125,26 @@ void main() {
       expect(opensOnPackage(food(servingSize: '1 bar')), isTrue);
       expect(opensOnPackage(food(serving: 0)), isTrue);
     });
+  });
+
+  test('a food without a weight has no package and opens on a serving', () {
+    // Counted in servings (#1751), whatever the package says or the raw-units
+    // preference asks for.
+    final meal = food().asCountedInServings();
+    expect(packageAmountOf(meal), isNull);
+    expect(offersUnit(meal, packageUnitFor(food())), isFalse);
+    for (final raw in [false, true]) {
+      for (final imperial in [false, true]) {
+        expect(
+          defaultAmountOf(
+            meal,
+            usesImperialUnits: imperial,
+            defaultToRawFoodUnits: raw,
+          ),
+          (unit: 'serving', quantity: 1.0),
+        );
+      }
+    }
   });
 
   test('the label carries the weight, in imperial units too', () {

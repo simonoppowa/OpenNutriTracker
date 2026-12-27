@@ -7,13 +7,14 @@ import 'package:opennutritracker/features/meal_detail/util/package_portion.dart'
 ///
 /// One serving where the food has one the app can scale, or one small package
 /// (#1755); otherwise 100 g/ml, or 1 oz/fl oz in imperial for a food that has
-/// those units. A user who prefers raw units (#1126) always gets the latter.
+/// those units. A user who prefers raw units (#1126) always gets the latter,
+/// except for a food counted in servings, which has no weight (#1751).
 ({String unit, double quantity}) defaultAmountOf(
   MealEntity meal, {
   required bool usesImperialUnits,
   required bool defaultToRawFoodUnits,
 }) {
-  if (!defaultToRawFoodUnits) {
+  if (!defaultToRawFoodUnits || meal.isCountedInServings) {
     if (opensOnPackage(meal)) return (unit: packageUnitFor(meal), quantity: 1);
     // `scalableServingQuantity`, not `hasServingValues` (#629): the latter is
     // true for a record whose serving is unparseable text, and nothing can

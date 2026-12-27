@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/presentation/widgets/bottom_sheet_safe_area.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -21,6 +22,7 @@ import 'package:opennutritracker/features/meal_detail/util/package_portion.dart'
 import 'package:opennutritracker/features/meal_detail/util/quick_serving_option.dart';
 import 'package:opennutritracker/features/meal_detail/util/unit_change.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class MealDetailBottomSheet extends StatefulWidget {
   final MealEntity product;
@@ -70,6 +72,8 @@ class MealDetailBottomSheet extends StatefulWidget {
 }
 
 class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
+  static final _log = Logger('MealDetailBottomSheet');
+
   final _quantityFocusNode = FocusNode();
 
   /// Set from the first tap on Add until its submission ends. The save can
@@ -315,7 +319,8 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                                   ..._getSolidUnitDropdownItems(context),
                                 if (offersLiquidUnits(widget.product))
                                   ..._getLiquidUnitDropdownItems(context),
-                                ..._getOtherDropdownItems(context),
+                                if (offersBaseUnit(widget.product))
+                                  ..._getOtherDropdownItems(context),
                               ],
                               onChanged: (value) {
                                 if (value != null) _onUnitSelected(value);
@@ -548,14 +553,33 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
 
     // The refreshes below only see the intake once it is stored, which
     // can wait for the tracked-day lock (#1317).
-    await widget.mealDetailBloc.addIntake(
-      context,
-      widget.mealDetailBloc.state.selectedUnit,
-      widget.mealDetailBloc.state.totalQuantityConverted,
-      widget.intakeTypeEntity,
-      widget.product,
-      widget.day,
-    );
+    //
+    // A write that failed, or that a profile switch dropped, says so and
+    // stays on the page so the user can try again; "Added" would claim a
+    // food the diary does not have.
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    final bool written;
+    try {
+      written = await widget.mealDetailBloc.addIntake(
+        context,
+        widget.mealDetailBloc.state.selectedUnit,
+        widget.mealDetailBloc.state.totalQuantityConverted,
+        widget.intakeTypeEntity,
+        widget.product,
+        widget.day,
+      );
+    } catch (error, stackTrace) {
+      _log.severe('Adding the intake failed', error, stackTrace);
+      // Caught here, it no longer reaches crash reports on its own.
+      Sentry.captureException(error, stackTrace: stackTrace);
+      _showNotAdded(messenger, s.infoIntakeNotSavedLabel);
+      return;
+    }
+    if (!written) {
+      _showNotAdded(messenger, s.infoIntakeProfileChangedLabel);
+      return;
+    }
 
     // Refresh Home Page
     locator<HomeBloc>().add(const LoadItemsEvent());
@@ -572,6 +596,12 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
     Navigator.of(
       context,
     ).popUntil(namedRouteOrFirst(NavigationOptions.mainRoute));
+  }
+
+  void _showNotAdded(ScaffoldMessengerState messenger, String message) {
+    messenger
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   // #212: Check if this meal was already added today for the same meal type
@@ -634,7 +664,9 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
     // servingSize string rather than null. An empty (or whitespace-only)
     // description should fall through to the constructed label so the option
     // doesn't render blank — otherwise '' wins over the ?? fallback (#495).
-    final servingSize = widget.product.servingSize;
+    final servingSize = widget.product.isCountedInServings
+        ? S.of(context).servingLabel
+        : widget.product.servingSize;
     // Serving labels are stored in English (see MealEntity._spServingLabel);
     // translate the common household units at display time.
     final servingLabel = (servingSize != null && servingSize.trim().isNotEmpty)
@@ -731,11 +763,15 @@ bool offersServingUnit(MealEntity meal) => meal.scalableServingQuantity != null;
 
 /// Whether the unit dropdown lists g and oz for [meal].
 bool offersSolidUnits(MealEntity meal) =>
-    meal.isSolid || !meal.isLiquid && !meal.isSolid;
+    meal.isSolid || !meal.isLiquid && offersBaseUnit(meal);
 
 /// Whether the unit dropdown lists ml and fl oz for [meal].
 bool offersLiquidUnits(MealEntity meal) =>
-    meal.isLiquid || !meal.isLiquid && !meal.isSolid;
+    meal.isLiquid || !meal.isSolid && offersBaseUnit(meal);
+
+/// Whether the unit dropdown lists g/ml for [meal]: always, except for a food
+/// counted in servings, which has no weight to measure against (#1751).
+bool offersBaseUnit(MealEntity meal) => !meal.isCountedInServings;
 
 /// Whether [unit] is one of the values the unit dropdown offers for [meal].
 /// A value it does not list would fail the dropdown's assertion.
@@ -754,5 +790,5 @@ bool offersUnit(MealEntity meal, String unit) {
       unit == UnitDropdownItem.flOz.toString()) {
     return offersLiquidUnits(meal);
   }
-  return unit == UnitDropdownItem.gml.toString();
+  return unit == UnitDropdownItem.gml.toString() && offersBaseUnit(meal);
 }

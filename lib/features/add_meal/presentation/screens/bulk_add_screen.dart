@@ -1468,7 +1468,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
     final unit = row.effectiveUnit;
     final base = convertQuantityToBaseUnit(quantity, unit, meal);
     final s = S.of(context);
-    if (isPortionUnit(unit)) {
+    if (isPortionUnit(unit) && !meal.isCountedInServings) {
       final baseUnit = meal.isLiquid ? s.milliliterUnit : s.gramUnit;
       return '≈ ${base.round()} $baseUnit';
     }
@@ -1794,18 +1794,14 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
   }
 
   void _showQuickAdd() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => QuickAddBottomSheet(
-        intakeType: _args.intakeTypeEntity,
-        day: _args.day,
-        logTray: _args.logTray,
-        // The reviewed rows join the list only when the batch is confirmed,
-        // so logging this entry on its own would leave and lose them.
-        addsToListOnly: true,
-      ),
+    showQuickAddBottomSheet(
+      context,
+      intakeType: _args.intakeTypeEntity,
+      day: _args.day,
+      logTray: _args.logTray,
+      // The reviewed rows join the list only when the batch is confirmed,
+      // so logging this entry on its own would leave and lose them.
+      addsToListOnly: true,
     );
   }
 

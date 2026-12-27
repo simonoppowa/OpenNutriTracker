@@ -190,7 +190,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     var quantity = item.quantity!;
     if (!offersUnit(meal, unit)) {
       unit = _baseUnitFor(meal);
-      quantity = item.amount;
+      // A row whose food has since lost its weight cannot be converted.
+      quantity = meal.isCountedInServings ? 1 : item.amount;
     }
     _initialUnit = unit;
     _initialQuantity = quantity.toQuantityText();
@@ -210,8 +211,11 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     );
   }
 
-  /// The g, ml or g/ml unit the dropdown always offers for [meal].
-  static String _baseUnitFor(MealEntity meal) => meal.isLiquid
+  /// The g, ml or g/ml unit the dropdown always offers for [meal], or a
+  /// serving where that is the only unit it has.
+  static String _baseUnitFor(MealEntity meal) => meal.isCountedInServings
+      ? UnitDropdownItem.serving.toString()
+      : meal.isLiquid
       ? UnitDropdownItem.ml.toString()
       : meal.isSolid
       ? UnitDropdownItem.g.toString()
