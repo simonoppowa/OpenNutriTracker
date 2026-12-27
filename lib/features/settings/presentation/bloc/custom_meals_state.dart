@@ -14,6 +14,13 @@ class CustomMealsLoadedState extends CustomMealsState {
 
 class CustomMealsFailedState extends CustomMealsState {}
 
+/// Emitted when a delete or merge failed, so the UI can say so over the
+/// list, which still holds the meal to try again with. Extends
+/// [CustomMealsLoadedState] for the same reason as [CustomMealsMergedState].
+class CustomMealsChangeFailedState extends CustomMealsLoadedState {
+  CustomMealsChangeFailedState({required super.meals});
+}
+
 /// Emitted after a successful merge so the UI can surface a snackbar
 /// referencing the survivor and the count of rewritten diary entries.
 /// Extends [CustomMealsLoadedState] so existing list-rendering code keeps

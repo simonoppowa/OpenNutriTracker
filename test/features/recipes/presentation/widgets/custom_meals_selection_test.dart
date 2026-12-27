@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -36,6 +37,7 @@ void main() {
     final unused = _Unused();
     final bloc = CustomMealsBloc(
       library,
+      unused,
       unused,
       unused,
       unused,
@@ -313,7 +315,8 @@ class _Unused
         DeleteIntakeUsecase,
         AddTrackedDayUsecase,
         MergeCustomMealsUseCase,
-        FavouriteMealRepository {
+        FavouriteMealRepository,
+        OtherProfileDiariesUsecase {
   @override
   Future<void> keepLatestCustomMealSnapshot(String libraryKey) async {}
 

@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/domain/usecase/get_all_recipes_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -33,7 +34,7 @@ void main() {
       ..registerSingleton<DeleteRecipeUseCase>(fakes)
       ..registerLazySingleton(() => RecipesBloc(fakes))
       ..registerLazySingleton(
-        () => CustomMealsBloc(fakes, fakes, fakes, fakes, fakes, fakes),
+        () => CustomMealsBloc(fakes, fakes, fakes, fakes, fakes, fakes, fakes),
       );
   });
 
@@ -80,7 +81,8 @@ class _Fakes
         DeleteIntakeUsecase,
         AddTrackedDayUsecase,
         MergeCustomMealsUseCase,
-        FavouriteMealRepository {
+        FavouriteMealRepository,
+        OtherProfileDiariesUsecase {
   _Fakes(this.names);
 
   final List<String> names;

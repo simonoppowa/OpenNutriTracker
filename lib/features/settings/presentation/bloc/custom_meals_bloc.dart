@@ -3,12 +3,17 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
+import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 
 part 'custom_meals_event.dart';
 part 'custom_meals_state.dart';
@@ -22,6 +27,7 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
   final AddTrackedDayUsecase _addTrackedDayUsecase;
   final MergeCustomMealsUseCase _mergeCustomMealsUseCase;
   final FavouriteMealRepository _favouriteMealRepository; // #1307
+  final OtherProfileDiariesUsecase _otherProfileDiaries; // #1421
 
   bool _bulkDeleting = false;
 
@@ -32,6 +38,7 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
     this._addTrackedDayUsecase,
     this._mergeCustomMealsUseCase,
     this._favouriteMealRepository,
+    this._otherProfileDiaries,
   ) : super(CustomMealsInitial()) {
     on<LoadCustomMealsEvent>((event, emit) async {
       // The bulk delete shows the list itself once it is done.
@@ -53,41 +60,41 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
       emit(CustomMealsLoadingState());
       try {
         final deleted = await withTrackedDayLockOnProfile(() async {
-          // A starred meal stays on Favourites as its snapshot; bring that
-          // up to the version being deleted first.
-          await _favouriteMealRepository.keepLatestCustomMealSnapshot(
+          // The library is shared, so the entries every profile logged
+          // with the meal go with it (#1421). The meal leaves the library
+          // last: a delete that fails part-way can be run again.
+          await _otherProfileDiaries.forEachLoggingCustomMeal(
             event.mealKey,
+            onActive: () async {
+              // A starred meal stays on Favourites as its snapshot; bring
+              // that up to the version being deleted first.
+              await _favouriteMealRepository.keepLatestCustomMealSnapshot(
+                event.mealKey,
+              );
+              await _deleteEntriesOf(
+                event.mealKey,
+                await _getIntakeUsecase.getCustomMealIntakes(),
+                _deleteIntakeUsecase.deleteIntake,
+                _addTrackedDayUsecase,
+              );
+            },
+            (intakeRepository, addTrackedDayUsecase) async => _deleteEntriesOf(
+              event.mealKey,
+              await intakeRepository.getCustomMealIntakes(),
+              intakeRepository.deleteIntake,
+              addTrackedDayUsecase,
+            ),
           );
           await _customMealDataSource.deleteCustomMeal(event.mealKey);
-
-          final allCustom = await _getIntakeUsecase.getCustomMealIntakes();
-          final toDelete = allCustom
-              .where(
-                (intake) =>
-                    (intake.meal.code ?? intake.meal.name) == event.mealKey,
-              )
-              .toList();
-          for (final intake in toDelete) {
-            await _deleteIntakeUsecase.deleteIntake(intake);
-            await _addTrackedDayUsecase.removeDayCaloriesTracked(
-              intake.dateTime,
-              intake.totalKcal,
-            );
-            await _addTrackedDayUsecase.removeDayMacrosTracked(
-              intake.dateTime,
-              carbsTracked: intake.totalCarbsGram,
-              fatTracked: intake.totalFatsGram,
-              proteinTracked: intake.totalProteinsGram,
-            );
-          }
           return true;
         });
         if (deleted != true) return;
         add(LoadCustomMealsEvent());
       } catch (error) {
         log.severe(error);
-        emit(CustomMealsFailedState());
+        emit(_changeFailed());
       }
+      _reloadDiaryScreens();
     });
 
     on<RemoveCustomMealsFromLibraryEvent>((event, emit) async {
@@ -159,8 +166,58 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
         );
       } catch (error) {
         log.severe(error);
-        emit(CustomMealsFailedState());
+        emit(_changeFailed());
       }
+      _reloadDiaryScreens();
     });
+  }
+
+  /// Has Home, the Diary and Trends read the entries again, which they keep
+  /// loaded behind the Custom Meals tab. A failed delete or merge needs it
+  /// too: it may have changed some entries before it failed.
+  void _reloadDiaryScreens() {
+    locator<HomeBloc>().add(const LoadItemsEvent());
+    reloadDiaryAndTrends();
+  }
+
+  /// The state after a failed delete or merge: the list to try again from,
+  /// unless that cannot be loaded either.
+  CustomMealsState _changeFailed() {
+    try {
+      final meals = _customMealDataSource
+          .getAllCustomMeals()
+          .map(MealEntity.fromMealDBO)
+          .toList();
+      return CustomMealsChangeFailedState(meals: meals);
+    } catch (error) {
+      log.severe(error);
+      return CustomMealsFailedState();
+    }
+  }
+
+  /// Deletes the entries in [customIntakes] logged as [mealKey] and takes
+  /// them off their days' totals.
+  static Future<void> _deleteEntriesOf(
+    String mealKey,
+    List<IntakeEntity> customIntakes,
+    Future<void> Function(IntakeEntity intake) deleteIntake,
+    AddTrackedDayUsecase addTrackedDayUsecase,
+  ) async {
+    final toDelete = customIntakes
+        .where((intake) => (intake.meal.code ?? intake.meal.name) == mealKey)
+        .toList();
+    for (final intake in toDelete) {
+      await deleteIntake(intake);
+      await addTrackedDayUsecase.removeDayCaloriesTracked(
+        intake.dateTime,
+        intake.totalKcal,
+      );
+      await addTrackedDayUsecase.removeDayMacrosTracked(
+        intake.dateTime,
+        carbsTracked: intake.totalCarbsGram,
+        fatTracked: intake.totalFatsGram,
+        proteinTracked: intake.totalProteinsGram,
+      );
+    }
   }
 }

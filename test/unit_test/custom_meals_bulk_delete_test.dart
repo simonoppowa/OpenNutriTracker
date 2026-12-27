@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/data/data_source/favourite_meal_data_sourc
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
@@ -24,6 +25,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
@@ -41,6 +43,7 @@ void main() {
   late Box<RecipeDBO> recipes;
   late Box<FavouriteMealDBO> favouriteBox;
   late Box<ProfileDBO> profiles;
+  late Box<ConfigDBO> config;
   late _FailingLibrary library;
   late FavouriteMealRepository favourites;
   late AddTrackedDayUsecase addTrackedDay;
@@ -59,6 +62,8 @@ void main() {
     recipes = await Hive.openBox('bulk_delete_recipes_$tag');
     favouriteBox = await Hive.openBox('bulk_delete_favourites_$tag');
     profiles = await Hive.openBox('bulk_delete_profiles_$tag');
+    // A new tracked day reads the profile's nutrient goals (#1316).
+    config = await Hive.openBox('bulk_delete_config_$tag');
     final db = FakeHiveDBProvider(
       customMealBox: meals,
       intakeBox: intakes,
@@ -66,6 +71,7 @@ void main() {
       recipeBox: recipes,
       favouriteMealBox: favouriteBox,
       profileBox: profiles,
+      configBox: config,
     );
     library = _FailingLibrary(db);
     favourites = FavouriteMealRepository(
@@ -77,6 +83,7 @@ void main() {
     addTrackedDay = AddTrackedDayUsecase(
       TrackedDayRepository(TrackedDayDataSource(db)),
     );
+    final otherProfiles = OtherProfileDiariesUsecase(db);
     bloc = CustomMealsBloc(
       library,
       GetIntakeUsecase(
@@ -90,14 +97,24 @@ void main() {
         intakeRepository,
         addTrackedDay,
         favourites,
+        otherProfiles,
       ),
       favourites,
+      otherProfiles,
     );
   });
 
   tearDown(() async {
     await bloc.close();
-    for (final box in [meals, intakes, days, recipes, favouriteBox, profiles]) {
+    for (final box in [
+      meals,
+      intakes,
+      days,
+      recipes,
+      favouriteBox,
+      profiles,
+      config,
+    ]) {
       await box.deleteFromDisk();
     }
   });

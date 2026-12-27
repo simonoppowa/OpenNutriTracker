@@ -1099,15 +1099,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
   }
 
   void _onQuickAddPressed() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) => QuickAddBottomSheet(
-        intakeType: _mealType.getIntakeType(),
-        day: _day,
-        logTray: _logTray,
-      ),
+    showQuickAddBottomSheet(
+      context,
+      intakeType: _mealType.getIntakeType(),
+      day: _day,
+      logTray: _logTray,
     );
   }
 
