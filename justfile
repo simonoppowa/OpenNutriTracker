@@ -162,12 +162,14 @@ test_dst:
     test/unit_test/calendar_day_calc_test.dart \
     test/features/profile/presentation/widgets/weight_trend_chart_test.dart \
     test/unit_test/time_zone_travel_day_keys_test.dart \
+    test/unit_test/time_zone_travel_water_weight_test.dart \
     test/features/settings/presentation/bloc/day_boundary_logical_day_goals_test.dart \
     test/unit_test/trends_calc_test.dart \
     test/unit_test/trends_bloc_test.dart \
     test/unit_test/demo_seeder_weight_log_test.dart \
     test/features/trends/trends_page_calendar_days_test.dart
   TZ=America/Los_Angeles flutter test \
+    test/unit_test/time_zone_travel_water_weight_test.dart \
     test/features/settings/presentation/bloc/settings_bloc_nutrient_goals_persist_test.dart
   TZ=Pacific/Auckland flutter test \
     test/features/settings/presentation/bloc/settings_bloc_nutrient_goals_persist_test.dart

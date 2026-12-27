@@ -382,6 +382,16 @@
       }
     }
   },
+  "customMealServingWeightHelper": "Leave empty if you don't know it. The food can then only be logged in servings.",
+  "customMealServingWeightInvalid": "Enter a weight above 0 for one serving, or leave it empty.",
+  "customMealServingWeightLabel": "Weight of one serving ({unit}, optional)",
+  "@customMealServingWeightLabel": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
   "customMealsChangeFailedSnackbar": "Couldn't finish this change. Some entries may already have changed. Please try again.",
   "customMealsDeleteConfirmEveryProfileContent": "All diary entries that use this meal will also be removed, in every profile.",
   "customMealsDeleteConfirmTitle": "Delete custom meal?",
@@ -465,7 +475,7 @@
   "errorProductNotFound": "Product not found",
   "exportAction": "Export",
   "exportImportAppDataLabel": "Export / Import App Data",
-  "exportImportCsvRecipesNote": "CSV keeps your activity, meal log and tracked days. Recipes, favourites and any photos you've attached are JSON-only — switch to JSON if you want them in your backup.",
+  "exportImportCsvRecipesNote": "CSV keeps your activity, meal log and tracked days. Recipes, custom meals, favourites and any photos you've attached are JSON-only — switch to JSON if you want them in your backup.",
   "exportImportDescription": "You can export the app data to a zip file and import it later. This is useful if you want to backup your data or transfer it to another device.\n\nThe app does not use any cloud service to store your data.",
   "exportImportErrorLabel": "Export / Import error",
   "exportImportErrorUnreadableLabel": "The selected file could not be read. Choose the .zip backup that OpenNutriTracker exported.",
@@ -1162,6 +1172,7 @@
   "recipeTotalWeightCalculatedHelper": "Calculated from ingredients. Liquids approximated as 1 ml ≈ 1 g.",
   "recipeTotalWeightManualHelper": "Entered manually, so changing ingredients won't change it.",
   "recipeTotalWeightLabel": "Total weight (g)",
+  "recipeTotalWeightUnknownHelper": "An ingredient has no weight, so 100 g per serving is counted for it and the recipe can only be logged in servings. Weigh the dish and enter its weight here to log it by weight.",
   "recipeTotalWeightUseIngredientTotalButton": "Use ingredient total",
   "recipesEmptyHint": "Build a meal from multiple ingredients and reuse it like any other food.",
   "recipesEmptyLabel": "No recipes yet",

@@ -4,9 +4,11 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_dbo.dart';
+import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
@@ -24,8 +26,10 @@ import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/off_micronutrient_repair.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
+import 'package:opennutritracker/features/settings/domain/custom_meal_backup.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
+import 'package:opennutritracker/features/settings/domain/health_deletions_backup.dart';
 import 'package:opennutritracker/features/settings/domain/tracked_day_boundary_record.dart';
 
 /// Opens the system file picker for a single file of any type and resolves
@@ -67,6 +71,10 @@ class ImportDataUsecase {
   /// Null only in tests that do not look at the rows' keys.
   final RestoreTrackedDays? _restoreTrackedDays;
 
+  /// Null only in tests whose zips hold no saved custom meals: importing one
+  /// that does throws, rather than losing them.
+  final CustomMealDataSource? _customMealDataSource;
+
   ImportDataUsecase(
     this._userActivityRepository,
     this._intakeRepository,
@@ -79,14 +87,16 @@ class ImportDataUsecase {
     UserRepository? userRepository,
     PickImportFile pickFile = _pickAnyFile,
     RestoreTrackedDays? restoreTrackedDays,
+    CustomMealDataSource? customMealDataSource,
   }) : _userRepository = userRepository,
        _pickFile = pickFile,
-       _restoreTrackedDays = restoreTrackedDays;
+       _restoreTrackedDays = restoreTrackedDays,
+       _customMealDataSource = customMealDataSource;
 
   /// Imports user activity, intake, tracked day, and (optionally) recipe,
-  /// weight log, Custom activity template, goal settings and favourites
-  /// data from a zip file containing JSON files. Recipe, weight log,
-  /// template, goal settings and favourites files are treated as optional
+  /// custom meal, weight log, Custom activity template, goal settings and
+  /// favourites data from a zip file containing JSON files. Every file but
+  /// the activity, intake and tracked day ones is treated as optional
   /// so zips exported by older versions still import.
   ///
   /// Returns true when the import completed. Throws an
@@ -142,6 +152,20 @@ class ImportDataUsecase {
             RecipeDBO.fromJson,
           ).map(OffMicronutrientRepair.repairRecipe).toList();
 
+    // The saved custom meals (#1752), absent from zips written before they
+    // were exported.
+    final customMealFile = archive.findFile(CustomMealBackup.jsonFileName);
+    final customMealDBOs = customMealFile == null
+        ? null
+        : _decodeJsonList(
+            customMealFile,
+            MealDBO.fromJson,
+          ).map(OffMicronutrientRepair.repairMeal).toList();
+    final customMealDataSource = _customMealDataSource;
+    if (customMealDataSource == null && (customMealDBOs ?? []).isNotEmpty) {
+      throw StateError('No library to import the saved custom meals into');
+    }
+
     final weightLogFile = archive.findFile(weightLogJsonFileName);
     final weightLogDBOs = weightLogFile == null
         ? null
@@ -174,12 +198,33 @@ class ImportDataUsecase {
             ),
           );
 
-    final keyedBy = _decodeBoundary(
+    // The health records deleted before the backup (#1422), absent from
+    // zips written before they were exported or without any deletion.
+    final healthDeletions = _decodeOptional(
+      archive.findFile(HealthDeletionsBackup.jsonFileName),
+      HealthDeletionsBackup.fromJson,
+    );
+
+    final keyedBy = _decodeOptional(
       archive.findFile(TrackedDayBoundaryRecord.jsonFileName),
       TrackedDayBoundaryRecord.fromJson,
     );
 
     final imported = await withTrackedDayLockOnProfile(() async {
+      if (healthDeletions != null) {
+        // First, so a write that fails further down cannot leave a restored
+        // diary whose deleted workouts the health import would bring back.
+        // They only steer that import: a workout already in the diary, or
+        // restored by this archive, stays.
+        await _configRepository.mergeConfigHealthDeletedWorkouts(
+          HealthDeletionsBackup.forImportWindow(
+            healthDeletions,
+            now: DateTime.now(),
+            lastImportAt:
+                (await _configRepository.getConfigDBO()).healthLastImportAt,
+          ),
+        );
+      }
       await _writeEntriesAndRows(
         userActivityDBOs,
         intakeDBOs,
@@ -188,6 +233,9 @@ class ImportDataUsecase {
       );
       if (recipeDBOs != null) {
         await _recipeRepository.addAllRecipeDBOs(recipeDBOs);
+      }
+      for (final meal in customMealDBOs ?? const <MealDBO>[]) {
+        await customMealDataSource?.restoreCustomMeal(meal);
       }
       if (weightLogDBOs != null) {
         await _weightLogRepository.addAllEntries(weightLogDBOs);
@@ -241,9 +289,9 @@ class ImportDataUsecase {
   /// Symmetric CSV counterpart to [importData]. Reads a zip produced by
   /// `ExportDataUsecase.exportData(format: ExportFormat.csv)` and feeds
   /// each CSV through the matching `parse...FromCsv` helper on
-  /// [CsvDataExporter]. Recipes, photos, the weight log and Custom
-  /// activity templates are intentionally not handled here — CSV export
-  /// omits them by design (nested or binary shapes don't flatten
+  /// [CsvDataExporter]. Recipes, custom meals, photos, the weight log and
+  /// Custom activity templates are intentionally not handled here — CSV
+  /// export omits them by design (nested or binary shapes don't flatten
   /// cleanly), so a CSV-only round trip does not restore them. A user
   /// who needs them in their backup should choose the JSON format
   /// instead.
@@ -271,7 +319,7 @@ class ImportDataUsecase {
       CsvDataExporter.parseTrackedDaysFromCsv,
     );
 
-    final keyedBy = _decodeBoundary(
+    final keyedBy = _decodeOptional(
       archive.findFile(TrackedDayBoundaryRecord.csvFileName),
       TrackedDayBoundaryRecord.fromCsv,
     );
@@ -332,10 +380,10 @@ class ImportDataUsecase {
     );
   });
 
-  /// The boundary the archive's rows are keyed by, from [entry], or null
-  /// when the archive records none (#1317). A record that is not a
-  /// boundary rejects the archive, like any other unreadable entry.
-  int? _decodeBoundary(ArchiveFile? entry, int? Function(String) parse) {
+  /// What [parse] reads from [entry], or null when the archive has no such
+  /// entry. An entry [parse] refuses rejects the archive, like any other
+  /// unreadable one.
+  T? _decodeOptional<T>(ArchiveFile? entry, T? Function(String) parse) {
     if (entry == null) return null;
     return ExportImportFailure.guardSync(
       ExportImportFailureReason.unreadableOrWrongFormat,
