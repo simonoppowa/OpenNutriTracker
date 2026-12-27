@@ -118,7 +118,7 @@ class OpenAiMealItemsApi implements MealItemsApi {
       _log.warning('Interpreter call failed with ${response.statusCode}');
       throw MealInterpreterException(
         'provider returned ${response.statusCode}',
-        failure: _failureFor(response.statusCode, _errorFields(response.body)),
+        failure: _failureFor(response.statusCode, _errorFields(response)),
         statusCode: response.statusCode,
       );
     }
@@ -223,9 +223,11 @@ class OpenAiMealItemsApi implements MealItemsApi {
   /// `error.type` can still be `insufficient_quota`"* — so `code` may carry
   /// something narrower than the state the app has to act on, and reading it
   /// alone would miss exactly the accounts whose cause is spelled out.
-  static ({String? code, String? type}) _errorFields(String body) {
+  static ({String? code, String? type}) _errorFields(http.Response response) {
     try {
-      final decoded = jsonDecode(body);
+      // Decoded in here because `Response.body` throws on bytes that do not
+      // match the charset the server claimed.
+      final decoded = jsonDecode(response.body);
       if (decoded is Map && decoded['error'] is Map) {
         final error = decoded['error'] as Map;
         return (
@@ -269,7 +271,10 @@ class OpenAiMealItemsApi implements MealItemsApi {
     int statusCode,
     ({String? code, String? type}) error,
   ) => switch (statusCode) {
-    401 || 403 => MealInterpreterFailure.auth,
+    401 => MealInterpreterFailure.auth,
+    // Documented first as "Country, region, or territory not supported",
+    // which a working key does not change (#1710).
+    403 => MealInterpreterFailure.forbidden,
     400 when error.code == 'model_not_found' =>
       MealInterpreterFailure.unsupported,
     400 || 422 => MealInterpreterFailure.rejected,
