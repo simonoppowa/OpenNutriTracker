@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:horizontal_picker/horizontal_picker.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_picker_bounds.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/feet_inches_input.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/horizontal_picker.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class SetHeightDialog extends StatefulWidget {
@@ -69,7 +69,6 @@ class _SetHeightDialogState extends State<SetHeightDialog> {
               else
                 HorizontalPicker(
                   height: 100,
-                  backgroundColor: Colors.transparent,
                   minValue: minHeight,
                   maxValue: maxHeight,
                   divisions: 400,

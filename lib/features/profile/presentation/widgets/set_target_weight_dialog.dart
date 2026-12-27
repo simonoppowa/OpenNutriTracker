@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:horizontal_picker/horizontal_picker.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_picker_bounds.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/body_weight_input.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/horizontal_picker.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// Outcome of [SetTargetWeightDialog]. The dialog has three exits:
@@ -130,10 +130,8 @@ class _SetTargetWeightDialogState extends State<SetTargetWeightDialog> {
               else
                 HorizontalPicker(
                   height: 100,
-                  backgroundColor: Colors.transparent,
                   minValue: minWeight,
                   maxValue: maxWeight,
-                  initialPosition: InitialPosition.center,
                   divisions: 1000,
                   suffix: isImperial
                       ? S.of(context).lbsLabel

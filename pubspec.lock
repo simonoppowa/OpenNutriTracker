@@ -839,14 +839,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.10.0"
-  horizontal_picker:
-    dependency: "direct main"
-    description:
-      name: horizontal_picker
-      sha256: "0b7303c353d5b824046fd23f2f87bf9c08cc21725a3bdca2613b95843db836d4"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.2.0"
   http:
     dependency: "direct main"
     description:
