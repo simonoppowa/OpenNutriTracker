@@ -64,10 +64,17 @@
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules">
+        <!-- singleTask, so there is only ever one MainActivity: a second one
+             brings a second Flutter engine, and two engines writing the same
+             Hive files damage them. singleTop only reuses the activity at the
+             top of the task the intent lands in, which misses Health Connect's
+             "privacy policy" link and a notification tapped while a picker is
+             open. The price is that an intent closes whatever is open above
+             MainActivity, such as a picker or the camera. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"

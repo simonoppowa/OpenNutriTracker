@@ -223,7 +223,7 @@ class MainActivity : FlutterFragmentActivity() {
         }
 
     /**
-     * The activity is `launchMode="singleTop"`, so Health Connect reaching a
+     * The activity is `launchMode="singleTask"`, so Health Connect reaching a
      * process that is already running delivers the intent here instead of
      * starting a new activity. Reading only the launching intent would work
      * exactly once per process and then quietly stop.
