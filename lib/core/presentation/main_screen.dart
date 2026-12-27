@@ -31,6 +31,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   int _selectedPageIndex = 0;
   bool _isDemoData = false;
 
+  static const _diaryPageIndex = 1;
+
+  /// The day picked in the Diary, null while it is on "today".
+  final _diaryPickedDay = ValueNotifier<DateTime?>(null);
+
   /// Guards against two lifecycle events asking the platform at once. The
   /// platform side clears the flag on read, so a race would not open the
   /// screen twice — but it would spend two channel round trips finding out.
@@ -59,6 +64,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     _diaryReloads.cancel();
+    _diaryPickedDay.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -119,7 +125,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   void didChangeDependencies() {
     _bodyPages = [
       const HomePage(),
-      const DiaryPage(),
+      DiaryPage(pickedDay: _diaryPickedDay),
       const TrendsPage(),
       const ProfilePage(),
     ];
@@ -222,29 +228,28 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _onFabPressed(BuildContext context) async {
+    // The day in view: a day picked in the Diary while that tab is open,
+    // otherwise now, which keeps the time of day.
+    final pickedDay = _selectedPageIndex == _diaryPageIndex
+        ? _diaryPickedDay.value
+        : null;
+    final day = pickedDay ?? DateTime.now();
     final config = await locator<GetConfigUsecase>().getConfig();
     if (!context.mounted) return;
     final onTrends = _bodyPages[_selectedPageIndex] is TrendsPage;
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      // A tall sheet (large font) stops below the status bar.
-      useSafeArea: true,
-      builder: (_) {
-        return AddItemBottomSheet(
-          day: DateTime.now(),
-          showActivityTracking: config.showActivityTracking,
-          usesImperialUnits: config.usesImperialFoodUnits,
-          suggestedType: MealTypeSuggester.suggestFromTime(
-            DateTime.now(),
-            mealSharesPct: config.mealKcalSharesPct,
-          ),
-          // #531: on Trends the weight leads the sheet, food stays below it.
-          onAddWeight: onTrends
-              ? () => logWeightFromTrends(context, config.bodyWeightUnit)
-              : null,
-        );
-      },
+    showAddItemBottomSheet(
+      context,
+      day: day,
+      showActivityTracking: config.showActivityTracking,
+      usesImperialUnits: config.usesImperialFoodUnits,
+      suggestedType: MealTypeSuggester.suggestFromTime(
+        DateTime.now(),
+        mealSharesPct: config.mealKcalSharesPct,
+      ),
+      // #531: on Trends the weight leads the sheet, food stays below it.
+      onAddWeight: onTrends
+          ? () => logWeightFromTrends(context, config.bodyWeightUnit)
+          : null,
     );
   }
 }
