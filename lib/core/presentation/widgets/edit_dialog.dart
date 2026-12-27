@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/presentation/widgets/logged_food_nutrients
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class EditDialog extends StatefulWidget {
@@ -21,6 +22,9 @@ class EditDialog extends StatefulWidget {
 
 class _EditDialogState extends State<EditDialog> {
   late TextEditingController amountEditingController;
+
+  /// Edited in servings, the only amount a food without a weight has (#1751).
+  bool get _countsServings => widget.intakeEntity.meal.isCountedInServings;
 
   @override
   void initState() {
@@ -65,7 +69,9 @@ class _EditDialogState extends State<EditDialog> {
             inputFormatters: CustomTextInputFormatter.doubleOnly(),
             decoration: InputDecoration(
               labelText: S.of(context).quantityLabel,
-              suffixText: _convertUnit(widget.intakeEntity.meal.mealUnit ?? ''),
+              suffixText: _countsServings
+                  ? S.of(context).servingLabel
+                  : _convertUnit(widget.intakeEntity.meal.mealUnit ?? ''),
             ),
           ),
         ],
@@ -100,6 +106,7 @@ class _EditDialogState extends State<EditDialog> {
   }
 
   double _convertValue(double value, String? unit) {
+    if (_countsServings) return value / MealEntity.countedServing;
     switch (unit) {
       case 'g':
         return widget.usesImperialUnits ? UnitCalc.gToOz(value) : value;
@@ -111,6 +118,7 @@ class _EditDialogState extends State<EditDialog> {
   }
 
   double _convertBackToMetricValue(double value, String? unit) {
+    if (_countsServings) return value * MealEntity.countedServing;
     switch (unit) {
       case 'g':
         return widget.usesImperialUnits ? UnitCalc.ozToG(value) : value;

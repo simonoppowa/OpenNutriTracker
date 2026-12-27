@@ -58,7 +58,7 @@ Future<int> ensureTrackedDayTotalsFinite(
     var protein = 0.0;
     for (final intake in intakes) {
       if (!DayBoundaryCalc.isMomentInLogicalDayMinutes(
-        day.day,
+        day.calendarDay,
         intake.dateTime,
         offsetMinutes,
       )) {

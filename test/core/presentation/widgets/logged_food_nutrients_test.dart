@@ -39,13 +39,22 @@ IntakeEntity _intake({
   MealSourceEntity source = MealSourceEntity.off,
   double? energyKcal100 = 200,
   double amount = 150,
+  bool countedInServings = false,
 }) => IntakeEntity(
   id: 'i',
   unit: 'g',
   amount: amount,
   type: IntakeTypeEntity.lunch,
   dateTime: DateTime.utc(2026, 11, 3),
-  meal: MealEntity(
+  meal: _meal(source, energyKcal100, countedInServings),
+);
+
+MealEntity _meal(
+  MealSourceEntity source,
+  double? energyKcal100,
+  bool countedInServings,
+) {
+  final meal = MealEntity(
     code: '123',
     name: 'Muesli',
     brands: 'Acme',
@@ -66,8 +75,9 @@ IntakeEntity _intake({
       iron100: 4,
     ),
     source: source,
-  ),
-);
+  );
+  return countedInServings ? meal.asCountedInServings() : meal;
+}
 
 void main() {
   final locator = GetIt.instance;
@@ -159,6 +169,29 @@ void main() {
     // Saturated fat is not in the record.
     expect(inSheet('—'), findsWidgets);
   });
+
+  for (final imperial in [false, true]) {
+    testWidgets('a food without a weight shows the totals of the servings '
+        'eaten (imperial: $imperial)', (tester) async {
+      // Two servings, stored as 100 each (#1751).
+      await pumpRow(
+        tester,
+        intake: _intake(
+          source: MealSourceEntity.custom,
+          amount: 200,
+          countedInServings: true,
+        ),
+        imperial: imperial,
+      );
+      await openFromMenu(tester);
+
+      expect(inSheet(' / 2 servings'), findsOneWidget);
+      expect(inSheet(l10nEn.mealNutrientsTotalLabel), findsOneWidget);
+      expect(inSheet(l10nEn.perServingLabel), findsNothing);
+      expect(inSheet('400 kcal'), findsNWidgets(2));
+      expect(inSheet('120.0g'), findsOneWidget, reason: 'carbs');
+    });
+  }
 
   testWidgets('the row, the headline and the table give the same energy', (
     tester,

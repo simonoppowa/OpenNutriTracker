@@ -406,6 +406,7 @@ void main() {
         for (final failure in [
           MealInterpreterFailure.transient,
           MealInterpreterFailure.timeout,
+          MealInterpreterFailure.cutOff,
           MealInterpreterFailure.auth,
           MealInterpreterFailure.billing,
           MealInterpreterFailure.rejected,
