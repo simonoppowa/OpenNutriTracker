@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_custom_activity_template_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_custom_activity_templates_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/utils/demo/unsplash_attribution.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
@@ -730,10 +731,16 @@ Future<void> seedRecipes(DateTime now, DemoFoods foods) async {
   }
 }
 
+/// Skipped when a template of that name exists: templates are saved by name
+/// in a library every profile shares, so this would overwrite a user's own.
 Future<void> seedCustomActivityTemplate() async {
+  const name = 'Gym session';
+  final saved = await locator<GetCustomActivityTemplatesUsecase>()
+      .getAllTemplates();
+  if (saved.any((template) => template.name == name)) return;
   await locator<AddCustomActivityTemplateUsecase>().addTemplate(
     const CustomActivityTemplateEntity(
-      name: 'Gym session',
+      name: name,
       typicalKcal: 400,
       notes: 'Full-body strength training',
     ),
