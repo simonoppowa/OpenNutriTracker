@@ -65,7 +65,12 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     _calendarDayBloc = locator<CalendarDayBloc>();
     _mealDetailBloc = locator<MealDetailBloc>();
     _activityDetailBloc = locator<ActivityDetailBloc>();
-    if (_diaryBloc.state is DiaryLoadedState) _loadedToday = _currentDate;
+    if (_diaryBloc.state is! DiaryInitial) _loadedToday = _currentDate;
+    // The bloc outlives the page: one built anew, as on a profile switch,
+    // opens on today while the bloc is still on the day last looked at.
+    if (_calendarDayBloc.state is! CalendarDayInitial) {
+      _calendarDayBloc.add(LoadCalendarDayEvent(_selectedDate));
+    }
     super.initState();
   }
 
@@ -300,6 +305,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
       intakeEntity.meal,
       DateTime.now(),
     );
+    _diaryBloc.add(const LoadDiaryYearEvent());
     _diaryBloc.updateHomePage();
   }
 
@@ -334,6 +340,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
         DateTime.now(),
       );
     }
+    _diaryBloc.add(const LoadDiaryYearEvent());
     _diaryBloc.updateHomePage();
   }
 
