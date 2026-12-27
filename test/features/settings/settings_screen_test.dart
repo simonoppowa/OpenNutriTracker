@@ -35,10 +35,15 @@ import '../../helpers/test_l10n.dart';
 /// real one renders — and skips Hive, `package_info`, and the cache size
 /// read, none of which are what these tests are about.
 class _FakeSettingsBloc extends Fake implements SettingsBloc {
-  _FakeSettingsBloc({this.accentColor, this.useMaterialYou = false});
+  _FakeSettingsBloc({
+    this.accentColor,
+    this.useMaterialYou = false,
+    this.customTrackersEnabled = false,
+  });
 
   final int? accentColor;
   final bool useMaterialYou;
+  final bool customTrackersEnabled;
 
   @override
   SettingsState get state => SettingsLoadedState(
@@ -48,6 +53,7 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
     false,
     accentColor: accentColor,
     useMaterialYou: useMaterialYou,
+    customTrackersEnabled: customTrackersEnabled,
   );
 
   @override
@@ -64,6 +70,15 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   @override
   Future<void> setShowMealMacros(bool showMealMacros) =>
       (mealMacrosSaved = Completer<void>()).future;
+
+  final savedCustomTrackers = <bool>[];
+  Completer<void>? customTrackersSaved;
+
+  @override
+  Future<void> setCustomTrackersEnabled(bool enabled) {
+    savedCustomTrackers.add(enabled);
+    return (customTrackersSaved = Completer<void>()).future;
+  }
 }
 
 /// The screen resolves these in `initState` and only calls them from
@@ -546,6 +561,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
     await tester.tap(tile);
     await tester.pumpAndSettle();
 
@@ -558,6 +574,53 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(diaryBloc.added, contains(isA<LoadDiaryYearEvent>()));
+  });
+
+  testWidgets('switching the custom trackers on reloads the Diary once it is '
+      'stored (#1304)', (tester) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    final tile = find.text(l10nEn.customTrackersLabel);
+    await tester.scrollUntilVisible(
+      tile,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(l10nEn.manageCustomTrackersLabel), findsNothing);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+
+    final settingsBloc = locator<SettingsBloc>() as _FakeSettingsBloc;
+    final diaryBloc = locator<DiaryBloc>() as _FakeDiaryBloc;
+    expect(settingsBloc.savedCustomTrackers, [true]);
+    expect(diaryBloc.added, isEmpty);
+
+    settingsBloc.customTrackersSaved!.complete();
+    await tester.pumpAndSettle();
+    expect(diaryBloc.added, contains(isA<LoadDiaryYearEvent>()));
+  });
+
+  testWidgets('switched on, the custom trackers can be managed from the '
+      'settings and switched off again', (tester) async {
+    final settingsBloc = _FakeSettingsBloc(customTrackersEnabled: true);
+    locator.unregister<SettingsBloc>();
+    locator.registerSingleton<SettingsBloc>(settingsBloc);
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text(l10nEn.manageCustomTrackersLabel),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text(l10nEn.customTrackersLabel));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10nEn.customTrackersLabel));
+    await tester.pump();
+
+    expect(settingsBloc.savedCustomTrackers, [false]);
   });
 
   testWidgets('Support OpenNutriTracker is the first About row, with a '

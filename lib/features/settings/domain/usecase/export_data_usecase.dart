@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/custom_activity_template_repository.dart';
+import 'package:opennutritracker/core/data/repository/custom_tracker_repository.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
@@ -79,6 +80,9 @@ class ExportDataUsecase {
   /// Null only in tests that do not look at the user's goal settings.
   final UserRepository? _userRepository;
 
+  /// Null only in tests that do not look at the custom trackers.
+  final CustomTrackerRepository? _customTrackerRepository;
+
   /// Seam for tests: `FilePicker.saveFile` is static and needs a platform
   /// channel.
   final SaveExportFile _saveFile;
@@ -94,21 +98,23 @@ class ExportDataUsecase {
     this._configRepository,
     this._favouriteMealRepository, {
     UserRepository? userRepository,
+    CustomTrackerRepository? customTrackerRepository,
     SaveExportFile saveFile = _saveWithFilePicker,
   }) : _userRepository = userRepository,
+       _customTrackerRepository = customTrackerRepository,
        _saveFile = saveFile;
 
   /// Exports user activity, intake, tracked day, recipe, custom meal,
-  /// weight-log, Custom activity template and favourites data, plus the
-  /// profile's goal settings, to a zip at a user-specified location, in the
-  /// [format] the user picked.
+  /// weight-log, Custom activity template, favourites and custom tracker
+  /// data, plus the profile's goal settings, to a zip at a user-specified
+  /// location, in the [format] the user picked.
   ///
   /// JSON export contains JSON files only and is what the app re-imports
   /// from. CSV export contains CSV files only and is intended for
   /// opening in a spreadsheet — recipes, custom meals, photos, the weight
-  /// log, Custom activity templates, goal settings and favourites are
-  /// omitted from CSV because their shape doesn't flatten cleanly. A user
-  /// who wants both can run the export twice. See `docs/export-format.md`
+  /// log, Custom activity templates, goal settings, favourites and custom
+  /// trackers are omitted from CSV because their shape doesn't flatten
+  /// cleanly. A user who wants both can run the export twice. See `docs/export-format.md`
   /// for the schema.
   ///
   /// Returns the [SavedExport] once the zip is written, or null when the
@@ -405,6 +411,25 @@ class ExportDataUsecase {
             templatesBytes,
           ),
         );
+
+        // The custom trackers and what was logged on them (#1304), whether
+        // or not they are switched on.
+        final customTrackers = _customTrackerRepository;
+        if (customTrackers != null) {
+          for (final (name, rows) in [
+            (
+              CustomTrackerRepository.trackersFileName,
+              customTrackers.getAllTrackersDBO().map((t) => t.toJson()),
+            ),
+            (
+              CustomTrackerRepository.eventsFileName,
+              customTrackers.getAllEventsDBO().map((e) => e.toJson()),
+            ),
+          ]) {
+            final bytes = utf8.encode(jsonEncode(rows.toList()));
+            archive.addFile(ArchiveFile(name, bytes.length, bytes));
+          }
+        }
 
         // The profile's goal settings (#1363), so a restore after a reset or
         // a reinstall brings back the goals and not just the diary. The

@@ -83,6 +83,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           healthImportEnabled: userConfig.healthImportEnabled,
           healthWorkoutKcalMultiplier: userConfig.healthWorkoutKcalMultiplier,
           defaultToRawFoodUnits: userConfig.defaultToRawFoodUnits,
+          customTrackersEnabled: userConfig.customTrackersEnabled,
         ),
       );
     });
@@ -121,6 +122,10 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
 
   void setShowActivityTracking(bool showActivityTracking) {
     _addConfigUsecase.setConfigShowActivityTracking(showActivityTracking);
+  }
+
+  Future<void> setCustomTrackersEnabled(bool enabled) {
+    return _addConfigUsecase.setConfigCustomTrackersEnabled(enabled);
   }
 
   Future<void> setHealthImportEnabled(bool enabled) {

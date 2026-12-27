@@ -391,9 +391,9 @@
   "dataCollectionLabel": "Send crash reports to help fix bugs. No food log or weight data is included.",
   "deleteAllLabel": "Delete all",
   "settingsDeleteAllDataLabel": "Reset profile data",
-  "settingsDeleteAllDataSubtitle": "Profile, meals, activities, weight history and fasting sessions",
+  "settingsDeleteAllDataSubtitle": "Profile, meals, activities, weight history, fasting sessions and custom trackers",
   "settingsDeleteAllDataConfirmTitle": "Reset profile data?",
-  "settingsDeleteAllDataConfirmContent": "This removes your profile, meals, activities, weight history and fasting sessions for the current profile only. It also removes any AI provider key and server address, which are shared by every profile on this device. Shared content (custom meals, recipes, activity templates) and the Open Food Facts and USDA Food Data Central catalogues are not affected. This cannot be undone.",
+  "settingsDeleteAllDataConfirmContent": "This removes your profile, meals, activities, weight history, fasting sessions and custom trackers for the current profile only. It also removes any AI provider key and server address, which are shared by every profile on this device. Shared content (custom meals, recipes, activity templates) and the Open Food Facts and USDA Food Data Central catalogues are not affected. This cannot be undone.",
   "policyChangeNoticeTitle": "We updated the privacy policy",
   "policyChangeNoticeBody": "Nothing the app does has changed. What changed is how much of it we tell you.\n\nServices that were always receiving your searches are now named. There is a new section covering health data, for the workout import you can switch on. And we now disclose the approximate location our food-search backend records alongside a request, and keeps for 24 hours.\n\nYour diary stays on your device, as it always has.",
   "policyChangeNoticeReadAction": "Read the policy",
@@ -1731,5 +1731,61 @@
   "removeIngredientLabel": "Remove ingredient",
   "@removeIngredientLabel": {
     "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
+  },
+  "customTrackersLabel": "Custom trackers",
+  "@customTrackersLabel": {
+    "description": "Things the user counts under names of their own, such as cups of tea. Title of the Settings switch and of the section in the Diary."
+  },
+  "settingsCustomTrackersSubtitle": "Count anything you name, such as cups of tea. The Diary shows how often and when. Calories, goals and streaks stay the same.",
+  "manageCustomTrackersLabel": "Manage trackers",
+  "customTrackersEmptyLabel": "No trackers yet. Add one to count it with a tap.",
+  "customTrackerAddLabel": "Add tracker",
+  "customTrackerEditTitle": "Edit tracker",
+  "customTrackerIconLabel": "Icon",
+  "customTrackerNameRequiredLabel": "Enter a name.",
+  "customTrackerNameTakenLabel": "There is already a tracker with this name.",
+  "customTrackerEditLabel": "Edit {name}",
+  "@customTrackerEditLabel": {
+    "description": "Tooltip and screen reader label of a tracker's edit button.",
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "customTrackerDeleteLabel": "Delete {name}",
+  "@customTrackerDeleteLabel": {
+    "description": "Tooltip and screen reader label of a tracker's delete button.",
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "customTrackerDeleteConfirmTitle": "Delete this tracker?",
+  "customTrackerDeleteConfirmContent": "{count, plural, one{\"{name}\" has {count} entry, which is deleted with it. This cannot be undone.} other{\"{name}\" has {count} entries, which are deleted with it. This cannot be undone.}}",
+  "@customTrackerDeleteConfirmContent": {
+    "placeholders": {"name": {"type": "String"}, "count": {"type": "int"}}
+  },
+  "customTrackerEntryCountLabel": "{count, plural, one{{count} entry} other{{count} entries}}",
+  "@customTrackerEntryCountLabel": {
+    "description": "How often a tracker was tapped. Can be 0.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "customTrackerLogLabel": "Log {name}",
+  "@customTrackerLogLabel": {
+    "description": "Tooltip and screen reader label of the button that records one entry of the tracker now.",
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "customTrackerEditEntryLabel": "Edit entry",
+  "customTrackerEntryTimeLabel": "Time",
+  "customTrackerEntryFutureLabel": "This time has not come yet.",
+  "customTrackerSaveErrorLabel": "Could not save. Try again.",
+  "customTrackerIconStar": "Star",
+  "customTrackerIconCup": "Cup",
+  "customTrackerIconPill": "Pill",
+  "customTrackerIconBolt": "Lightning bolt",
+  "customTrackerIconMoon": "Moon",
+  "customTrackerIconSmile": "Smiling face",
+  "customTrackerIconFrown": "Frowning face",
+  "customTrackerIconBandage": "Bandage",
+  "customTrackerIconHeart": "Heart",
+  "customTrackerIconBook": "Book",
+  "customTrackerIconCookie": "Cookie",
+  "customTrackerIconFlag": "Flag",
+  "@customTrackerIconFlag": {
+    "description": "This and the keys above name the picture on an icon the user picks for a tracker, for screen readers."
   }
 }

@@ -31,6 +31,8 @@ next to its CSV counterpart will not find one.
 | `custom_activity_templates.json` | Saved custom activities — name and typical kcal.         |
 | `goal_settings.json`             | The profile's goal settings. See [below](#goal_settingsjson). |
 | `user_favourites.json`           | The starred foods and meals, each with a meal snapshot. See [below](#user_favouritesjson). |
+| `custom_trackers.json`           | The user's own trackers. See [below](#custom_trackersjson-and-custom_tracker_eventsjson). |
+| `custom_tracker_events.json`     | What was logged on them. See [below](#custom_trackersjson-and-custom_tracker_eventsjson). |
 | `tracked_day_boundary.json`      | The day boundary the tracked days are keyed by. See [below](#tracked_day_boundaryjson--tracked_day_boundarycsv). |
 
 **CSV bundle**
@@ -66,7 +68,10 @@ Import merges into what is on the device: an intake, activity or recipe whose
 `id` is already stored is replaced by the imported row, as is a Custom activity
 template with the same name, a saved custom meal with the same `code` (see
 [`user_custom_meals.json`](#user_custom_mealsjson)), a favourite for the same
-food (see [`user_favourites.json`](#user_favouritesjson)), and tracked days and
+food (see [`user_favourites.json`](#user_favouritesjson)), a custom tracker or
+one of its entries with the same `id` (see
+[`custom_trackers.json`](#custom_trackersjson-and-custom_tracker_eventsjson)),
+and tracked days and
 weight-log points replace by day. Entries the zip does not carry are kept, and importing the same zip twice
 changes nothing. Where the zip holds one `id` (or template name) more than
 once — an install hit by #1357 exports two copies — the copy edited before
@@ -414,6 +419,51 @@ importing the same zip twice leaves one entry per food; favourites the zip
 does not carry stay on the list. Where the file lists one food more than once
 (only a hand-edited file can), the last entry wins. Like every other file, it
 is parsed in full before anything on the device changes.
+
+### `custom_trackers.json` and `custom_tracker_events.json`
+
+The active profile's custom trackers and one row for every time one was tapped
+([#1304](https://github.com/simonoppowa/OpenNutriTracker/issues/1304)). Both are
+in the JSON bundle whether or not custom trackers are switched on, and the CSV
+bundle has neither. See `lib/core/data/dbo/custom_tracker_dbo.dart` and
+`lib/core/data/dbo/custom_tracker_event_dbo.dart`.
+
+```jsonc
+// custom_trackers.json
+[
+  {
+    "id": "5b0c…",                             // not blank
+    "name": "Tea",                             // not blank
+    "icon": "cup",                             // an unknown one shows as a star
+    "createdAt": "2026-06-01T08:00:00.000Z"    // orders the list
+  }
+]
+
+// custom_tracker_events.json
+[
+  {
+    "id": "c41e…",                             // not blank
+    "trackerId": "5b0c…",                      // a tracker in custom_trackers.json
+    "dateTime": "2026-06-10T22:30:15.000",     // no "Z" and no offset
+    "loggedUtcOffsetMinutes": -180
+  }
+]
+```
+
+`dateTime` and `loggedUtcOffsetMinutes` follow the rules of
+[`user_intake.json`](#user_intakejson): the time is the one the clock showed
+where the entry was logged.
+
+Both files are optional on import, so older zips still restore and leave the
+trackers on the device alone. A row replaces the stored one with its `id`. A
+tracker with a new `id` but a name already in use (ignoring case and spaces
+around it) is not added: its entries join the stored tracker. Nothing is
+removed, and importing the same zip twice changes nothing. The import does not
+change the switch in Settings, so restored trackers stay hidden until it is on.
+
+A blank `id` or name, a `dateTime` that is not a date with a time of day, or an
+entry whose tracker is not in `custom_trackers.json` rejects the whole zip
+before anything on the device changes.
 
 ## CSV schema
 

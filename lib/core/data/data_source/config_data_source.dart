@@ -21,7 +21,8 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   ([HiveDBProvider.perProfileBoxNames]): each profile opts in for itself,
 ///   imports its own copy of a workout, and tracks its own watermark.
 ///   The boundary the profile's tracked-day rows are keyed by is here for
-///   the same reason: the rows are per-profile too. So is `isDemoData`:
+///   the same reason: the rows are per-profile too, as are the custom
+///   trackers and the switch that shows them. So is `isDemoData`:
 ///   it says whether *this* profile holds sample data, and onboarding a
 ///   second profile must not take the demo-mode banner off the first.
 ///
@@ -69,6 +70,7 @@ class ConfigDataSource {
       merged.trackedDaysOffsetMinutes = profile.trackedDaysOffsetMinutes;
       merged.isDemoData = profile.isDemoData;
       merged.userNutrientGoals = profile.userNutrientGoals;
+      merged.customTrackersEnabled = profile.customTrackersEnabled;
     } else {
       // Explicitly clear personal fields so they don't leak from the
       // app box after a profile reset. A fresh profile therefore reads as
@@ -88,6 +90,7 @@ class ConfigDataSource {
       merged.trackedDaysOffsetMinutes = null;
       merged.isDemoData = null;
       merged.userNutrientGoals = null;
+      merged.customTrackersEnabled = null;
     }
     return merged;
   }
@@ -470,6 +473,12 @@ class ConfigDataSource {
           ? null
           : Map<String, double>.from(nutrientGoals);
     });
+  }
+
+  /// Shows or hides the active profile's custom trackers (#1304). What was
+  /// logged on them stays stored either way.
+  Future<void> setConfigCustomTrackersEnabled(bool enabled) async {
+    await _update((c) => c.customTrackersEnabled = enabled);
   }
 
   Future<void> setFastingWarningAcknowledged(bool acknowledged) async {

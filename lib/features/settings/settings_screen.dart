@@ -402,6 +402,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _diaryBloc.add(const LoadDiaryYearEvent());
                     },
                   ),
+                  // #1304: off by default. Off again hides the trackers and
+                  // keeps what was logged on them.
+                  _SettingsSwitchTile(
+                    identifier: 'settings-custom-trackers',
+                    palette: palette,
+                    icon: Icons.add_task_rounded,
+                    title: S.of(context).customTrackersLabel,
+                    subtitle: S.of(context).settingsCustomTrackersSubtitle,
+                    value: state.customTrackersEnabled,
+                    onChanged: (bool value) async {
+                      // Both reloads below read the flag back.
+                      await _settingsBloc.setCustomTrackersEnabled(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _diaryBloc.add(const LoadDiaryYearEvent());
+                    },
+                  ),
+                  if (state.customTrackersEnabled)
+                    SettingsTile(
+                      identifier: 'settings-manage-custom-trackers',
+                      palette: palette,
+                      icon: Icons.checklist_rounded,
+                      title: S.of(context).manageCustomTrackersLabel,
+                      showChevron: true,
+                      onTap: () async {
+                        await Navigator.of(context).pushNamed(
+                          NavigationOptions.manageCustomTrackersRoute,
+                        );
+                        _calendarDayBloc.add(const RefreshCalendarDayEvent());
+                      },
+                    ),
                   _SettingsSwitchTile(
                     palette: palette,
                     icon: Icons.bar_chart_rounded,

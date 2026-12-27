@@ -130,6 +130,10 @@ class AddConfigUsecase {
     await _configRepository.setIsDemoData(isDemoData);
   }
 
+  Future<void> setConfigCustomTrackersEnabled(bool enabled) async {
+    await _configRepository.setConfigCustomTrackersEnabled(enabled);
+  }
+
   Future<void> setConfigHealthImportEnabled(bool enabled) async {
     await _configRepository.setConfigHealthImportEnabled(enabled);
   }

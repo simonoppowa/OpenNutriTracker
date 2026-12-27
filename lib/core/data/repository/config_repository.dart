@@ -220,6 +220,10 @@ class ConfigRepository {
     await _configDataSource.setConfigFoodSourceToggles(toggles);
   }
 
+  Future<void> setConfigCustomTrackersEnabled(bool enabled) async {
+    await _configDataSource.setConfigCustomTrackersEnabled(enabled);
+  }
+
   Future<void> setConfigHealthImportEnabled(bool enabled) async {
     await _configDataSource.setConfigHealthImportEnabled(enabled);
   }

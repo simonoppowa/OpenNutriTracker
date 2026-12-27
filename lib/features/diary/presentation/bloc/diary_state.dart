@@ -20,6 +20,9 @@ class DiaryLoadedState extends DiaryState {
   final bool showMealMacros;
   final bool showActivityTracking;
 
+  /// #1304: whether the day view lists the custom trackers.
+  final bool showCustomTrackers;
+
   /// The keys of the days with at least one entry logged, which are the
   /// days the calendar marks.
   final Set<String> daysWithEntries;
@@ -29,6 +32,7 @@ class DiaryLoadedState extends DiaryState {
     this.usesImperialUnits, {
     this.showMealMacros = true,
     this.showActivityTracking = true,
+    this.showCustomTrackers = false,
     this.daysWithEntries = const {},
   });
 
@@ -38,6 +42,7 @@ class DiaryLoadedState extends DiaryState {
         usesImperialUnits,
         showMealMacros,
         showActivityTracking,
+        showCustomTrackers,
         daysWithEntries,
       ];
 }

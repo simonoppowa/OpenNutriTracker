@@ -5,6 +5,8 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_event_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/fasting_session_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
@@ -28,8 +30,8 @@ import 'package:path_provider/path_provider.dart';
 /// reusable content libraries (custom meals, recipes, activity templates).
 /// The **per-profile** ones are each profile's own private data — the meal,
 /// activity, weight, water and fasting logs, tracked-day totals, the user's
-/// body stats, their favourites, and the personal nutrition goals in
-/// ConfigBox.
+/// body stats, their favourites, their custom trackers, and the personal
+/// nutrition goals in ConfigBox.
 ///
 /// Per-profile boxes are named by appending the active profile's
 /// `boxSuffix`. The first profile carries an empty suffix, so it resolves
@@ -68,6 +70,10 @@ class HiveDBProvider extends ChangeNotifier {
   // list of what *this* person usually eats, unlike the shared custom-meal
   // and recipe libraries it may point into.
   static const favouriteMealBoxName = 'FavouriteMealBox';
+  // #1304: what the user counts under names of their own, and each time they
+  // did. Two boxes, so logging does not rewrite the tracker.
+  static const customTrackerBoxName = 'CustomTrackerBox';
+  static const customTrackerEventBoxName = 'CustomTrackerEventBox';
   // #471: registry of profiles. Global — shared across every profile so
   // the app can enumerate and switch profiles before any one of them is
   // active.
@@ -92,6 +98,8 @@ class HiveDBProvider extends ChangeNotifier {
     waterIntakeBoxName,
     fastingBoxName,
     favouriteMealBoxName,
+    customTrackerBoxName,
+    customTrackerEventBoxName,
   ];
 
   // The only boxes that hold nothing the user entered: what a search or a scan
@@ -129,6 +137,8 @@ class HiveDBProvider extends ChangeNotifier {
   Box<WaterIntakeDBO>? _waterIntakeBox;
   Box<FastingSessionDBO>? _fastingBox;
   Box<FavouriteMealDBO>? _favouriteMealBox;
+  Box<CustomTrackerDBO>? _customTrackerBox;
+  Box<CustomTrackerEventDBO>? _customTrackerEventBox;
 
   late final HiveAesCipher _cipher;
   String _activeProfileId = '';
@@ -152,6 +162,10 @@ class HiveDBProvider extends ChangeNotifier {
       _requireBox(_fastingBox, fastingBoxName);
   Box<FavouriteMealDBO> get favouriteMealBox =>
       _requireBox(_favouriteMealBox, favouriteMealBoxName);
+  Box<CustomTrackerDBO> get customTrackerBox =>
+      _requireBox(_customTrackerBox, customTrackerBoxName);
+  Box<CustomTrackerEventDBO> get customTrackerEventBox =>
+      _requireBox(_customTrackerEventBox, customTrackerEventBoxName);
 
   Box<T> _requireBox<T>(Box<T>? box, String name) {
     if (_switching) {
@@ -252,6 +266,12 @@ class HiveDBProvider extends ChangeNotifier {
     _favouriteMealBox = await _openEncryptedBox(
       boxNameFor(favouriteMealBoxName, suffix),
     );
+    _customTrackerBox = await _openEncryptedBox(
+      boxNameFor(customTrackerBoxName, suffix),
+    );
+    _customTrackerEventBox = await _openEncryptedBox(
+      boxNameFor(customTrackerEventBoxName, suffix),
+    );
   }
 
   Future<void> _closeActiveProfileBoxes() async {
@@ -265,6 +285,8 @@ class HiveDBProvider extends ChangeNotifier {
       if (_waterIntakeBox != null) _waterIntakeBox!.close(),
       if (_fastingBox != null) _fastingBox!.close(),
       if (_favouriteMealBox != null) _favouriteMealBox!.close(),
+      if (_customTrackerBox != null) _customTrackerBox!.close(),
+      if (_customTrackerEventBox != null) _customTrackerEventBox!.close(),
     ]);
     _configBox = null;
     _intakeBox = null;
@@ -275,6 +297,8 @@ class HiveDBProvider extends ChangeNotifier {
     _waterIntakeBox = null;
     _fastingBox = null;
     _favouriteMealBox = null;
+    _customTrackerBox = null;
+    _customTrackerEventBox = null;
   }
 
   /// Opens (or returns the already-open) box for an arbitrary profile
