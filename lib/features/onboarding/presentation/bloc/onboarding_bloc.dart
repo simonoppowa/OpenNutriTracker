@@ -30,6 +30,11 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   /// second trip through onboarding has to start from a clean sheet rather
   /// than the previous run's data. See [resetSelection].
   UserDataMaskEntity userSelection = UserDataMaskEntity();
+
+  /// Whether the daily reminder was already on when onboarding started, so
+  /// that finishing asks for the notification permission only for a reminder
+  /// that is being switched on.
+  bool dailyReminderWasEnabled = false;
   final AddUserUsecase _addUserUsecase;
   final AddConfigUsecase _addConfigUsecase;
   final GetConfigUsecase _getConfigUsecase;
@@ -49,6 +54,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       await _seedUnitSelection();
       await _seedFoodSourceSelection();
       await _seedAppearanceSelection();
+      await _seedDailyReminderSelection();
       emit(OnboardingLoadedState());
     });
   }
@@ -113,6 +119,15 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     userSelection.appTheme = config.appTheme;
     userSelection.useMaterialYou = config.useMaterialYou;
     userSelection.accentColor = config.accentColor;
+  }
+
+  /// Starts the daily reminder on the stored setting, for the same reason:
+  /// without it, adding a profile would switch the reminder off for everyone
+  /// and cancel its alarm.
+  Future<void> _seedDailyReminderSelection() async {
+    final config = await _getConfigUsecase.getConfig();
+    dailyReminderWasEnabled = config.notificationsEnabled;
+    userSelection.dailyReminderEnabled = dailyReminderWasEnabled;
   }
 
   Future<void> saveOnboardingData(

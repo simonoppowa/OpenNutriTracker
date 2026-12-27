@@ -462,8 +462,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// reminder on: false when the user declined the system permission, so
   /// the stored config never claims a reminder that cannot fire. The bloc
   /// then schedules it, through the same scheduler as start-up and Settings.
+  ///
+  /// A reminder that was already on is left as it is, without asking: all
+  /// profiles share it, so adding one must not switch it off, not even when
+  /// the permission has been withdrawn since.
   Future<bool> _requestDailyReminderPermission(BuildContext context) async {
     if (!_onboardingBloc.userSelection.dailyReminderEnabled) return false;
+    if (_onboardingBloc.dailyReminderWasEnabled) return true;
 
     final l10n = S.of(context);
     final notificationService = locator<NotificationService>();
