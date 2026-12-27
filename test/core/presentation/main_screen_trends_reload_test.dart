@@ -68,6 +68,9 @@ class _IdleProfileBloc extends Cubit<ProfileState> implements ProfileBloc {
 
 class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
   @override
+  CalendarDayState get state => CalendarDayInitial();
+
+  @override
   void add(CalendarDayEvent event) {}
 }
 

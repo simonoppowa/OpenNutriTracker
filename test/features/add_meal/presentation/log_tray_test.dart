@@ -39,6 +39,7 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/scanner/scanner_screen.dart';
+import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 import '../../../helpers/fake_favourites.dart';
@@ -225,6 +226,11 @@ class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
   void add(CalendarDayEvent event) {}
 }
 
+class _FakeTrendsBloc extends Fake implements TrendsBloc {
+  @override
+  void add(TrendsEvent event) {}
+}
+
 /// Quick add's direct write: records the intakes it stores.
 class _RecordingAddIntakeUsecase extends Fake implements AddIntakeUsecase {
   final stored = <IntakeEntity>[];
@@ -288,6 +294,7 @@ Future<void> _register(List<MealEntity> recent) async {
   getIt.registerFactory<HomeBloc>(() => _homeBloc);
   getIt.registerFactory<DiaryBloc>(() => _FakeDiaryBloc());
   getIt.registerFactory<CalendarDayBloc>(() => _FakeCalendarDayBloc());
+  getIt.registerFactory<TrendsBloc>(() => _FakeTrendsBloc());
   _products = _FakeProducts();
   getIt.registerSingleton<RemoteSearchCacheDataSource>(_FakeCache());
   getIt.registerSingleton<ProductsRepository>(_products);
