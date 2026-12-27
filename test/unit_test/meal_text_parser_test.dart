@@ -1278,6 +1278,58 @@ void main() {
           false,
           false,
         ]);
+        expect(
+          marks('200 g ham with 2 eggs, 2 apples', [
+            (200, 'g'),
+            (2, null),
+            (2, null),
+          ]),
+          [false, false, false],
+        );
+      });
+
+      test('and a row reports one count, not every count of that size', () {
+        expect(marks('2xBier 0,5 l, 2 Eier', [(0.5, 'l'), (2, null)]), [
+          true,
+          false,
+        ]);
+        expect(marks('2 Dosen Cola 330 ml, 2 Eier', [(330, 'ml'), (2, null)]), [
+          true,
+          false,
+        ]);
+      });
+
+      test('nor does a row whose number lost its unit report it', () {
+        expect(
+          marks('2 dl milk, 2 Dosen Cola 330 ml', [(2, null), (330, 'ml')]),
+          [true, true],
+        );
+        expect(
+          marks('2 dl milk, 200 g ham with 2 eggs', [
+            (200, 'ml'),
+            (200, 'g'),
+            (2, null),
+          ]),
+          [false, false, false],
+        );
+      });
+
+      test('and it backs no row, beside the same amount on its own', () {
+        const line = '2 Dosen Cola 330 ml, 330 ml Sprite';
+
+        expect(marks(line, [(330, 'ml'), (330, 'ml')]), [true, true]);
+        expect(marks(line, [(660, 'ml'), (330, 'ml')]), [true, false]);
+      });
+
+      test('nor is it a count, with an x before it', () {
+        const line = '2 Dosen x 330 ml Cola';
+
+        expect(marks(line, [(330, null)]), [true]);
+        expect(marks(line, [(330, 'ml')]), [true]);
+        expect(marks('$line, 100g Chips', [(330, null), (100, 'g')]), [
+          true,
+          false,
+        ]);
       });
     });
 
@@ -1325,6 +1377,14 @@ void main() {
         ]);
       });
 
+      test('nor beside the same amount on its own', () {
+        const line = '1 kg 200 g potatoes, 200 g quark';
+
+        expect(marks(line, [(200, 'g'), (200, 'g')]), [true, true]);
+        expect(marks(line, [(1000, 'g'), (200, 'g')]), [true, false]);
+        expect(marks(line, [(1200, 'g'), (200, 'g')]), [true, false]);
+      });
+
       // Two foods, or the same amount again.
       kept('potatoes 1 kg (1000 g), 100g toast', (1000, 'g'), (1000, 'g'));
       kept('protein bar 60 g 20 g protein, 100g toast', (60, 'g'), (60, 'g'));
@@ -1354,6 +1414,20 @@ void main() {
       expect(marks('100g toast${' ' * 20000}with jam', [(100, 'g')]), [false]);
       expect(marks('100g toast, ${'1' * 20000}', [(100, 'g')]), [false]);
       expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    });
+
+    test('a number too long for an integer breaks nothing', () {
+      final long = '1' * 25;
+      for (final number in ['$long/2', '1/$long', '$long 1/2', '$long½']) {
+        expect(marks('100g toast, $number', [(100, 'g')]), [false]);
+        expect(marks('$number g toast', [(100, 'g')]), [true]);
+      }
+      // Too long for a double as well, and so no amount at all.
+      final longer = '1' * 400;
+      for (final number in [longer, '$longer/2', '$longer/$longer']) {
+        expect(marks('100g toast, $number', [(100, 'g')]), [false]);
+        expect(marks('$number g toast', [(100, 'g')]), [true]);
+      }
     });
 
     group('what one of a unit is', () {

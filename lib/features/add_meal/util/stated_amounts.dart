@@ -42,37 +42,52 @@ List<ParsedMealItem> _heldToLine(List<ParsedMealItem> candidates, String line) {
   bool isMeasured(ParsedMealItem item) =>
       item.unit != null && _isMeasure(item.unit!);
 
-  // `2 Dosen Cola 330 ml` came back as 330 ml, with the 2 in no row: that is
-  // one can, and not all of it.
-  bool isPackSize(_StatedAmount amount) => amount.countsBeside.any(
-    (count) => !candidates.any((c) => !isMeasured(c) && c.quantity == count),
-  );
-
-  // `1 kg 200 g` came back as 1000 g, with the 200 in no row.
-  bool isPartOfMore(_StatedAmount amount) =>
-      amount.otherParts.any((part) => claiming([part]).isEmpty);
-
-  // One stated amount backs one row. With `1 l` in two rows and once in the
-  // line, one of them is made up and nothing says which.
-  bool isConfirmed(ParsedMealItem item) {
-    final amounts = backing(item);
-    return amounts.any(
-          (a) =>
-              (statesAUnit || a.isPastTheParser) &&
-              !isPackSize(a) &&
-              !isPartOfMore(a),
-        ) &&
-        claiming(amounts).length <= amounts.length;
-  }
+  int timesStated(double count) =>
+      stated.counts.where((c) => c == count).length;
+  int rowsCounting(double count) =>
+      candidates.where((c) => !isMeasured(c) && c.quantity == count).length;
 
   // Stated, but in fewer rows than in the line: the unit may have gone
   // missing from one of the others.
-  final unreported = [
+  final unreported = {
     for (final amount in stated.amounts)
       if (claiming([amount]).length <
           stated.amounts.where((a) => a.isSameAs(amount)).length)
         amount,
-  ];
+  };
+  // The same for counts. The 2 of `2 dl milk` may be in a row as well, and
+  // that row reports no other 2.
+  final unreportedCounts = {
+    for (final count in stated.counts.toSet())
+      if (rowsCounting(count) <
+          timesStated(count) +
+              unreported.where((a) => a.numbers.contains(count)).length)
+        count,
+  };
+
+  // `2 Dosen Cola 330 ml` came back as 330 ml, with the 2 in no row: that is
+  // one can, and not all of it. The 2 of `2 Eier` is another one.
+  bool isPackSize(_StatedAmount amount) =>
+      amount.countsBeside.any(unreportedCounts.contains);
+
+  // `1 kg 200 g` came back as 1000 g, with the 200 in no row.
+  bool isPartOfMore(_StatedAmount amount) =>
+      amount.otherParts.any(unreported.contains);
+
+  // One stated amount backs one row. With `1 l` in two rows and once in the
+  // line, one of them is made up and nothing says which. A pack size or a
+  // part backs none.
+  bool isConfirmed(ParsedMealItem item) {
+    final amounts = [
+      for (final amount in backing(item))
+        if ((statesAUnit || amount.isPastTheParser) &&
+            !isPackSize(amount) &&
+            !isPartOfMore(amount))
+          amount,
+    ];
+    return amounts.isNotEmpty && claiming(amounts).length <= amounts.length;
+  }
+
   // A made-up `1 l` does not account for the `two kg` of another row.
   final unbacked = [
     for (final item in candidates)
@@ -88,8 +103,7 @@ List<ParsedMealItem> _heldToLine(List<ParsedMealItem> candidates, String line) {
 
   // `2 eggs` states a 2 that is a count, for one row.
   bool isStatedCount(double quantity) =>
-      stated.counts.where((count) => count == quantity).length >=
-      candidates.where((c) => !isMeasured(c) && c.quantity == quantity).length;
+      timesStated(quantity) >= rowsCounting(quantity);
 
   bool isUnconfirmed(ParsedMealItem item) {
     final quantity = item.quantity;
@@ -138,19 +152,21 @@ class _StatedAmounts {
     for (final segment in _segment(line)) {
       // Filled below, once the amounts are out of the segment.
       final countsBeside = <double>[];
-      final hasLooseFactor = _looseFactorCheck(segment);
+      final matches = _amountMatches(segment).toList();
+      final hasLooseFactor = _looseFactorCheck(segment, matches);
+      final between = StringBuffer();
       _StatedAmount? previous;
       var previousEnd = 0;
-      final rest = segment.replaceAllMapped(_amountPattern, (match) {
+      for (final match in matches) {
         final amount = _StatedAmount.from(
-          match as RegExpMatch,
+          match,
           segment,
           countsBeside,
           hasLooseFactor: hasLooseFactor(match),
         );
-        if (amount == null) return match[0]!;
+        final gap = segment.substring(previousEnd, match.start);
         if (previous case final before?
-            when segment.substring(previousEnd, match.start).trim().isEmpty &&
+            when gap.trim().isEmpty &&
                 before.unitWord != amount.unitWord &&
                 _baseOf(before.unit) == _baseOf(amount.unit)) {
           before.otherParts.add(amount);
@@ -159,8 +175,10 @@ class _StatedAmounts {
         previous = amount;
         previousEnd = match.end;
         amounts.add(amount);
-        return ' ; ';
-      });
+        between.write('$gap ; ');
+      }
+      between.write(segment.substring(previousEnd));
+      final rest = between.toString();
       for (final word in _unitWord.allMatches(rest)) {
         if (_measureNamed(word[0]!) != null) inWords.add(_baseOf(word[0]!));
       }
@@ -209,16 +227,14 @@ class _StatedAmount {
     required this.isPastTheParser,
   });
 
-  /// Null when [match], out of [segment], ends in no unit of weight or volume.
-  static _StatedAmount? from(
+  /// From a [match] of [_amountMatches] in [segment].
+  static _StatedAmount from(
     RegExpMatch match,
     String segment,
     List<double> countsBeside, {
     required bool hasLooseFactor,
   }) {
-    final measure = _measureNamed(match[3]!);
-    if (measure == null) return null;
-    final (perUnit, unit) = measure;
+    final (perUnit, unit) = _measureNamed(match[3]!)!;
 
     // `1,000 g` is a thousand, and `1.500 kg` is one and a half.
     final isGrouped =
@@ -230,7 +246,7 @@ class _StatedAmount {
         ? double.parse(match[2]!.replaceAll(RegExp('[.,]'), ''))
         : _readNumber(match[2]!);
     final factors = [
-      for (final factor in [match[1], match[4]])
+      for (final factor in [match[1], match[5]])
         if (factor != null) _parseQuantity(factor),
     ];
     final before = segment.substring(0, match.start);
@@ -275,7 +291,9 @@ class _StatedAmount {
     // A drink's fluid ounces are often written `oz`.
     return [unit, if (unit == 'oz') 'fl.oz'].any((statedUnit) {
       final (amount, base) = _baseAmount(quantity!, statedUnit)!;
-      return (reply.$2 == base || reply.$2 == 'g/ml') &&
+      // An infinite one, out of hundreds of digits, is as near to any reply.
+      return amount.isFinite &&
+          (reply.$2 == base || reply.$2 == 'g/ml') &&
           (reply.$1 - amount).abs() <= amount * tolerance;
     });
   }
@@ -388,14 +406,16 @@ final _parserUnit = RegExp('^$_unitSymbol\$', caseSensitive: false);
 double _readNumber(String raw) {
   if (!raw.contains(RegExp('[½¼¾/]'))) return _parseQuantity(raw);
   final mixed = RegExp(r'^(\d+)??\s*(?:([½¼¾])|(\d+)/(\d+))$').firstMatch(raw)!;
-  final whole = mixed[1] == null ? 0 : int.parse(mixed[1]!);
+  // As doubles: a pasted line may hold more digits than an integer takes.
+  final whole = mixed[1] == null ? 0 : double.parse(mixed[1]!);
   return whole +
-      (_fractions[mixed[2]] ?? int.parse(mixed[3]!) / int.parse(mixed[4]!));
+      (_fractions[mixed[2]] ??
+          double.parse(mixed[3]!) / double.parse(mixed[4]!));
 }
 
-/// `330 ml`, `3 x 330 ml` or `330 ml x 3`: factor, number, unit, factor. A
-/// hyphen may join number and unit, as in `a 12-oz steak`.
-/// The unit is any word, for [_measureNamed] to tell.
+/// `330 ml`, `3 x 330 ml` or `330 ml x 3`: factor, number, unit, and the `x 3`
+/// with its factor. A hyphen may join number and unit, as in `a 12-oz steak`.
+/// The unit is any word, for [_amountMatches] to tell.
 ///
 /// Not after a letter, a digit or a separator, so neither `B12 g` nor the
 /// ends of `.5 l` and `1/2 l` are amounts.
@@ -403,10 +423,28 @@ final _amountPattern = RegExp(
   '(?<![\\d.,/]|$_spacedLetter)'
   '(?:($_unsigned)\\s*$_times\\s*)?($_anyNumber)(?:\\s*|[-‐‑])'
   '($_fluidOunce|(?:$_spacedLetter)+|$_hanUnit)'
-  '(?:\\s*$_times\\s*($_unsigned)(?![\\d.,/]))?',
+  '(\\s*$_times\\s*($_unsigned)(?![\\d.,/]))?',
   caseSensitive: false,
   unicode: true,
 );
+
+/// The matches of [_amountPattern] in [segment] that name a weight or volume.
+///
+/// Any other word gives back the `x 330` it took: in `2 Dosen x 330 ml` that
+/// belongs to the millilitres.
+Iterable<RegExpMatch> _amountMatches(String segment) sync* {
+  var from = 0;
+  while (true) {
+    final match = _amountPattern.allMatches(segment, from).firstOrNull;
+    if (match == null) return;
+    if (_measureNamed(match[3]!) != null) {
+      yield match;
+      from = match.end;
+    } else {
+      from = match.end - (match[4]?.length ?? 0);
+    }
+  }
+}
 
 /// A multiplier outside an amount: the `3x` of `3x Cola 330 ml`, the `x` of
 /// `drei x 330 ml`.
@@ -416,16 +454,16 @@ final _looseFactor = RegExp(
   unicode: true,
 );
 
-/// Tells for an amount of [segment] whether a [_looseFactor] may belong to it.
+/// Tells for one of the [amounts] of [segment] whether a [_looseFactor] may
+/// belong to it.
 ///
 /// The factors of the other amounts are none: in `2 x 100 g pasta and 2 g
 /// salt` the `2 x` says nothing about the salt. So only the text between the
 /// amounts is searched, each piece once.
-bool Function(Match amount) _looseFactorCheck(String segment) {
-  final amounts = _amountPattern
-      .allMatches(segment)
-      .where((match) => _measureNamed(match[3]!) != null)
-      .toList();
+bool Function(Match amount) _looseFactorCheck(
+  String segment,
+  List<Match> amounts,
+) {
   // Where the piece before each amount starts, and the last piece.
   final starts = [0, for (final amount in amounts) amount.end];
   final last = segment.substring(starts.last);
