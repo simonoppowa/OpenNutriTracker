@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_connect_workout_reader.dart';
+import 'package:opennutritracker/core/data/data_source/health/health_service.dart';
 import 'package:opennutritracker/core/data/repository/health_import_repository.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/workout_import_report.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
@@ -20,6 +22,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dar
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/health_disclosure_dialog.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/health_sync_report.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 
@@ -91,6 +94,10 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
   double? _suggestedMultiplier;
   DateTime? _lastImportAt;
 
+  /// What the last import started from this screen did. Not stored: it answers
+  /// the tap that asked for it.
+  WorkoutImportReport? _report;
+
   @override
   void initState() {
     super.initState();
@@ -142,7 +149,10 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
 
   Future<void> _onAutoImportChanged(bool enabled) async {
     if (!enabled) {
-      setState(() => _importEnabled = false);
+      setState(() {
+        _importEnabled = false;
+        _report = null;
+      });
       await locator<SettingsBloc>().setHealthImportEnabled(false);
       return;
     }
@@ -198,19 +208,28 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
   /// Runs an import the user is waiting on, and tells them how it went.
   /// [reportCount] is false on the opt-in path, where the switch flipping is
   /// the feedback and a "no new workouts" toast would only read as a failure.
+  /// Either way, a finished run leaves its report under the row.
   Future<void> _runImport({bool reportCount = true}) async {
+    if (mounted) setState(() => _report = null);
     try {
-      final importWorkouts = locator<ImportWorkoutsUsecase>();
-      final imported = await importWorkouts.importNow();
-      await _reloadWatermark();
-      if (!mounted) return;
-      if (reportCount) {
-        _showMessage(S.of(context).healthSyncImportedCountLabel(imported));
-      }
-      if (imported > 0 || importWorkouts.energyUpdates > 0) {
+      final report = await locator<ImportWorkoutsUsecase>().syncNow();
+      // Before anything that needs this screen: the import may outlast it, and
+      // the diary has changed either way.
+      if (report.imported > 0 || report.energyUpdated > 0) {
         locator<HomeBloc>().add(const LoadItemsEvent());
         locator<DiaryBloc>().add(const LoadDiaryYearEvent());
         locator<CalendarDayBloc>().add(RefreshCalendarDayEvent());
+      }
+      await _reloadWatermark();
+      if (!mounted) return;
+      final s = S.of(context);
+      if (!report.completed) {
+        _showMessage(s.healthSyncFailedLabel(healthPlatformName));
+      } else {
+        setState(() => _report = report);
+        if (reportCount) {
+          _showMessage(HealthSyncReport.importedLabel(s, report));
+        }
       }
     } catch (error, stackTrace) {
       _log.warning('Workout import failed', error, stackTrace);
@@ -220,13 +239,20 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
   }
 
   /// Health Connect's request quota refills by itself, so a rate limit asks
-  /// for patience. For whatever else the platform threw, the user's lever is
-  /// the read access this app was granted.
+  /// for patience. Names the read access only when that is what is missing.
+  /// Anything else, such as Health Connect updating, is not fixed by granting
+  /// it again.
   String _failureMessage(Object error) {
     final s = S.of(context);
-    return HealthConnectWorkoutReader.isRateLimited(error)
-        ? s.healthSyncRateLimitedLabel(healthPlatformName)
-        : s.healthSyncPermissionDeniedLabel(healthPlatformName);
+    if (HealthConnectWorkoutReader.isRateLimited(error)) {
+      return s.healthSyncRateLimitedLabel(healthPlatformName);
+    }
+    final accessDenied =
+        error is HealthAccessDeniedError ||
+        HealthConnectWorkoutReader.isPermissionDenied(error);
+    return accessDenied
+        ? s.healthSyncPermissionDeniedLabel(healthPlatformName)
+        : s.healthSyncFailedLabel(healthPlatformName);
   }
 
   Future<void> _onImportNowPressed() async {
@@ -363,6 +389,11 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
                     onTap: _onImportNowPressed,
                   ),
                 ),
+                if (_report case final report?)
+                  HealthSyncReport(
+                    report: report,
+                    platformName: healthPlatformName,
+                  ),
                 // Health Connect can send the user straight here to ask what
                 // the app wants their data for (#927), and the policy is the
                 // rest of that answer. Reachable from settings too, but a
