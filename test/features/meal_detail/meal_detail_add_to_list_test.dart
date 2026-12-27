@@ -85,7 +85,7 @@ class _CountingMealDetailBloc extends MealDetailBloc {
   var saves = 0;
 
   @override
-  Future<void> addIntake(
+  Future<bool> addIntake(
     BuildContext context,
     String unit,
     String amountText,
@@ -94,7 +94,7 @@ class _CountingMealDetailBloc extends MealDetailBloc {
     DateTime day,
   ) {
     saves++;
-    return Future.value();
+    return Future.value(true);
   }
 }
 
@@ -450,7 +450,8 @@ void main() {
         saturatedFat100: null,
         fiber100: null,
       ),
-      source: MealSourceEntity.custom,
+      // A database food: one the user made may leave macros out (#1295).
+      source: MealSourceEntity.fdc,
     );
     final bloc = _CountingMealDetailBloc();
     addTearDown(bloc.close);

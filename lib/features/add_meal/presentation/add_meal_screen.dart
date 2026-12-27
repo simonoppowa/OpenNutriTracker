@@ -182,6 +182,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
                     onPressed: () =>
                         _onCustomAddButtonPressed(state.usesImperialUnits),
                     icon: const Icon(Icons.add_circle_outline),
+                    tooltip: S.of(context).newCustomMealLabel,
                   ),
                 );
               }
@@ -1099,15 +1100,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
   }
 
   void _onQuickAddPressed() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) => QuickAddBottomSheet(
-        intakeType: _mealType.getIntakeType(),
-        day: _day,
-        logTray: _logTray,
-      ),
+    showQuickAddBottomSheet(
+      context,
+      intakeType: _mealType.getIntakeType(),
+      day: _day,
+      logTray: _logTray,
     );
   }
 

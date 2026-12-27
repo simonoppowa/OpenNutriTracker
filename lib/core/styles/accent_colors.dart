@@ -1,9 +1,25 @@
 import 'package:flutter/material.dart';
 
+/// The app's own green before the accent became a choice (#523): the `primary`
+/// pair of the colour scheme set in b8f90978 and replaced in f0ebc845. Dark
+/// mode had its own lighter shade. The light one is what gets stored;
+/// [resolveAccentColor] swaps in the dark one.
+const Color originalGreen = Color(0xFF006E2B);
+const Color originalGreenDark = Color(0xFF33E36A);
+
+/// The colour a stored accent is drawn in under [brightness]. Every accent is
+/// one colour for both modes, except [originalGreen], which is a pair.
+Color resolveAccentColor(int argb, Brightness brightness) {
+  final color = Color(argb);
+  return color == originalGreen && brightness == Brightness.dark
+      ? originalGreenDark
+      : color;
+}
+
 /// Sixteen hand-picked accent colours that span the wheel and read well as
-/// circular swatches. Each one drives `ColorScheme.fromSeed` to produce a
-/// coherent Material 3 palette. Shared by the Settings accent-colour screen
-/// and the onboarding "Other options" page.
+/// circular swatches, then the app's original green. Shared by the Settings
+/// accent-colour screen and the onboarding "Other options" page. Draw them
+/// through [resolveAccentColor].
 const List<Color> accentPresetColors = <Color>[
   Color(0xFFE53935), // red
   Color(0xFFFF6F61), // coral
@@ -21,4 +37,5 @@ const List<Color> accentPresetColors = <Color>[
   Color(0xFF8E24AA), // violet
   Color(0xFFD81B60), // magenta
   Color(0xFFEC407A), // pink
+  originalGreen,
 ];

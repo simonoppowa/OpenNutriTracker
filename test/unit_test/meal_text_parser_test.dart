@@ -518,9 +518,8 @@ void main() {
       expect(result.items.single.quantity, 1500);
     });
 
-    test('a mixed line still states a unit, so nothing changes', () {
-      // Whole-input, so `100g Toast, 2 Eier` is untouched — the narrowing
-      // must not reach the ordinary case.
+    test('a mixed line keeps its weight and its count', () {
+      // The check must not reach the ordinary case.
       final result = validateParsedMealItems(
         const [
           ParsedMealItem(query: 'Toast', quantity: 100, unit: 'g'),
@@ -531,6 +530,8 @@ void main() {
 
       expect(result.items.first.unit, 'g');
       expect(result.items.first.quantity, 100);
+      expect(result.items.last.quantity, 2);
+      expect(result.items.last.unitUnconfirmed, isFalse);
     });
 
     test('the portion key survives, since it is not a unit', () {
@@ -556,6 +557,145 @@ void main() {
 
       expect(result.items.single.unit, 'ml');
       expect(result.items.single.quantity, 1000);
+    });
+  });
+
+  group('an amount inside a phrase states a unit', () {
+    for (final text in [
+      'a 330 ml can of coke and a cheeseburger',
+      '1 apple and 30 g almonds',
+      'grey peas with bacon, 300 g',
+      'a 1.5l bottle of water',
+      'a 0.5 L beer',
+      '一碗200克米饭',
+      // Joined to the word it describes, as English and German write it.
+      'a 12-oz steak with salad',
+      'eine 330-ml-Dose Cola',
+      'eine 0,5-l-Flasche Wasser',
+      // A Latin symbol in a script that puts no space after it.
+      '一碗200g米饭',
+      '牛乳200mlとパン',
+      '우유 200ml랑 빵',
+      // `fl.oz` is a unit the model may answer with.
+      'a 12 fl oz can of coke',
+      'a 12 fl. oz. can of coke',
+      // Amounts under one.
+      'a ½ l bottle of water',
+      'a 1½ l bottle of water',
+      'a .5 l bottle of water',
+      '3x330ml beer',
+    ]) {
+      test(text, () => expect(textStatesAUnit(text), isTrue));
+    }
+
+    for (final text in [
+      '2 large eggs',
+      '3 lemons and a glass of milk',
+      'vitamin B12 tablet',
+      'a bowl of borscht with sour cream',
+      '4 olives and 2 lychees',
+      '1 egg and 5 gummies',
+      '3x large eggs',
+    ]) {
+      test('but not $text', () => expect(textStatesAUnit(text), isFalse));
+    }
+
+    test('so the model\'s unit is kept', () {
+      // The model answered 330 ml; with the unit dropped, the bare 330 was
+      // logged as 330 servings of coke.
+      final result = validateParsedMealItems(
+        const [ParsedMealItem(query: 'coke', quantity: 330, unit: 'ml')],
+        statedIn: 'a 330 ml can of coke and a cheeseburger',
+      );
+
+      expect(result.items.single.unit, 'ml');
+      expect(result.items.single.quantity, 330);
+    });
+
+    // #1759: both models tried there answered `3 ml` to this line.
+    for (final text in ['3 x 330 ml beer', '3x330ml beer', '3 × 330 ml beer']) {
+      test('but not for the count in $text', () {
+        ParsedMealItem read(double quantity) => validateParsedMealItems([
+          ParsedMealItem(query: 'beer', quantity: quantity, unit: 'ml'),
+        ], statedIn: text).items.single;
+
+        expect(read(3).unit, isNull);
+        expect(read(3).quantity, 3);
+        // One can of the three.
+        expect(read(330).unit, isNull);
+        expect(read(330).unitUnconfirmed, isTrue);
+        expect(read(990).unit, 'ml');
+      });
+    }
+
+    test('unless the same number is an amount as well', () {
+      final result = validateParsedMealItems(const [
+        ParsedMealItem(query: 'pasta', quantity: 200, unit: 'g'),
+        ParsedMealItem(query: 'salt', quantity: 2, unit: 'g'),
+      ], statedIn: '2 x 100 g pasta and 2 g salt');
+
+      expect(result.items.map((item) => item.unit), ['g', 'g']);
+    });
+
+    // With packs of one, the total is the same number as the count.
+    for (final (text, unit, quantity, base) in [
+      ('100 g nuts, 2 x 1 kg potatoes', 'kg', 2000, 'g'),
+      ('2 x 1 kg potatoes', 'kg', 2000, 'g'),
+      ('2x1kg potatoes', 'KG', 2000, 'g'),
+      ('2 x 1.0 l water', 'l', 2000, 'ml'),
+      ('2 x 1千克 土豆', 'kg', 2000, 'g'),
+      ('2 x 330 ml cola, 2 x 1 l water', 'l', 2000, 'ml'),
+      ('2 x 330 ml cola, 4 x 0,5 l water', 'l', 2000, 'ml'),
+    ]) {
+      test('and the total of $text keeps its unit', () {
+        final item = validateParsedMealItems([
+          ParsedMealItem(query: 'x', quantity: 2, unit: unit),
+        ], statedIn: text).items.single;
+
+        expect(item.quantity, quantity);
+        expect(item.unit, base);
+      });
+    }
+
+    for (final (text, unit) in [
+      ('2 x 330 ml cola, 2 x 1 l water', 'ml'),
+      ('2 x 330 ml beer, 2 x 1 kg potatoes', 'ml'),
+      ('100 g nuts, 2 x 330 ml beer', 'l'),
+      ('100 g nuts, 2 x 330 ml beer', 'oz'),
+      ('100 g nuts, 2 x 1½ l water', 'l'),
+      ('100 g nuts, 2 x .1 l water', 'l'),
+      ('100 g nuts, 2 x 10 kg potatoes', 'kg'),
+    ]) {
+      test('while 2 $unit is still a count in $text', () {
+        final item = validateParsedMealItems([
+          ParsedMealItem(query: 'x', quantity: 2, unit: unit),
+        ], statedIn: text).items.single;
+
+        expect(item.quantity, 2);
+        expect(item.unit, isNull);
+      });
+    }
+
+    // The text and the reply spell a fluid ounce differently. A plain `oz` in
+    // the reply is a weight, which the text does not state.
+    for (final (unit, kept) in [('fl.oz', 'fl.oz'), ('oz', null)]) {
+      test('and a fluid ounce stated beside a count, answered in $unit', () {
+        final item = validateParsedMealItems([
+          ParsedMealItem(query: 'rum', quantity: 2, unit: unit),
+        ], statedIn: '2 x 330 ml cola and 2 fl oz rum').items.single;
+
+        expect(item.unit, kept);
+        expect(item.unitUnconfirmed, kept == null);
+      });
+    }
+
+    test('and a count of volumes says nothing about a weight', () {
+      final item = validateParsedMealItems(const [
+        ParsedMealItem(query: 'mince', quantity: 2, unit: 'lb'),
+      ], statedIn: '2 x 330 ml beer, 2 pounds of mince').items.single;
+
+      expect(item.quantity, closeTo(907.18, 0.01));
+      expect(item.unit, 'g');
     });
   });
 
@@ -816,6 +956,587 @@ void main() {
       expect(parseMealText('toast 100g').items.single.unit, 'g');
       // Still not a unit, so still not a quantity.
       expect(parseMealText('100xyz Toast').items.single.quantity, isNull);
+    });
+  });
+
+  group('a weight or volume is held against the line it came from (#1759)', () {
+    ParsedMealItem check(
+      String line,
+      double? quantity,
+      String? unit, {
+      List<ParsedMealItem> others = const [],
+    }) => validateParsedMealItems([
+      ParsedMealItem(query: 'food', quantity: quantity, unit: unit),
+      ...others,
+    ], statedIn: line).items.first;
+
+    void kept(String line, (double, String) reply, (double, String) expected) =>
+        test('"$line" confirms ${reply.$1} ${reply.$2}', () {
+          final item = check(line, reply.$1, reply.$2);
+
+          expect(item.unit, expected.$2);
+          expect(item.quantity, closeTo(expected.$1, 0.001));
+          expect(item.unitUnconfirmed, isFalse);
+        });
+
+    // The number stays, for the user to put a unit to.
+    void held(String line, double quantity, String? unit) =>
+        test('"$line" does not confirm $quantity $unit', () {
+          final item = check(line, quantity, unit);
+
+          expect(item.unit, isNull);
+          expect(item.quantity, quantity);
+          expect(item.unitUnconfirmed, isTrue);
+        });
+
+    void plainCount(String line, double quantity, String? unit) =>
+        test('"$line" leaves $quantity $unit a plain count', () {
+          final item = check(line, quantity, unit);
+
+          expect(item.unit, isNull);
+          expect(item.quantity, quantity);
+          expect(item.unitUnconfirmed, isFalse);
+        });
+
+    List<bool> marks(String line, List<(double, String?)> reply) =>
+        validateParsedMealItems([
+          for (final (quantity, unit) in reply)
+            ParsedMealItem(query: 'food', quantity: quantity, unit: unit),
+        ], statedIn: line).items.map((i) => i.unitUnconfirmed).toList();
+
+    group('the stated amount, in the stated unit', () {
+      kept('100g Toast', (100, 'g'), (100, 'g'));
+      kept('Toast 100 g', (100, 'G'), (100, 'g'));
+      kept('1,5 l Milch', (1.5, 'l'), (1500, 'ml'));
+      kept('2 Eier,100g Toast', (100, 'g'), (100, 'g'));
+      kept('200 g rice and 100 g chicken', (100, 'g'), (100, 'g'));
+      kept('100克吐司', (100, 'g'), (100, 'g'));
+      kept('100g吐司', (100, 'g'), (100, 'g'));
+      kept('1升牛奶', (1000, 'ml'), (1000, 'ml'));
+      kept('100g toast', (100, 'g/ml'), (100, 'g/ml'));
+    });
+
+    group('the stated amount, in the middle of a phrase', () {
+      kept('a cup of coffee with 50 ml milk', (50, 'ml'), (50, 'ml'));
+      kept('zwei Eier, 1 Apfel und 200 g Joghurt', (200, 'g'), (200, 'g'));
+      kept('ein Glas Milch und 100g Toast', (100, 'g'), (100, 'g'));
+      held('ein Glas Milch und 100g Toast', 1, 'l');
+      // Joined to the word it describes, as English and German write it.
+      kept('a 12-oz steak with salad', (12, 'oz'), (12, 'oz'));
+      kept('eine 330-ml-Dose Cola', (330, 'ml'), (330, 'ml'));
+      kept('eine 0,5-l-Flasche Wasser', (0.5, 'l'), (500, 'ml'));
+      kept('2 x 330-ml cans of cola', (660, 'ml'), (660, 'ml'));
+      held('2 x 330-ml cans of cola', 330, 'ml');
+      held('eine 330-ml-Dose Cola', 330, null);
+    });
+
+    group('the same amount, converted by the model', () {
+      kept('2 kg potatoes', (2000, 'g'), (2000, 'g'));
+      kept('500 g flour', (0.5, 'kg'), (500, 'g'));
+      kept('1.1 kg flour', (1100, 'g'), (1100, 'g'));
+      kept('1,5 l Milch', (1500, 'ml'), (1500, 'ml'));
+      kept('1 lb mince', (16, 'oz'), (16, 'oz'));
+      kept('1 lb mince', (454, 'g'), (454, 'g'));
+      kept('1 oz cheese', (28, 'g'), (28, 'g'));
+      // How a drink is written in the US.
+      kept('12 oz cola', (12, 'fl.oz'), (12, 'fl.oz'));
+      kept('12 fl oz cola, 100g chips', (12, 'fl.oz'), (12, 'fl.oz'));
+      kept('12 fl. oz. cola, 100g chips', (12, 'fl.oz'), (12, 'fl.oz'));
+    });
+
+    group('three digits after a separator are thousands of a small unit', () {
+      kept('1,000 g flour', (1000, 'g'), (1000, 'g'));
+      kept('1.500 g Mehl', (1500, 'g'), (1500, 'g'));
+      kept('1.500 kg Mehl', (1.5, 'kg'), (1500, 'g'));
+      kept('0,125 l Wein, 100g Brot', (125, 'ml'), (125, 'ml'));
+      held('1,000 ml milk', 1, 'ml');
+    });
+
+    group('an amount the line does not state', () {
+      held('ein Glas Milch, 100g Toast', 1, 'l');
+      held('a pint of beer, 100g peanuts', 1, 'fl.oz');
+      // Right number, wrong unit, and the other way round.
+      held('100g toast, 2 eggs', 100, 'ml');
+      held('100g toast, 2 eggs', 2, 'g');
+      held('100g toast', 101, 'g');
+      held('2 kg potatoes', 2, 'g');
+      held('12 fl oz cola, 100g chips', 12, 'oz');
+      held('2 lemons, 100g toast', 2, 'l');
+      held('vitamin B12 g, 100g toast', 12, 'g');
+    });
+
+    group('an amount in words', () {
+      held('two kg potatoes', 2, 'kg');
+      held('two kg potatoes', 2000, 'g');
+      held('half a litre of milk', 0.5, 'l');
+      held('half a litre of milk', 500, 'ml');
+      held('ein Glas Milch', 1, 'l');
+      held('two kg potatoes, 100g toast', 2, 'kg');
+      // Not 2 l, and not 5 l.
+      held('1/2 l Milch, 100g Toast', 2, 'l');
+      held('.5 l milk, 100g toast', 5, 'l');
+    });
+
+    group('a multiplied amount is the product', () {
+      kept('beer 3 x 330 ml', (990, 'ml'), (990, 'ml'));
+      kept('beer 3x330ml, 100g chips', (0.99, 'l'), (990, 'ml'));
+      kept('beer 3 × 0,33 l', (990, 'ml'), (990, 'ml'));
+      kept('beer 330 ml x 3, 100g chips', (990, 'ml'), (990, 'ml'));
+      held('3 x 330 ml beer', 3, 'ml');
+      held('beer 3 x 330 ml', 3, 'ml');
+      held('beer 3 x 330 ml', 330, 'ml');
+      held('beer 330 ml x 3, 100g chips', 330, 'ml');
+      held('drei x 330 ml Bier, 100g Chips', 330, 'ml');
+      // Two factors are one more than is read.
+      held('beer 2 x 3 x 100 ml', 300, 'ml');
+      held('beer 330 ml x 3 x 2, 100g chips', 990, 'ml');
+      held('beer 2 x 330 ml x 3, 100g chips', 660, 'ml');
+      held('3x Cola 330 ml', 330, 'ml');
+      held('Cola 330 ml (3x), 100g chips', 330, 'ml');
+      // The factor of one amount says nothing about another.
+      kept('2 x 100 g pasta and 2 g salt', (2, 'g'), (2, 'g'));
+      kept('2 g salt and 2 x 100 g pasta', (2, 'g'), (2, 'g'));
+      kept('2 x 100 g pasta and 2 g salt', (200, 'g'), (200, 'g'));
+      held('3x Cola 330 ml and 2 g salt', 330, 'ml');
+      held('drei x 330 ml Bier und 2 g Salz', 330, 'ml');
+      kept('drei x 330 ml Bier und 2 g Salz', (2, 'g'), (2, 'g'));
+      // The x of a name multiplies nothing.
+      kept('Twix 50 g', (50, 'g'), (50, 'g'));
+    });
+
+    group('a unit outside the list', () {
+      for (final unit in [
+        'grams',
+        'Gramm',
+        'gr',
+        'gms',
+        'mls',
+        'kilograms',
+        'Liter',
+        'litres',
+        'cl',
+        'dl', //
+        'lbs', 'ounces', 'fl oz', ' kg ', 'г', 'мл', 'літр', 'литр', //
+        'centi', '公克', 'chili', 'kiló', 'kila', 'дл', 'decylitry', //
+        'fluid ounces',
+        'funty',
+        'унции',
+        'фунта',
+        'libbre',
+        'etti',
+        'libras',
+        'onzas', //
+        'ons', 'lt', 'deka', 'font', 'uncia', '公斤', 'mg', 'deci', 'dcl',
+      ]) {
+        held('two $unit of something', 2, unit);
+      }
+      // Words for one of something. What the reply counts is right.
+      for (final unit in [
+        'flask',
+        'Glas',
+        'cups',
+        'serving',
+        'slice',
+        'glass',
+        'EL',
+        'pint',
+        'bunch', //
+      ]) {
+        plainCount('zwei $unit', 2, unit);
+      }
+    });
+
+    group('a number the reply took out of a stated amount', () {
+      held('a cup of coffee with 50 ml milk', 50, null);
+      held('100g toast', 100, null);
+      held('100g toast', 100, 'serving');
+      held('3 x 330 ml beer', 3, null);
+      held('3 x 330 ml beer', 330, null);
+      held('3 x 330 ml beer', 990, null);
+      held('drei x 330 ml Bier', 330, null);
+
+      test('but not a count of the same size as a reported amount', () {
+        final item = check(
+          '2 eggs, 2 kg potatoes',
+          2,
+          null,
+          others: const [
+            ParsedMealItem(query: 'potatoes', quantity: 2, unit: 'kg'),
+          ],
+        );
+
+        expect(item.quantity, 2);
+        expect(item.unitUnconfirmed, isFalse);
+      });
+    });
+
+    // The prompt tells a model to leave out a unit it has no name for.
+    group('a measure the reply gave no unit for', () {
+      held('2 dl milk, 100g toast', 2, null);
+      held('500 grams of rice', 500, null);
+      held('200 г сиру', 200, null);
+      held('20 dag szynki', 20, null);
+      held('两升牛奶', 2, null);
+      held('two kg potatoes', 2, null);
+      held('zwei Pfund Kartoffeln', 2, null);
+      held('12 fluid ounces cola', 12, null);
+      held('2 chili patate', 2, null);
+      held('1/2 l Milch', 0.5, null);
+      held('½ l Milch', 0.5, null);
+      held('2 kg potatoes', 2000, null);
+      // Words that only start like a unit.
+      plainCount('two flour tortillas', 2, null);
+      plainCount('two uncooked eggs', 2, null);
+      plainCount('two lite beers', 2, null);
+      plainCount('two graham crackers', 2, null);
+      plainCount('zwei Dekadentes', 2, null);
+      // Chocolate, not a gram of anything.
+      plainCount('两巧克力', 2, null);
+      plainCount("due uova con l'olio", 2, null);
+
+      test('beside a count written in digits', () {
+        final items = validateParsedMealItems(const [
+          ParsedMealItem(query: 'Kartoffeln', quantity: 2),
+          ParsedMealItem(query: 'Eier', quantity: 3),
+        ], statedIn: 'zwei Pfund Kartoffeln und 3 Eier').items;
+
+        expect(items.map((i) => i.unitUnconfirmed), [true, false]);
+      });
+
+      test('beside a count of the same size', () {
+        // Nothing tells the two apart.
+        final items = validateParsedMealItems(const [
+          ParsedMealItem(query: 'potatoes', quantity: 2),
+          ParsedMealItem(query: 'eggs', quantity: 2),
+        ], statedIn: 'two kg potatoes, 2 eggs').items;
+
+        expect(items.map((i) => i.unitUnconfirmed), [true, true]);
+      });
+
+      test('but not when the reply did name the weight', () {
+        final items = validateParsedMealItems(const [
+          ParsedMealItem(query: 'potatoes', quantity: 2, unit: 'kg'),
+          ParsedMealItem(query: 'eggs', quantity: 3),
+        ], statedIn: 'two kg potatoes, three eggs').items;
+
+        expect(items.map((i) => i.unitUnconfirmed), [true, false]);
+      });
+    });
+
+    group('a unit written out, beside one the parser reads', () {
+      kept('1 Liter Milch, 100g Toast', (1, 'l'), (1000, 'ml'));
+      kept('500 grams of rice, 100g chicken', (500, 'g'), (500, 'g'));
+      kept('200 г сиру, 100g toast', (200, 'g'), (200, 'g'));
+      kept('2 dl milk, 100g toast', (200, 'ml'), (200, 'ml'));
+      kept('20 dag szynki, 100g toast', (200, 'g'), (200, 'g'));
+      kept('1 pound of mince, 100g toast', (1, 'lb'), (453.59237, 'g'));
+      kept('12 oz cola', (355, 'ml'), (355, 'ml'));
+      kept('2 Pfund Mehl, 100g Toast', (1000, 'g'), (1000, 'g'));
+      // Not the same in every country: nothing to compare with.
+      held('2 libras de harina, 100g pan', 920, 'g');
+    });
+
+    group('an amount the parser cannot read, at the edge of its part', () {
+      kept('500 grams of rice', (500, 'g'), (500, 'g'));
+      kept('Reis 500 Gramm', (0.5, 'kg'), (500, 'g'));
+      kept('1 Liter Milch', (1, 'l'), (1000, 'ml'));
+      kept('200 г сиру', (200, 'g'), (200, 'g'));
+      kept('1公斤土豆', (1, 'kg'), (1000, 'g'));
+      kept('2 lbs mince', (2, 'lb'), (907.18474, 'g'));
+      kept('12 fl oz cola', (12, 'fl.oz'), (12, 'fl.oz'));
+      kept('12 fluid ounces cola', (12, 'fl.oz'), (12, 'fl.oz'));
+      kept('½ l Milch', (0.5, 'l'), (500, 'ml'));
+      kept('1/2 l Milch', (500, 'ml'), (500, 'ml'));
+      kept('1½ l Milch', (1.5, 'l'), (1500, 'ml'));
+      kept('1 1/2 l Milch', (1.5, 'l'), (1500, 'ml'));
+      kept('3 x 1/2 l Bier', (1.5, 'l'), (1500, 'ml'));
+      held('1 1/2 l Milch', 0.5, 'l');
+      held('1 ½ l Milch', 0.5, 'l');
+      held('1/0 l Milch', 1, 'l');
+      // The reply's unit may be spelled as in the line.
+      kept('500 grams of rice', (500, 'grams'), (500, 'g'));
+    });
+
+    group('a pack size is not the total', () {
+      held('2 Dosen Cola 330 ml, 100g Chips', 330, 'ml');
+      held('Cola 330 ml, 2 Joghurt 150 g', 150, 'g');
+      held('2xBier 0,5 l', 0.5, 'l');
+      held('3xCola 330 ml', 330, 'ml');
+      held('100g chips, 3瓶330毫升啤酒', 330, 'ml');
+      held('1/2 Pizza 500 g', 500, 'g');
+      held('6 Dosen Bier 500 Milliliter', 500, 'ml');
+      // One of it is all of it, and these are no counts.
+      kept('ein Ei, Milch 1 Glas 200 ml', (200, 'ml'), (200, 'ml'));
+      kept('Joghurt 3,5% 200 g', (200, 'g'), (200, 'g'));
+      kept('2 % milk 200 ml, 100g toast', (200, 'ml'), (200, 'ml'));
+      kept('7up 330 ml', (330, 'ml'), (330, 'ml'));
+      kept('rice 100-150 g, 20g butter', (150, 'g'), (150, 'g'));
+      // A count in words is not seen, however the unit is spelled.
+      kept('two 500 g packs of rice', (500, 'g'), (500, 'g'));
+      kept('two 500 grams packs of rice', (500, 'g'), (500, 'g'));
+
+      test('but a count another row reports is no pack', () {
+        expect(marks('200 g ham with 2 eggs', [(200, 'g'), (2, null)]), [
+          false,
+          false,
+        ]);
+        expect(
+          marks('200 g ham with 2 eggs, 2 apples', [
+            (200, 'g'),
+            (2, null),
+            (2, null),
+          ]),
+          [false, false, false],
+        );
+      });
+
+      test('and a row reports one count, not every count of that size', () {
+        expect(marks('2xBier 0,5 l, 2 Eier', [(0.5, 'l'), (2, null)]), [
+          true,
+          false,
+        ]);
+        expect(marks('2 Dosen Cola 330 ml, 2 Eier', [(330, 'ml'), (2, null)]), [
+          true,
+          false,
+        ]);
+      });
+
+      test('nor does a row whose number lost its unit report it', () {
+        expect(
+          marks('2 dl milk, 2 Dosen Cola 330 ml', [(2, null), (330, 'ml')]),
+          [true, true],
+        );
+        expect(
+          marks('2 dl milk, 200 g ham with 2 eggs', [
+            (200, 'ml'),
+            (200, 'g'),
+            (2, null),
+          ]),
+          [false, false, false],
+        );
+      });
+
+      test('and it backs no row, beside the same amount on its own', () {
+        const line = '2 Dosen Cola 330 ml, 330 ml Sprite';
+
+        expect(marks(line, [(330, 'ml'), (330, 'ml')]), [true, true]);
+        expect(marks(line, [(660, 'ml'), (330, 'ml')]), [true, false]);
+      });
+
+      test('nor is it a count, with an x before it', () {
+        const line = '2 Dosen x 330 ml Cola';
+
+        expect(marks(line, [(330, null)]), [true]);
+        expect(marks(line, [(330, 'ml')]), [true]);
+        expect(marks('$line, 100g Chips', [(330, null), (100, 'g')]), [
+          true,
+          false,
+        ]);
+      });
+    });
+
+    group('a Cyrillic multiplier', () {
+      kept('3 х 330 мл пива', (990, 'ml'), (990, 'ml'));
+      held('3 х 330 мл пива', 330, 'ml');
+      held('три х 330 мл пива, 100g хлеба', 330, 'ml');
+    });
+
+    group('another number does not excuse a dropped unit', () {
+      held('2 dl milk 2%', 2, null);
+      held('2 dl Rahm für 2 Personen', 2, null);
+      held('2-3 dl milk', 2, null);
+      held('2-3 dl milk', 2.5, null);
+
+      test('nor does a made-up unit of the other kind', () {
+        expect(
+          marks('two kg potatoes, ein Glas Milch', [(2, null), (1, 'l')]),
+          [true, true],
+        );
+      });
+
+      test('and nothing is missing where every amount is reported', () {
+        expect(
+          marks('100g toast, 200 g rice, two eggs', [
+            (100, 'g'),
+            (200, 'g'),
+            (2, null),
+          ]),
+          [false, false, false],
+        );
+      });
+    });
+
+    group('part of an amount in two units is not all of it', () {
+      held('1 kg 200 g potatoes, 100g toast', 1000, 'g');
+      held('1 kg 200 g potatoes, 100g toast', 200, 'g');
+      held('1kg 200g potatoes, 100g toast', 1, 'kg');
+      held('mince 1 lb 4 oz', 4, 'oz');
+
+      test('but both in rows of their own are', () {
+        expect(marks('Cola 1 l 330 ml, 100g toast', [(1, 'l'), (330, 'ml')]), [
+          false,
+          false,
+        ]);
+      });
+
+      test('nor beside the same amount on its own', () {
+        const line = '1 kg 200 g potatoes, 200 g quark';
+
+        expect(marks(line, [(200, 'g'), (200, 'g')]), [true, true]);
+        expect(marks(line, [(1000, 'g'), (200, 'g')]), [true, false]);
+        expect(marks(line, [(1200, 'g'), (200, 'g')]), [true, false]);
+      });
+
+      // Two foods, or the same amount again.
+      kept('potatoes 1 kg (1000 g), 100g toast', (1000, 'g'), (1000, 'g'));
+      kept('protein bar 60 g 20 g protein, 100g toast', (60, 'g'), (60, 'g'));
+      kept('200 g rice with 50 ml milk, 100g toast', (200, 'g'), (200, 'g'));
+    });
+
+    group('a unit of one letter after a number in words', () {
+      held('two l milk', 2, null);
+      held('Milch zwei l', 2, null);
+      held('два л молока', 2, null);
+
+      test('but not in a name, nor beside a count that is stated', () {
+        expect(marks("l'olio, Menü L", [(1, null), (1, null)]), [false, false]);
+        expect(marks('2 cola l', [(2, null)]), [false]);
+      });
+    });
+
+    test('the same weight in two units is stated twice', () {
+      expect(marks('1 kg rice, 1000 g flour', [(1000, 'g'), (1000, null)]), [
+        false,
+        true,
+      ]);
+    });
+
+    test('a very long line is checked quickly', () {
+      final watch = Stopwatch()..start();
+      expect(marks('100g toast${' ' * 20000}with jam', [(100, 'g')]), [false]);
+      expect(marks('100g toast, ${'1' * 20000}', [(100, 'g')]), [false]);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    });
+
+    test('a number too long for an integer breaks nothing', () {
+      final long = '1' * 25;
+      for (final number in ['$long/2', '1/$long', '$long 1/2', '$long½']) {
+        expect(marks('100g toast, $number', [(100, 'g')]), [false]);
+        expect(marks('$number g toast', [(100, 'g')]), [true]);
+      }
+      // Too long for a double as well, and so no amount at all.
+      final longer = '1' * 400;
+      for (final number in [longer, '$longer/2', '$longer/$longer']) {
+        expect(marks('100g toast, $number', [(100, 'g')]), [false]);
+        expect(marks('$number g toast', [(100, 'g')]), [true]);
+      }
+    });
+
+    group('what one of a unit is', () {
+      kept('500 mg Salz', (0.5, 'g'), (0.5, 'g'));
+      kept('1,250 mg Salz', (1.25, 'g'), (1.25, 'g'));
+      kept('33 cl birra', (330, 'ml'), (330, 'ml'));
+      kept('2 etti di prosciutto', (200, 'g'), (200, 'g'));
+    });
+
+    group('one stated amount backs one row', () {
+      test('two rows, one amount: neither is certain', () {
+        expect(marks('1 l Cola, ein Glas Milch', [(1, 'l'), (1, 'l')]), [
+          true,
+          true,
+        ]);
+        expect(marks('ein Glas Milch, 100g Toast', [(100, 'g'), (100, 'g')]), [
+          true,
+          true,
+        ]);
+      });
+
+      test('two rows, the amount twice', () {
+        expect(marks('100g ham, 100g toast', [(100, 'g'), (100, 'g')]), [
+          false,
+          false,
+        ]);
+        expect(marks('2 kg rice, 2000 g flour', [(2, 'kg'), (2000, 'g')]), [
+          false,
+          false,
+        ]);
+      });
+
+      test('the second amount came back without its unit', () {
+        expect(marks('100g ham, 100g toast', [(100, 'g'), (100, null)]), [
+          false,
+          true,
+        ]);
+      });
+    });
+
+    group('no unit anywhere is as before', () {
+      plainCount('2 eggs', 2, null);
+      plainCount('zwei Eier und drei Scheiben Brot', 3, null);
+      plainCount('2 large eggs', 2, null);
+      plainCount('2 eggs, 100g toast', 2, null);
+
+      test('no amount at all', () {
+        final item = check('coffee with 50 ml milk', null, null);
+
+        expect(item.quantity, isNull);
+        expect(item.unitUnconfirmed, isFalse);
+      });
+    });
+
+    group('a broken reply', () {
+      test('a unit with no number has nothing to check', () {
+        for (final quantity in [null, double.nan, double.infinity]) {
+          final item = check('ein Glas Milch', quantity, 'l');
+
+          expect(item.quantity, isNull);
+          expect(item.unit, isNull);
+          expect(item.unitUnconfirmed, isFalse);
+        }
+      });
+
+      test('an out-of-range number is still refused', () {
+        final result = validateParsedMealItems(const [
+          ParsedMealItem(query: 'a', quantity: 0, unit: 'g'),
+          ParsedMealItem(query: 'b', quantity: 15, unit: 'kg'),
+          ParsedMealItem(query: 'c', quantity: 20000, unit: 'g'),
+        ], statedIn: '0 g a, 15 kg b, twenty kg c');
+
+        expect(result.items, isEmpty);
+        expect(result.errors, const [
+          QuantityTooSmallError(1),
+          QuantityTooLargeError(2, 10000),
+          QuantityTooLargeError(3, 10000),
+        ]);
+      });
+
+      test('an empty line confirms nothing', () {
+        expect(check('', 2, 'kg').unitUnconfirmed, isTrue);
+      });
+    });
+
+    test('the portion stays beside a dropped unit', () {
+      final item = validateParsedMealItems(const [
+        ParsedMealItem(query: 'rice', quantity: 2, unit: 'kg', portion: 'bag'),
+      ], statedIn: 'two kg bag of rice').items.single;
+
+      expect(item.portion, 'bag');
+      expect(item.unitUnconfirmed, isTrue);
+    });
+
+    test('without a line, as for a photo, nothing is marked', () {
+      final items = validateParsedMealItems(const [
+        ParsedMealItem(query: 'milk', quantity: 1, unit: 'l'),
+        ParsedMealItem(query: 'rice', quantity: 2, unit: 'grams'),
+        ParsedMealItem(query: 'eggs', quantity: 2),
+      ]).items;
+
+      expect(items.map((i) => i.unitUnconfirmed), everyElement(isFalse));
+      expect(items.map((i) => (i.quantity, i.unit)), [
+        (1000, 'ml'),
+        (2, 'g'),
+        (2, null),
+      ]);
     });
   });
 }
