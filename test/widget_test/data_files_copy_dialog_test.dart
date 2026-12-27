@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/presentation/storage_recovery_app.dart';
 import 'package:opennutritracker/core/utils/data_files_copy.dart';
+import 'package:opennutritracker/core/utils/hive_box_recovery.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 void main() {
@@ -116,6 +117,49 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(text), findsOneWidget);
     }
+  });
+
+  testWidgets('is offered next to a repair, but not while it runs', (
+    tester,
+  ) async {
+    final repair = Completer<HiveRecoveryResult>();
+    await tester.pumpWidget(
+      StorageRecoveryApp(
+        errorCode: 'hive_box_damaged',
+        onRetry: () async {},
+        onSaveFiles: () async => null,
+        damagedBoxes: const [
+          (
+            name: 'intakebox',
+            keptBytes: 985,
+            totalBytes: 1000,
+            keptEntries: 612,
+            repair: HiveBoxRepair.dropDamaged,
+          ),
+        ],
+        onRecover: () => repair.future,
+      ),
+    );
+    VoidCallback? onSave() => tester
+        .widget<ButtonStyleButton>(
+          find.ancestor(
+            of: find.text(s.storageRecoverySaveFilesLabel),
+            matching: find.bySubtype<ButtonStyleButton>(),
+          ),
+        )
+        .onPressed;
+    expect(onSave(), isNotNull);
+
+    await tester.tap(find.text('Repair and keep the readable data'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copy and repair'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(onSave(), isNull);
+
+    repair.completeError(StateError('broken'));
+    await tester.pumpAndSettle();
+    expect(onSave(), isNotNull);
   });
 
   testWidgets('fits a small screen with a large font', (tester) async {

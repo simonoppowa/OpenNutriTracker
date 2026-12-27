@@ -129,7 +129,7 @@ void main() {
     await file.writeAsBytes(bytes);
 
     for (var start = 0; start < 3; start++) {
-      expect((await startFails()).code, 'hive_wrong_key_or_corrupted');
+      expect((await startFails()).code, 'hive_box_damaged');
     }
     expect(await file.readAsBytes(), bytes);
   });
@@ -141,8 +141,7 @@ void main() {
     final file = boxFile(HiveDBProvider.recipeBoxName);
     await file.writeAsBytes(bytes);
 
-    // The code differs once a box damaged at its end can be repaired.
-    await startFails();
+    expect((await startFails()).code, 'hive_box_damaged_at_end');
     expect(await file.readAsBytes(), bytes);
   });
 
@@ -155,8 +154,7 @@ void main() {
     final damaged = Uint8List.fromList([...bytes, ...List.filled(90, 0xAB)]);
     await file.writeAsBytes(damaged);
 
-    // The code differs once a box damaged at its end can be repaired.
-    await startFails();
+    expect((await startFails()).code, 'hive_box_damaged_at_end');
     expect(await file.readAsBytes(), damaged);
   });
 

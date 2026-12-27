@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/presentation/splash_screen.dart';
 import 'package:opennutritracker/core/presentation/storage_recovery_app.dart';
 import 'package:opennutritracker/core/presentation/widgets/image_full_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/keyboard_dismisser.dart';
+import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/utils/app_locale_service.dart';
@@ -23,6 +24,7 @@ import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
 import 'package:opennutritracker/core/utils/data_files_copy.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/core/utils/env.dart';
+import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/hive_storage_integrity_exception.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -88,11 +90,15 @@ Future<void> _bootstrapApp() async {
       error,
       stackTrace,
     );
+    final backupFolders = await HiveDBProvider.repairBackupFolders();
     runApp(
       StorageRecoveryApp(
         errorCode: error.code,
+        backupFolders: backupFolders,
         onRetry: _bootstrapApp,
         onSaveFiles: DataFilesCopy(errorCode: error.code).save,
+        damagedBoxes: error.damagedBoxes,
+        onRecover: error.recover,
       ),
     );
     return;
@@ -356,9 +362,12 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
           light = light.withAccent(lightDynamic.harmonized().primary);
           dark = dark.withAccent(darkDynamic.harmonized().primary);
         } else if (accentColor != null) {
-          final seed = Color(accentColor);
-          light = light.withAccent(seed);
-          dark = dark.withAccent(seed);
+          light = light.withAccent(
+            resolveAccentColor(accentColor, Brightness.light),
+          );
+          dark = dark.withAccent(
+            resolveAccentColor(accentColor, Brightness.dark),
+          );
         }
         return _buildMaterialApp(context, light, dark);
       },
