@@ -533,6 +533,7 @@ void main() {
       final archive = await export();
       expect(goalSettingsIn(archive).keys, {
         ..._oldGoals.keys,
+        'fixedKcalGoal',
         'weeklyWeightGoalKg',
         'caloriesTaperEnabled',
         'nutrientGoals',
