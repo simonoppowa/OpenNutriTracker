@@ -79,6 +79,8 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
     if (widget.meal.hasServingValues) {
       items.add(_unitItem('serving'));
     }
+    // No weight to measure against (#1751).
+    if (widget.meal.isCountedInServings) return items;
     if (widget.meal.isSolid ||
         (!widget.meal.isLiquid && !widget.meal.isSolid)) {
       items.add(_unitItem('g'));
