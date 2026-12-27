@@ -1,9 +1,9 @@
 {
-  "activityExample": "es. corsa, bicicletta, yoga ...",
+  "activityExample": "es. corsa, ciclismo, yoga ...",
   "activityLabel": "Attività",
   "addItemLabel": "Aggiungi nuovo alimento:",
   "addLabel": "Aggiungi",
-  "additionalInfoLabelCompendium2011": "Informazioni fornite\ndal\n'2024 Compendium\ndelle Attività Fisiche'",
+  "additionalInfoLabelCompendium2011": "Informazioni fornite\ndal\n'Compendium\ndelle Attività Fisiche 2024'",
   "additionalInfoLabelCustom": "Alimento personalizzato",
   "additionalInfoLabelFDC": "Maggiori informazioni su\nFoodData Central",
   "additionalInfoLabelSource": "Maggiori informazioni su\n{sourceName}",
@@ -107,7 +107,7 @@
     }
   },
   "settingsFoodSourcesLabel": "Database alimentari",
-  "settingsFoodSourcesSubtitle": "Scegli da dove provengono i risultati di ricerca",
+  "settingsFoodSourcesSubtitle": "Scegli da dove provengono i risultati delle ricerche alimentari",
   "onboardingOtherOptionsLabel": "Altre opzioni",
   "onboardingOtherOptionsSubtitle": "Personalizza l'app — potrai cambiare tutto in seguito nelle impostazioni",
   "additionalInfoLabelOFF": "Maggiori informazioni su\nOpenFoodFacts",
@@ -115,7 +115,7 @@
   "additionalInfoLabelUnknown": "Alimento sconosciuto",
   "ageLabel": "Età",
   "allItemsLabel": "Tutti",
-  "alphaVersionName": "[Alpha]",
+  "alphaVersionName": "[Alfa]",
   "appDescription": "OpenNutriTracker è un tracker di calorie e nutrienti gratuito e open-source che rispetta la tua privacy.",
   "appLicenseLabel": "Licenza GPL-3.0",
   "appTitle": "OpenNutriTracker",
@@ -130,7 +130,7 @@
   "breakfastExample": "es. cereali, latte, caffè ...",
   "breakfastLabel": "Colazione",
   "burnedLabel": "bruciate",
-  "buttonNextLabel": "AVANTI",
+  "buttonNextLabel": "PROSSIMA",
   "buttonResetLabel": "Resetta",
   "buttonSaveLabel": "Salva",
   "buttonStartLabel": "INIZIA",
@@ -1324,7 +1324,7 @@
       }
     }
   },
-  "calorieWidgetAccessibilityLabel": "{consumed} su {goal} kcal",
+  "calorieWidgetAccessibilityLabel": "{consumed} su {goal} kilocalorie",
   "@calorieWidgetAccessibilityLabel": {
     "description": "Spoken by VoiceOver for the iOS home-screen calorie widget.",
     "placeholders": {
