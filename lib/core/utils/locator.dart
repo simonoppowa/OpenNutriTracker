@@ -601,6 +601,7 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      userRepository: locator(),
     ),
   );
   locator.registerLazySingleton(
@@ -613,6 +614,8 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      userRepository: locator(),
+      customMealDataSource: locator(),
       restoreTrackedDays:
           (
             write, {
