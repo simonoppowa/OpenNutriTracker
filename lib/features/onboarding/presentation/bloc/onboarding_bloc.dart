@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' show Locale;
 
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
@@ -42,6 +43,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   final AddWeightLogUsecase _addWeightLogUsecase;
   final DailyReminderScheduler _reminderScheduler;
   final GetProfilesUsecase? _getProfilesUsecase;
+  final String? _localeName;
   final _log = Logger('OnboardingBloc');
 
   OnboardingBloc(
@@ -51,7 +53,9 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     this._addWeightLogUsecase,
     this._reminderScheduler, {
     GetProfilesUsecase? getProfilesUsecase,
+    @visibleForTesting String? localeName,
   }) : _getProfilesUsecase = getProfilesUsecase,
+       _localeName = localeName,
        super(OnboardingInitialState()) {
     on<LoadOnboardingEvent>((event, emit) async {
       emit(OnboardingLoadingState());
@@ -90,9 +94,12 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   /// onboarding writes the units back to the shared box, it would change the
   /// first profile's units too.
   ///
-  /// Only a genuine first run falls through to the locale.
+  /// Only a genuine first run falls through to the locale. The profile count
+  /// decides that together with the stored preference, because a metric choice
+  /// from before the units were split reads as if none had been made.
   Future<void> _seedUnitSelection() async {
-    if (await _getConfigUsecase.hasExplicitUnitPreferences()) {
+    if (_otherProfilesExist ||
+        await _getConfigUsecase.hasExplicitUnitPreferences()) {
       final config = await _getConfigUsecase.getConfig();
       userSelection.heightUsesImperial = config.usesImperialHeightUnits;
       userSelection.bodyWeightUnit = config.bodyWeightUnit;
@@ -100,7 +107,9 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       return;
     }
 
-    final defaults = LocaleUnitDefaults.fromLocale(Platform.localeName);
+    final defaults = LocaleUnitDefaults.fromLocale(
+      _localeName ?? Platform.localeName,
+    );
     userSelection.heightUsesImperial = defaults.heightUsesImperial;
     userSelection.bodyWeightUnit = defaults.bodyWeightUnit;
     userSelection.foodUsesImperial = defaults.foodUsesImperial;
@@ -121,7 +130,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       return;
     }
     userSelection.foodSourceToggles = defaultFoodSourceToggles(
-      Platform.localeName,
+      _localeName ?? Platform.localeName,
     );
   }
 

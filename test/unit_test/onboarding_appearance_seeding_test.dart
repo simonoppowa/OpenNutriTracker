@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
+import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
@@ -26,9 +27,10 @@ import '../helpers/fake_hive_db_provider.dart';
 import '../helpers/hive_test_setup.dart';
 import '../helpers/recording_add_weight_log_usecase.dart';
 
-/// The theme and the accent are shared by all profiles and finishing onboarding
-/// writes them. Adding a second profile must therefore start from the stored
-/// ones, or it would drop the first profile's choice (#523).
+/// The theme, the accent, the units and the food databases are shared by all
+/// profiles and finishing onboarding writes them. Adding a second profile must
+/// therefore start from the stored ones, or it would drop the first profile's
+/// choice (#523).
 
 class _FakeUserRepository extends Fake implements UserRepository {
   @override
@@ -62,6 +64,7 @@ void main() {
   /// Runs onboarding as the screen does: reset, load, answer, save.
   Future<ConfigEntity> onboard({
     int profiles = 1,
+    String? localeName,
     void Function(OnboardingBloc bloc)? answer,
   }) async {
     final repository = ConfigRepository(source);
@@ -72,6 +75,7 @@ void main() {
       RecordingAddWeightLogUsecase(),
       _FakeReminderScheduler(),
       getProfilesUsecase: FakeGetProfiles(profiles),
+      localeName: localeName,
     );
     addTearDown(bloc.close);
     bloc.resetSelection();
@@ -222,5 +226,37 @@ void main() {
       'bls': true,
       'fdc_survey': false,
     });
+  });
+
+  // Before the units were split, onboarding stored a metric choice as the
+  // same value an untouched install has.
+  group('metric units from before the split', () {
+    test('stay metric when a profile is added on a US device', () async {
+      final config = await onboard(profiles: 2, localeName: 'en_US');
+
+      expect(config.usesImperialHeightUnits, isFalse);
+      expect(config.usesImperialFoodUnits, isFalse);
+      expect(config.bodyWeightUnit, BodyWeightUnit.kg);
+    });
+
+    test('still follow the region on a first run', () async {
+      final config = await onboard(localeName: 'en_US');
+
+      expect(config.usesImperialHeightUnits, isTrue);
+      expect(config.usesImperialFoodUnits, isTrue);
+      expect(config.bodyWeightUnit, BodyWeightUnit.lb);
+    });
+  });
+
+  test('adding a profile keeps the chosen units', () async {
+    await source.setConfigUsesImperialHeightUnits(true);
+    await source.setConfigUsesImperialFoodUnits(false);
+    await source.setConfigBodyWeightUnitIndex(BodyWeightUnit.st.index);
+
+    final config = await onboard(profiles: 2, localeName: 'de_DE');
+
+    expect(config.usesImperialHeightUnits, isTrue);
+    expect(config.usesImperialFoodUnits, isFalse);
+    expect(config.bodyWeightUnit, BodyWeightUnit.st);
   });
 }
