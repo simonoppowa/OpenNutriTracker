@@ -39,6 +39,12 @@ enum MealTextModelFailure {
   /// user waits, the model is never mentioned again, and rows appear that
   /// look no different from rows the model produced.
   timeout,
+
+  /// The model reached the cap on its reply before it answered. The cap does
+  /// not move, so a model that thinks past it will again on the next meal, and
+  /// the fix is another model (#1723).
+  cutOff,
+
   /// The app refused to send: plaintext, to an address that is not private.
   ///
   /// The most important one in this list to say out loud, because it is the
@@ -133,6 +139,7 @@ class ReadMealTextUseCase {
             MealTextModelFailure.unsupported,
           MealInterpreterFailure.billing => MealTextModelFailure.billing,
           MealInterpreterFailure.timeout => MealTextModelFailure.timeout,
+          MealInterpreterFailure.cutOff => MealTextModelFailure.cutOff,
           MealInterpreterFailure.insecureDestination =>
             MealTextModelFailure.insecureDestination,
           // Silent by design: the parser already produced the rows, and a

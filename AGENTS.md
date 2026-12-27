@@ -6,7 +6,7 @@ Guidance for AI coding agents working in this repository. This is the **canonica
 
 OpenNutriTracker is a Flutter mobile app (iOS/Android) for nutritional tracking. It uses Open Food Facts and a multi-source Supabase food backend (USDA FoodData Central, German BLS, and more — see the [OpenNutriTracker-Backend](https://github.com/simonoppowa/OpenNutriTracker-Backend) repo) as food databases, with all user data stored locally in an AES-encrypted Hive database.
 
-Flutter version: **3.44.6** (managed via FVM; see `.fvmrc`)
+Flutter version: **3.50.4** (managed via FVM; see `.fvmrc`)
 
 ## Code Review Rules
 
@@ -337,7 +337,7 @@ Calculation utilities live in `lib/core/utils/calc/`:
 
 ### Data export / import
 
-Settings screen exports to a `.zip` in one format, never both. The JSON bundle (canonical, re-importable) holds intakes, activities, tracked days, recipes, favourites, the weight log, custom activity templates, `goal_settings.json`, the day boundary and user-attached photos. The CSV bundle (flat, for spreadsheets) holds only intakes, activities, tracked days and the day boundary. User profile data (height, birthday, PAL, goal), prepared food and device-wide preferences are intentionally **not** included. Import accepts the same zip: it rejects the whole zip before writing anything if a required file is missing or a file does not parse, then upserts intakes, activities and recipes by `id`, custom activity templates by name and favourites by food (`source` plus `code`, or `name`), and replaces by day for tracked days and the weight log, so importing the same zip twice changes nothing. See [`docs/export-format.md`](docs/export-format.md) for the full schema and merge rules. Settings → Import also supports a pasted JSON blob for ad-hoc meal imports.
+Settings screen exports to a `.zip` in one format, never both. The JSON bundle (canonical, re-importable) holds intakes, activities, tracked days, recipes, saved custom meals, favourites, the weight log, custom activity templates, `goal_settings.json`, the day boundary and user-attached photos. The CSV bundle (flat, for spreadsheets) holds only intakes, activities, tracked days and the day boundary. User profile data (height, birthday, PAL, goal), prepared food and device-wide preferences are intentionally **not** included. Import accepts the same zip: it rejects the whole zip before writing anything if a required file is missing or a file does not parse, then upserts intakes, activities and recipes by `id`, custom activity templates by name, saved custom meals by `code` (or `name`) and favourites by food (`source` plus `code`, or `name`), and replaces by day for tracked days and the weight log, so importing the same zip twice changes nothing. See [`docs/export-format.md`](docs/export-format.md) for the full schema and merge rules. Settings → Import also supports a pasted JSON blob for ad-hoc meal imports.
 
 ## GitHub issue and PR templates
 

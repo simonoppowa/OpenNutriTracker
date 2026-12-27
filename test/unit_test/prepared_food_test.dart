@@ -8,10 +8,12 @@ import 'package:opennutritracker/core/data/data_source/prepared_food_data_source
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/prepared_food_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/profile_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
@@ -31,8 +33,10 @@ import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart'
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/undo_logged_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -42,6 +46,7 @@ import 'package:opennutritracker/features/recipes/domain/usecase/eat_prepared_fo
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 
 import '../helpers/fake_hive_db_provider.dart';
+import '../helpers/fake_reload_blocs.dart';
 import '../helpers/hive_test_setup.dart';
 
 const _nutriments = MealNutrimentsEntity(
@@ -161,6 +166,8 @@ void main() {
       ),
       customMealBox: await Hive.openBox<MealDBO>('custom'),
       recipeBox: await Hive.openBox<RecipeDBO>('recipes'),
+      userActivityBox: await Hive.openBox<UserActivityDBO>('activities'),
+      profileBox: await Hive.openBox<ProfileDBO>('profiles'),
     );
     intakes = IntakeRepository(IntakeDataSource(db));
     prepared = PreparedFoodRepository(
@@ -184,6 +191,7 @@ void main() {
   });
 
   tearDown(() async {
+    await locator.reset();
     await mealDetailBloc.close();
     await Hive.deleteFromDisk();
     await dir.delete(recursive: true);
@@ -404,14 +412,26 @@ void main() {
     final food = await cook();
     await eatPortions(food, 1.5);
 
+    // A delete has the open screens reload.
+    ReloadRecorder()
+      ..register()
+      ..registerHome();
     final favourites = _Favourites();
+    final others = OtherProfileDiariesUsecase(db);
     final bloc = CustomMealsBloc(
       customMeals,
       GetIntakeUsecase(intakes, RecipeRepository(RecipeDataSource(db))),
       DeleteIntakeUsecase(intakes),
       trackedDay,
-      MergeCustomMealsUseCase(customMeals, intakes, trackedDay, favourites),
+      MergeCustomMealsUseCase(
+        customMeals,
+        intakes,
+        trackedDay,
+        favourites,
+        others,
+      ),
       favourites,
+      others,
       preparedFood: prepared,
     );
     addTearDown(bloc.close);

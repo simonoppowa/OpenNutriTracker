@@ -16,8 +16,10 @@ import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
+import 'package:opennutritracker/core/utils/hive_box_recovery.dart';
 import 'package:opennutritracker/core/utils/hive_storage_integrity_exception.dart';
 import 'package:opennutritracker/hive_registrar.g.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// Owns every Hive box the app uses.
 ///
@@ -95,6 +97,15 @@ class HiveDBProvider extends ChangeNotifier {
     fastingBoxName,
     favouriteMealBoxName,
     preparedFoodBoxName,
+  ];
+
+  // The only boxes that hold nothing the user entered: what a search or a scan
+  // downloaded, and when. A diary entry, recipe or favourite keeps its own copy
+  // of the food. So these, and no other box, may be emptied when nothing in
+  // them can be read (#1628).
+  static const downloadedBoxNames = <String>[
+    cachedOffMealBoxName,
+    cachedOffMealTimestampsBoxName,
   ];
 
   // Global boxes — opened once, never closed on a profile switch.
@@ -295,17 +306,63 @@ class HiveDBProvider extends ChangeNotifier {
         crashRecovery: false,
       );
     } on HiveError catch (error, stackTrace) {
-      // Typical message: "Wrong checksum in hive file $path. ..."
+      // Typical messages: "Wrong checksum in hive file. Box may be
+      // corrupted." or "Could not read the box. The encryption cipher may be
+      // wrong or the box may be corrupted."
       final lower = error.message.toLowerCase();
       if (lower.contains('checksum') ||
           lower.contains('corrupted') ||
           lower.contains('crc')) {
         Error.throwWithStackTrace(
-          HiveStorageIntegrityException.wrongKeyOrCorrupted(error),
+          await _classifyDamagedBox(name, error),
           stackTrace,
         );
       }
       rethrow;
+    }
+  }
+
+  /// Tells damage that can be repaired from a possible wrong key, which gets
+  /// no repair offer. See [HiveBoxRecovery].
+  Future<HiveStorageIntegrityException> _classifyDamagedBox(
+    String name,
+    HiveError error,
+  ) async {
+    try {
+      // Hive.initFlutter() keeps the boxes in the documents directory.
+      final directory = (await getApplicationDocumentsDirectory()).path;
+      final recovery = HiveBoxRecovery(
+        directory,
+        _cipher,
+        rebuildable: {for (final box in downloadedBoxNames) box.toLowerCase()},
+      );
+      final damaged = await recovery.findDamagedBoxes();
+      final failed = damaged
+          .where((box) => box.name == name.toLowerCase())
+          .firstOrNull;
+      if (failed != null) {
+        return HiveStorageIntegrityException.boxDamaged(
+          error,
+          atEnd: failed.repair == HiveBoxRepair.cutEnd,
+          damagedBoxes: damaged,
+          recover: () => recovery.recoverDamagedBoxes(damaged),
+        );
+      }
+    } catch (_) {
+      // Unclassified stays on the safe side: no repair is offered.
+    }
+    return HiveStorageIntegrityException.wrongKeyOrCorrupted(error);
+  }
+
+  /// The folders that repairs of damaged boxes, in this run or an earlier
+  /// one, put their copies in. Null when that cannot be told.
+  static Future<List<String>?> repairBackupFolders() async {
+    try {
+      return await HiveBoxRecovery.backupFolders(
+        (await getApplicationDocumentsDirectory()).path,
+      );
+    } catch (_) {
+      return null;
     }
   }
 
@@ -318,6 +375,10 @@ class HiveDBProvider extends ChangeNotifier {
   /// profile that isn't active) should close it afterwards so it doesn't
   /// stay resident — mirroring how switching profiles closes the outgoing
   /// box-set. A no-op if the box isn't open.
+  ///
+  /// [openScopedBox] hands back the box that is already open, so a box
+  /// another caller is using would be closed under it: open, use and close
+  /// a scoped box inside `withTrackedDayLock`.
   Future<void> closeScopedBox<E>(String baseName, String boxSuffix) async {
     final name = boxNameFor(baseName, boxSuffix);
     if (Hive.isBoxOpen(name)) {

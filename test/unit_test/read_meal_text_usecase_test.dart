@@ -234,6 +234,23 @@ void main() {
       expect(reading.modelFailure, MealTextModelFailure.timeout);
     });
 
+    test('reports a reply cut off at its length limit', () async {
+      // #1723. The limit is the same for the next meal, so silence would hide
+      // it for good.
+      final interpreter = _FakeInterpreter(
+        throws: const MealInterpreterException(
+          'reply cut off before the tool call',
+          failure: MealInterpreterFailure.cutOff,
+        ),
+      );
+
+      final reading = await useCaseWith(interpreter).read('100g toast');
+
+      expect(reading.usedModel, isFalse);
+      expect(reading.result.items, hasLength(1));
+      expect(reading.modelFailure, MealTextModelFailure.cutOff);
+    });
+
     test('stays quiet about failures that may fix themselves', () async {
       // The notice is only worth anything if it is rare. A dropped
       // connection resolves on its own, and a banner that fires for those is

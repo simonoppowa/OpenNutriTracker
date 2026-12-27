@@ -42,11 +42,12 @@ Completer<void>? _addGate;
 /// Writes like the real blocs: each under the tracked-day lock.
 class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
   @override
-  Future<void> logIntake(IntakeEntity intakeEntity) =>
+  Future<bool> logIntake(IntakeEntity intakeEntity) =>
       withTrackedDayLock(() async {
         await _addGate?.future;
         _dropLog.add('add');
         _movedIds.add(intakeEntity.id);
+        return true;
       });
 }
 
