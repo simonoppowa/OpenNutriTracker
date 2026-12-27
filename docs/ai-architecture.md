@@ -77,11 +77,11 @@ answers *"2 kg potatoes"*, and *"3 x 330 ml"* is 990 ml. A unit elsewhere in the
 stated amount answer for two rows: with a litre in both and once in the line, one of them is made
 up. Nor is a pack size the total: 330 ml for *"2 Dosen Cola 330 ml"* is one can, so a count beside
 the amount has to turn up in a row of its own. The same goes for both parts of *"1 kg 200 g"*. And
-an amount in the parser's own symbols is kept only if `textStatesAUnit` sees a unit in the line.
-That runs the parser's own segmentation and extraction rather than looking for the symbols, because
+an amount the parser can read is kept only if `textStatesAUnit` sees a unit in the line.
+That runs the parser's own segmentation and extraction rather than looking for the unit, because
 `l` occurs inside `Glas`. The parser only looks at either end of a segment, so the middle of one
-(*"a 330 ml can of coke"*) is read by a pattern of its own, which takes a symbol only as a whole word
-with a number against it. What neither can read, *"500 grams of rice"*, is kept where the parser
+(*"a 330 ml can of coke"*) is read by a pattern of its own, which takes a unit only as a whole word
+with a number against it. What neither can read, *"½ l milk"*, is kept where the parser
 would look for it, at the start or end of its part of the line.
 
 A weight or volume that is not confirmed loses its unit — before the kg/l conversion, because after
@@ -98,7 +98,8 @@ One wrong answer still passes: a pack size beside a count in words, 330 ml for *
 
 The check knows the usual unit names in the languages the app ships
 ([`stated_amounts.dart`](../lib/features/add_meal/util/stated_amounts.dart)); a name it lacks is
-taken for a count. The parser itself still has no word list. Only the typed path corroborates: a photograph states nothing, and the photo
+taken for a count. The parser reads amounts by the same list, so *"2 dl milk"* is 200 ml on both
+paths. It leaves out the names that differ by country, like *libra*, and has no number words. Only the typed path corroborates: a photograph states nothing, and the photo
 path's counts-only rule already drops every unit it gets.
 
 `portion` is a word, never a number — the schema says so in as many words: *"one English word
