@@ -151,8 +151,8 @@ class MealTextParseResult {
   bool get hasErrors => errors.isNotEmpty;
 }
 
-/// True when [input] actually carries a unit — a number with one of the
-/// [_unitSymbol] symbols against it, in any of its segments.
+/// True when [input] actually carries a unit — a number with a [_unitName]
+/// against it, in any of its segments.
 ///
 /// Asked of the text the *model* was given, so a unit in its reply can be
 /// checked against whether one was ever there to report. #977: for
@@ -183,23 +183,21 @@ bool textStatesAUnit(String input) => _segment(input).any(
 /// `½` and its like, one character each.
 const _fraction = '[¼-¾⅐-⅞]';
 
-/// A number with a unit symbol against it, anywhere in a segment. A hyphen
+/// A number with a [_unitName] against it, anywhere in a segment. A hyphen
 /// may join the two, as in `a 12-oz steak` and `330-ml-Dose`.
 ///
-/// The Latin symbols must end the word, so `2 large eggs` states no `l` and
+/// The name must end the word, so `2 large eggs` states no `l` and
 /// `3 lemons` no `l`; the number must not follow a letter, so `B12 tablet`
 /// states nothing either. A letter of a script that puts no space between
 /// words ends neither of them (`一碗200g米饭`), and nor does the `x` of
-/// `3x330ml`. The CJK symbols need no word boundary for the same reason.
-const _amountInPhrase =
+/// `3x330ml`. The CJK names need no word boundary for the same reason.
+final _amountInPhrase =
     r'(?:(?<=\d\s*[x×])|(?<![\d.,]|(?!'
     '$_unspacedScript'
     r')\p{L}))'
     '(?:(?<amount>[.,]?$_number)(?<fraction>$_fraction)?|$_fraction)'
     r'(?:\s*|[-‐‑])'
-    r'(?<symbol>(?:kg|lb|ml|(?:fl\.?\s*)?oz|g|l)(?!(?!'
-    '$_unspacedScript'
-    r')[\p{L}\d])|毫升|千克|克|升)';
+    '$_unitName(?:(?<=$_unspacedScript)|(?!(?!$_unspacedScript)[\\p{L}\\d]))';
 
 final _unitInPhrase = RegExp(
   _amountInPhrase,
@@ -266,11 +264,9 @@ MealTextParseResult validateParsedMealItems(
     // Normalized before the bounds are applied, matching parseMealText, so
     // `15 kg` is rejected as 15000 g rather than passing as a harmless 15.
     //
-    // Lower-cased first. `parseMealText` already does this when it extracts,
-    // but this entry point takes whatever a caller supplies, and a model
-    // answering `KG` would otherwise have its unit dropped and its number
-    // survive as a bare count — 2 instead of 2000 g, the thousandfold
-    // under-count this function exists to prevent, reached through casing.
+    // Lower-cased first, because this entry point takes whatever a caller
+    // supplies: a model answering `G/ML` would otherwise have its unit
+    // dropped and its number survive as a bare count.
     var unit = candidate.unit?.toLowerCase();
     if (quantity != null && unit != null) {
       (quantity, unit) = _normalizeUnitAndQuantity(quantity, unit);
@@ -360,13 +356,28 @@ List<String> _segment(String input) => input
     .where((s) => s.isNotEmpty)
     .toList();
 
-/// The unit symbols this parser recognizes as *input*, longest-first so a
-/// longer symbol is never shadowed by one that starts the same way: `毫升`
-/// before `升`, `千克` before `克`. Naming them explicitly (rather than
-/// matching any run of letters) is what lets
-/// the regex engine backtrack to the no-unit reading when the word after
-/// the number simply belongs to the food name — see [_leadingQuantity].
-const _unitSymbol = r'(?:kg|lb|ml|oz|g|l|毫升|千克|克|升)';
+/// The units this parser recognizes as *input*: the names in [_measureNames]
+/// that mean the same amount wherever they are typed. A name must end where
+/// the word does, which the patterns around this see to. Naming the units
+/// (rather than matching any run of letters) is what lets the regex engine
+/// backtrack to the no-unit reading when the word after the number simply
+/// belongs to the food name — see [_leadingQuantity].
+///
+/// Less than a gram is left in the name: `Magnesium 400 mg` is the strength
+/// of a tablet, not an amount of it.
+final _unitName = '(?!$_nameOfAFood)(?:${_readUnits.join('|')})';
+final _readUnits = [
+  for (final (names, perUnit, _) in _measureNames)
+    if (perUnit != null && perUnit >= 1) names,
+];
+
+/// What starts like a unit and belongs to the food: `2 pound cakes`, `2 chili
+/// peppers` beside the Italian `2 chili di patate`, `2 gram flour pancakes`
+/// and, as a cookbook shortens `große`, `2 gr. Eier`. The last only after a
+/// single digit, so `200 gr. pilav` is a weight.
+const _nameOfAFood =
+    r'(?:pound\s+cakes?|chili)(?!\p{L})|gram\s+flour\s+\p{L}'
+    r'|(?<=(?<![\d.,])\d\s*)gr\.\s+\p{L}';
 
 /// Scripts that do not put spaces between words. A number and the food it
 /// counts sit flush against each other in all of them, so the whitespace
@@ -396,20 +407,23 @@ const _number = r'-?\d+(?:[.,]\d+)?';
 /// the unit is what lets `1.5 l milk` — number, space, unit — match the
 /// same way as the no-space `100g toast` does.
 ///
-/// The unit group is optional *and* restricted to [_unitSymbol]. Both
+/// The unit group is optional *and* restricted to [_unitName]. Both
 /// halves matter: with a bare `([a-zA-Z]*)` the group greedily swallowed
 /// the first word of a multi-word food, and because that word is not a
 /// unit the whole match was then discarded — so `2 chicken breasts` lost
 /// its quantity entirely while `2 eggs` kept it, purely because a single
 /// trailing word forced the engine to backtrack. Restricting the group
 /// makes the engine find the no-unit reading itself.
+///
+/// A full stop may shorten the unit: `200 gr. pilav`.
 final _leadingQuantity = RegExp(
-  '^($_number)\\s*($_unitSymbol)?(?:\\s+|(?=$_unspacedScript))(.+)\$',
+  '^($_number)\\s*(?:($_unitName)\\.?)?(?:\\s+|(?=$_unspacedScript))(.+)\$',
   caseSensitive: false,
   unicode: true,
 );
 final _trailingQuantity = RegExp(
-  '^(.+?)(?:\\s+|(?<=$_unspacedScript))($_number)\\s*($_unitSymbol)?\\s*\$',
+  '^(.+?)(?:\\s+|(?<=$_unspacedScript))($_number)\\s*'
+  '(?:($_unitName)\\.?)?\\s*\$',
   caseSensitive: false,
   unicode: true,
 );
@@ -418,8 +432,8 @@ final _trailingQuantity = RegExp(
 double _parseQuantity(String raw) => double.parse(raw.replaceAll(',', '.'));
 
 /// The result of attempting to pull a quantity+unit out of one segment.
-/// [unit] is one of the [_unitSymbol] symbols, lower-cased, or `null` when
-/// the segment stated no unit.
+/// [unit] is a [_unitName] as it was typed, or `null` when the segment stated
+/// no unit.
 class _Extracted {
   final String query;
   final double? quantity;
@@ -440,7 +454,7 @@ _Extracted _extractQuantityAndUnit(String segment) {
     return _Extracted(
       query: leading.group(3)!,
       quantity: _parseQuantity(leading.group(1)!),
-      unit: leading.group(2)?.toLowerCase(),
+      unit: leading.group(2),
     );
   }
 
@@ -449,7 +463,7 @@ _Extracted _extractQuantityAndUnit(String segment) {
     return _Extracted(
       query: trailing.group(1)!,
       quantity: _parseQuantity(trailing.group(2)!),
-      unit: trailing.group(3)?.toLowerCase(),
+      unit: trailing.group(3),
     );
   }
 
@@ -461,31 +475,21 @@ _Extracted _extractQuantityAndUnit(String segment) {
 /// recognize, so emitting `kg`/`l` unchanged would silently turn `1,5 l
 /// milk` into 1.5 g/ml instead of 1500 ml. Converting here, before the
 /// value ever reaches that code, is what avoids the silent 1000x error.
+///
+/// What one of a unit is stands in [_measureNames]. A unit that is not in it,
+/// or that differs by country, comes back as it is.
 (double, String) _normalizeUnitAndQuantity(double quantity, String unit) {
-  switch (unit) {
-    case 'kg':
-    case '千克':
-      return (quantity * 1000, 'g');
-    case 'l':
-    case '升':
-      return (quantity * 1000, 'ml');
-    // The Han forms of gram and millilitre. Symbols with one fixed meaning,
-    // like `g` and `ml`, rather than words that need translating — and
-    // shared across the Han-using locales rather than one entry per
-    // language. Without them `100克吐司` parses as a bare *count* of 100,
-    // which the review row can read as 100 servings.
+  final (perUnit, listed) = _measureNamed(unit) ?? (null, unit);
+  if (perUnit == null) return (quantity, unit);
+  return switch (listed) {
+    'kg' => (quantity * perUnit * 1000, 'g'),
+    'l' => (quantity * perUnit * 1000, 'ml'),
     // A pound is 16 ounces. Without it in the enum the model mapped
     // `1 pound of mince` onto `oz` and kept the number — a sixteenfold
     // under-count that no flag caught, because a unit *was* stated.
-    case 'lb':
-      return (quantity * 453.59237, 'g');
-    case '克':
-      return (quantity, 'g');
-    case '毫升':
-      return (quantity, 'ml');
-    default:
-      return (quantity, unit);
-  }
+    'lb' => (quantity * perUnit * 453.59237, 'g'),
+    _ => (quantity * perUnit, listed),
+  };
 }
 
 /// Turns one line of free text into a list of search intents — the tier-0
@@ -512,12 +516,11 @@ _Extracted _extractQuantityAndUnit(String segment) {
 /// quantity out of bounds) produces an indexed entry in [errors] instead
 /// and is dropped from [items]; it never silently disappears.
 ///
-/// Locale-independent by construction: this keys off digits and the unit
-/// symbols `g`/`kg`/`ml`/`l`/`oz`, never number-words, so it needs no
-/// per-locale word list across the app's 9 supported locales. See the doc
-/// comments on the private helpers below for the segmentation and
-/// unit-normalization rules, and the class docs on [ParsedMealItem] and
-/// [MealTextParseResult] for the result shape.
+/// The same for every locale: this keys off digits and the unit names in
+/// [_measureNames], which holds those of all shipped languages at once, and
+/// never number-words. See the doc comments on the private helpers below for
+/// the segmentation and unit-normalization rules, and the class docs on
+/// [ParsedMealItem] and [MealTextParseResult] for the result shape.
 MealTextParseResult parseMealText(String input) {
   final segments = _segment(input.trim());
 

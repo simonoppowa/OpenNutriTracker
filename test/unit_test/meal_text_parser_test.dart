@@ -1231,8 +1231,9 @@ void main() {
       kept('20 dag szynki, 100g toast', (200, 'g'), (200, 'g'));
       kept('1 pound of mince, 100g toast', (1, 'lb'), (453.59237, 'g'));
       kept('12 oz cola', (355, 'ml'), (355, 'ml'));
-      // Half a kilo in German, less elsewhere: nothing to compare with.
-      held('2 Pfund Mehl, 100g Toast', 1000, 'g');
+      kept('2 Pfund Mehl, 100g Toast', (1000, 'g'), (1000, 'g'));
+      // Not the same in every country: nothing to compare with.
+      held('2 libras de harina, 100g pan', 920, 'g');
     });
 
     group('an amount the parser cannot read, at the edge of its part', () {
@@ -1252,10 +1253,8 @@ void main() {
       held('1 1/2 l Milch', 0.5, 'l');
       held('1 ½ l Milch', 0.5, 'l');
       held('1/0 l Milch', 1, 'l');
-      // In the middle, a number in words may multiply it.
-      held('two 500 grams packs of rice', 500, 'g');
-      // The reply's unit still has to be one the app converts.
-      held('500 grams of rice', 500, 'grams');
+      // The reply's unit may be spelled as in the line.
+      kept('500 grams of rice', (500, 'grams'), (500, 'g'));
     });
 
     group('a pack size is not the total', () {
@@ -1272,6 +1271,9 @@ void main() {
       kept('2 % milk 200 ml, 100g toast', (200, 'ml'), (200, 'ml'));
       kept('7up 330 ml', (330, 'ml'), (330, 'ml'));
       kept('rice 100-150 g, 20g butter', (150, 'g'), (150, 'g'));
+      // A count in words is not seen, however the unit is spelled.
+      kept('two 500 g packs of rice', (500, 'g'), (500, 'g'));
+      kept('two 500 grams packs of rice', (500, 'g'), (500, 'g'));
 
       test('but a count another row reports is no pack', () {
         expect(marks('200 g ham with 2 eggs', [(200, 'g'), (2, null)]), [
@@ -1532,7 +1534,7 @@ void main() {
       expect(items.map((i) => i.unitUnconfirmed), everyElement(isFalse));
       expect(items.map((i) => (i.quantity, i.unit)), [
         (1000, 'ml'),
-        (2, null),
+        (2, 'g'),
         (2, null),
       ]);
     });
