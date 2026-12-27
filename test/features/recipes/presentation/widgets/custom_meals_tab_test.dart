@@ -85,14 +85,14 @@ void main() {
     // Merge from the first row, into it.
     await tester.tap(find.byIcon(Icons.more_vert_rounded).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Merge with another custom food'));
+    await tester.tap(find.text('Merge with another custom meal'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile, 'Rice'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Merge custom foods?'), findsOneWidget);
+    expect(find.text('Merge custom meals?'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(AlertDialog),
