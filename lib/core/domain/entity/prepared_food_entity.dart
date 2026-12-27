@@ -11,7 +11,8 @@ class PreparedFoodEntity extends Equatable {
   final MealEntity meal;
   final double portionsLeft;
 
-  /// One portion in the meal's base unit, gram or millilitre.
+  /// One portion in the meal's base unit, gram or millilitre. For a food
+  /// counted in servings (#1751) that is [MealEntity.countedServing] a serving.
   final double portionSize;
 
   const PreparedFoodEntity({
@@ -22,7 +23,9 @@ class PreparedFoodEntity extends Equatable {
   });
 
   /// The unit stored with an entry logged from this food.
-  String get portionUnit => meal.isLiquid
+  String get portionUnit => meal.isCountedInServings
+      ? MealEntity.countedServingUnit
+      : meal.isLiquid
       ? 'ml'
       : meal.isSolid
       ? 'g'

@@ -183,12 +183,20 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> openKeepDialog(WidgetTester tester, MealEntity meal) async {
+  Future<void> openKeepDialog(
+    WidgetTester tester,
+    MealEntity meal, {
+    int? recipeServings,
+  }) async {
     await pump(
       tester,
       Builder(
         builder: (context) => TextButton(
-          onPressed: () => keepPortionsForLater(context, meal),
+          onPressed: () => keepPortionsForLater(
+            context,
+            meal,
+            recipeServings: recipeServings,
+          ),
           child: const Text('open'),
         ),
       ),
@@ -334,6 +342,78 @@ void main() {
       await eat(tester);
       expect(find.text(l10nEn.preparedFoodSaveErrorLabel), findsOneWidget);
       expect(find.text(l10nEn.preparedFoodUndoLabel), findsNothing);
+    });
+  });
+
+  // Its 100 per serving is a placeholder, so it is never shown as a weight.
+  group('a food without a weight (#1751)', () {
+    MealEntity counted(MealSourceEntity source) =>
+        _meal(source: source).asCountedInServings();
+
+    testWidgets('is listed and logged in servings', (tester) async {
+      for (final (size, shown) in [
+        (100.0, '3 portions left · 1 serving each'),
+        (150.0, '3 portions left · 1.5 servings each'),
+      ]) {
+        logged.clear();
+        repository.foods = [
+          PreparedFoodEntity(
+            id: 'chili',
+            meal: counted(MealSourceEntity.custom),
+            portionsLeft: 3,
+            portionSize: size,
+          ),
+        ];
+        await pumpTab(tester);
+        expect(find.text(shown), findsOneWidget);
+
+        await eat(tester, '2');
+        expect(logged.single.amount, 2 * size);
+        expect(logged.single.unit, 'serving');
+      }
+    });
+
+    testWidgets('is kept in servings', (tester) async {
+      await openKeepDialog(tester, counted(MealSourceEntity.custom));
+      expect(find.text('One portion (serving)'), findsOneWidget);
+      expect(fieldText(tester, 0), '1');
+      expect(fieldText(tester, 1), '1');
+
+      await tester.enterText(find.byType(TextFormField).first, '3');
+      await tester.enterText(find.byType(TextFormField).last, '1.5');
+      await tester.tap(find.text(l10nEn.buttonSaveLabel));
+      await tester.pumpAndSettle();
+      expect(repository.added, [('Chili', 3.0, 150.0)]);
+    });
+
+    testWidgets('a recipe starts on its servings', (tester) async {
+      await openKeepDialog(
+        tester,
+        counted(MealSourceEntity.recipe),
+        recipeServings: 4,
+      );
+      expect(fieldText(tester, 0), '4');
+      expect(fieldText(tester, 1), '1');
+
+      // A double batch: more portions of the same size.
+      await tester.enterText(find.byType(TextFormField).first, '8');
+      await tester.tap(find.text(l10nEn.buttonSaveLabel));
+      await tester.pumpAndSettle();
+      expect(repository.added, [('Chili', 8.0, 100.0)]);
+    });
+
+    testWidgets('portions share a recipe without servings, unrounded', (
+      tester,
+    ) async {
+      await openKeepDialog(tester, counted(MealSourceEntity.recipe));
+      expect(fieldText(tester, 0), '1');
+      await tester.enterText(find.byType(TextFormField).first, '3');
+      expect(fieldText(tester, 1), '0.33');
+
+      await tester.tap(find.text(l10nEn.buttonSaveLabel));
+      await tester.pumpAndSettle();
+      final (_, portions, size) = repository.added.single;
+      expect(portions * size, closeTo(100, 1e-9));
     });
   });
 

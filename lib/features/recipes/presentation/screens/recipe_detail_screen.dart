@@ -147,6 +147,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           RecipeNutritionSummary(
             nutrimentsPer100: recipe.aggregatedNutrimentsPer100,
             totalWeightG: recipe.totalWeightG,
+            weightUnknown: recipe.isWeightUnknown,
           ),
           const SizedBox(height: Dimens.spacing24),
           Text(
@@ -182,8 +183,11 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                   ),
                   shape: Dimens.shapeM,
                 ),
-                onPressed: () =>
-                    keepPortionsForLater(context, recipe.toMealEntity()),
+                onPressed: () => keepPortionsForLater(
+                  context,
+                  recipe.toMealEntity(),
+                  recipeServings: recipe.servingsCount,
+                ),
                 icon: const Icon(Icons.kitchen_outlined),
                 label: Text(S.of(context).preparedFoodKeepLabel),
               ),

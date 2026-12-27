@@ -10,13 +10,18 @@ import 'package:opennutritracker/generated/l10n.dart';
 
 /// Puts portions of a recipe or custom meal on the Prepared list (#745).
 /// Nothing is logged; that happens when a portion is eaten.
-Future<void> keepPortionsForLater(BuildContext context, MealEntity meal) async {
+Future<void> keepPortionsForLater(
+  BuildContext context,
+  MealEntity meal, {
+  int? recipeServings,
+}) async {
   final messenger = ScaffoldMessenger.of(context);
   final s = S.of(context);
   final startedOn = ProfileStamp.now();
   final cooked = await showDialog<({double portions, double portionSize})>(
     context: context,
-    builder: (_) => PrepareFoodDialog(meal: meal),
+    builder: (_) =>
+        PrepareFoodDialog(meal: meal, recipeServings: recipeServings),
   );
   if (cooked == null) return;
 

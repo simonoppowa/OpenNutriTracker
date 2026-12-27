@@ -83,9 +83,10 @@ class PreparedFoodTab extends StatelessWidget {
       food.portionsLeft,
       formatPortionAmount(food.portionsLeft),
     );
+    final shownSize = food.portionSize / portionSizeFactor(food.meal);
     final size = s.preparedFoodPortionSizeValue(
-      formatPortionAmount(food.portionSize),
-      portionUnitLabel(s, food.meal),
+      formatPortionAmount(shownSize),
+      portionUnitLabel(s, food.meal, size: shownSize),
     );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: Dimens.spacing4),

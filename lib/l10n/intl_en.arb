@@ -382,6 +382,16 @@
       }
     }
   },
+  "customMealServingWeightHelper": "Leave empty if you don't know it. The food can then only be logged in servings.",
+  "customMealServingWeightInvalid": "Enter a weight above 0 for one serving, or leave it empty.",
+  "customMealServingWeightLabel": "Weight of one serving ({unit}, optional)",
+  "@customMealServingWeightLabel": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
   "customMealsChangeFailedSnackbar": "Couldn't finish this change. Some entries may already have changed. Please try again.",
   "customMealsDeleteConfirmEveryProfileContent": "All diary entries that use this meal will also be removed, in every profile.",
   "customMealsDeleteConfirmTitle": "Delete custom meal?",
@@ -1158,6 +1168,7 @@
   "recipeTotalWeightCalculatedHelper": "Calculated from ingredients. Liquids approximated as 1 ml ≈ 1 g.",
   "recipeTotalWeightManualHelper": "Entered manually, so changing ingredients won't change it.",
   "recipeTotalWeightLabel": "Total weight (g)",
+  "recipeTotalWeightUnknownHelper": "An ingredient has no weight, so 100 g per serving is counted for it and the recipe can only be logged in servings. Weigh the dish and enter its weight here to log it by weight.",
   "recipeTotalWeightUseIngredientTotalButton": "Use ingredient total",
   "recipesEmptyHint": "Build a meal from multiple ingredients and reuse it like any other food.",
   "recipesEmptyLabel": "No recipes yet",
@@ -1741,7 +1752,7 @@
   "preparedFoodPortionsLabel": "Portions",
   "preparedFoodPortionSizeLabel": "One portion ({unit})",
   "@preparedFoodPortionSizeLabel": {
-    "description": "Label of the field for the size of one portion. unit is g, ml or g/ml.",
+    "description": "Label of the field for the size of one portion. unit is g, ml, g/ml or serving.",
     "placeholders": {"unit": {"type": "String"}}
   },
   "preparedFoodPortionsLeftLabel": "{count, plural, =1{1 portion left} other{{amount} portions left}}",
@@ -1751,7 +1762,7 @@
   },
   "preparedFoodPortionSizeValue": "{amount} {unit} each",
   "@preparedFoodPortionSizeValue": {
-    "description": "Size of one portion, shown after the number of portions left. unit is g, ml or g/ml.",
+    "description": "Size of one portion, shown after the number of portions left. unit is g, ml, g/ml, serving or servings.",
     "placeholders": {"amount": {"type": "String"}, "unit": {"type": "String"}}
   },
   "preparedFoodKeptLabel": "Kept under Prepared. It counts once you eat it.",

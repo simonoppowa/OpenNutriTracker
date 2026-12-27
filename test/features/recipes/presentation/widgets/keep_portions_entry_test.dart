@@ -118,6 +118,9 @@ void main() {
     );
     await tester.tap(find.text(l10nEn.preparedFoodKeepLabel));
     await tester.pumpAndSettle();
-    expect(find.byType(PrepareFoodDialog), findsOneWidget);
+    final dialog = tester.widget<PrepareFoodDialog>(
+      find.byType(PrepareFoodDialog),
+    );
+    expect(dialog.recipeServings, 4);
   });
 }

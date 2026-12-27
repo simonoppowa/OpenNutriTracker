@@ -9,11 +9,20 @@ import 'package:opennutritracker/features/recipes/util/portion_amount.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// The unit a portion of [meal] is shown in; `portionUnit` is the stored one.
-String portionUnitLabel(S s, MealEntity meal) => meal.isLiquid
+/// [size] is the size shown with it.
+String portionUnitLabel(S s, MealEntity meal, {double size = 1}) =>
+    meal.isCountedInServings
+    ? s.measureUnitServing(size)
+    : meal.isLiquid
     ? s.milliliterUnit
     : meal.isSolid
     ? s.gramUnit
     : s.gramMilliliterUnit;
+
+/// What 1 of the unit a portion of [meal] is shown in takes in its base unit.
+/// A food counted in servings has no weight to show or ask for (#1751).
+double portionSizeFactor(MealEntity meal) =>
+    meal.isCountedInServings ? MealEntity.countedServing : 1;
 
 /// Asks how many portions of [meal] were cooked and how large one is.
 ///
@@ -23,7 +32,10 @@ String portionUnitLabel(S s, MealEntity meal) => meal.isLiquid
 class PrepareFoodDialog extends StatefulWidget {
   final MealEntity meal;
 
-  const PrepareFoodDialog({super.key, required this.meal});
+  /// How many servings the recipe [meal] stands for makes, if it says so.
+  final int? recipeServings;
+
+  const PrepareFoodDialog({super.key, required this.meal, this.recipeServings});
 
   @override
   State<PrepareFoodDialog> createState() => _PrepareFoodDialogState();
@@ -42,8 +54,17 @@ class _PrepareFoodDialogState extends State<PrepareFoodDialog> {
   void initState() {
     super.initState();
     final meal = widget.meal;
-    final total = parsePortionAmount(meal.mealQuantity ?? '');
-    final serving = meal.scalableServingQuantity;
+    var total = parsePortionAmount(meal.mealQuantity ?? '');
+    var serving = meal.scalableServingQuantity;
+    if (meal.isCountedInServings) {
+      serving = 1;
+      if (meal.source == MealSourceEntity.recipe) {
+        // Without a number of servings the whole recipe is one.
+        final servings = widget.recipeServings ?? 0;
+        total = servings > 0 ? servings.toDouble() : 1;
+        if (servings <= 0) serving = null;
+      }
+    }
     var portions = 1.0;
     double? size;
     if (serving != null && serving > 0) {
@@ -77,9 +98,15 @@ class _PrepareFoodDialogState extends State<PrepareFoodDialog> {
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
+    final portions = parsePortionAmount(_portions.text)!;
+    // A share of a serving is too coarse with two decimals: 0.33 of 3.
+    final shared = widget.meal.isCountedInServings ? _sharedTotal : null;
+    final size = shared != null
+        ? shared / portions
+        : parsePortionAmount(_size.text)!;
     Navigator.of(context).pop((
-      portions: parsePortionAmount(_portions.text)!,
-      portionSize: parsePortionAmount(_size.text)!,
+      portions: portions,
+      portionSize: size * portionSizeFactor(widget.meal),
     ));
   }
 
