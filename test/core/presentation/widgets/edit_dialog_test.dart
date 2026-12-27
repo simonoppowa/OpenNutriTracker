@@ -180,14 +180,27 @@ void main() {
     _expectAllUnknown();
   });
 
-  testWidgets('a value that is not a number shows every value as unknown', (
+  testWidgets('a lone separator is no number: every value shows as unknown', (
     tester,
   ) async {
     await _open(tester, _intake());
 
-    for (final text in ['abc', '.', '1.2.3', '-5']) {
+    await _type(tester, '.');
+
+    _expectAllUnknown();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a keystroke the field rejects leaves the values as they were', (
+    tester,
+  ) async {
+    await _open(tester, _intake());
+
+    // The shared decimal formatter drops these as typed.
+    for (final text in ['abc', '1.2.3', '-5', '1e999']) {
       await _type(tester, text);
-      _expectAllUnknown();
+      expect(find.text('40.00'), findsOneWidget, reason: text);
+      _expectValues('100 kcal', '20.0 g', '4.0 g', '3.2 g');
     }
     expect(tester.takeException(), isNull);
   });
@@ -197,7 +210,8 @@ void main() {
   ) async {
     await _open(tester, _intake());
 
-    await _type(tester, '1e999');
+    // 401 digits: parses to infinity.
+    await _type(tester, '1${'0' * 400}');
 
     _expectAllUnknown();
     expect(tester.takeException(), isNull);
@@ -225,6 +239,28 @@ void main() {
     final grams = UnitCalc.ozToG(2);
     expect(find.text('${(grams * 2.5).round()} kcal'), findsOneWidget);
     expect(find.text('${(grams * 0.5 * 10).round() / 10} g'), findsOneWidget);
+  });
+
+  testWidgets('a food counted in servings: the typed servings are scaled', (
+    tester,
+  ) async {
+    // Its nutriments are one serving's totals: 250 kcal, 50/10/8 g (#1751).
+    final logged = _intake(amount: MealEntity.countedServing);
+    final intake = IntakeEntity(
+      id: logged.id,
+      unit: logged.unit,
+      amount: logged.amount,
+      type: logged.type,
+      dateTime: logged.dateTime,
+      meal: logged.meal.asCountedInServings(),
+    );
+    await _open(tester, intake, imperial: true);
+
+    expect(find.text('1.00'), findsOneWidget);
+    _expectValues('250 kcal', '50.0 g', '10.0 g', '8.0 g');
+
+    await _type(tester, '2,5');
+    _expectValues('625 kcal', '125.0 g', '25.0 g', '20.0 g');
   });
 
   testWidgets('missing macros show as unknown, not 0 g', (tester) async {

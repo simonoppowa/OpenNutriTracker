@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_macro_nutrients.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_nutriments_table.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -35,6 +36,9 @@ class EditDialog extends StatefulWidget {
 class _EditDialogState extends State<EditDialog> {
   late TextEditingController amountEditingController;
 
+  /// Edited in servings, the only amount a food without a weight has (#1751).
+  bool get _countsServings => widget.intakeEntity.meal.isCountedInServings;
+
   @override
   void initState() {
     super.initState();
@@ -63,7 +67,9 @@ class _EditDialogState extends State<EditDialog> {
             inputFormatters: CustomTextInputFormatter.doubleOnly(),
             decoration: InputDecoration(
               labelText: S.of(context).quantityLabel,
-              suffixText: _convertUnit(widget.intakeEntity.meal.mealUnit ?? ''),
+              suffixText: _countsServings
+                  ? S.of(context).servingLabel
+                  : _convertUnit(widget.intakeEntity.meal.mealUnit ?? ''),
             ),
           ),
           const SizedBox(height: Dimens.spacing16),
@@ -184,6 +190,7 @@ class _EditDialogState extends State<EditDialog> {
   }
 
   double _convertValue(double value, String? unit) {
+    if (_countsServings) return value / MealEntity.countedServing;
     switch (unit) {
       case 'g':
         return widget.usesImperialUnits ? UnitCalc.gToOz(value) : value;
@@ -195,6 +202,7 @@ class _EditDialogState extends State<EditDialog> {
   }
 
   double _convertBackToMetricValue(double value, String? unit) {
+    if (_countsServings) return value * MealEntity.countedServing;
     switch (unit) {
       case 'g':
         return widget.usesImperialUnits ? UnitCalc.ozToG(value) : value;
