@@ -91,6 +91,10 @@ dependencies:
 
   dynamic_color: ^2.1.0
 
+  # Liquid Glass for the main screen's bottom bar and add button on iOS 26 and
+  # later (#1675). Every use sits behind LiquidGlassSupport.
+  liquid_glass_widgets: ^1.33.0
+
   # Health Connect (Android) / Apple Health (iOS) workout import. Every call
   # sits behind HealthService so the plugin never loads under `flutter test`.
   health: ^13.3.2
