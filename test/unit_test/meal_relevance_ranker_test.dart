@@ -275,6 +275,22 @@ void main() {
       expect(merged, [recipe]);
     });
 
+    test('own foods that hold the query as one piece are above those that '
+        'only hold its words (#1752)', () {
+      final words = _meal(
+        name: 'Reis mit Milch',
+        source: MealSourceEntity.custom,
+      );
+      final phrase = _meal(
+        name: 'Milch Reis Auflauf mit Kirschen und Zimt',
+        source: MealSourceEntity.recipe,
+      );
+
+      final merged = mergeAndRankMeals([words, phrase], [], 'milch  reis');
+
+      expect(merged, [phrase, words]);
+    });
+
     test('collapses the same OFF product surfaced under two barcodes', () {
       final firstBarcode = _meal(name: 'Whole Milk', code: '4000000000001');
       final secondBarcode = _meal(name: 'Whole Milk', code: '4000000000002');
