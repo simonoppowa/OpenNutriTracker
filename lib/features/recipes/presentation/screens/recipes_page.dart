@@ -16,6 +16,14 @@ import 'package:opennutritracker/features/recipes/presentation/widgets/recipe_li
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
+class RecipesPageArguments {
+  /// The day a recipe opened from the page is logged to.
+  final DateTime day;
+
+  const RecipesPageArguments({required this.day});
+}
+
+/// Opened without [RecipesPageArguments], as from You, it logs to now.
 class RecipesPage extends StatefulWidget {
   const RecipesPage({super.key});
 
@@ -35,6 +43,11 @@ class _RecipesPageState extends State<RecipesPage>
   // Multi-select state. Empty set = normal mode.
   final Set<String> _selectedIds = {};
   bool get _selectionMode => _selectedIds.isNotEmpty;
+
+  DateTime? get _day {
+    final args = ModalRoute.of(context)?.settings.arguments;
+    return args is RecipesPageArguments ? args.day : null;
+  }
 
   @override
   void initState() {
@@ -322,7 +335,9 @@ class _RecipesPageState extends State<RecipesPage>
                                     await Navigator.of(context).pushNamed(
                                       NavigationOptions.recipeDetailRoute,
                                       arguments: RecipeDetailArguments(
-                                          recipeId: recipe.id),
+                                        recipeId: recipe.id,
+                                        day: _day,
+                                      ),
                                     );
                                     if (mounted) {
                                       _bloc.add(const LoadRecipesEvent());

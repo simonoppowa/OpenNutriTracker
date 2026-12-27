@@ -20,6 +20,12 @@ class FakeNotificationPlatform {
   /// What would fire: the arguments of each pending schedule, by id.
   final pending = <int, Map<Object?, Object?>>{};
 
+  /// What the system answers when asked for the notification permission.
+  bool permissionGranted = true;
+
+  /// How often the app asked for the notification permission.
+  int permissionRequests = 0;
+
   /// When set, the next `zonedSchedule` fails, as a platform error would.
   bool failNextSchedule = false;
 
@@ -42,6 +48,9 @@ class FakeNotificationPlatform {
     );
     _messenger.setMockMethodCallHandler(_notifications, (call) async {
       switch (call.method) {
+        case 'requestNotificationsPermission':
+          permissionRequests++;
+          return permissionGranted;
         case 'zonedSchedule':
           if (failNextSchedule) {
             failNextSchedule = false;

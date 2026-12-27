@@ -41,7 +41,7 @@ Completer<void>? _addGate;
 /// Writes like the real blocs: each under the tracked-day lock.
 class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
   @override
-  Future<void> addIntake(
+  Future<bool> addIntake(
     BuildContext context,
     String unit,
     String amountText,
@@ -51,6 +51,7 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
   ) => withTrackedDayLock(() async {
     await _addGate?.future;
     _dropLog.add('add');
+    return true;
   });
 }
 
@@ -533,6 +534,20 @@ void main() {
     expect(find.textContaining(l10nEn.kcalLabel), findsNothing);
   });
 
+  testWidgets('a screen reader reads the target header in kJ in kJ mode', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(targetHeader(usesKilojoules: true));
+    await tester.pump();
+
+    expect(
+      find.bySemanticsLabel('837 / 2439 ${l10nEn.kjLabel}'),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
   // Regression: at a phone-width header the title used to be starved of space
   // by a Spacer competing with the kcal summary for flex, so "Breakfast"
   // wrapped onto a second line ("Breakfas" / "t"). The title now takes an
@@ -608,5 +623,100 @@ void main() {
     await tester.pump();
 
     expect(_dropLog, ['add', 'delete', 'switch']);
+  });
+
+  testWidgets('the section title is a heading and its menu names the section', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        IntakeVerticalList(
+          day: DateTime(2026, 1, 1),
+          title: 'Breakfast',
+          listIcon: Icons.bakery_dining_outlined,
+          addMealType: AddMealType.breakfastType,
+          intakeList: intakes,
+          usesImperialUnits: false,
+          onDeleteIntakeCallback: (_, _) {},
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      tester.getSemantics(find.text('Breakfast')),
+      isSemantics(isHeader: true),
+    );
+    expect(
+      find.byTooltip(l10nEn.sectionOptionsLabel('Breakfast')),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('the header summary is read in words', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        IntakeVerticalList(
+          day: DateTime(2026, 1, 1),
+          title: 'Breakfast',
+          listIcon: Icons.bakery_dining_outlined,
+          addMealType: AddMealType.breakfastType,
+          intakeList: intakes,
+          usesImperialUnits: false,
+          onDeleteIntakeCallback: (_, _) {},
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.bySemanticsLabel(
+        '200 ${l10nEn.kcalLabel}, '
+        '20 ${l10nEn.gramUnit} ${l10nEn.carbsLabel}, '
+        '10 ${l10nEn.gramUnit} ${l10nEn.fatLabel}, '
+        '5 ${l10nEn.gramUnit} ${l10nEn.proteinLabel}',
+      ),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('at twice the font size the header summary wraps, uncut', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(360, 800),
+            textScaler: TextScaler.linear(2),
+          ),
+          child: IntakeVerticalList(
+            day: DateTime(2026, 1, 1),
+            title: 'Breakfast',
+            listIcon: Icons.bakery_dining_outlined,
+            addMealType: AddMealType.breakfastType,
+            intakeList: intakes,
+            usesImperialUnits: false,
+            onDeleteIntakeCallback: (_, _) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final summary = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text(headerWithMacros()),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(summary.didExceedMaxLines, isFalse);
   });
 }
