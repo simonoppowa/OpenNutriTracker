@@ -91,8 +91,7 @@ String _ownServerDisclosure(S s, String typedEndpoint) {
   final display = AiCredentialStorage.displayHost(typed);
   if (display == null) return '';
   // Google's hosted Gemini API is reachable through this provider, and it is
-  // not a server the user runs: the other two strings would tell someone
-  // sending meals to Google that no third party receives them. Decided by the
+  // the one address here whose recipient the app knows. Decided by the
   // same check that shapes the request, so the paragraph and the wire cannot
   // disagree about who is on the other end. Scheme-independent: Google
   // serves this over HTTPS, and a plain-HTTP address that resolves publicly
@@ -100,12 +99,17 @@ String _ownServerDisclosure(S s, String typedEndpoint) {
   if (isGeminiEndpoint(Uri.parse(typed))) {
     return s.aiAssistDisclosureOwnServerGemini(display);
   }
+  // Any other address could be the user's own machine, a company's hosted API
+  // such as `https://api.mistral.ai`, or a proxy forwarding to one, and
+  // nothing here can tell them apart. So both strings say that whoever runs
+  // the server receives the data, and neither says who that is.
+  //
   // Which of the two this connection is, read off the scheme as typed, and
   // nothing beyond that. It deliberately does **not** say the address is
   // private: nothing checks that today — #758 may — and the string it picks
   // states what is true of any plaintext connection instead of claiming a
   // boundary has been enforced.
   return Uri.tryParse(typed)?.scheme == 'https'
-      ? s.aiAssistDisclosureOwnServerSecure(display)
-      : s.aiAssistDisclosureOwnServerPlaintext(display);
+      ? s.aiAssistDisclosureServerAddressSecure(display)
+      : s.aiAssistDisclosureServerAddressPlaintext(display);
 }
