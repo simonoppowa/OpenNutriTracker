@@ -102,8 +102,8 @@ class ImportDataUsecase {
 
   /// Imports user activity, intake, tracked day, and (optionally) recipe,
   /// custom meal, weight log, waist log, Custom activity template, goal
-  /// settings and favourites data from a zip file containing JSON files. Every file but
-  /// the activity, intake and tracked day ones is treated as optional
+  /// settings and favourites data from a zip file containing JSON files. Every
+  /// file but the activity, intake and tracked day ones is treated as optional
   /// so zips exported by older versions still import.
   ///
   /// Returns true when the import completed. Throws an
@@ -289,9 +289,9 @@ class ImportDataUsecase {
   /// `ExportDataUsecase.exportData(format: ExportFormat.csv)` and feeds
   /// each CSV through the matching `parse...FromCsv` helper on
   /// [CsvDataExporter]. Recipes, custom meals, photos, the weight and
-  /// waist logs and Custom activity templates are intentionally not handled here — CSV
-  /// export omits them by design (nested or binary shapes don't flatten
-  /// cleanly), so a CSV-only round trip does not restore them. A user
+  /// waist logs and Custom activity templates are intentionally not handled
+  /// here — CSV export omits them by design (nested or binary shapes don't
+  /// flatten cleanly), so a CSV-only round trip does not restore them. A user
   /// who needs them in their backup should choose the JSON format
   /// instead.
   Future<bool> importDataCsv({
