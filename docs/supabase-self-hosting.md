@@ -19,8 +19,9 @@ The backend aggregates several national food databases into one canonical schema
 | `bls` | Bundeslebensmittelschlüssel 4.0 | CC BY 4.0 (attribute Max Rubner-Institut) |
 | `indb` | [Anuvaad INDB](https://anuvaad.org.in) | CC BY 4.0 |
 | `tbca` | [TBCA Brazil](https://www.tbca.net.br) | free with attribution (USP/FoRC) |
+| `taco` *(opt-in)* | [TACO Brazil](https://www.nepa.unicamp.br/publicacoes/tabela-taco-pdf/), 4th edition, 2011 | reproduction permitted provided the source is cited (NEPA/UNICAMP) |
 
-Users pick which sources they want to search in **Settings → Food databases**. The source list the app offers is `SPConst.settingsSelectableFoodSources` in `lib/features/add_meal/data/dto/sp/sp_const.dart` — INDB and TBCA exist in the schema but are not selectable until their imports carry data.
+Users pick which sources they want to search in **Settings → Food databases**. The source list the app offers is `SPConst.settingsSelectableFoodSources` in `lib/features/add_meal/data/dto/sp/sp_const.dart` — INDB and TBCA exist in the schema but are not selectable until their imports carry data. `taco` is not selectable either: once imported, a search finds its foods only while every selectable database is switched on, and onboarding starts with one switched off (BLS or FDC Branded, by country).
 
 ## What the app reads
 
@@ -107,4 +108,4 @@ To sanity-check the wiring, search for a common English food name (something lik
 
 ## Attribution
 
-All the bundled sources permit reuse, but the attribution requirements differ — CC0 for FDC, CC BY 4.0 for BLS (Max Rubner-Institut) and INDB, attribution to USP/FoRC for TBCA. If you serve the data to anyone beyond yourself, attribute each source per the table above, as the app's own Acknowledgments do.
+All the bundled sources permit reuse, but the attribution requirements differ — CC0 for FDC, CC BY 4.0 for BLS (Max Rubner-Institut) and INDB, attribution to USP/FoRC for TBCA, and a citation for TACO, which the app shows on the food's page (`SPConst.foodSourceAttributions`). If you serve the data to anyone beyond yourself, attribute each source per the table above, as the app's own Acknowledgments do.

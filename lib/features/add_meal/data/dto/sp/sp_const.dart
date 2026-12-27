@@ -113,6 +113,7 @@ class SPConst {
     'frida': 'Danish Food Composition Database (DTU)',
     'mvt': 'Matvaretabellen (Mattilsynet)',
     'slv': 'Livsmedelsdatabasen (Livsmedelsverket)',
+    'taco': 'Tabela Brasileira de Composição de Alimentos (TACO)',
   };
 
   /// Compact source labels for chips on list items, where the full
@@ -130,6 +131,7 @@ class SPConst {
     'frida': 'DTU FCDB',
     'mvt': 'Matvaretabellen',
     'slv': 'Livsmedelsverket',
+    'taco': 'TACO',
   };
 
   /// Sources offered in Settings → Food databases. INDB and TBCA exist in
@@ -163,6 +165,26 @@ class SPConst {
     'frida': 'https://fcdb.fooddata.dk',
     'mvt': 'https://www.matvaretabellen.no',
     'slv': 'https://soknaringsinnehall.livsmedelsverket.se',
+    'taco': 'https://www.nepa.unicamp.br/publicacoes/tabela-taco-pdf/',
+  };
+
+  /// Sources the app can name but leaves out of the list a search sends
+  /// while any selectable database is off. Without this, an entry in
+  /// [foodSourceDisplayNames] would add the source to those searches. A
+  /// search without a list still gets every source the backend holds. Remove
+  /// a code when it joins [settingsSelectableFoodSources].
+  static const foodSourcesNotRequested = {'taco'};
+
+  /// Statements a source's licence asks to be shown with its foods, keyed by
+  /// food_source.code. Legal text: shown as-is in every app language.
+  ///
+  /// TACO may be reproduced provided the source is cited (pages ii and iii of
+  /// the printed table). Same citation as food_source.license_note in the
+  /// backend.
+  static const foodSourceAttributions = <String, String>{
+    'taco':
+        'Tabela Brasileira de Composição de Alimentos – TACO. 4ª edição '
+        'revisada e ampliada. Campinas: NEPA/UNICAMP, 2011.',
   };
 
   /// BCP 47 locale used in food_translation for [language], or null when

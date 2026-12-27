@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/data/data_sources/sp_food_data_source.dart';
+import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_const.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -82,6 +83,53 @@ void main() {
   // A term that cannot occur by accident in a URL, so a substring match on it
   // is a real signal rather than a coincidence.
   const term = 'zzsearchtermzz';
+
+  group('naming TACO does not change the sources a search asks for', () {
+    Future<Set<Object?>> requested(Map<String, bool>? toggles) async {
+      if (toggles != null) {
+        await locator<ConfigDataSource>().setConfigFoodSourceToggles(toggles);
+      }
+      await SpFoodDataSource().fetchSearchWordResults(term);
+      return {
+        for (final request in http_.sent)
+          if ((jsonDecode(request.body) as Map).containsKey('sources'))
+            jsonEncode((jsonDecode(request.body) as Map)['sources']),
+      };
+    }
+
+    final allOn = {
+      for (final source in SPConst.settingsSelectableFoodSources) source: true,
+    };
+
+    test('no list when the user never chose', () async {
+      expect(await requested(null), {'null'});
+    });
+
+    test('no list when every selectable source is on', () async {
+      expect(await requested(allOn), {'null'});
+    });
+
+    test('TACO is not in the list when one is off', () async {
+      final sources = await requested({...allOn, 'bls': false});
+
+      // The list as it was before the app knew TACO (#105).
+      expect(sources, {
+        jsonEncode([
+          'fdc_foundation',
+          'fdc_sr_legacy',
+          'fdc_survey',
+          'fdc_branded',
+          'indb',
+          'tbca',
+          'ciqual',
+          'fineli',
+          'frida',
+          'mvt',
+          'slv',
+        ]),
+      });
+    });
+  });
 
   test('a search term never reaches the URL', () async {
     // The point of #882. PostgREST issues a table query as a GET, so

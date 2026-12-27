@@ -69,6 +69,37 @@ void main() {
     });
   }
 
+  testWidgets('a TACO food names its table and opens its page', (tester) async {
+    final opened = <Object?>[];
+    mockLauncher((call) async {
+      if (call.method == 'launch') {
+        opened.add((call.arguments as Map)['url']);
+      }
+      return true;
+    });
+
+    await pumpAndTap(
+      tester,
+      const MealInfoButton(
+        url: null,
+        source: MealSourceEntity.fdc,
+        backendSource: 'taco',
+      ),
+    );
+
+    expect(
+      find.text(
+        l10nEn.additionalInfoLabelSource(
+          'Tabela Brasileira de Composição de Alimentos (TACO)',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(opened, [
+      'https://www.nepa.unicamp.br/publicacoes/tabela-taco-pdf/',
+    ]);
+  });
+
   testWidgets('a meal URL the platform rejects shows an error, not a crash',
       (tester) async {
     mockLauncher((call) async {
