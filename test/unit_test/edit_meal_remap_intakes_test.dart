@@ -26,6 +26,7 @@ import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -33,6 +34,7 @@ import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 
 import '../helpers/fake_hive_db_provider.dart';
+import '../helpers/fake_reload_blocs.dart';
 import '../helpers/hive_test_setup.dart';
 
 /// Diary entries know a custom meal by its identity — its barcode, or its
@@ -59,6 +61,10 @@ void main() {
   });
 
   setUp(() async {
+    // A delete or merge has the open screens reload.
+    ReloadRecorder()
+      ..register()
+      ..registerHome();
     final stamp = DateTime.now().microsecondsSinceEpoch;
     customMealBox = await Hive.openBox<MealDBO>('remap_custom_$stamp');
     intakeBox = await Hive.openBox<IntakeDBO>('remap_intake_$stamp');
@@ -109,6 +115,7 @@ void main() {
   });
 
   tearDown(() async {
+    await locator.reset();
     await bloc.close();
     await Hive.deleteFromDisk();
   });

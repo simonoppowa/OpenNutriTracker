@@ -62,9 +62,7 @@ void main() {
       final bytes = await profiles.readAsBytes();
       await profiles.writeAsBytes(bytes.sublist(0, bytes.length - 7));
       final settings = await writeBox(HiveDBProvider.appConfigBoxName);
-      await settings.writeAsBytes(
-        (await settings.readAsBytes())..fillRange(0, 64, 0),
-      );
+      await settings.writeAsBytes(List.filled(await settings.length(), 0));
     });
 
     await bootstrap(tester);
