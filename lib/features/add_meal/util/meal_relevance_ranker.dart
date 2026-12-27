@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:collection/collection.dart';
+import 'package:opennutritracker/core/utils/search_text.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_search_match.dart';
 
@@ -27,16 +30,19 @@ import 'package:opennutritracker/features/add_meal/util/meal_search_match.dart';
 /// prefix instead (`namedQualifiers` in `soft_text_score.dart`), because
 /// the two of them must agree with each other, not with this. Everything
 /// else has no title apart from its name and is scored as before.
+///
+/// A name that fits better with the accents left out is scored that way,
+/// less [_foldedPenalty] (#576).
 double scoreMealRelevance(MealEntity meal, String query) {
-  final normalizedQuery = _normalize(query);
-  if (normalizedQuery.isEmpty) return 0.0;
+  final typed = SearchText(query);
+  if (typed.isEmpty) return 0.0;
 
   final nameScore = _textScore(
     meal.scoringName,
-    normalizedQuery,
+    typed,
     qualifiers: meal.scoringQualifiers,
   );
-  final brandScore = _textScore(meal.brands, normalizedQuery);
+  final brandScore = _textScore(meal.brands, typed);
   // Brand-only matches (e.g. searching "nestle") still surface the product,
   // but count for less than the same match on the name itself.
   var score = nameScore >= brandScore ? nameScore : brandScore * 0.6;
@@ -208,24 +214,42 @@ MealEntity _highestScoring(List<MealEntity> group, String query) {
   return best;
 }
 
+/// What a match costs that only fits without accents. More than the
+/// tie-breakers in [scoreMealRelevance] can add up to, so "Pates" is above
+/// "Pâtes" on `pates` whatever else the two records carry, and little enough
+/// to leave "Pâtes" at 0.91, over the 0.9 cap in [_formScore] that keeps
+/// longer names below a whole one.
+const _foldedPenalty = 0.09;
+
+double _textScore(String? text, SearchText query, {String? qualifiers}) {
+  final name = SearchText(text);
+  final rest = SearchText(qualifiers);
+  final score = _formScore(name.written, query.written, rest.written);
+  if (!name.hasAccents && !rest.hasAccents && !query.hasAccents) return score;
+  final folded = math.max(
+    _formScore(name.folded, query.folded, rest.folded),
+    _formScore(name.spelledOut, query.spelledOut, rest.spelledOut),
+  );
+  return math.max(score, folded - _foldedPenalty);
+}
+
 /// [qualifiers] is a backend record's text past its title. Only the tokens
 /// of it that the query contains are scored — as part of the token overlap,
 /// never the contains/prefix bonuses, which read the title as before — so
 /// an unnamed qualifier costs nothing and a named one counts for the
 /// record that carries it.
-double _textScore(
-  String? text,
-  String normalizedQuery, {
-  String? qualifiers,
-}) {
-  final normalizedText = _normalize(text);
+double _formScore(
+  String normalizedText,
+  String normalizedQuery,
+  String qualifiers,
+) {
   if (normalizedText.isEmpty) return 0.0;
   if (normalizedText == normalizedQuery) return 1.0;
 
   final queryTokens = _tokenize(normalizedQuery);
   final textTokens = {
     ..._tokenize(normalizedText),
-    ..._tokenize(_normalize(qualifiers)).intersection(queryTokens),
+    ..._tokenize(qualifiers).intersection(queryTokens),
   };
   final overlap = _diceCoefficient(textTokens, queryTokens);
 
@@ -244,6 +268,8 @@ double _textScore(
   return (overlap + containsBonus + prefixBonus).clamp(0.0, 0.9);
 }
 
+/// For [_nearDuplicateKey] only. Accents stay in it, however they are stored:
+/// it says which products are the same one, and "Pâté" is not "Pâte".
 String _normalize(String? text) => text?.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ') ?? '';
 
 Set<String> _tokenize(String normalizedText) =>
