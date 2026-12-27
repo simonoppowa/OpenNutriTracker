@@ -200,7 +200,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       quantity = item.quantity!;
       if (!offersUnit(meal, unit)) {
         unit = _baseUnitFor(meal);
-        quantity = item.amount;
+        // A row whose food has since lost its weight cannot be converted.
+        quantity = meal.isCountedInServings ? 1 : item.amount;
       }
     } else if (_typedAmount case final typed?) {
       (unit, quantity) = _amountOf(typed);
@@ -227,17 +228,22 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
 
   /// The amount of [typed] in a unit the dropdown offers for [meal]. Ounces
   /// become oz or fl oz with the food's shape; a food whose shape is unknown
-  /// is measured in g/ml only.
+  /// is measured in g/ml only. A food without a weight cannot take a weighed
+  /// amount (#1751), so it opens on one serving.
   (String, double) _amountOf(TypedAmount typed) {
     final amount = typed.value;
+    if (meal.isCountedInServings) return (_baseUnitFor(meal), 1);
     if (!typed.inOunces) return (_baseUnitFor(meal), amount);
     if (meal.isLiquid) return (UnitDropdownItem.flOz.toString(), amount);
     if (meal.isSolid) return (UnitDropdownItem.oz.toString(), amount);
     return (UnitDropdownItem.gml.toString(), UnitCalc.ozToG(amount));
   }
 
-  /// The g, ml or g/ml unit the dropdown always offers for [meal].
-  static String _baseUnitFor(MealEntity meal) => meal.isLiquid
+  /// The g, ml or g/ml unit the dropdown always offers for [meal], or a
+  /// serving where that is the only unit it has.
+  static String _baseUnitFor(MealEntity meal) => meal.isCountedInServings
+      ? UnitDropdownItem.serving.toString()
+      : meal.isLiquid
       ? UnitDropdownItem.ml.toString()
       : meal.isSolid
       ? UnitDropdownItem.g.toString()
@@ -261,7 +267,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     // stays the classifier — a record with no parseable serving still
     // falls through to weight/volume the same way it always did.
     final preferServing =
-        meal.scalableServingQuantity != null && !_defaultToRawFoodUnits;
+        meal.scalableServingQuantity != null &&
+        (!_defaultToRawFoodUnits || meal.isCountedInServings);
 
     _applyingInitialSelection = true;
     try {

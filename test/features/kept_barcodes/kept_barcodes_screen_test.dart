@@ -285,6 +285,13 @@ void main() {
     expect(find.byType(EditMealScreen), findsOneWidget);
     expect(find.text(code), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).first, 'Market cheese');
+    await tester.enterText(
+      find.widgetWithText(
+        TextFormField,
+        l10nEn.customMealServingWeightLabel(l10nEn.gramUnit),
+      ),
+      '100',
+    );
     await tester.tap(find.widgetWithText(FilledButton, l10nEn.buttonSaveLabel));
     await tester.pumpAndSettle();
     expect(find.byType(MealDetailScreen), findsOneWidget);
@@ -298,6 +305,26 @@ void main() {
     expect(logged.single.dateTime, day);
     expect(find.text(l10nEn.keptBarcodesEmpty), findsOneWidget);
     expect(kept.getAll(), isEmpty);
+  });
+
+  testWidgets('a kept weight is not read as servings of a food entered '
+      'without one', (tester) async {
+    await keep(amount: 80);
+    search.answers[code] = ProductNotFoundException();
+    await pumpHome(tester);
+    await openList(tester);
+    await tester.tap(find.text(code));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Market cheese');
+    await tester.tap(find.widgetWithText(FilledButton, l10nEn.buttonSaveLabel));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, l10nEn.addLabel));
+    await tester.pumpAndSettle();
+
+    // One serving, not 80 of them.
+    expect(logged.single.meal.isCountedInServings, isTrue);
+    expect(logged.single.unit, 'serving');
+    expect(logged.single.amount, MealEntity.countedServing);
   });
 
   testWidgets('a row is removed only after the question', (tester) async {
