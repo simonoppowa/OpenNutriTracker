@@ -59,7 +59,8 @@ List<QuickServingOption> quickServingOptionsFor(
   // Mirror the unit dropdown's gate at meal_detail_bottom_sheet.dart:167-170,
   // so quick-add custom meals (mealUnit == 'g/ml') and liquids with no
   // serving still get the 100 g shortcut.
-  if (product.isSolid || (!product.isLiquid && !product.isSolid)) {
+  // Not on a food counted in servings, which has no weight (#1751).
+  if (!product.isLiquid && !product.isCountedInServings) {
     options.add(
       QuickServingOption(
         id: '100g',

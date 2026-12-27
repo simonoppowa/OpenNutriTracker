@@ -28,7 +28,7 @@ import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_bloc.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/widgets/default_meal_image.dart';
-import 'package:opennutritracker/features/edit_meal/util/simple_form.dart';
+import 'package:opennutritracker/features/edit_meal/util/nutrient_field_scaler.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -81,6 +81,32 @@ class _EditMealScreenState extends State<EditMealScreen> {
   final _vitaminDTextController = TextEditingController();
   final _vitaminB12TextController = TextEditingController();
 
+  /// Simple mode's "Weight of one serving" (#1751), in g or ml, or in oz or
+  /// fl oz. Simple shows the nutrients of one serving and Advanced those of
+  /// its base quantity, so the fields are rescaled between the two.
+  final _servingWeightTextController = TextEditingController();
+  final _nutrientScaler = NutrientFieldScaler();
+
+  /// True while Advanced holds the totals of a serving without a weight.
+  bool _servingHasNoWeight = false;
+
+  late final _nutrientControllers = [
+    _kcalTextController,
+    _carbsTextController,
+    _fatTextController,
+    _proteinTextController,
+    _fiberTextController,
+    _saturatedFatTextController,
+    _sugarsTextController,
+    _sodiumTextController,
+    _calciumTextController,
+    _ironTextController,
+    _potassiumTextController,
+    _magnesiumTextController,
+    _vitaminDTextController,
+    _vitaminB12TextController,
+  ];
+
   final _units = ['g', 'ml', 'g/ml'];
   String? selectedUnit;
   bool _isTotal = false;
@@ -112,58 +138,6 @@ class _EditMealScreenState extends State<EditMealScreen> {
   // rebuilt at save time.
   String? _localImagePath;
   bool _localImageCleared = false;
-
-  /// The text the energy and size fields were filled with when the editor
-  /// opened (#1466). They show a rounded value (energy to one decimal,
-  /// imperial sizes to two), so a field the user leaves as it was saves the
-  /// stored value at full precision rather than reading back the rounded
-  /// text. The other nutrients are shown at full precision, so their text
-  /// is already the stored value.
-  final Map<TextEditingController, String> _seededText = {};
-
-  /// The unit selector's value when the editor opened. An imperial size is
-  /// shown converted from it, so after a unit change the shown number is
-  /// read in the new unit and the stored size no longer applies.
-  String? _seededUnit;
-
-  void _seed(TextEditingController controller, String text) {
-    controller.text = text;
-    _seededText[controller] = text;
-  }
-
-  bool _isUntouched(TextEditingController controller) =>
-      controller.text == _seededText[controller];
-
-  /// The energy the user means, in kcal, or null for a blank field. An
-  /// untouched field gives the stored value; a typed one is read in the
-  /// active energy unit, with kJ folded to kcal at one decimal as before.
-  double? _enteredKcal(bool usesKj) {
-    final stored = _mealEntity.nutriments.energyKcal100;
-    if (_isUntouched(_kcalTextController) && stored != null) return stored;
-    final raw = double.tryParse(_kcalTextController.text);
-    if (raw == null) return null;
-    return usesKj
-        ? double.parse(UnitCalc.kjToKcal(raw).toStringAsFixed(1))
-        : raw;
-  }
-
-  /// The size a quantity field saves, as metric text. An untouched field
-  /// gives [stored] as it was. A typed one, or any after an imperial unit
-  /// change, is read from the field and converted back from imperial.
-  String _quantityTextToSave(
-    TextEditingController controller,
-    String stored,
-    bool usesImperialUnits,
-    String unitForConversion,
-  ) {
-    final unitUnchanged = !usesImperialUnits || selectedUnit == _seededUnit;
-    if (_isUntouched(controller) && unitUnchanged) return stored;
-    // Blank is "not set", which the conversion below would turn into 0.
-    if (controller.text.trim().isEmpty) return '';
-    return usesImperialUnits
-        ? _convertToMetric(controller.text, unitForConversion)
-        : controller.text;
-  }
 
   @override
   void initState() {
@@ -204,18 +178,15 @@ class _EditMealScreenState extends State<EditMealScreen> {
     _mealQuantityTextController.text =
         _mealEntity.mealQuantity?.withDotDecimal() ?? "";
     _servingQuantityTextController.text =
-        _mealEntity.servingQuantity.toStringOrEmpty();
+        _mealEntity.isCountedInServings
+            ? ""
+            : _mealEntity.servingQuantity.toStringOrEmpty();
+    _servingHasNoWeight = _mealEntity.isCountedInServings;
     // Seed the energy field in the user's currently-selected unit (#177
     // follow-up). Storage stays kcal — we only translate at the edges.
     final usesKjOnLoad =
         Provider.of<EnergyUnitProvider>(context, listen: false).usesKilojoules;
-    _seed(
-      _kcalTextController,
-      _formatStoredKcalForDisplay(
-        _mealEntity.nutriments.energyKcal100,
-        usesKjOnLoad,
-      ),
-    );
+    _showKcal(_mealEntity.nutriments.energyKcal100, usesKjOnLoad);
     _lastRenderedUsesKj = usesKjOnLoad;
     _carbsTextController.text =
         _mealEntity.nutriments.carbohydrates100.toStringOrEmpty();
@@ -244,7 +215,6 @@ class _EditMealScreenState extends State<EditMealScreen> {
         _mealEntity.nutriments.vitaminB12100.toStringOrEmpty();
     _localImagePath = _mealEntity.localImagePath;
     selectedUnit = _switchButtonUnit(_mealEntity.mealUnit);
-    _seededUnit = selectedUnit;
 
     // Convert meal size to imperial units if necessary
     if (_usesImperialUnits) {
@@ -257,8 +227,6 @@ class _EditMealScreenState extends State<EditMealScreen> {
         _mealEntity.mealUnit ?? "0",
       );
     }
-    _seed(_mealQuantityTextController, _mealQuantityTextController.text);
-    _seed(_servingQuantityTextController, _servingQuantityTextController.text);
 
     _mealUnitButtonSegment = [
       ButtonSegment(
@@ -294,6 +262,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
     _carbsTextController.dispose();
     _fatTextController.dispose();
     _proteinTextController.dispose();
+    _servingWeightTextController.dispose();
     // Do not close _editMealBloc here if provided as a singleton by locator.
     super.dispose();
   }
@@ -342,14 +311,13 @@ class _EditMealScreenState extends State<EditMealScreen> {
               return _getLoadingContent();
             } else if (state is EditMealLoadedState) {
               if (!_formModeHydrated) {
-                // Only a custom food shows the Simple / Advanced toggle,
-                // and the simple form would reset any other serving to
-                // 100 on save; everything else opens the advanced form.
-                _formMode = _mealEntity.source == MealSourceEntity.custom &&
-                        simpleFormKeeps(_mealEntity)
+                // Only a custom food shows the Simple / Advanced toggle;
+                // everything else opens the advanced form.
+                _formMode = _mealEntity.source == MealSourceEntity.custom
                     ? state.formMode
                     : CustomMealFormMode.advanced;
                 _formModeHydrated = true;
+                if (_formMode == CustomMealFormMode.simple) _enterSimpleMode();
               }
               return _getLoadedContent(state.usesImperialUnits, usesKj);
             }
@@ -370,42 +338,190 @@ class _EditMealScreenState extends State<EditMealScreen> {
       _lastRenderedUsesKj = usesKj;
       return;
     }
-    // An untouched field is shown again from the stored kcal, so it stays
-    // untouched and still saves the stored value (#1466).
-    if (_isUntouched(_kcalTextController)) {
-      _seed(
-        _kcalTextController,
-        _formatStoredKcalForDisplay(
-          _mealEntity.nutriments.energyKcal100,
-          usesKj,
-        ),
-      );
-      _lastRenderedUsesKj = usesKj;
-      return;
-    }
-    // An edited field stays edited: its text in the new unit can equal the
-    // one it was filled with in the old unit (23.9 kcal and a stored
-    // 100 kcal both read 100.0).
-    _seededText.remove(_kcalTextController);
-    final current = double.tryParse(_kcalTextController.text);
+    final current = _enteredKcal(!usesKj);
     if (current != null) {
-      final converted = usesKj
-          ? UnitCalc.kcalToKj(current)
-          : UnitCalc.kjToKcal(current);
-      _kcalTextController.text =
-          double.parse(converted.toStringAsFixed(1)).toStringOrEmpty();
+      _showKcal(current, usesKj);
+    } else {
+      // Cleared: what it showed before was in the other unit, so the same
+      // digits typed now are another energy.
+      _nutrientScaler.hold(_kcalTextController, null);
     }
     _lastRenderedUsesKj = usesKj;
   }
 
-  /// Convert a stored kcal value into the string the user should see in
-  /// the energy field, given the active unit. One decimal place is
-  /// plenty for an input field; saving rounds back to kcal anyway.
-  String _formatStoredKcalForDisplay(double? storedKcal, bool usesKj) {
-    if (storedKcal == null) return "";
-    final display = usesKj ? UnitCalc.kcalToKj(storedKcal) : storedKcal;
-    return double.parse(display.toStringAsFixed(1)).toStringOrEmpty();
+  /// Show a kcal value in the energy field, in the active unit. One decimal
+  /// place is plenty for an input field; the exact value is kept behind it,
+  /// or saving a food untouched would change its energy.
+  void _showKcal(double? kcal, bool usesKj) {
+    _kcalTextController.text = "";
+    if (kcal == null) return;
+    final display = usesKj ? UnitCalc.kcalToKj(kcal) : kcal;
+    _kcalTextController.text =
+        double.parse(display.toStringAsFixed(1)).toStringOrEmpty();
+    _nutrientScaler.hold(_kcalTextController, display);
   }
+
+  /// The energy field in kcal: exact while untouched, else as typed, where
+  /// kJ round to one decimal of a kcal. Null for a blank field.
+  double? _enteredKcal(bool usesKj) {
+    final text = _nutrientScaler.textOf(_kcalTextController);
+    final entered = double.tryParse(text);
+    if (entered == null || !usesKj) return entered;
+    final edited = _nutrientScaler.isEdited(_kcalTextController);
+    // The stored energy itself, which kJ and back can leave a rounding error
+    // off (#1466).
+    final stored = _mealEntity.nutriments.energyKcal100;
+    if (!edited && stored != null && entered == UnitCalc.kcalToKj(stored)) {
+      return stored;
+    }
+    final kcal = UnitCalc.kjToKcal(entered);
+    return double.parse(
+      edited ? kcal.toStringAsFixed(1) : kcal.toStringAsPrecision(12),
+    );
+  }
+
+  /// The amount Advanced's nutrient fields are for, as text to save. Totals
+  /// of a serving without a weight are for whatever size is then filled in.
+  String get _advancedBaseText {
+    final base = _baseQuantityTextController.text;
+    if (base.isNotEmpty || !_servingHasNoWeight) return base;
+    return [
+      _metricSizeText(_servingQuantityTextController),
+      _metricSizeText(_mealQuantityTextController),
+    ].firstWhere((size) => _positive(size) != null, orElse: () => '');
+  }
+
+  /// Whether Advanced still holds the totals of a serving without a weight,
+  /// with no size filled in that would give them one.
+  bool get _advancedCountsServings =>
+      _servingHasNoWeight &&
+      _baseQuantityTextController.text.isEmpty &&
+      _advancedBaseText.isEmpty;
+
+  /// A size field in metric. An imperial one is rounded for display, so while
+  /// it still shows the stored size, that size is used (#1466). After a unit
+  /// change the shown number is read in the new unit. Blank is "not set",
+  /// which the conversion would turn into 0.
+  String _metricSizeText(TextEditingController controller) {
+    final text = controller.text;
+    if (text.trim().isEmpty) return '';
+    if (!_usesImperialUnits) return text;
+    final stored = controller == _mealQuantityTextController
+        ? _mealEntity.mealQuantity?.withDotDecimal() ?? ''
+        : _mealEntity.servingQuantity.toStringOrEmpty();
+    if (selectedUnit == _switchButtonUnit(_mealEntity.mealUnit) &&
+        text == _convertToImperial(stored, _mealEntity.mealUnit ?? '0')) {
+      return stored;
+    }
+    return _convertToMetric(text, selectedUnit ?? _units[2]);
+  }
+
+  static double? _positive(String text) {
+    final value = text.toDoubleOrNull();
+    return value != null && value > 0 ? value : null;
+  }
+
+  /// A whole number without the ".0" that toString gives it.
+  static String _plain(double value) =>
+      value.toString().replaceFirst(RegExp(r'\.0$'), '');
+
+  /// The unit a weight typed in Simple mode is stored in.
+  String get _servingWeightUnit => selectedUnit == 'ml' ? 'ml' : 'g';
+
+  bool get _servingWeightEdited =>
+      _nutrientScaler.isEdited(_servingWeightTextController);
+
+  /// The weight of one serving in g or ml, or null when it is blank or not a
+  /// weight; [_servingWeightInvalid] tells those apart.
+  double? get _servingWeight {
+    if (!_servingWeightEdited) {
+      return _nutrientScaler.exactOf(_servingWeightTextController);
+    }
+    final text = _servingWeightTextController.text;
+    if (_positive(text) == null) return null;
+    return _positive(
+      _usesImperialUnits ? _convertToMetric(text, _servingWeightUnit) : text,
+    );
+  }
+
+  bool get _servingWeightInvalid =>
+      _servingWeightTextController.text.trim().isNotEmpty &&
+      _servingWeight == null;
+
+  /// The weight in a serving size that is only text, such as "1 slice (30 g)".
+  double? get _servingWeightInText {
+    final weight = _mealEntity.servingQuantity == null
+        ? _mealEntity.scalableServingQuantity
+        : null;
+    return weight != null && weight > 0 ? weight : null;
+  }
+
+  /// Fills Simple mode's fields from Advanced's: the weight of a serving, and
+  /// the nutrients of that serving. A food without a serving size shows the
+  /// amount its values are for, which is what they stay true for.
+  void _enterSimpleMode() {
+    final hasNutrients = _nutrientControllers.any((c) => c.text.isNotEmpty);
+    final total = _isTotal
+        ? _positive(_metricSizeText(_mealQuantityTextController))
+        : null;
+    final base = total ?? _positive(_advancedBaseText) ?? 100;
+    final weight = _advancedCountsServings
+        ? null
+        : _positive(_metricSizeText(_servingQuantityTextController)) ??
+              _servingWeightInText ??
+              (hasNutrients ? base : null);
+    _servingWeightTextController.text = weight == null
+        ? ''
+        : _usesImperialUnits
+        ? _convertToImperial(weight.toString(), _servingWeightUnit)
+        : _plain(weight);
+    _nutrientScaler.hold(_servingWeightTextController, weight);
+    if (weight != null) {
+      _nutrientScaler.scale(_nutrientControllers, weight / base);
+    }
+  }
+
+  /// The way back: the nutrients per 100, and the weight as the serving size.
+  void _enterAdvancedMode() {
+    final weight = _servingWeight;
+    _servingHasNoWeight =
+        weight == null &&
+        (_mealEntity.isCountedInServings ||
+            _nutrientControllers.any((c) => c.text.isNotEmpty));
+    if (weight != null) {
+      _nutrientScaler.scale(_nutrientControllers, 100 / weight);
+    }
+    _writeServingWeightToSizes();
+    _baseQuantityTextController.clear();
+    _isTotal = false;
+  }
+
+  /// Puts an edited weight into the size fields. The meal size follows unless
+  /// it was a size of its own, such as a package of several servings.
+  void _writeServingWeightToSizes() {
+    if (!_servingWeightEdited) return;
+    final weight = _servingWeight;
+    final weightText = weight == null ? '' : _plain(weight);
+    final mealSize = _metricSizeText(_mealQuantityTextController);
+    final keepsMealSize =
+        weight != null &&
+        _positive(mealSize) != null &&
+        _positive(mealSize) !=
+            _positive(_metricSizeText(_servingQuantityTextController));
+    selectedUnit = weight == null ? _units[2] : _servingWeightUnit;
+    String shown(String metric) => _usesImperialUnits && metric.isNotEmpty
+        ? _convertToImperial(metric, selectedUnit!)
+        : metric;
+    _servingQuantityTextController.text = shown(weightText);
+    _mealQuantityTextController.text = shown(
+      keepsMealSize ? mealSize : weightText,
+    );
+  }
+
+  void _showServingWeightInvalid() => ScaffoldMessenger.of(context)
+      .showSnackBar(
+        SnackBar(content: Text(S.of(context).customMealServingWeightInvalid)),
+      );
 
   Widget _getLoadingContent() {
     return const Center(child: CircularProgressIndicator());
@@ -422,9 +538,15 @@ class _EditMealScreenState extends State<EditMealScreen> {
     // Only the sizes are converted from imperial. The amount the nutrition
     // is per is read as g or ml, so it is labelled that way too.
     final baseUnitSuffix = _massUnitSuffix(context, metric: true);
+    final String perQtyLabel = _advancedCountsServings
+        ? S.of(context).perServingLabel
+        : S.of(context).mealNutrientsPerQtyLabel(
+            _getDisplayQuantity(),
+            _sizeIsBase ? unitSuffix : baseUnitSuffix,
+          );
     final String advancedHelper = _isTotal
         ? S.of(context).mealNutrientsTotalLabel
-        : S.of(context).mealNutrientsPerQtyLabel(_getDisplayQuantity(), baseUnitSuffix);
+        : perQtyLabel;
     final String energyHelper = isSimple
         ? S.of(context).customMealFormSimpleFieldHelper(energyUnitSuffix)
         : advancedHelper;
@@ -481,7 +603,14 @@ class _EditMealScreenState extends State<EditMealScreen> {
               selected: {_formMode},
               onSelectionChanged: (Set<CustomMealFormMode> selection) {
                 final newMode = selection.first;
+                final toSimple = newMode == CustomMealFormMode.simple;
+                // Without a readable weight the totals cannot be converted.
+                if (!toSimple && _servingWeightInvalid) {
+                  _showServingWeightInvalid();
+                  return;
+                }
                 setState(() {
+                  toSimple ? _enterSimpleMode() : _enterAdvancedMode();
                   _formMode = newMode;
                 });
                 _editMealBloc.setFormMode(newMode);
@@ -538,6 +667,36 @@ class _EditMealScreenState extends State<EditMealScreen> {
             keyboardType: TextInputType.number,
           ),
         ),
+        if (isSimple) ...[
+          const SizedBox(height: 16),
+          Semantics(
+            identifier: 'edit-meal-serving-weight',
+            child: TextFormField(
+              controller: _servingWeightTextController,
+              inputFormatters: CustomTextInputFormatter.doubleOnly(),
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: S
+                    .of(context)
+                    .customMealServingWeightLabel(
+                      _massUnitSuffix(context, unit: _servingWeightUnit),
+                    ),
+                helperText: S.of(context).customMealServingWeightHelper,
+                helperMaxLines: 3,
+                errorText: _servingWeightInvalid
+                    ? S.of(context).customMealServingWeightInvalid
+                    : null,
+                errorMaxLines: 3,
+                border: const OutlineInputBorder(
+                  borderRadius: Dimens.borderRadiusM,
+                ),
+              ),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+            ),
+          ),
+        ],
         // Advanced mode: quantity, unit, base-qty, and per/total toggle.
         // Simple mode omits these — the user types totals for one serving
         // and the scaffolding is hidden to reduce cognitive load (#232).
@@ -561,6 +720,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
           const SizedBox(height: 24),
           TextFormField(
             controller: _mealQuantityTextController,
+            onChanged: _onSizeChanged,
             inputFormatters: CustomTextInputFormatter.doubleOnly(),
             decoration: InputDecoration(
               labelText: '${S.of(context).mealSizeLabel} ($unitSuffix)',
@@ -571,6 +731,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
           const SizedBox(height: 16),
           TextFormField(
             controller: _servingQuantityTextController,
+            onChanged: _onSizeChanged,
             inputFormatters: CustomTextInputFormatter.doubleOnly(),
             decoration: InputDecoration(
               labelText: '${S.of(context).servingSizeLabelMetric} ($unitSuffix)',
@@ -581,6 +742,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
           const SizedBox(height: 16),
           TextFormField(
             controller: _baseQuantityTextController,
+            onChanged: _onSizeChanged,
             inputFormatters: CustomTextInputFormatter.doubleOnly(),
             decoration: InputDecoration(
                 labelText: '${S.of(context).baseQuantityLabel} ($baseUnitSuffix)',
@@ -599,8 +761,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
               segments: [
                 ButtonSegment(
                   value: false,
-                  label: Text(S.of(context).mealNutrientsPerQtyLabel(
-                      _getDisplayQuantity(), baseUnitSuffix)),
+                  label: Text(perQtyLabel),
                 ),
                 ButtonSegment(
                   value: true,
@@ -726,19 +887,36 @@ class _EditMealScreenState extends State<EditMealScreen> {
     return text.trim().isEmpty ? '0' : text;
   }
 
+  /// Whether the nutrients are for one of the sizes, not a base quantity.
+  bool get _sizeIsBase =>
+      _baseQuantityTextController.text.isEmpty && _advancedBaseText.isNotEmpty;
+
   String _getDisplayQuantity() {
-    final text = _baseQuantityTextController.text;
+    var text = _baseQuantityTextController.text;
+    if (_sizeIsBase) {
+      // The size itself, as its field shows it.
+      text = _positive(_servingQuantityTextController.text) != null
+          ? _servingQuantityTextController.text
+          : _mealQuantityTextController.text;
+    }
     return text.isEmpty ? baseQuantity : text;
   }
+
+  /// A size can be what the nutrients are for, and then their labels name it.
+  void _onSizeChanged(String _) => setState(() {});
 
   /// The unit shown in the Advanced-mode field labels and the per-100
   /// helper. It follows the unit selector (the first Advanced field) and the
   /// user's metric/imperial setting, built from the existing localized unit
   /// tokens so locales like uk/zh keep their own notation (#495).
   /// [metric] ignores the imperial setting, for the base quantity.
-  String _massUnitSuffix(BuildContext context, {bool metric = false}) {
+  String _massUnitSuffix(
+    BuildContext context, {
+    String? unit,
+    bool metric = false,
+  }) {
     final s = S.of(context);
-    final unit = selectedUnit ?? _units[2];
+    unit ??= selectedUnit ?? _units[2];
     if (_usesImperialUnits && !metric) {
       switch (unit) {
         case 'g':
@@ -804,22 +982,20 @@ class _EditMealScreenState extends State<EditMealScreen> {
       final MealEntity newMealEntity;
       if (_formMode == CustomMealFormMode.simple) {
         // Simple mode (#232): the user typed totals for one serving. Convert
-        // kJ → kcal if needed, then store using baseQuantity="100" so the
-        // entered values land in the per-100g fields without scaling.
-        // The earlier "1" here meant factorTo100g resolved to 100, which
-        // silently multiplied every typed value by 100 on save — 100 kcal
-        // round-tripped to 10000 kcal once the meal was reloaded.
+        // kJ → kcal if needed, then store them per 100 with the weight of the
+        // serving as the base quantity. Without a weight the food is counted
+        // in servings only, and no weight is made up for it (#1751).
+        if (_servingWeightInvalid) {
+          _showServingWeightInvalid();
+          return;
+        }
+        final weight = _servingWeight;
+        _writeServingWeightToSizes();
         final usesKjOnSave =
             Provider.of<EnergyUnitProvider>(context, listen: false)
                 .usesKilojoules;
-        final enteredEnergyRaw = double.tryParse(_kcalTextController.text);
-        final storedKcal = _mealEntity.nutriments.energyKcal100;
         final kcalTextForSimple =
-            (_isUntouched(_kcalTextController) && storedKcal != null)
-            ? storedKcal.toString()
-            : (enteredEnergyRaw != null && usesKjOnSave)
-            ? UnitCalc.kjToKcal(enteredEnergyRaw).toStringAsFixed(1)
-            : _kcalTextController.text;
+            _enteredKcal(usesKjOnSave)?.toString() ?? _kcalTextController.text;
         // Treat empty Simple-mode macro fields as an explicit zero rather
         // than null. A user filling out a custom meal in Simple mode is the
         // source of truth for that food — many real foods genuinely have
@@ -834,22 +1010,38 @@ class _EditMealScreenState extends State<EditMealScreen> {
           _mealEntity,
           _nameTextController.text,
           _brandsTextController.text,
-          "100",
-          "100",
-          "100",
-          _units[2], // g/ml
+          _metricSizeText(_mealQuantityTextController),
+          _metricSizeText(_servingQuantityTextController),
+          weight.toStringOrEmpty(),
+          selectedUnit,
           _simpleFieldOrZero(kcalTextForSimple),
-          _simpleFieldOrZero(_carbsTextController.text),
-          _simpleFieldOrZero(_fatTextController.text),
-          _simpleFieldOrZero(_proteinTextController.text),
+          _simpleFieldOrZero(_nutrientScaler.textOf(_carbsTextController)),
+          _simpleFieldOrZero(_nutrientScaler.textOf(_fatTextController)),
+          _simpleFieldOrZero(_nutrientScaler.textOf(_proteinTextController)),
+          // Not shown in Simple, but for one serving like the rest.
+          fiberText: _nutrientScaler.textOf(_fiberTextController),
+          saturatedFatText: _nutrientScaler.textOf(_saturatedFatTextController),
+          sugarsText: _nutrientScaler.textOf(_sugarsTextController),
+          sodiumText: _nutrientScaler.textOf(_sodiumTextController),
+          calciumText: _nutrientScaler.textOf(_calciumTextController),
+          ironText: _nutrientScaler.textOf(_ironTextController),
+          potassiumText: _nutrientScaler.textOf(_potassiumTextController),
+          magnesiumText: _nutrientScaler.textOf(_magnesiumTextController),
+          vitaminDText: _nutrientScaler.textOf(_vitaminDTextController),
+          vitaminB12Text: _nutrientScaler.textOf(_vitaminB12TextController),
+          countedInServings: weight == null,
           barcodeOverride: rawBarcode,
           localImagePathOverride: _localImagePath,
           clearLocalImagePath: _localImageCleared && _localImagePath == null,
         );
       } else {
         // Advanced mode: validate nutritional consistency (#213).
-        final baseQty =
-            double.tryParse(_baseQuantityTextController.text) ?? 100.0;
+        final countsServings = _advancedCountsServings;
+        final baseText = _advancedBaseText;
+        // Without a weight there is no amount to hold the values against.
+        final baseQty = countsServings
+            ? double.infinity
+            : double.tryParse(baseText) ?? 100.0;
         // The energy field is rendered in the user's active unit (#177
         // follow-up). Parse it as that unit and immediately fold it back
         // to kcal — every downstream check, every persisted value, and
@@ -858,9 +1050,13 @@ class _EditMealScreenState extends State<EditMealScreen> {
             Provider.of<EnergyUnitProvider>(context, listen: false)
                 .usesKilojoules;
         final enteredKcal = _enteredKcal(usesKjOnSave);
-        final enteredCarbs = double.tryParse(_carbsTextController.text);
-        final enteredFat = double.tryParse(_fatTextController.text);
-        final enteredProtein = double.tryParse(_proteinTextController.text);
+        // The exact values where switching from Simple rescaled the fields.
+        String carbsText = _nutrientScaler.textOf(_carbsTextController);
+        String fatText = _nutrientScaler.textOf(_fatTextController);
+        String proteinText = _nutrientScaler.textOf(_proteinTextController);
+        final enteredCarbs = double.tryParse(carbsText);
+        final enteredFat = double.tryParse(fatText);
+        final enteredProtein = double.tryParse(proteinText);
 
         for (final entry in {
           'Carbs': enteredCarbs,
@@ -919,27 +1115,13 @@ class _EditMealScreenState extends State<EditMealScreen> {
           }
         }
 
-        // Convert meal size back to metric units if necessary
-        final mealUnitForConversion =
-            selectedUnit ?? _mealEntity.mealUnit ?? '0';
-        final mealQuantity = _quantityTextToSave(
-          _mealQuantityTextController,
-          // Still with a period for a comma, as the form loads it (9ce962fe).
-          _mealEntity.mealQuantity?.withDotDecimal() ?? "",
-          usesImperialUnits,
-          mealUnitForConversion,
-        );
-        // The serving quantity is loaded and edited in imperial too (see the
-        // initial _convertToImperial above), so it has to fold back to metric
-        // on save the same way the meal size does — otherwise an imperial
-        // serving value is stored raw into a metric field and drifts further
-        // on every reopen (#495).
-        final servingQuantity = _quantityTextToSave(
-          _servingQuantityTextController,
-          _mealEntity.servingQuantity.toStringOrEmpty(),
-          usesImperialUnits,
-          mealUnitForConversion,
-        );
+        // Convert meal size back to metric units if necessary. The serving
+        // quantity is loaded and edited in imperial too (see the initial
+        // _convertToImperial above), so it has to fold back to metric on save
+        // the same way — otherwise an imperial serving value is stored raw
+        // into a metric field and drifts further on every reopen (#495).
+        final mealQuantity = _metricSizeText(_mealQuantityTextController);
+        final servingQuantity = _metricSizeText(_servingQuantityTextController);
 
         // Convert total → per-base-qty if in total input mode. kcalText
         // uses the already-kcal-folded value so kJ entries are persisted
@@ -947,23 +1129,24 @@ class _EditMealScreenState extends State<EditMealScreen> {
         String kcalText = enteredKcal == null
             ? _kcalTextController.text
             : enteredKcal.toStringOrEmpty();
-        String carbsText = _carbsTextController.text;
-        String fatText = _fatTextController.text;
-        String proteinText = _proteinTextController.text;
-        String fiberText = _fiberTextController.text;
-        String saturatedFatText = _saturatedFatTextController.text;
-        String sugarsText = _sugarsTextController.text;
-        String sodiumText = _sodiumTextController.text;
-        String calciumText = _calciumTextController.text;
-        String ironText = _ironTextController.text;
-        String potassiumText = _potassiumTextController.text;
-        String magnesiumText = _magnesiumTextController.text;
-        String vitaminDText = _vitaminDTextController.text;
-        String vitaminB12Text = _vitaminB12TextController.text;
+        String fiberText = _nutrientScaler.textOf(_fiberTextController);
+        String saturatedFatText = _nutrientScaler.textOf(
+          _saturatedFatTextController,
+        );
+        String sugarsText = _nutrientScaler.textOf(_sugarsTextController);
+        String sodiumText = _nutrientScaler.textOf(_sodiumTextController);
+        String calciumText = _nutrientScaler.textOf(_calciumTextController);
+        String ironText = _nutrientScaler.textOf(_ironTextController);
+        String potassiumText = _nutrientScaler.textOf(_potassiumTextController);
+        String magnesiumText = _nutrientScaler.textOf(_magnesiumTextController);
+        String vitaminDText = _nutrientScaler.textOf(_vitaminDTextController);
+        String vitaminB12Text = _nutrientScaler.textOf(
+          _vitaminB12TextController,
+        );
         if (_isTotal) {
           final mealQty = double.tryParse(mealQuantity) ?? 0.0;
           final baseQtyForConversion =
-              double.tryParse(_baseQuantityTextController.text) ?? 100.0;
+              double.tryParse(baseText) ?? 100.0;
           if (mealQty > 0) {
             String convertTotal(String text) {
               final v = double.tryParse(text);
@@ -994,7 +1177,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
           _brandsTextController.text,
           mealQuantity,
           servingQuantity,
-          _baseQuantityTextController.text,
+          baseText,
           selectedUnit,
           kcalText,
           carbsText,
@@ -1010,6 +1193,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
           magnesiumText: magnesiumText,
           vitaminDText: vitaminDText,
           vitaminB12Text: vitaminB12Text,
+          countedInServings: countsServings,
           barcodeOverride: rawBarcode,
           localImagePathOverride: _localImagePath,
           clearLocalImagePath: _localImageCleared && _localImagePath == null,

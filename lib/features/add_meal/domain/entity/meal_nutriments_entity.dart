@@ -103,6 +103,37 @@ class MealNutrimentsEntity extends Equatable {
         fiber100: null,
       );
 
+  /// Every value times [factor]; unknown ones stay unknown.
+  MealNutrimentsEntity scaledBy(double factor) {
+    double? scaled(double? value) => value == null ? null : value * factor;
+    return MealNutrimentsEntity(
+      energyKcal100: scaled(energyKcal100),
+      carbohydrates100: scaled(carbohydrates100),
+      fat100: scaled(fat100),
+      proteins100: scaled(proteins100),
+      sugars100: scaled(sugars100),
+      saturatedFat100: scaled(saturatedFat100),
+      fiber100: scaled(fiber100),
+      monounsaturatedFat100: scaled(monounsaturatedFat100),
+      polyunsaturatedFat100: scaled(polyunsaturatedFat100),
+      transFat100: scaled(transFat100),
+      cholesterol100: scaled(cholesterol100),
+      sodium100: scaled(sodium100),
+      potassium100: scaled(potassium100),
+      magnesium100: scaled(magnesium100),
+      calcium100: scaled(calcium100),
+      iron100: scaled(iron100),
+      zinc100: scaled(zinc100),
+      phosphorus100: scaled(phosphorus100),
+      vitaminA100: scaled(vitaminA100),
+      vitaminC100: scaled(vitaminC100),
+      vitaminD100: scaled(vitaminD100),
+      vitaminB6100: scaled(vitaminB6100),
+      vitaminB12100: scaled(vitaminB12100),
+      niacin100: scaled(niacin100),
+    );
+  }
+
   /// Stored values that are NaN or infinite read back as null ("unknown").
   /// A custom meal saved with a base quantity of 0 was stored that way
   /// (#1254); read through unchanged, one such row turned every total it
