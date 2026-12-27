@@ -778,6 +778,14 @@ Future<void> initLocator() async {
     locator(),
     currentGoals: _currentTrackedDayGoals,
   );
+  // Today can have been planned ahead, with the goals of that time. Home
+  // does the same when a day starts while the app is open.
+  await RefreshTodayGoalsUsecase(
+    locator(),
+    locator(),
+    locator(),
+    locator(),
+  ).refreshOnAppStart(locator());
 }
 
 /// The goals a tracked day starts from today, before activities — what
