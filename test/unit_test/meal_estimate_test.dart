@@ -180,6 +180,7 @@ void main() {
       expect(meal.nutriments.energyKcal100, 260);
       expect(meal.servingQuantity, isNull);
       expect(meal.isCountedEstimate, isFalse);
+      expect(meal.isCountedInServings, isFalse);
     });
 
     test('ounces and fluid ounces are converted', () {
@@ -196,6 +197,10 @@ void main() {
     test('a count is stored per serving, with no weight claimed', () {
       final meal = estimatedMeal(food('roti', quantity: 2), estimate);
       expect(meal.isCountedEstimate, isTrue);
+      // Under the rules of every food without a weight (#1751).
+      expect(meal.isCountedInServings, isTrue);
+      expect((meal.mealUnit, meal.servingUnit), ('gml', 'gml'));
+      expect((meal.mealQuantity, meal.servingQuantity), (null, 100));
       expect(meal.nutriments.energyKcal100, 260);
     });
 

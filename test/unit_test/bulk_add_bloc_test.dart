@@ -595,6 +595,23 @@ void main() {
       expect(row.willBeLogged, isTrue);
     });
 
+    test('a weight is not logged as servings of a food without one', () async {
+      final estimates = _FakeEstimates();
+      final bloc = _blocEstimating(estimates, const [
+        ParsedMealItem(query: 'stew', quantity: 300, unit: 'g'),
+      ]);
+      await estimatedRow(bloc, estimates);
+      await after(bloc, const UseRowEstimateEvent(0, _estimate));
+      await after(bloc, const ChangeRowAmountEvent(0, '250'));
+      final row = await after(
+        bloc,
+        ReplaceRowFoodEvent(0, meal('Stew').asCountedInServings()),
+      );
+      expect(row.allowedUnits, ['serving']);
+      expect(row.amountNeedsCheck, isTrue);
+      expect(row.willBeLogged, isFalse);
+    });
+
     test('skipping an accepted estimate leaves it out', () async {
       final estimates = _FakeEstimates();
       final bloc = _blocEstimating(estimates, [_roti]);
@@ -783,6 +800,74 @@ void main() {
       expect(fieldPattern.hasMatch(state.rows.single.amountText), isTrue);
     },
   );
+
+  group('a food counted in servings (#1751)', () {
+    MealEntity counted(String name) => meal(
+      name,
+      mealUnit: 'g/ml',
+      servingQuantity: MealEntity.countedServing,
+      servingUnit: MealEntity.countedServingUnit,
+    );
+
+    test('starts at one serving and offers no weight', () async {
+      final bloc = blocWith({
+        'stew': [counted('Stew')],
+      });
+      final row = (await parse(bloc, 'stew')).rows.single;
+
+      expect(row.amountText, '1');
+      expect(row.effectiveUnit, 'serving');
+      expect(row.allowedUnits, ['serving']);
+      expect(row.willBeLogged, isTrue);
+    });
+
+    test('takes a count as servings', () async {
+      final bloc = blocWith({
+        'stew': [counted('Stew')],
+      });
+      final row = (await parse(bloc, '2 stew')).rows.single;
+
+      expect(row.amountText, '2');
+      expect(row.effectiveUnit, 'serving');
+      expect(row.willBeLogged, isTrue);
+    });
+
+    test('does not log a stated weight as servings', () async {
+      final bloc = blocWith({
+        'stew': [counted('Stew')],
+      });
+      final row = (await parse(bloc, '200g stew')).rows.single;
+
+      expect(row.amountNeedsCheck, isTrue);
+      expect(row.willBeLogged, isFalse);
+    });
+
+    test('drops a weight typed for the food picked before', () async {
+      final bloc = blocWith({
+        'stew': [
+          meal('Stew', mealUnit: 'g'),
+          counted('Stew, homemade and very good'),
+        ],
+      });
+      final before = (await parse(bloc, 'stew')).rows.single;
+      expect(before.meal?.name, 'Stew');
+
+      bloc.add(const ChangeRowUnitEvent(0, 'g'));
+      await bloc.stream.first;
+      bloc.add(const ChangeRowAmountEvent(0, '250'));
+      await bloc.stream.first;
+      bloc.add(
+        ChangeRowCandidateEvent(
+          0,
+          _indexOf(before, 'Stew, homemade and very good'),
+        ),
+      );
+      final row = (await bloc.stream.first as BulkAddLoadedState).rows.single;
+
+      expect(row.amountText, '1');
+      expect(row.effectiveUnit, 'serving');
+    });
+  });
 
   test('changing candidates falls back from unsupported units', () async {
     final bloc = blocWith({

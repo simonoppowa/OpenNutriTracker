@@ -22,18 +22,16 @@ class EditDialog extends StatefulWidget {
 class _EditDialogState extends State<EditDialog> {
   late TextEditingController amountEditingController;
 
-  /// Edited in servings, the only amount a counted AI estimate has.
-  bool get _countsServings => widget.intakeEntity.meal.isCountedEstimate;
+  /// Edited in servings, the only amount a food without a weight has (#1751).
+  bool get _countsServings => widget.intakeEntity.meal.isCountedInServings;
 
   @override
   void initState() {
     super.initState();
-    double initialAmount = _countsServings
-        ? widget.intakeEntity.amount / MealEntity.countedEstimateServing
-        : _convertValue(
-            widget.intakeEntity.amount,
-            widget.intakeEntity.meal.mealUnit,
-          );
+    double initialAmount = _convertValue(
+      widget.intakeEntity.amount,
+      widget.intakeEntity.meal.mealUnit,
+    );
     amountEditingController = TextEditingController(
       text: initialAmount.toStringAsFixed(2),
     );
@@ -67,12 +65,10 @@ class _EditDialogState extends State<EditDialog> {
             );
             if (newAmount == null) return;
             Navigator.of(context).pop(
-              _countsServings
-                  ? newAmount * MealEntity.countedEstimateServing
-                  : _convertBackToMetricValue(
-                      newAmount,
-                      widget.intakeEntity.meal.mealUnit,
-                    ),
+              _convertBackToMetricValue(
+                newAmount,
+                widget.intakeEntity.meal.mealUnit,
+              ),
             );
           },
           child: Text(S.of(context).dialogOKLabel),
@@ -88,6 +84,7 @@ class _EditDialogState extends State<EditDialog> {
   }
 
   double _convertValue(double value, String? unit) {
+    if (_countsServings) return value / MealEntity.countedServing;
     switch (unit) {
       case 'g':
         return widget.usesImperialUnits ? UnitCalc.gToOz(value) : value;
@@ -99,6 +96,7 @@ class _EditDialogState extends State<EditDialog> {
   }
 
   double _convertBackToMetricValue(double value, String? unit) {
+    if (_countsServings) return value * MealEntity.countedServing;
     switch (unit) {
       case 'g':
         return widget.usesImperialUnits ? UnitCalc.ozToG(value) : value;

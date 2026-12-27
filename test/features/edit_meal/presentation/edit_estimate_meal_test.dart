@@ -142,6 +142,25 @@ void main() {
     expect(saved.single.nutriments.fat100, isNull);
     expect(saved.single.source, MealSourceEntity.aiEstimate);
   });
+
+  testWidgets('a weight typed for a counted one makes it a weighed estimate', (
+    tester,
+  ) async {
+    final saved = await open(tester, counted, CustomMealFormMode.simple);
+    await tester.enterText(
+      find.widgetWithText(
+        TextFormField,
+        l10nEn.customMealServingWeightLabel(l10nEn.gramUnit),
+      ),
+      '100',
+    );
+    await save(tester);
+    final meal = saved.single;
+    expect(meal.isAiEstimate, isTrue);
+    expect(meal.isCountedInServings, isFalse);
+    expect((meal.servingQuantity, meal.servingUnit), (100, 'g'));
+    expect(meal.nutriments.energyKcal100, closeTo(1100, 1e-6));
+  });
 }
 
 class _FakeGetConfigUsecase extends Fake implements GetConfigUsecase {

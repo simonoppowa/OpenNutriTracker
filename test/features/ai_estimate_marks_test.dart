@@ -176,7 +176,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, surfaces['the Diary card']!(_estimate));
-    expect(find.text('2 ${l10nEn.servingLabel}'), findsOneWidget);
+    expect(find.text('2 ${l10nEn.measureUnitServing(2)}'), findsOneWidget);
     expect(find.textContaining('200'), findsNothing);
   });
 

@@ -50,6 +50,7 @@ void _expectSame(IntakeEntity read, IntakeEntity original) {
   expect(read.meal.source, MealSourceEntity.aiEstimate);
   expect(read.meal.name, original.meal.name);
   expect(read.meal.isCountedEstimate, original.meal.isCountedEstimate);
+  expect(read.meal.isCountedInServings, original.meal.isCountedInServings);
   expect(read.amount, original.amount);
   expect(read.totalKcal, closeTo(520, .5));
   // Unknown stays unknown.

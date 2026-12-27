@@ -433,7 +433,7 @@ void main() {
         ));
     // Only the estimate carries the mark.
     expect(find.text(l10nEn.aiEstimateLabel), findsOneWidget);
-    expect(find.text('2 ${l10nEn.servingLabel}'), findsOneWidget);
+    expect(find.text('2 ${l10nEn.measureUnitServing(2)}'), findsOneWidget);
     expect(find.text('520 kcal'), findsOneWidget);
 
     await tester.tap(find.text(l10nEn.importAction));

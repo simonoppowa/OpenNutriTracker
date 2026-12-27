@@ -23,10 +23,12 @@ class MealValueUnitText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (meal.isCountedEstimate) {
+    // Only servings: there is no weight to show (#1751).
+    if (meal.isCountedInServings) {
+      final servings = value / MealEntity.countedServing;
       return Text(
-        '$prefix${_formatValue(value / MealEntity.countedEstimateServing)} '
-        '${S.of(context).servingLabel}',
+        '$prefix${_formatValue(servings)} '
+        '${S.of(context).measureUnitServing(servings)}',
         style: textStyle,
         overflow: TextOverflow.ellipsis,
         maxLines: 1,

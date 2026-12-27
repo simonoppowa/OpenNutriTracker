@@ -286,9 +286,8 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                               // The 4 pt padding keeps it as tall as the
                               // quantity field at the default size.
                               isDense: false,
-                              // The bloc opens on g/ml, which a counted AI
-                              // estimate does not list; its own unit follows
-                              // a frame later.
+                              // The bloc follows a frame after the food, so
+                              // its unit can be one this food does not list.
                               initialValue:
                                   offersUnit(
                                     widget.product,
@@ -661,7 +660,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
     // servingSize string rather than null. An empty (or whitespace-only)
     // description should fall through to the constructed label so the option
     // doesn't render blank — otherwise '' wins over the ?? fallback (#495).
-    final servingSize = widget.product.isCountedEstimate
+    final servingSize = widget.product.isCountedInServings
         ? S.of(context).servingLabel
         : widget.product.servingSize;
     // Serving labels are stored in English (see MealEntity._spServingLabel);
@@ -753,9 +752,9 @@ bool offersSolidUnits(MealEntity meal) =>
 bool offersLiquidUnits(MealEntity meal) =>
     meal.isLiquid || !meal.isSolid && offersBaseUnit(meal);
 
-/// Whether the unit dropdown lists g/ml for [meal]: always, except for an AI
-/// estimate of a bare count, which has no weight to measure against.
-bool offersBaseUnit(MealEntity meal) => !meal.isCountedEstimate;
+/// Whether the unit dropdown lists g/ml for [meal]: always, except for a food
+/// counted in servings, which has no weight to measure against (#1751).
+bool offersBaseUnit(MealEntity meal) => !meal.isCountedInServings;
 
 /// Whether [unit] is one of the values the unit dropdown offers for [meal].
 /// A value it does not list would fail the dropdown's assertion.

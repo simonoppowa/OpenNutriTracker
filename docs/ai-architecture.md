@@ -593,7 +593,8 @@ like any other food with gaps.
 
 **A food you only counted is stored per serving.** You typed "2 kottu roti" and nobody weighed
 anything, so the app does not invent a weight: the entry is logged and edited in servings, and no
-screen offers it in grams.
+screen offers it in grams. Typing the weight of one serving in the food editor lifts that, and the
+estimate keeps its mark.
 
 **A food you search for replaces the estimate**, and takes its numbers from the database like any
 other. If you picked the wrong one, *Undo* on the row brings the estimate back.
