@@ -177,7 +177,7 @@ class MealTextParseResult {
 bool textStatesAUnit(String input) => _segment(input).any(
   (segment) =>
       _extractQuantityAndUnit(segment).unit != null ||
-      _unitInPhrase.hasMatch(segment),
+      _unitInPhrase.hasMatch(_halfWidth(segment)),
 );
 
 /// `½` and its like, one character each.
@@ -356,6 +356,17 @@ List<String> _segment(String input) => input
     .where((s) => s.isNotEmpty)
     .toList();
 
+/// [text] with the digits and letters a Japanese keyboard types full-width,
+/// `１０ｇ`, and the signs that belong to a number, as their ASCII forms.
+///
+/// For matching only, since a food name stays as it was typed. One character
+/// takes the place of one, so a position in the result is one in [text]. The
+/// full-width minus is left alone: it is a dash as often, as in `１－２`.
+String _halfWidth(String text) => text.replaceAllMapped(
+  RegExp('[．-９Ａ-Ｚａ-ｚ％]'),
+  (match) => String.fromCharCode(match[0]!.codeUnitAt(0) - 0xFEE0),
+);
+
 /// The units this parser recognizes as *input*: the names in [_measureNames]
 /// that mean the same amount wherever they are typed. A name must end where
 /// the word does, which the patterns around this see to. Naming the units
@@ -460,19 +471,20 @@ class _Extracted {
 /// number, more often a product code than anything else) is left whole for
 /// the search rather than silently losing the `100xyz`.
 _Extracted _extractQuantityAndUnit(String segment) {
-  final leading = _leadingQuantity.firstMatch(segment);
+  final halfWidth = _halfWidth(segment);
+  final leading = _leadingQuantity.firstMatch(halfWidth);
   if (leading != null) {
     return _Extracted(
-      query: leading.group(3)!,
+      query: segment.substring(segment.length - leading.group(3)!.length),
       quantity: _parseQuantity(leading.group(1)!),
       unit: leading.group(2),
     );
   }
 
-  final trailing = _trailingQuantity.firstMatch(segment);
+  final trailing = _trailingQuantity.firstMatch(halfWidth);
   if (trailing != null) {
     return _Extracted(
-      query: trailing.group(1)!,
+      query: segment.substring(0, trailing.group(1)!.length),
       quantity: _parseQuantity(trailing.group(2)!),
       unit: trailing.group(3),
     );

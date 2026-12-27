@@ -1066,6 +1066,80 @@ void main() {
     reads('ข้าว 200g', 'ข้าว', 200, 'g');
   });
 
+  group('full-width digits and units', () {
+    // What a Japanese keyboard types unless told otherwise.
+    void reads(String line, String query, double quantity, String? unit) =>
+        test('$line is $quantity ${unit ?? 'of'} $query', () {
+          final result = parseMealText(line);
+
+          expect(result.errors, isEmpty);
+          expect(result.items.single.query, query);
+          expect(result.items.single.quantity, quantity);
+          expect(result.items.single.unit, unit);
+        });
+
+    reads('バター１０ｇ', 'バター', 10, 'g');
+    reads('トースト１００ｇ', 'トースト', 100, 'g');
+    reads('１０ｇバター', 'バター', 10, 'g');
+    reads('コーヒー２００ＭＬ', 'コーヒー', 200, 'ml');
+    reads('１．５ｌコーヒー', 'コーヒー', 1500, 'ml');
+    reads('コーヒー２', 'コーヒー', 2, null);
+    reads('コーヒー　２', 'コーヒー', 2, null);
+    reads('バター１0g', 'バター', 10, 'g');
+    // The name stays as it was typed.
+    reads('ＢＩＧチョコ１００ｇ', 'ＢＩＧチョコ', 100, 'g');
+    reads('２ＢＩＧチョコ用バター２ｇ', '２ＢＩＧチョコ用バター', 2, 'g');
+
+    for (final line in [
+      'ビタミンＢ１２',
+      'オレンジジュース１００％',
+      '牛乳１／２',
+      'バター１００－２００ｇ',
+      'バター１００〜２００ｇ',
+      'トースト－１００ｇ',
+    ]) {
+      test('$line is a name', () {
+        final result = parseMealText(line);
+
+        expect(result.errors, isEmpty);
+        expect(result.items.single.query, line);
+        expect(result.items.single.quantity, isNull);
+      });
+    }
+
+    test('a full-width comma still separates', () {
+      final result = parseMealText('バター１０ｇ，コーヒー２');
+
+      expect(result.items.map((i) => i.quantity), [10, 2]);
+    });
+
+    test('zero is refused', () {
+      expect(
+        parseMealText('バター０ｇ').errors.single,
+        const QuantityTooSmallError(1),
+      );
+    });
+
+    test('a model that reports the amount keeps its unit', () {
+      List<ParsedMealItem> reply(double quantity, String line) =>
+          validateParsedMealItems([
+            ParsedMealItem(query: 'food', quantity: quantity, unit: 'g'),
+          ], statedIn: line).items;
+
+      expect(reply(10, 'パンとバター１０ｇ').single.unit, 'g');
+      expect(reply(20, 'パンとバター１０ｇ').single.unit, isNull);
+      expect(reply(20, 'パンとバター１０ｇ').single.unitUnconfirmed, isTrue);
+    });
+
+    test('a share is no count, whatever its width', () {
+      final item = validateParsedMealItems(const [
+        ParsedMealItem(query: 'food', quantity: 100),
+      ], statedIn: '果汁１００％ジュース２００ｍｌ').items.single;
+
+      expect(item.unitUnconfirmed, isTrue);
+    });
+  });
+
   group('a weight or volume is held against the line it came from (#1759)', () {
     ParsedMealItem check(
       String line,
