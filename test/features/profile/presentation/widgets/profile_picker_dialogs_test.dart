@@ -142,6 +142,7 @@ List<TextStyle> _styles(RichText label) => [
 
 typedef _Ruler = ({
   String name,
+  String identifier,
   Widget Function(double kg) dialog,
   double start,
   String startLabel,
@@ -154,6 +155,7 @@ typedef _Ruler = ({
 final _rulers = <_Ruler>[
   (
     name: 'weight in kg',
+    identifier: 'set-weight-dialog-picker',
     dialog: (v) => SetWeightDialog(initialKg: v, unit: BodyWeightUnit.kg),
     start: 80,
     startLabel: '80kg',
@@ -164,6 +166,7 @@ final _rulers = <_Ruler>[
   ),
   (
     name: 'weight in lb',
+    identifier: 'set-weight-dialog-picker',
     dialog: (v) => SetWeightDialog(
       initialKg: UnitCalc.lbsToKg(v),
       unit: BodyWeightUnit.lb,
@@ -177,6 +180,7 @@ final _rulers = <_Ruler>[
   ),
   (
     name: 'target weight in kg',
+    identifier: 'set-target-weight-dialog-picker',
     dialog: (v) => SetTargetWeightDialog(
       initialKg: v,
       hasExistingTarget: true,
@@ -191,6 +195,7 @@ final _rulers = <_Ruler>[
   ),
   (
     name: 'target weight in lb',
+    identifier: 'set-target-weight-dialog-picker',
     dialog: (v) => SetTargetWeightDialog(
       initialKg: UnitCalc.lbsToKg(v),
       hasExistingTarget: false,
@@ -205,6 +210,7 @@ final _rulers = <_Ruler>[
   ),
   (
     name: 'height in cm',
+    identifier: 'set-height-dialog-picker',
     dialog: (v) => SetHeightDialog(userHeightCm: v, usesImperialUnits: false),
     start: 180,
     startLabel: '180cm',
@@ -271,6 +277,22 @@ void main() {
           ruler.read(outcome.value),
           closeTo(ruler.start - ruler.range, 1e-9),
         );
+      });
+
+      testWidgets('has an identifier on the ruler alone', (tester) async {
+        final handle = tester.ensureSemantics();
+        await _open(tester, ruler.dialog(ruler.start));
+
+        final picker = find.bySemanticsIdentifier(ruler.identifier);
+        expect(picker, findsOne);
+        // The bounds a UI driver drags in: the ruler, not the whole dialog.
+        expect(tester.getSemantics(picker).rect.height, 100);
+        expect(
+          find.descendant(of: picker, matching: _wheel, matchRoot: true),
+          findsOne,
+        );
+
+        handle.dispose();
       });
     });
   }

@@ -67,17 +67,20 @@ class _SetHeightDialogState extends State<SetHeightDialog> {
                   onChangedCm: (cm) => setState(() => _imperialCm = cm),
                 )
               else
-                HorizontalPicker(
-                  height: 100,
-                  minValue: minHeight,
-                  maxValue: maxHeight,
-                  divisions: 400,
-                  suffix: S.of(context).cmLabel,
-                  onChanged: (value) {
-                    setState(() {
-                      _pickerCm = value;
-                    });
-                  },
+                Semantics(
+                  identifier: 'set-height-dialog-picker',
+                  child: HorizontalPicker(
+                    height: 100,
+                    minValue: minHeight,
+                    maxValue: maxHeight,
+                    divisions: 400,
+                    suffix: S.of(context).cmLabel,
+                    onChanged: (value) {
+                      setState(() {
+                        _pickerCm = value;
+                      });
+                    },
+                  ),
                 ),
             ],
           ),

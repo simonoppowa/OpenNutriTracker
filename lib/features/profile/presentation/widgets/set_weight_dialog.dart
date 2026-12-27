@@ -131,19 +131,22 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
                   onChangedKg: (kg) => setState(() => _stKg = kg),
                 )
               else
-                HorizontalPicker(
-                  height: 100,
-                  minValue: minWeight,
-                  maxValue: maxWeight,
-                  divisions: 1000, // Supports decimal values (#244)
-                  suffix: isImperial
-                      ? S.of(context).lbsLabel
-                      : S.of(context).kgLabel,
-                  onChanged: (value) {
-                    setState(() {
-                      _pickerDisplayWeight = value;
-                    });
-                  },
+                Semantics(
+                  identifier: 'set-weight-dialog-picker',
+                  child: HorizontalPicker(
+                    height: 100,
+                    minValue: minWeight,
+                    maxValue: maxWeight,
+                    divisions: 1000, // Supports decimal values (#244)
+                    suffix: isImperial
+                        ? S.of(context).lbsLabel
+                        : S.of(context).kgLabel,
+                    onChanged: (value) {
+                      setState(() {
+                        _pickerDisplayWeight = value;
+                      });
+                    },
+                  ),
                 ),
               if (widget.allowDateSelection) ...[
                 const SizedBox(height: 8),

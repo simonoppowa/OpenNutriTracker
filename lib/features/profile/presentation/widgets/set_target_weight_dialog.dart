@@ -128,19 +128,22 @@ class _SetTargetWeightDialogState extends State<SetTargetWeightDialog> {
                   onChangedKg: (kg) => setState(() => _stKg = kg),
                 )
               else
-                HorizontalPicker(
-                  height: 100,
-                  minValue: minWeight,
-                  maxValue: maxWeight,
-                  divisions: 1000,
-                  suffix: isImperial
-                      ? S.of(context).lbsLabel
-                      : S.of(context).kgLabel,
-                  onChanged: (value) {
-                    setState(() {
-                      _pickerDisplayWeight = value;
-                    });
-                  },
+                Semantics(
+                  identifier: 'set-target-weight-dialog-picker',
+                  child: HorizontalPicker(
+                    height: 100,
+                    minValue: minWeight,
+                    maxValue: maxWeight,
+                    divisions: 1000,
+                    suffix: isImperial
+                        ? S.of(context).lbsLabel
+                        : S.of(context).kgLabel,
+                    onChanged: (value) {
+                      setState(() {
+                        _pickerDisplayWeight = value;
+                      });
+                    },
+                  ),
                 ),
             ],
           ),
