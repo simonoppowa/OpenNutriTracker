@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/dri_reference.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -211,9 +212,7 @@ class _DailyNutrientPanelState extends State<DailyNutrientPanel> {
   Future<List<IntakeEntity>> _fetchLastSevenDaysIntakes(DateTime anchor) async {
     final getIntakeUsecase = locator<GetIntakeUsecase>();
     final all = <IntakeEntity>[];
-    for (int dayOffset = 0; dayOffset < 7; dayOffset++) {
-      final day = DateTime(anchor.year, anchor.month, anchor.day)
-          .subtract(Duration(days: dayOffset));
+    for (final day in CalendarDayCalc.daysEnding(anchor, 7)) {
       all
         ..addAll(await getIntakeUsecase.getBreakfastIntakeByDay(day))
         ..addAll(await getIntakeUsecase.getLunchIntakeByDay(day))
