@@ -12,17 +12,38 @@ import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/navigation_predicates.dart';
+import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/sheet_bottom_inset.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
-import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
-import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+
+/// Opens the Quick Add form. See [QuickAddBottomSheet] for the parameters.
+Future<void> showQuickAddBottomSheet(
+  BuildContext context, {
+  required IntakeTypeEntity intakeType,
+  required DateTime day,
+  LogTray? logTray,
+  bool addsToListOnly = false,
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  // The sheet draws its own handle: a screen reader tap on the route's pops
+  // the route without asking the form.
+  showDragHandle: false,
+  builder: (_) => QuickAddBottomSheet(
+    intakeType: intakeType,
+    day: day,
+    logTray: logTray,
+    addsToListOnly: addsToListOnly,
+  ),
+);
 
 class QuickAddBottomSheet extends StatefulWidget {
   final IntakeTypeEntity intakeType;
@@ -64,15 +85,38 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   final _proteinController = TextEditingController();
   final _weightController = TextEditingController();
 
+  /// Every field of the form. What is typed in any of them is worth asking
+  /// about before the sheet closes (#1673).
+  late final _controllers = [
+    _titleController,
+    _energyController,
+    _carbsController,
+    _fatController,
+    _proteinController,
+    // A weight that is typed but not usable blocks the entry (#705).
+    _weightController,
+  ];
+
   bool _saving = false;
+
+  /// The release speed from which Material's own sheet closes, in logical
+  /// pixels per second.
+  static const _flingVelocity = 700.0;
+
+  /// How far down a slow swipe has to end to count as closing. The form does
+  /// not follow the finger, so this is well short of the half sheet Material
+  /// asks for.
+  static const _closeDistance = 100.0;
+
+  /// How far the finger has moved down in the current drag.
+  double _dragged = 0;
 
   @override
   void initState() {
     super.initState();
-    _titleController.addListener(_onRequiredFieldChanged);
-    _energyController.addListener(_onRequiredFieldChanged);
-    // A weight that is typed but not usable blocks the entry (#705).
-    _weightController.addListener(_onRequiredFieldChanged);
+    for (final controller in _controllers) {
+      controller.addListener(_onFieldChanged);
+    }
     // The button reads "Add" or "Add to list" from the list's state, which
     // a food arriving from a + changes while the sheet is open.
     widget.logTray?.addListener(_onTrayChanged);
@@ -81,21 +125,56 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   @override
   void dispose() {
     widget.logTray?.removeListener(_onTrayChanged);
-    _titleController.removeListener(_onRequiredFieldChanged);
-    _energyController.removeListener(_onRequiredFieldChanged);
-    _weightController.removeListener(_onRequiredFieldChanged);
-    _titleController.dispose();
-    _energyController.dispose();
-    _carbsController.dispose();
-    _fatController.dispose();
-    _proteinController.dispose();
-    _weightController.dispose();
+    for (final controller in _controllers) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
-  void _onRequiredFieldChanged() => setState(() {});
+  void _onFieldChanged() => setState(() {});
 
   void _onTrayChanged() => setState(() {});
+
+  bool get _hasTypedInput =>
+      _controllers.any((controller) => controller.text.trim().isNotEmpty);
+
+  Future<void> _confirmDiscard() async {
+    // The entry is on its way into the diary; there is nothing to discard.
+    if (_saving) return;
+    final s = S.of(context);
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(s.discardChangesTitle),
+        content: Text(s.discardChangesContent),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(s.dialogCancelLabel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(s.discardChangesConfirmLabel),
+          ),
+        ],
+      ),
+    );
+    if (discard != true || !mounted) return;
+    Navigator.of(context).pop();
+  }
+
+  /// A swipe down on a form with content. The sheet's own drag pops the
+  /// route without asking [PopScope], so while there is something to lose
+  /// the form takes the drag itself and closes the way Back does.
+  void _onDragEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    final flungDown = velocity > _flingVelocity;
+    // Flicked back up, the swipe was called off, however far down it ends.
+    final flungUp = velocity < -_flingVelocity;
+    if (flungDown || (_dragged > _closeDistance && !flungUp)) {
+      Navigator.of(context).maybePop();
+    }
+  }
 
   double? _parsed(TextEditingController c) {
     final raw = c.text.trim().replaceAll(',', '.');
@@ -186,20 +265,21 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       }
 
       locator<HomeBloc>().add(const LoadItemsEvent());
-      locator<DiaryBloc>().add(const LoadDiaryYearEvent());
-      locator<CalendarDayBloc>().add(RefreshCalendarDayEvent());
+      reloadDiaryAndTrends();
 
       if (!mounted) return;
       final mealTypeLabel = _intakeTypeLabel(context, widget.intakeType);
       final scaffoldMessenger = ScaffoldMessenger.of(context);
-      // Resolve the localized message before navigating: the push below
-      // removes every route (including this sheet's), so reading from
-      // context afterwards would be looking up a deactivated widget.
+      // Resolve the localized message before navigating: the unwind below
+      // removes this sheet's route, so reading from context afterwards
+      // would be looking up a deactivated widget.
       final addedMessage = S.of(context).quickAddAddedSnack(mealTypeLabel);
-      Navigator.of(context, rootNavigator: true).pushNamedAndRemoveUntil(
-        NavigationOptions.mainRoute,
-        (route) => false,
-      );
+      // Back to the main screen that is there, not a new one: the Diary page
+      // on it holds the day the user picked.
+      Navigator.of(
+        context,
+        rootNavigator: true,
+      ).popUntil(namedRouteOrFirst(NavigationOptions.mainRoute));
       scaffoldMessenger.showSnackBar(
         SnackBar(
           content: Text(addedMessage),
@@ -270,7 +350,10 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     final addTrackedDay = locator<AddTrackedDayUsecase>();
     final hasTrackedDay = await addTrackedDay.hasTrackedDay(widget.day);
     if (!hasTrackedDay) {
-      final kcalGoal = await locator<GetKcalGoalUsecase>().getKcalGoal();
+      // A day with no row has no activity: logging one creates the row.
+      final kcalGoal = await locator<GetKcalGoalUsecase>().getKcalGoal(
+        totalKcalActivitiesParam: 0,
+      );
       final macroGoal = locator<GetMacroGoalUsecase>();
       await addTrackedDay.addNewTrackedDayIfAbsent(
         widget.day,
@@ -306,7 +389,59 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   Widget build(BuildContext context) {
     final usesKj = context.watch<EnergyUnitProvider>().usesKilojoules;
     final s = S.of(context);
+    final hasTypedInput = _hasTypedInput;
 
+    return PopScope(
+      canPop: !hasTypedInput,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmDiscard();
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        // Published, the drag is a scroll action to a screen reader, and one
+        // scroll is long enough to close the form.
+        excludeFromSemantics: true,
+        onVerticalDragStart: hasTypedInput ? (_) => _dragged = 0 : null,
+        onVerticalDragUpdate: hasTypedInput
+            ? (details) => _dragged += details.primaryDelta ?? 0
+            : null,
+        onVerticalDragEnd: hasTypedInput ? _onDragEnd : null,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _dragHandle(context),
+            Flexible(child: _form(context, s, usesKj)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Looks like Material's own handle and has the same screen reader action.
+  Widget _dragHandle(BuildContext context) {
+    return Semantics(
+      identifier: 'quick-add-drag-handle',
+      label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      container: true,
+      button: true,
+      onTap: () => Navigator.of(context).maybePop(),
+      child: SizedBox.square(
+        dimension: kMinInteractiveDimension,
+        child: Center(
+          child: Container(
+            width: 32,
+            height: 4,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _form(BuildContext context, S s, bool usesKj) {
     return Padding(
       padding: EdgeInsets.only(
         bottom: sheetBottomInset(context),

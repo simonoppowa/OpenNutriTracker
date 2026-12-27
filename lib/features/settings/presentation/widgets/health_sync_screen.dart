@@ -4,6 +4,7 @@ import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/data/data_source/health/health_connect_workout_reader.dart';
 import 'package:opennutritracker/core/data/repository/health_import_repository.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
@@ -188,9 +189,7 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
       _log.warning('Enabling workout import failed', error, stackTrace);
       if (!mounted) return;
       setState(() => _importEnabled = false);
-      _showMessage(
-        S.of(context).healthSyncPermissionDeniedLabel(healthPlatformName),
-      );
+      _showMessage(_failureMessage(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -201,26 +200,33 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
   /// the feedback and a "no new workouts" toast would only read as a failure.
   Future<void> _runImport({bool reportCount = true}) async {
     try {
-      final imported = await locator<ImportWorkoutsUsecase>().importNow();
+      final importWorkouts = locator<ImportWorkoutsUsecase>();
+      final imported = await importWorkouts.importNow();
       await _reloadWatermark();
       if (!mounted) return;
       if (reportCount) {
         _showMessage(S.of(context).healthSyncImportedCountLabel(imported));
       }
-      if (imported > 0) {
+      if (imported > 0 || importWorkouts.energyUpdates > 0) {
         locator<HomeBloc>().add(const LoadItemsEvent());
         locator<DiaryBloc>().add(const LoadDiaryYearEvent());
         locator<CalendarDayBloc>().add(RefreshCalendarDayEvent());
       }
     } catch (error, stackTrace) {
-      // Whatever the platform threw, the user's lever is the same one: the
-      // read access this app was granted.
       _log.warning('Workout import failed', error, stackTrace);
       if (!mounted) return;
-      _showMessage(
-        S.of(context).healthSyncPermissionDeniedLabel(healthPlatformName),
-      );
+      _showMessage(_failureMessage(error));
     }
+  }
+
+  /// Health Connect's request quota refills by itself, so a rate limit asks
+  /// for patience. For whatever else the platform threw, the user's lever is
+  /// the read access this app was granted.
+  String _failureMessage(Object error) {
+    final s = S.of(context);
+    return HealthConnectWorkoutReader.isRateLimited(error)
+        ? s.healthSyncRateLimitedLabel(healthPlatformName)
+        : s.healthSyncPermissionDeniedLabel(healthPlatformName);
   }
 
   Future<void> _onImportNowPressed() async {

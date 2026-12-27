@@ -197,7 +197,7 @@ void main() {
   });
 
   group('an invalid weight blocks the entry', () {
-    for (final weight in ['0', '0.0', '-50', '.', 'NaN', 'Infinity']) {
+    for (final weight in ['0', '0.0', '.']) {
       testWidgets('"$weight"', (tester) async {
         final tray = await _openSheet(tester);
         await _fill(tester, weight: weight);
@@ -206,6 +206,20 @@ void main() {
         expect(find.text(l10nEn.quickAddWeightInvalid), findsOneWidget);
         await _submit(tester);
         expect(tray.items, isEmpty);
+      });
+    }
+
+    // The decimal field refuses a minus sign and letters as typed (#1604),
+    // so these never reach the parser: the field stays empty, which is no
+    // weight at all.
+    for (final weight in ['-50', 'NaN', 'Infinity']) {
+      testWidgets('"$weight" cannot be typed', (tester) async {
+        await _openSheet(tester);
+        await _fill(tester, weight: weight);
+
+        final field = tester.widget<TextField>(_field('quick-add-weight'));
+        expect(field.controller!.text, isEmpty);
+        expect(find.text(l10nEn.quickAddWeightInvalid), findsNothing);
       });
     }
 

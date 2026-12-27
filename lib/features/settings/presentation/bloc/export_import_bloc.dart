@@ -1,6 +1,8 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/download_sample_csv_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/download_sample_json_usecase.dart';
@@ -106,6 +108,8 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
         }
       } catch (e, stackTrace) {
         emit(_failed('Import (${event.format.name})', e, stackTrace));
+      } finally {
+        _reloadProfile();
       }
     });
 
@@ -240,8 +244,8 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
   }
 
   /// Brings today's tracked-day goals in line with the profile and the
-  /// goal settings now on the device, the way the kcal and macro dialogs
-  /// do.
+  /// goal settings now on the device, the way the kcal, macro and nutrient
+  /// goal screens do.
   ///
   /// Home computes today's goals live, but the Diary reads them off the
   /// stored row. An import can leave that row behind the restored goal
@@ -252,11 +256,12 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
   /// "Today" is the logical day, as in the goal dialogs (#1382): with the
   /// day boundary moved past midnight, an import between midnight and the
   /// boundary still refreshes the day Home and the Diary show (#1394).
+  /// Resolved once, so both writes land on the same row.
   Future<void> _syncTodayGoals() async {
     try {
-      await _settingsBloc.updateTrackedDay(
-        await _settingsBloc.getCurrentLogicalDay(),
-      );
+      final day = await _settingsBloc.getCurrentLogicalDay();
+      await _settingsBloc.updateTrackedDay(day);
+      await _settingsBloc.applyUserNutrientGoals(day);
     } catch (e, stackTrace) {
       // The data is already imported. A stale goal on today's row is not
       // worth reporting the whole import as failed.
@@ -266,6 +271,17 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
         stackTrace,
       );
     }
+  }
+
+  /// Drops the user the Profile page loaded before the import.
+  ///
+  /// Every edit there writes that whole user back, which would undo the
+  /// restored weekly pace and calorie taper (#1395). It is done here and
+  /// not in the dialog because an import that fails halfway has already
+  /// written them, and the dialog can be dismissed while it runs.
+  void _reloadProfile() {
+    if (!locator.isRegistered<ProfileBloc>()) return;
+    locator<ProfileBloc>().add(LoadProfileEvent());
   }
 
   /// The state to emit when [operation] threw [error].
