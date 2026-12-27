@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.d
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/utils/json_import_units.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 
 /// The foods the recipe ingredient picker offers under Recent: the ones
@@ -68,7 +69,9 @@ class GetRecentIngredientsUsecase {
   MealEntity _asItIsNow(MealEntity meal, Map<String?, MealDBO> library) {
     if (meal.source == MealSourceEntity.custom) {
       final current = library[meal.code ?? meal.name];
-      return current == null ? meal : MealEntity.fromMealDBO(current);
+      if (current != null) return MealEntity.fromMealDBO(current);
+      // A recipe can still hold a food the JSON import stored per oz.
+      return JsonImportUnits.convert(meal)?.meal ?? meal;
     }
     if (meal.source != MealSourceEntity.recipe || meal.code == null) {
       return meal;
