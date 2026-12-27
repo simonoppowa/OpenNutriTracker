@@ -8,12 +8,19 @@ class TrackedDayEntity extends Equatable {
   static const maxKcalDifferenceOverGoal = 500;
   static const maxKcalDifferenceUnderGoal = 1000;
 
+  static const defaultKcalLimits = (
+    over: maxKcalDifferenceOverGoal,
+    under: maxKcalDifferenceUnderGoal,
+  );
+
   /// The same two limits mirrored for a day tracked under "gain weight"
   /// (#548). By default that goal adds 500 kcal to the calorie goal, so a day
   /// 500 under has no surplus left, just as a day 500 over has no deficit left
   /// when losing weight.
-  static const maxKcalDifferenceOverGoalWhenGaining = maxKcalDifferenceUnderGoal;
-  static const maxKcalDifferenceUnderGoalWhenGaining = maxKcalDifferenceOverGoal;
+  static const gainWeightKcalLimits = (
+    over: maxKcalDifferenceUnderGoal,
+    under: maxKcalDifferenceOverGoal,
+  );
 
   final DateTime day;
   final double calorieGoal;
@@ -135,6 +142,11 @@ class TrackedDayEntity extends Equatable {
       (fatTracked ?? 0) != 0 ||
       (proteinTracked ?? 0) != 0;
 
+  /// The rule behind the rating colours below, for code without a
+  /// BuildContext (#533).
+  bool get isOnTrack =>
+      _hasExceededMaxKcalDifferenceGoal(calorieGoal, caloriesTracked);
+
   // TODO: make enum class for rating
   Color getCalendarDayRatingColor(BuildContext context) {
     if (_hasExceededMaxKcalDifferenceGoal(calorieGoal, caloriesTracked)) {
@@ -160,19 +172,20 @@ class TrackedDayEntity extends Equatable {
     }
   }
 
+  /// How far this day may end over or under its calorie goal. The rating
+  /// below reads them here, and so does the text that explains it (#1689).
+  ({int over, int under}) get kcalLimits =>
+      weightGoal == UserWeightGoalEntity.gainWeight
+      ? gainWeightKcalLimits
+      : defaultKcalLimits;
+
   bool _hasExceededMaxKcalDifferenceGoal(double calorieGoal, caloriesTracked) {
     double difference = calorieGoal - caloriesTracked;
-    final (maxOver, maxUnder) = weightGoal == UserWeightGoalEntity.gainWeight
-        ? (
-            maxKcalDifferenceOverGoalWhenGaining,
-            maxKcalDifferenceUnderGoalWhenGaining,
-          )
-        : (maxKcalDifferenceOverGoal, maxKcalDifferenceUnderGoal);
 
     if (calorieGoal < caloriesTracked) {
-      return difference.abs() < maxOver;
+      return difference.abs() < kcalLimits.over;
     } else {
-      return difference < maxUnder;
+      return difference < kcalLimits.under;
     }
   }
 
