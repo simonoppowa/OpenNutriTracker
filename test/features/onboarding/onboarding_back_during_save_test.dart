@@ -3,8 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
 import 'package:introduction_screen/introduction_screen.dart';
+import 'package:opennutritracker/core/data/data_source/custom_activity_template_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/profile_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
@@ -88,6 +91,21 @@ class _FakeHive extends Fake implements HiveDBProvider {
 
   @override
   String get activeProfileId => _profiles.activeId;
+
+  @override
+  Box<RecipeDBO> get recipeBox => _EmptyBox();
+
+  @override
+  Box<CustomActivityTemplateDBO> get customActivityTemplateBox => _EmptyBox();
+}
+
+/// The shared libraries, which the demo seed clears of old samples first.
+class _EmptyBox<T> extends Fake implements Box<T> {
+  @override
+  Map<dynamic, T> toMap() => {};
+
+  @override
+  Future<void> deleteAll(Iterable<dynamic> keys) async {}
 }
 
 class _FakeDeleteProfile extends Fake implements DeleteProfileUsecase {
@@ -112,8 +130,8 @@ class _FakeCoordinator extends Fake implements ProfileSwitchCoordinator {
   }
 }
 
-/// The first thing the demo seed does. What comes after it is not registered
-/// here, so the seed then fails.
+/// The first thing the demo seed does to the profile itself. What comes after
+/// it is not registered here, so the seed then fails.
 class _FakeDeleteAll extends Fake implements DeleteAllUserDataUsecase {
   _FakeDeleteAll(this._profiles);
 
@@ -217,6 +235,7 @@ void main() {
     // zone outside the test's fake clock and never finish loading inside it.
     final config = _FakeConfigRepository();
     final repository = _FakeProfileRepository(profiles);
+    final hive = _FakeHive(profiles);
     ReloadRecorder()
       ..register()
       ..registerHome();
@@ -234,7 +253,8 @@ void main() {
       ..registerSingleton(AiCredentialStorage(const FlutterSecureStorage()))
       ..registerSingleton<AiEndpointProbeRunner>(_FakeProbeRunner())
       ..registerSingleton<NotificationService>(_FakeNotifications())
-      ..registerSingleton(GetProfilesUsecase(repository, _FakeHive(profiles)))
+      ..registerSingleton(GetProfilesUsecase(repository, hive))
+      ..registerSingleton<HiveDBProvider>(hive)
       ..registerSingleton<ProfileSwitchCoordinator>(_FakeCoordinator())
       ..registerSingleton<DeleteProfileUsecase>(_FakeDeleteProfile(profiles))
       ..registerSingleton<DeleteAllUserDataUsecase>(_FakeDeleteAll(profiles))
