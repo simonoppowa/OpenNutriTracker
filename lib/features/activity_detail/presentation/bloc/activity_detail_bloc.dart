@@ -1,15 +1,19 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/custom_activity_template_entity.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_custom_activity_template_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_activity_usercase.dart';
+import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_custom_activity_templates_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/calc/met_calc.dart';
@@ -22,6 +26,8 @@ part 'activity_detail_state.dart';
 
 class ActivityDetailBloc
     extends Bloc<ActivityDetailEvent, ActivityDetailState> {
+  static final _log = Logger('ActivityDetailBloc');
+
   final GetUserUsecase _getUserUsecase;
   final AddUserActivityUsecase _addUserActivityUsecase;
   final AddTrackedDayUsecase _addTrackedDayUsecase;
@@ -30,6 +36,10 @@ class ActivityDetailBloc
   final AddCustomActivityTemplateUsecase _addCustomActivityTemplateUsecase;
   final GetCustomActivityTemplatesUsecase _getCustomActivityTemplatesUsecase;
 
+  /// These two take a half-stored activity back out; null only in tests.
+  final GetTrackedDayUsecase? _getTrackedDayUsecase;
+  final DeleteUserActivityUsecase? _deleteUserActivityUsecase;
+
   ActivityDetailBloc(
     this._getUserUsecase,
     this._addUserActivityUsecase,
@@ -37,8 +47,12 @@ class ActivityDetailBloc
     this._getKcalGoalUsecase,
     this._getMacroGoalUsecase,
     this._addCustomActivityTemplateUsecase,
-    this._getCustomActivityTemplatesUsecase,
-  ) : super(ActivityDetailInitial()) {
+    this._getCustomActivityTemplatesUsecase, {
+    GetTrackedDayUsecase? getTrackedDay,
+    DeleteUserActivityUsecase? deleteUserActivity,
+  }) : _getTrackedDayUsecase = getTrackedDay,
+       _deleteUserActivityUsecase = deleteUserActivity,
+       super(ActivityDetailInitial()) {
     on<LoadActivityDetailEvent>((event, emit) async {
       emit(ActivityDetailLoadingState());
       // For Custom activities (#70), the quantity entered by the user is
@@ -106,7 +120,10 @@ class ActivityDetailBloc
   /// Completes once the activity and its goal credit are stored, so a
   /// caller refreshes after it: the write can wait for the tracked-day
   /// lock behind a reconciliation, a profile switch or an import (#1317).
-  Future<void> persistActivity(
+  ///
+  /// Completes with false when a profile switch overtook the write and
+  /// nothing was stored, so the caller does not report it as added.
+  Future<bool> persistActivity(
     String quantityText,
     double totalKcalBurned,
     PhysicalActivityEntity activityEntity,
@@ -130,14 +147,58 @@ class ActivityDetailBloc
     );
 
     // The entry and its goal credit together, so no reconciliation or
-    // boundary move lands between them (#1317).
-    await withTrackedDayLockOnProfile(() async {
+    // boundary move lands between them (#1317). All or nothing, as for a
+    // food (#1461): a retry after a failure must not log it twice.
+    final written = await withTrackedDayLockOnProfile(() async {
       await _addUserActivityUsecase.addUserActivity(userActivityEntity);
-      await _updateTrackedDay(day, burnedKcal);
+      TrackedDayEntity? before;
+      try {
+        await _updateTrackedDay(
+          day,
+          burnedKcal,
+          onBefore: (goals) => before = goals,
+        );
+      } catch (_) {
+        await _rollBackActivity(userActivityEntity, day, before);
+        rethrow;
+      }
+      return true;
     });
+    return written ?? false;
   }
 
-  Future<void> _updateTrackedDay(DateTime day, double caloriesBurned) async {
+  /// Takes [activity] back out and puts the goals of [day] back to [before].
+  /// Failing here is logged only: the caller reports the first failure.
+  Future<void> _rollBackActivity(
+    UserActivityEntity activity,
+    DateTime day,
+    TrackedDayEntity? before,
+  ) async {
+    try {
+      await _deleteUserActivityUsecase?.deleteUserActivity(activity);
+      if (before != null) {
+        await _addTrackedDayUsecase.updateDayCalorieGoal(
+          day,
+          before.calorieGoal,
+        );
+        await _addTrackedDayUsecase.updateDayMacroGoals(
+          day,
+          carbsGoal: before.carbsGoal,
+          fatGoal: before.fatGoal,
+          proteinGoal: before.proteinGoal,
+        );
+      }
+    } catch (e, st) {
+      _log.severe('Rolling back a failed activity save failed', e, st);
+    }
+  }
+
+  /// Hands [onBefore] the day as it stood before its goals were raised.
+  Future<void> _updateTrackedDay(
+    DateTime day,
+    double caloriesBurned, {
+    required void Function(TrackedDayEntity? goals) onBefore,
+  }) async {
     final hasTrackedDay = await _addTrackedDayUsecase.hasTrackedDay(day);
     if (!hasTrackedDay) {
       // If the tracked day does not exist, create a new one
@@ -162,6 +223,7 @@ class ActivityDetailBloc
         totalProteinGoal,
       );
     }
+    onBefore(await _getTrackedDayUsecase?.getTrackedDay(day));
 
     final carbsIncrease = MacroCalc.getTotalCarbsGoal(caloriesBurned);
     final fatIncrease = MacroCalc.getTotalFatsGoal(caloriesBurned);

@@ -62,6 +62,7 @@ void main() {
       ).toJsonString(),
       importLabel: l10nEn.importRecipeLabel,
       successLabel: l10nEn.importRecipeSuccessLabel,
+      uncaught: [isA<StateError>()],
     ),
     'activity': _Import(
       screen: const ImportActivityScannerScreen(),
@@ -76,6 +77,7 @@ void main() {
       ).toJsonString(),
       importLabel: l10nEn.importActivityLabel,
       successLabel: l10nEn.importActivitySuccessLabel,
+      uncaught: isEmpty,
     ),
   };
 
@@ -108,8 +110,8 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        // The screen does not catch a failed write; it goes to the zone the
-        // tap ran in, which in the app is the crash reporter's.
+        // The recipe screen does not catch a failed write; it goes to the
+        // zone the tap ran in, which in the app is the crash reporter's.
         await runZonedGuarded(
           () => tester.tap(find.byTooltip(l10nEn.pasteCodeLabel)),
           (e, _) => errors.add(e),
@@ -167,7 +169,7 @@ void main() {
         store.fail();
         await tester.pumpAndSettle();
 
-        expect(errors, [isA<StateError>()]);
+        expect(errors, import.uncaught);
         expect(find.text(import.successLabel), findsNothing);
         expect(find.text('screen below'), findsOneWidget);
         expect(find.byWidget(import.screen), findsNothing);
@@ -189,7 +191,7 @@ void main() {
         store.fail();
         await tester.pumpAndSettle();
 
-        expect(errors, [isA<StateError>()]);
+        expect(errors, import.uncaught);
         expect(find.text(import.successLabel), findsNothing);
         expect(find.byWidget(import.screen), findsOneWidget);
       });
@@ -203,11 +205,15 @@ class _Import {
   final String importLabel;
   final String successLabel;
 
+  /// What a failed write leaves uncaught.
+  final Object uncaught;
+
   const _Import({
     required this.screen,
     required this.code,
     required this.importLabel,
     required this.successLabel,
+    required this.uncaught,
   });
 }
 
@@ -250,12 +256,15 @@ class _SlowActivityBloc extends Fake implements ActivityDetailBloc {
   _SlowActivityBloc(this._store);
 
   @override
-  Future<void> persistActivity(
+  Future<bool> persistActivity(
     String quantityText,
     double totalKcalBurned,
     PhysicalActivityEntity activityEntity,
     DateTime day,
-  ) => _store.write();
+  ) async {
+    await _store.write();
+    return true;
+  }
 }
 
 class _FakeRecipesBloc extends Fake implements RecipesBloc {

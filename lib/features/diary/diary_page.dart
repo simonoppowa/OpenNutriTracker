@@ -352,31 +352,51 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     TrackedDayEntity? trackedDayEntity,
   ) async {
     final activity = userActivityEntity.physicalActivityEntity;
-    if (activity.isCustom) {
-      // Custom activities (#70) store the user-entered kcal directly — the
-      // MET formula would just return zero for them, so we pass the saved
-      // kcal figure through unchanged so a copied entry keeps its calories.
-      final kcal =
-          userActivityEntity.userKcal ?? userActivityEntity.burnedKcal;
-      await _activityDetailBloc.persistActivity(
-        kcal.toString(),
-        kcal,
-        activity,
-        DateTime.now(),
-      );
-    } else {
-      final user = await locator<GetUserUsecase>().getUserData();
-      final burnedKcal = METCalc.getTotalBurnedKcal(
-        user,
-        activity,
-        userActivityEntity.duration,
-      );
-      await _activityDetailBloc.persistActivity(
-        userActivityEntity.duration.toString(),
-        burnedKcal,
-        activity,
-        DateTime.now(),
-      );
+    // Taken before the user is read: the calories are theirs, and a switch
+    // that ends during that read would let the write into the other profile.
+    final startedOn = ProfileStamp.now();
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    String? notAdded;
+    try {
+      final String quantity;
+      final double burnedKcal;
+      if (activity.isCustom) {
+        // Custom activities (#70) store the user-entered kcal directly — the
+        // MET formula would just return zero for them, so we pass the saved
+        // kcal figure through unchanged so a copied entry keeps its calories.
+        burnedKcal =
+            userActivityEntity.userKcal ?? userActivityEntity.burnedKcal;
+        quantity = burnedKcal.toString();
+      } else {
+        final user = await locator<GetUserUsecase>().getUserData();
+        burnedKcal = METCalc.getTotalBurnedKcal(
+          user,
+          activity,
+          userActivityEntity.duration,
+        );
+        quantity = userActivityEntity.duration.toString();
+      }
+      if (!startedOn.isCurrent ||
+          !await _activityDetailBloc.persistActivity(
+            quantity,
+            burnedKcal,
+            activity,
+            DateTime.now(),
+          )) {
+        notAdded = s.infoIntakeProfileChangedLabel;
+      }
+    } catch (error, stackTrace) {
+      log.severe('Copying the activity failed', error, stackTrace);
+      // Caught here, it no longer reaches crash reports on its own.
+      Sentry.captureException(error, stackTrace: stackTrace);
+      notAdded = s.infoIntakeNotSavedLabel;
+    }
+    if (notAdded != null) {
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(notAdded)));
+      return;
     }
     _diaryBloc.add(const LoadDiaryYearEvent());
     _diaryBloc.updateHomePage();

@@ -368,6 +368,8 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      getTrackedDay: locator<GetTrackedDayUsecase>(),
+      deleteUserActivity: locator<DeleteUserActivityUsecase>(),
     ),
   );
   locator.registerFactory<MealDetailBloc>(
