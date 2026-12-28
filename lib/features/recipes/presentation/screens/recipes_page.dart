@@ -439,7 +439,8 @@ class _RecipesPageState extends State<RecipesPage>
     );
     if (confirmed != true) return;
     final deleteUseCase = locator<DeleteRecipeUseCase>();
-    for (final id in _selectedIds) {
+    // A copy: a row tapped meanwhile changes the selection.
+    for (final id in _selectedIds.toList()) {
       await deleteUseCase.delete(id);
     }
     if (!mounted) return;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
@@ -69,6 +71,39 @@ void main() {
 
     expect(fakes.names, ['Linseneintopf']);
   });
+
+  testWidgets('a tap while they are deleted does not stop the rest', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => EnergyUnitProvider(),
+        child: MaterialApp(
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+          home: const RecipesPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('Nudelsalat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsIdentifier('recipes-selection-all'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.delete_outline_rounded));
+    await tester.pumpAndSettle();
+    fakes.holdDelete = Completer<void>();
+    await tester.tap(find.widgetWithText(FilledButton, 'DELETE'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Nudelauflauf'));
+    await tester.pumpAndSettle();
+    fakes.holdDelete!.complete();
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(fakes.names, isEmpty);
+  });
 }
 
 class _Fakes
@@ -86,6 +121,9 @@ class _Fakes
   _Fakes(this.names);
 
   final List<String> names;
+
+  /// Holds each delete until completed, as a slow one would.
+  Completer<void>? holdDelete;
 
   @override
   Future<ConfigEntity> getConfig() async =>
@@ -108,7 +146,10 @@ class _Fakes
   ];
 
   @override
-  Future<void> delete(String recipeId) async => names.remove(recipeId);
+  Future<void> delete(String recipeId) async {
+    await holdDelete?.future;
+    names.remove(recipeId);
+  }
 
   @override
   List<MealDBO> getAllCustomMeals() => const [];
