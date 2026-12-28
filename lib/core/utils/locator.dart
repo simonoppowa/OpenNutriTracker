@@ -238,6 +238,8 @@ Future<void> initLocator() async {
     () => DailyReminderScheduler(
       locator<ConfigRepository>(),
       locator<NotificationService>(),
+      hasFoodOn: (day, dayStartMinutes) =>
+          locator<IntakeRepository>().hasIntakeOn(day, dayStartMinutes),
     ),
   );
 
