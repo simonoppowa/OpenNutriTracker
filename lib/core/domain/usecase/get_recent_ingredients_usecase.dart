@@ -71,7 +71,7 @@ class GetRecentIngredientsUsecase {
       final current = library[meal.code ?? meal.name];
       if (current != null) return MealEntity.fromMealDBO(current);
       // A recipe can still hold a food the JSON import stored per oz.
-      return JsonImportUnits.convert(meal)?.meal ?? meal;
+      return JsonImportUnits.convert(meal, stored: true)?.meal ?? meal;
     }
     if (meal.source != MealSourceEntity.recipe || meal.code == null) {
       return meal;

@@ -101,6 +101,13 @@ void main() {
       ('grams', 'g'),
       ('mL', 'ml'),
       ('millilitres', 'ml'),
+      ('gr', 'g'),
+      ('Gramm', 'g'),
+      ('gramos', 'g'),
+      ('г', 'g'),
+      ('克', 'g'),
+      ('cc', 'ml'),
+      ('мл', 'ml'),
     ]) {
       test('"$spelling" is $base', () {
         final intake = _import(amount: 50, unit: spelling);

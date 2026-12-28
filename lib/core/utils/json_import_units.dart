@@ -20,11 +20,20 @@ class JsonImportUnits {
   /// Null when there is nothing to convert, which includes every food the
   /// import did not write. Those must not be touched: an FDC product can have
   /// `oz` as its unit too, with nutrients per 100 g.
+  ///
+  /// [stored] is for a food an older version saved. Until then an unknown unit
+  /// was read as g/ml one to one, which is right for a spelling of gram that
+  /// [_measureOf] lacks, and converting it overwrites the only record of the
+  /// unit. So there a unit that is neither a known measure nor a known count
+  /// is left alone too.
   static ({MealEntity meal, String unit, double perPasted})? convert(
-    MealEntity meal,
-  ) {
+    MealEntity meal, {
+    bool stored = false,
+  }) {
     if (!_isPerPastedUnit(meal)) return null;
-    final measure = _measureOf(meal.mealUnit!);
+    final spelling = _spellingOf(meal.mealUnit!);
+    final measure = _measureOf(spelling);
+    if (stored && measure == null && !_counts.contains(spelling)) return null;
     final perPasted =
         measure?.size ??
         MealEntity.countedServing / (meal.servingQuantity ?? 1);
@@ -84,17 +93,58 @@ class JsonImportUnits {
     return serving > 0 && meal.servingSize == '${_plain(serving)} $unit';
   }
 
-  /// What one [pasted] unit is in g or ml, or null when it has no weight.
-  static ({String unit, double size})? _measureOf(String pasted) {
-    final spelling = pasted.toLowerCase().replaceAll(RegExp(r'[\s.]'), '');
+  static String _spellingOf(String pasted) =>
+      pasted.toLowerCase().replaceAll(RegExp(r'[\s.]'), '');
+
+  /// Units that are certain to have no weight of their own.
+  static const _counts = {
+    'piece', 'pieces', 'pc', 'pcs', 'slice', 'slices', 'serving', 'servings', //
+    'portion', 'portions', 'item', 'items', 'unit', 'units', 'cup', 'cups',
+    'tablespoon', 'tablespoons', 'tbsp', 'teaspoon', 'teaspoons', 'tsp',
+    'stück', 'stücke', 'stk', 'scheibe', 'scheiben', 'portionen', 'tasse',
+    'tassen', 'el', 'tl',
+  };
+
+  /// What one unit of this [spelling] is in g or ml, or null when it has no
+  /// weight or is unknown.
+  static ({String unit, double size})? _measureOf(String spelling) {
     return switch (spelling) {
-      'g' || 'gram' || 'grams' || 'gramme' || 'grammes' => (unit: 'g', size: 1),
+      'g' ||
+      'gr' ||
+      'gm' ||
+      'gms' ||
+      'gram' ||
+      'grams' ||
+      'gramm' ||
+      'gramme' ||
+      'grammes' ||
+      'grammo' ||
+      'grammi' ||
+      'gramo' ||
+      'gramos' ||
+      'grama' ||
+      'gramas' ||
+      'г' ||
+      'гр' ||
+      'грам' ||
+      'грама' ||
+      'грами' ||
+      'грамів' ||
+      'грамм' ||
+      'грамма' ||
+      'граммы' ||
+      'граммов' ||
+      '克' => (unit: 'g', size: 1),
       'kg' ||
       'kgs' ||
       'kilo' ||
       'kilos' ||
       'kilogram' ||
-      'kilograms' => (unit: 'g', size: 1000),
+      'kilograms' ||
+      'kilogramm' ||
+      'кг' ||
+      '千克' ||
+      '公斤' => (unit: 'g', size: 1000),
       'mg' || 'milligram' || 'milligrams' => (unit: 'g', size: 0.001),
       'oz' || 'ounce' || 'ounces' => (unit: 'g', size: UnitCalc.ozToG(1)),
       // Not UnitCalc.lbsToKg, which rounds a pound to 450 g.
@@ -103,10 +153,17 @@ class JsonImportUnits {
       'pound' ||
       'pounds' => (unit: 'g', size: UnitCalc.ozToG(16)),
       'ml' ||
+      'cc' ||
       'milliliter' ||
       'milliliters' ||
       'millilitre' ||
-      'millilitres' => (unit: 'ml', size: 1),
+      'millilitres' ||
+      'mililitro' ||
+      'mililitros' ||
+      'millilitro' ||
+      'millilitri' ||
+      'мл' ||
+      '毫升' => (unit: 'ml', size: 1),
       'cl' ||
       'centiliter' ||
       'centiliters' ||

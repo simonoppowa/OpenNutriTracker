@@ -205,7 +205,8 @@ the `servingQuantity` followed by that unit (`"4.0 oz"`). The importer, and
 the app once at launch, converts these intakes, saved custom meals and
 favourites to g or ml, or to a food without a weight (above) for a unit such
 as `piece`. The energy of an entry does not change. Recipe ingredients are
-left as they are.
+left as they are, and so is a food in a unit the app does not know: it may be
+a spelling of gram, which was read correctly.
 
 ### `user_activity.json`
 

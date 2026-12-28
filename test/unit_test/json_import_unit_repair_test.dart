@@ -125,6 +125,69 @@ void main() {
     });
   });
 
+  group('a stored food in a unit the app does not know', () {
+    // Until now such a unit was read as g/ml, one to one, which was right for
+    // a spelling of gram the list below lacks. Its unit would be overwritten,
+    // so a wrong guess here could not be taken back.
+    for (final unit in ['mystery', 'грамм сухой', '']) {
+      test('"$unit" is left alone', () {
+        final meal = _oldImport(unit: unit, amount: 150);
+        final intake = _intake(meal, amount: 150);
+        final favourite = FavouriteMealDBO(
+          meal: meal,
+          addedAt: DateTime(2026, 6),
+        );
+
+        expect(identical(JsonImportUnitRepair.repairMeal(meal), meal), isTrue);
+        expect(
+          identical(JsonImportUnitRepair.repairIntake(intake), intake),
+          isTrue,
+        );
+        expect(
+          identical(JsonImportUnitRepair.repairFavourite(favourite), favourite),
+          isTrue,
+        );
+      });
+    }
+
+    for (final (unit, base) in [
+      ('gr', 'g'),
+      ('gm', 'g'),
+      ('Gramm', 'g'),
+      ('gramos', 'g'),
+      ('grammi', 'g'),
+      ('г', 'g'),
+      ('克', 'g'),
+      ('мл', 'ml'),
+      ('毫升', 'ml'),
+      ('cc', 'ml'),
+    ]) {
+      test('"$unit" keeps its amount in $base', () {
+        final old = _intake(_oldImport(unit: unit, amount: 150), amount: 150);
+        final repaired = JsonImportUnitRepair.repairIntake(old);
+
+        expect(repaired.unit, base);
+        expect(repaired.amount, closeTo(150, 1e-9));
+        expect(_kcal(repaired), closeTo(400, 1e-9));
+        expect(
+          kcalForQuantity(150, base, MealEntity.fromMealDBO(repaired.meal)),
+          closeTo(400, 1e-9),
+        );
+      });
+    }
+
+    for (final unit in ['piece', 'Slices', 'pcs', 'cup', 'Stück', 'Portion']) {
+      test('"$unit" has no weight and is counted in servings', () {
+        final meal = MealEntity.fromMealDBO(
+          JsonImportUnitRepair.repairMeal(_oldImport(unit: unit)),
+        );
+
+        expect(meal.isCountedInServings, isTrue);
+        expect(kcalForQuantity(4, 'serving', meal), closeTo(400, 1e-9));
+      });
+    }
+  });
+
   group('foods the import did not write stay as they are', () {
     for (final (what, meal) in [
       ('an FDC product in oz', _oldImport(source: MealSourceDBO.fdc)),

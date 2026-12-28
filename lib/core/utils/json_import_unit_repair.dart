@@ -17,12 +17,17 @@ final _log = Logger('JsonImportUnitRepair');
 /// from such a food with too much energy as well: its day already counted it,
 /// and nothing tells it from an entry whose amount was edited on purpose.
 ///
+/// A unit the app cannot place is left as it is, see `stored` there.
+///
 /// Recipes are left alone. An ingredient typed as "4 g" may have been a way
 /// around this very bug, so there is no telling which of them are wrong.
 class JsonImportUnitRepair {
   /// The same [meal] when there is nothing to convert.
   static MealDBO repairMeal(MealDBO meal) {
-    final converted = JsonImportUnits.convert(MealEntity.fromMealDBO(meal));
+    final converted = JsonImportUnits.convert(
+      MealEntity.fromMealDBO(meal),
+      stored: true,
+    );
     return converted == null ? meal : MealDBO.fromMealEntity(converted.meal);
   }
 
@@ -30,6 +35,7 @@ class JsonImportUnitRepair {
   static IntakeDBO repairIntake(IntakeDBO intake) {
     final converted = JsonImportUnits.convert(
       MealEntity.fromMealDBO(intake.meal),
+      stored: true,
     );
     if (converted == null) return intake;
     return IntakeDBO(
