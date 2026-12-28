@@ -567,8 +567,6 @@
   "offDisclaimer": "Данные, предоставляемые этим приложением, получены из базы Open Food Facts. Не может быть гарантирована точность, полнота или достоверность предоставленной информации. Данные предоставляются «как есть», и первоисточник данных (Open Food Facts) не несёт ответственности за любой ущерб, возникший в результате использования этих данных.",
   "onboardingActivityQuestionSubtitle": "Насколько вы активны? (без учёта тренировок)",
   "onboardingBirthdayHint": "Введите дату",
-  "onboardingBirthdayQuestionSubtitle": "Когда у вас день рождения?",
-  "onboardingEnterBirthdayLabel": "Дата рождения",
   "onboardingGenderQuestionSubtitle": "Какой у вас пол?",
   "onboardingGoalQuestionSubtitle": "Какая у вас сейчас цель по весу?",
   "onboardingHeightExampleHintCm": "напр. 170",
@@ -1308,7 +1306,6 @@
   "onboardingBlockedGoalSnack": "Выберите целевой вес, чтобы продолжить",
   "onboardingBlockedOverviewSnack": "Некоторые детали отсутствуют. Вернитесь и завершите предыдущие шаги.",
   "onboardingBlockedPolicySnack": "Прмите политику конфеденциальности, чтобы продолжить",
-  "onboardingBlockedProfileSnack": "Введите пол и дату рождения, чтобы продолжить",
   "onboardingFoodSourcesEnabledCount": "{enabled} из {total} включены",
   "@onboardingFoodSourcesEnabledCount": {
     "placeholders": {

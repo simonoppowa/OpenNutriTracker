@@ -567,8 +567,6 @@
   "offDisclaimer": "Az alkalmazás által Önnek rendelkezésre bocsátott adatok az Open Food Facts adatbázisból származnak. A rendelkezésre bocsátott információk pontosságára, teljességére vagy megbízhatóságára vonatkozóan semmiféle garancia nem vállalható. Az adatok „adott állapotban” kerülnek rendelkezésre bocsátásra, és az adatok eredeti forrása (Open Food Facts) nem vállal felelősséget az adatok használatából eredő károkért.",
   "onboardingActivityQuestionSubtitle": "Mennyire aktív Ön? (edzések nélkül)",
   "onboardingBirthdayHint": "Dátum megadása",
-  "onboardingBirthdayQuestionSubtitle": "Mikor van a születésnapja?",
-  "onboardingEnterBirthdayLabel": "Születésnap",
   "onboardingGenderQuestionSubtitle": "Milyen nemű Ön?",
   "onboardingGoalQuestionSubtitle": "Mi a jelenlegi súlycélja?",
   "onboardingHeightExampleHintCm": "pl. 170",
@@ -1266,7 +1264,6 @@
   "onboardingBlockedGoalSnack": "Válassza ki a kívánt testsúlyt a folytatáshoz",
   "onboardingBlockedOverviewSnack": "Néhány adat még hiányzik. Menjen vissza, és hajtsa végre az előző lépéseket.",
   "onboardingBlockedPolicySnack": "A folytatáshoz fogadja el az adatvédelmi szabályzatot.",
-  "onboardingBlockedProfileSnack": "A folytatáshoz válassza ki a nemét, és adja meg a születési dátumát",
   "onboardingFoodSourcesEnabledCount": "{enabled} / {total} engedélyezett",
   "@onboardingFoodSourcesEnabledCount": {
     "placeholders": {

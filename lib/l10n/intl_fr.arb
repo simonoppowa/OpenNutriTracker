@@ -567,8 +567,6 @@
   "offDisclaimer": "Le présentoir de données fourni par cette application provient de la base de données Open Food Facts. Aucune garantie n'est donnée quant à l'exactitude, l'exhaustivité ou la fiabilité des informations. Les données sont fournies « en l'état » et la source d'origine (Open Food Facts) ne pourra être tenue responsable des dommages résultant de leur utilisation.",
   "onboardingActivityQuestionSubtitle": "Quel est votre niveau d'activité ? (hors séances d'entraînement)",
   "onboardingBirthdayHint": "Saisir une date",
-  "onboardingBirthdayQuestionSubtitle": "Quelle est votre date de naissance ?",
-  "onboardingEnterBirthdayLabel": "Date de naissance",
   "onboardingGenderQuestionSubtitle": "Quel est votre sexe ?",
   "onboardingGoalQuestionSubtitle": "Quel est votre objectif de poids actuel ?",
   "onboardingHeightExampleHintCm": "par ex. 170",
@@ -1336,7 +1334,6 @@
   "onboardingBlockedGoalSnack": "Sélectionnez votre objectif de poids pour continuer",
   "onboardingBlockedOverviewSnack": "Certains détails sont manquant. Revenez en arrière et complétez les étapes précédentes.",
   "onboardingBlockedPolicySnack": "Acceptez la politique de vie privée pour continuer",
-  "onboardingBlockedProfileSnack": "Sélectionnez votre genre entrez votre date d'anniversaire pour continuer",
   "onboardingFoodSourcesEnabledCount": "{enabled} sur {total} activées",
   "@onboardingFoodSourcesEnabledCount": {
     "placeholders": {
