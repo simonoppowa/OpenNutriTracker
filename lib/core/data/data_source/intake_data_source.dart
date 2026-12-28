@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:logging/logging.dart';
@@ -8,6 +10,7 @@ import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 
 class IntakeDataSource {
   final log = Logger('IntakeDataSource');
@@ -16,6 +19,35 @@ class IntakeDataSource {
   IntakeDataSource(this._db);
 
   Box<IntakeDBO> get _intakeBox => _db.intakeBox;
+
+  /// Calls [onChange] after every change to the active profile's log, however
+  /// it was made, and when another profile becomes the active one. Runs for
+  /// as long as the app does.
+  void listen(void Function() onChange) {
+    StreamSubscription<BoxEvent>? changes;
+    void follow() {
+      unawaited(changes?.cancel());
+      changes = _intakeBox.watch().listen((_) => onChange());
+    }
+
+    follow();
+    _db.addListener(() {
+      // A switch closed the box this was following and opened another.
+      follow();
+      onChange();
+    });
+  }
+
+  /// Whether anything is logged on the day labelled [day], given the day
+  /// start in minutes after midnight (#139).
+  Future<bool> hasIntakeOn(DateTime day, int dayStartMinutes) async =>
+      _intakeBox.values.any(
+        (intake) => DayBoundaryCalc.isMomentInLogicalDayMinutes(
+          day,
+          intake.loggedWallClock,
+          dayStartMinutes,
+        ),
+      );
 
   Future<void> addIntake(IntakeDBO intakeDBO) async {
     log.fine('Adding new intake item to db');
@@ -143,11 +175,25 @@ class IntakeDataSource {
         .toList();
   }
 
-  Future<List<IntakeDBO>> getRecentlyAddedIntake({int number = 100000}) async {
-    final intakeList = _intakeBox.values.toList();
+  /// The day [intake] was logged on, as a number that sorts like the date.
+  static int _dayNumberOf(IntakeDBO intake) {
+    final clock = intake.loggedWallClock;
+    return (clock.year * 100 + clock.month) * 100 + clock.day;
+  }
 
-    //  sort list by date (newest first) and filter unique intake
-    intakeList.sort((a, b) => (-1) * a.dateTime.compareTo(b.dateTime));
+  Future<List<IntakeDBO>> getRecentlyAddedIntake({int number = 100000}) async {
+    // Newest day first and, within a day, last added first. The time of day
+    // says nothing about the order here: an entry logged from the Diary has
+    // its day's midnight, one logged from Home the time it was logged. The
+    // first copy of a food is the one kept, so going by the time brought a
+    // food corrected and logged again back uncorrected (#506).
+    final byDay = [
+      for (final intake in _intakeBox.values.toList().reversed)
+        (day: _dayNumberOf(intake), intake: intake),
+    ];
+    // Unlike List.sort, this keeps the order of equal days.
+    mergeSort(byDay, compare: (a, b) => b.day.compareTo(a.day));
+    final intakeList = byDay.map((entry) => entry.intake);
 
     final filterCodes = <String>{};
     final uniqueIntake = intakeList
@@ -160,6 +206,27 @@ class IntakeDataSource {
     return uniqueIntake.take(number).toList();
   }
 
+  /// The newest intake of the food [source] knows as [code] in the active
+  /// profile, or null when it was never logged there (#1265).
+  ///
+  /// Newest by the entry's day; of two on the same day, the one added last,
+  /// for the reason in [getRecentlyAddedIntake]. Matched by source and code only, never by name: two foods can
+  /// share a name, and a name is not a stable key. One pass over the box,
+  /// without sorting or copying it.
+  IntakeDBO? getLatestIntakeOfMeal(MealSourceDBO source, String code) {
+    IntakeDBO? latest;
+    var latestDay = 0;
+    for (final intake in _intakeBox.values) {
+      if (intake.meal.source != source || intake.meal.code != code) continue;
+      final day = _dayNumberOf(intake);
+      if (latest == null || day >= latestDay) {
+        latest = intake;
+        latestDay = day;
+      }
+    }
+    return latest;
+  }
+
   Future<List<IntakeDBO>> getCustomMealIntakes() async {
     return _intakeBox.values.where((dbo) => dbo.meal.source == MealSourceDBO.custom).toList();
   }
@@ -170,12 +237,51 @@ class IntakeDataSource {
   /// kcal/macro deltas before invoking this and apply them to TrackedDay
   /// totals separately.
   ///
+  /// An entry whose amount counts servings while [toMeal] is measured in g or
+  /// ml, or the other way round, takes only its code and name (#1751). There
+  /// is no weight to convert the amount with, so it keeps its own values.
+  ///
   /// Returns the list of `(oldIntake, newIntake)` pairs that were rewritten,
   /// so the caller can recompute totals from the diff.
   Future<List<(IntakeDBO, IntakeDBO)>> remapCustomMealOnIntakes({
     required String fromMealKey,
     required MealDBO toMeal,
-  }) => _rewriteCustomMeal(_intakeBox, fromMealKey, (_) => toMeal);
+  }) {
+    bool counted(MealDBO meal) =>
+        MealEntity.fromMealDBO(meal).isCountedInServings;
+    final toCounted = counted(toMeal);
+    return _rewriteCustomMeal(
+      _intakeBox,
+      fromMealKey,
+      (logged) => counted(logged) == toCounted
+          ? toMeal
+          : _withIdentityOf(toMeal, logged),
+    );
+  }
+
+  /// [logged] under the barcode and name of [toMeal], the rest as it was.
+  static MealDBO _withIdentityOf(MealDBO toMeal, MealDBO logged) {
+    return MealDBO(
+      code: toMeal.code,
+      name: toMeal.name,
+      brands: logged.brands,
+      thumbnailImageUrl: logged.thumbnailImageUrl,
+      mainImageUrl: logged.mainImageUrl,
+      url: logged.url,
+      mealQuantity: logged.mealQuantity,
+      mealUnit: logged.mealUnit,
+      servingQuantity: logged.servingQuantity,
+      servingUnit: logged.servingUnit,
+      servingSize: logged.servingSize,
+      nutriments: logged.nutriments,
+      source: logged.source,
+      localImagePath: logged.localImagePath,
+      detailed: logged.detailed,
+      backendSource: logged.backendSource,
+      machineTranslatedName: logged.machineTranslatedName,
+      dataVersion: logged.dataVersion,
+    );
+  }
 
   /// Moves the entries logged with the custom meal known as [fromMealKey]
   /// to [toMeal]'s identity — its barcode, or its name when it has none —
@@ -200,26 +306,7 @@ class IntakeDataSource {
     required String fromMealKey,
     required MealDBO toMeal,
   }) async {
-    MealDBO moved(MealDBO logged) => MealDBO(
-      code: toMeal.code,
-      name: toMeal.name,
-      brands: logged.brands,
-      thumbnailImageUrl: logged.thumbnailImageUrl,
-      mainImageUrl: logged.mainImageUrl,
-      url: logged.url,
-      mealQuantity: logged.mealQuantity,
-      mealUnit: logged.mealUnit,
-      servingQuantity: logged.servingQuantity,
-      servingUnit: logged.servingUnit,
-      servingSize: logged.servingSize,
-      nutriments: logged.nutriments,
-      source: logged.source,
-      localImagePath: logged.localImagePath,
-      detailed: logged.detailed,
-      backendSource: logged.backendSource,
-      machineTranslatedName: logged.machineTranslatedName,
-      dataVersion: logged.dataVersion,
-    );
+    MealDBO moved(MealDBO logged) => _withIdentityOf(toMeal, logged);
 
     final suffixes = [
       for (final profile in _db.profileBox.values)

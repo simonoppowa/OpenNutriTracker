@@ -17,12 +17,25 @@ class NoResultsWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showActions =
-        onScanBarcode != null || onCreateCustomFood != null || onSearchAll != null;
+    final showActions = onScanBarcode != null || onCreateCustomFood != null;
     return SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // Above the hint: below it, an open keyboard hides the one button
+          // that carries on with what was just typed (#576).
+          if (onSearchAll != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: Dimens.spacing8),
+              child: Semantics(
+                identifier: 'search-no-results-search-all',
+                child: OutlinedButton.icon(
+                  onPressed: onSearchAll,
+                  icon: const Icon(Icons.manage_search_rounded),
+                  label: Text(S.of(context).noResultsSearchAll),
+                ),
+              ),
+            ),
           EmptyHint(
             icon: Icons.search_off_rounded,
             title: S.of(context).noResultsFound,
@@ -52,15 +65,6 @@ class NoResultsWidget extends StatelessWidget {
                         onPressed: onCreateCustomFood,
                         icon: const Icon(Icons.add_circle_outline),
                         label: Text(S.of(context).noResultsCreateCustomFood),
-                      ),
-                    ),
-                  if (onSearchAll != null)
-                    Semantics(
-                      identifier: 'search-no-results-search-all',
-                      child: OutlinedButton.icon(
-                        onPressed: onSearchAll,
-                        icon: const Icon(Icons.manage_search_rounded),
-                        label: Text(S.of(context).noResultsSearchAll),
                       ),
                     ),
                 ],

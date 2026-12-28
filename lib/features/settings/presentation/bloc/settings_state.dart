@@ -28,6 +28,7 @@ class SettingsLoadedState extends SettingsState {
   final bool notificationsEnabled;
   final int notificationHour;
   final int notificationMinute;
+  final bool reminderSkipsLoggedDays; // #538
   final String? selectedLocale;
   final int offCacheCount;
   final int offCacheSizeBytes;
@@ -66,6 +67,7 @@ class SettingsLoadedState extends SettingsState {
     this.notificationsEnabled = false,
     this.notificationHour = 8,
     this.notificationMinute = 0,
+    this.reminderSkipsLoggedDays = false,
     this.selectedLocale,
     this.offCacheCount = 0,
     this.offCacheSizeBytes = 0,
@@ -96,6 +98,7 @@ class SettingsLoadedState extends SettingsState {
         notificationsEnabled,
         notificationHour,
         notificationMinute,
+        reminderSkipsLoggedDays,
         selectedLocale,
         offCacheCount,
         offCacheSizeBytes,
