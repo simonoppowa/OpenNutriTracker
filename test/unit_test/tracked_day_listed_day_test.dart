@@ -774,7 +774,7 @@ void main() {
       final at = DateTime(2026, 10, 5, 2);
       final logging = logHeld.logActivity(activityAt(at), day: at);
       await gate.reached.future;
-      expect(activityBox.length, 1, reason: 'stored, its goal not raised');
+      expect(activityBox.length, 0, reason: 'its goal goes first');
       final moving = setDayBoundary.setDayBoundary(4, 0);
       gate.release.complete();
       await Future.wait([logging, moving]);

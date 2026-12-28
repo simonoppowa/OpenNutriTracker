@@ -526,7 +526,13 @@ Future<void> initLocator() async {
     () => AddUserActivitiesUsecase(locator()),
   );
   locator.registerLazySingleton<LogUserActivityUsecase>(
-    () => LogUserActivityUsecase(locator(), locator(), locator(), locator()),
+    () => LogUserActivityUsecase(
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      getTrackedDay: locator<GetTrackedDayUsecase>(),
+    ),
   );
   locator.registerLazySingleton<ImportWorkoutsUsecase>(
     () => ImportWorkoutsUsecase(
