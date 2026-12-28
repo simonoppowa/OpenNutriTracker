@@ -228,16 +228,17 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     if (velocity == 0) return;
     final today =
         DateTime(_currentDate.year, _currentDate.month, _currentDate.day);
-    // Swipe left advances a day, swipe right goes back. Clamp to the calendar's
-    // range (no further back than 5 years, no further forward than today).
+    // Swipe left advances a day, swipe right goes back: one day, or none at
+    // all where that day is out of reach. Back ends at the calendar's first
+    // day, forward at today. A day further ahead is picked in the calendar;
+    // from there a swipe only leads back, day by day.
     final delta = velocity < 0 ? 1 : -1;
-    var next = DateUtils.addDaysToDate(_selectedDate, delta);
-    final first = today.subtract(_calendarDurationDays);
-    if (next.isBefore(first)) next = first;
-    if (next.isAfter(today)) next = today;
-    if (!DateUtils.isSameDay(next, _selectedDate)) {
-      _onDateSelected(next, trackedDaysMap);
-    }
+    final next = DateUtils.addDaysToDate(_selectedDate, delta);
+    // The date only: the hours can be off by a clock change in between.
+    final first = DateUtils.dateOnly(today.subtract(_calendarDurationDays));
+    final outOfReach =
+        delta > 0 ? next.isAfter(today) : next.isBefore(first);
+    if (!outOfReach) _onDateSelected(next, trackedDaysMap);
   }
 
   void _onDeleteIntakeItem(IntakeEntity intakeEntity, DateTime day) async {
@@ -537,9 +538,12 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
       _calendarDayBloc.add(LoadCalendarDayEvent(_selectedDate));
     });
     if (newDate.isAfter(_currentDate) && !DateUtils.isSameDay(newDate, _currentDate)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(S.of(context).diaryFutureDateWarning)),
-      );
+      // In place of the last one: swiping over planned days shows one each.
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(S.of(context).diaryFutureDateWarning)),
+        );
     }
   }
 
