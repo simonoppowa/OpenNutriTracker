@@ -315,6 +315,21 @@ void main() {
       expect(credited.carbs, closeTo(before.carbs + 45, 1e-9));
     });
 
+    test('a row from an older build gets the weight goal, and keeps the '
+        'credit an activity gave it', () async {
+      final app = await openApp();
+      await app.planDay(DateTime.utc(2026, 10, 22));
+      await app.burn(300, DateTime(2026, 10, 22, 11));
+      final before = app.row(_today);
+      final row = app.days.get(_today)!..weightGoal = null;
+      await row.save();
+
+      await start(app);
+
+      expect(app.days.get(_today)!.weightGoal, isNotNull);
+      expectSame(app.row(_today), before);
+    });
+
     test('a day with no row gets none', () async {
       final app = await openApp();
 
