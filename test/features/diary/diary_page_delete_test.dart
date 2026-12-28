@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -24,6 +25,7 @@ import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
+import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
@@ -33,6 +35,7 @@ import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_activity_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/activity_card.dart';
@@ -54,6 +57,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../../fixture/physical_activity_entity_fixtures.dart';
+import '../../fixture/user_entity_fixtures.dart';
 import '../../helpers/fake_hive_db_provider.dart';
 import '../../helpers/hive_test_setup.dart';
 import '../../helpers/test_l10n.dart';
@@ -66,6 +70,11 @@ import '../../helpers/test_l10n.dart';
 /// These drive the delete through the page itself — swipe back a day,
 /// long-press the entry, confirm — and check which row changed.
 class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
+  _FakeMealDetailBloc([this.outcome]);
+
+  /// How a copy ends; stored when null.
+  final Future<bool> Function()? outcome;
+
   @override
   Future<bool> addIntake(
     BuildContext context,
@@ -74,17 +83,35 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
     IntakeTypeEntity type,
     MealEntity meal,
     DateTime day,
-  ) async => true;
+  ) async => await outcome?.call() ?? true;
 }
 
 class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {
+  _FakeActivityDetailBloc([this.outcome]);
+
+  /// How a copy ends; stored when null.
+  final Future<bool> Function()? outcome;
+
   @override
-  Future<void> persistActivity(
+  Future<bool> persistActivity(
     String quantityText,
     double totalKcalBurned,
     PhysicalActivityEntity activityEntity,
     DateTime day,
-  ) async {}
+  ) async => await outcome?.call() ?? true;
+}
+
+/// Reads the profile's weight only once [_gate] opens.
+class _SlowGetUser extends Fake implements GetUserUsecase {
+  _SlowGetUser(this._gate);
+
+  final Future<void> _gate;
+
+  @override
+  Future<UserEntity> getUserData() async {
+    await _gate;
+    return UserEntityFixtures.youngSedentaryMaleWantingToMaintainWeight;
+  }
 }
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
@@ -288,7 +315,7 @@ void main() {
         ),
       )
       ..registerFactory<MealDetailBloc>(_FakeMealDetailBloc.new)
-      ..registerFactory<ActivityDetailBloc>(_FakeActivityDetailBloc.new)
+      ..registerFactory<ActivityDetailBloc>(() => _FakeActivityDetailBloc())
       ..registerSingleton<HomeBloc>(_FakeHomeBloc())
       ..registerFactory<GetProfilesUsecase>(_SingleProfile.new);
   }
@@ -715,6 +742,140 @@ void main() {
     });
   });
 
+  UserActivityEntity customActivity() => UserActivityEntity(
+    'custom',
+    0,
+    150,
+    yesterday,
+    const PhysicalActivityEntity(
+      PhysicalActivityEntity.customCode,
+      'Yoga',
+      '',
+      0,
+      [],
+      PhysicalActivityTypeEntity.sport,
+    ),
+    userKcal: 150,
+  );
+
+  for (final (what, outcome, message) in [
+    (
+      'a profile switch dropped',
+      () async => false,
+      l10nEn.infoIntakeProfileChangedLabel,
+    ),
+    (
+      'that failed',
+      () async => throw StateError('disk full'),
+      l10nEn.infoIntakeNotSavedLabel,
+    ),
+  ]) {
+    testWidgets('a copy to today $what says so', (tester) async {
+      await setUpDiary(yesterdayHasRow: true);
+      locator.unregister<MealDetailBloc>();
+      locator.registerFactory<MealDetailBloc>(
+        () => _FakeMealDetailBloc(outcome),
+      );
+      await openYesterday(tester);
+      var reloads = 0;
+      final subscription = locator<DiaryBloc>().stream.listen((state) {
+        if (state is DiaryLoadedState) reloads++;
+      });
+      addTearDown(subscription.cancel);
+      final day = tester.widget<DayInfoWidget>(find.byType(DayInfoWidget));
+
+      day.onCopyIntake(day.breakfastIntake.single, null, null);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text(message), findsOneWidget);
+      expect(reloads, 0);
+    });
+
+    testWidgets('a copied activity $what says so', (tester) async {
+      await setUpDiary(yesterdayHasRow: true);
+      locator.unregister<ActivityDetailBloc>();
+      locator.registerFactory<ActivityDetailBloc>(
+        () => _FakeActivityDetailBloc(outcome),
+      );
+      await openYesterday(tester);
+      var reloads = 0;
+      final subscription = locator<DiaryBloc>().stream.listen((state) {
+        if (state is DiaryLoadedState) reloads++;
+      });
+      addTearDown(subscription.cancel);
+      final day = tester.widget<DayInfoWidget>(find.byType(DayInfoWidget));
+
+      day.onCopyActivity(customActivity(), null);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text(message), findsOneWidget);
+      expect(reloads, 0);
+    });
+  }
+
+  testWidgets('a copied activity that failed but could not be taken back does '
+      'not read as not added, and shows', (tester) async {
+    await setUpDiary(yesterdayHasRow: true);
+    locator.unregister<ActivityDetailBloc>();
+    locator.registerFactory<ActivityDetailBloc>(
+      () => _FakeActivityDetailBloc(
+        () async => throw ActivityNotUndoneException('disk full'),
+      ),
+    );
+    await openYesterday(tester);
+    var reloads = 0;
+    final subscription = locator<DiaryBloc>().stream.listen((state) {
+      if (state is DiaryLoadedState) reloads++;
+    });
+    addTearDown(subscription.cancel);
+    final day = tester.widget<DayInfoWidget>(find.byType(DayInfoWidget));
+
+    day.onCopyActivity(customActivity(), null);
+    await settle(tester);
+
+    expect(find.text(l10nEn.copyToProfileFailedSnackbar), findsOneWidget);
+    expect(reloads, 1);
+  });
+
+  // The weight that decides the calories is read first, and a switch can
+  // finish during that read. The write alone would not notice.
+  testWidgets('a copied activity is not stored in a profile switched to '
+      'while its calories are worked out', (tester) async {
+    await setUpDiary(yesterdayHasRow: true);
+    var writes = 0;
+    locator.unregister<ActivityDetailBloc>();
+    locator.registerFactory<ActivityDetailBloc>(
+      () => _FakeActivityDetailBloc(() async {
+        writes++;
+        return true;
+      }),
+    );
+    final userRead = Completer<void>();
+    locator.registerSingleton<GetUserUsecase>(_SlowGetUser(userRead.future));
+    await openYesterday(tester);
+    final day = tester.widget<DayInfoWidget>(find.byType(DayInfoWidget));
+
+    day.onCopyActivity(
+      UserActivityEntity(
+        'ride',
+        30,
+        240,
+        yesterday,
+        PhysicalActivityFixtures.moderateBicycling,
+      ),
+      null,
+    );
+    await withProfileSwitchLock(() async {});
+    userRead.complete();
+    await tester.pump();
+    await tester.pump();
+
+    expect(writes, 0);
+    expect(find.text(l10nEn.infoIntakeProfileChangedLabel), findsOneWidget);
+  });
+
   // #1689: the calendar dots, and the streak that follows the Diary, have to
   // count the copy.
   testWidgets('copying an entry to today reloads the Diary', (tester) async {
@@ -731,24 +892,7 @@ void main() {
     await settle(tester);
     expect(reloads, 1);
 
-    day.onCopyActivity(
-      UserActivityEntity(
-        'custom',
-        0,
-        150,
-        yesterday,
-        const PhysicalActivityEntity(
-          PhysicalActivityEntity.customCode,
-          'Yoga',
-          '',
-          0,
-          [],
-          PhysicalActivityTypeEntity.sport,
-        ),
-        userKcal: 150,
-      ),
-      null,
-    );
+    day.onCopyActivity(customActivity(), null);
     await settle(tester);
     expect(reloads, 2);
   });

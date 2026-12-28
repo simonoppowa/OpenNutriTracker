@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/data/repository/health_import_repository.d
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
+import 'package:opennutritracker/core/domain/entity/workout_import_report.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
@@ -66,7 +67,19 @@ class _FakeHealthImportRepository extends Fake
     requestPermissionsCalls++;
     final error = requestError;
     if (error != null) throw error;
+    if (grantsActiveCalories) activeCaloriesMissing = false;
     return granted;
+  }
+
+  bool activeCaloriesMissing = false;
+  bool grantsActiveCalories = false;
+  Object? activeCaloriesError;
+
+  @override
+  Future<bool> isActiveCaloriesGrantMissing() async {
+    final error = activeCaloriesError;
+    if (error != null) throw error;
+    return activeCaloriesMissing;
   }
 
   @override
@@ -77,16 +90,19 @@ class _FakeImportWorkoutsUsecase extends Fake implements ImportWorkoutsUsecase {
   int importedCount = 0;
   int importNowCalls = 0;
   Object? importError;
-
-  @override
   int energyUpdates = 0;
 
   @override
-  Future<int> importNow() async {
+  Future<WorkoutImportReport> syncNow() async {
     importNowCalls++;
     final error = importError;
     if (error != null) throw error;
-    return importedCount;
+    return WorkoutImportReport(
+      completed: true,
+      imported: importedCount,
+      alreadyImported: energyUpdates,
+      energyUpdated: energyUpdates,
+    );
   }
 }
 
@@ -413,6 +429,90 @@ void main() {
       find.text(l10nEn.healthSyncRateLimitedLabel(healthPlatformName)),
       findsOneWidget,
     );
+  });
+
+  group('the active calories offer', () {
+    const offer = 'health-sync-allow-active-calories';
+
+    testWidgets('is shown only to an opted-in user without the grant', (
+      tester,
+    ) async {
+      healthImportRepository.activeCaloriesMissing = true;
+      storeConfig(healthImportEnabled: false);
+      await pumpScreen(tester);
+      expect(_byIdentifier(offer), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      storeConfig(healthImportEnabled: true);
+      await pumpScreen(tester);
+      expect(_byIdentifier(offer), findsOneWidget);
+    });
+
+    testWidgets('comes up right after opting in without the grant', (
+      tester,
+    ) async {
+      storeConfig(healthImportEnabled: false);
+      healthImportRepository.activeCaloriesMissing = true;
+      await pumpScreen(tester);
+      expect(_byIdentifier(offer), findsNothing);
+
+      await optIn(tester);
+
+      expect(settingsBloc.importEnabledCalls, [true]);
+      expect(importWorkoutsUsecase.importNowCalls, 1);
+      expect(_byIdentifier(offer), findsOneWidget);
+    });
+
+    testWidgets('is not shown to someone who holds the grant', (tester) async {
+      storeConfig(healthImportEnabled: true);
+      await pumpScreen(tester);
+      expect(_byIdentifier(offer), findsNothing);
+    });
+
+    testWidgets('goes away once granted, and imports again', (tester) async {
+      healthImportRepository
+        ..activeCaloriesMissing = true
+        ..grantsActiveCalories = true;
+      storeConfig(healthImportEnabled: true);
+      await pumpScreen(tester);
+
+      await tester.tap(_byIdentifier(offer));
+      await tester.pumpAndSettle();
+
+      expect(healthImportRepository.requestPermissionsCalls, 1);
+      expect(importWorkoutsUsecase.importNowCalls, 1);
+      expect(_byIdentifier(offer), findsNothing);
+    });
+
+    testWidgets('stays and says where to go when refused', (tester) async {
+      healthImportRepository.activeCaloriesMissing = true;
+      storeConfig(healthImportEnabled: true);
+      await pumpScreen(tester);
+
+      await tester.tap(_byIdentifier(offer));
+      await tester.pump();
+      await tester.pump();
+
+      expect(importWorkoutsUsecase.importNowCalls, 0);
+      expect(_byIdentifier(offer), findsOneWidget);
+      expect(
+        find.text(
+          l10nEn.healthSyncActiveCaloriesDeniedLabel(healthPlatformName),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('is left out when the store will not say', (tester) async {
+      healthImportRepository.activeCaloriesError = PlatformException(
+        code: 'health_connect_unavailable',
+      );
+      storeConfig(healthImportEnabled: true);
+      await pumpScreen(tester);
+
+      expect(_byIdentifier(offer), findsNothing);
+      expect(_byIdentifier('health-sync-import-now'), findsOneWidget);
+    });
   });
 
   testWidgets('every interactive widget carries an accessibility identifier', (
