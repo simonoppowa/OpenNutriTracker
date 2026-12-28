@@ -4,10 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
+import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
@@ -62,6 +65,12 @@ class _NothingLoggedGetIntakeUsecase extends Fake implements GetIntakeUsecase {
       dateTime: day,
     ),
   ];
+}
+
+class _DefaultConfig extends Fake implements GetConfigUsecase {
+  @override
+  Future<ConfigEntity> getConfig() async =>
+      const ConfigEntity(true, true, false, AppThemeEntity.system);
 }
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
@@ -137,6 +146,7 @@ final _toast = MealEntity(
 void main() {
   setUp(() {
     GetIt.instance
+      ..registerFactory<GetConfigUsecase>(_DefaultConfig.new)
       ..registerFactory<GetIntakeUsecase>(_NothingLoggedGetIntakeUsecase.new)
       ..registerFactory<HomeBloc>(_FakeHomeBloc.new)
       ..registerFactory<DiaryBloc>(_FakeDiaryBloc.new)

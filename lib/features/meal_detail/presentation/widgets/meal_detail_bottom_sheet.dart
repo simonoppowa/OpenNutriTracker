@@ -6,7 +6,10 @@ import 'package:opennutritracker/core/presentation/widgets/bottom_sheet_safe_are
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/serving_label_localizer.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -410,7 +413,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                         ),
                       productMissingRequiredInfo
                           ? Text(
-                              '${S.of(context).missingProductInfo}\n'
+                              '${S.of(context).missingProductInfoPer100g}\n'
                               '$missingFieldsText',
                               style: Theme.of(context).textTheme.bodyMedium
                                   ?.copyWith(
@@ -430,16 +433,19 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   }
 
   bool _hasRequiredProductInfoMissing() =>
-      _missingRequiredProductInfo().isNotEmpty;
+      widget.product.missingRequiredNutrients.isNotEmpty;
 
   /// The labels of the required values the product lacks, so the warning
-  /// can say which one is missing (#1474).
+  /// can say which one is missing (#1474). Energy is named in the unit the
+  /// user reads it in.
   List<String> _missingRequiredProductInfo() {
     final s = S.of(context);
     return [
       for (final nutrient in widget.product.missingRequiredNutrients)
         switch (nutrient) {
-          RequiredNutrient.energy => s.energyLabel,
+          RequiredNutrient.energy => s.energyInUnitLabel(
+            EnergyDisplay.unitLabel(context),
+          ),
           RequiredNutrient.carbohydrates => s.carbohydrateLabel,
           RequiredNutrient.fat => s.fatLabel,
           RequiredNutrient.protein => s.proteinLabel,
@@ -500,10 +506,13 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
 
     // Check for duplicate additions (#212). Changing the amount of a row
     // already on the list adds nothing, so there is nothing to ask.
-    final isDuplicate = editing == null && await _checkForDuplicate(context);
+    final duplicate = editing == null ? await _checkForDuplicate() : null;
     if (!context.mounted) return;
-    if (isDuplicate) {
-      final shouldAdd = await _showDuplicateDialog(context);
+    if (duplicate != null) {
+      final shouldAdd = await _showDuplicateDialog(
+        context,
+        isToday: duplicate.isToday,
+      );
       if (!context.mounted) return;
       if (shouldAdd != true) return;
     }
@@ -600,50 +609,75 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  // #212: Check if this meal was already added today for the same meal type
-  Future<bool> _checkForDuplicate(BuildContext context) async {
+  /// #212: Looks for this food in the same meal of the day it would be
+  /// logged to. Null when it is not there; otherwise whether that day is
+  /// today, which the question names.
+  ///
+  /// [MealDetailBottomSheet.day] is a clock reading when the sheet was opened
+  /// from Home or the + button, and a day label when it was opened from a day
+  /// in the Diary. The queries take a label, so both go through the rule the
+  /// Diary files the entry by.
+  Future<({bool isToday})?> _checkForDuplicate() async {
     final getIntakeUsecase = locator<GetIntakeUsecase>();
+    final config = await locator<GetConfigUsecase>().getConfig();
+    final hours = config.dayStartOffsetHours;
+    final minutes = config.dayStartOffsetMinutes;
+    final day = DayBoundaryCalc.dayLabelOf(
+      widget.day,
+      DayBoundaryCalc.totalMinutesOf(hours, minutes),
+    );
+
     final type = widget.intakeTypeEntity;
-    final todayIntakes = type.isExtra
-        ? [
-            for (final intake in await getIntakeUsecase.getExtraMealIntakesByDay(
-              widget.day,
-            ))
-              if (intake.type == type) intake,
-          ]
-        : await switch (type.storedType) {
-            IntakeTypeDBO.breakfast => getIntakeUsecase.getBreakfastIntakeByDay(
-              widget.day,
-            ),
-            IntakeTypeDBO.lunch => getIntakeUsecase.getLunchIntakeByDay(
-              widget.day,
-            ),
-            IntakeTypeDBO.dinner => getIntakeUsecase.getDinnerIntakeByDay(
-              widget.day,
-            ),
-            IntakeTypeDBO.snack => getIntakeUsecase.getSnackIntakeByDay(
-              widget.day,
-            ),
+    final getIntakeByDay = type.isExtra
+        ? getIntakeUsecase.getExtraMealIntakesByDay
+        : switch (type.storedType) {
+            IntakeTypeDBO.breakfast => getIntakeUsecase.getBreakfastIntakeByDay,
+            IntakeTypeDBO.lunch => getIntakeUsecase.getLunchIntakeByDay,
+            IntakeTypeDBO.dinner => getIntakeUsecase.getDinnerIntakeByDay,
+            IntakeTypeDBO.snack => getIntakeUsecase.getSnackIntakeByDay,
           };
+    final dayIntakes = [
+      for (final intake in await getIntakeByDay(
+        day,
+        dayStartOffsetHours: hours,
+        dayStartOffsetMinutes: minutes,
+      ))
+        // The extra meals come in one list.
+        if (!type.isExtra || intake.type == type) intake,
+    ];
 
     // Check if meal with same code or name already exists
-    return todayIntakes.any(
+    final isDuplicate = dayIntakes.any(
       (intake) =>
           (widget.product.code != null &&
               intake.meal.code == widget.product.code) ||
           (widget.product.name != null &&
               intake.meal.name == widget.product.name),
     );
+    if (!isDuplicate) return null;
+    return (
+      isToday: DateUtils.isSameDay(
+        day,
+        DayBoundaryCalc.currentLogicalDayLabel(hours, minutes),
+      ),
+    );
   }
 
   // #212: Show confirmation dialog for duplicate meals
-  Future<bool?> _showDuplicateDialog(BuildContext context) {
+  Future<bool?> _showDuplicateDialog(
+    BuildContext context, {
+    required bool isToday,
+  }) {
     return showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
           title: Text(S.of(context).warningLabel),
-          content: Text(S.of(context).duplicateMealDialogContent),
+          content: Text(
+            isToday
+                ? S.of(context).duplicateMealDialogContent
+                : S.of(context).duplicateMealOtherDayDialogContent,
+          ),
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),

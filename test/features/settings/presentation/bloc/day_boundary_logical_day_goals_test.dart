@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/data/data_source/user_activity_data_source
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
@@ -154,6 +155,7 @@ void main() {
     final customMealBox = await open<MealDBO>('custom');
     final cachedMealBox = await open<MealDBO>('cached');
     final recipeBox = await open<RecipeDBO>('recipe');
+    final favouriteBox = await open<FavouriteMealDBO>('favourite');
     boxes = [
       configBox,
       intakeBox,
@@ -163,11 +165,13 @@ void main() {
       customMealBox,
       cachedMealBox,
       recipeBox,
+      favouriteBox,
     ];
     db = _SwitchableDBProvider(
       customMealBox: customMealBox,
       cachedOffMealBox: cachedMealBox,
       recipeBox: recipeBox,
+      favouriteMealBox: favouriteBox,
       configBox: configBox,
       intakeBox: intakeBox,
       trackedDayBox: trackedDayBox,
@@ -597,6 +601,7 @@ class _SwitchableDBProvider extends FakeHiveDBProvider {
     required super.customMealBox,
     required super.cachedOffMealBox,
     required super.recipeBox,
+    required super.favouriteMealBox,
   });
 
   @override

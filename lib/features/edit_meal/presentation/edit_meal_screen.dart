@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -26,6 +27,7 @@ import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_bloc.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/widgets/default_meal_image.dart';
 import 'package:opennutritracker/features/edit_meal/util/nutrient_field_scaler.dart';
@@ -42,6 +44,11 @@ class EditMealScreen extends StatefulWidget {
 }
 
 class _EditMealScreenState extends State<EditMealScreen> {
+  /// A gap this small between the typed energy and the macros is rounding on
+  /// the label, however large it is in percent: a diet drink says 1 kcal and
+  /// 0 g of everything. Scaled down where the values are for less than 100.
+  static const double _labelRoundingKcal = 5;
+
   final log = Logger('EditMealScreen');
   late MealEntity _mealEntity;
   late DateTime _day;
@@ -1064,17 +1071,30 @@ class _EditMealScreenState extends State<EditMealScreen> {
         final enteredFat = double.tryParse(fatText);
         final enteredProtein = double.tryParse(proteinText);
 
+        final s = S.of(context);
+        final numbers = NumberFormat(
+          '0.##',
+          Localizations.localeOf(context).toString(),
+        );
+
         for (final entry in {
-          'Carbs': enteredCarbs,
-          'Fat': enteredFat,
-          'Protein': enteredProtein,
+          s.mealCarbsLabel: enteredCarbs,
+          s.mealFatLabel: enteredFat,
+          s.mealProteinLabel: enteredProtein,
         }.entries) {
           // The slack is for the scaling to per 100, which can store 11 g of
           // fat per 11 g as 100.00000000000001.
           if (entry.value != null && entry.value! > baseQty + 1e-6) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
                 content: Text(
-                    '${entry.key} cannot exceed base quantity (${baseQty}g/ml)')));
+                  s.mealMacroExceedsBaseQuantity(
+                    entry.key,
+                    numbers.format(baseQty),
+                  ),
+                ),
+              ),
+            );
             return;
           }
         }
@@ -1084,9 +1104,16 @@ class _EditMealScreenState extends State<EditMealScreen> {
             enteredProtein != null) {
           final totalMacros = enteredCarbs + enteredFat + enteredProtein;
           if (totalMacros > baseQty * 1.05) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
                 content: Text(
-                    'Total macros (${totalMacros.toStringAsFixed(1)}g) exceed base quantity (${baseQty.toStringAsFixed(0)}g)')));
+                  s.mealTotalMacrosExceedBaseQuantity(
+                    numbers.format(totalMacros),
+                    numbers.format(baseQty),
+                  ),
+                ),
+              ),
+            );
             return;
           }
         }
@@ -1096,14 +1123,19 @@ class _EditMealScreenState extends State<EditMealScreen> {
         // a pure fat). The slack is half the one decimal the field shows,
         // per 100: a meal it lets through must pass again once reopened.
         if (enteredKcal != null && enteredKcal > baseQty * 9.0005) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
               content: Text(
-                  'Kcal value seems too high for ${baseQty.toStringAsFixed(0)}g/ml')));
+                s.mealEnergyTooHighForBaseQuantity(numbers.format(baseQty)),
+              ),
+            ),
+          );
           return;
         }
 
         // Atwater consistency check (#213): warn if entered kcal disagrees
-        // with 4·carbs + 4·protein + 9·fat by more than 5%. Non-blocking.
+        // with 4·carbs + 4·protein + 9·fat by more than labels normally do
+        // (#1750). Non-blocking.
         if (enteredKcal != null &&
             enteredCarbs != null &&
             enteredFat != null &&
@@ -1111,9 +1143,15 @@ class _EditMealScreenState extends State<EditMealScreen> {
           final expectedKcal =
               4 * enteredCarbs + 4 * enteredProtein + 9 * enteredFat;
           final delta = (enteredKcal - expectedKcal).abs();
-          final ceiling = math.max(enteredKcal.abs(), expectedKcal.abs());
-          if (ceiling > 0 && delta > 0.05 * ceiling) {
-            final shouldSaveAnyway = await _showAtwaterWarningDialog();
+          final tolerance = math.max(
+            _labelRoundingKcal * math.min(1, baseQty / 100),
+            atwaterEnergyTolerance * enteredKcal,
+          );
+          if (delta > tolerance) {
+            final shouldSaveAnyway = await _showAtwaterWarningDialog(
+              expectedKcal: expectedKcal,
+              usesKj: usesKjOnSave,
+            );
             if (!mounted) return;
             if (shouldSaveAnyway != true) {
               return;
@@ -1218,7 +1256,8 @@ class _EditMealScreenState extends State<EditMealScreen> {
         );
       }
 
-      if (!mounted) return;
+      // Still mounted, but no longer current, right after Back.
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
       if (_editOnly) {
         Navigator.of(context).pop();
       } else {
@@ -1336,13 +1375,27 @@ class _EditMealScreenState extends State<EditMealScreen> {
     });
   }
 
-  Future<bool?> _showAtwaterWarningDialog() {
+  /// Names the typed energy and the one the macros add up to, both in the
+  /// unit of the energy field, so the user can tell which side is off.
+  Future<bool?> _showAtwaterWarningDialog({
+    required double expectedKcal,
+    required bool usesKj,
+  }) {
+    final s = S.of(context);
+    final locale = Localizations.localeOf(context).toString();
+    final entered = double.tryParse(_kcalTextController.text) ?? 0;
+    final expected = usesKj ? UnitCalc.kcalToKj(expectedKcal) : expectedKcal;
+    final body = s.inconsistentNutritionWarningBody(
+      NumberFormat('0.##', locale).format(entered),
+      NumberFormat('0', locale).format(expected),
+      usesKj ? s.kjLabel : s.kcalLabel,
+    );
     return showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
           title: Text(S.of(dialogContext).inconsistentNutritionWarningTitle),
-          content: Text(S.of(dialogContext).inconsistentNutritionWarningBody),
+          content: Text(body),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -1539,7 +1592,7 @@ class _EditMealBarcodeScanPageState extends State<_EditMealBarcodeScanPage>
     _log.fine('onDetect: ${capture.barcodes.length} barcodes; '
         'types=${capture.barcodes.map((b) => b.type.name).toList()}; '
         'rawValues=${capture.barcodes.map((b) => b.rawValue).toList()}');
-    if (_done) return;
+    if (_done || ModalRoute.of(context)?.isCurrent == false) return;
     for (final b in capture.barcodes) {
       // Accept any non-null raw value. ML Kit's type classifier is reliable
       // for QR / data-matrix but sometimes labels a valid retail barcode as

@@ -74,7 +74,18 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
     return 'g';
   }
 
+  /// The units of the food, and the ingredient's own when that is not one of
+  /// them: imported recipes can carry any, and the dropdown needs its value.
   List<DropdownMenuItem<String>> _unitItems(BuildContext context) {
+    final items = _mealUnitItems();
+    final initialUnit = widget.initialUnit;
+    if (initialUnit != null && !items.any((i) => i.value == initialUnit)) {
+      items.add(_unitItem(initialUnit));
+    }
+    return items;
+  }
+
+  List<DropdownMenuItem<String>> _mealUnitItems() {
     final items = <DropdownMenuItem<String>>[];
     if (widget.meal.hasServingValues) {
       items.add(_unitItem('serving'));

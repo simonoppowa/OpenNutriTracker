@@ -117,8 +117,14 @@ Future<void> _pumpOmadDay(
               onCopyIntake?.call(intake);
               onCopyIntakeTo?.call(intake, meal);
             },
+            onCopyIntakes: (intakes, meal, _) {
+              for (final intake in intakes) {
+                onCopyIntakeTo?.call(intake, meal);
+              }
+            },
             extraMeals: extraMeals,
             onCopyActivity: (_, _) {},
+            onCopyActivities: (_) {},
             breakfastSharePct: 0,
             lunchSharePct: 0,
             dinnerSharePct: 100,
