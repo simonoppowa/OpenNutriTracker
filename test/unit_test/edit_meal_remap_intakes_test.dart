@@ -6,11 +6,13 @@ import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.d
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/profile_dbo.dart';
-import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
@@ -22,7 +24,9 @@ import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart'
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -30,6 +34,7 @@ import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 
 import '../helpers/fake_hive_db_provider.dart';
+import '../helpers/fake_reload_blocs.dart';
 import '../helpers/hive_test_setup.dart';
 
 /// Diary entries know a custom meal by its identity — its barcode, or its
@@ -56,6 +61,10 @@ void main() {
   });
 
   setUp(() async {
+    // A delete or merge has the open screens reload.
+    ReloadRecorder()
+      ..register()
+      ..registerHome();
     final stamp = DateTime.now().microsecondsSinceEpoch;
     customMealBox = await Hive.openBox<MealDBO>('remap_custom_$stamp');
     intakeBox = await Hive.openBox<IntakeDBO>('remap_intake_$stamp');
@@ -81,9 +90,18 @@ void main() {
     db = _ProfilesHiveDBProvider(
       profiles: profileBox,
       scopedIntakeBoxes: {'_partner': otherIntakeBox},
+      scopedTrackedDayBox: await Hive.openBox<TrackedDayDBO>(
+        'remap_other_tracked_$stamp',
+      ),
+      scopedFavouriteBox: await Hive.openBox<FavouriteMealDBO>(
+        'remap_other_favourites_$stamp',
+      ),
       customMealBox: customMealBox,
       intakeBox: intakeBox,
       trackedDayBox: trackedDayBox,
+      userActivityBox: await Hive.openBox<UserActivityDBO>(
+        'remap_activity_$stamp',
+      ),
       configBox: configBox,
     );
     favourites = _RecordingFavouriteMealRepository();
@@ -97,6 +115,7 @@ void main() {
   });
 
   tearDown(() async {
+    await locator.reset();
     await bloc.close();
     await Hive.deleteFromDisk();
   });
@@ -259,8 +278,10 @@ void main() {
         intakeRepository,
         addTrackedDay,
         favourites,
+        OtherProfileDiariesUsecase(db),
       ),
       favourites,
+      OtherProfileDiariesUsecase(db),
     );
     addTearDown(customMealsBloc.close);
     customMealsBloc.add(DeleteCustomMealEvent('4006381333931'));
@@ -410,6 +431,8 @@ void main() {
 class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
   final Box<ProfileDBO> _profiles;
   final Map<String, Box<IntakeDBO>> scopedIntakeBoxes;
+  final Box<FavouriteMealDBO> scopedFavouriteBox;
+  final Box<TrackedDayDBO> scopedTrackedDayBox;
   final openedScopedBoxes = <(String, String)>[];
 
   /// Makes the next [openScopedBox] fail, as a disk error would.
@@ -419,9 +442,12 @@ class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
   _ProfilesHiveDBProvider({
     required Box<ProfileDBO> profiles,
     required Map<String, Box<IntakeDBO>> scopedIntakeBoxes,
+    required this.scopedFavouriteBox,
+    required this.scopedTrackedDayBox,
     super.customMealBox,
     super.intakeBox,
     super.trackedDayBox,
+    super.userActivityBox,
     super.configBox,
   }) : _profiles = profiles,
        scopedIntakeBoxes = Map.of(scopedIntakeBoxes),
@@ -432,12 +458,25 @@ class _ProfilesHiveDBProvider extends FakeHiveDBProvider {
 
   @override
   Future<Box<E>> openScopedBox<E>(String baseName, String boxSuffix) async {
-    expect(baseName, HiveDBProvider.intakeBoxName);
+    expect(
+      baseName,
+      anyOf(
+        HiveDBProvider.intakeBoxName,
+        HiveDBProvider.favouriteMealBoxName,
+        HiveDBProvider.trackedDayBoxName,
+      ),
+    );
     if (failNextScopedOpen) {
       failNextScopedOpen = false;
       throw StateError('cannot open $baseName$boxSuffix');
     }
     openedScopedBoxes.add((baseName, boxSuffix));
+    if (baseName == HiveDBProvider.favouriteMealBoxName) {
+      return scopedFavouriteBox as Box<E>;
+    }
+    if (baseName == HiveDBProvider.trackedDayBoxName) {
+      return scopedTrackedDayBox as Box<E>;
+    }
     return scopedIntakeBoxes[boxSuffix]! as Box<E>;
   }
 

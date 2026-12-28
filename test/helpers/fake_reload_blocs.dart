@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 
 /// Stand-ins for the screen-persistent Diary, CalendarDay and Trends blocs
@@ -30,6 +31,20 @@ class ReloadRecorder {
     locator.registerSingleton<TrendsBloc>(_RecordingTrendsBloc(log));
     locator.registerSingleton<DailyReminderScheduler>(_RecordingReminder(log));
   }
+
+  /// Registers a recording Home too, for code that reloads it through the
+  /// locator rather than through a bloc it was handed.
+  void registerHome() =>
+      locator.registerSingleton<HomeBloc>(_RecordingHomeBloc(log));
+}
+
+class _RecordingHomeBloc extends Fake implements HomeBloc {
+  final List<String> _log;
+
+  _RecordingHomeBloc(this._log);
+
+  @override
+  void add(HomeEvent event) => _log.add(event.runtimeType.toString());
 }
 
 class _RecordingDiaryBloc extends Fake implements DiaryBloc {

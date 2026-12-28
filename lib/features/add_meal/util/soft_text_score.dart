@@ -78,7 +78,7 @@ double tokenSimilarity(String a, String b) {
   // agree rather than disagree. It also makes a leading counter harmless —
   // `个鸡蛋` still matches `鸡蛋` — which is what removes any need for a
   // list of measure words.
-  if (_unspacedScript.hasMatch(a) || _unspacedScript.hasMatch(b)) {
+  if (isUnspaced(a) || isUnspaced(b)) {
     final aGrams = _bigrams(a);
     final bGrams = _bigrams(b);
     final shared = aGrams.intersection(bGrams).length;
