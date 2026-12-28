@@ -327,17 +327,6 @@
   "dialogOKLabel": "OK",
   "diaryFutureDateWarning": "明日以降の記録を編集中です",
   "diaryLabel": "食事日記",
-  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} kcal",
-  "@diaryMealKcalConsumedOfTarget": {
-    "placeholders": {
-      "consumed": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
   "diaryNutrientPanelDataDisclaimer": "記録した食事のうち、栄養素ごとに数値が登録されている分だけを合計しています。数値が未登録の食品があると、実際の摂取量より少なく表示されることがあります。",
   "diaryNutrientPanelTitle": "今日の栄養摂取量",
   "driPanelInfoTitle": "摂取基準量",

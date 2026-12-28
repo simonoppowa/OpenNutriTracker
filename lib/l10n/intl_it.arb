@@ -268,17 +268,6 @@
   "dialogOKLabel": "OK",
   "diaryFutureDateWarning": "Stai modificando una data futura",
   "diaryLabel": "Diario",
-  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} kcal",
-  "@diaryMealKcalConsumedOfTarget": {
-    "placeholders": {
-      "consumed": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
   "diaryNutrientPanelDataDisclaimer": "Vengono sommati solo i nutrienti registrati sui pasti che hai inserito. Un pasto senza un valore non contribuisce a quel nutriente — i totali potrebbero quindi essere sottostimati.",
   "diaryNutrientPanelTitle": "Nutrienti di oggi",
   "driPanelInfoTitle": "Apporto di riferimento",

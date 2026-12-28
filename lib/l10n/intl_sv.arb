@@ -289,17 +289,6 @@
   "dialogOKLabel": "OK",
   "diaryFutureDateWarning": "Du redigerar ett framtida datum",
   "diaryLabel": "Dagbok",
-  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} kcal",
-  "@diaryMealKcalConsumedOfTarget": {
-    "placeholders": {
-      "consumed": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
   "diaryNutrientPanelDataDisclaimer": "Här summeras endast näringsämnen som har registrerats för dina måltider. Om ett värde saknas för en måltid räknas den inte med för det näringsämnet. Summorna kan därför vara för låga.",
   "diaryNutrientPanelTitle": "Dagens näringsintag",
   "driPanelInfoTitle": "Referensintag",

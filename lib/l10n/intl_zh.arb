@@ -269,17 +269,6 @@
   "dialogOKLabel": "确定",
   "diaryFutureDateWarning": "您正在编辑未来的日期",
   "diaryLabel": "日记",
-  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} 千卡",
-  "@diaryMealKcalConsumedOfTarget": {
-    "placeholders": {
-      "consumed": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
   "diaryNutrientPanelDataDisclaimer": "此处仅汇总你已记录餐食中已追踪的营养素。如果某餐缺少某项数值,它就不会计入该营养素的总和,因此总量可能偏低。",
   "diaryNutrientPanelTitle": "今日营养素",
   "driPanelInfoTitle": "参考摄入量",

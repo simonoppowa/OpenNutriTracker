@@ -283,17 +283,6 @@
   "dialogOKLabel": "ОК",
   "diaryFutureDateWarning": "Вы редактируете будущую дату",
   "diaryLabel": "Дневник",
-  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} ккал",
-  "@diaryMealKcalConsumedOfTarget": {
-    "placeholders": {
-      "consumed": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
   "diaryNutrientPanelDataDisclaimer": "Здесь суммируются только нутриенты, отслеженные в занесённых приёмах пищи. Приём пищи без указанного значения не вносит вклад в этот нутриент — поэтому итоги могут быть занижены.",
   "diaryNutrientPanelTitle": "Нутриенты сегодня",
   "driPanelInfoTitle": "Рекомендуемая норма потребления",

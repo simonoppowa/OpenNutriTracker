@@ -327,17 +327,6 @@
   "dialogOKLabel": "D'acord",
   "diaryFutureDateWarning": "Esteu editant una data futura",
   "diaryLabel": "Diari",
-  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} kcal",
-  "@diaryMealKcalConsumedOfTarget": {
-    "placeholders": {
-      "consumed": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
   "diaryNutrientPanelDataDisclaimer": "Aquí només se sumen els nutrients que consten als àpats que heu registrat. Si a un àpat li falta un valor, no aporta res a aquell nutrient, de manera que aquests totals poden quedar per sota de la realitat.",
   "diaryNutrientPanelTitle": "Nutrients d'avui",
   "driPanelInfoTitle": "Ingesta de referència",

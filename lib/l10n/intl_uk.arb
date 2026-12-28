@@ -268,17 +268,6 @@
   "dialogOKLabel": "ОК",
   "diaryFutureDateWarning": "Ви редагуєте майбутню дату",
   "diaryLabel": "Щоденник",
-  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} kcal",
-  "@diaryMealKcalConsumedOfTarget": {
-    "placeholders": {
-      "consumed": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
   "diaryNutrientPanelDataDisclaimer": "Тут підсумовуються лише ті поживні речовини, які записані для зареєстрованих страв. Страва без значення не додає нічого до відповідного показника — тож суми можуть бути занижені.",
   "diaryNutrientPanelTitle": "Поживні речовини за сьогодні",
   "driPanelInfoTitle": "Орієнтовне споживання",

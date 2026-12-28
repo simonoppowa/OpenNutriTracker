@@ -327,17 +327,6 @@
   "dialogOKLabel": "확인",
   "diaryFutureDateWarning": "미래 날짜를 수정하고 있습니다",
   "diaryLabel": "다이어리",
-  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} kcal",
-  "@diaryMealKcalConsumedOfTarget": {
-    "placeholders": {
-      "consumed": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
   "diaryNutrientPanelDataDisclaimer": "여기에는 기록한 식사에서 추적한 영양소만 합산됩니다. 값이 없는 식사는 그 영양소에 아무것도 더하지 않으므로, 합계가 실제보다 낮을 수 있습니다.",
   "diaryNutrientPanelTitle": "오늘의 영양소",
   "driPanelInfoTitle": "기준 섭취량",

@@ -327,17 +327,6 @@
   "dialogOKLabel": "OK",
   "diaryFutureDateWarning": "Você está editando uma data futura",
   "diaryLabel": "Diário",
-  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} kcal",
-  "@diaryMealKcalConsumedOfTarget": {
-    "placeholders": {
-      "consumed": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
   "diaryNutrientPanelDataDisclaimer": "Apenas os nutrientes rastreados nas refeições que você registrou são somados aqui. Uma refeição sem um valor não contribui para aquele nutriente — portanto, esses totais podem estar subestimados.",
   "diaryNutrientPanelTitle": "Nutrientes de hoje",
   "driPanelInfoTitle": "Ingestão de referência",
