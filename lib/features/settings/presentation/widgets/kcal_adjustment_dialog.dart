@@ -136,7 +136,21 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
     setState(() => _user = user);
   }
 
+  /// Set while a save runs, so a second tap on OK does nothing. A save that
+  /// fails lets the user try again.
+  bool _saving = false;
+
   Future<void> _save() async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      await _saveAndClose();
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _saveAndClose() async {
     // Apply any value still sitting in the text field. Without this,
     // typing a number and tapping OK (without pressing the keyboard's
     // Done key first) silently saved the slider's last value instead.
@@ -155,7 +169,10 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
       await widget.settingsBloc.getCurrentLogicalDay(),
     );
     reloadDiaryAndTrends();
-    if (!mounted) return;
+    // Back, Cancel or a tap outside during the save has closed the dialog
+    // already, and it stays mounted while it fades out: another pop would
+    // close the screen below it.
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
     Navigator.of(context).pop();
   }
 

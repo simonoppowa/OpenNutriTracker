@@ -60,6 +60,11 @@ class RecipeBuilderState extends Equatable {
         errorMessage: null,
       );
 
+  /// See [RecipeEntity.isWeightUnknown], for the recipe being built.
+  bool get isWeightUnknown =>
+      !totalWeightOverridden &&
+      ingredients.any((i) => i.snapshotMeal.isCountedInServings);
+
   RecipeBuilderState copyWith({
     String? id,
     String? name,

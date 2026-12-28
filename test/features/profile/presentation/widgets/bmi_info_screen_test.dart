@@ -6,8 +6,11 @@ import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_pal_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
+import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/bmi_info_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import '../../../../helpers/contrast.dart';
 import '../../../../helpers/test_l10n.dart';
 
 /// Renders the BMI transparency screen for fixed profiles and asserts the
@@ -37,8 +40,11 @@ UserEntity _buildUser({double weightKG = 80.0, double heightCM = 180.0}) {
   );
 }
 
-Widget _wrap(UserEntity user) {
+Widget _wrap(UserEntity user, {AppPalette? palette}) {
   return MaterialApp(
+    // A new key per theme, so no AnimatedTheme blend is read as the result.
+    key: UniqueKey(),
+    theme: palette == null ? null : buildAppTheme(palette),
     localizationsDelegates: const [
       S.delegate,
       GlobalMaterialLocalizations.delegate,
@@ -50,17 +56,25 @@ Widget _wrap(UserEntity user) {
   );
 }
 
-/// The color the user's own classification row must carry.
-Color _primaryOf(WidgetTester tester, Finder finder) =>
-    Theme.of(tester.element(finder)).colorScheme.primary;
+/// The dot in the user's own classification row; no other row has one.
+Color _dotColor(WidgetTester tester) => tester
+    .widgetList<Container>(find.byType(Container))
+    .map((c) => c.decoration)
+    .whereType<BoxDecoration>()
+    .singleWhere((d) => d.shape == BoxShape.circle)
+    .color!;
 
-Future<void> _pump(WidgetTester tester, UserEntity user) async {
+Future<void> _pump(
+  WidgetTester tester,
+  UserEntity user, {
+  AppPalette? palette,
+}) async {
   // Tall viewport so the lazy ListView inflates the classification card
   // at the bottom of the screen.
   tester.view.physicalSize = const Size(1200, 3000);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(_wrap(user));
+  await tester.pumpWidget(_wrap(user, palette: palette));
   await tester.pumpAndSettle();
 }
 
@@ -101,7 +115,7 @@ void main() {
       final normal = find.text(l10nEn.nutritionalStatusNormalWeight);
       final normalStyle = tester.widget<Text>(normal).style;
       expect(normalStyle?.fontWeight, FontWeight.bold);
-      expect(normalStyle?.color, _primaryOf(tester, normal));
+      expect(_dotColor(tester), AppPalette.light.accent);
 
       final pre = find.text(l10nEn.nutritionalStatusPreObesity);
       expect(
@@ -122,7 +136,7 @@ void main() {
       final pre = find.text(l10nEn.nutritionalStatusPreObesity);
       final preStyle = tester.widget<Text>(pre).style;
       expect(preStyle?.fontWeight, FontWeight.bold);
-      expect(preStyle?.color, _primaryOf(tester, pre));
+      expect(_dotColor(tester), const Color(0xFFB87410));
 
       final normal = find.text(l10nEn.nutritionalStatusNormalWeight);
       expect(
@@ -130,5 +144,29 @@ void main() {
         isNot(FontWeight.bold),
       );
     });
+
+    for (final base in [AppPalette.light, AppPalette.dark]) {
+      testWidgets(
+        'no accent colours the user\'s row (${base.brightness.name})',
+        (tester) async {
+          const red = Color(0xFFE53935);
+          // One weight per category at 180 cm.
+          for (final weightKG in [55.0, 72.0, 88.0, 104.0, 120.0, 136.0]) {
+            final user = _buildUser(weightKG: weightKG);
+            await _pump(tester, user, palette: base);
+            final dot = _dotColor(tester);
+            expect(contrastRatio(dot, base.surface), greaterThanOrEqualTo(3));
+
+            await _pump(tester, user, palette: base.withAccent(red));
+            expect(_dotColor(tester), dot, reason: '$weightKG kg');
+            final bold = tester
+                .widgetList<Text>(find.byType(Text))
+                .where((t) => t.style?.fontWeight == FontWeight.bold);
+            expect(bold, isNotEmpty);
+            expect(bold.map((t) => t.style!.color), isNot(contains(red)));
+          }
+        },
+      );
+    }
   });
 }
