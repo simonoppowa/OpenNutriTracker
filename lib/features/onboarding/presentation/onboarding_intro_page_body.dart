@@ -21,8 +21,8 @@ class OnboardingIntroPageBody extends StatefulWidget {
 
   final Function(bool active, bool acceptedDataCollection) setPageContent;
 
-  /// Runs the demo setup it is given, or skips it while the profile it would
-  /// fill is being deleted.
+  /// Runs the demo setup it is given, or skips it when the profile it would
+  /// fill is being deleted or is no longer the active one.
   final Future<void> Function(Future<void> Function() setup) runDemoSetup;
   static Future<void> _run(Future<void> Function() setup) => setup();
 

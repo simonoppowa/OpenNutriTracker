@@ -37,6 +37,7 @@ import 'package:opennutritracker/core/utils/demo/unsplash_attribution.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/notification_service.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
 import 'package:opennutritracker/features/fasting/data/repository/fasting_repository.dart';
@@ -310,11 +311,38 @@ Future<void> seedDemoData(DemoSeedOptions options) async {
 /// [removeSampleContent]). Shared by [seedDemoData]'s own pre-reseed wipe
 /// and [exitDemoMode] so the two can't drift apart.
 ///
+/// The AI credentials, the daily reminder and the "you left a tip" line belong
+/// to every profile, and nothing on the way in or out of the demo says they
+/// would go, so they stay while there is another profile. On its own, the demo
+/// profile is reset in full: onboarding comes next, and whoever sets the
+/// profile up must not inherit a working key (#892).
+///
 /// The samples go first: the profile's wipe clears the demo flag, and with
 /// it the banner that would let the user retry if the rest failed.
 Future<void> _wipeActiveProfileAndDemoContent() async {
   await removeSampleContent(locator<HiveDBProvider>());
-  await locator<DeleteAllUserDataUsecase>().deleteAll();
+  final wipe = locator<DeleteAllUserDataUsecase>();
+  if (locator<GetProfilesUsecase>().getProfiles().length > 1) {
+    await _cancelFastingAlarm();
+    await wipe.clearActiveProfile();
+  } else {
+    await wipe.deleteAll();
+  }
+}
+
+/// Cancels the alarm for a fast of the active profile, which is about to be
+/// wiped; opening the sample fast sets one. The app has a single fasting
+/// alarm, so one set for another profile's fast is left alone. A failure must
+/// not stop the wipe.
+Future<void> _cancelFastingAlarm() async {
+  try {
+    final sessions = await locator<FastingRepository>().allSessions();
+    await locator<NotificationService>().cancelFastingCompleteOf({
+      for (final session in sessions) session.id,
+    });
+  } catch (error, stackTrace) {
+    _log.warning('Could not cancel the fasting alarm', error, stackTrace);
+  }
 }
 
 /// Called when the user taps "Set up your profile" on the demo-mode

@@ -30,6 +30,7 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dar
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_bloc.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/widgets/default_meal_image.dart';
+import 'package:opennutritracker/features/edit_meal/presentation/widgets/salt_field.dart';
 import 'package:opennutritracker/features/edit_meal/util/nutrient_field_scaler.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -846,6 +847,11 @@ class _EditMealScreenState extends State<EditMealScreen> {
           const SizedBox(height: 16),
           _buildMicroField(_sodiumTextController, S.of(context).sodiumLabel, 'mg', perQtyHelper),
           const SizedBox(height: 16),
+          SaltField(
+            sodiumController: _sodiumTextController,
+            decoration: _microDecoration(S.of(context).saltLabel, 'g', perQtyHelper),
+          ),
+          const SizedBox(height: 16),
           _buildMicroField(_calciumTextController, S.of(context).calciumLabel, 'mg', perQtyHelper),
           const SizedBox(height: 16),
           _buildMicroField(_ironTextController, S.of(context).ironLabel, 'mg', perQtyHelper),
@@ -882,15 +888,21 @@ class _EditMealScreenState extends State<EditMealScreen> {
     return TextFormField(
       controller: controller,
       inputFormatters: CustomTextInputFormatter.doubleOnly(),
-      decoration: InputDecoration(
-        labelText: label,
-        suffixText: unit,
-        helperText: helperText,
-        border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM),
-      ),
+      decoration: _microDecoration(label, unit, helperText),
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
     );
   }
+
+  InputDecoration _microDecoration(
+    String label,
+    String unit,
+    String? helperText,
+  ) => InputDecoration(
+    labelText: label,
+    suffixText: unit,
+    helperText: helperText,
+    border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM),
+  );
 
   /// Returns "0" for empty / whitespace-only text, otherwise the original
   /// string. Used on the Simple-mode save path so a blank macro field is
@@ -1256,7 +1268,8 @@ class _EditMealScreenState extends State<EditMealScreen> {
         );
       }
 
-      if (!mounted) return;
+      // Still mounted, but no longer current, right after Back.
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
       if (_editOnly) {
         Navigator.of(context).pop();
       } else {
@@ -1591,7 +1604,7 @@ class _EditMealBarcodeScanPageState extends State<_EditMealBarcodeScanPage>
     _log.fine('onDetect: ${capture.barcodes.length} barcodes; '
         'types=${capture.barcodes.map((b) => b.type.name).toList()}; '
         'rawValues=${capture.barcodes.map((b) => b.rawValue).toList()}');
-    if (_done) return;
+    if (_done || ModalRoute.of(context)?.isCurrent == false) return;
     for (final b in capture.barcodes) {
       // Accept any non-null raw value. ML Kit's type classifier is reliable
       // for QR / data-matrix but sometimes labels a valid retail barcode as

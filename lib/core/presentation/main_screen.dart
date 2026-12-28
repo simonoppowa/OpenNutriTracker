@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/presentation/widgets/home_appbar.dart';
 import 'package:opennutritracker/features/home/home_page.dart';
 import 'package:opennutritracker/core/presentation/widgets/main_appbar.dart';
 import 'package:opennutritracker/features/profile/profile_page.dart';
+import 'package:opennutritracker/features/quick_snack/presentation/widgets/quick_snack_long_press.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -71,7 +72,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    // The activity is singleTop, so Health Connect reaching a process that is
+    // The activity is singleTask, so Health Connect reaching a process that is
     // already running never rebuilds this screen — a resume is the only signal
     // that an intent arrived.
     if (state == AppLifecycleState.resumed) {
@@ -117,7 +118,17 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       _checkingHealthRationale = false;
     }
     if (!requested || !mounted) return;
-    await Navigator.of(context).pushNamed(NavigationOptions.healthSyncRoute);
+    // The link in Health Connect's grant dialog brings the user back to the
+    // health-sync screen they opened that dialog from. Returning true at once
+    // makes popUntil look at the top route without popping it.
+    final navigator = Navigator.of(context);
+    var alreadyOpen = false;
+    navigator.popUntil((route) {
+      alreadyOpen = route.settings.name == NavigationOptions.healthSyncRoute;
+      return true;
+    });
+    if (alreadyOpen) return;
+    await navigator.pushNamed(NavigationOptions.healthSyncRoute);
   }
 
   @override
@@ -154,12 +165,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           ),
         ],
       ),
-      floatingActionButton: Semantics(
-        identifier: 'fab-add-item',
-        child: FloatingActionButton(
-          onPressed: () => _onFabPressed(context),
-          tooltip: S.of(context).addLabel,
-          child: const Icon(Icons.add, size: 30),
+      floatingActionButton: QuickSnackLongPress(
+        pickedDay: () => _pickedDayInView,
+        child: Semantics(
+          identifier: 'fab-add-item',
+          child: FloatingActionButton(
+            onPressed: () => _onFabPressed(context),
+            tooltip: S.of(context).addLabel,
+            child: const Icon(Icons.add, size: 30),
+          ),
         ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
@@ -226,13 +240,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     });
   }
 
+  /// A day picked in the Diary while that tab is open. Null means now, which
+  /// keeps the time of day.
+  DateTime? get _pickedDayInView =>
+      _selectedPageIndex == _diaryPageIndex ? _diaryPickedDay.value : null;
+
   Future<void> _onFabPressed(BuildContext context) async {
-    // The day in view: a day picked in the Diary while that tab is open,
-    // otherwise now, which keeps the time of day.
-    final pickedDay = _selectedPageIndex == _diaryPageIndex
-        ? _diaryPickedDay.value
-        : null;
-    final day = pickedDay ?? DateTime.now();
+    final day = _pickedDayInView ?? DateTime.now();
     final config = await locator<GetConfigUsecase>().getConfig();
     if (!context.mounted) return;
     showAddItemBottomSheet(
