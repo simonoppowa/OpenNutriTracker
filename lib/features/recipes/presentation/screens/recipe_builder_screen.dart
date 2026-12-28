@@ -502,9 +502,10 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
       SaveError.invalidTotalWeight => s.recipeInvalidTotalWeightLabel,
       SaveError.unknown => s.recipeSaveErrorLabel,
     };
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    // Replaces the last one: repeated taps on Save would line them up.
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
 }

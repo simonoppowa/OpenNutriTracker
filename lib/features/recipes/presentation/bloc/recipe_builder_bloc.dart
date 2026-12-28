@@ -237,6 +237,9 @@ class RecipeBuilderBloc
     // be stored twice.
     if (state.isSaving || state.didSave) return;
     final trimmedName = state.name.trim();
+    // Drops the last error. The same one twice in a row would be an equal
+    // state, which is not emitted, and the second Save would say nothing.
+    emit(state.copyWith());
     if (trimmedName.isEmpty) {
       emit(state.copyWith(saveError: SaveError.nameRequired));
       return;
@@ -250,7 +253,7 @@ class RecipeBuilderBloc
       return;
     }
 
-    emit(state.copyWith(isSaving: true, clearSaveError: true));
+    emit(state.copyWith(isSaving: true));
     try {
       final now = DateTime.now();
       final recipe = RecipeEntity(

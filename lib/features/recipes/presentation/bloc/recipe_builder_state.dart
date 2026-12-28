@@ -21,6 +21,9 @@ class RecipeBuilderState extends Equatable {
   final bool isExistingRecipe;
   final bool isSaving;
   final bool didSave;
+
+  /// Why the last Save failed, only in the one state that reports it: any
+  /// [copyWith] drops it, so later edits don't report it again.
   final SaveError? saveError;
   final String? errorMessage;
 
@@ -82,7 +85,6 @@ class RecipeBuilderState extends Equatable {
     SaveError? saveError,
     String? errorMessage,
     bool clearServingsCount = false,
-    bool clearSaveError = false,
     bool clearImagePath = false,
   }) {
     return RecipeBuilderState(
@@ -102,7 +104,7 @@ class RecipeBuilderState extends Equatable {
       isExistingRecipe: isExistingRecipe ?? this.isExistingRecipe,
       isSaving: isSaving ?? this.isSaving,
       didSave: didSave ?? this.didSave,
-      saveError: clearSaveError ? null : (saveError ?? this.saveError),
+      saveError: saveError,
       errorMessage: errorMessage ?? this.errorMessage,
     );
   }
