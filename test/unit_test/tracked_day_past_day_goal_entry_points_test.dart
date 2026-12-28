@@ -21,6 +21,8 @@ import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
+import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
@@ -28,6 +30,7 @@ import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
@@ -120,6 +123,12 @@ class _NoTrackedDay extends Fake implements GetTrackedDayUsecase {
   Future<TrackedDayEntity?> getTrackedDay(DateTime day) async => null;
 }
 
+class _DefaultConfig extends Fake implements GetConfigUsecase {
+  @override
+  Future<ConfigEntity> getConfig() async =>
+      const ConfigEntity(false, false, false, AppThemeEntity.system);
+}
+
 class _UnusedProducts extends Fake implements ProductsRepository {}
 
 class _UnusedSearchCache extends Fake implements RemoteSearchCacheDataSource {}
@@ -168,6 +177,7 @@ void main() {
       CustomMealDataSource(
         FakeHiveDBProvider(customMealBox: await open<MealDBO>('custom')),
       ),
+      _DefaultConfig(),
     );
 
     final result = await sut.importFromJsonString(

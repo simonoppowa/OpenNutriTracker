@@ -424,6 +424,7 @@ void main() {
         kcalGoal,
         macroGoal,
         customMeals,
+        GetConfigUsecase(configRepository),
       ),
       ImportRecipesJsonUsecase(saveRecipe),
       settings,

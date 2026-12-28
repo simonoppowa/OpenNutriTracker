@@ -212,8 +212,9 @@ class DayBoundaryCalc {
   ///    DayInfoWidget passes through AddMealScreenArguments into
   ///    MealDetailBloc.addIntake as the intake's `dateTime`;
   ///  * JsonMealImporter dates an entry `DateTime(y, m, d)` — *local*
-  ///    midnight — from the optional `date` field (or today's date when
-  ///    it is omitted), and CSV import can round-trip the same shape.
+  ///    midnight — from the optional `date` field (or the current diary
+  ///    day when it is omitted), and CSV import can round-trip the same
+  ///    shape.
   ///
   /// Hence midnight, not the UTC flag, is the marker: keying off
   /// `isUtc` alone moved every date-only import back a day as soon as a

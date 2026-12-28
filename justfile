@@ -167,6 +167,7 @@ test_dst:
     test/features/profile/presentation/widgets/weight_trend_chart_test.dart \
     test/unit_test/period_balance_calc_test.dart \
     test/unit_test/time_zone_travel_day_keys_test.dart \
+    test/unit_test/json_import_day_test.dart \
     test/unit_test/time_zone_travel_water_weight_test.dart \
     test/features/settings/presentation/bloc/day_boundary_logical_day_goals_test.dart \
     test/unit_test/trends_calc_test.dart \
@@ -178,6 +179,7 @@ test_dst:
     test/unit_test/skipped_midnight_day_label_test.dart \
     test/features/diary/presentation/widgets/daily_nutrient_panel_week_days_test.dart
   TZ=America/Los_Angeles flutter test \
+    test/unit_test/json_import_day_test.dart \
     test/unit_test/time_zone_travel_water_weight_test.dart \
     test/unit_test/tracked_day_range_time_zone_test.dart \
     test/features/settings/presentation/bloc/settings_bloc_nutrient_goals_persist_test.dart
