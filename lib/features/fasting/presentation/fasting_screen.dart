@@ -473,7 +473,8 @@ class _FastingScreenState extends State<FastingScreen> {
             ),
             child: Icon(Icons.check_rounded, size: 64, color: accent),
           ),
-          const SizedBox(height: Dimens.spacing24),
+          // Full width, so that the column is centred on the screen.
+          const SizedBox(width: double.infinity, height: Dimens.spacing24),
           Text(
             l10n.fastingComplete,
             style: textTheme.headlineSmall?.copyWith(
