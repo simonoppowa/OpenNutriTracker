@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/utils/json_recipe_importer.dart';
 import 'package:opennutritracker/core/utils/recipe_photo_downloader.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
+import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_data_usecase.dart'
     show PickImportFile;
 
@@ -126,9 +127,13 @@ class ImportRecipesJsonUsecase {
       // explicit `totalWeight` in the JSON survives the recompute instead
       // of collapsing back to the ingredient sum (#1139).
       try {
-        await _saveRecipeUseCase.save(
-          recipe,
-          totalWeightOverridden: imported.totalWeightOverridden,
+        await ExportImportFailure.guard(
+          ExportImportFailureReason.importIncomplete,
+          'Could not save an imported recipe',
+          () => _saveRecipeUseCase.save(
+            recipe,
+            totalWeightOverridden: imported.totalWeightOverridden,
+          ),
         );
       } catch (_) {
         // No recipe, so nothing would ever show or remove its photo.

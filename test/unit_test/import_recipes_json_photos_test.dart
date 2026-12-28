@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/compute_recipe_nutrition_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/utils/recipe_photo_downloader.dart';
+import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_recipes_json_usecase.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -306,7 +307,13 @@ void main() {
         _recipe('Fine', 'https://a.example/1.png'),
         _recipe('Broken', 'https://a.example/2.png'),
       ]),
-      throwsStateError,
+      throwsA(
+        isA<ExportImportFailure>().having(
+          (failure) => failure.reason,
+          'reason',
+          ExportImportFailureReason.importIncomplete,
+        ),
+      ),
     );
     expect(storedFiles(), [repo.saved.single.imagePath]);
   });

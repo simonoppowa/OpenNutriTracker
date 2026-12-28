@@ -17,10 +17,12 @@ import 'package:opennutritracker/features/settings/domain/usecase/import_meals_c
 import 'package:opennutritracker/features/settings/domain/usecase/import_meals_json_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_recipes_csv_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_recipes_json_usecase.dart';
+import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/import_custom_food_data_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/recipe_photos_dialog.dart';
+import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:opennutritracker/generated/l10n_en.dart';
 
@@ -42,6 +44,16 @@ class _CalendarDayBloc extends Fake implements CalendarDayBloc {
 class _RecipesBloc extends Fake implements RecipesBloc {
   @override
   void add(RecipesEvent event) {}
+}
+
+class _TrendsBloc extends Fake implements TrendsBloc {
+  @override
+  void add(TrendsEvent event) {}
+}
+
+class _CustomMealsBloc extends Fake implements CustomMealsBloc {
+  @override
+  void add(CustomMealsEvent event) {}
 }
 
 class _Export extends Fake implements ExportDataUsecase {}
@@ -120,7 +132,9 @@ void main() {
       ..registerSingleton<HomeBloc>(_HomeBloc())
       ..registerSingleton<DiaryBloc>(_DiaryBloc())
       ..registerSingleton<CalendarDayBloc>(_CalendarDayBloc())
+      ..registerSingleton<TrendsBloc>(_TrendsBloc())
       ..registerSingleton<RecipesBloc>(_RecipesBloc())
+      ..registerSingleton<CustomMealsBloc>(_CustomMealsBloc())
       ..registerSingleton<ExportImportBloc>(
         ExportImportBloc(
           _Export(),

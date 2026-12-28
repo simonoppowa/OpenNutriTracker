@@ -2,10 +2,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
-import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
-import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
-import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
-import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_recipes_json_usecase.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_error_text.dart';
@@ -38,9 +34,6 @@ class _ImportCustomFoodDataDialogState
       'https://apps.apple.com/us/app/open-food-facts-product-scan/id588797948';
 
   final _exportImportBloc = locator<ExportImportBloc>();
-  final _homeBloc = locator<HomeBloc>();
-  final _diaryBloc = locator<DiaryBloc>();
-  final _calendarDayBloc = locator<CalendarDayBloc>();
 
   _ImportFormat _selectedFormat = _ImportFormat.csv;
 
@@ -145,11 +138,8 @@ class _ImportCustomFoodDataDialogState
                     ],
                   );
                 } else if (state is CsvImportResultState) {
-                  refreshScreens();
                   return _buildCsvResult(context, state);
                 } else if (state is RecipeCsvImportResultState) {
-                  refreshScreens();
-                  locator<RecipesBloc>().add(const LoadRecipesEvent());
                   final summary = state.skipped == 0
                       ? S
                           .of(context)
@@ -174,7 +164,6 @@ class _ImportCustomFoodDataDialogState
                   return _errorRow(
                       context, S.of(context).csvImportErrorLabel);
                 } else if (state is JsonImportResultState) {
-                  refreshScreens();
                   final summary = state.errorMessages.isEmpty
                       ? S.of(context).csvImportSuccessLabel(state.imported)
                       : S.of(context).csvImportPartialLabel(
@@ -192,8 +181,6 @@ class _ImportCustomFoodDataDialogState
                     state.errorMessages,
                   );
                 } else if (state is RecipeJsonImportResultState) {
-                  refreshScreens();
-                  locator<RecipesBloc>().add(const LoadRecipesEvent());
                   final summary = state.skipped == 0
                       ? S.of(context).csvImportSuccessLabel(state.imported)
                       : S.of(context).csvImportPartialLabel(
@@ -447,11 +434,5 @@ class _ImportCustomFoodDataDialogState
     );
     if (answer == true && mounted) setState(() => _downloadingPhotos = true);
     return answer;
-  }
-
-  void refreshScreens() {
-    _homeBloc.add(const LoadItemsEvent());
-    _diaryBloc.add(const LoadDiaryYearEvent());
-    _calendarDayBloc.add(RefreshCalendarDayEvent());
   }
 }
