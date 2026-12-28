@@ -529,8 +529,13 @@ All CSV files use UTF-8, comma as the field separator, `\n` as the line
 terminator, and the same minimal quoting rules as the existing CSV importer
 (`lib/core/utils/csv_row_parser.dart`):
 
-- A cell is wrapped in double quotes when it contains `,`, `"`, `\n`, or `\r`.
+- A cell is wrapped in double quotes when it contains `,`, `"`, `\n`, or `\r`,
+  or has spaces around it.
 - Embedded double quotes inside a quoted cell are escaped by doubling: `""`.
+- A quoted cell is read exactly as written, line breaks included. Spaces around
+  an unquoted one are dropped. Builds up to 2.7.0 cannot read a file with a line
+  break in a cell.
+- A row whose quotes do not pair up counts as not parsing, so the zip is rejected.
 - Empty cells represent `null` for nullable columns.
 - Numeric cells accept `.` or `,` as the decimal mark; the exporter always
   writes `.`.

@@ -195,5 +195,42 @@ void main() {
       expect(result.errors.first, contains('too many columns'));
       expect(result.errors.first, contains('"1,5"'));
     });
+
+    test('line breaks inside quoted fields are kept', () {
+      const csv = 'recipe_name,recipe_description,ingredient_name,'
+          'ingredient_amount,ingredient_unit,ingredient_kcal_100\r\n'
+          'Cake,"Mix.\r\nBake, ""slowly"".\nEat.","Flour\nwhite",200,g,340\r\n'
+          'Cake,,Sugar,150,g,387\r\n\r\n';
+
+      final result = CsvRecipeImporter.parse(csv);
+
+      expect(result.errors, isEmpty);
+      final recipe = result.recipes.single.recipe;
+      expect(recipe.description, 'Mix.\r\nBake, "slowly".\nEat.');
+      expect(recipe.ingredients.map((i) => i.snapshotMeal.name), [
+        'Flour\nwhite',
+        'Sugar',
+      ]);
+    });
+
+    test('an unclosed quote skips its row and keeps the ones after it', () {
+      const csv = 'recipe_name,ingredient_name,ingredient_amount,'
+          'ingredient_unit,ingredient_kcal_100\n'
+          'Cake,"Flour,200,g,340\n'
+          'Cake,Sugar,150,g,387\n'
+          'Bread,"Flour, white",500,g,340\n';
+
+      final result = CsvRecipeImporter.parse(csv);
+
+      expect(
+        result.errors.single,
+        allOf(startsWith('Row 2:'), contains('double quote')),
+      );
+      expect(result.recipes.map((r) => r.recipe.name), ['Cake', 'Bread']);
+      expect(
+        result.recipes.first.recipe.ingredients.single.snapshotMeal.name,
+        'Sugar',
+      );
+    });
   });
 }

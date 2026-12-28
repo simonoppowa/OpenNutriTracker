@@ -90,20 +90,16 @@ class CsvRecipeImporter {
   };
 
   static CsvRecipeImportResult parse(String csvContent) {
-    final lines = csvContent
-        .split(RegExp(r'\r?\n'))
-        .where((l) => l.trim().isNotEmpty)
-        .toList();
+    final rows = CsvRowParser.splitRows(csvContent);
 
-    if (lines.isEmpty) {
+    if (rows.isEmpty) {
       return const CsvRecipeImportResult(
         recipes: [],
         errors: ['CSV file is empty'],
       );
     }
 
-    // Headers never carry decimal-comma payloads; parse strict.
-    final headerCells = CsvRowParser.splitRow(lines.first)
+    final headerCells = (rows.first ?? const <String>[])
         .map((c) => c.trim().toLowerCase())
         .toList();
     final missingRequired = requiredColumns
@@ -123,9 +119,15 @@ class CsvRecipeImporter {
     final groups = <String, _RecipeGroup>{};
     final errors = <String>[];
 
-    for (var i = 1; i < lines.length; i++) {
+    for (var i = 1; i < rows.length; i++) {
       final rowNum = i + 1; // 1-based, including the header
-      final cells = CsvRowParser.splitRow(lines[i]);
+      final cells = rows[i];
+      if (cells == null) {
+        errors.add(
+            'Row $rowNum: a double quote is missing or not needed. A cell '
+            'that starts with one has to end with one.');
+        continue;
+      }
       if (cells.length < headerCells.length) {
         errors.add('Row $rowNum: too few columns');
         continue;

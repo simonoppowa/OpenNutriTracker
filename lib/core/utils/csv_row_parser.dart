@@ -1,5 +1,5 @@
-/// Minimal CSV row splitter shared between the meal-import and recipe-
-/// import flows. The food-label use case doesn't justify pulling in a
+/// Minimal CSV reader shared between the meal-import, recipe-import and
+/// backup flows. The food-label use case doesn't justify pulling in a
 /// full CSV package: rows are short, headers are known, and the only
 /// quoting subtlety worth handling here is `""` as the escape for an
 /// embedded quote.
@@ -13,32 +13,103 @@
 /// "too many columns" error path, and the in-app sample CSVs set the
 /// expectation by example.
 class CsvRowParser {
-  /// Split [line] into cells. Handles double-quoted fields (with
-  /// `""` as the escape for an embedded quote). All other commas
-  /// outside of quotes are treated as field separators.
-  static List<String> splitRow(String line) {
+  /// The rows of [csv] without its blank lines. A quoted cell may hold line
+  /// breaks, with `""` as the escape for an embedded quote, and comes back
+  /// exactly as written. All other cells are trimmed.
+  ///
+  /// A row whose quotes do not pair up is null, and reading goes on with the
+  /// line after the one it starts on. A missing quote can also pair up with
+  /// one in a later row and take the rows between with it, so a row with a
+  /// line break in a cell is held to more: its quotes stand only around
+  /// whole cells, and it has as many cells as the first row. The latter also
+  /// goes for a row that ends inside a quote opened in the middle of a cell.
+  static List<List<String>?> splitRows(String csv) {
+    final rows = <List<String>?>[];
+    var start = 0;
+    while (start < csv.length) {
+      final row = _readRow(
+        csv,
+        start,
+        rows.isEmpty ? null : rows.first?.length,
+      );
+      var end = row?.end ?? csv.indexOf('\n', start);
+      if (end < 0) end = csv.length;
+      if (csv.substring(start, end).trim().isNotEmpty) rows.add(row?.cells);
+      start = end + 1;
+    }
+    return rows;
+  }
+
+  /// The row that begins at [start] and where its last line ends, or null
+  /// when its quotes do not pair up.
+  static ({List<String> cells, int end})? _readRow(
+    String csv,
+    int start,
+    int? columns,
+  ) {
     final cells = <String>[];
     final buf = StringBuffer();
     var inQuotes = false;
+    // The cell is blank so far, so a quote here opens it.
+    var atCellStart = true;
+    // The cell is one pair of quotes, and [closedAt] is its length.
+    var isQuoted = false;
+    var closedAt = 0;
+    var hasLineBreak = false;
+    // A quote stands somewhere else than around a whole cell.
+    var hasStrayQuote = false;
 
-    for (var i = 0; i < line.length; i++) {
-      final ch = line[i];
-      if (ch == '"') {
-        if (inQuotes && i + 1 < line.length && line[i + 1] == '"') {
+    for (var i = start; ; i++) {
+      final ch = i < csv.length ? csv[i] : null;
+      final isLineEnd = ch == null || ch == '\n';
+      // A stray quote, as in `Pizza 12"`, only reaches to the end of its line.
+      if (inQuotes && !(isLineEnd && hasStrayQuote)) {
+        if (ch == null) return null;
+        if (ch != '"') {
+          hasLineBreak = hasLineBreak || ch == '\n';
+          buf.write(ch);
+        } else if (i + 1 < csv.length && csv[i + 1] == '"') {
           buf.write('"');
           i++;
         } else {
-          inQuotes = !inQuotes;
+          inQuotes = false;
+          closedAt = buf.length;
         }
-      } else if (ch == ',' && !inQuotes) {
-        cells.add(buf.toString());
+      } else if (ch == '"') {
+        inQuotes = true;
+        if (atCellStart) {
+          atCellStart = false;
+          isQuoted = true;
+          buf.clear();
+        } else {
+          isQuoted = false;
+          hasStrayQuote = true;
+        }
+      } else if (isLineEnd || ch == ',') {
+        final cell = buf.toString();
+        cells.add(
+          isQuoted && !inQuotes ? cell.substring(0, closedAt) : cell.trim(),
+        );
+        if (isLineEnd) {
+          final isDoubtful = hasLineBreak || inQuotes;
+          if (isDoubtful && cells.length != (columns ?? cells.length)) {
+            return null;
+          }
+          return (cells: cells, end: i);
+        }
         buf.clear();
+        atCellStart = true;
+        isQuoted = false;
       } else {
+        if ((atCellStart || isQuoted) && ch.trim().isNotEmpty) {
+          hasStrayQuote = hasStrayQuote || isQuoted;
+          atCellStart = false;
+          isQuoted = false;
+        }
         buf.write(ch);
       }
+      if (hasLineBreak && hasStrayQuote) return null;
     }
-    cells.add(buf.toString());
-    return cells;
   }
 
   /// Parse [raw] as a double, accepting either `.` or `,` as the
