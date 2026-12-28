@@ -47,6 +47,97 @@ void main() {
     },
   );
 
+  group('the fasting alarm, which every profile shares', () {
+    const timezoneChannel = MethodChannel('flutter_timezone');
+    const notificationsChannel = MethodChannel(
+      'dexterous.com/flutter/local_notifications',
+    );
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+    // What the OS holds, by notification id.
+    late Map<int, Map<Object?, Object?>> pending;
+
+    setUp(() {
+      pending = {};
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      FlutterLocalNotificationsPlatform.instance =
+          AndroidFlutterLocalNotificationsPlugin();
+      messenger.setMockMethodCallHandler(
+        timezoneChannel,
+        (_) async => <String, Object>{'identifier': 'Europe/Berlin'},
+      );
+      messenger.setMockMethodCallHandler(notificationsChannel, (call) async {
+        switch (call.method) {
+          case 'zonedSchedule':
+            final request = call.arguments as Map<Object?, Object?>;
+            pending[request['id'] as int] = request;
+            return null;
+          case 'cancel':
+            pending.remove((call.arguments as Map<Object?, Object?>)['id']);
+            return null;
+          case 'pendingNotificationRequests':
+            return pending.values.toList();
+        }
+        return true;
+      });
+    });
+
+    tearDown(() {
+      messenger.setMockMethodCallHandler(timezoneChannel, null);
+      messenger.setMockMethodCallHandler(notificationsChannel, null);
+      debugDefaultTargetPlatformOverride = null;
+      tz.setLocalLocation(tz.UTC);
+    });
+
+    Future<NotificationService> withFast(String sessionId) async {
+      final service = NotificationService();
+      await service.scheduleDailyReminder(
+        hour: 8,
+        minute: 0,
+        title: 'title',
+        body: 'body',
+        channelName: 'name',
+        channelDescription: 'description',
+      );
+      await service.scheduleFastingComplete(
+        sessionId: sessionId,
+        when: DateTime.now().add(const Duration(hours: 1)),
+        title: 'title',
+        body: 'body',
+        channelName: 'name',
+        channelDescription: 'description',
+      );
+      expect(pending.keys, {0, 1}, reason: 'setup');
+      return service;
+    }
+
+    test('is cancelled for a fast it was set for', () async {
+      final service = await withFast('mine');
+      await service.cancelFastingCompleteOf({'older', 'mine'});
+      expect(pending.keys, {0});
+    });
+
+    test("stays when it is for another profile's fast", () async {
+      final service = await withFast('theirs');
+      await service.cancelFastingCompleteOf({'mine'});
+      await service.cancelFastingCompleteOf({});
+      expect(pending.keys, {0, 1});
+    });
+
+    test('stays when an older version set it, without a fast', () async {
+      final service = await withFast('mine');
+      pending[1]!['payload'] = '';
+      await service.cancelFastingCompleteOf({'mine'});
+      expect(pending.keys, {0, 1});
+    });
+
+    test('nothing pending is not an error', () async {
+      await NotificationService().cancelFastingCompleteOf({'mine'});
+      expect(pending, isEmpty);
+    });
+  });
+
   group('NotificationService.computeNextOccurrence', () {
     test('returns today when the slot is later today', () {
       final ny = tz.getLocation('America/New_York');

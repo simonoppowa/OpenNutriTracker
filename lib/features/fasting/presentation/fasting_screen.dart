@@ -434,6 +434,7 @@ class _FastingScreenState extends State<FastingScreen> {
     if (!context.mounted) return;
     final l10n = S.of(context);
     await notificationService.scheduleFastingComplete(
+      sessionId: state.session.id,
       when: when,
       title: l10n.fastingNotificationCompleteTitle,
       body: l10n.fastingNotificationCompleteBody,
