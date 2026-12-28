@@ -43,8 +43,12 @@ class IntakeVerticalList extends StatefulWidget {
   final Function(BuildContext, IntakeEntity)? onItemLongPressedCallback;
   final Function(bool)? onItemDragCallback;
   final Function(BuildContext, IntakeEntity, bool)? onItemTappedCallback;
-  final Function(IntakeEntity intake, TrackedDayEntity? trackedDayEntity,
-      AddMealType? type)? onCopyIntakeCallback;
+
+  /// Copies the whole section to today, into the meal picked from its menu.
+  /// The stamp is the profile the entries belong to: a switch can land while
+  /// the meal is being picked.
+  final Function(List<IntakeEntity> intakes, AddMealType type,
+      ProfileStamp startedOn)? onCopyIntakeCallback;
   final TrackedDayEntity? trackedDayEntity;
   // #150: optional recommended kcal target for this meal section. When
   // supplied and > 0, the section header shows "consumed / target kcal" so
@@ -248,6 +252,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                       // open (#1360), rebuilding this list for that day.
                       final intakes = widget.intakeList;
                       final onDeleteIntake = widget.onDeleteIntakeCallback;
+                      final onCopyIntakes = widget.onCopyIntakeCallback;
+                      final startedOn = ProfileStamp.now();
                       final trackedDay = widget.trackedDayEntity;
                       switch (selection) {
                         case VerticalListPopupMenuSelections.onCopy:
@@ -258,10 +264,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                                   context: context,
                                   builder: (context) => copyDialog);
                           if (selectedMealType != null) {
-                            for (IntakeEntity intake in intakes) {
-                              widget.onCopyIntakeCallback!(
-                                  intake, null, selectedMealType);
-                            }
+                            onCopyIntakes!(
+                                intakes, selectedMealType, startedOn);
                           }
                           break;
                         case VerticalListPopupMenuSelections.onDelete:

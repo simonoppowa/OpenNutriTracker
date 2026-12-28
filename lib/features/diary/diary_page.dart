@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/utils/calc/met_calc.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -181,6 +182,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
                 onDeleteIntake: _onDeleteIntakeItem,
                 onDeleteActivity: _onDeleteActivityItem,
                 onCopyIntake: _onCopyIntakeItem,
+                onCopyIntakes: _onCopyIntakeItems,
                 onCopyActivity: _onCopyActivityItem,
                 onEditIntake: _onEditIntakeItem,
                 onEditActivity: _onEditActivityItem,
@@ -263,6 +265,45 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
         SnackBar(content: Text(S.of(context).itemDeletedSnackbar)),
       );
     }
+  }
+
+  /// Copies a whole meal section to today: all of its entries or none, with
+  /// one message and one reload.
+  void _onCopyIntakeItems(
+    List<IntakeEntity> intakes,
+    AddMealType type,
+    ProfileStamp startedOn,
+  ) async {
+    // A profile switch replaced the page while the meal was being picked.
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    String? message;
+    var stored = false;
+    try {
+      stored = await _mealDetailBloc.copyIntakes(
+        intakes,
+        type.getIntakeType(),
+        DateTime.now(),
+        startedOn: startedOn,
+      );
+      if (!stored) message = s.infoIntakeProfileChangedLabel;
+    } catch (error, stackTrace) {
+      log.severe('Copying the meal section failed', error, stackTrace);
+      Sentry.captureException(error, stackTrace: stackTrace);
+      stored = error is CopyNotUndoneException;
+      message = stored
+          ? s.copyToProfileFailedSnackbar
+          : s.infoIntakeNotSavedLabel;
+    }
+    if (message != null) {
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+    if (!stored) return;
+    _diaryBloc.add(const LoadDiaryYearEvent());
+    _diaryBloc.updateHomePage();
   }
 
   void _onCopyIntakeItem(
