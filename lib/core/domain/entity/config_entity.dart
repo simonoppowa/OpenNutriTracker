@@ -52,6 +52,10 @@ class ConfigEntity extends Equatable {
   final bool notificationsEnabled;
   final int notificationHour;
   final int notificationMinute;
+
+  /// #538: leave the daily reminder out on a day that already has food
+  /// logged. False keeps it every day.
+  final bool reminderSkipsLoggedDays;
   final String? selectedLocale;
   final bool showMicronutrients; // #237
   final bool usesKilojoules; // #177
@@ -264,6 +268,7 @@ class ConfigEntity extends Equatable {
     this.notificationsEnabled = false,
     this.notificationHour = 8,
     this.notificationMinute = 0,
+    this.reminderSkipsLoggedDays = false,
     this.selectedLocale,
     this.showMicronutrients = false,
     this.usesKilojoules = false,
@@ -381,6 +386,7 @@ class ConfigEntity extends Equatable {
     notificationsEnabled: dbo.notificationsEnabled ?? false,
     notificationHour: dbo.notificationHour ?? 8,
     notificationMinute: dbo.notificationMinute ?? 0,
+    reminderSkipsLoggedDays: dbo.reminderSkipsLoggedDays ?? false,
     selectedLocale: dbo.selectedLocale,
     showMicronutrients: dbo.showMicronutrients ?? false,
     usesKilojoules: dbo.usesKilojoules ?? false,
@@ -512,6 +518,7 @@ class ConfigEntity extends Equatable {
     notificationsEnabled,
     notificationHour,
     notificationMinute,
+    reminderSkipsLoggedDays,
     selectedLocale,
     showMicronutrients,
     usesKilojoules,
