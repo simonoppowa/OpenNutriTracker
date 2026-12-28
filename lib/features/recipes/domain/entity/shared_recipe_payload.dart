@@ -22,6 +22,11 @@ num? _compact(double? v) {
   return double.parse(v.toStringAsFixed(1));
 }
 
+// Two decimals, as many as the amount field takes: at one, 0.25 kg arrived
+// as 0.3 kg.
+num _compactAmount(double v) =>
+    v == v.truncateToDouble() ? v.toInt() : double.parse(v.toStringAsFixed(2));
+
 double? _toDouble(dynamic v) => (v as num?)?.toDouble();
 
 /// Compact array form of one recipe ingredient. Field order:
@@ -112,7 +117,7 @@ class SharedRecipeIngredient {
   List<dynamic> toArray() => [
         name,
         brands,
-        _compact(amount),
+        _compactAmount(amount),
         unit,
         _compact(convertedAmountG),
         _compact(energyKcal100),
@@ -128,6 +133,12 @@ class SharedRecipeIngredient {
       ];
 
   RecipeIngredientEntity toIngredient() {
+    // The payload has no serving size, but its numbers give the weight.
+    final servingWeightG = RecipeIngredientEntity.servingWeightOf(
+      amount: amount,
+      unit: unit,
+      convertedAmountG: convertedAmountG,
+    );
     final meal = MealEntity(
       code: IdGenerator.getUniqueID(),
       name: name,
@@ -137,8 +148,8 @@ class SharedRecipeIngredient {
       url: null,
       mealQuantity: null,
       mealUnit: null,
-      servingQuantity: null,
-      servingUnit: null,
+      servingQuantity: servingWeightG,
+      servingUnit: servingWeightG == null ? null : 'g/ml',
       servingSize: null,
       nutriments: MealNutrimentsEntity(
         energyKcal100: energyKcal100,
