@@ -71,7 +71,7 @@ void main() {
   }
 
   Future<List<String>> search(WidgetTester tester, String text) async {
-    await tester.enterText(find.byType(TextField), text);
+    await tester.enterText(find.byType(TextField).first, text);
     await tester.pumpAndSettle();
     final state = bloc.state as ActivitiesLoadedState;
     return [for (final activity in state.activities) activity.code];
