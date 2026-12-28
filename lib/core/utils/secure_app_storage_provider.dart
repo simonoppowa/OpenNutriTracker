@@ -45,33 +45,40 @@ class SecureAppStorageProvider {
     iOptions: _iOSOptions,
   );
 
-  Future<Uint8List> getHiveEncryptionKey() async {
-    if (await _secureStorage.containsKey(key: _hiveEncryptionTag)) {
-      final raw = await _secureStorage.read(key: _hiveEncryptionTag);
-      if (raw == null || raw.isEmpty) {
-        throw HiveStorageIntegrityException.emptyKey();
-      }
-      final Uint8List key;
-      try {
-        key = base64Url.decode(raw);
-      } on FormatException catch (error, stackTrace) {
-        // Malformed/partial secure-storage values must not bypass the typed
-        // integrity path and crash bootstrap as an unrelated FormatException.
-        Error.throwWithStackTrace(
-          HiveStorageIntegrityException.malformedKey(error),
-          stackTrace,
-        );
-      }
-      // HiveAesCipher requires exactly 32 bytes; a truncated/corrupted
-      // value would otherwise surface later as an untyped ArgumentError
-      // or HiveError and bypass the bootstrap integrity path.
-      if (key.length != 32) {
-        throw HiveStorageIntegrityException.malformedKey(
-          FormatException('expected 32 bytes, got ${key.length}'),
-        );
-      }
-      return key;
+  /// The stored key, or null when there is none. Unlike
+  /// [getHiveEncryptionKey] it never creates one.
+  Future<Uint8List?> readHiveEncryptionKey() async {
+    if (!await _secureStorage.containsKey(key: _hiveEncryptionTag)) return null;
+
+    final raw = await _secureStorage.read(key: _hiveEncryptionTag);
+    if (raw == null || raw.isEmpty) {
+      throw HiveStorageIntegrityException.emptyKey();
     }
+    final Uint8List key;
+    try {
+      key = base64Url.decode(raw);
+    } on FormatException catch (error, stackTrace) {
+      // Malformed/partial secure-storage values must not bypass the typed
+      // integrity path and crash bootstrap as an unrelated FormatException.
+      Error.throwWithStackTrace(
+        HiveStorageIntegrityException.malformedKey(error),
+        stackTrace,
+      );
+    }
+    // HiveAesCipher requires exactly 32 bytes; a truncated/corrupted
+    // value would otherwise surface later as an untyped ArgumentError
+    // or HiveError and bypass the bootstrap integrity path.
+    if (key.length != 32) {
+      throw HiveStorageIntegrityException.malformedKey(
+        FormatException('expected 32 bytes, got ${key.length}'),
+      );
+    }
+    return key;
+  }
+
+  Future<Uint8List> getHiveEncryptionKey() async {
+    final storedKey = await readHiveEncryptionKey();
+    if (storedKey != null) return storedKey;
 
     // Key missing. Only mint a fresh key on a true first install. If any
     // encrypted Hive files already exist on disk, creating a new key would

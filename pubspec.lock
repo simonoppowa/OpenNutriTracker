@@ -839,14 +839,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.10.0"
-  horizontal_picker:
-    dependency: "direct main"
-    description:
-      name: horizontal_picker
-      sha256: "0b7303c353d5b824046fd23f2f87bf9c08cc21725a3bdca2613b95843db836d4"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.2.0"
   http:
     dependency: "direct main"
     description:
@@ -960,7 +952,7 @@ packages:
     source: hosted
     version: "0.5.5"
   in_app_purchase_platform_interface:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: in_app_purchase_platform_interface
       sha256: "0b0076cac8ce4fa7048f01e76af8b123aeb6a7c4e0dea2a5206d6664454f3e36"
@@ -1260,14 +1252,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.3.0"
-  percent_indicator:
-    dependency: "direct main"
-    description:
-      name: percent_indicator
-      sha256: "157d29133bbc6ecb11f923d36e7960a96a3f28837549a20b65e5135729f0f9fd"
-      url: "https://pub.dev"
-    source: hosted
-    version: "4.2.5"
   petitparser:
     dependency: transitive
     description:

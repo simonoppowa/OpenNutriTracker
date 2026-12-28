@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:opennutritracker/core/presentation/widgets/main_destination.dart';
+import 'package:opennutritracker/features/quick_snack/presentation/widgets/quick_snack_long_press.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// The main screen's tabs and Add button as floating Liquid Glass, for iOS 26
@@ -16,12 +17,16 @@ class GlassBottomBar extends StatelessWidget {
   final ValueChanged<int> onDestinationSelected;
   final VoidCallback onAddPressed;
 
+  /// See [QuickSnackLongPress.pickedDay].
+  final DateTime? Function()? pickedDay;
+
   const GlassBottomBar({
     super.key,
     required this.destinations,
     required this.selectedIndex,
     required this.onDestinationSelected,
     required this.onAddPressed,
+    this.pickedDay,
   });
 
   // The metrics of the iOS 26 tab bar.
@@ -144,20 +149,23 @@ class GlassBottomBar extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     // Merged, as GlassButton keeps its label and tap action on a node of its
     // own, where a UI driver looking for the identifier would miss them.
-    return MergeSemantics(
-      child: Semantics(
-        identifier: 'fab-add-item',
-        child: GlassButton(
-          onTap: onAddPressed,
-          label: S.of(context).addLabel,
-          icon: const Icon(Icons.add),
-          width: _height,
-          height: _height,
-          iconSize: 30,
-          style: GlassButtonStyle.prominent,
-          tintColor: colorScheme.primary,
-          iconColor: colorScheme.onPrimary,
-          quality: GlassQuality.premium,
+    return QuickSnackLongPress(
+      pickedDay: pickedDay,
+      child: MergeSemantics(
+        child: Semantics(
+          identifier: 'fab-add-item',
+          child: GlassButton(
+            onTap: onAddPressed,
+            label: S.of(context).addLabel,
+            icon: const Icon(Icons.add),
+            width: _height,
+            height: _height,
+            iconSize: 30,
+            style: GlassButtonStyle.prominent,
+            tintColor: colorScheme.primary,
+            iconColor: colorScheme.onPrimary,
+            quality: GlassQuality.premium,
+          ),
         ),
       ),
     );

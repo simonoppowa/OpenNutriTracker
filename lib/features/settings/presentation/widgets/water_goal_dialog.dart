@@ -111,6 +111,20 @@ class _WaterGoalDialogState extends State<WaterGoalDialog> {
     _controller.text = clamped.toString();
   }
 
+  /// Set while a save runs, so a second tap on OK does nothing. A save that
+  /// fails lets the user try again.
+  bool _saving = false;
+
+  Future<void> _onSavePressed() async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      await _save();
+    } finally {
+      _saving = false;
+    }
+  }
+
   Future<void> _save() async {
     // Apply any value still sitting in the text field, so typing a
     // number and tapping OK works without pressing Done first.
@@ -120,7 +134,10 @@ class _WaterGoalDialogState extends State<WaterGoalDialog> {
     widget.homeBloc.add(const LoadItemsEvent());
     locator<ProfileBloc>().add(LoadProfileEvent());
     reloadDiaryAndTrends();
-    if (!mounted) return;
+    // Back, Cancel or a tap outside during the save has closed the dialog
+    // already, and it stays mounted while it fades out: another pop would
+    // close the main screen below it.
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
     Navigator.of(context).pop();
   }
 
@@ -214,7 +231,7 @@ class _WaterGoalDialogState extends State<WaterGoalDialog> {
         Semantics(
           identifier: 'water-goal-save',
           child: TextButton(
-            onPressed: _loaded ? _save : null,
+            onPressed: _loaded ? _onSavePressed : null,
             child: Text(s.dialogOKLabel),
           ),
         ),

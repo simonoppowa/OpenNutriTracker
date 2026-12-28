@@ -36,12 +36,14 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/profile_page.dart';
+import 'package:opennutritracker/features/quick_snack/presentation/widgets/quick_snack_panel.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../../fixture/user_entity_fixtures.dart';
+import '../../helpers/test_l10n.dart';
 
 // #1675: on iOS 26 and later the main screen has a floating glass bar. Android
 // and older iOS keep the Material bar with its notched, centre-docked button.
@@ -320,6 +322,42 @@ void main() {
         await tester.tap(id('fab-add-item'));
         await settle(tester);
         expect(find.byType(AddItemBottomSheet), findsOneWidget);
+        expect(find.byType(QuickSnackPanel), findsNothing);
+      });
+
+      testWidgets('a long press on the add button opens the quick snack', (
+        tester,
+      ) async {
+        await pumpMainScreen(tester);
+
+        await tester.longPress(id('fab-add-item'));
+        await settle(tester);
+        expect(find.byType(QuickSnackPanel), findsOneWidget);
+        expect(find.byType(AddItemBottomSheet), findsNothing);
+        expect(
+          tester.getRect(find.byType(QuickSnackPanel)).bottom,
+          lessThan(tester.getRect(id('fab-add-item')).top),
+        );
+      });
+
+      testWidgets('a screen reader gets the quick snack on the add button', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await pumpMainScreen(tester);
+
+        expect(
+          tester
+              .getSemantics(id('fab-add-item'))
+              .getSemanticsData()
+              .customSemanticsActionIds,
+          contains(
+            CustomSemanticsAction.getIdentifier(
+              CustomSemanticsAction(label: l10nEn.quickSnackTitle),
+            ),
+          ),
+        );
+        handle.dispose();
       });
     });
   }
