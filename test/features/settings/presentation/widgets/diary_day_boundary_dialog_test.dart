@@ -73,6 +73,8 @@ void main() {
     expect(recorder.trendsReloaded, isTrue);
     expect(recorder.diaryReloaded, isTrue);
     expect(recorder.calendarDayReloaded, isTrue);
+    // Food may have moved to or from the day of the next reminder (#538).
+    expect(recorder.reminderChecked, isTrue);
     expect(recorder.log.first, 'setDayStartOffset');
   });
 }

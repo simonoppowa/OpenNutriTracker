@@ -226,6 +226,12 @@ class ConfigDBO extends HiveObject {
   // 43 to 55 are in use by open PRs.
   @HiveField(56)
   List<String>? extraMeals;
+  // #538: whether the daily reminder is left out on a day that already has
+  // food logged. Device-wide, like the reminder itself. Null means no, so an
+  // existing install keeps its reminder every day. Fields 43 to 61 are used
+  // or reserved by open PRs.
+  @HiveField(62)
+  bool? reminderSkipsLoggedDays;
 
   // #1316: the goals set under Settings → Nutrient goals, keyed by
   // [NutrientGoalKeys]. Every tracked day created afterwards starts with
@@ -280,6 +286,7 @@ class ConfigDBO extends HiveObject {
     this.localeSyncSeeded,
     this.hasLeftTip,
     this.extraMeals,
+    this.reminderSkipsLoggedDays,
     this.userNutrientGoals,
   });
 

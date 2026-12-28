@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
+import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/l10n/app_locales.dart';
 import 'package:opennutritracker/core/presentation/main_screen.dart';
@@ -21,6 +22,7 @@ import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/utils/app_locale_service.dart';
 import 'package:opennutritracker/core/utils/app_locale_sync.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
+import 'package:opennutritracker/core/utils/data_files_copy.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/core/utils/env.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
@@ -105,6 +107,7 @@ Future<void> _bootstrapApp({bool locatorReady = false}) async {
         errorCode: error.code,
         backupFolders: backupFolders,
         onRetry: _bootstrapApp,
+        onSaveFiles: DataFilesCopy(errorCode: error.code).save,
         damagedBoxes: error.damagedBoxes,
         onRecover: error.recover,
       ),
@@ -180,6 +183,11 @@ Future<void> _startApp() async {
   // Not awaited: it queues on the scheduler at once, so Settings still runs
   // after it, but start-up never waits on (or fails with) the plugin.
   unawaited(_refreshDailyReminder(savedLocale));
+  // #538: logging food can leave the next reminder out, and deleting it can
+  // bring that reminder back.
+  locator<IntakeRepository>().listen(
+    locator<DailyReminderScheduler>().foodChanged,
+  );
   final hasAcceptedAnonymousData = await configRepo
       .getConfigHasAcceptedAnonymousData();
   final savedAppTheme = await configRepo.getConfigAppTheme();

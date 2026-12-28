@@ -1,0 +1,182 @@
+import 'package:flutter/material.dart';
+
+/// A ruler that is dragged sideways to pick a number, with a fixed marker in
+/// the middle.
+///
+/// The ruler shows [divisions] equal steps from [minValue] to [maxValue],
+/// labelled with one decimal, and opens on the middle one. Nothing is reported
+/// or highlighted until it is moved. From then on [onChanged] gets the value
+/// under the marker, rounded to one decimal, each time another step reaches it.
+/// The ruler rests wherever it is let go; it does not snap to a step.
+class HorizontalPicker extends StatefulWidget {
+  final double height;
+
+  /// The limits are read once, when the picker is first built. The dialogs
+  /// compute them around the selected value, so following later changes would
+  /// move the ruler away under the finger.
+  final double minValue;
+  final double maxValue;
+  final int divisions;
+  final String suffix;
+  final ValueChanged<double> onChanged;
+
+  const HorizontalPicker({
+    super.key,
+    required this.height,
+    required this.minValue,
+    required this.maxValue,
+    required this.divisions,
+    required this.suffix,
+    required this.onChanged,
+  }) : assert(minValue < maxValue),
+       assert(divisions > 0);
+
+  @override
+  State<HorizontalPicker> createState() => _HorizontalPickerState();
+}
+
+class _HorizontalPickerState extends State<HorizontalPicker> {
+  static const _stepWidth = 60.0;
+  static final _markerColor = Colors.red.withAlpha(0x4D);
+
+  late final double _minValue;
+  late final double _step;
+  late final int _stepCount;
+  late final FixedExtentScrollController _controller;
+
+  int? _selected;
+
+  @override
+  void initState() {
+    super.initState();
+    _minValue = widget.minValue;
+    _step = (widget.maxValue - widget.minValue) / widget.divisions;
+    _stepCount = widget.divisions + 1;
+    _controller = FixedExtentScrollController(initialItem: _stepCount ~/ 2);
+  }
+
+  double _valueAt(int index) => ((_minValue + _step * index) * 10).round() / 10;
+
+  // Runs for every step that passes the marker, also during a fling.
+  void _select(int index) {
+    setState(() => _selected = index);
+    widget.onChanged(_valueAt(index));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: widget.height,
+      padding: const EdgeInsets.all(8),
+      alignment: Alignment.center,
+      child: Stack(
+        children: [
+          // The wheel only scrolls vertically, so it is turned on its side
+          // and each label is turned back.
+          RotatedBox(
+            quarterTurns: 3,
+            child: ListWheelScrollView.useDelegate(
+              controller: _controller,
+              itemExtent: _stepWidth,
+              onSelectedItemChanged: _select,
+              childDelegate: ListWheelChildBuilderDelegate(
+                childCount: _stepCount,
+                builder: (context, index) => FittedBox(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 1,
+                    ),
+                    child: RotatedBox(
+                      quarterTurns: 1,
+                      child: _StepLabel(
+                        value: _valueAt(index),
+                        suffix: widget.suffix,
+                        selected: index == _selected,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Container(
+            alignment: Alignment.center,
+            padding: const EdgeInsets.all(5),
+            child: Container(
+              width: 3,
+              decoration: BoxDecoration(
+                color: _markerColor,
+                borderRadius: const BorderRadius.all(Radius.circular(10)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One value on the ruler, with a tick above and below. The decimal is smaller
+/// than the whole number and left out when it is 0.
+class _StepLabel extends StatelessWidget {
+  final double value;
+  final String suffix;
+  final bool selected;
+
+  const _StepLabel({
+    required this.value,
+    required this.suffix,
+    required this.selected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? Colors.blue : Colors.grey;
+    final fontSize = selected ? 15.0 : 14.0;
+    final [whole, decimal] = value.toStringAsFixed(1).split('.');
+    final isWhole = decimal == '0';
+    final tick = Text('|', style: TextStyle(fontSize: 8, color: color));
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        tick,
+        const SizedBox(height: 5),
+        // RichText, not Text: the label is fitted into the width of a step,
+        // so it takes neither the system text size nor the dialog's style.
+        RichText(
+          text: TextSpan(
+            children: [
+              TextSpan(
+                text: whole,
+                style: TextStyle(
+                  fontSize: fontSize,
+                  color: color,
+                  fontWeight: isWhole ? FontWeight.w800 : FontWeight.w400,
+                ),
+              ),
+              if (!isWhole)
+                TextSpan(
+                  text: '.$decimal',
+                  style: TextStyle(fontSize: fontSize - 3, color: color),
+                ),
+              TextSpan(
+                text: suffix,
+                style: TextStyle(fontSize: fontSize, color: color),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 5),
+        tick,
+      ],
+    );
+  }
+}
