@@ -78,8 +78,9 @@ class _EditDialogState extends State<EditDialog> {
             child: Text(S.of(context).dialogDeleteLabel),
           ),
         ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
+        // Stacks at a large font on a narrow phone, where a Row overflows.
+        OverflowBar(
+          overflowAlignment: OverflowBarAlignment.end,
           children: [
             TextButton(
               onPressed: () {

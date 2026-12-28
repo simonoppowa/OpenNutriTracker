@@ -419,10 +419,11 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
       ),
     );
     if (changeIntakeAmount == EditDialog.deleteResult) {
-      // Asked as a long-press delete asks, and deleted on the same day.
-      if (!context.mounted) return;
+      // Asked as a long-press delete asks, and deleted on the same day. From
+      // the page, not the tapped card: a reload behind the dialog drops it.
+      if (!mounted) return;
       final delete = await showDialog<bool>(
-        context: context,
+        context: this.context,
         builder: (context) => const DeleteDialog(),
       );
       if (delete == true) _onDeleteIntakeItem(intakeEntity, day);

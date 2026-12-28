@@ -413,6 +413,27 @@ void main() {
     expect(rowOf(today)!.caloriesTracked, 500);
   });
 
+  testWidgets('the edit dialog\'s Delete still asks when the day was reloaded '
+      'behind it', (tester) async {
+    await setUpDiary(yesterdayHasRow: true);
+    await openYesterday(tester);
+    await tester.tap(find.text('Toast'));
+    await settle(tester);
+
+    // What coming back to the app does: the tapped card is gone for a frame.
+    final calendarDayBloc = locator<CalendarDayBloc>();
+    calendarDayBloc.emit(CalendarDayLoading());
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Toast', skipOffstage: false), findsNothing);
+    calendarDayBloc.add(LoadCalendarDayEvent(yesterday));
+    await settle(tester);
+    await tester.tap(find.bySemanticsIdentifier('edit-item-delete'));
+    await settle(tester);
+
+    expect(find.byType(DeleteDialog), findsOneWidget);
+  });
+
   group('#1360: "today" moving on while a dialog is open', () {
     late DateTime tomorrow;
 
