@@ -172,6 +172,32 @@ void main() {
     },
   );
 
+  test(
+    'an ingredient the JSON import stored per oz is offered per g',
+    () async {
+      final steak = MealEntity(
+        code: null,
+        name: 'Steak',
+        url: null,
+        mealQuantity: '4.0',
+        mealUnit: 'oz',
+        servingQuantity: null,
+        servingUnit: 'oz',
+        servingSize: '4.0 oz',
+        nutriments: food('Steak', kcal: 10000).nutriments,
+        source: MealSourceEntity.custom,
+      );
+      await recipeRepo.saveRecipe(
+        recipe('stew', [steak], updatedAt: DateTime(2026, 10, 1)),
+      );
+
+      final offered = (await usecase.getRecentIngredients()).single;
+
+      expect(offered.mealUnit, 'g');
+      expect(offered.nutriments.energyKcal100, closeTo(352.74, 0.01));
+    },
+  );
+
   test('an ingredient used in two recipes is offered once', () async {
     await recipeRepo.saveRecipe(
       recipe('shake', [protein, milk], updatedAt: DateTime(2026, 10, 1)),

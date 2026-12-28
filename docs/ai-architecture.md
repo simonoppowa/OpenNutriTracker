@@ -340,6 +340,14 @@ disclosure sentence for an unencrypted address precisely because that is what pe
 guard is not deciding *whether* plaintext happens but *where it may go* — see
 [the guardrails](#the-guardrails).
 
+**"A server you run" is what that option is for, not something the app checks.** The field takes
+any `https://` address, a company's hosted API included, and a machine at home may forward to one.
+The app does not try to tell these apart, so the disclosure names the address, says that whoever
+runs that server receives what is sent, and does not say who that is. Google's Gemini address is
+the one exception: there the disclosure names Google. Mistral's own hosts are recognised too, but
+only to set request limits (`mistral_endpoint.dart`); the disclosure treats them like any other
+address.
+
 **Two requests reach a server you run before any meal does.** One is the setup check described
 [below](#a-server-you-run-the-probe), which OK starts. The other is a `GET` to `/v1/models` on
 the address in the field, asked so the model box can offer a picker instead of a blank line.

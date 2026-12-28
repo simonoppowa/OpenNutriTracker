@@ -169,9 +169,11 @@ test_dst:
     test/unit_test/trends_calc_test.dart \
     test/unit_test/trends_bloc_test.dart \
     test/unit_test/demo_seeder_weight_log_test.dart \
-    test/features/trends/trends_page_calendar_days_test.dart
+    test/features/trends/trends_page_calendar_days_test.dart \
+    test/features/diary/presentation/widgets/daily_nutrient_panel_week_days_test.dart
   TZ=Africa/Cairo flutter test \
-    test/unit_test/skipped_midnight_day_label_test.dart
+    test/unit_test/skipped_midnight_day_label_test.dart \
+    test/features/diary/presentation/widgets/daily_nutrient_panel_week_days_test.dart
   TZ=America/Los_Angeles flutter test \
     test/unit_test/time_zone_travel_water_weight_test.dart \
     test/unit_test/tracked_day_range_time_zone_test.dart \
