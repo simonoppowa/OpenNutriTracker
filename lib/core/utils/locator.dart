@@ -386,6 +386,7 @@ Future<void> initLocator() async {
       addIntakes: locator<AddIntakesUsecase>(),
       favourites: locator<ToggleFavouriteMealUsecase>(),
       deleteIntake: locator<DeleteIntakeUsecase>(),
+      getIntake: locator<GetIntakeUsecase>(),
     ),
   );
   locator.registerFactory<ScannerBloc>(() => ScannerBloc(locator(), locator()));
@@ -821,5 +822,6 @@ Future<TrackedDayGoals> _currentTrackedDayGoals() async {
     carbs: await macroGoals.getCarbsGoal(kcal),
     fat: await macroGoals.getFatsGoal(kcal),
     protein: await macroGoals.getProteinsGoal(kcal),
+    weightGoal: locator<UserDataSource>().userDataOrNull?.effectiveGoal,
   );
 }

@@ -1100,6 +1100,38 @@ void main() {
       expect(_mealDetailBloc.writes.single.name, 'Oats');
     });
 
+    testWidgets('"Search all" below recent matches scrolls clear of the log '
+        'button above the keyboard', (tester) async {
+      await _register([_meal('Oats'), _meal('Oat milk')]);
+      await _openAddMeal(tester, []);
+      await _tapPlus(tester, 'Oats');
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(MealSearchBar),
+          matching: find.byType(TextField),
+        ),
+        'oat',
+      );
+      await tester.pumpAndSettle();
+
+      await tester.drag(
+        find.bySemanticsIdentifier('add-meal-recent-list'),
+        const Offset(0, -900),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .getBottomLeft(
+              find.bySemanticsIdentifier('add-meal-recent-search-all'),
+            )
+            .dy,
+        lessThanOrEqualTo(tester.getTopLeft(_logButton()).dy),
+      );
+    });
+
     testWidgets('+ on a thin search hit uses the full record\'s serving', (
       tester,
     ) async {
