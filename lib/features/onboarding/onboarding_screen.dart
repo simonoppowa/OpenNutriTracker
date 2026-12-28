@@ -119,7 +119,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _onCancelAddProfile(cancelToProfileId);
+        if (didPop) return;
+        _runAlone(() => _onCancelAddProfile(cancelToProfileId));
       },
       child: scaffold,
     );
@@ -215,6 +216,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           image: _defaultImageWidget,
           bodyWidget: OnboardingIntroPageBody(
             setPageContent: _setIntroPageData,
+            runDemoSetup: _runAlone,
             initialAcceptedPolicy: _introPageButtonActive,
             initialAcceptedDataCollection: selection.acceptDataCollection,
           ),
@@ -502,7 +504,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return true;
   }
 
-  Future<void> _onOverviewStartButtonPressed(BuildContext context) async {
+  bool _busy = false;
+
+  /// Runs [action] unless another one is still running. Cancelling activates
+  /// another profile, and a save writes to whichever profile is active, so a
+  /// save that overlapped it would end up in a finished profile.
+  Future<void> _runAlone(Future<void> Function() action) async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      await action();
+    } finally {
+      _busy = false;
+    }
+  }
+
+  Future<void> _onOverviewStartButtonPressed(BuildContext context) =>
+      _runAlone(() => _saveAndOpenApp(context));
+
+  Future<void> _saveAndOpenApp(BuildContext context) async {
     final userEntity = _onboardingBloc.userSelection.toUserEntity();
     final hasAcceptedDataCollection =
         _onboardingBloc.userSelection.acceptDataCollection;
