@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io' show gzip;
 
+import 'package:flutter/widgets.dart' show StringCharacters;
+import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 
 class SharedActivityParseException implements Exception {
@@ -8,29 +10,78 @@ class SharedActivityParseException implements Exception {
   SharedActivityParseException(this.message);
 }
 
-// Array field order: [code, duration]
+// Array field order: [code, duration, kcal, name]
+//
+// `kcal` and `name` are there only for a Custom activity, `name` only for a
+// named one. Appended without a version bump: readers take elements by index,
+// so older apps ignore them and leave the activity out, as they always did.
 class SharedActivityItem {
+  /// Above what anyone burns in a day; more is a broken code.
+  static const double _maxKcal = 20000;
+
+  static const int _maxNameLength = 100;
+
   final String code;
   final double duration;
 
-  const SharedActivityItem({required this.code, required this.duration});
+  /// What a Custom activity burned. Null for every other activity, and when
+  /// the code carries no usable number, as one from an older app does.
+  final double? kcal;
+
+  /// The name a Custom activity was given, if any.
+  final String? name;
+
+  const SharedActivityItem({
+    required this.code,
+    required this.duration,
+    this.kcal,
+    this.name,
+  });
+
+  bool get isCustom => code == PhysicalActivityEntity.customCode;
+
+  /// [value] as kcal that can go into the diary, or null when it is missing,
+  /// not a number, negative or too large.
+  static double? validKcal(Object? value) =>
+      value is num && value >= 0 && value <= _maxKcal ? value.toDouble() : null;
+
+  static String? _validName(Object? value) {
+    if (value is! String) return null;
+    final name = value
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim()
+        .characters
+        .take(_maxNameLength)
+        .toString()
+        .trimRight();
+    return name.isEmpty ? null : name;
+  }
 
   factory SharedActivityItem.fromUserActivityEntity(
       UserActivityEntity activity) {
+    final physicalActivity = activity.physicalActivityEntity;
     return SharedActivityItem(
-      code: activity.physicalActivityEntity.code,
+      code: physicalActivity.code,
       duration: activity.duration,
+      kcal: physicalActivity.isCustom
+          ? validKcal(activity.effectiveBurnedKcal)
+          : null,
+      name: _validName(physicalActivity.customName),
     );
   }
 
   factory SharedActivityItem.fromArray(List<dynamic> a) {
+    final code = a[0] as String;
+    final isCustom = code == PhysicalActivityEntity.customCode;
     return SharedActivityItem(
-      code: a[0] as String,
+      code: code,
       duration: (a[1] as num).toDouble(),
+      kcal: isCustom ? validKcal(a.elementAtOrNull(2)) : null,
+      name: isCustom ? _validName(a.elementAtOrNull(3)) : null,
     );
   }
 
-  List<dynamic> toArray() => [code, duration];
+  List<dynamic> toArray() => [code, duration, if (isCustom) kcal, ?name];
 }
 
 class SharedActivityPayload {
@@ -91,6 +142,9 @@ class SharedActivityPayload {
       }
 
       final rawItems = decoded[1] as List<dynamic>;
+      if (rawItems.isEmpty) {
+        throw SharedActivityParseException('No activities in the payload');
+      }
       return SharedActivityPayload(
         version: version,
         items: rawItems

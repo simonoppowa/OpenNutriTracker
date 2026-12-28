@@ -90,6 +90,21 @@ void main() {
       expect(classifySharedPayload(code), SharedPayloadKind.activity);
     });
 
+    test('classifies a workout of Custom activities as activity', () {
+      final code = SharedActivityPayload.fromUserActivityList([
+        UserActivityEntity(
+          'ua-custom',
+          0,
+          250,
+          DateTime(2026, 4, 27),
+          PhysicalActivityEntity.customNamed('Evening ride'),
+          userKcal: 250,
+        ),
+      ]).toJsonString();
+
+      expect(classifySharedPayload(code), SharedPayloadKind.activity);
+    });
+
     test('classifies an encoded recipe payload as recipe', () {
       final code = SharedRecipePayload.fromRecipe(_recipe()).toJsonString();
 
