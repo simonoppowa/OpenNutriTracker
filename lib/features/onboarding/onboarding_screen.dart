@@ -82,6 +82,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// demo would wipe it, and it is finished after the body profile is saved.
   bool _hasRestoredData = false;
 
+  /// Set while a backup is being written. The first page's Start waits for
+  /// it, so no body profile can be saved under a restore still running.
+  bool _restoringBackup = false;
+
   /// Ticked when the height/weight page's Next is tapped while blocked, so
   /// that page reveals the errors for fields the user never left.
   final _bodyMeasurementsShowErrors = ValueNotifier<int>(0);
@@ -103,8 +107,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// Picks up a restore an earlier launch left before the body profile was
   /// saved: the flag that says so lives only as long as this screen.
   Future<void> _resumeUnfinishedRestore() async {
-    final unfinished =
-        await locator<RestoreBackupUsecase>().hasUnfinishedRestore();
+    final unfinished = await locator<RestoreBackupUsecase>()
+        .hasUnfinishedRestore();
     if (unfinished && mounted) setState(() => _hasRestoredData = true);
   }
 
@@ -260,8 +264,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           footer: HighlightButton(
             buttonLabel: S.of(context).buttonStartLabel,
             onButtonPressed: () => _scrollToPage(_OnboardingPage.aboutYou),
-            buttonActive: _introPageButtonActive,
-            inactiveMessage: S.of(context).onboardingBlockedPolicySnack,
+            buttonActive: _introPageButtonActive && !_restoringBackup,
+            // The restore's own spinner says why while it runs.
+            inactiveMessage: _restoringBackup
+                ? null
+                : S.of(context).onboardingBlockedPolicySnack,
           ),
         ),
         PageViewModel(
@@ -420,10 +427,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// Restores a backup into the profile being set up, then moves on to the
   /// body-profile pages. A cancelled pick stays put without a word; a
   /// failed one says why and also stays.
-  Future<void> _onRestoreBackup() async {
+  ///
+  /// Runs as a save, so it never overlaps the final save, the demo or a
+  /// cancel, and the first page's Start waits for it.
+  Future<void> _onRestoreBackup() => _saveAlone(_restoreBackup);
+
+  Future<void> _restoreBackup() async {
     final l10n = S.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final result = await locator<RestoreBackupUsecase>().restore();
+    setState(() => _restoringBackup = true);
+    final RestoreBackupResult result;
+    try {
+      result = await locator<RestoreBackupUsecase>().restore();
+    } finally {
+      if (mounted) setState(() => _restoringBackup = false);
+    }
     if (!mounted) return;
 
     void say(String message) => messenger

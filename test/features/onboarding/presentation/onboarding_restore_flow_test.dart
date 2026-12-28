@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -105,9 +107,13 @@ class _FakeRestore extends Fake implements RestoreBackupUsecase {
     RestoreBackupOutcome.restored,
   );
 
+  /// When set, the restore runs until this completes, like a large backup.
+  Completer<void>? writing;
+
   @override
   Future<RestoreBackupResult> restore() async {
     log.add('restore');
+    await writing?.future;
     return result;
   }
 
@@ -486,6 +492,35 @@ void main() {
     await tapFooter(tester);
 
     expect(log, ['save', 'finish']);
+  });
+
+  testWidgets('while a backup is still being written the first page\'s Start '
+      'stays put, and the restore then moves on by itself', (tester) async {
+    restore.writing = Completer<void>();
+    await pumpOnboarding(tester);
+    await acceptPolicy(tester);
+    final aboutYou = _byId('onboarding-gender-genderMale').hitTestable();
+
+    // The spinner keeps animating, so no settling while it runs.
+    final restoreButton = _byId('onboarding-restore-backup').hitTestable();
+    await tester.ensureVisible(restoreButton.first);
+    await tester.tap(restoreButton.first);
+    await tester.pump();
+    final start = _byId('onboarding-button').hitTestable();
+    await tester.ensureVisible(start.first);
+    await tester.tap(start.first);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(aboutYou, findsNothing, reason: 'Start waits for the restore');
+    expect(find.byType(SnackBar), findsNothing, reason: 'no policy message');
+
+    restore.writing!.complete();
+    await tester.pumpAndSettle();
+
+    expect(aboutYou, findsOneWidget);
+    expect(log, ['restore']);
   });
 
   testWidgets('a profile that is already set up is refused with a pointer '
