@@ -124,7 +124,13 @@ void main() {
     await reconcileTrackedDays(
       db,
       offsetMinutes: 0,
-      currentGoals: (kcal: 2000, carbs: 250, fat: 70, protein: 100),
+      currentGoals: (
+        kcal: 2000,
+        carbs: 250,
+        fat: 70,
+        protein: 100,
+        weightGoal: null,
+      ),
     );
     expectNoGoal('2024-03-06');
   });

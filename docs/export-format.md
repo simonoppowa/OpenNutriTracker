@@ -61,6 +61,10 @@ and so are the **goal settings** you set under Settings → Calculations, as
 `goal_settings.json` ([#1363](https://github.com/simonoppowa/OpenNutriTracker/issues/1363)),
 along with the weekly weight goal and the calorie taper from the Profile page
 ([#1395](https://github.com/simonoppowa/OpenNutriTracker/issues/1395)).
+The JSON bundle also shows the **weight goal** (lose, maintain or gain) each
+tracked day was logged under, as `weightGoal` in `user_tracked_day.json`
+([#548](https://github.com/simonoppowa/OpenNutriTracker/issues/548)); the latest
+day usually has the profile's current one.
 
 The user can re-import the same zip via **Settings → Import**, in either format.
 Import merges into what is on the device: an intake, activity or recipe whose
@@ -195,6 +199,19 @@ custom meals and the recipe library. The app itself never saves an `off`
 product for reuse, so the saved custom meals are covered, on the device and on
 import, for completeness rather than for a known row.
 
+#### Foods from a pasted JSON import
+
+Builds up to 2.7.0 stored a food from Settings → Import in the unit it was
+pasted in. For `"unit": "oz"` the `*100` nutriments are per 100 oz and the
+entry's `amount` is in oz. Such a `custom` food has the pasted unit in both
+`mealUnit` and `servingUnit`, and its `servingSize` is the `mealQuantity` or
+the `servingQuantity` followed by that unit (`"4.0 oz"`). The importer, and
+the app once at launch, converts these intakes, saved custom meals and
+favourites to g or ml, or to a food without a weight (above) for a unit such
+as `piece`. The energy of an entry does not change. Recipe ingredients are
+left as they are, and so is a food in a unit the app does not know: it may be
+a spelling of gram, which was read correctly.
+
 ### `user_activity.json`
 
 Array of logged physical-activity records:
@@ -260,10 +277,20 @@ Array of per-day calorie/macro totals:
     "fatGoal": 61.0,
     "fatTracked": 55.0,
     "proteinGoal": 110.0,
-    "proteinTracked": 95.0
+    "proteinTracked": 95.0,
+    "weightGoal": "gainWeight"
   }
 ]
 ```
+
+`weightGoal` is the weight goal the day was tracked under: `loseWeight`,
+`maintainWeight` or `gainWeight`. It decides how far over or under the calorie
+goal the day may end, so a restored past day keeps its rating; today's row
+takes the goal of the profile it is imported into. It is `null` or missing on
+days from builds that did not store it, and an unknown value reads as `null`.
+Such a row keeps the weight goal already stored for its day on the device, or
+else uses the limits of the other two goals. Importing never changes the goal
+in the profile.
 
 A `calorieGoal` of 0 with no macro goals means that no goal is known for the
 day. Past days that were [imported from MyFitnessPal](diary-import.md) are
@@ -607,11 +634,12 @@ empty-string-vs-null normalisation on nullable fields). The unit test
 `test/unit_test/csv_data_exporter_test.dart` pins this behaviour.
 
 **Tracked days do not round-trip.** `trackedDayColumns` carries nine columns
-while `TrackedDayDBO` has nineteen fields: the ten per-nutrient goals — fibre,
+while `TrackedDayDBO` has twenty fields: the ten per-nutrient goals — fibre,
 saturated fat, sugars, sodium, calcium, iron, potassium, magnesium, vitamin B12
-and vitamin D — have no column and are lost on a CSV export. The JSON bundle
-keeps them. Use JSON if you intend to restore from the bundle rather than read
-it in a spreadsheet.
+and vitamin D — and `weightGoal` have no column and are lost on a CSV export.
+The JSON bundle keeps them. Use JSON if you intend to restore from the bundle
+rather than read it in a spreadsheet. A CSV import over a day the device already
+has keeps that day's `weightGoal`.
 
 **CSV import works.** `ImportDataUsecase.importDataCsv` reads `user_intake.csv`,
 `user_activity.csv` and `user_tracked_day.csv`, and Settings → Import uses the
