@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
-import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
@@ -15,13 +15,13 @@ import 'package:provider/provider.dart';
 
 import '../../../../helpers/test_l10n.dart';
 
-/// Holds the write open until [gate] is completed, then fails when it
-/// completes with an error.
-class _GatedAddIntakeUsecase extends Fake implements AddIntakeUsecase {
-  final gate = Completer<void>();
+/// Holds the save open at its first step until [gate] is completed, then
+/// fails when it completes with an error.
+class _GatedGetTrackedDayUsecase extends Fake implements GetTrackedDayUsecase {
+  final gate = Completer<TrackedDayEntity?>();
 
   @override
-  Future<void> addIntake(IntakeEntity intakeEntity) => gate.future;
+  Future<TrackedDayEntity?> getTrackedDay(DateTime day) => gate.future;
 }
 
 /// #1673: a tap beside the Quick Add form, a swipe or Back must not throw
@@ -268,8 +268,8 @@ void main() {
 
   testWidgets('while the entry is being saved, a tap beside it does nothing; '
       'after a failed save it asks again', (tester) async {
-    final addIntake = _GatedAddIntakeUsecase();
-    locator.registerSingleton<AddIntakeUsecase>(addIntake);
+    final getTrackedDay = _GatedGetTrackedDayUsecase();
+    locator.registerSingleton<GetTrackedDayUsecase>(getTrackedDay);
     addTearDown(locator.reset);
     await openSheet(tester);
     await type(tester, 'quick-add-title', 'Cake');
@@ -282,7 +282,7 @@ void main() {
     expect(prompt, findsNothing);
     expect(sheet, findsOneWidget);
 
-    addIntake.gate.completeError(StateError('disk full'));
+    getTrackedDay.gate.completeError(StateError('disk full'));
     await tester.pumpAndSettle();
     expect(find.text('Cake'), findsOneWidget);
     await tester.tapAt(const Offset(200, 20));
