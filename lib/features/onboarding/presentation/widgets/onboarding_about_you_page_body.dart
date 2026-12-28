@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/calories_profile_info_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/year_of_birth_dialog.dart';
 import 'package:opennutritracker/core/utils/bounds/validator.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_gender_selection_entity.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -54,7 +55,7 @@ class _OnboardingAboutYouPageBodyState
     super.didChangeDependencies();
     if (_selectedDate != null && _dateInput.text.isEmpty) {
       _dateInput.text =
-          MaterialLocalizations.of(context).formatCompactDate(_selectedDate!);
+          MaterialLocalizations.of(context).formatYear(_selectedDate!);
     }
   }
 
@@ -100,7 +101,7 @@ class _OnboardingAboutYouPageBodyState
         _selectedGender == UserGenderSelectionEntity.genderNonBinary;
     final birthday = _selectedDate;
     final showAdultEquationNotice =
-        birthday != null && ValueValidator.isUnderAdultAge(birthday);
+        birthday != null && ValueValidator.mayBeUnderAdultAge(birthday.year);
     return SizedBox(
       width: double.infinity,
       child: Column(
@@ -192,7 +193,7 @@ class _OnboardingAboutYouPageBodyState
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           Text(
-            S.of(context).onboardingBirthdayQuestionSubtitle,
+            S.of(context).onboardingBirthYearQuestionSubtitle,
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 16.0),
@@ -202,8 +203,8 @@ class _OnboardingAboutYouPageBodyState
               controller: _dateInput,
               readOnly: true,
               decoration: InputDecoration(
-                hintText: S.of(context).onboardingEnterBirthdayLabel,
-                labelText: S.of(context).onboardingEnterBirthdayLabel,
+                hintText: S.of(context).yearOfBirthLabel,
+                labelText: S.of(context).yearOfBirthLabel,
                 prefixIcon: const Icon(Icons.calendar_month_outlined),
                 filled: true,
                 border: OutlineInputBorder(
@@ -222,7 +223,8 @@ class _OnboardingAboutYouPageBodyState
     );
   }
 
-  /// Shown for 13–18 year olds. The calorie goal is still calculated, but
+  /// Shown for 13–18 year olds, and for a 19-year-old whose year of birth
+  /// could also be an 18-year-old's. The calorie goal is still calculated, but
   /// the IOM 2005 equations behind it are the adult set, and saying so is
   /// more honest than quietly handing a teenager an adult number.
   Widget _buildAdultEquationNotice() {
@@ -265,24 +267,17 @@ class _OnboardingAboutYouPageBodyState
   }
 
   void onDateInputClicked() async {
-    final selected = _selectedDate;
-    final pickedDate = await showDatePicker(
-      context: context,
-      // Nobody scrolls month by month to 1994, so the picker opens on the
-      // year grid.
-      initialDatePickerMode: DatePickerMode.year,
-      initialDate: selected != null
-          ? ValueValidator.clampBirthday(selected)
-          : ValueValidator.getInitialBirthdayDate(),
-      firstDate: ValueValidator.getFirstDate(),
-      lastDate: ValueValidator.getLastDate(),
+    final birthday = await YearOfBirthDialog.show(
+      context,
+      birthday: _selectedDate,
     );
-    if (pickedDate == null || !mounted) return;
-    final localizations = MaterialLocalizations.of(context);
-    final formattedDate = localizations.formatCompactDate(pickedDate);
+    if (birthday == null || !mounted) return;
+    final formattedYear = MaterialLocalizations.of(
+      context,
+    ).formatYear(birthday);
     setState(() {
-      _selectedDate = pickedDate;
-      _dateInput.text = formattedDate;
+      _selectedDate = birthday;
+      _dateInput.text = formattedYear;
       checkCorrectInput();
     });
   }
