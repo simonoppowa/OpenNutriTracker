@@ -31,6 +31,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   int _selectedPageIndex = 0;
   bool _isDemoData = false;
 
+  static const _diaryPageIndex = 1;
+
+  /// The day picked in the Diary, null while it is on "today".
+  final _diaryPickedDay = ValueNotifier<DateTime?>(null);
+
   /// Guards against two lifecycle events asking the platform at once. The
   /// platform side clears the flag on read, so a race would not open the
   /// screen twice — but it would spend two channel round trips finding out.
@@ -59,6 +64,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     _diaryReloads.cancel();
+    _diaryPickedDay.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -66,7 +72,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    // The activity is singleTop, so Health Connect reaching a process that is
+    // The activity is singleTask, so Health Connect reaching a process that is
     // already running never rebuilds this screen — a resume is the only signal
     // that an intent arrived.
     if (state == AppLifecycleState.resumed) {
@@ -112,14 +118,24 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       _checkingHealthRationale = false;
     }
     if (!requested || !mounted) return;
-    await Navigator.of(context).pushNamed(NavigationOptions.healthSyncRoute);
+    // The link in Health Connect's grant dialog brings the user back to the
+    // health-sync screen they opened that dialog from. Returning true at once
+    // makes popUntil look at the top route without popping it.
+    final navigator = Navigator.of(context);
+    var alreadyOpen = false;
+    navigator.popUntil((route) {
+      alreadyOpen = route.settings.name == NavigationOptions.healthSyncRoute;
+      return true;
+    });
+    if (alreadyOpen) return;
+    await navigator.pushNamed(NavigationOptions.healthSyncRoute);
   }
 
   @override
   void didChangeDependencies() {
     _bodyPages = [
       const HomePage(),
-      const DiaryPage(),
+      DiaryPage(pickedDay: _diaryPickedDay),
       const TrendsPage(),
       const ProfilePage(),
     ];
@@ -224,24 +240,23 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _onFabPressed(BuildContext context) async {
+    // The day in view: a day picked in the Diary while that tab is open,
+    // otherwise now, which keeps the time of day.
+    final pickedDay = _selectedPageIndex == _diaryPageIndex
+        ? _diaryPickedDay.value
+        : null;
+    final day = pickedDay ?? DateTime.now();
     final config = await locator<GetConfigUsecase>().getConfig();
     if (!context.mounted) return;
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      // A tall sheet (large font) stops below the status bar.
-      useSafeArea: true,
-      builder: (BuildContext context) {
-        return AddItemBottomSheet(
-          day: DateTime.now(),
-          showActivityTracking: config.showActivityTracking,
-          usesImperialUnits: config.usesImperialFoodUnits,
-          suggestedType: MealTypeSuggester.suggestFromTime(
-            DateTime.now(),
-            mealSharesPct: config.mealKcalSharesPct,
-          ),
-        );
-      },
+    showAddItemBottomSheet(
+      context,
+      day: day,
+      showActivityTracking: config.showActivityTracking,
+      usesImperialUnits: config.usesImperialFoodUnits,
+      suggestedType: MealTypeSuggester.suggestFromTime(
+        DateTime.now(),
+        mealSharesPct: config.mealKcalSharesPct,
+      ),
     );
   }
 }

@@ -17,6 +17,9 @@ class NoopHealthService implements HealthService {
   Future<bool> requestPermissions() async => false;
 
   @override
+  Future<bool> isActiveCaloriesGrantMissing() async => false;
+
+  @override
   Future<List<ExternalWorkout>> readWorkouts({
     required DateTime from,
     required DateTime to,
