@@ -285,6 +285,23 @@ void main() {
       }
     });
 
+    test('says so when the provider refuses to serve the model', () async {
+      // #1710. The same region block is there tomorrow, so parser rows with
+      // no word about the model would hide it for good.
+      final reading = await useCaseWith(
+        _FakeInterpreter(
+          throws: const MealInterpreterException(
+            'refused',
+            failure: MealInterpreterFailure.forbidden,
+            statusCode: 403,
+          ),
+        ),
+      ).read('100g toast');
+
+      expect(reading.result.items, hasLength(1));
+      expect(reading.modelFailure, MealTextModelFailure.unsupported);
+    });
+
     test('says nothing when the model answered', () async {
       final reading = await useCaseWith(
         _FakeInterpreter(

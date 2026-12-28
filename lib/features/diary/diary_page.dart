@@ -21,7 +21,11 @@ import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_det
 import 'package:opennutritracker/generated/l10n.dart';
 
 class DiaryPage extends StatefulWidget {
-  const DiaryPage({super.key});
+  /// Holds the day the user picked, null while the Diary is on "today". The
+  /// main screen passes its own, so its + button logs to the day shown.
+  final ValueNotifier<DateTime?>? pickedDay;
+
+  const DiaryPage({super.key, this.pickedDay});
 
   @override
   State<DiaryPage> createState() => _DiaryPageState();
@@ -47,8 +51,9 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
   // the current time, the calendar date is a day nothing is filed under
   // yet, and the Diary opened on it empty while Home showed the food
   // (#1360). A day the user picked stays picked.
-  DateTime? _pickedDate;
-  DateTime get _selectedDate => _pickedDate ?? _currentDate;
+  late final ValueNotifier<DateTime?> _pickedDay =
+      widget.pickedDay ?? ValueNotifier(null);
+  DateTime get _selectedDate => _pickedDay.value ?? _currentDate;
   DateTime get _focusedDate => _selectedDate;
 
   // The "today" the day view was last loaded for, so a reload that moves
@@ -75,6 +80,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (widget.pickedDay == null) _pickedDay.dispose();
     super.dispose();
   }
 
@@ -144,6 +150,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
               padding: const EdgeInsets.only(right: Dimens.spacing8),
               child: IconButton(
                 icon: const Icon(Icons.today_rounded),
+                tooltip: S.of(context).diaryGoToTodayLabel,
                 onPressed: () => _onDateSelected(_currentDate, trackedDaysMap),
               ),
             ),
@@ -380,7 +387,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     Map<String, TrackedDayEntity> trackedDaysMap,
   ) {
     setState(() {
-      _pickedDate =
+      _pickedDay.value =
           DateUtils.isSameDay(newDate, _currentDate) ? null : newDate;
       _calendarDayBloc.add(LoadCalendarDayEvent(_selectedDate));
     });
@@ -398,9 +405,11 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     final previous = _loadedToday;
     _loadedToday = today;
     if (previous == null || DateUtils.isSameDay(previous, today)) return;
-    if (_pickedDate != null) {
+    if (_pickedDay.value != null) {
       // The picked day may be the new today; stop treating it as picked.
-      if (DateUtils.isSameDay(_pickedDate, today)) _pickedDate = null;
+      if (DateUtils.isSameDay(_pickedDay.value, today)) {
+        _pickedDay.value = null;
+      }
       return;
     }
     _calendarDayBloc.add(LoadCalendarDayEvent(today));
