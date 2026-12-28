@@ -340,14 +340,14 @@ void main() {
       expect(outcome.value, isNull);
     });
 
-    // Below the range the lower limit is cut off at 1, so the middle of the
-    // ruler is no longer the current weight. Pinned as it is today.
-    testWidgets('a low weight starts on the middle of the shortened ruler', (
+    // The lower limit is cut off at 1, and the upper side gets as short, so
+    // the current weight stays in the middle of the ruler.
+    testWidgets('a low weight starts on the current weight', (
       tester,
     ) async {
       final outcome = await _open(tester, _kgDialog(30));
 
-      expect(_centreLabel(tester), '40.5kg');
+      expect(_centreLabel(tester), '30kg');
       await _ok(tester);
       expect(outcome.value, 30);
     });
