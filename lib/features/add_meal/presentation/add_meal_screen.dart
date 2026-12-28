@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
@@ -317,6 +319,17 @@ class _AddMealScreenState extends State<AddMealScreen> {
           ),
       ],
     );
+  }
+
+  /// About what the log button covers above the keyboard: its padding and
+  /// one line of text, which grows with the font. 0 while it is not there.
+  double _logButtonHeightAboveKeyboard(BuildContext context) {
+    if (_logTray.isEmpty || MediaQuery.viewInsetsOf(context).bottom == 0) {
+      return 0;
+    }
+    const lineHeight = 54.0;
+    final scaled = MediaQuery.textScalerOf(context).scale(lineHeight);
+    return Dimens.spacing8 + max(lineHeight, scaled) + Dimens.spacing16;
   }
 
   void _onProductsRefreshButtonPressed() {
@@ -825,9 +838,12 @@ class _AddMealScreenState extends State<AddMealScreen> {
                   container: true,
                   child: ListView.builder(
                     // The keyboard lies over the list (see build), so its
-                    // end has to scroll clear of it.
+                    // end has to scroll clear of it, and of the log button
+                    // that stands on the keyboard while the list has items.
                     padding: EdgeInsets.only(
-                      bottom: MediaQuery.viewInsetsOf(context).bottom,
+                      bottom:
+                          MediaQuery.viewInsetsOf(context).bottom +
+                          _logButtonHeightAboveKeyboard(context),
                     ),
                     itemCount:
                         state.recentMeals.length +
