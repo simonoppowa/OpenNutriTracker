@@ -117,6 +117,20 @@ class ChangeRowUnitEvent extends BulkAddEvent {
   List<Object?> get props => [rowIndex, unit];
 }
 
+/// Takes the rows that reached the diary off the list when the rest of the
+/// batch did not, so logging again cannot store them twice.
+///
+/// Matched by [BulkAddRow.resolved] rather than by index: the rows can be
+/// edited or matched anew while the batch is written.
+class RemoveLoggedRowsEvent extends BulkAddEvent {
+  final List<BulkAddRow> logged;
+
+  const RemoveLoggedRowsEvent(this.logged);
+
+  @override
+  List<Object?> get props => [logged];
+}
+
 class ToggleRowSkippedEvent extends BulkAddEvent {
   final int rowIndex;
 
