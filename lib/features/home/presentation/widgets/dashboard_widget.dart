@@ -162,18 +162,38 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                         circularStrokeCap: CircularStrokeCap.round,
                         backgroundColor: palette.surfaceMuted,
                         progressColor: progressColor,
-                        center: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            AnimatedFlipCounter(
-                              duration: const Duration(milliseconds: 800),
-                              curve: AppMotion.emphasized,
-                              value: displayValue.round(),
-                              textStyle: textTheme.displaySmall?.copyWith(height: 1),
+                        // The ring keeps its size while the text follows
+                        // the font setting, so a large font is scaled down
+                        // to stay clear of the ring. The padding is the
+                        // ring's 16 and a gap of 8; at normal text size
+                        // everything fits and nothing is scaled.
+                        center: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Dimens.spacing24,
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                AnimatedFlipCounter(
+                                  duration: const Duration(milliseconds: 800),
+                                  curve: AppMotion.emphasized,
+                                  value: displayValue.round(),
+                                  textStyle: textTheme.displaySmall?.copyWith(
+                                    height: 1,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  kcalLabelText,
+                                  style: textTheme.bodyMedium?.copyWith(
+                                    color: palette.textMuted,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 2),
-                            Text(kcalLabelText, style: textTheme.bodyMedium?.copyWith(color: palette.textMuted)),
-                          ],
+                          ),
                         ),
                       ),
                     ),
