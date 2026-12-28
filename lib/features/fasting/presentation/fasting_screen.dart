@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/notification_service.dart';
+import 'package:opennutritracker/features/fasting/data/repository/fasting_repository.dart';
 import 'package:opennutritracker/features/fasting/domain/fasting_end_time.dart';
 import 'package:opennutritracker/features/fasting/presentation/bloc/fasting_bloc.dart';
 import 'package:opennutritracker/features/fasting/presentation/widgets/fasting_warning_dialog.dart';
@@ -557,7 +559,19 @@ class _FastingScreenState extends State<FastingScreen> {
     );
   }
 
+  /// Runs whenever the active profile has no fast, so also when the screen is
+  /// merely opened. The app has a single fasting alarm: one set for another
+  /// profile's fast is left alone.
   Future<void> _cancelCompleteNotification() async {
-    await locator<NotificationService>().cancelFastingComplete();
+    try {
+      final sessions = await locator<FastingRepository>().allSessions();
+      await locator<NotificationService>().cancelFastingCompleteOf({
+        for (final session in sessions) session.id,
+      });
+    } catch (error, stackTrace) {
+      Logger(
+        'FastingScreen',
+      ).warning('Could not cancel the fasting alarm', error, stackTrace);
+    }
   }
 }
