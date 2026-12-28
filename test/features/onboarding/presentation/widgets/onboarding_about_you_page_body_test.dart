@@ -80,7 +80,10 @@ void main() {
   ) async {
     await pumpFirstPage(tester, birthday: yearsAgo(19));
 
-    expect(find.text(noticeText), findsOneWidget);
+    // On the last day of the year they have all turned 19.
+    final now = DateTime.now();
+    final allTurned = now.month == DateTime.december && now.day == 31;
+    expect(find.text(noticeText), allTurned ? findsNothing : findsOneWidget);
   });
 
   testWidgets('a year whose youngest are 19 does not', (tester) async {
