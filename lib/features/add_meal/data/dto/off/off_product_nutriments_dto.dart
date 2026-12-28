@@ -9,6 +9,11 @@ class OFFProductNutrimentsDTO {
   // Energy Values
   @JsonKey(name: 'energy-kcal_100g')
   final dynamic energy_kcal_100g; // can be String, int, double or null
+  // Both in kJ. OFF fills energy_100g from energy-kj, or from energy-kcal
+  // when there is no kJ value. The text search only returns energy-kj_100g.
+  @JsonKey(name: 'energy-kj_100g')
+  final dynamic energy_kj_100g; // can be String, int, double or null
+  final dynamic energy_100g; // can be String, int, double or null
   // @JsonKey(name: 'energy-kcal')
   // final double? energy_kcal;
   // @JsonKey(name: 'energy-kcal_serving')
@@ -95,6 +100,8 @@ class OFFProductNutrimentsDTO {
   OFFProductNutrimentsDTO({
     //required this.energy_kcal,
     required this.energy_kcal_100g,
+    this.energy_kj_100g,
+    this.energy_100g,
     // required this.energy_kcal_serving,
     // required this.energy_kcal_unit,
     // required this.energy_kcal_value,

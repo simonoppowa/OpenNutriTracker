@@ -7,8 +7,8 @@ import 'package:opennutritracker/core/data/dbo/meal_nutriments_dbo.dart';
 import '../helpers/hive_test_setup.dart';
 import 'package:opennutritracker/core/utils/app_locale.dart';
 
-MealNutrimentsDBO _emptyNutriments() => MealNutrimentsDBO(
-      energyKcal100: null,
+MealNutrimentsDBO _nutriments(double? energyKcal) => MealNutrimentsDBO(
+      energyKcal100: energyKcal,
       carbohydrates100: null,
       fat100: null,
       proteins100: null,
@@ -22,6 +22,7 @@ MealDBO _meal({
   String? name,
   MealSourceDBO source = MealSourceDBO.off,
   bool? detailed,
+  double? energyKcal = 100,
 }) {
   return MealDBO(
     code: code,
@@ -35,7 +36,7 @@ MealDBO _meal({
     servingQuantity: null,
     servingUnit: 'g',
     servingSize: null,
-    nutriments: _emptyNutriments(),
+    nutriments: _nutriments(energyKcal),
     source: source,
     detailed: detailed,
   );
@@ -361,6 +362,25 @@ void main() {
       final removed = await ds.pruneStale(const Duration(days: 90));
       expect(removed, equals(0));
       expect(ds.count, equals(2));
+    });
+
+    test('pruneStale drops fresh Open Food Facts entries without calories, '
+        'and only those', () async {
+      await ds.cache(_meal(code: 'NONE', energyKcal: null, detailed: true));
+      await ds.cache(_meal(code: 'THIN', energyKcal: null));
+      await ds.cache(_meal(code: 'NAN', energyKcal: double.nan));
+      await ds.cache(_meal(code: 'ZERO', energyKcal: 0));
+      await ds.cache(_meal(code: 'KCAL'));
+      await ds.cache(
+        _meal(code: 'FDC', energyKcal: null, source: MealSourceDBO.fdc),
+      );
+
+      final removed = await ds.pruneStale(const Duration(days: 90));
+
+      expect(removed, equals(3));
+      expect(ds.getAll().map((m) => m.code), ['ZERO', 'KCAL', 'FDC']);
+      expect(tsBox.get('NONE'), isNull);
+      expect(tsBox.get('ZERO'), isNotNull);
     });
 
     test('clear empties both the cache and the timestamps box', () async {
