@@ -262,13 +262,15 @@ void main() {
   });
 
   group('an ingredient of a shared recipe', () {
-    test('keeps its database and is the same food again', () {
+    test('keeps its database, with an id of its own', () {
       final food = _ingredientAfterShare(_food());
 
       expect(food.backendSource, 'bls');
       // The page only names and links a database for this source.
       expect(food.source, MealSourceEntity.fdc);
-      expect(food.code, '456');
+      // With the sender's id it would stand in for the receiver's own copy.
+      expect(food.code, isNotEmpty);
+      expect(food.code, isNot('456'));
       expect(food.isCountedInServings, isFalse);
     });
 
@@ -306,7 +308,7 @@ void main() {
       ]).ingredients.map((item) => item.toArray()).toList();
 
       // Older versions take 1 at index 13 for "counted in servings".
-      expect(items[0].sublist(12), [null, 0, 'bls', '456']);
+      expect(items[0].sublist(12), [null, 0, 'bls']);
       expect(items[1].sublist(12), [null]);
       expect(items[2].sublist(12), [null]);
       expect(items[3].sublist(12), [null, 1]);
@@ -336,7 +338,7 @@ void main() {
     });
 
     test('keeps a code this version does not know', () {
-      final food = read([0, 'some_new_table', '9']);
+      final food = read([0, 'some_new_table']);
 
       expect(food.backendSource, 'some_new_table');
       expect(food.source, MealSourceEntity.fdc);
@@ -344,21 +346,9 @@ void main() {
 
     test('stays a custom food for an empty or malformed code', () {
       for (final code in ['', '  ', null, 7, <Object>[]]) {
-        final food = read([0, code, '9']);
+        final food = read([0, code]);
         expect(food.backendSource, isNull, reason: '$code');
         expect(food.source, MealSourceEntity.custom, reason: '$code');
-      }
-    });
-
-    test('gets a code of its own when the payload has none', () {
-      for (final tail in [
-        [0, 'bls'],
-        [0, 'bls', ''],
-        [0, 'bls', 9],
-      ]) {
-        final food = read(tail);
-        expect(food.backendSource, 'bls', reason: '$tail');
-        expect(food.code, isNotEmpty, reason: '$tail');
       }
     });
   });
