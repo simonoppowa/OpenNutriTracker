@@ -191,6 +191,15 @@ class JsonRecipeImporter {
           ingredientHadError = true;
           break;
         }
+        final measured = compute.readImportedAmount(amount: amount, unit: unit);
+        if (measured == null) {
+          errors.add(
+            'Recipe $entryNum ($name) ingredient $ingNum ($ingName): "unit" "$unit" has no known weight. '
+            'Use a unit like g, kg, oz, lb, ml or l.',
+          );
+          ingredientHadError = true;
+          break;
+        }
 
         final kcal100 = _asDouble(ing[_kIngKcal]);
         if (kcal100 == null) {
@@ -225,18 +234,11 @@ class JsonRecipeImporter {
           source: MealSourceEntity.custom,
         );
 
-        final convertedG = compute.convertAmountToGrams(
-              amount: amount,
-              unit: unit,
-              servingQuantityG: null,
-            ) ??
-            0;
-
         ingredients.add(RecipeIngredientEntity(
           snapshotMeal: ingredientMeal,
-          amount: amount,
-          unit: unit,
-          convertedAmountG: convertedG,
+          amount: measured.amount,
+          unit: measured.unit,
+          convertedAmountG: measured.weightG,
         ));
       }
 

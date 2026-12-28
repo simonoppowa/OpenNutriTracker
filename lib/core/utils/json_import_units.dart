@@ -93,6 +93,11 @@ class JsonImportUnits {
     return serving > 0 && meal.servingSize == '${_plain(serving)} $unit';
   }
 
+  /// What one [pasted] unit is in g or ml, or null when it has no weight or is
+  /// unknown.
+  static ({String unit, double size})? measureOf(String pasted) =>
+      _measureOf(_spellingOf(pasted));
+
   static String _spellingOf(String pasted) =>
       pasted.toLowerCase().replaceAll(RegExp(r'[\s.]'), '');
 

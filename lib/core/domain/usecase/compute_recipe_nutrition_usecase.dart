@@ -1,5 +1,6 @@
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/json_import_units.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 
 class ComputeRecipeNutritionResult {
@@ -50,6 +51,36 @@ class ComputeRecipeNutritionUseCase {
       default:
         return null;
     }
+  }
+
+  /// An ingredient amount as a recipe file states it, in a unit the app has,
+  /// with its weight. Null when the unit has no known weight: a recipe file
+  /// gives none for a cup, a piece or a serving.
+  ///
+  /// A unit the app has stays, in the app's spelling. Any other weight or
+  /// volume becomes g or ml, since the ingredient sheet could not convert it
+  /// again when the amount is edited.
+  ({double amount, String unit, double weightG})? readImportedAmount({
+    required double amount,
+    required String unit,
+  }) {
+    for (final spelling in [unit, unit.toLowerCase()]) {
+      final weightG = convertAmountToGrams(amount: amount, unit: spelling);
+      if (weightG != null) {
+        return (amount: amount, unit: spelling, weightG: weightG);
+      }
+    }
+    final measure = JsonImportUnits.measureOf(unit);
+    if (measure == null) return null;
+    final weightG = amount * measure.size;
+    // The ingredient sheet takes two decimals. A few milligrams need more.
+    final rounded = double.parse(weightG.toStringAsFixed(2));
+    final keepsWeight = (rounded - weightG).abs() < weightG / 1000;
+    return (
+      amount: keepsWeight ? rounded : weightG,
+      unit: measure.unit,
+      weightG: weightG,
+    );
   }
 
   ComputeRecipeNutritionResult compute(

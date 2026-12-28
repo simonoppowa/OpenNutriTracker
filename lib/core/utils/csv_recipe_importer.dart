@@ -122,6 +122,7 @@ class CsvRecipeImporter {
     // ingredients appear in the same sequence the user authored.
     final groups = <String, _RecipeGroup>{};
     final errors = <String>[];
+    final compute = ComputeRecipeNutritionUseCase();
 
     for (var i = 1; i < lines.length; i++) {
       final rowNum = i + 1; // 1-based, including the header
@@ -160,6 +161,14 @@ class CsvRecipeImporter {
       final unit = row[_kIngredientUnit] ?? '';
       if (unit.isEmpty) {
         errors.add('Row $rowNum: ingredient_unit is empty');
+        continue;
+      }
+      final measured = compute.readImportedAmount(amount: amount, unit: unit);
+      if (measured == null) {
+        errors.add(
+          'Row $rowNum: ingredient_unit "$unit" has no known weight. '
+          'Use a unit like g, kg, oz, lb, ml or l.',
+        );
         continue;
       }
       final kcal = CsvRowParser.parseDoubleOrNull(row[_kIngredientKcal]);
@@ -234,10 +243,11 @@ class CsvRecipeImporter {
         source: MealSourceEntity.custom,
       );
 
-      group.ingredients.add(_PendingIngredient(
-        meal: ingredientMeal,
-        amount: amount,
-        unit: unit,
+      group.ingredients.add(RecipeIngredientEntity(
+        snapshotMeal: ingredientMeal,
+        amount: measured.amount,
+        unit: measured.unit,
+        convertedAmountG: measured.weightG,
       ));
     }
 
@@ -245,28 +255,13 @@ class CsvRecipeImporter {
     // recipes are saveable without any further wiring (the SaveRecipeUseCase
     // will recompute again on save, but having values populated here lets
     // tests and downstream callers see correct totals immediately).
-    final compute = ComputeRecipeNutritionUseCase();
     final recipes = <ImportedCsvRecipe>[];
     for (final group in groups.values) {
       if (group.ingredients.isEmpty) continue;
       if (group.totalWeightRejected) continue;
-      final ingredients = group.ingredients.map((p) {
-        final convertedG = compute.convertAmountToGrams(
-              amount: p.amount,
-              unit: p.unit,
-              servingQuantityG: p.meal.servingQuantity,
-            ) ??
-            0;
-        return RecipeIngredientEntity(
-          snapshotMeal: p.meal,
-          amount: p.amount,
-          unit: p.unit,
-          convertedAmountG: convertedG,
-        );
-      }).toList();
 
       final result = compute.compute(
-        ingredients,
+        group.ingredients,
         totalWeightOverride: group.totalWeightOverride,
       );
 
@@ -276,7 +271,7 @@ class CsvRecipeImporter {
           id: IdGenerator.getUniqueID(),
           name: group.name,
           description: group.description,
-          ingredients: ingredients,
+          ingredients: group.ingredients,
           totalWeightG: result.totalWeightG,
           aggregatedNutrimentsPer100: result.perHundredG,
           createdAt: now,
@@ -327,17 +322,5 @@ class _RecipeGroup {
   /// partial recipe from it.
   bool totalWeightRejected = false;
   final Set<String> tags = <String>{};
-  final List<_PendingIngredient> ingredients = [];
-}
-
-class _PendingIngredient {
-  final MealEntity meal;
-  final double amount;
-  final String unit;
-
-  _PendingIngredient({
-    required this.meal,
-    required this.amount,
-    required this.unit,
-  });
+  final List<RecipeIngredientEntity> ingredients = [];
 }

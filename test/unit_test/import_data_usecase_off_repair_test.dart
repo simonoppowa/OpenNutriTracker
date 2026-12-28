@@ -304,6 +304,61 @@ void main() {
     ExportImportBloc.customActivityTemplateJsonFileName,
   );
 
+  // Kept apart from the recipe file import, which weighs each ingredient by
+  // its unit. A backup states the weight itself.
+  test('an exported recipe comes back with every unit the app writes and the '
+      'weight stored with it', () async {
+    final template =
+        (jsonDecode('[$_legacyRecipeJson]') as List).single
+            as Map<String, dynamic>;
+    final ingredient =
+        (template['ingredients'] as List).single as Map<String, dynamic>;
+    const units = [
+      'g', 'kg', 'mg', 'oz', 'ml', 'l', 'cl', 'dl', 'fl.oz', 'fl oz', //
+      'g/ml', 'gml', 'serving',
+      // From a recipe file, before it was weighed.
+      'piece',
+    ];
+    final exported = RecipeDBO.fromJson({
+      ...template,
+      'ingredients': [
+        for (final (i, unit) in units.indexed)
+          // A weight that neither the amount nor the unit gives.
+          {
+            ...ingredient,
+            'amount': 2.0,
+            'unit': unit,
+            'convertedAmountG': unit == 'piece' ? 0.0 : 31.25 + i,
+          },
+      ],
+    });
+    write(
+      'backup.zip',
+      zipWith({
+        ExportImportBloc.userActivityJsonFileName: '[]',
+        ExportImportBloc.userIntakeJsonFileName: '[]',
+        ExportImportBloc.trackedDayJsonFileName: '[]',
+        ExportImportBloc.recipeJsonFileName: jsonEncode([exported.toJson()]),
+      }),
+    );
+
+    expect(await importJson(), isTrue);
+
+    final restored = recipeBox.values.single;
+    expect(restored.totalWeightG, exported.totalWeightG);
+    expect(
+      [
+        for (final i in restored.ingredients)
+          (i.amount, i.unit, i.convertedAmountG),
+      ],
+      [
+        for (final i in exported.ingredients)
+          (i.amount, i.unit, i.convertedAmountG),
+      ],
+    );
+    expect(restored.ingredients.map((i) => i.unit), units);
+  });
+
   test('a JSON bundle from a build before #775 lands with its Open Food Facts '
       'rows in app units and everything else as written', () async {
     write(
