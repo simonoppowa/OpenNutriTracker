@@ -142,8 +142,10 @@ class NotificationService {
   /// Schedules a one-shot notification for the moment a fasting session is
   /// expected to reach its target. The OS owns delivery from here, so the
   /// app doesn't need to be running. Calling this twice replaces the
-  /// previously-scheduled ping.
+  /// previously-scheduled ping. [sessionId] goes along as the payload, for
+  /// [cancelFastingCompleteOf].
   Future<void> scheduleFastingComplete({
+    required String sessionId,
     required DateTime when,
     required String title,
     required String body,
@@ -174,6 +176,7 @@ class NotificationService {
       scheduledDate: scheduled,
       notificationDetails: details,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: sessionId,
     );
     _log.fine('Fasting-complete notification scheduled for $scheduled');
   }
@@ -183,6 +186,20 @@ class NotificationService {
     await _ensureInitialized();
     await _plugin.cancel(id: _fastingCompleteId);
     _log.fine('Fasting-complete notification cancelled');
+  }
+
+  /// Cancels the pending fasting-complete notification if it was scheduled
+  /// for one of [sessionIds]. Every profile shares the one notification, so
+  /// without the check another profile's fast could lose its ping.
+  Future<void> cancelFastingCompleteOf(Set<String> sessionIds) async {
+    await _ensureInitialized();
+    final pending = await _plugin.pendingNotificationRequests();
+    final isTheirs = pending.any(
+      (request) =>
+          request.id == _fastingCompleteId &&
+          sessionIds.contains(request.payload),
+    );
+    if (isTheirs) await cancelFastingComplete();
   }
 
   /// Cancels every notification this app has scheduled.
@@ -208,22 +225,29 @@ class NotificationService {
   /// rolls forward to the next day. Pure function — extracted from
   /// [scheduleDailyReminder] so it can be unit-tested across timezones / DST
   /// transitions without touching the notification plugin.
+  ///
+  /// The plugin repeats the reminder at the hour and minute of the result, so
+  /// those have to be the ones asked for. Hence calendar days, not 24 hours,
+  /// and no day on which the clocks skip that time: [tz.TZDateTime] would
+  /// move it by the length of the gap. The day after such a day has it.
   static tz.TZDateTime computeNextOccurrence(
     tz.TZDateTime now,
     int hour,
     int minute,
   ) {
-    var scheduled = tz.TZDateTime(
+    tz.TZDateTime slot(int daysAhead) => tz.TZDateTime(
       now.location,
       now.year,
       now.month,
-      now.day,
+      now.day + daysAhead,
       hour,
       minute,
     );
-    if (!scheduled.isAfter(now)) {
-      scheduled = scheduled.add(const Duration(days: 1));
+    for (var daysAhead = 0; daysAhead < 2; daysAhead++) {
+      final scheduled = slot(daysAhead);
+      final exists = scheduled.hour == hour && scheduled.minute == minute;
+      if (exists && scheduled.isAfter(now)) return scheduled;
     }
-    return scheduled;
+    return slot(2);
   }
 }

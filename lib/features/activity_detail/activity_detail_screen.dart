@@ -22,6 +22,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dar
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class ActivityDetailScreen extends StatefulWidget {
   const ActivityDetailScreen({super.key});
@@ -77,30 +78,50 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
-    return SafeArea(
-      child: Scaffold(
+    // Built here rather than inside the Builder below, so the frames of the
+    // keyboard animation reuse them instead of rebuilding the whole page.
+    final body = SafeArea(
+      top: false,
+      child: BlocBuilder<ActivityDetailBloc, ActivityDetailState>(
+        bloc: _activityDetailBloc,
+        builder: (context, state) {
+          if (state is ActivityDetailInitial) {
+            _activityDetailBloc.add(LoadActivityDetailEvent(activityEntity));
+            return getLoadingContent();
+          } else if (state is ActivityDetailLoadingState) {
+            return getLoadingContent();
+          } else if (state is ActivityDetailLoadedState) {
+            return getLoadedContent(state.totalKcalBurned, state.userEntity);
+          } else {
+            return const SizedBox();
+          }
+        },
+      ),
+    );
+    final sheet = ActivityDetailBottomSheet(
+      onAddButtonPressed: onAddButtonPressed,
+      quantityTextController: quantityTextController,
+      activityEntity: activityEntity,
+      activityDetailBloc: _activityDetailBloc,
+    );
+    // The Scaffold fills the screen so its canvas colour paints behind the
+    // status bar and the home indicator. A SafeArea around it left those
+    // insets unpainted, and they showed black. The pinned SliverAppBar clears
+    // the status bar, and the SafeArea on the body keeps the content clear of
+    // the side insets in landscape.
+    //
+    // The Builder takes the MediaQuery dependency the bottom sheet needs, so
+    // the insets of a moving keyboard do not rebuild this State.
+    return Builder(
+      builder: (context) => Scaffold(
         backgroundColor: palette.canvas,
-        body: BlocBuilder<ActivityDetailBloc, ActivityDetailState>(
-          bloc: _activityDetailBloc,
-          builder: (context, state) {
-            if (state is ActivityDetailInitial) {
-              _activityDetailBloc.add(LoadActivityDetailEvent(activityEntity));
-              return getLoadingContent();
-            } else if (state is ActivityDetailLoadingState) {
-              return getLoadingContent();
-            } else if (state is ActivityDetailLoadedState) {
-              return getLoadedContent(state.totalKcalBurned, state.userEntity);
-            } else {
-              return const SizedBox();
-            }
-          },
-        ),
-        bottomSheet: ActivityDetailBottomSheet(
-          onAddButtonPressed: onAddButtonPressed,
-          quantityTextController: quantityTextController,
-          activityEntity: activityEntity,
-          activityDetailBloc: _activityDetailBloc,
-        ),
+        body: body,
+        // Scaffold strips the bottom padding from the bottom sheet's
+        // MediaQuery, so the sheet's BottomSheetSafeArea would see none and
+        // leave Add behind the home indicator. Hand it the screen's insets
+        // back: its surface still paints behind the indicator, its content
+        // sits above it.
+        bottomSheet: MediaQuery(data: MediaQuery.of(context), child: sheet),
       ),
     );
   }
@@ -318,8 +339,31 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
       );
     }
 
-    // The refreshes below only see the activity once it is stored.
-    await persisted;
+    // The refreshes below only see the activity once it is stored. As on
+    // the food page, a write that failed or that a profile switch dropped
+    // says so and stays on the page, so the user can try again.
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    String? message;
+    var stored = true;
+    try {
+      stored = await persisted;
+      if (!stored) message = s.infoIntakeProfileChangedLabel;
+    } catch (error, stackTrace) {
+      log.severe('Adding the activity failed', error, stackTrace);
+      // Caught here, it no longer reaches crash reports on its own.
+      Sentry.captureException(error, stackTrace: stackTrace);
+      stored = error is ActivityNotUndoneException;
+      message = stored
+          ? s.copyToProfileFailedSnackbar
+          : s.infoIntakeNotSavedLabel;
+    }
+    if (message != null) {
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+    if (!stored) return;
 
     // Refresh Home Page
     locator<HomeBloc>().add(const LoadItemsEvent());
@@ -328,7 +372,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     locator<DiaryBloc>().add(const LoadDiaryYearEvent());
     locator<CalendarDayBloc>().add(RefreshCalendarDayEvent());
 
-    if (!context.mounted) return;
+    if (message != null || !context.mounted) return;
     // Show snackbar and return to dashboard
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(S.of(context).infoAddedActivityLabel)),

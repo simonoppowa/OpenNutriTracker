@@ -104,16 +104,20 @@ void main() {
       );
     });
 
-    // singleTop means a running process is handed the intent through
+    // singleTask means a running process is handed the intent through
     // onNewIntent. Reading only the launching intent works once per process
     // and then silently stops, which is a worse failure than the original
     // because it passes a first manual test.
+    //
+    // It also keeps a second MainActivity, and with it a second Flutter
+    // engine on the same Hive files, from starting. singleTop did not: Health
+    // Connect's own "privacy policy" link was enough.
     test('the activity survives being reached twice', () {
       expect(
         manifest,
-        contains('android:launchMode="singleTop"'),
-        reason: 'the onNewIntent override below is only needed while this '
-            'holds — if the launch mode changed, re-check the activity',
+        contains('android:launchMode="singleTask"'),
+        reason: 'any other launch mode lets a second MainActivity start, whose '
+            'engine writes the same Hive files as the first',
       );
       expect(activity, contains('onNewIntent'));
     });
