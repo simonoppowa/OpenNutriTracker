@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
@@ -22,8 +25,10 @@ import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/refresh_today_goals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
@@ -60,6 +65,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final GetTrackedDayUsecase? _getTrackedDayUsecase;
 
   DateTime currentDay = DateTime.now();
+
+  /// The logical day whose stored goals are the live ones, null before the
+  /// first load. The app start and a profile switch see to that day's.
+  DateTime? _goalsDay;
 
   HomeBloc(
     this._getConfigUsecase,
@@ -261,6 +270,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           waterIntakes: waterIntakes,
         ),
       );
+      // Not awaited: Home has what it shows, and the lock may be held.
+      unawaited(_refreshGoalsOfStartedDay(loadDay));
       await _publishStreakWidget(
         logicalDay: loadDay,
         offsetMinutes: configData.dayStartOffsetTotalMinutes,
@@ -312,6 +323,32 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       );
     } catch (_) {
       // A widget write must not block the home screen.
+    }
+  }
+
+  /// Brings the row of [today] up to the live goals when the day started
+  /// while the app was open, and reloads the Diary, which shows the row. A
+  /// day planned ahead has one with the goals of the time it was planned.
+  Future<void> _refreshGoalsOfStartedDay(DateTime today) async {
+    final previous = _goalsDay;
+    _goalsDay = today;
+    if (previous == null || CalendarDayCalc.daysBetween(previous, today) == 0) {
+      return;
+    }
+    try {
+      await withTrackedDayLockOnProfile(
+        RefreshTodayGoalsUsecase(
+          _getConfigUsecase,
+          _addTrackedDayUseCase,
+          _getKcalGoalUsecase,
+          _getMacroGoalUsecase,
+        ).refreshTodayGoals,
+      );
+      await _updateDiaryPage(today);
+    } catch (e, stack) {
+      // The next load tries again.
+      _goalsDay = previous;
+      Logger('HomeBloc').warning('Could not refresh the goals', e, stack);
     }
   }
 
@@ -446,19 +483,18 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     // Held across the day, the entry and its goal (#1317).
     final dateTime = await withTrackedDayLockOnProfile(() async {
       final dateTime = await _currentLogicalDay();
-      await _deleteUserActivityUsecase.deleteUserActivity(activityEntity);
+      final deleted = await _deleteUserActivityUsecase.deleteUserActivity(
+        activityEntity,
+      );
+      if (deleted == null) return dateTime;
       await _addTrackedDayUseCase.reduceDayCalorieGoal(
         dateTime,
-        activityEntity.burnedKcal,
+        deleted.burnedKcal,
       );
 
-      final carbsAmount = MacroCalc.getTotalCarbsGoal(
-        activityEntity.burnedKcal,
-      );
-      final fatAmount = MacroCalc.getTotalFatsGoal(activityEntity.burnedKcal);
-      final proteinAmount = MacroCalc.getTotalProteinsGoal(
-        activityEntity.burnedKcal,
-      );
+      final carbsAmount = MacroCalc.getTotalCarbsGoal(deleted.burnedKcal);
+      final fatAmount = MacroCalc.getTotalFatsGoal(deleted.burnedKcal);
+      final proteinAmount = MacroCalc.getTotalProteinsGoal(deleted.burnedKcal);
 
       await _addTrackedDayUseCase.reduceDayMacroGoals(
         dateTime,
@@ -482,12 +518,15 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     // Held across the day, the entry and its goal (#1317).
     final dateTime = await withTrackedDayLockOnProfile(() async {
       final dateTime = await _currentLogicalDay();
-      final newActivity = await _updateUserActivityUsecase.updateUserActivity(
+      final current = await _updateUserActivityUsecase.currentActivity(
         activityEntity,
+      );
+      final newActivity = await _updateUserActivityUsecase.updateUserActivity(
+        current,
         newDuration,
       );
       assert(newActivity != null);
-      final kcalDiff = newActivity!.burnedKcal - activityEntity.burnedKcal;
+      final kcalDiff = newActivity!.burnedKcal - current.burnedKcal;
       if (kcalDiff > 0) {
         await _addTrackedDayUseCase.increaseDayCalorieGoal(dateTime, kcalDiff);
         await _addTrackedDayUseCase.increaseDayMacroGoals(
@@ -542,7 +581,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       dayStartOffsetTotalMinutes: config.dayStartOffsetTotalMinutes,
     );
     if (entries.isEmpty) return false;
-    entries.sort((a, b) => a.dateTime.compareTo(b.dateTime));
+    // In the order they were logged. Their clocks can disagree with it after
+    // a flight (#1309).
     await _deleteWaterIntakeUsecase.deleteEntry(entries.last.id);
     add(const LoadItemsEvent());
     return true;

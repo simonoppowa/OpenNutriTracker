@@ -105,6 +105,7 @@ class ConfigRepository {
     required double? fatGoalPct,
     required Map<String, int>? mealKcalSharesPct,
     required int? dailyWaterGoalMl,
+    required Map<String, double>? nutrientGoals,
   }) async {
     await _configDataSource.setConfigGoalSettings(
       kcalAdjustment: kcalAdjustment,
@@ -113,6 +114,7 @@ class ConfigRepository {
       fatGoalPct: fatGoalPct,
       mealKcalSharesPct: mealKcalSharesPct,
       dailyWaterGoalMl: dailyWaterGoalMl,
+      nutrientGoals: nutrientGoals,
     );
   }
 
@@ -190,6 +192,10 @@ class ConfigRepository {
     await _configDataSource.setConfigDailyWaterGoalMl(goalMl);
   }
 
+  Future<void> setConfigUserNutrientGoals(Map<String, double> goals) async {
+    await _configDataSource.setConfigUserNutrientGoals(goals);
+  }
+
   Future<void> setFastingWarningAcknowledged(bool acknowledged) async {
     await _configDataSource.setFastingWarningAcknowledged(acknowledged);
   }
@@ -234,6 +240,12 @@ class ConfigRepository {
       externalId,
       startedAt,
     );
+  }
+
+  Future<void> mergeConfigHealthDeletedWorkouts(
+    Map<String, DateTime> restored,
+  ) async {
+    await _configDataSource.mergeConfigHealthDeletedWorkouts(restored);
   }
 
   Future<void> pruneConfigHealthDeletedWorkouts(DateTime cutoff) async {

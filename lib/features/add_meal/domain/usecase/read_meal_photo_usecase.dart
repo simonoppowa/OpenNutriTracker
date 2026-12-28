@@ -46,6 +46,11 @@ enum MealPhotoFailure {
   /// useful advice is "try another photo", not "try again".
   rejectedImage,
 
+  /// The provider refused to serve the request, and did not say the image is
+  /// why: the region, the account or the key can be. Another photo would be
+  /// refused the same way (#1710).
+  forbidden,
+
   /// Nothing on the other end can read an image for this configuration —
   /// the chosen model has no vision, or no provider of it will honour a
   /// forced tool call. Kept apart from [transient] because retrying is
@@ -56,6 +61,12 @@ enum MealPhotoFailure {
   /// destination. The model may support photos perfectly; the address is what
   /// needs changing, so this must not be reported as [unsupported].
   insecureDestination,
+
+  /// The model reached the cap on its reply before it answered. Kept apart
+  /// from [transient] because the connection was fine, and from [unsupported]
+  /// because it does not show that the model cannot read a photo: a stored
+  /// pass stays (#1723).
+  cutOff,
 
   /// Network, rate limit, provider error. Worth another attempt.
   transient,
@@ -112,8 +123,10 @@ class ReadMealPhotoUseCase {
       return MealPhotoFailed(switch (e.failure) {
         MealInterpreterFailure.auth => MealPhotoFailure.auth,
         MealInterpreterFailure.rejected => MealPhotoFailure.rejectedImage,
+        MealInterpreterFailure.forbidden => MealPhotoFailure.forbidden,
         MealInterpreterFailure.unsupported => MealPhotoFailure.unsupported,
         MealInterpreterFailure.billing => MealPhotoFailure.billing,
+        MealInterpreterFailure.cutOff => MealPhotoFailure.cutOff,
         MealInterpreterFailure.insecureDestination =>
           MealPhotoFailure.insecureDestination,
         // Reachable for the same reason and still folded on purpose: a
