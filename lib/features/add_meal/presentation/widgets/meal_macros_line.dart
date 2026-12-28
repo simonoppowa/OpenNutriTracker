@@ -13,7 +13,9 @@ import 'package:provider/provider.dart';
 ///
 /// Always per 100 g/ml, never per the quantity the row shows: that figure
 /// is the package size for Open Food Facts and the whole weight for a
-/// recipe, so values for it would not compare across rows.
+/// recipe, so values for it would not compare across rows. The exception is
+/// a food without a known weight, which is counted in servings: its line is
+/// for one serving and says so.
 ///
 /// A value the food does not carry is left out rather than shown as 0, and
 /// the line is left out entirely when the food carries none of them.
@@ -37,7 +39,11 @@ class MealMacrosLine extends StatelessWidget {
     // Nullable so a row pumped without the app's provider (tests, the
     // add-item sheet's previews) reads kcal instead of throwing.
     final useKj = context.watch<EnergyUnitProvider?>()?.usesKilojoules ?? false;
-    final basis = '100 ${s.gramMilliliterUnit}';
+    // The values of a food counted in servings are those of one serving, and
+    // the 100 they are stored under is no weight (#1751).
+    final basis = meal.isCountedInServings
+        ? '1 ${s.measureUnitServing(1)}'
+        : '100 ${s.gramMilliliterUnit}';
     final energy = kcal == null
         ? null
         : '${(useKj ? UnitCalc.kcalToKj(kcal) : kcal).round()} '

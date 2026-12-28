@@ -213,6 +213,27 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a food counted in servings names one serving, not 100 g/ml', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final counted = _meal(
+        source: MealSourceEntity.custom,
+        nutriments: _nutriments(kcal: 650, protein: 35),
+      ).asCountedInServings();
+      expect(counted.isCountedInServings, isTrue);
+
+      await pump(tester, MealMacrosLine(meal: counted));
+
+      expect(find.text('1 serving · 650 kcal · P 35'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('^1 serving: 650 kcal, .*35 g')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('100'), findsNothing);
+      handle.dispose();
+    });
+
     testWidgets('energy follows the kJ setting', (tester) async {
       await pump(
         tester,
