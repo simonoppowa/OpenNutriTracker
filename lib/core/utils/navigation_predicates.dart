@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:opennutritracker/core/utils/navigation_options.dart';
 
 /// Route predicates for the "unwind to a known screen" navigations.
 ///
@@ -18,3 +19,12 @@ import 'package:flutter/widgets.dart';
 /// screen with nothing to navigate back to.
 RoutePredicate namedRouteOrFirst(String routeName) =>
     (route) => route.isFirst || route.settings.name == routeName;
+
+/// [namedRouteOrFirst], but stops at the bulk-add review when a food was
+/// opened from it. Its rows are not logged yet, and unwinding past the
+/// screen would lose them.
+RoutePredicate bulkReviewOrNamedRoute(String routeName) {
+  final named = namedRouteOrFirst(routeName);
+  return (route) =>
+      route.settings.name == NavigationOptions.bulkAddRoute || named(route);
+}

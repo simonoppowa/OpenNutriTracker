@@ -440,8 +440,8 @@ void main() {
   testWidgets('a row whose food lacks a value can still change its amount', (
     tester,
   ) async {
-    // The review screen accepts a food with a macro missing; once it is on
-    // the list its amount must stay changeable, warning and all.
+    // Once it is on the list its amount must stay changeable, warning and
+    // all.
     final noProtein = MealEntity(
       code: 'no-protein',
       name: 'Mystery bar',

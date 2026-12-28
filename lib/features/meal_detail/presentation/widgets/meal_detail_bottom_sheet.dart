@@ -8,13 +8,13 @@ import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
-import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/serving_label_localizer.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
+import 'package:opennutritracker/features/add_meal/util/missing_nutrients_text.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
@@ -211,15 +211,12 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final productMissingRequiredInfo = _hasRequiredProductInfoMissing();
-    // A row already on the list (the review screen accepts a food with a
-    // value missing) keeps the warning but can still change its amount.
+    // A row already on the list keeps the warning but can still change its
+    // amount.
     final amountLocked = productMissingRequiredInfo && _editing == null;
     final logTray = widget.logTray;
     final addsToList = _addsToList;
     final canSubmit = !amountLocked && !_submitting;
-    final missingFieldsText = S.of(
-      context,
-    ).missingProductInfoFields(_missingRequiredProductInfo().join(', '));
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return BottomSheet(
@@ -413,8 +410,10 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                         ),
                       productMissingRequiredInfo
                           ? Text(
-                              '${S.of(context).missingProductInfoPer100g}\n'
-                              '$missingFieldsText',
+                              missingNutrientsText(
+                                context,
+                                widget.product.missingRequiredNutrients,
+                              ),
                               style: Theme.of(context).textTheme.bodyMedium
                                   ?.copyWith(
                                     color: Theme.of(context).colorScheme.error,
@@ -434,24 +433,6 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
 
   bool _hasRequiredProductInfoMissing() =>
       widget.product.missingRequiredNutrients.isNotEmpty;
-
-  /// The labels of the required values the product lacks, so the warning
-  /// can say which one is missing (#1474). Energy is named in the unit the
-  /// user reads it in.
-  List<String> _missingRequiredProductInfo() {
-    final s = S.of(context);
-    return [
-      for (final nutrient in widget.product.missingRequiredNutrients)
-        switch (nutrient) {
-          RequiredNutrient.energy => s.energyInUnitLabel(
-            EnergyDisplay.unitLabel(context),
-          ),
-          RequiredNutrient.carbohydrates => s.carbohydrateLabel,
-          RequiredNutrient.fat => s.fatLabel,
-          RequiredNutrient.protein => s.proteinLabel,
-        },
-    ];
-  }
 
   /// Logs the food, or with [toList] puts it on the add-food screen's list.
   Future<void> onAddButtonPressed(
@@ -552,7 +533,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       // came: it replaced itself with this screen.
       Navigator.of(
         context,
-      ).popUntil(namedRouteOrFirst(NavigationOptions.addMealRoute));
+      ).popUntil(bulkReviewOrNamedRoute(NavigationOptions.addMealRoute));
       return;
     }
 
@@ -604,7 +585,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
     );
     Navigator.of(
       context,
-    ).popUntil(namedRouteOrFirst(NavigationOptions.mainRoute));
+    ).popUntil(bulkReviewOrNamedRoute(NavigationOptions.mainRoute));
   }
 
   void _showNotAdded(ScaffoldMessengerState messenger, String message) {

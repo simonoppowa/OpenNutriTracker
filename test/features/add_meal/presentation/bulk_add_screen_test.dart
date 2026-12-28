@@ -34,6 +34,7 @@ import 'package:opennutritracker/features/add_meal/presentation/widgets/own_serv
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
@@ -168,6 +169,7 @@ MealEntity _meal(
   String? mealUnit,
   String? brands,
   List<MealPortionEntity> portions = const [],
+  MealNutrimentsEntity? nutriments,
 }) => MealEntity(
   code: name,
   name: name,
@@ -180,15 +182,17 @@ MealEntity _meal(
   servingSize: servingSize,
   portions: portions,
   source: MealSourceEntity.off,
-  nutriments: const MealNutrimentsEntity(
-    energyKcal100: 100,
-    carbohydrates100: 0,
-    fat100: 0,
-    proteins100: 0,
-    sugars100: null,
-    saturatedFat100: null,
-    fiber100: null,
-  ),
+  nutriments:
+      nutriments ??
+      const MealNutrimentsEntity(
+        energyKcal100: 100,
+        carbohydrates100: 0,
+        fat100: 0,
+        proteins100: 0,
+        sugars100: null,
+        saturatedFat100: null,
+        fiber100: null,
+      ),
 );
 
 final getIt = GetIt.instance;
@@ -544,8 +548,9 @@ Widget _app({
   bool startWithPhoto = false,
   LogTray? logTray,
   bool realSettings = false,
+  bool kilojoules = false,
 }) => ChangeNotifierProvider<EnergyUnitProvider>(
-  create: (_) => EnergyUnitProvider(usesKilojoules: false),
+  create: (_) => EnergyUnitProvider(usesKilojoules: kilojoules),
   child: MaterialApp(
     localizationsDelegates: const [
       S.delegate,
@@ -575,6 +580,13 @@ Widget _app({
           builder: (_) => realSettings
               ? const SettingsScreen()
               : const Scaffold(key: Key('settings-stub'), body: SizedBox()),
+        );
+      }
+      if (settings.name == NavigationOptions.mealDetailRoute) {
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) =>
+              Scaffold(key: const Key('meal-detail-stub'), appBar: AppBar()),
         );
       }
       return MaterialPageRoute<void>(
@@ -2004,7 +2016,7 @@ void main() {
           servingUnit: 'g',
           servingSize: '6 servings',
           source: MealSourceEntity.recipe,
-          nutriments: MealNutrimentsEntity.empty(),
+          nutriments: _meal('Pelmeni').nutriments,
         ),
       ],
     }, _hostedStored);
@@ -2118,7 +2130,7 @@ void main() {
           servingUnit: 'g',
           servingSize: '6 servings',
           source: MealSourceEntity.recipe,
-          nutriments: MealNutrimentsEntity.empty(),
+          nutriments: _meal('Pelmeni').nutriments,
         ),
       ],
     });
@@ -2576,6 +2588,230 @@ void main() {
     expect(find.text('Egg, boxed'), findsOneWidget);
     expect(find.text(l10nEn.bulkAddLeftOutLabel), findsNothing);
     expect(find.text(l10nEn.bulkAddCheckAmountLabel), findsNothing);
+  });
+
+  testWidgets('a portion the new food lacks is not swapped for another', (
+    tester,
+  ) async {
+    const portions = [
+      MealPortionEntity(label: '1 medium', gramWeight: 44, localized: false),
+      MealPortionEntity(label: '1 large', gramWeight: 50, localized: false),
+    ];
+    const others = [
+      MealPortionEntity(label: '1 cup', gramWeight: 240, localized: false),
+      MealPortionEntity(label: '1 carton', gramWeight: 300, localized: false),
+    ];
+    await _register({
+      'egg': [
+        _meal('Egg', servingQuantity: 44, portions: portions),
+        _meal('Egg, liquid', servingQuantity: 240, portions: others),
+      ],
+    });
+    await tester.pumpWidget(_app());
+    await _parse(tester, 'egg');
+    await tester.tap(find.byType(DropdownButton<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('large').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '3');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Egg'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Egg, liquid').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsNothing);
+    expect(find.text('3'), findsOneWidget);
+
+    await tester.tap(find.byType(DropdownButton<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('cup').last);
+    await tester.pumpAndSettle();
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsNothing);
+    await tester.tap(_submitButton());
+    await tester.pumpAndSettle();
+
+    expect(_mealDetailBloc.writes.single.amount, '720.0');
+    expect(_mealDetailBloc.writes.single.unit, 'serving');
+  });
+
+  group('a food that lacks a value it needs', () {
+    const noEnergyNoFat = MealNutrimentsEntity(
+      energyKcal100: null,
+      carbohydrates100: 10,
+      fat100: null,
+      proteins100: 5,
+      sugars100: null,
+      saturatedFat100: null,
+      fiber100: null,
+    );
+    final reason = find.textContaining(l10nEn.missingProductInfoPer100g);
+    final openFood = find.widgetWithText(TextButton, l10nEn.nutritionInfoLabel);
+
+    testWidgets('is not logged and names what is missing', (tester) async {
+      await _register({
+        'toast': [_meal('Toast')],
+        'stew': [_meal('Stew', nutriments: noEnergyNoFat)],
+      });
+      await tester.pumpWidget(_app());
+      await _parse(tester, '100g toast, 200g stew');
+
+      expect(reason, findsOneWidget);
+      expect(
+        find.textContaining(
+          l10nEn.missingProductInfoFields(
+            '${l10nEn.energyInUnitLabel(l10nEn.kcalLabel)}, ${l10nEn.fatLabel}',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
+
+      await tester.tap(_submitButton());
+      await tester.pumpAndSettle();
+      expect(_mealDetailBloc.writes.map((w) => w.mealName), ['Toast']);
+    });
+
+    testWidgets('names energy in kJ for someone who reads kJ', (tester) async {
+      await _register({
+        'stew': [_meal('Stew', nutriments: noEnergyNoFat)],
+      });
+      await tester.pumpWidget(_app(kilojoules: true));
+      await _parse(tester, '200g stew');
+
+      expect(
+        find.textContaining(l10nEn.energyInUnitLabel(l10nEn.kjLabel)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('leaves nothing to log when it is the only one', (
+      tester,
+    ) async {
+      await _register({
+        'stew': [_meal('Stew', nutriments: noEnergyNoFat)],
+        'eggs': [_meal('Egg', nutriments: noEnergyNoFat)],
+      });
+      await tester.pumpWidget(_app());
+      await _parse(tester, '200g stew, 2 eggs');
+
+      expect(reason, findsNWidgets(2));
+      // Naming a unit would not include the eggs.
+      expect(find.text(l10nEn.bulkAddLeftOutLabel), findsNothing);
+      expect(tester.widget<FilledButton>(_submitButton()).onPressed, isNull);
+    });
+
+    testWidgets('stays off the list too', (tester) async {
+      await _register({
+        'toast': [_meal('Toast')],
+        'stew': [_meal('Stew', nutriments: noEnergyNoFat)],
+      });
+      final tray = LogTray();
+      addTearDown(tray.dispose);
+      await tester.pumpWidget(_app(logTray: tray));
+      await _parse(tester, '100g toast, 200g stew');
+      await tester.tap(_submitButton());
+      await tester.pumpAndSettle();
+
+      expect(tray.items.map((i) => i.meal.name), ['Toast']);
+    });
+
+    testWidgets('can be opened, and the rows are still there after', (
+      tester,
+    ) async {
+      final pushed = <RouteSettings>[];
+      await _register({
+        'toast': [_meal('Toast')],
+        'stew': [_meal('Stew', nutriments: noEnergyNoFat)],
+      });
+      await tester.pumpWidget(_app(pushed: pushed));
+      await _parse(tester, '100g toast, 200g stew');
+
+      // Only on the row that needs it.
+      expect(openFood, findsOneWidget);
+      await tester.ensureVisible(openFood);
+      await tester.pumpAndSettle();
+      await tester.tap(openFood);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('meal-detail-stub')), findsOneWidget);
+      final arguments = pushed.last.arguments! as MealDetailScreenArguments;
+      expect(arguments.mealEntity.name, 'Stew');
+      expect(arguments.intakeTypeEntity, IntakeTypeEntity.breakfast);
+      expect(arguments.day, DateTime(2026, 8, 10));
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Toast'), findsOneWidget);
+      expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
+    });
+
+    testWidgets('is logged once another match is chosen', (tester) async {
+      await _register({
+        'stew': [
+          _meal('Stew', nutriments: noEnergyNoFat),
+          _meal('Stew, canned'),
+        ],
+      });
+      await tester.pumpWidget(_app());
+      await _parse(tester, '200g stew');
+      expect(reason, findsOneWidget);
+
+      await tester.tap(find.text('Stew'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Stew, canned').last);
+      await tester.pumpAndSettle();
+      expect(reason, findsNothing);
+      expect(openFood, findsNothing);
+
+      await tester.tap(_submitButton());
+      await tester.pumpAndSettle();
+      expect(_mealDetailBloc.writes.single.mealName, 'Stew, canned');
+    });
+
+    testWidgets('says nothing while skipped, and again when included', (
+      tester,
+    ) async {
+      await _register({
+        'stew': [_meal('Stew', nutriments: noEnergyNoFat)],
+      });
+      await tester.pumpWidget(_app());
+      await _parse(tester, '200g stew');
+
+      await tester.tap(find.text(l10nEn.bulkAddSkipLabel));
+      await tester.pumpAndSettle();
+      expect(reason, findsNothing);
+      expect(openFood, findsNothing);
+
+      await tester.tap(find.text(l10nEn.bulkAddIncludeLabel));
+      await tester.pumpAndSettle();
+      expect(reason, findsOneWidget);
+      expect(openFood, findsOneWidget);
+      expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsNothing);
+    });
+
+    testWidgets('fits at 2x on a narrow phone, in German', (tester) async {
+      tester.view.physicalSize = const Size(320 * 3, 1200 * 3);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      await _register({
+        'toast': [_meal('Toast')],
+        'stew': [_meal('Stew', nutriments: noEnergyNoFat)],
+      });
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+          child: _app(locale: const Locale('de')),
+        ),
+      );
+      await _parse(tester, '100g toast, 200g stew');
+
+      final de = lookupS(const Locale('de'));
+      expect(find.text(de.nutritionInfoLabel), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('parse errors render in the app locale, not English', (

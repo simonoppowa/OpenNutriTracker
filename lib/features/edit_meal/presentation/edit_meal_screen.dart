@@ -1275,7 +1275,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
       } else {
         Navigator.of(context).pushNamedAndRemoveUntil(
           NavigationOptions.mealDetailRoute,
-          namedRouteOrFirst(NavigationOptions.addMealRoute),
+          bulkReviewOrNamedRoute(NavigationOptions.addMealRoute),
           arguments: MealDetailScreenArguments(
             newMealEntity,
             _intakeTypeEntity,
