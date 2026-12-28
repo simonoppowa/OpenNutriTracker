@@ -469,6 +469,10 @@
   "downloadSampleRecipesCsvAction": "Sample recipes (csv)",
   "downloadSampleRecipesJsonAction": "Sample recipes (json)",
   "duplicateMealDialogContent": "This food has already been added to this meal today. Add it again?",
+  "duplicateMealOtherDayDialogContent": "This food has already been added to this meal on the selected day. Add it again?",
+  "@duplicateMealOtherDayDialogContent": {
+    "description": "Asked before a food is logged a second time to the same meal of a day other than today, past or planned. duplicateMealDialogContent is the same question for today."
+  },
   "duplicateRecipeLabel": "Duplicate",
   "duplicateRecipeNameSuffix": "(copy)",
   "editItemDialogTitle": "Edit item",
