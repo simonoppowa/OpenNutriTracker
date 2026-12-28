@@ -22,6 +22,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dar
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class ActivityDetailScreen extends StatefulWidget {
   const ActivityDetailScreen({super.key});
@@ -338,8 +339,26 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
       );
     }
 
-    // The refreshes below only see the activity once it is stored.
-    await persisted;
+    // The refreshes below only see the activity once it is stored. As on
+    // the food page, a write that failed or that a profile switch dropped
+    // says so and stays on the page, so the user can try again.
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    String? notAdded;
+    try {
+      if (!await persisted) notAdded = s.infoIntakeProfileChangedLabel;
+    } catch (error, stackTrace) {
+      log.severe('Adding the activity failed', error, stackTrace);
+      // Caught here, it no longer reaches crash reports on its own.
+      Sentry.captureException(error, stackTrace: stackTrace);
+      notAdded = s.infoIntakeNotSavedLabel;
+    }
+    if (notAdded != null) {
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(notAdded)));
+      return;
+    }
 
     // Refresh Home Page
     locator<HomeBloc>().add(const LoadItemsEvent());
