@@ -28,6 +28,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/no_results_widget.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/meal_item_card.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/partial_results_notice.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/quick_add_action.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/quick_add_bottom_sheet.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/products_bloc.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_relevance_ranker.dart';
@@ -166,12 +167,12 @@ class _AddMealScreenState extends State<AddMealScreen> {
       appBar: AppBar(
         title: Text(_mealType.getTypeName(context)),
         actions: [
-          Semantics(
-            identifier: 'add-meal-quick-add',
-            child: TextButton(
-              onPressed: _onQuickAddPressed,
-              child: Text(S.of(context).quickAddCardLabel),
-            ),
+          QuickAddAction(
+            title: _mealType.getTypeName(context),
+            barWidth:
+                MediaQuery.sizeOf(context).width -
+                MediaQuery.paddingOf(context).horizontal,
+            onPressed: _onQuickAddPressed,
           ),
           BlocBuilder<AddMealBloc, AddMealState>(
             bloc: _addMealBloc,
