@@ -32,7 +32,9 @@ class GetRecentIngredientsUsecase {
   /// name when it has none, the way the logged Recents are. A custom food
   /// also counts as the same one when its name, brand and nutrients match:
   /// the recipe importers give every ingredient an id of its own, so a food
-  /// in ten imported recipes would otherwise fill ten rows.
+  /// in ten imported recipes would otherwise fill ten rows. So does a
+  /// database food, which a shared recipe also gives an id of its own, unless
+  /// its database or serving differs.
   Future<List<MealEntity>> getRecentIngredients() async {
     final intakes = await _getIntakeUsecase.getRecentIntake();
     final library = {
@@ -52,10 +54,19 @@ class GetRecentIngredientsUsecase {
     for (final entry in used) {
       if (!seen.add(entry.meal.code ?? entry.meal.name ?? '')) continue;
       final meal = _asItIsNow(entry.meal, library);
-      if (meal.source == MealSourceEntity.custom &&
-          !seen.add((meal.name, meal.brands, meal.nutriments))) {
-        continue;
-      }
+      final looks = switch (meal.source) {
+        MealSourceEntity.custom => (meal.name, meal.brands, meal.nutriments),
+        MealSourceEntity.fdc => (
+          meal.name,
+          meal.brands,
+          meal.nutriments,
+          meal.backendSource,
+          meal.servingQuantity,
+          meal.isCountedInServings,
+        ),
+        _ => null,
+      };
+      if (looks != null && !seen.add(looks)) continue;
       offered.add(meal);
     }
     return offered;

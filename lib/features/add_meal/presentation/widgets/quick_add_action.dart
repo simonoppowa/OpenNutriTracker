@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
-/// The "Quick add" button in the add-food app bar.
+/// The "Quick add" button in the add-food and add-activity app bars.
 ///
 /// The bar lays out its buttons first and gives [title] what is left, so a
-/// long label or large text squeezes the meal's name out and then overflows.
+/// long label or large text squeezes the title out and then overflows.
 /// The label is therefore written out only while the whole title fits next to
 /// it; otherwise the button is an icon with the label as its tooltip.
 class QuickAddAction extends StatelessWidget {
+  /// The handle UI drivers find the button by; it differs per screen.
+  final String identifier;
+
   /// The app bar's title, as it is shown there.
   final String title;
 
@@ -18,6 +21,7 @@ class QuickAddAction extends StatelessWidget {
 
   const QuickAddAction({
     super.key,
+    required this.identifier,
     required this.title,
     required this.barWidth,
     required this.onPressed,
@@ -27,7 +31,7 @@ class QuickAddAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = S.of(context).quickAddCardLabel;
     return Semantics(
-      identifier: 'add-meal-quick-add',
+      identifier: identifier,
       child: _labelFits(context, label)
           ? TextButton(onPressed: onPressed, child: Text(label))
           : IconButton(
@@ -44,7 +48,8 @@ class QuickAddAction extends StatelessWidget {
     final labelStyle = theme.textTheme.labelLarge;
 
     // What AppBar sets aside: the back button, a margin on each side of the
-    // title, and the custom meal button, which appears once its state loads.
+    // title, and the icon button after this one. On the add-food screen that
+    // one appears only once its state loads.
     final available =
         barWidth -
         kToolbarHeight -

@@ -1,7 +1,9 @@
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
@@ -44,6 +46,12 @@ class TrackedDayDataSource {
       ).macroGramGoals !=
       null;
 
+  /// The weight goal of the profile these rows belong to (#548). A row gets
+  /// it whenever it gets a calorie goal computed from the profile, so the day
+  /// is rated by the goal it was tracked under, also after the goal changes.
+  UserWeightGoalDBO? get _currentWeightGoal =>
+      UserDataSource(_db).userDataOrNull?.effectiveGoal;
+
   /// The nutrient goals the user has set for this source's profile, the
   /// ones a newly created day starts with (#1316). Read without a yield,
   /// so a caller can stamp them and write the row in one step.
@@ -58,12 +66,21 @@ class TrackedDayDataSource {
     // Stored as the label too: the Diary calendar keys its map by `day`.
     trackedDayDBO.day = await _diaryDayOf(trackedDayDBO.day);
     trackedDayDBO.macroGoalsInGrams = _macroGoalsInGramsNow();
+    trackedDayDBO.weightGoal ??= _currentWeightGoal;
     await _trackedDayBox.put(trackedDayDBO.day.toParsedDay(), trackedDayDBO);
   }
 
-  /// Writes imported rows as they are: each keeps the mode it came with.
+  /// Replaces the rows of the given days. Each row keeps the macro-goal mode
+  /// it came with (#642). A row without a weight goal, as in a CSV file or a
+  /// backup from an older build, keeps the one stored for its day, so
+  /// importing it does not change how that day is rated (#548).
   Future<void> saveAllTrackedDays(List<TrackedDayDBO> trackedDayDBOList) async {
     log.fine('Updating tracked days in db');
+    for (final trackedDayDBO in trackedDayDBOList) {
+      trackedDayDBO.weightGoal ??= _trackedDayBox
+          .get(trackedDayDBO.day.toParsedDay())
+          ?.weightGoal;
+    }
     await _trackedDayBox.putAll({
       for (var trackedDayDBO in trackedDayDBOList)
         trackedDayDBO.day.toParsedDay(): trackedDayDBO,
@@ -90,6 +107,7 @@ class TrackedDayDataSource {
     if (_trackedDayBox.containsKey(key)) return false;
     log.fine('Creating tracked day in db');
     trackedDayDBO.macroGoalsInGrams = _macroGoalsInGramsNow();
+    trackedDayDBO.weightGoal ??= _currentWeightGoal;
     await _trackedDayBox.put(key, trackedDayDBO);
     return true;
   }
@@ -129,7 +147,9 @@ class TrackedDayDataSource {
     final updateDay = await getTrackedDay(day);
 
     if (updateDay != null) {
-      updateDay.calorieGoal = calorieGoal;
+      updateDay
+        ..calorieGoal = calorieGoal
+        ..weightGoal = _currentWeightGoal ?? updateDay.weightGoal;
       await updateDay.save();
     }
   }

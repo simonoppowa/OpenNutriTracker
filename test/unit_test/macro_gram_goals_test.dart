@@ -472,8 +472,13 @@ void main() {
         await ensureTrackedDaysMatchEntries(
           db,
           config,
-          currentGoals: () async =>
-              (kcal: 2000.0, carbs: 20.0, fat: 140.0, protein: 120.0),
+          currentGoals: () async => (
+            kcal: 2000.0,
+            carbs: 20.0,
+            fat: 140.0,
+            protein: 120.0,
+            weightGoal: null,
+          ),
         );
 
         expect(row(at)!.calorieGoal, 2400);

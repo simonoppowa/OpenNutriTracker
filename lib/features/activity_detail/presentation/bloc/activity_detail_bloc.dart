@@ -1,16 +1,22 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/custom_activity_template_entity.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_custom_activity_template_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/add_user_activities_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_activity_usercase.dart';
+import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_custom_activity_templates_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/calc/met_calc.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
@@ -19,8 +25,21 @@ part 'activity_detail_event.dart';
 
 part 'activity_detail_state.dart';
 
+/// A write of [ActivityDetailBloc] that failed and left some of its
+/// activities behind.
+class ActivityNotUndoneException implements Exception {
+  final Object cause;
+
+  ActivityNotUndoneException(this.cause);
+
+  @override
+  String toString() => 'ActivityNotUndoneException: $cause';
+}
+
 class ActivityDetailBloc
     extends Bloc<ActivityDetailEvent, ActivityDetailState> {
+  static final _log = Logger('ActivityDetailBloc');
+
   final GetUserUsecase _getUserUsecase;
   final AddUserActivityUsecase _addUserActivityUsecase;
   final AddTrackedDayUsecase _addTrackedDayUsecase;
@@ -29,6 +48,14 @@ class ActivityDetailBloc
   final AddCustomActivityTemplateUsecase _addCustomActivityTemplateUsecase;
   final GetCustomActivityTemplatesUsecase _getCustomActivityTemplatesUsecase;
 
+  /// Stores the entries of [copyActivities]. Left out where a test copies
+  /// none.
+  final AddUserActivitiesUsecase? _addUserActivitiesUsecase;
+
+  /// These two take a half-stored activity back out; null only in tests.
+  final GetTrackedDayUsecase? _getTrackedDayUsecase;
+  final DeleteUserActivityUsecase? _deleteUserActivityUsecase;
+
   ActivityDetailBloc(
     this._getUserUsecase,
     this._addUserActivityUsecase,
@@ -36,8 +63,14 @@ class ActivityDetailBloc
     this._getKcalGoalUsecase,
     this._getMacroGoalUsecase,
     this._addCustomActivityTemplateUsecase,
-    this._getCustomActivityTemplatesUsecase,
-  ) : super(ActivityDetailInitial()) {
+    this._getCustomActivityTemplatesUsecase, {
+    AddUserActivitiesUsecase? addUserActivities,
+    GetTrackedDayUsecase? getTrackedDay,
+    DeleteUserActivityUsecase? deleteUserActivity,
+  }) : _addUserActivitiesUsecase = addUserActivities,
+       _getTrackedDayUsecase = getTrackedDay,
+       _deleteUserActivityUsecase = deleteUserActivity,
+       super(ActivityDetailInitial()) {
     on<LoadActivityDetailEvent>((event, emit) async {
       emit(ActivityDetailLoadingState());
       // For Custom activities (#70), the quantity entered by the user is
@@ -49,11 +82,7 @@ class ActivityDetailBloc
       final user = await _getUserUsecase.getUserData();
       final totalBurnedKcal = isCustom
           ? 0.0
-          : getTotalKcalBurned(
-              user,
-              event.physicalActivity,
-              quantityDefault,
-            );
+          : getTotalKcalBurned(user, event.physicalActivity, quantityDefault);
 
       emit(
         ActivityDetailLoadedState(
@@ -105,38 +134,190 @@ class ActivityDetailBloc
   /// Completes once the activity and its goal credit are stored, so a
   /// caller refreshes after it: the write can wait for the tracked-day
   /// lock behind a reconciliation, a profile switch or an import (#1317).
-  Future<void> persistActivity(
+  ///
+  /// Completes with false when a profile switch overtook the write and
+  /// nothing was stored, so the caller does not report it as added. Throws
+  /// [ActivityNotUndoneException] when it failed but the activity is still
+  /// there, so the caller does not report it as not added either.
+  Future<bool> persistActivity(
     String quantityText,
     double totalKcalBurned,
     PhysicalActivityEntity activityEntity,
     DateTime day,
   ) async {
-    final parsedQuantity = double.parse(quantityText);
-    // Custom activities log the kcal directly: duration is meaningless, so
-    // we store 0 there, and `userKcal` records the user's entered value so
-    // the edit dialog can prefill it later.
-    final isCustom = activityEntity.isCustom;
-    final duration = isCustom ? 0.0 : parsedQuantity;
-    final burnedKcal = isCustom ? parsedQuantity : totalKcalBurned;
-
-    final userActivityEntity = UserActivityEntity(
-      IdGenerator.getUniqueID(),
-      duration,
-      burnedKcal,
-      day,
+    final activity = _newActivity(
       activityEntity,
-      userKcal: isCustom ? parsedQuantity : null,
+      double.parse(quantityText),
+      totalKcalBurned,
+      day,
     );
 
     // The entry and its goal credit together, so no reconciliation or
-    // boundary move lands between them (#1317).
-    await withTrackedDayLockOnProfile(() async {
-      await _addUserActivityUsecase.addUserActivity(userActivityEntity);
-      await _updateTrackedDay(day, burnedKcal);
+    // boundary move lands between them (#1317). All or nothing, as for a
+    // food (#1461): a retry after a failure must not log it twice.
+    final written = await withTrackedDayLockOnProfile(() async {
+      await _addUserActivityUsecase.addUserActivity(activity);
+      await _creditOrUndo([activity], day);
+      return true;
     });
+    return written ?? false;
   }
 
-  Future<void> _updateTrackedDay(DateTime day, double caloriesBurned) async {
+  /// Copies [activities] to [day] as one step: all of them with their goal
+  /// credit, or none.
+  ///
+  /// The calories are worked out anew for the user's weight today; a Custom
+  /// activity keeps the ones typed in. Reading the user is part of the step,
+  /// so a profile switch cannot land between it and the write.
+  ///
+  /// The activities are stored in one write, so a write that fails leaves
+  /// nothing to undo. [ActivityNotUndoneException] says that some of them
+  /// could not be deleted after a later failure; after any other error none
+  /// is left, and the copy can be tried again.
+  ///
+  /// Completes with false when a profile switch overtook the copy and
+  /// nothing was stored.
+  Future<bool> copyActivities(
+    List<UserActivityEntity> activities,
+    DateTime day,
+  ) async {
+    final written = await withTrackedDayLockOnProfile(() async {
+      final user = await _getUserUsecase.getUserData();
+      final copies = [
+        for (final UserActivityEntity(
+              physicalActivityEntity: activity,
+              :duration,
+              :effectiveBurnedKcal,
+            )
+            in activities)
+          _newActivity(
+            activity,
+            activity.isCustom ? effectiveBurnedKcal : duration,
+            getTotalKcalBurned(user, activity, duration),
+            day,
+          ),
+      ];
+      await _addUserActivitiesUsecase!.addUserActivities(copies);
+      await _creditOrUndo(copies, day);
+      return true;
+    });
+    return written ?? false;
+  }
+
+  /// A new entry of [activity] on [day]. [quantity] is its minutes, or the
+  /// kcal of a Custom activity, for which [totalKcalBurned] is not used.
+  UserActivityEntity _newActivity(
+    PhysicalActivityEntity activity,
+    double quantity,
+    double totalKcalBurned,
+    DateTime day,
+  ) {
+    // Custom activities log the kcal directly: duration is meaningless, so
+    // we store 0 there, and `userKcal` records the user's entered value so
+    // the edit dialog can prefill it later.
+    final isCustom = activity.isCustom;
+    return UserActivityEntity(
+      IdGenerator.getUniqueID(),
+      isCustom ? 0.0 : quantity,
+      isCustom ? quantity : totalKcalBurned,
+      day,
+      activity,
+      userKcal: isCustom ? quantity : null,
+    );
+  }
+
+  /// Raises the goals of [day] by what the stored [activities] burned. When
+  /// that fails, takes the activities back out and rethrows, as an
+  /// [ActivityNotUndoneException] if some of them are still there.
+  Future<void> _creditOrUndo(
+    List<UserActivityEntity> activities,
+    DateTime day,
+  ) async {
+    TrackedDayEntity? before;
+    try {
+      await _updateTrackedDay(
+        day,
+        _burnedKcalOf(activities),
+        onBefore: (goals) => before = goals,
+      );
+    } catch (e, st) {
+      if (await _undo(activities, day, before)) rethrow;
+      Error.throwWithStackTrace(ActivityNotUndoneException(e), st);
+    }
+  }
+
+  static double _burnedKcalOf(List<UserActivityEntity> activities) =>
+      activities.fold(0, (sum, activity) => sum + activity.burnedKcal);
+
+  /// Takes [activities] back out of [day], whose goals were [before].
+  /// Returns whether all of them are gone. One that could not be deleted
+  /// keeps its credit, so the goals still match what the day lists.
+  Future<bool> _undo(
+    List<UserActivityEntity> activities,
+    DateTime day,
+    TrackedDayEntity? before,
+  ) async {
+    // Each step on its own: one that fails must not keep the others from
+    // running. The caller reports the failure that led here.
+    Future<bool> attempt(Future<void> Function() step) async {
+      try {
+        await step();
+        return true;
+      } catch (e, st) {
+        _log.severe('Rolling back a failed activity save failed', e, st);
+        return false;
+      }
+    }
+
+    final left = [
+      for (final activity in activities)
+        if (!await attempt(
+          () async =>
+              await _deleteUserActivityUsecase?.deleteUserActivity(activity),
+        ))
+          activity,
+    ];
+    if (before != null) {
+      final kcal = _burnedKcalOf(left);
+      // A goal the day never had stays unset, unless there is credit for it.
+      double? plus(double? goal, double credit) =>
+          left.isEmpty ? goal : (goal ?? 0) + credit;
+      await attempt(
+        () => _addTrackedDayUsecase.updateDayCalorieGoal(
+          day,
+          before.calorieGoal + kcal,
+        ),
+      );
+      // A day whose macro goals were set in grams gives no macro credit
+      // for activities (#642).
+      final credit = MacroGramGoals.activityShare(
+        kcal,
+        gramGoals: before.macroGoalsInGrams ?? false,
+      );
+      await attempt(
+        () => _addTrackedDayUsecase.updateDayMacroGoals(
+          day,
+          carbsGoal: plus(before.carbsGoal, credit.carbs),
+          fatGoal: plus(before.fatGoal, credit.fat),
+          proteinGoal: plus(before.proteinGoal, credit.protein),
+        ),
+      );
+    } else if (left.isNotEmpty) {
+      // It failed before anything was credited, at the latest while creating
+      // the day's row.
+      await attempt(
+        () => _updateTrackedDay(day, _burnedKcalOf(left), onBefore: (_) {}),
+      );
+    }
+    return left.isEmpty;
+  }
+
+  /// Hands [onBefore] the day as it stood before its goals were raised.
+  Future<void> _updateTrackedDay(
+    DateTime day,
+    double caloriesBurned, {
+    required void Function(TrackedDayEntity? goals) onBefore,
+  }) async {
     final hasTrackedDay = await _addTrackedDayUsecase.hasTrackedDay(day);
     if (!hasTrackedDay) {
       // If the tracked day does not exist, create a new one
@@ -161,6 +342,7 @@ class ActivityDetailBloc
         totalProteinGoal,
       );
     }
+    onBefore(await _getTrackedDayUsecase?.getTrackedDay(day));
 
     await _addTrackedDayUsecase.increaseDayCalorieGoal(day, caloriesBurned);
     await _addTrackedDayUsecase.addDayActivityMacroGoals(day, caloriesBurned);

@@ -32,7 +32,9 @@ import 'package:opennutritracker/core/data/repository/weight_log_repository.dart
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_custom_activity_template_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/add_intakes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/add_user_activities_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_activity_usercase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_water_intake_usecase.dart';
@@ -367,6 +369,9 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      addUserActivities: locator<AddUserActivitiesUsecase>(),
+      getTrackedDay: locator<GetTrackedDayUsecase>(),
+      deleteUserActivity: locator<DeleteUserActivityUsecase>(),
     ),
   );
   locator.registerFactory<MealDetailBloc>(
@@ -378,8 +383,10 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      addIntakes: locator<AddIntakesUsecase>(),
       favourites: locator<ToggleFavouriteMealUsecase>(),
       deleteIntake: locator<DeleteIntakeUsecase>(),
+      getIntake: locator<GetIntakeUsecase>(),
     ),
   );
   locator.registerFactory<ScannerBloc>(() => ScannerBloc(locator(), locator()));
@@ -501,6 +508,9 @@ Future<void> initLocator() async {
   locator.registerLazySingleton<AddIntakeUsecase>(
     () => AddIntakeUsecase(locator()),
   );
+  locator.registerLazySingleton<AddIntakesUsecase>(
+    () => AddIntakesUsecase(locator()),
+  );
   locator.registerLazySingleton<DeleteIntakeUsecase>(
     () => DeleteIntakeUsecase(locator()),
   );
@@ -512,6 +522,9 @@ Future<void> initLocator() async {
   );
   locator.registerLazySingleton<AddUserActivityUsecase>(
     () => AddUserActivityUsecase(locator()),
+  );
+  locator.registerLazySingleton<AddUserActivitiesUsecase>(
+    () => AddUserActivitiesUsecase(locator()),
   );
   locator.registerLazySingleton<LogUserActivityUsecase>(
     () => LogUserActivityUsecase(locator(), locator(), locator(), locator()),
@@ -781,6 +794,14 @@ Future<void> initLocator() async {
     locator(),
     currentGoals: _currentTrackedDayGoals,
   );
+  // Today can have been planned ahead, with the goals of that time. Home
+  // does the same when a day starts while the app is open.
+  await RefreshTodayGoalsUsecase(
+    locator(),
+    locator(),
+    locator(),
+    locator(),
+  ).refreshOnAppStart(locator());
 }
 
 /// The goals a tracked day starts from today, before activities — what
@@ -796,5 +817,6 @@ Future<TrackedDayGoals> _currentTrackedDayGoals() async {
     carbs: await macroGoals.getCarbsGoal(kcal),
     fat: await macroGoals.getFatsGoal(kcal),
     protein: await macroGoals.getProteinsGoal(kcal),
+    weightGoal: locator<UserDataSource>().userDataOrNull?.effectiveGoal,
   );
 }

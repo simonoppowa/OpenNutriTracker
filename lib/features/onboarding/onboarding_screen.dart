@@ -166,9 +166,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ProfileSwitchCoordinator.reloadTabBlocs();
         Navigator.pushReplacementNamed(context, NavigationOptions.mainRoute);
       }
+    } catch (_) {
+      _showCancelFailed();
+      rethrow;
     } finally {
       _cancelling = false;
     }
+  }
+
+  void _showCancelFailed() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(S.of(context).onboardingCancelFailedSnack)),
+      );
   }
 
   Widget _getLoadingContent() {
@@ -216,7 +228,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           image: _defaultImageWidget,
           bodyWidget: OnboardingIntroPageBody(
             setPageContent: _setIntroPageData,
-            runDemoSetup: _runAlone,
+            runDemoSetup: _saveAlone,
             initialAcceptedPolicy: _introPageButtonActive,
             initialAcceptedDataCollection: selection.acceptDataCollection,
           ),
@@ -519,8 +531,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
+  /// [_runAlone] for a [save] into the active profile. Refused after a failed
+  /// cancel that left a finished profile active: the user can only go Back
+  /// again then.
+  Future<void> _saveAlone(Future<void> Function() save) => _runAlone(() async {
+    final draftId = _draftId;
+    if (draftId != null &&
+        locator<GetProfilesUsecase>().activeProfileId != draftId) {
+      _showCancelFailed();
+      return;
+    }
+    await save();
+  });
+
   Future<void> _onOverviewStartButtonPressed(BuildContext context) =>
-      _runAlone(() => _saveAndOpenApp(context));
+      _saveAlone(() => _saveAndOpenApp(context));
 
   Future<void> _saveAndOpenApp(BuildContext context) async {
     final userEntity = _onboardingBloc.userSelection.toUserEntity();

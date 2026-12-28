@@ -138,7 +138,7 @@ class _FakeDeleteAll extends Fake implements DeleteAllUserDataUsecase {
   final _Profiles _profiles;
 
   @override
-  Future<void> deleteAll() async {
+  Future<void> clearActiveProfile() async {
     await Future<void>.delayed(_step * 2);
     _profiles.wiped.add(_profiles.activeId);
   }
