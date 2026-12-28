@@ -22,6 +22,7 @@ import 'package:opennutritracker/features/profile/presentation/widgets/weight_tr
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_calc.dart';
 import 'package:opennutritracker/features/trends/presentation/widgets/body_fat_card.dart';
+import 'package:opennutritracker/features/trends/presentation/widgets/period_balance_card.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class TrendsPage extends StatefulWidget {
@@ -83,6 +84,16 @@ class _TrendsView extends StatelessWidget {
             const SizedBox(height: Dimens.spacing16),
             _RangeSelector(rangeDays: state.rangeDays),
             const SizedBox(height: Dimens.spacing16),
+            if (state.loggedDays case final loggedDays?) ...[
+              PeriodBalanceCard(
+                days: state.days,
+                loggedDays: loggedDays,
+                windowDays: state.windowDays,
+                today: state.logicalToday,
+                palette: palette,
+              ),
+              const SizedBox(height: Dimens.spacing16),
+            ],
             _CaloriesTrendCard(
                 days: state.days,
                 today: state.logicalToday,

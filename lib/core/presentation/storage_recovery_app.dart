@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:opennutritracker/core/l10n/app_locales.dart';
+import 'package:opennutritracker/core/presentation/widgets/data_files_copy_dialog.dart';
+import 'package:opennutritracker/core/utils/data_files_copy.dart';
 import 'package:opennutritracker/core/utils/hive_box_recovery.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/startup_failure.dart';
@@ -12,6 +14,7 @@ class StorageRecoveryApp extends StatelessWidget {
   const StorageRecoveryApp({
     required this.errorCode,
     required this.onRetry,
+    this.onSaveFiles,
     this.backupFolders = const [],
     this.damagedBoxes = const [],
     this.onRecover,
@@ -24,6 +27,10 @@ class StorageRecoveryApp extends StatelessWidget {
 
   final String errorCode;
   final Future<void> Function() onRetry;
+
+  /// Saves a copy of the data files. Its result is null when the user closed
+  /// the save dialog. Without it the screen has no button for a copy.
+  final Future<SavedDataFiles?> Function()? onSaveFiles;
 
   /// Folders holding copies from repairs, including those before a restart:
   /// with any, the data files may have been changed. Null when unknown.
@@ -55,6 +62,7 @@ class StorageRecoveryApp extends StatelessWidget {
       home: _StorageRecoveryScreen(
         errorCode: errorCode,
         onRetry: onRetry,
+        onSaveFiles: onSaveFiles,
         backupFolders: backupFolders,
         damagedBoxes: damagedBoxes,
         onRecover: onRecover,
@@ -68,6 +76,7 @@ class _StorageRecoveryScreen extends StatefulWidget {
   const _StorageRecoveryScreen({
     required this.errorCode,
     required this.onRetry,
+    required this.onSaveFiles,
     required this.backupFolders,
     required this.damagedBoxes,
     required this.onRecover,
@@ -76,6 +85,7 @@ class _StorageRecoveryScreen extends StatefulWidget {
 
   final String errorCode;
   final Future<void> Function() onRetry;
+  final Future<SavedDataFiles?> Function()? onSaveFiles;
   final List<String>? backupFolders;
   final List<DamagedHiveBox> damagedBoxes;
   final Future<HiveRecoveryResult> Function()? onRecover;
@@ -291,6 +301,7 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final onSaveFiles = widget.onSaveFiles;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -336,6 +347,22 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
                       label: const Text('Retry'),
                     ),
                   ),
+                  if (onSaveFiles != null) ...[
+                    const SizedBox(height: 12),
+                    Semantics(
+                      identifier: 'storage-recovery-save-files',
+                      child: TextButton.icon(
+                        onPressed: _retrying || _recovering
+                            ? null
+                            : () =>
+                                  showDataFilesCopyDialog(context, onSaveFiles),
+                        icon: const Icon(Icons.save_alt_rounded),
+                        label: Text(
+                          S.of(context).storageRecoverySaveFilesLabel,
+                        ),
+                      ),
+                    ),
+                  ],
                   if (widget.onRecover != null) ...[
                     const SizedBox(height: 24),
                     Semantics(
