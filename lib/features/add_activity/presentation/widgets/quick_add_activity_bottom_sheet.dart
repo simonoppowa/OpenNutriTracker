@@ -47,6 +47,9 @@ class _QuickAddActivityBottomSheetState
 
   bool _saving = false;
 
+  /// Why the last attempt stored nothing, shown above the button.
+  String? _notAddedMessage;
+
   @override
   void initState() {
     super.initState();
@@ -79,16 +82,21 @@ class _QuickAddActivityBottomSheetState
 
   Future<void> _onSubmit() async {
     if (!_canSubmit) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _notAddedMessage = null;
+    });
 
     final usesKj = context.read<EnergyUnitProvider>().usesKilojoules;
     final enteredEnergy = _parsed(_energyController)!;
     final kcal = usesKj ? UnitCalc.kjToKcal(enteredEnergy) : enteredEnergy;
     final duration = _parsed(_durationController) ?? 0;
     final name = _nameController.text.trim();
+    // Resolved now: the sheet can be closed while the save runs.
     final messenger = ScaffoldMessenger.of(context);
-    final profileChanged = S.of(context).infoIntakeProfileChangedLabel;
+    final s = S.of(context);
 
+    final bool? saved;
     try {
       final activity = UserActivityEntity(
         IdGenerator.getUniqueID(),
@@ -102,48 +110,66 @@ class _QuickAddActivityBottomSheetState
       );
       // `logActivity` alone would store it in the profile a switch opened
       // while it waited for the lock.
-      final saved = await withTrackedDayLockOnProfile(() async {
+      saved = await withTrackedDayLockOnProfile(() async {
         await locator<LogUserActivityUsecase>().logActivity(
           activity,
           day: widget.day,
         );
         return true;
       });
-      if (saved != true) {
-        messenger
-          ..removeCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(profileChanged)));
-        if (mounted) setState(() => _saving = false);
-        return;
-      }
+    } catch (e, st) {
+      _log.severe('Quick Add activity save failed', e, st);
+      Sentry.captureException(e, stackTrace: st);
+      _showNotAdded(messenger, s.infoIntakeNotSavedLabel);
+      return;
+    }
+    if (saved != true) {
+      _showNotAdded(messenger, s.infoIntakeProfileChangedLabel);
+      return;
+    }
 
-      locator<HomeBloc>().add(const LoadItemsEvent());
-      reloadDiaryAndTrends();
+    // Outside the try: the activity is stored, so an error from here on must
+    // not read as "Not added".
+    locator<HomeBloc>().add(const LoadItemsEvent());
+    reloadDiaryAndTrends();
 
-      if (!mounted) return;
-      final scaffoldMessenger = ScaffoldMessenger.of(context);
-      // Resolve the message before navigating: the unwind below removes
-      // this sheet, so reading from context afterwards is unsafe.
-      final addedMessage = S.of(context).quickAddActivityAddedSnack;
+    if (mounted && _isOpen) {
       // Back to the main screen that is there, not a new one: the Diary page
       // on it holds the day the user picked.
       Navigator.of(
         context,
         rootNavigator: true,
       ).popUntil(namedRouteOrFirst(NavigationOptions.mainRoute));
-      scaffoldMessenger.showSnackBar(SnackBar(content: Text(addedMessage)));
-    } catch (e, st) {
-      _log.severe('Quick Add activity save failed', e, st);
-      Sentry.captureException(e, stackTrace: st);
-      if (!mounted) return;
-      setState(() => _saving = false);
     }
+    messenger.showSnackBar(
+      SnackBar(content: Text(s.quickAddActivityAddedSnack)),
+    );
+  }
+
+  /// False once the sheet was closed, also while it still slides out.
+  bool get _isOpen => mounted && ModalRoute.of(context)?.isActive != false;
+
+  /// Says in the sheet that nothing was added, so the user can try again. A
+  /// snackbar would lie behind the sheet and the keyboard; it is for a sheet
+  /// that was closed while the save was running.
+  void _showNotAdded(ScaffoldMessengerState messenger, String message) {
+    if (_isOpen) {
+      setState(() {
+        _saving = false;
+        _notAddedMessage = message;
+      });
+      return;
+    }
+    messenger
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
     final usesKj = context.watch<EnergyUnitProvider>().usesKilojoules;
     final s = S.of(context);
+    final notAddedMessage = _notAddedMessage;
 
     return Padding(
       padding: EdgeInsets.only(bottom: sheetBottomInset(context)),
@@ -190,6 +216,16 @@ class _QuickAddActivityBottomSheetState
               label: s.quickAddActivityDurationLabel,
               isRequired: false,
             ),
+            if (notAddedMessage != null)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  notAddedMessage,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ),
             const SizedBox(height: Dimens.spacing16),
             Semantics(
               identifier: 'quick-add-activity-submit',
