@@ -38,6 +38,12 @@ class _DrivenSettingsBloc extends Fake implements SettingsBloc {
   @override
   void add(SettingsEvent event) => events.add(event);
 
+  bool? showMicronutrients;
+
+  @override
+  Future<void> setShowMicronutrients(bool show) async =>
+      showMicronutrients = show;
+
   void push(SettingsState state) {
     _state = state;
     _controller.add(state);
@@ -57,7 +63,12 @@ class _FakeDiaryBloc extends Fake implements DiaryBloc {}
 
 class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {}
 
-class _FakeTrendsBloc extends Fake implements TrendsBloc {}
+class _FakeTrendsBloc extends Fake implements TrendsBloc {
+  final List<TrendsEvent> events = [];
+
+  @override
+  void add(TrendsEvent event) => events.add(event);
+}
 
 class _EmptyStorage implements FlutterSecureStorage {
   @override
@@ -216,5 +227,26 @@ void main() {
 
     expect(find.text(l10nEn.settingsKjAdjustmentLabel), findsOneWidget);
     expect(find.text(l10nEn.settingsKcalAdjustmentLabel), findsNothing);
+  });
+
+  testWidgets('"Show Micronutrients" reloads Trends, whose nutrient chart '
+      'offers more with it (#1507)', (tester) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    final trends = locator<TrendsBloc>() as _FakeTrendsBloc;
+    final row = find.text(l10nEn.settingsShowMicronutrientsLabel);
+    await tester.scrollUntilVisible(
+      row,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(trends.events, isEmpty);
+
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+
+    expect(settingsBloc.showMicronutrients, isTrue);
+    expect(trends.events, [const RefreshTrendsEvent()]);
   });
 }

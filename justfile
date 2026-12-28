@@ -167,6 +167,8 @@ test_dst:
     test/features/profile/presentation/widgets/weight_trend_chart_test.dart \
     test/unit_test/time_zone_travel_day_keys_test.dart \
     test/unit_test/time_zone_travel_water_weight_test.dart \
+    test/features/trends/trends_nutrient_card_test.dart \
+    test/unit_test/get_nutrient_days_usecase_test.dart \
     test/features/settings/presentation/bloc/day_boundary_logical_day_goals_test.dart \
     test/unit_test/trends_calc_test.dart \
     test/unit_test/trends_bloc_test.dart \

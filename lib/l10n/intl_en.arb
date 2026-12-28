@@ -517,6 +517,7 @@
   "errorLoadingActivities": "Error while loading activities",
   "errorLoadingCustomMeals": "Error while loading custom meals",
   "errorLoadingFavourites": "Error while loading favourites",
+  "errorLoadingNutrients": "Error while loading nutrients",
   "errorMealSave": "Error while saving meal. Did you input the correct meal information?",
   "errorOpeningBrowser": "Error while opening browser app",
   "errorOpeningEmail": "Error while opening email app",
@@ -675,6 +676,44 @@
   "trendsPerWeekSuffix": "/week",
   "trendsWeeksToGoalLabel": "weeks to goal",
   "trendsWaterLabel": "Water",
+  "trendsPeriodNothingLogged": "No food logged in this period.",
+  "trendsNutrientNoValue": "No food logged in this period has a value for this.",
+  "@trendsNutrientNoValue": {
+    "description": "Trends, in the nutrient chart card. 'this' is the nutrient picked above, for example fiber."
+  },
+  "trendsNutrientAverage": "{logged, plural, one{{days} of {logged} logged day has a value. Average: {amount}} other{{days} of {logged} logged days have a value. Average of those: {amount}}}",
+  "@trendsNutrientAverage": {
+    "description": "Trends, under the nutrient chart. logged is the number of days in the period with food logged, days how many of them have a value for the nutrient. amount is a number with its unit, for example '23 g'.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      },
+      "logged": {
+        "type": "int"
+      }
+    }
+  },
+  "trendsNutrientIncomplete": "{days, plural, one{On {days} of these days some foods have no value, so its total can be too low.} other{On {days} of these days some foods have no value, so their totals can be too low.}}",
+  "@trendsNutrientIncomplete": {
+    "description": "Trends, under trendsNutrientAverage. 'these days' are the days with a value.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "trendsNutrientAtLeast": "at least {amount}",
+  "@trendsNutrientAtLeast": {
+    "description": "Trends, the value shown when a day in the nutrient chart is touched and some of its foods have no value. amount is a number with its unit, for example '23 g'.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "importAction": "Import",
   "importActivityConfirmContent": "These activities will be added to today.",
   "importActivityConfirmTitle": "Import {count} activities?",

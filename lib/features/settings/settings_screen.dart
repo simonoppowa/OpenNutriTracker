@@ -426,6 +426,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onChanged: (bool value) {
                       _settingsBloc.setShowMicronutrients(value);
                       _settingsBloc.add(LoadSettingsEvent());
+                      // The Trends nutrient chart offers more with it (#1507).
+                      _trendsBloc.add(const RefreshTrendsEvent());
                     },
                   ),
                   // #1518: one switch for every AI surface — the Snap meal tile,
