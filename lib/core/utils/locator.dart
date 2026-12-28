@@ -615,7 +615,7 @@ Future<void> initLocator() async {
     () => RestoreBackupUsecase(
       locator(),
       hasUserData: () => locator<UserDataSource>().hasUserData(),
-      updateDayGoals: (day) => locator<SettingsBloc>().updateTrackedDay(day),
+      settingsBloc: () => locator<SettingsBloc>(),
     ),
   );
   locator.registerLazySingleton(

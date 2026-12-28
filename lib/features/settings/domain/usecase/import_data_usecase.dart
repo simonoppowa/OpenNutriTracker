@@ -76,6 +76,10 @@ class ImportDataUsecase {
   /// that does throws, rather than losing them.
   final CustomMealDataSource? _customMealDataSource;
 
+  /// The goal settings of the last import that had no user to go to, for
+  /// [applyPendingUserGoalSettings].
+  GoalSettingsBackup? _pendingUserGoals;
+
   ImportDataUsecase(
     this._userActivityRepository,
     this._intakeRepository,
@@ -115,6 +119,7 @@ class ImportDataUsecase {
     String goalSettingsJsonFileName = 'goal_settings.json',
     String favouriteJsonFileName = 'user_favourites.json',
   }) async {
+    _pendingUserGoals = null;
     final startedOn = ProfileStamp.now();
     final archive = await _pickAndDecodeArchive();
 
@@ -353,18 +358,30 @@ class ImportDataUsecase {
   /// profile's user (#1395). One the backup does not carry stays as it is.
   ///
   /// Without a user there is nothing to write them to, and the body data a
-  /// user needs is not in the backup, so both are skipped.
+  /// user needs is not in the backup, so both wait for
+  /// [applyPendingUserGoalSettings].
   Future<void> _restoreUserGoalSettings(GoalSettingsBackup goals) async {
     final users = _userRepository;
     final pace = goals.weeklyWeightGoal;
     final taper = goals.caloriesTaperEnabled;
     if (users == null || (pace == null && taper == null)) return;
-    if (!await users.hasUserData()) return;
+    if (!await users.hasUserData()) {
+      _pendingUserGoals = goals;
+      return;
+    }
 
     final user = await users.getUserData();
     if (pace != null) user.weeklyWeightGoalKg = pace.kgPerWeek;
     if (taper != null) user.caloriesTaperEnabled = taper;
     await users.updateUserData(user);
+  }
+
+  /// Writes the weekly pace and the taper of an import that ran before
+  /// onboarding had saved the user (#1355). Does nothing after any other.
+  Future<void> applyPendingUserGoalSettings() async {
+    final goals = _pendingUserGoals;
+    _pendingUserGoals = null;
+    if (goals != null) await _restoreUserGoalSettings(goals);
   }
 
   /// Writes the entries and the rows, then moves the rows from the

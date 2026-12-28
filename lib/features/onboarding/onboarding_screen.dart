@@ -78,6 +78,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// preferences with defaults, changeable in Settings.
   bool _restoredFromBackup = false;
 
+  /// Set once a restore wrote anything, also when it stopped partway: the
+  /// demo would wipe it, and it is finished after the body profile is saved.
+  bool _hasRestoredData = false;
+
   /// Ticked when the height/weight page's Next is tapped while blocked, so
   /// that page reveals the errors for fields the user never left.
   final _bodyMeasurementsShowErrors = ValueNotifier<int>(0);
@@ -242,6 +246,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             initialAcceptedPolicy: _introPageButtonActive,
             initialAcceptedDataCollection: selection.acceptDataCollection,
             onRestoreBackup: _onRestoreBackup,
+            demoAvailable: !_hasRestoredData,
           ),
           footer: HighlightButton(
             buttonLabel: S.of(context).buttonStartLabel,
@@ -405,7 +410,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   /// Restores a backup into the profile being set up, then moves on to the
   /// body-profile pages. A cancelled pick stays put without a word; a
-  /// failed one says why and also stays, with nothing written.
+  /// failed one says why and also stays.
   Future<void> _onRestoreBackup() async {
     final l10n = S.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -418,12 +423,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     switch (result.outcome) {
       case RestoreBackupOutcome.restored:
-        setState(() => _restoredFromBackup = true);
+        setState(() => _restoredFromBackup = _hasRestoredData = true);
         say(l10n.onboardingRestoreSuccessSnack);
         _scrollToPage(_OnboardingPage.aboutYou);
       case RestoreBackupOutcome.cancelled:
         return;
       case RestoreBackupOutcome.failed:
+        if (result.failureReason ==
+            ExportImportFailureReason.importIncomplete) {
+          setState(() => _hasRestoredData = true);
+        }
         say(
           exportImportErrorText(
             l10n,
@@ -619,10 +628,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         useMaterialYou: _onboardingBloc.userSelection.useMaterialYou,
         accentColor: _onboardingBloc.userSelection.accentColor,
       );
-      if (_restoredFromBackup) {
-        // The restored diary may hold a row for today with the old phone's
-        // goals; with a body profile saved they can now be recomputed.
-        await locator<RestoreBackupUsecase>().syncTodayGoals();
+      if (_hasRestoredData) {
+        // The weekly pace and the taper go on the user just saved, and a
+        // restored row for today still has the old phone's goals.
+        await locator<RestoreBackupUsecase>().finish();
       }
       if (!context.mounted) return;
       // Onboarding can run for a profile added after the app has been in

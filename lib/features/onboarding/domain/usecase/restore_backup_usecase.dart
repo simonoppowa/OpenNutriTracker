@@ -2,6 +2,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_data_usecase.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
+import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 
 /// How a restore from the onboarding intro page ended (#1355).
 enum RestoreBackupOutcome {
@@ -15,6 +16,7 @@ enum RestoreBackupOutcome {
   /// The picked file is not a backup this app can read, or the import
   /// failed. [ImportDataUsecase] decodes every entry before it writes one,
   /// so a file that does not decode leaves the profile untouched.
+  /// An [ExportImportFailureReason.importIncomplete] did write a part.
   failed,
 
   /// The active profile already has a body profile, so it is not a new
@@ -49,16 +51,14 @@ class RestoreBackupUsecase {
   /// Whether the active profile already has a body profile.
   final Future<bool> Function() _hasUserData;
 
-  /// Recomputes and stores the goals of the tracked day for [day], as
-  /// `SettingsBloc.updateTrackedDay` does.
-  final Future<void> Function(DateTime day) _updateDayGoals;
+  final SettingsBloc Function() _settingsBloc;
 
   RestoreBackupUsecase(
     this._importDataUsecase, {
     required Future<bool> Function() hasUserData,
-    required Future<void> Function(DateTime day) updateDayGoals,
+    required SettingsBloc Function() settingsBloc,
   }) : _hasUserData = hasUserData,
-       _updateDayGoals = updateDayGoals;
+       _settingsBloc = settingsBloc;
 
   /// Lets the user pick a backup and writes it to the active profile.
   ///
@@ -109,20 +109,25 @@ class RestoreBackupUsecase {
     }
   }
 
-  /// Recomputes today's goals once onboarding has saved the body profile.
+  /// Finishes the restore once onboarding has saved the body profile:
+  /// writes the goal settings that live on it, then recomputes today's
+  /// goals.
   ///
-  /// Settings → Import does this right after the import, but during
-  /// onboarding there is no body profile yet to compute a goal from. Until
-  /// this runs, a row for today that came with the backup still holds the
-  /// goals of the device it was exported on, and the Diary reads them off
-  /// that row. A failure is logged: the data is already restored, and Home
-  /// computes today's goal live.
-  Future<void> syncTodayGoals() async {
+  /// Settings → Import does both right away, but during onboarding there is
+  /// no body profile yet. Until this runs, a row for today that came with
+  /// the backup still holds the goals of the device it was exported on, and
+  /// the Diary reads them off that row. A failure is logged: the data is
+  /// already restored, and Home computes today's goal live.
+  Future<void> finish() async {
     try {
-      await _updateDayGoals(DateTime.now());
+      await _importDataUsecase.applyPendingUserGoalSettings();
+      final settings = _settingsBloc();
+      final day = await settings.getCurrentLogicalDay();
+      await settings.updateTrackedDay(day);
+      await settings.applyUserNutrientGoals(day);
     } catch (error, stackTrace) {
       _log.warning(
-        "Could not recompute today's goals after the restore",
+        'Could not finish the restore after onboarding',
         error,
         stackTrace,
       );

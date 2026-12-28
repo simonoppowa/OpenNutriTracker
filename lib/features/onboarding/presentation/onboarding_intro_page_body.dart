@@ -18,6 +18,7 @@ class OnboardingIntroPageBody extends StatefulWidget {
     this.initialAcceptedPolicy = false,
     this.initialAcceptedDataCollection = false,
     this.onRestoreBackup,
+    this.demoAvailable = true,
   });
 
   final Function(bool active, bool acceptedDataCollection) setPageContent;
@@ -33,6 +34,9 @@ class OnboardingIntroPageBody extends StatefulWidget {
   /// Restores a backup into the profile being set up (#1355). The button
   /// is left out when this is null.
   final Future<void> Function()? onRestoreBackup;
+
+  /// False once a backup is in the profile: the demo clears it first.
+  final bool demoAvailable;
 
   @override
   State<OnboardingIntroPageBody> createState() =>
@@ -130,7 +134,8 @@ class _OnboardingIntroPageBodyState extends State<OnboardingIntroPageBody> {
                       // Stays tappable without the policy so the tap can
                       // explain itself; only the in-flight seed truly
                       // disables it.
-                      onPressed: _seedingDemo || _restoring
+                      onPressed:
+                          _seedingDemo || _restoring || !widget.demoAvailable
                           ? null
                           : (_acceptedPolicy ? _tryDemo : _policyRequired),
                       style: _acceptedPolicy

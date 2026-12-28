@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
+import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
@@ -29,19 +30,17 @@ import 'package:opennutritracker/features/settings/domain/export_import_failure.
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:provider/provider.dart';
 
 /// Metric units, so the height and weight pages show one field each
 /// whatever the test machine's locale.
-class _MetricConfig extends Fake implements ConfigEntity {
-  @override
-  bool get usesImperialHeightUnits => false;
-
-  @override
-  BodyWeightUnit get bodyWeightUnit => BodyWeightUnit.kg;
-
-  @override
-  bool get usesImperialFoodUnits => false;
-}
+const _metricConfig = ConfigEntity(
+  true,
+  true,
+  false,
+  AppThemeEntity.system,
+  bodyWeightUnit: BodyWeightUnit.kg,
+);
 
 /// Answers the unit seeding with a stored metric choice and the
 /// food-source seeding with "nothing stored yet".
@@ -50,7 +49,7 @@ class _FirstRunConfig extends Fake implements GetConfigUsecase {
   Future<bool> hasExplicitUnitPreferences() async => true;
 
   @override
-  Future<ConfigEntity> getConfig() async => _MetricConfig();
+  Future<ConfigEntity> getConfig() async => _metricConfig;
 
   @override
   Future<bool> hasExplicitFoodSourceToggles() async => false;
@@ -113,7 +112,7 @@ class _FakeRestore extends Fake implements RestoreBackupUsecase {
   }
 
   @override
-  Future<void> syncTodayGoals() async => log.add('syncTodayGoals');
+  Future<void> finish() async => log.add('finish');
 }
 
 /// Nothing configured. The Other options page reads this as soon as it is
@@ -214,19 +213,22 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: const [
-          S.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-        ],
-        supportedLocales: S.supportedLocales,
-        home: const OnboardingScreen(),
-        routes: {
-          NavigationOptions.mainRoute: (_) =>
-              const Scaffold(body: Text(_homeStandIn)),
-        },
+      ChangeNotifierProvider(
+        create: (_) => EnergyUnitProvider(),
+        child: MaterialApp(
+          localizationsDelegates: const [
+            S.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+          ],
+          supportedLocales: S.supportedLocales,
+          home: const OnboardingScreen(),
+          routes: {
+            NavigationOptions.mainRoute: (_) =>
+                const Scaffold(body: Text(_homeStandIn)),
+          },
+        ),
       ),
     );
     // The bloc's load runs outside the fake clock; let it land before
@@ -254,6 +256,14 @@ void main() {
 
   Future<void> acceptPolicy(WidgetTester tester) =>
       tapId(tester, 'onboarding-checkbox-privacy');
+
+  /// It covers the bottom of the page, where the buttons are.
+  Future<void> dismissSnackBar(WidgetTester tester) async {
+    ScaffoldMessenger.of(
+      tester.element(find.byType(SnackBar)),
+    ).removeCurrentSnackBar();
+    await tester.pumpAndSettle();
+  }
 
   Future<void> tapRestore(WidgetTester tester) =>
       tapId(tester, 'onboarding-restore-backup');
@@ -341,7 +351,7 @@ void main() {
     );
     await tapFooter(tester);
 
-    expect(log, ['restore', 'save', 'syncTodayGoals']);
+    expect(log, ['restore', 'save', 'finish']);
     expect(bloc.savedUser?.gender, UserGenderEntity.male);
     expect(bloc.savedUser?.heightCM, 180);
     expect(bloc.savedUser?.weightKG, 78);
@@ -403,6 +413,51 @@ void main() {
       findsOneWidget,
     );
     expect(_byId('onboarding-restore-backup').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('after a restore the demo, which would wipe it, is off', (
+    tester,
+  ) async {
+    await pumpOnboarding(tester);
+    await acceptPolicy(tester);
+    ButtonStyleButton demo() => tester.widget<ButtonStyleButton>(
+      find.ancestor(
+        of: find.byIcon(Icons.visibility_outlined),
+        matching: find.bySubtype<ButtonStyleButton>(),
+      ),
+    );
+    expect(demo().enabled, isTrue);
+
+    await tapRestore(tester);
+    await dismissSnackBar(tester);
+    await tester.tap(find.byIcon(Icons.arrow_back_outlined));
+    await tester.pumpAndSettle();
+
+    expect(_byId('onboarding-restore-backup').hitTestable(), findsOneWidget);
+    expect(demo().enabled, isFalse);
+  });
+
+  testWidgets('a partly stored backup says so, blocks the demo, and is '
+      'completed once onboarding ends', (tester) async {
+    restore.result = const RestoreBackupResult(
+      RestoreBackupOutcome.failed,
+      ExportImportFailureReason.importIncomplete,
+    );
+    await pumpOnboarding(tester);
+    await acceptPolicy(tester);
+    await tapRestore(tester);
+
+    expect(_byId('onboarding-restore-backup').hitTestable(), findsOneWidget);
+    expect(find.byType(SnackBar), findsOneWidget);
+    await dismissSnackBar(tester);
+
+    await tapFooter(tester);
+    await enterBodyProfile(tester);
+    await tapFooter(tester);
+    await tapFooter(tester);
+    await tapFooter(tester);
+
+    expect(log, ['restore', 'save', 'finish']);
   });
 
   testWidgets('a profile that is already set up is refused with a pointer '

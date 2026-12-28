@@ -39,6 +39,7 @@ import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_pal_entity.dart';
@@ -109,7 +110,10 @@ class _UnusedSearchCache extends Fake implements RemoteSearchCacheDataSource {}
 
 class _UnusedSetDayBoundary extends Fake implements SetDayBoundaryUsecase {}
 
-class _UnusedImportData extends Fake implements ImportDataUsecase {}
+class _UnusedImportData extends Fake implements ImportDataUsecase {
+  @override
+  Future<void> applyPendingUserGoalSettings() async {}
+}
 
 /// The reminder stays off in these tests, which cancels it.
 class _NoNotifications extends NotificationService {
@@ -189,7 +193,6 @@ void main() {
   /// What the picker hands back. A test swaps it before restoring.
   late Future<PlatformFile?> Function() pick;
   late int pickCount;
-  late List<DateTime> goalDays;
   late RestoreBackupUsecase restore;
 
   String backupPath() => '${tempDir.path}/backup.zip';
@@ -272,6 +275,7 @@ void main() {
       templates,
       configRepository,
       favourites,
+      userRepository: userRepository,
     );
     pickCount = 0;
     pick = () async => _PickedFile('backup.zip', File(backupPath()).uri);
@@ -288,6 +292,7 @@ void main() {
         pickCount++;
         return pick();
       },
+      userRepository: userRepository,
     );
 
     kcalGoal = GetKcalGoalUsecase(userRepository, configRepository, activities);
@@ -309,14 +314,10 @@ void main() {
       DailyReminderScheduler(configRepository, _NoNotifications()),
     );
 
-    goalDays = [];
     restore = RestoreBackupUsecase(
       importer,
       hasUserData: userDataSource.hasUserData,
-      updateDayGoals: (day) {
-        goalDays.add(day);
-        return settingsBloc.updateTrackedDay(day);
-      },
+      settingsBloc: () => settingsBloc,
     );
   });
 
@@ -368,6 +369,8 @@ void main() {
         gender: UserGenderEntity.male,
         goal: UserWeightGoalEntity.loseWeight,
         pal: UserPALEntity.active,
+        weeklyWeightGoalKg: -0.25,
+        caloriesTaperEnabled: true,
       ),
     );
     await intakes.upsertAllIntakeDBOs([
@@ -423,7 +426,7 @@ void main() {
       useMaterialYou: false,
       accentColor: null,
     );
-    await restore.syncTodayGoals();
+    await restore.finish();
   }
 
   test('a backup from the old phone restores during onboarding, and once '
@@ -470,6 +473,13 @@ void main() {
           'and the restored adjustment, not the old phone\'s',
     );
     expect(todayRow.caloriesTracked, 120);
+
+    // The two goal settings that live on the user, who did not exist yet
+    // when the backup was read (#1395).
+    final user = await userRepository.getUserData();
+    expect(user.weeklyWeightGoalKg, -0.25);
+    expect(user.caloriesTaperEnabled, isTrue);
+    expect(user.weightKG, 78, reason: 'the body profile is the new one');
 
     // The weight history keeps the old phone's point and gains today's.
     final weights = await GetWeightLogUsecase(weightLog).getAllEntries();
@@ -586,20 +596,49 @@ void main() {
     expect(intakeBox.isEmpty, isTrue);
   });
 
-  test('syncTodayGoals recomputes today and swallows a failure', () async {
+  test('a second backup without goal settings drops the pace of the '
+      'first', () async {
+    await exportFromOldPhoneThenReinstall();
+    await restore.restore();
+    writeZip({
+      ExportImportBloc.userActivityJsonFileName: '[]',
+      ExportImportBloc.userIntakeJsonFileName: '[]',
+      ExportImportBloc.trackedDayJsonFileName: '[]',
+    });
+    await restore.restore();
+
+    await finishOnboarding();
+
+    expect((await userRepository.getUserData()).weeklyWeightGoalKg, isNull);
+  });
+
+  test('the goals go on the day the diary is on, not the calendar date, and '
+      'the nutrient goals come along', () async {
+    // The day starts at 23:59, so until then the diary is on yesterday.
+    await config.setConfigDayStartOffset(23, 59);
+    final now = DateTime.now();
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
+    await trackedDays.addAllTrackedDays([
+      TrackedDayDBO(day: yesterday, calorieGoal: 1, caloriesTracked: 120),
+    ]);
+    await config.setConfigUserNutrientGoals({NutrientGoalKeys.fibre: 31});
+
+    await finishOnboarding();
+
+    final row = await GetTrackedDayUsecase(
+      trackedDays,
+    ).getTrackedDay(yesterday);
+    expect(row!.calorieGoal, await kcalGoal.getKcalGoal());
+    expect(row.nutrientGoals[NutrientGoalKeys.fibre], 31);
+  });
+
+  test('finish swallows a failure: the data is already there', () async {
     final failing = RestoreBackupUsecase(
       _UnusedImportData(),
       hasUserData: () async => false,
-      updateDayGoals: (day) async {
-        goalDays.add(day);
-        throw StateError('no body profile');
-      },
+      settingsBloc: () => throw StateError('no settings'),
     );
 
-    await failing.syncTodayGoals();
-
-    expect(goalDays, hasLength(1));
-    final now = DateTime.now();
-    expect(goalDays.single.day, now.day);
+    await failing.finish();
   });
 }
