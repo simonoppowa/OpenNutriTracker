@@ -77,7 +77,7 @@ void main() {
       });
 
       // Material You hands withAccent an arbitrary harmonized primary, so
-      // sweep the RGB cube instead of trusting the sixteen presets alone.
+      // sweep the RGB cube instead of trusting the presets alone.
       test('arbitrary accents meet WCAG AA ($mode)', () {
         for (var r = 0; r <= 0xFF; r += 0x11) {
           for (var g = 0; g <= 0xFF; g += 0x11) {

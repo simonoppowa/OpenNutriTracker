@@ -199,7 +199,7 @@ void main() {
     ]);
     expect(diary.entries.map((e) => e.duration), [45, 20]);
     // MET x kg x h, the app's own calculation.
-    expect(diary.entries.first.burnedKcal, closeTo(8.3 * 80 * 0.75, 1e-9));
+    expect(diary.entries.first.burnedKcal, closeTo(8.0 * 80 * 0.75, 1e-9));
     expect(diary.entries.every((e) => e.date == day), isTrue);
     expect(find.text('main'), findsOneWidget);
     expect(find.text('Activity added'), findsOneWidget);

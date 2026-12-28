@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/presentation/splash_screen.dart';
 import 'package:opennutritracker/core/presentation/storage_recovery_app.dart';
 import 'package:opennutritracker/core/presentation/widgets/image_full_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/keyboard_dismisser.dart';
+import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/utils/app_locale_service.dart';
@@ -22,11 +23,13 @@ import 'package:opennutritracker/core/utils/app_locale_sync.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/core/utils/env.dart';
+import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/hive_storage_integrity_exception.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/logger_config.dart';
 import 'package:opennutritracker/core/utils/sentry_config.dart';
+import 'package:opennutritracker/core/utils/startup_failure.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locale_provider.dart';
@@ -74,10 +77,19 @@ Future<void> main() async {
   await _bootstrapApp();
 }
 
-Future<void> _bootstrapApp() async {
+/// Ends on the app or on a screen that says why not, never on neither.
+/// [locatorReady] is true for a retry after a start that got past the locator:
+/// that one holds services which already run, so it is not filled again.
+Future<void> _bootstrapApp({bool locatorReady = false}) async {
   final log = Logger('main');
   try {
-    await initLocator();
+    if (!locatorReady) {
+      // A start that stopped inside initLocator left registrations behind.
+      await locator.reset();
+      await initLocator();
+      locatorReady = true;
+    }
+    await _startApp();
   } on HiveStorageIntegrityException catch (error, stackTrace) {
     // Consent (and thus Sentry) lives in the encrypted Config Hive box, so it
     // cannot be read on this path. Keep diagnostics local and preserve the
@@ -88,9 +100,38 @@ Future<void> _bootstrapApp() async {
       error,
       stackTrace,
     );
-    runApp(StorageRecoveryApp(errorCode: error.code, onRetry: _bootstrapApp));
-    return;
+    final backupFolders = await HiveDBProvider.repairBackupFolders();
+    runApp(
+      StorageRecoveryApp(
+        errorCode: error.code,
+        backupFolders: backupFolders,
+        onRetry: _bootstrapApp,
+        damagedBoxes: error.damagedBoxes,
+        onRecover: error.recover,
+      ),
+    );
+  } catch (error, stackTrace) {
+    final failure = StartupFailure.of(error);
+    // Only the type: the text of an error can quote stored values.
+    log.severe(
+      'Start failed (code=${failure.code}, ${error.runtimeType}). '
+      'Not reporting to Sentry.',
+      error,
+      stackTrace,
+    );
+    runApp(
+      StorageRecoveryApp(
+        errorCode: failure.code,
+        startupFailure: failure,
+        onRetry: () => _bootstrapApp(locatorReady: locatorReady),
+      ),
+    );
   }
+}
+
+/// Everything between a filled locator and the first frame.
+Future<void> _startApp() async {
+  final log = Logger('main');
 
   // Finish tip purchases an earlier run left open, and on Google Play
   // consume leftover tips, before anything else can buy one (#1536).
@@ -151,7 +192,7 @@ Future<void> _bootstrapApp() async {
   // sentry enabled, else run without it
   if (kReleaseMode && hasAcceptedAnonymousData) {
     log.info('Starting App with Sentry enabled ...');
-    _runAppWithSentryReporting(
+    await _runAppWithSentryReporting(
       isUserInitialized,
       savedAppTheme,
       savedLocale,
@@ -172,7 +213,7 @@ Future<void> _bootstrapApp() async {
   }
 }
 
-void _runAppWithSentryReporting(
+Future<void> _runAppWithSentryReporting(
   bool isUserInitialized,
   AppThemeEntity savedAppTheme,
   Locale? savedLocale,
@@ -350,9 +391,12 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
           light = light.withAccent(lightDynamic.harmonized().primary);
           dark = dark.withAccent(darkDynamic.harmonized().primary);
         } else if (accentColor != null) {
-          final seed = Color(accentColor);
-          light = light.withAccent(seed);
-          dark = dark.withAccent(seed);
+          light = light.withAccent(
+            resolveAccentColor(accentColor, Brightness.light),
+          );
+          dark = dark.withAccent(
+            resolveAccentColor(accentColor, Brightness.dark),
+          );
         }
         return _buildMaterialApp(context, light, dark);
       },
