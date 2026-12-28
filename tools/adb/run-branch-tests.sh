@@ -208,13 +208,13 @@ probe_ephemeral_249() {
 }
 
 probe_simplify_custom_232() {
-  # "New Custom Food" pushes EditMealScreen with an empty MealEntity,
+  # "New Custom Meal" pushes EditMealScreen with an empty MealEntity,
   # which starts in Simple mode and shows the Simple / Advanced toggle.
   walk_onboarding || return 1
   tap_id 'nav-recipes' || return 1; sleep 1.5
   _tap_text 'Add' || { _log "  ✗ Add menu not found on Recipes tab"; return 1; }
   sleep 1
-  _tap_text 'New Custom Food' || { _log "  ✗ New Custom Food not found"; return 1; }
+  _tap_text 'New Custom Meal' || { _log "  ✗ New Custom Meal not found"; return 1; }
   sleep 2
   wait_for_id 'edit-meal-mode-toggle' 8 || { _log "  ✗ edit-meal-mode-toggle not found"; return 1; }
   _log "  ✓ edit-meal-mode-toggle visible"
