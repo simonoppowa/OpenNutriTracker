@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/utils/ai_model_list_api.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/probe_ai_endpoint_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/ai_assist_dialog.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/ai_consent_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 import '../../../helpers/test_l10n.dart';
@@ -466,6 +467,55 @@ void main() {
     );
   });
 
+  // An in-field label stays on one line, and at twice the font size
+  // "OpenRouter API key" was cut off. Drawn above the field, it wraps; the
+  // field still carries the name, and a screen reader reads it once.
+  final providerRows = <String, Future<void> Function(WidgetTester)>{
+    'Anthropic': (_) async {},
+    'OpenRouter': (tester) => tester.tap(find.text('OpenRouter')),
+    'OpenAI': (tester) => tester.tap(find.text('OpenAI')),
+    l10nEn.aiAssistProviderOwnServerLabel: (tester) =>
+        tester.tap(find.text(l10nEn.aiAssistProviderOwnServerLabel)),
+  };
+  for (final MapEntry(key: provider, value: choose) in providerRows.entries) {
+    testWidgets('at 2x text the $provider key field is named whole, once', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      // A 411 dp wide phone.
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+          child: _app(storage),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await choose(tester);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final name = l10nEn.aiAssistKeyFieldLabel(provider);
+      final drawn = find.text(name);
+      expect(drawn, findsOneWidget);
+      expect(
+        tester.renderObject<RenderParagraph>(drawn).didExceedMaxLines,
+        isFalse,
+      );
+
+      final named = find.semantics.byLabel(RegExp(RegExp.escape(name)));
+      expect(named, findsOne);
+      final data = named.evaluate().single.getSemanticsData();
+      expect(data.label, name);
+      expect(data.flagsCollection.isTextField, isTrue);
+      expect(data.identifier, 'ai-assist-key-field');
+      semantics.dispose();
+    });
+  }
+
   testWidgets('a key saved for one provider is not offered for the other', (
     tester,
   ) async {
@@ -762,7 +812,7 @@ void main() {
       // "stays on your own network" claim from this very sentence.
       expect(
         find.textContaining(
-          l10nEn.aiAssistDisclosureOwnServerPlaintext('192.168.1.5:11434'),
+          l10nEn.aiAssistDisclosureServerAddressPlaintext('192.168.1.5:11434'),
         ),
         findsOneWidget,
         reason: 'the dialog is the only place a user learns this',
@@ -775,13 +825,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.textContaining(
-          l10nEn.aiAssistDisclosureOwnServerSecure('ollama.example.com'),
+          l10nEn.aiAssistDisclosureServerAddressSecure('ollama.example.com'),
         ),
         findsOneWidget,
       );
       expect(
         find.textContaining(
-          l10nEn.aiAssistDisclosureOwnServerPlaintext('ollama.example.com'),
+          l10nEn.aiAssistDisclosureServerAddressPlaintext('ollama.example.com'),
         ),
         findsNothing,
       );
@@ -3332,6 +3382,97 @@ void main() {
 
     expect(await storage.readApiKey(), 'sk-test');
     expect(await storage.isEnabled(), isTrue);
+  });
+
+  // Opened over Settings: one pop too many closes that as well.
+  group('while the key is being saved', () {
+    late Completer<void> gate;
+
+    /// Types a key and taps OK, on a real dialog route. The save waits at its
+    /// first read, of the agreement, until the test ends it.
+    Future<void> openAndSave(WidgetTester tester) async {
+      await tester.pumpWidget(_routeApp(storage));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'sk-test');
+      gate = backing.readGates['AiTermsAcceptedTag'] = Completer<void>();
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    void expectOnlyTheDialogClosed() {
+      expect(find.byType(AiAssistDialog), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+    }
+
+    testWidgets('a second tap on OK does nothing', (tester) async {
+      await openAndSave(tester);
+
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expectOnlyTheDialogClosed();
+      expect(await storage.readApiKey(), 'sk-test');
+    });
+
+    testWidgets('a second tap on OK does not ask for the agreement twice', (
+      tester,
+    ) async {
+      await storage.setTermsAccepted(false);
+      await openAndSave(tester);
+
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(AiConsentScreen, skipOffstage: false), findsOneWidget);
+
+      // Below the fold too, since #1640 made the disclosure longer.
+      await tester.scrollUntilVisible(
+        find.bySemanticsIdentifier('ai-consent-agree'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsIdentifier('ai-consent-agree'));
+      await tester.pumpAndSettle();
+
+      expectOnlyTheDialogClosed();
+    });
+
+    testWidgets('Back closes only the dialog', (tester) async {
+      await openAndSave(tester);
+
+      await tester.binding.handlePopRoute();
+      // The save ends while the dialog is still fading out.
+      await tester.pump(const Duration(milliseconds: 50));
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expectOnlyTheDialogClosed();
+    });
+
+    testWidgets('a failure keeps the dialog open and OK works again', (
+      tester,
+    ) async {
+      final errors = <Object>[];
+      await runZonedGuarded(
+        () => openAndSave(tester),
+        (error, _) => errors.add(error),
+      );
+      gate.completeError(StateError('keystore is locked'));
+      await tester.pumpAndSettle();
+
+      expect(errors, [isA<StateError>()]);
+      expect(find.byType(AiAssistDialog), findsOneWidget);
+
+      backing.readGates.clear();
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+
+      expectOnlyTheDialogClosed();
+      expect(await storage.readApiKey(), 'sk-test');
+    });
   });
 
   testWidgets('a saved key is never shown back, only masked', (tester) async {

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
@@ -9,6 +10,7 @@ import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/compute_recipe_nutrition_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
@@ -21,8 +23,15 @@ import 'package:opennutritracker/features/scanner/domain/usecase/search_product_
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/shared_meal_import_dialogs.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
+
+/// How an import ended. `failed` leaves something to try again; after
+/// `profileChanged` the switch is about to replace the screen.
+enum _ImportOutcome { stored, profileChanged, failed }
 
 class SharedMealImporter {
+  static final _log = Logger('SharedMealImporter');
+
   final BuildContext context;
   final IntakeTypeEntity _intakeTypeEntity;
   final AddMealType _addMealType;
@@ -114,20 +123,51 @@ class SharedMealImporter {
         cancellable: true,
       );
       if (prepared == null || !context.mounted) return false;
-      final (items, usesImperialUnits) = prepared;
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (_) => SharedMealPreviewDialog(
-          items: items,
-          mealType: _addMealType.getTypeName(context),
-          usesImperialUnits: usesImperialUnits,
-        ),
-      );
-      if (confirmed != true || !context.mounted) return false;
-      final completed = await _withProgress(() => _importItems(items));
-      if (completed != true || !context.mounted) return false;
-      _refreshPages();
-      return true;
+      var (items, usesImperialUnits) = prepared;
+      String? notice;
+      // Again after a failure, with only the items that were not stored, so
+      // trying again cannot log the others twice.
+      while (true) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (_) => SharedMealPreviewDialog(
+            items: items,
+            mealType: _addMealType.getTypeName(context),
+            usesImperialUnits: usesImperialUnits,
+            notice: notice,
+          ),
+        );
+        if (confirmed != true || !context.mounted) return false;
+        final messenger = ScaffoldMessenger.of(context);
+        final s = S.of(context);
+        final stored = <SharedMealPreviewItem>[];
+        final outcome = await _withProgress(() async {
+          final outcome = await _importItems(items, stored);
+          // Here rather than below: the switch can take the progress dialog
+          // away first, which ends the wait for this action.
+          if (outcome == _ImportOutcome.profileChanged) {
+            messenger
+              ..removeCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(content: Text(s.infoIntakeProfileChangedLabel)),
+              );
+          }
+          return outcome;
+        });
+        if (outcome == null || !context.mounted) return false;
+        switch (outcome) {
+          case _ImportOutcome.stored:
+            return true;
+          case _ImportOutcome.profileChanged:
+            return false;
+          case _ImportOutcome.failed:
+            items = [
+              for (final item in items)
+                if (!stored.any((done) => identical(done, item))) item,
+            ];
+            notice = s.infoIntakeNotSavedLabel;
+        }
+      }
     } finally {
       _busy = false;
     }
@@ -184,38 +224,63 @@ class SharedMealImporter {
     return [...items, ...offItems];
   }
 
-  Future<bool> _importItems(List<SharedMealPreviewItem> items) async {
-    for (final item in items) {
-      if (!context.mounted) return false;
-      final meal = item.meal;
-      if (meal == null) continue;
-      if (item.recipe != null) {
-        await locator<SaveRecipeUseCase>().save(
-          item.recipe!,
-          totalWeightOverridden: item.totalWeightOverridden,
-        );
-      } else if (item.barcode == null) {
-        if (meal.source == MealSourceEntity.fdc) {
-          await locator<RemoteSearchCacheDataSource>()
-              .cache(MealDBO.fromMealEntity(meal));
-        } else if (!meal.isAiEstimate) {
-          // An estimate is logged and offered again from Recents, but it is
-          // not one of the user's own foods, so it stays out of that list.
-          await locator<CustomMealDataSource>()
-              .saveCustomMeal(MealDBO.fromMealEntity(meal));
+  /// Writes [items] in order, adding each one to [stored] once it is in the
+  /// diary, and refreshes the pages if anything was written.
+  Future<_ImportOutcome?> _importItems(
+    List<SharedMealPreviewItem> items,
+    List<SharedMealPreviewItem> stored,
+  ) async {
+    // One stamp for the whole meal: `addIntake` takes its own per item, so
+    // after a switch the items left would go to the other profile.
+    final startedOn = ProfileStamp.now();
+    var changed = false;
+    try {
+      for (final item in items) {
+        // Before the food or recipe is saved: those are per profile too.
+        if (!startedOn.isCurrent) return _ImportOutcome.profileChanged;
+        if (!context.mounted) return null;
+        final meal = item.meal;
+        if (meal == null) continue;
+        changed = true;
+        if (item.recipe != null) {
+          await locator<SaveRecipeUseCase>().save(
+            item.recipe!,
+            totalWeightOverridden: item.totalWeightOverridden,
+          );
+        } else if (item.barcode == null) {
+          if (meal.source == MealSourceEntity.fdc) {
+            await locator<RemoteSearchCacheDataSource>()
+                .cache(MealDBO.fromMealEntity(meal));
+          } else if (!meal.isAiEstimate) {
+            // An estimate is logged and offered again from Recents, but it is
+            // not one of the user's own foods, so it stays out of that list.
+            await locator<CustomMealDataSource>()
+                .saveCustomMeal(MealDBO.fromMealEntity(meal));
+          }
         }
+        if (!startedOn.isCurrent) return _ImportOutcome.profileChanged;
+        if (!context.mounted) return null;
+        if (!await _mealDetailBloc.addIntake(
+          context,
+          item.unit,
+          item.amount.toString(),
+          _intakeTypeEntity,
+          meal,
+          _day,
+        )) {
+          return _ImportOutcome.profileChanged;
+        }
+        stored.add(item);
       }
-      if (!context.mounted) return false;
-      await _mealDetailBloc.addIntake(
-        context,
-        item.unit,
-        item.amount.toString(),
-        _intakeTypeEntity,
-        meal,
-        _day,
-      );
+      return _ImportOutcome.stored;
+    } catch (error, stackTrace) {
+      _log.severe('Importing a shared meal failed', error, stackTrace);
+      // Caught here, it no longer reaches crash reports on its own.
+      Sentry.captureException(error, stackTrace: stackTrace);
+      return _ImportOutcome.failed;
+    } finally {
+      if (changed) _refreshPages();
     }
-    return true;
   }
 
   void _refreshPages() {

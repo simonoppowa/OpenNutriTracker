@@ -83,11 +83,11 @@ answers *"2 kg potatoes"*, and *"3 x 330 ml"* is 990 ml. A unit elsewhere in the
 stated amount answer for two rows: with a litre in both and once in the line, one of them is made
 up. Nor is a pack size the total: 330 ml for *"2 Dosen Cola 330 ml"* is one can, so a count beside
 the amount has to turn up in a row of its own. The same goes for both parts of *"1 kg 200 g"*. And
-an amount in the parser's own symbols is kept only if `textStatesAUnit` sees a unit in the line.
-That runs the parser's own segmentation and extraction rather than looking for the symbols, because
+an amount the parser can read is kept only if `textStatesAUnit` sees a unit in the line.
+That runs the parser's own segmentation and extraction rather than looking for the unit, because
 `l` occurs inside `Glas`. The parser only looks at either end of a segment, so the middle of one
-(*"a 330 ml can of coke"*) is read by a pattern of its own, which takes a symbol only as a whole word
-with a number against it. What neither can read, *"500 grams of rice"*, is kept where the parser
+(*"a 330 ml can of coke"*) is read by a pattern of its own, which takes a unit only as a whole word
+with a number against it. What neither can read, *"½ l milk"*, is kept where the parser
 would look for it, at the start or end of its part of the line.
 
 A weight or volume that is not confirmed loses its unit — before the kg/l conversion, because after
@@ -104,7 +104,8 @@ One wrong answer still passes: a pack size beside a count in words, 330 ml for *
 
 The check knows the usual unit names in the languages the app ships
 ([`stated_amounts.dart`](../lib/features/add_meal/util/stated_amounts.dart)); a name it lacks is
-taken for a count. The parser itself still has no word list. Only the typed path corroborates: a photograph states nothing, and the photo
+taken for a count. The parser reads amounts by the same list, so *"2 dl milk"* is 200 ml on both
+paths. It leaves out the names that differ by country, like *libra*, and has no number words. Only the typed path corroborates: a photograph states nothing, and the photo
 path's counts-only rule already drops every unit it gets.
 
 `portion` is a word, never a number — the schema says so in as many words: *"one English word
@@ -186,7 +187,7 @@ would have had with the feature switched off. On the photo path there is nothing
 it becomes the one line the screen has for it: *Couldn't read the photo. Check your connection and
 try again.* Right for the common cause of a transient failure, and wrong for this one.
 
-**Being cut off is recognised in one place.** The answer is capped at 1024 tokens, which is roomy
+**Being cut off is not a refusal.** The answer is capped at 1024 tokens, which is roomy
 for a short list of short strings and short enough that a runaway is stopped early. A model that
 thinks first spends the cap on thinking, so two requests get more: 4096 for an OpenRouter model
 that is not forced to call the tool, and 8192 for Mistral's hosted API reached as your own server
@@ -196,12 +197,17 @@ a reply that stopped at the cap with no tool call in it, it reports `cutOff`, an
 will not call the tool. Half a tool call that does not parse is `cutOff` there too, while a partial
 list that parses is believed as though it were the whole answer. A cut-off reply is not transient
 either: the connection was fine and the cap is the same next time, so both paths say the reply was
-cut off and offer Settings, where another model can be picked. The direct Anthropic and OpenAI
-clients do not make the distinction: no tool call is `unsupported` there, and half of one is
-transient.
+cut off and offer Settings, where another model can be picked.
 
-A reply that a content filter stopped is a third thing. The chat-completions client reports it as
-`rejected`, a refusal of this request, so one blocked photo does not take the camera away.
+The direct clients read it from their own fields. OpenAI's says `status: "incomplete"` with the
+reason `max_output_tokens`, and marks a tool call it did not finish, so there a list from an
+unfinished call is not believed even where it parses. Anthropic's says `stop_reason: "max_tokens"`
+(or `model_context_window_exceeded`) and hands over the tool input as an object either way, so a
+short list cannot be told from a whole one and no cut-off reply is used at all.
+
+A reply that a content filter stopped, or that the provider marks as refused, is a third thing. All
+three clients report it as `rejected`, a refusal of this request, so one blocked photo is not taken
+for a model that cannot read any. On a server of yours that would take the camera away.
 
 **None of the three clients puts what you typed, or your photograph, into a log or an error
 string.** A socket error can carry the request URL and, on some platforms, part of the payload,
@@ -209,6 +215,15 @@ so the caught error is dropped and a fixed reason thrown in its place, and an or
 reaches the log as a status code. One path above them is narrower: an interpreter that throws
 something no client constructs is a bug, and the use case logs that object and its stack trace
 before falling back to the parser.
+
+**A 403 from OpenRouter is several different answers.** Flagged input, a spent budget, a missing
+permission and a workspace rule all arrive as one, and users report a region block that does too
+(#1710). The chat-completions client reads the documented fields of the error body, never its
+message: flagged input is `rejected`, a spent budget is `billing`, and everything else, a body that
+cannot be read included, is `forbidden`. Its sentence names the region, the account and the key as
+possible causes and never the photo. On the typed path it shows the `unsupported` notice. The direct OpenAI
+client reports `forbidden` for every 403, which OpenAI documents as an unsupported region. The
+direct Anthropic client keeps `auth`, because Anthropic documents a key without permission.
 
 Not every failure is worth interrupting for. `auth`, `unsupported`, `billing`, `timeout` and
 `insecureDestination` produce a notice, because they are permanent until something changes — a
@@ -340,6 +355,14 @@ the field's own example is `http://192.168.1.5:11434`, and the dialog carries a 
 disclosure sentence for an unencrypted address precisely because that is what people save. So the
 guard is not deciding *whether* plaintext happens but *where it may go* — see
 [the guardrails](#the-guardrails).
+
+**"A server you run" is what that option is for, not something the app checks.** The field takes
+any `https://` address, a company's hosted API included, and a machine at home may forward to one.
+The app does not try to tell these apart, so the disclosure names the address, says that whoever
+runs that server receives what is sent, and does not say who that is. Google's Gemini address is
+the one exception: there the disclosure names Google. Mistral's own hosts are recognised too, but
+only to set request limits (`mistral_endpoint.dart`); the disclosure treats them like any other
+address.
 
 **Two requests reach a server you run before any meal does.** One is the setup check described
 [below](#a-server-you-run-the-probe), which OK starts. The other is a `GET` to `/v1/models` on
@@ -492,10 +515,11 @@ stateDiagram-v2
 
 **A timeout does not mean the endpoint failed.** It means the app stopped waiting. Recording that
 as `failed` would hide a working camera; recording an unproven guess as `passed` would offer a
-dead end. So no ambiguous outcome closes a capability, and only two failure kinds are conclusive
+dead end. So no ambiguous outcome closes a capability, and only three failure kinds are conclusive
 enough to close a capability: `unsupported` (nothing on the other end can serve this kind of
-request) and `rejected` (the provider refused the request itself — on the photo leg that means the
-picture, which will be refused again tomorrow). A refusal by the app's own plaintext guard is not
+request), `rejected` (the provider refused the request itself — on the photo leg that means the
+picture, which will be refused again tomorrow) and `forbidden` (a 403 that does not say the content
+is why, see above). A refusal by the app's own plaintext guard is not
 one of these: nothing was sent, so nothing was learned, and it lands on `unknown` like a timeout.
 
 **A reply that ran into the token cap before the tool call is `cutOff`.** It proves as little as a

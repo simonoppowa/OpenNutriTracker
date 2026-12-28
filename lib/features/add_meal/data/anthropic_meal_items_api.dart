@@ -177,6 +177,36 @@ class AnthropicMealItemsApi with MealToolCalls {
     ],
   };
 
+  /// Raises for a reply that stopped before the model was done, whatever it
+  /// holds.
+  ///
+  /// **Cut off, even a tool call that reads well is not used.** `input` is an
+  /// object whether or not the model finished it, so a list that lost its last
+  /// foods looks like a whole one. The other two clients get the arguments as
+  /// text, where half of it does not parse. Without a call it says nothing
+  /// about the model: one that thinks first can spend [_maxTokens] thinking.
+  /// Anthropic lists `model_context_window_exceeded` beside `max_tokens`, and
+  /// has both treated as truncated.
+  ///
+  /// **A refusal is about this request**, so it is no `unsupported`: another
+  /// photo may well be read. It can follow a complete tool call, which
+  /// Anthropic says not to run.
+  /// https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons
+  static void _throwIfStoppedEarly(Object? stopReason) {
+    switch (stopReason) {
+      case 'max_tokens' || 'model_context_window_exceeded':
+        throw const MealInterpreterException(
+          'reply cut off',
+          failure: MealInterpreterFailure.cutOff,
+        );
+      case 'refusal':
+        throw const MealInterpreterException(
+          'request refused by the model',
+          failure: MealInterpreterFailure.rejected,
+        );
+    }
+  }
+
   /// Pulls the tool input out of the reply. Every shape that is not the one
   /// expected raises rather than guessing, so a changed API surfaces as a
   /// handled failure instead of silent nonsense.
@@ -192,6 +222,8 @@ class AnthropicMealItemsApi with MealToolCalls {
     if (content is! List) {
       throw const MealInterpreterException('response has no content');
     }
+
+    _throwIfStoppedEarly(decoded['stop_reason']);
 
     for (final block in content) {
       if (block is! Map) continue;

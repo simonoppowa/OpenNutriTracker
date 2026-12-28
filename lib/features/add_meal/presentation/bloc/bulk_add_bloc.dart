@@ -572,6 +572,7 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
       (event, emit) =>
           _updateRow(event.rowIndex, emit, (row) => row.beforeReplace ?? row),
     );
+    on<RemoveLoggedRowsEvent>(_onRemoveLogged);
   }
 
   Future<void> _onParse(
@@ -629,6 +630,7 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
             // The provider will refuse this picture every time, so it lands
             // on "try another photo" rather than on "try again".
             MealPhotoFailure.rejectedImage => BulkAddPhotoError.unreadable,
+            MealPhotoFailure.forbidden => BulkAddPhotoError.forbidden,
             MealPhotoFailure.unsupported => BulkAddPhotoError.unsupported,
             MealPhotoFailure.insecureDestination =>
               BulkAddPhotoError.insecureDestination,
@@ -1031,6 +1033,25 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
       event.rowIndex,
       emit,
       (row) => row.copyWith(skipped: !row.skipped),
+    );
+  }
+
+  void _onRemoveLogged(
+    RemoveLoggedRowsEvent event,
+    Emitter<BulkAddState> emit,
+  ) {
+    final current = state;
+    if (current is! BulkAddLoadedState) return;
+    emit(
+      current.copyWith(
+        rows: [
+          for (final row in current.rows)
+            if (!event.logged.any(
+              (gone) => identical(gone.resolved, row.resolved),
+            ))
+              row,
+        ],
+      ),
     );
   }
 

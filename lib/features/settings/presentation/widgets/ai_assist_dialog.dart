@@ -754,7 +754,21 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
     Navigator.of(context).pop(_changed);
   }
 
+  /// Set while a save runs, so a second tap on OK does nothing. A save that
+  /// fails lets the user try again.
+  bool _saving = false;
+
   Future<void> _save() async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      await _saveAndClose();
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _saveAndClose() async {
     final s = S.of(context);
     // Read before the first `await`, because the check below is started after
     // one and `context` may no longer be usable by then.
@@ -881,7 +895,10 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
       unawaited(runner.start(provider, localeCode: localeCode));
     }
 
-    if (!mounted) return;
+    // Back or Cancel during the save has closed the dialog already, and it
+    // stays mounted while it fades out: another pop would close the screen
+    // below it.
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
     Navigator.of(context).pop(changed);
   }
 
@@ -1054,6 +1071,9 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
   }
 
   Widget _buildDialog(BuildContext context, S s, ThemeData theme) {
+    final keyFieldName = s.aiAssistKeyFieldLabel(
+      _providerName(context, _provider),
+    );
     return AlertDialog(
       // The Experimental marker is deliberately *not* appended here. At a 2x
       // text scale on a 320px phone it makes this title tall enough to squeeze
@@ -1197,8 +1217,26 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
                         ),
                       ),
                       const SizedBox(height: 8),
+                      // The field's name is drawn above it, where it wraps:
+                      // as labelText it stays on one line, and at twice the
+                      // font size "OpenRouter API key" was cut off. The
+                      // field carries the name as its semantics label, so
+                      // this copy is left out and a screen reader reads it
+                      // once.
+                      ExcludeSemantics(
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            keyFieldName,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                      ),
                       Semantics(
                         identifier: 'ai-assist-key-field',
+                        label: keyFieldName,
                         child: TextField(
                           key: _keyFieldKey,
                           controller: _apiKeyController,
@@ -1208,9 +1246,6 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
                           enableSuggestions: false,
                           obscureText: true,
                           decoration: InputDecoration(
-                            labelText: s.aiAssistKeyFieldLabel(
-                              _providerName(context, _provider),
-                            ),
                             errorText: _keyError,
                             errorMaxLines: 4,
                             border: const OutlineInputBorder(),

@@ -188,7 +188,7 @@ class MealEntity extends Equatable {
   ///
   /// Kept in the fields a meal already had, so nothing stored before can be
   /// one: the form wrote the food's own g, ml or g/ml as [servingUnit], and
-  /// the JSON import, which takes any unit, writes the same one as [mealUnit].
+  /// the JSON import, which takes any unit, wrote the same one as [mealUnit].
   bool get isCountedInServings =>
       isCountedEstimate ||
       servingUnit == countedServingUnit &&
