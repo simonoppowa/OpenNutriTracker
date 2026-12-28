@@ -131,7 +131,12 @@ class _CustomMealsTabState extends State<CustomMealsTab> {
           final textTheme = Theme.of(context).textTheme;
           final filtered = state.meals.where(_matchesSearch).toList();
           final list = ListView.builder(
-            padding: const EdgeInsets.symmetric(vertical: Dimens.spacing8),
+            // The list draws under the navigation bar (edge-to-edge), so
+            // its end clears the bar for the last meal to be reachable.
+            padding: EdgeInsets.only(
+              top: Dimens.spacing8,
+              bottom: Dimens.spacing8 + MediaQuery.paddingOf(context).bottom,
+            ),
             itemCount: filtered.length,
             itemBuilder: (context, index) {
               final meal = filtered[index];

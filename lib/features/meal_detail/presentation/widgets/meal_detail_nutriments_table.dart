@@ -40,7 +40,11 @@ class MealDetailNutrimentsTable extends StatelessWidget {
             ?.copyWith(fontWeight: FontWeight.w700, color: palette.textMuted) ??
         const TextStyle();
 
-    final headerText = usesImperialUnits && servingQuantity != null
+    // One serving of a food without a weight is stored as 100 (#1751), so
+    // the per-100 values below are its totals.
+    final headerText = product.isCountedInServings
+        ? S.of(context).perServingLabel
+        : usesImperialUnits && servingQuantity != null
         ? "${S.of(context).perServingLabel} (${servingQuantity!.roundToPrecision(1)}${servingUnit ?? 'g/ml'})"
         : S.of(context).per100gmlLabel;
 

@@ -16,7 +16,7 @@ part of 'meal_text_parser.dart';
 /// `Glas`, for `ein Glas Milch`.
 ///
 /// Some right answers are held back as well: to an amount in words (`two
-/// kg`), to `2 Pfund`, which is not the same everywhere, and to an amount
+/// kg`), to `2 libras`, which is not the same everywhere, and to an amount
 /// inside a phrase while [textStatesAUnit] sees no unit in the line. That
 /// costs a tap; a wrong answer passed on would go unnoticed.
 ///
@@ -25,7 +25,7 @@ part of 'meal_text_parser.dart';
 List<ParsedMealItem> _heldToLine(List<ParsedMealItem> candidates, String line) {
   // The patterns try every space of a run anew: 20,000 of them, in a pasted
   // text, took seconds. A line break still separates.
-  line = line.replaceAllMapped(
+  line = _halfWidth(line).replaceAllMapped(
     RegExp(r'\s{2,}'),
     (run) => run[0]!.contains('\n') ? '\n' : ' ',
   );
@@ -195,7 +195,7 @@ class _StatedAmounts {
 /// A weight or volume with its number in digits.
 class _StatedAmount {
   /// What it adds up to, in [unit], or null when that is not known: `drei x
-  /// 330 ml`, or `2 Pfund`, which is not the same everywhere.
+  /// 330 ml`, or `2 libras`, which is not the same everywhere.
   final double? quantity;
   final String unit;
 
@@ -215,7 +215,7 @@ class _StatedAmount {
 
   /// True for an amount at either end of its part of the line, where the
   /// parser looks for one, that is written in a way it does not read:
-  /// `500 grams of rice`, `½ l Milch`. [textStatesAUnit] cannot vouch for it.
+  /// `½ l Milch`, `2 chili di patate`. [textStatesAUnit] cannot vouch for it.
   final bool isPastTheParser;
 
   _StatedAmount(
@@ -338,37 +338,62 @@ String _baseOf(String unit) {
 /// what one of each is in a unit the app converts. Null where that differs by
 /// country.
 ///
-/// Only for checking a reply against the line: [parseMealText], which reads
-/// amounts on its own, has no word list (#600). A name missing here is taken
-/// for a count, as every unknown unit was before. `pint` and `quart` are left
-/// out on purpose: a pint of beer is counted, like a glass. So is `两`, which
-/// is also the word for two.
+/// The one list of units: [parseMealText] reads amounts by it, a unit is
+/// converted by it, and a model's reply is checked against the line by it. A
+/// name missing here is taken for a count. `pint` and `quart` are left out on
+/// purpose: a pint of beer is counted, like a glass. So is `两`, which is also
+/// the word for two.
+///
+/// The endings of a gram are spelled out, because `Grammelknödel` and
+/// `gramigna` are dishes. `[iİ]` is for Turkish capitals, `LİTRE`.
+const _measureNames = <(String, double?, String)>[
+  (
+    'g|gr|gms?|克|公克|г|гр|грам$_ending'
+        '|gram(?:s|as?|os?|[iuyůı]|[oó]w|ov|em|l[ıi]k)?'
+        '|gramm(?:es?|[aio]|os|ot|nyi)?',
+    1,
+    'g',
+  ),
+  (
+    'kgs?|k[iİí]l(?:os?|[óaá])?|chil[io]'
+        '|(?:k[iİ]logram|килограм|кілограм)$_ending',
+    1,
+    'kg',
+  ),
+  ('千克|公斤|кг|кило|кіло', 1, 'kg'),
+  ('mg|(?:mil+igram|миллиграм|міліграм)$_ending', 0.001, 'g'),
+  ('d[ak]g|dek[aio]?|dekagram$_ending', 10, 'g'),
+  ('ett[oi]', 100, 'g'),
+  ('mls?|cc|毫升|мл|(?:m[iİ]l+[iİ]l+[iİ]t|миллилит|мілілі)$_ending', 1, 'ml'),
+  (
+    'cl|厘升|centi|(?:[cz]ent[iy]l+it|sant[iİ]l[iİ]t|сантил[иі]т)$_ending',
+    10,
+    'ml',
+  ),
+  (
+    'dl|dcl|deci|дл|分升|(?:d[eé][czs][iİy]l+[iİ]t|децил[иі]т)$_ending',
+    100,
+    'ml',
+  ),
+  // `Literflasche` is a litre, and the Polish `literatka` a small glass.
+  ('l|lt|升|公升|л|(?:l[iİ]ter(?!a)|l[iİ]tr|литр|літр)$_ending', 1, 'l'),
+  ('lbs?|pounds?|磅(?!蛋糕)', 1, 'lb'),
+  (
+    'oz|ounces?|unzen?|unc(?:[aeií]|ia|j[aeię])|унц$_ending|onci[ae]'
+        '|盎司|安士',
+    1,
+    'oz',
+  ),
+  (_fluidOunce, 1, 'fl.oz'),
+  // Half a kilo, unlike the pound of any other language here.
+  ('pfund', 500, 'g'),
+  ('funt$_ending|фунт$_ending|font|libbr[ae]|libras?|斤', null, 'g'),
+  // A square of chocolate in Spain, and 100 g in the Netherlands.
+  ('onzas?|ons', null, 'g'),
+];
+
 final _measures = <(RegExp, double?, String)>[
-  for (final (names, perUnit, unit) in <(String, double?, String)>[
-    (r'g|gr|gms?|克|公克|г|гр|(?:gram|грам)\p{L}*', 1, 'g'),
-    (
-      r'kg|kil(?:os?|ó|a)|chil[io]|(?:kilogram|килограм|кілограм)\p{L}*',
-      1,
-      'kg',
-    ),
-    (r'千克|公斤|кг|кило|кіло', 1, 'kg'),
-    (r'mg|(?:mil+igram|миллиграм|міліграм)\p{L}*', 0.001, 'g'),
-    (r'd[ak]g|dek[ai]|dekagram\p{L}*', 10, 'g'),
-    (r'ett[oi]', 100, 'g'),
-    (r'ml|mls|cc|毫升|мл|(?:mil+il+it|миллилит|мілілі)\p{L}*', 1, 'ml'),
-    (r'cl|centi|(?:[cz]ent[iy]l+it)\p{L}*', 10, 'ml'),
-    (r'dl|dcl|deci|дл|(?:de[czs][iy]l+it)\p{L}*', 100, 'ml'),
-    (r'l|lt|升|公升|л|(?:liter|litr|литр|літр)\p{L}*', 1, 'l'),
-    (r'lbs?|pounds?', 1, 'lb'),
-    (r'oz|ounces?', 1, 'oz'),
-    (_fluidOunce, 1, 'fl.oz'),
-    (r'pfund|funt\p{L}*|фунт\p{L}*|font|libbr[ae]|libras?|斤', null, 'g'),
-    (
-      r'unzen?|unc(?:[aeií]|ia|j[aeię])|унц\p{L}*|onci[ae]|onzas?|ons',
-      null,
-      'g',
-    ),
-  ])
+  for (final (names, perUnit, unit) in _measureNames)
     (
       RegExp('^(?:$names)\$', caseSensitive: false, unicode: true),
       perUnit,
@@ -387,7 +412,10 @@ final _measures = <(RegExp, double?, String)>[
 
 /// A letter of a script that puts spaces between words.
 const _spacedLetter = '(?!$_unspacedScript)\\p{L}';
-const _hanUnit = '毫升|千克|公斤|公克|公升|克|升|斤';
+
+/// The rest of a word, whatever it is.
+const _ending = '(?:$_spacedLetter)*';
+const _hanUnit = '毫升|厘升|分升|千克|公斤|公克|公升|盎司|安士|磅(?!蛋糕)|克|升|斤';
 const _fluidOunce = r'fl(?:uid)?\.?\s*(?:oz|ounces?)';
 const _unsigned = r'\d+(?:[.,]\d+)?';
 
@@ -400,7 +428,11 @@ const _fractions = {'½': 1 / 2, '¼': 1 / 4, '¾': 3 / 4};
 const _anyNumber = '(?:\\d+\\s*)?[½¼¾]|(?:\\d+\\s+)?\\d+/[1-9]\\d*|$_unsigned';
 
 final _parserNumber = RegExp('^$_unsigned\$');
-final _parserUnit = RegExp('^$_unitSymbol\$', caseSensitive: false);
+final _parserUnit = RegExp(
+  '^$_unitName\$',
+  caseSensitive: false,
+  unicode: true,
+);
 
 /// A number as [_anyNumber] matches it.
 double _readNumber(String raw) {
