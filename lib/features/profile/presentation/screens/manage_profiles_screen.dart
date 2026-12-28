@@ -85,12 +85,18 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
   }
 
   Future<void> _onEdit(ProfileEntity profile) async {
-    final saved = await Navigator.of(context).push<bool>(
+    await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => ProfileEditorScreen(profile: profile),
+        builder: (_) => ProfileEditorScreen(
+          profile: profile,
+          // Not the editor's result: Back during the save closes the editor
+          // before the new name is stored.
+          onSaved: () {
+            if (mounted) setState(_reload);
+          },
+        ),
       ),
     );
-    if (saved == true && mounted) setState(_reload);
   }
 
   Future<void> _onDelete(ProfileEntity profile) async {
