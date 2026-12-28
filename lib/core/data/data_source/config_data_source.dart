@@ -531,9 +531,27 @@ class ConfigDataSource {
     DateTime startedAt,
   ) async {
     await _update((c) {
-      final current = _mergedDeletedWorkouts(c);
+      final current = datedHealthDeletions(c);
       if (current[externalId] == startedAt) return;
       c.healthDeletedWorkouts = {...current, externalId: startedAt};
+      c.healthDeletedExternalIds = null;
+    });
+  }
+
+  /// Adds the deletions of a restored backup to the ones on this device
+  /// (#1422). Nothing already here is dropped, and a key known to both keeps
+  /// the later date, which is the one that protects for longer.
+  Future<void> mergeConfigHealthDeletedWorkouts(
+    Map<String, DateTime> restored,
+  ) async {
+    if (restored.isEmpty) return;
+    await _update((c) {
+      final merged = {...datedHealthDeletions(c)};
+      for (final MapEntry(:key, :value) in restored.entries) {
+        final current = merged[key];
+        if (current == null || value.isAfter(current)) merged[key] = value;
+      }
+      c.healthDeletedWorkouts = merged;
       c.healthDeletedExternalIds = null;
     });
   }
@@ -547,7 +565,7 @@ class ConfigDataSource {
   /// costs no write.
   Future<void> pruneConfigHealthDeletedWorkouts(DateTime cutoff) async {
     await _update((c) {
-      final current = _mergedDeletedWorkouts(c);
+      final current = datedHealthDeletions(c);
       final kept = <String, DateTime>{
         for (final entry in current.entries)
           if (!entry.value.isBefore(cutoff)) entry.key: entry.value,
@@ -567,9 +585,9 @@ class ConfigDataSource {
   /// for one more full window and then lets it drain — erring toward keeping a
   /// deletion honoured, which is the direction that cannot annoy anyone.
   ///
-  /// Only pre-release installs can carry any: #651 has not shipped. This can
-  /// be deleted once 2.1.0 is out and no dev build predates it.
-  static Map<String, DateTime> _mergedDeletedWorkouts(ConfigDBO config) {
+  /// Only installs from before #651 shipped can carry any. The folding can
+  /// go once no dev build predates it; the dated map is still needed.
+  static Map<String, DateTime> datedHealthDeletions(ConfigDBO config) {
     final dated = config.healthDeletedWorkouts ?? const <String, DateTime>{};
     final legacy = config.healthDeletedExternalIds;
     if (legacy == null || legacy.isEmpty) return dated;

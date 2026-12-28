@@ -25,6 +25,7 @@ import 'package:opennutritracker/features/meal_detail/presentation/widgets/daily
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_bottom_sheet.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_macro_nutrients.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_nutriments_table.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/widgets/food_source_attribution.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_info_button.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_placeholder.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_title_expanded.dart';
@@ -190,7 +191,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     var quantity = item.quantity!;
     if (!offersUnit(meal, unit)) {
       unit = _baseUnitFor(meal);
-      quantity = item.amount;
+      // A row whose food has since lost its weight cannot be converted.
+      quantity = meal.isCountedInServings ? 1 : item.amount;
     }
     _initialUnit = unit;
     _initialQuantity = _formatQuantity(quantity);
@@ -210,8 +212,11 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     );
   }
 
-  /// The g, ml or g/ml unit the dropdown always offers for [meal].
-  static String _baseUnitFor(MealEntity meal) => meal.isLiquid
+  /// The g, ml or g/ml unit the dropdown always offers for [meal], or a
+  /// serving where that is the only unit it has.
+  static String _baseUnitFor(MealEntity meal) => meal.isCountedInServings
+      ? UnitDropdownItem.serving.toString()
+      : meal.isLiquid
       ? UnitDropdownItem.ml.toString()
       : meal.isSolid
       ? UnitDropdownItem.g.toString()
@@ -235,7 +240,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     // stays the classifier — a record with no parseable serving still
     // falls through to weight/volume the same way it always did.
     final preferServing =
-        meal.scalableServingQuantity != null && !_defaultToRawFoodUnits;
+        meal.scalableServingQuantity != null &&
+        (!_defaultToRawFoodUnits || meal.isCountedInServings);
 
     _applyingInitialSelection = true;
     try {
@@ -504,6 +510,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                         );
                       },
                 icon: const Icon(Icons.edit_rounded),
+                tooltip: S.of(context).editMealLabel,
               ),
             ),
           ],
@@ -635,6 +642,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                     source: meal.source,
                     backendSource: meal.backendSource,
                   ),
+                  FoodSourceAttribution(backendSource: meal.backendSource),
                   meal.source == MealSourceEntity.off
                       ? const Column(
                           children: [SizedBox(height: 32), OffDisclaimer()],

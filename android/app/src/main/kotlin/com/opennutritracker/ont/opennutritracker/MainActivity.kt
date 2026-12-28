@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.LocaleList
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -118,6 +120,33 @@ class MainActivity : FlutterFragmentActivity() {
                             )
                         }
                     }
+                    // The same for active calories, which are optional: an
+                    // empty answer when the grant is missing, an error for
+                    // everything else.
+                    "readActiveCaloriesBurned" -> {
+                        val from = call.argument<Number>("fromMillis")?.toLong()
+                        val to = call.argument<Number>("toMillis")?.toLong()
+                        if (from == null || to == null) {
+                            result.error(
+                                "invalid_arguments",
+                                "readActiveCaloriesBurned needs fromMillis and toMillis",
+                                null,
+                            )
+                            return@setMethodCallHandler
+                        }
+                        answerFromHealthConnect(result) {
+                            HealthConnectWorkoutReader.readActiveCaloriesBurned(
+                                applicationContext,
+                                from,
+                                to,
+                            )
+                        }
+                    }
+                    "hasActiveCaloriesPermission" -> answerFromHealthConnect(result) {
+                        HealthConnectWorkoutReader.hasActiveCaloriesPermission(
+                            applicationContext,
+                        )
+                    }
                     // Whether the two grants a workout import needs are still
                     // held. Asked here rather than through the health plugin's
                     // `hasPermissions`, which calls `getGrantedPermissions()`
@@ -223,7 +252,7 @@ class MainActivity : FlutterFragmentActivity() {
         }
 
     /**
-     * The activity is `launchMode="singleTop"`, so Health Connect reaching a
+     * The activity is `launchMode="singleTask"`, so Health Connect reaching a
      * process that is already running delivers the intent here instead of
      * starting a new activity. Reading only the launching intent would work
      * exactly once per process and then quietly stop.
@@ -233,6 +262,33 @@ class MainActivity : FlutterFragmentActivity() {
         if (isHealthRationaleIntent(intent)) {
             healthRationalePending = true
         }
+    }
+
+    /**
+     * Closes the keyboard as the app is left (#1325, #1673), and also when
+     * something like a permission prompt only covers it.
+     *
+     * On Android 11 and later it does not survive the return anyway. This
+     * Flutter's `FlutterView` does not report itself as a text editor, so
+     * Android closes the keyboard when the window gets focus back, while the
+     * window itself still asks for it. It opens and closes again within a
+     * second, which moves the form under the user's finger, and Flutter can
+     * miss the second change: it then keeps the space for a keyboard that is
+     * no longer there. Closed on the way out, there is nothing to open, and
+     * the form is already in place on return.
+     *
+     * Older versions are left alone: the part of Flutter that misses the
+     * change only runs from Android 11 on.
+     *
+     * Remove this once the pinned Flutter contains flutter/flutter#193074,
+     * which lets Android keep the keyboard open across the switch.
+     */
+    override fun onPause() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowCompat.getInsetsController(window, window.decorView)
+                .hide(WindowInsetsCompat.Type.ime())
+        }
+        super.onPause()
     }
 
     override fun onDestroy() {

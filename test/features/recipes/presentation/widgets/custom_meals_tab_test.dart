@@ -85,14 +85,14 @@ void main() {
     // Merge from the first row, into it.
     await tester.tap(find.byIcon(Icons.more_vert_rounded).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Merge with another custom food'));
+    await tester.tap(find.text('Merge with another custom meal'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile, 'Rice'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Merge custom foods?'), findsOneWidget);
+    expect(find.text('Merge custom meals?'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(AlertDialog),
@@ -135,5 +135,23 @@ void main() {
 
     await tester.tap(find.bySemanticsIdentifier('custom-foods-retry'));
     expect(bloc.events.single, isA<LoadCustomMealsEvent>());
+  });
+
+  // Edge-to-edge draws the navigation bar over the list; its end clears
+  // the bar so the last meal can be scrolled into reach.
+  testWidgets('the list ends above the navigation bar', (tester) async {
+    // As a device reports a 48 dp bar, at 3x.
+    tester.view.padding = const FakeViewPadding(bottom: 144);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 144);
+    addTearDown(tester.view.reset);
+    final navigationBar = 144 / tester.view.devicePixelRatio;
+
+    await pumpTab(tester, [MealEntity.empty()]);
+
+    final padding = tester.widget<ListView>(find.byType(ListView)).padding!;
+    expect(
+      padding.resolve(TextDirection.ltr).bottom,
+      greaterThanOrEqualTo(navigationBar),
+    );
   });
 }

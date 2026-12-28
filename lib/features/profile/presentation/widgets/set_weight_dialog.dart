@@ -137,7 +137,8 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
                   minValue: minWeight,
                   maxValue: maxWeight,
                   initialPosition: InitialPosition.center,
-                  divisions: 1000, // Supports decimal values (#244)
+                  // Supports decimal values (#244)
+                  divisions: weightDivisions(_pickerDisplayWeight, isImperial),
                   suffix: isImperial
                       ? S.of(context).lbsLabel
                       : S.of(context).kgLabel,
