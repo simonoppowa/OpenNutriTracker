@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_goal_breakdown_entity.dart';
@@ -14,11 +18,13 @@ import 'package:opennutritracker/core/domain/entity/user_pal_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/edit_activity_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/intake_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/logged_food_nutrients_sheet.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/log_tray_widgets.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/meal_macros_line.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/diary_sort_type.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/diary_table_calendar.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/shared_meal_import_dialogs.dart';
@@ -97,7 +103,17 @@ IntakeCard _intakeCard(DiarySortType sort) => IntakeCard(
 UserActivityEntity _activity(PhysicalActivityEntity type) =>
     UserActivityEntity('a', 30, 321, DateTime(2026), type);
 
+class _GetConfig extends Fake implements GetConfigUsecase {
+  @override
+  Future<ConfigEntity> getConfig() async =>
+      const ConfigEntity(true, true, false, AppThemeEntity.system);
+}
+
 void main() {
+  // Read by the nutrients of a logged food.
+  setUp(() => locator.registerSingleton<GetConfigUsecase>(_GetConfig()));
+  tearDown(locator.reset);
+
   Future<void> pump(
     WidgetTester tester,
     Widget child, {
@@ -169,6 +185,14 @@ void main() {
       breakdown: KcalGoalBreakdownEntity.compute(
         user: user,
         totalKcalActivities: 0,
+      ),
+    ),
+    'a search result': () => MealMacrosLine(meal: _food),
+    'the nutrients of a logged food': () => SizedBox(
+      height: 2000,
+      child: LoggedFoodNutrientsSheet(
+        intake: _intakeCard(DiarySortType.timeAdded).intake,
+        usesImperialUnits: false,
       ),
     ),
     for (final sort in DiarySortType.values)

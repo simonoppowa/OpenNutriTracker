@@ -13,10 +13,14 @@ class RecipeNutritionSummary extends StatelessWidget {
   final MealNutrimentsEntity nutrimentsPer100;
   final double totalWeightG;
 
+  /// Leaves out the values per 100 g, which need a real weight (#1751).
+  final bool weightUnknown;
+
   const RecipeNutritionSummary({
     super.key,
     required this.nutrimentsPer100,
     required this.totalWeightG,
+    this.weightUnknown = false,
   });
 
   double _total(double? per100) {
@@ -91,6 +95,7 @@ class RecipeNutritionSummary extends StatelessWidget {
               ),
             ],
           ),
+          if (!weightUnknown) ...[
           Divider(height: Dimens.spacing24 + Dimens.spacing8, color: palette.border),
           Text(
             [
@@ -104,6 +109,7 @@ class RecipeNutritionSummary extends StatelessWidget {
             ].join(' · '),
             style: theme.textTheme.bodySmall?.copyWith(color: palette.textMuted),
           ),
+          ],
         ],
       ),
     );
