@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_search_match.dart';
 
 /// Scores [meal] against [query] on a 0.0-1.0 scale that is comparable
 /// across sources (OFF, Supabase backend, FDC, custom meals, ...). Existing
@@ -76,7 +77,8 @@ List<MealEntity> rankMealsByRelevance(List<MealEntity> meals, String query) {
 /// first rather than by relevance to [query]. This dedupes across sources,
 /// then keeps the user's own content (custom meals, recipes) as a tier
 /// above everything else, relevance-sorting within each tier rather than
-/// leaving the arbitrary per-source order.
+/// leaving the arbitrary per-source order. Own foods that hold the query as
+/// one piece come before those that only hold its words (#1752).
 ///
 /// Beyond exact-key duplicates, the same Open Food Facts product frequently
 /// exists as *separate* records (one product, several barcodes) — those
@@ -94,7 +96,17 @@ List<MealEntity> mergeAndRankMeals(List<MealEntity> a, List<MealEntity> b, Strin
     (isOwn ? own : rest).add(meal);
   }
   final collapsedRest = _collapseNearDuplicates(rest, query);
-  return [...rankMealsByRelevance(own, query), ...rankMealsByRelevance(collapsedRest, query)];
+  return [
+    ...rankMealsByRelevance(
+      own.where((meal) => mealHasPhrase(meal, query)).toList(),
+      query,
+    ),
+    ...rankMealsByRelevance(
+      own.where((meal) => !mealHasPhrase(meal, query)).toList(),
+      query,
+    ),
+    ...rankMealsByRelevance(collapsedRest, query),
+  ];
 }
 
 /// Same dedup key as `SearchProductsUseCase._deduplicateMeals` (source +

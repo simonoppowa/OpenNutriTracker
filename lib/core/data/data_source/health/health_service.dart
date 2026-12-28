@@ -1,5 +1,14 @@
 import 'package:opennutritracker/core/data/data_source/health/external_workout.dart';
 
+/// Thrown when the grants a read needs are found missing before it starts.
+///
+/// Its own type so the settings screen can send the user to the permissions
+/// for this and not for every failure. A grant revoked during a read arrives
+/// as the platform's own error instead.
+class HealthAccessDeniedError extends StateError {
+  HealthAccessDeniedError(super.message);
+}
+
 /// The app's whole surface onto the platform health store — Health Connect
 /// on Android, Apple Health on iOS.
 ///
@@ -14,6 +23,12 @@ abstract class HealthService {
   /// Asks the user for read access to workouts and body fat percentage.
   /// Returns whether the request came back granted.
   Future<bool> requestPermissions();
+
+  /// Whether active calories could still be granted and are not. Only Android
+  /// asks for them separately, and they are optional: users who switched the
+  /// import on before the app asked for them do not hold the grant. Throws
+  /// like [readWorkouts].
+  Future<bool> isActiveCaloriesGrantMissing();
 
   /// Workout records overlapping `[from, to]`, oldest-first ordering not
   /// guaranteed. Throws if the platform refuses the read (revoked

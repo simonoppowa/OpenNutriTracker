@@ -316,6 +316,36 @@ void main() {
     },
   );
 
+  testWidgets('Seabrook crisps: picking N/A again before hydration keeps 100', (
+    tester,
+  ) async {
+    await pumpMealDetail(tester, _thin(_seabrookCrispsSearchHit));
+    expect(quantityField(tester).text, '100');
+
+    // Not pumpAndSettle while hydration is in flight, see pumpMealDetail.
+    Future<void> pumpMenu() async {
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    // The unit already showing, picked on purpose: a choice like any other.
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await pumpMenu();
+    await tester.tap(find.text(naLabel()).last);
+    await pumpMenu();
+
+    hydration.complete(_full(_seabrookCrispsProduct));
+    await tester.pumpAndSettle();
+
+    // Not the 1 serving (31.8 g) an untouched screen switches to.
+    expect(sheetProduct(tester).detailed, isTrue);
+    expect(quantityField(tester).text, '100');
+    expect(bloc!.state.selectedUnit, UnitDropdownItem.gml.toString());
+    expect(bloc!.state.totalQuantityConverted, '100.0');
+    expect(bloc!.state.totalKcal, closeTo(514, 1));
+  });
+
   testWidgets(
     'Seabrook multipack: a package quantity but no serving stays on grams',
     (tester) async {
