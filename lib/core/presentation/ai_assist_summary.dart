@@ -91,7 +91,7 @@ String _ownServerDisclosure(S s, String typedEndpoint) {
   final display = AiCredentialStorage.displayHost(typed);
   if (display == null) return '';
   // Google's hosted Gemini API is reachable through this provider, and it is
-  // the one address here whose recipient the app knows. Decided by the
+  // the one address here whose recipient this paragraph names. Decided by the
   // same check that shapes the request, so the paragraph and the wire cannot
   // disagree about who is on the other end. Scheme-independent: Google
   // serves this over HTTPS, and a plain-HTTP address that resolves publicly
@@ -102,7 +102,8 @@ String _ownServerDisclosure(S s, String typedEndpoint) {
   // Any other address could be the user's own machine, a company's hosted API
   // such as `https://api.mistral.ai`, or a proxy forwarding to one, and
   // nothing here can tell them apart. So both strings say that whoever runs
-  // the server receives the data, and neither says who that is.
+  // the server receives the data, and neither says who that is. Mistral's
+  // hosts are known to `isMistralEndpoint`, but only for request limits.
   //
   // Which of the two this connection is, read off the scheme as typed, and
   // nothing beyond that. It deliberately does **not** say the address is
