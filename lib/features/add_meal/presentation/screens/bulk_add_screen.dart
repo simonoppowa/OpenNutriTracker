@@ -17,6 +17,7 @@ import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_photo_interpreter.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_text_usecase.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/bulk_add_bloc.dart';
@@ -671,20 +672,23 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
             S.of(context).bulkAddPhotoCameraFailedLabel,
           BulkAddPhotoError.unreadable =>
             S.of(context).bulkAddPhotoUnreadableLabel,
+          BulkAddPhotoError.forbidden =>
+            S.of(context).bulkAddPhotoForbiddenLabel,
           BulkAddPhotoError.unsupported =>
             S.of(context).bulkAddPhotoUnsupportedLabel,
           BulkAddPhotoError.insecureDestination =>
             S.of(context).bulkAddModelInsecureServerLabel,
           BulkAddPhotoError.billing => S.of(context).bulkAddPhotoNoCreditLabel,
+          BulkAddPhotoError.cutOff => S.of(context).bulkAddPhotoCutOffLabel,
         },
-        // #992. Three of these sentences send the user to Settings by name and
-        // the fourth is answered there too, but only the *text* path ever
+        // #992. Five of these sentences send the user to Settings by name and
+        // the sixth is answered there too, but only the *text* path ever
         // carried a way in — the photo path said "check it in Settings" and
         // left the user to find it, which is the hunt #852 already fixed once,
         // in the same dialog, for the same failures.
         //
-        // Exhaustive, and deliberately not a `_ => null` default: a ninth photo
-        // failure has to say here whether Settings answers it, rather than
+        // Exhaustive, and deliberately not a `_ => null` default: an eleventh
+        // photo failure has to say here whether Settings answers it, rather than
         // inheriting silence from a case nobody weighed it against.
         //
         // The four that get nothing point somewhere else, and a Settings button
@@ -696,7 +700,9 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
         action: switch (state.error) {
           BulkAddPhotoError.unavailable ||
           BulkAddPhotoError.auth ||
+          BulkAddPhotoError.forbidden ||
           BulkAddPhotoError.unsupported ||
+          BulkAddPhotoError.cutOff ||
           BulkAddPhotoError.insecureDestination => () => _openAiSettings(
             context,
           ),
@@ -774,6 +780,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
           // Not a network glyph, for the same reason the sentence is not
           // about a network: the connection was fine and the clock ran out.
           MealTextModelFailure.timeout => Icons.timer_off_rounded,
+          MealTextModelFailure.cutOff => Icons.content_cut_rounded,
           // A lock, not a broken plug. Nothing failed to connect — the app
           // declined to send in the clear.
           MealTextModelFailure.insecureDestination => Icons.lock_outline,
@@ -787,6 +794,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
             S.of(context).bulkAddModelNoCreditLabel,
           MealTextModelFailure.timeout =>
             S.of(context).bulkAddModelTimedOutLabel,
+          MealTextModelFailure.cutOff => S.of(context).bulkAddModelCutOffLabel,
           MealTextModelFailure.insecureDestination =>
             S.of(context).bulkAddModelInsecureServerLabel,
         },
@@ -803,8 +811,8 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
         // below it, so the recovery from "your server did not answer in
         // time" used to end in a hunt through a long list. The failure kind
         // does not appear here on purpose: the auth, unsupported, billing,
-        // timeout and insecure-destination cases are all fixed in this one
-        // dialog, so they all ask for the same thing.
+        // timeout, cut-off and insecure-destination cases are all fixed in
+        // this one dialog, so they all ask for the same thing.
         action: () => _openAiSettings(context),
       );
     }
@@ -1066,26 +1074,52 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                 ),
             ];
 
-            final titleBlock = InkWell(
+            Widget amountNote(String text) => Text(
+              text,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.tertiary,
+              ),
+            );
+            final checkAmount = amountNote(
+              S.of(context).bulkAddCheckAmountLabel,
+            );
+            // The name opens the other matches, and nothing showed it
+            // (#1596). Only said when there is another food to choose.
+            final hasOtherFoods = row.resolved.candidates.length > 1;
+
+            final nameAndNotes = InkWell(
               onTap: row.isResolved
                   ? () => _showCandidatePicker(index, row)
                   : null,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // User content inside a Row: shrink to fit before
-                  // ellipsizing, never wrap (AGENTS.md).
-                  AutoSizeText(
-                    title,
-                    maxLines: 1,
-                    minFontSize: 12,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      decoration: row.skipped
-                          ? TextDecoration.lineThrough
-                          : null,
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // User content inside a Row: shrink to fit before
+                      // ellipsizing, never wrap (AGENTS.md).
+                      Flexible(
+                        child: AutoSizeText(
+                          title,
+                          maxLines: 1,
+                          minFontSize: 12,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            decoration: row.skipped
+                                ? TextDecoration.lineThrough
+                                : null,
+                          ),
+                        ),
+                      ),
+                      // The arrow the unit dropdown has.
+                      if (hasOtherFoods)
+                        Icon(
+                          Icons.arrow_drop_down,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                    ],
                   ),
                   // The brand names *which* food this is; a warning only
                   // qualifies it. They were alternatives, and that inverted
@@ -1117,16 +1151,11 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                         color: theme.colorScheme.tertiary,
                       ),
                     )
-                  // A bare count the app could not interpret. Shown
-                  // below a doubtful match, because a wrong food
+                  // A unit the app replaced without changing the amount.
+                  // Shown below a doubtful match, because a wrong food
                   // matters more than a wrong unit on the right one.
-                  else if (row.amountNeedsCheck)
-                    Text(
-                      S.of(context).bulkAddCheckAmountLabel,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.tertiary,
-                      ),
-                    )
+                  else if (row.amountNeedsCheck && !row.amountWouldBeWrong)
+                    checkAmount
                   // Last, and the quietest of the four. The others say
                   // something is probably wrong; this only says the number
                   // is the app's rather than the user's, so it takes the
@@ -1138,8 +1167,29 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
+                  // Beside a doubtful match rather than behind it: agreeing
+                  // with the food would leave its amount looking settled.
+                  // Never together with the two amount lines above. A row
+                  // the button leaves out says so in its own words, or
+                  // nothing tells it from the marked rows that are counted.
+                  // It names what includes the row, so a skipped one, with
+                  // its amount and unit hidden, does not carry it.
+                  if (row.amountWouldBeWrong) ...[
+                    if (!row.skipped)
+                      amountNote(
+                        row.countIsPastRecipe
+                            ? S.of(context).bulkAddLeftOutRecipeLabel
+                            : S.of(context).bulkAddLeftOutLabel,
+                      ),
+                  ] else if (row.servingIsAssumed)
+                    checkAmount,
                 ],
               ),
+            );
+            // A hint, so that it is read after the name, brand and notes.
+            final titleBlock = Semantics(
+              hint: hasOtherFoods ? S.of(context).bulkAddChooseFoodLabel : null,
+              child: nameAndNotes,
             );
 
             return Column(
@@ -1422,7 +1472,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
     final unit = row.effectiveUnit;
     final base = convertQuantityToBaseUnit(quantity, unit, meal);
     final s = S.of(context);
-    if (isPortionUnit(unit)) {
+    if (isPortionUnit(unit) && !meal.isCountedInServings) {
       final baseUnit = meal.isLiquid ? s.milliliterUnit : s.gramUnit;
       return '≈ ${base.round()} $baseUnit';
     }
@@ -1748,18 +1798,14 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
   }
 
   void _showQuickAdd() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => QuickAddBottomSheet(
-        intakeType: _args.intakeTypeEntity,
-        day: _args.day,
-        logTray: _args.logTray,
-        // The reviewed rows join the list only when the batch is confirmed,
-        // so logging this entry on its own would leave and lose them.
-        addsToListOnly: true,
-      ),
+    showQuickAddBottomSheet(
+      context,
+      intakeType: _args.intakeTypeEntity,
+      day: _args.day,
+      logTray: _args.logTray,
+      // The reviewed rows join the list only when the batch is confirmed,
+      // so logging this entry on its own would leave and lose them.
+      addsToListOnly: true,
     );
   }
 
@@ -1770,6 +1816,9 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
   /// written — a half-logged meal with no rollback. Checking every row up
   /// front is what makes the batch all-or-nothing.
   Future<void> _onSubmitPressed(BulkAddLoadedState state) async {
+    // Checked here, not only through the disabled button: a second tap can
+    // land before the rebuild that disables it.
+    if (_submitting) return;
     // Validate the whole batch before writing any of it. addIntake parses
     // the amount with `double.parse` and no guard, so one bad row would
     // otherwise throw mid-loop and leave the rows before it already
@@ -1876,38 +1925,58 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
     });
 
     final mealDetailBloc = locator<MealDetailBloc>();
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    final written = <BulkAddRow>[];
+    // One stamp for the whole batch: `addIntake` takes its own per row, so
+    // after a switch the rows left would go to the other profile.
+    final startedOn = ProfileStamp.now();
+    String? notAdded;
     try {
       // Sequential, not concurrent. The tracked-day totals are accumulated
       // with a read-modify-write, so overlapping writes lose updates and
       // the day silently under-counts.
       for (final write in writes) {
-        await mealDetailBloc.addIntake(
-          context,
-          // The suffix is a display device; the stored vocabulary stays
-          // the closed set the export format and QR payload were written
-          // against. #864 decision 3.
-          storedUnit(write.row.effectiveUnit),
-          write.amount.toString(),
-          _args.intakeTypeEntity,
-          write.row.meal!,
-          _args.day,
-        );
+        if (!startedOn.isCurrent ||
+            !await mealDetailBloc.addIntake(
+              context,
+              // The suffix is a display device; the stored vocabulary stays
+              // the closed set the export format and QR payload were written
+              // against. #864 decision 3.
+              storedUnit(write.row.effectiveUnit),
+              write.amount.toString(),
+              _args.intakeTypeEntity,
+              write.row.meal!,
+              _args.day,
+            )) {
+          notAdded = s.infoIntakeProfileChangedLabel;
+          break;
+        }
+        written.add(write.row);
       }
     } catch (e, stackTrace) {
       _log.severe('Bulk intake write failed', e, stackTrace);
-      if (!mounted) return;
-      setState(() => _submitting = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(S.of(context).bulkAddSearchFailedLabel)),
-      );
-      return;
+      notAdded = s.infoIntakeNotSavedLabel;
     }
 
-    if (!mounted) return;
+    // What was stored is stored, whether or not the rest was and whether or
+    // not this screen is still open.
+    if (written.isNotEmpty) {
+      locator<HomeBloc>().add(const LoadItemsEvent());
+      locator<DiaryBloc>().add(const LoadDiaryYearEvent());
+      locator<CalendarDayBloc>().add(const RefreshCalendarDayEvent());
+    }
 
-    locator<HomeBloc>().add(const LoadItemsEvent());
-    locator<DiaryBloc>().add(const LoadDiaryYearEvent());
-    locator<CalendarDayBloc>().add(const RefreshCalendarDayEvent());
+    if (notAdded != null) {
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(notAdded)));
+      if (!mounted) return;
+      _bloc.add(RemoveLoggedRowsEvent(written));
+      setState(() => _submitting = false);
+      return;
+    }
+    if (!mounted) return;
 
     ScaffoldMessenger.of(
       context,

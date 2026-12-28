@@ -172,8 +172,9 @@ void main() {
     // Backend siblings are shown by their full description and score the
     // same on the one-word query for their family, so the order among them
     // is what the auto-select logs. The keys are the decision's as revised
-    // in #1170: the shortest description, then the most labelled portions,
-    // then the input order.
+    // in #1170 and #1231: the shortest description, where two characters
+    // make no difference, then the record marked NFS or raw, then the
+    // most labelled portions, the exact length, and the input order.
     test('the record with the shortest description comes first', () {
       final rows = [
         meal('Apple, dried', source: MealSourceEntity.fdc, portions: 2),
@@ -199,13 +200,18 @@ void main() {
       // portions beats a longer one with more. Measured over the 39 survey
       // families with more than twenty members, the other order picked a
       // dish over its ingredient — FDC counts french fries in more ways
-      // than a potato.
+      // than a potato. (Within two characters they count as equally short,
+      // see `resolver_tie_break_test`.)
       final rows = [
-        meal('Apple, baked', source: MealSourceEntity.fdc, portions: 7),
-        meal('Apple, raw', source: MealSourceEntity.fdc, portions: 2),
+        meal(
+          'Potato, french fries, NFS',
+          source: MealSourceEntity.fdc,
+          portions: 7,
+        ),
+        meal('Potato, NFS', source: MealSourceEntity.fdc, portions: 4),
       ];
 
-      expect(names(rankForResolution(rows, 'apple')).first, 'Apple, raw');
+      expect(names(rankForResolution(rows, 'potato')).first, 'Potato, NFS');
     });
 
     test('the tie-break never overrides the score', () {
