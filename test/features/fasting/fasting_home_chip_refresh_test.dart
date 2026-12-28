@@ -69,6 +69,9 @@ class _FakeHomeBloc extends Fake implements HomeBloc {
   HomeState state = _loaded;
 
   @override
+  DateTime currentDay = DateTime(2026, 6, 15);
+
+  @override
   Stream<HomeState> get stream => _states.stream;
 
   @override

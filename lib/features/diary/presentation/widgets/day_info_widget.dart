@@ -72,6 +72,14 @@ class DayInfoWidget extends StatefulWidget {
   // open (the Diary follows "today" across a day boundary, #1360), and the
   // row to debit is the entry's day, not the one shown afterwards.
   final Function(IntakeEntity intake, DateTime day) onDeleteIntake;
+
+  /// Deletes a whole meal section, as one step. See
+  /// [IntakeVerticalList.onDeleteIntakeCallback].
+  final Function(
+    List<IntakeEntity> intakes,
+    DateTime day,
+    ProfileStamp startedOn,
+  ) onDeleteIntakes;
   final Function(UserActivityEntity userActivityEntity, DateTime day)
       onDeleteActivity;
   final Function(
@@ -114,6 +122,7 @@ class DayInfoWidget extends StatefulWidget {
     this.showActivityTracking = true,
     this.diarySortPreferences,
     required this.onDeleteIntake,
+    required this.onDeleteIntakes,
     required this.onDeleteActivity,
     required this.onCopyIntake,
     required this.onCopyIntakes,
@@ -467,9 +476,10 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
 
   /// A section's "delete all" deletes on the day it was listed under, so
   /// the callback is bound to that day per build.
-  Function(IntakeEntity, TrackedDayEntity?) get _deleteIntakeOnShownDay {
+  Function(List<IntakeEntity>, ProfileStamp) get _deleteIntakeOnShownDay {
     final day = widget.selectedDay;
-    return (intake, _) => widget.onDeleteIntake(intake, day);
+    return (intakes, startedOn) =>
+        widget.onDeleteIntakes(intakes, day, startedOn);
   }
 
   void showCopyOrDeleteIntakeDialog(

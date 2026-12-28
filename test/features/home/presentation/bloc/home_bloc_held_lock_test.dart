@@ -189,16 +189,16 @@ void main() {
 
   /// Runs [write] while the lock is held, checks it has not completed or
   /// touched the row, then releases the lock and waits for it.
-  Future<void> writeBehindLock(Future<void> Function() write) async {
+  Future<void> writeBehindLock(Future<bool> Function() write) async {
     final release = holdLock();
     var done = false;
-    final written = write().then((_) => done = true);
+    final written = write().whenComplete(() => done = true);
     await pumpEventQueue();
     expect(done, isFalse);
     expect(trackedDayBox.get('2026-10-05')!.caloriesTracked, 200);
 
     release.complete();
-    await written;
+    expect(await written, isTrue);
   }
 
   test(
@@ -223,6 +223,11 @@ void main() {
     },
   );
 
+  test('an edit of an entry that is gone does not count as stored', () async {
+    expect(await bloc.updateIntakeItem('gone', {'amount': 150.0}), isFalse);
+    expect(trackedDayBox.get('2026-10-05')!.caloriesTracked, 200);
+  });
+
   test(
     'a delete from the outgoing profile is abandoned after a switch',
     () async {
@@ -237,7 +242,7 @@ void main() {
 
       releaseSwitch.complete();
       await switching;
-      await deleting;
+      expect(await deleting, isFalse);
       expect(intakeBox.values, hasLength(1));
       expect(trackedDayBox.get('2026-10-05')!.caloriesTracked, 200);
     },

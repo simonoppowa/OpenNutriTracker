@@ -25,6 +25,10 @@ class IntakeRepository {
     await _intakeDataSource.deleteIntakeFromId(intakeEntity.id);
   }
 
+  Future<void> deleteIntakes(Set<String> intakeIds) async {
+    await _intakeDataSource.deleteIntakes(intakeIds);
+  }
+
   Future<IntakeEntity?> updateIntake(
     String intakeId,
     Map<String, dynamic> fields,

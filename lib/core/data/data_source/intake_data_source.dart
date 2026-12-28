@@ -77,6 +77,16 @@ class IntakeDataSource {
     }
   }
 
+  /// Deletes every stored copy of [intakeIds] in one write: a write that
+  /// fails deletes none of them.
+  Future<void> deleteIntakes(Set<String> intakeIds) async {
+    log.fine('Deleting ${intakeIds.length} intake items from db');
+    await _intakeBox.deleteAll([
+      for (final entry in _intakeBox.toMap().entries)
+        if (intakeIds.contains(entry.value.id)) entry.key,
+    ]);
+  }
+
   /// Applies [fields] to every stored copy of [intakeId], so an install
   /// the old import doubled (#1357) ends up with copies that agree.
   Future<IntakeDBO?> updateIntake(
