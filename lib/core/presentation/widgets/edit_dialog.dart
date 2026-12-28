@@ -60,6 +60,9 @@ class _EditDialogState extends State<EditDialog> {
           ),
         ],
       ),
+      // At a large font above the keyboard a small screen is shorter than
+      // the dialog.
+      scrollable: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -76,9 +79,6 @@ class _EditDialogState extends State<EditDialog> {
           ),
         ],
       ),
-      // At a large font above the keyboard a small screen is shorter than
-      // the dialog.
-      scrollable: true,
       actions: [
         TextButton(
           onPressed: () {

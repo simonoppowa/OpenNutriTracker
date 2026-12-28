@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
+import 'package:opennutritracker/core/utils/json_import_units.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 
@@ -35,10 +36,12 @@ class JsonImportResult {
 ///   "fat": 0.3,
 ///   "mealType": "snack",   // optional, default "snack"
 ///   "amount": 100,         // optional, default 100
-///   "unit": "g",           // optional, default "g"
+///   "unit": "g",           // optional, default "g"; also ml, kg, mg, oz,
+///                          // lb, l, dl, cl, fl oz, or a unit without a
+///                          // weight ("piece"), see [JsonImportUnits]
 ///   "date": "2026-05-13",  // optional, default today
-///   "serving_size": 100    // optional — when set, the saved custom meal
-///                          // defaults to 1 serving on re-log
+///   "serving_size": 100    // optional, in `unit` — when set, the saved
+///                          // custom meal defaults to 1 serving on re-log
 /// }
 /// ```
 ///
@@ -273,13 +276,14 @@ class JsonMealImporter {
         source: MealSourceEntity.custom,
       );
 
+      final converted = JsonImportUnits.convert(meal);
       intakes.add(
         IntakeEntity(
           id: IdGenerator.getUniqueID(),
-          unit: unit,
-          amount: amount,
+          unit: converted?.unit ?? unit,
+          amount: amount * (converted?.perPasted ?? 1),
           type: mealType,
-          meal: meal,
+          meal: converted?.meal ?? meal,
           dateTime: date,
         ),
       );

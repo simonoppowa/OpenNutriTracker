@@ -119,38 +119,68 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _onCancelAddProfile(cancelToProfileId);
+        if (didPop) return;
+        _runAlone(() => _onCancelAddProfile(cancelToProfileId));
       },
       child: scaffold,
     );
   }
+
+  /// Set while a cancel runs, so a second Back does nothing. One that fails
+  /// lets the user try again.
+  bool _cancelling = false;
+
+  /// The profile being added, as of the first Back. Deleting it activates
+  /// another profile first, so after a deletion that failed the active
+  /// profile is a finished one.
+  String? _draftId;
 
   /// Backs out of onboarding for a freshly-added profile: deletes that
   /// half-created profile and its boxes, then returns to the profile the
   /// user came from. Keeps an abandoned add from stranding them on an
   /// empty profile on the next launch.
   Future<void> _onCancelAddProfile(String cancelToProfileId) async {
-    final getProfiles = locator<GetProfilesUsecase>();
-    final draft = getProfiles.getActiveProfile();
-    ProfileEntity? cancelTo;
-    for (final profile in getProfiles.getProfiles()) {
-      if (profile.id == cancelToProfileId) {
-        cancelTo = profile;
-        break;
+    if (_cancelling) return;
+    _cancelling = true;
+    try {
+      final getProfiles = locator<GetProfilesUsecase>();
+      final draftId = _draftId ??= getProfiles.activeProfileId;
+      ProfileEntity? draft;
+      ProfileEntity? cancelTo;
+      for (final profile in getProfiles.getProfiles()) {
+        if (profile.id == cancelToProfileId) {
+          cancelTo = profile;
+        } else if (profile.id == draftId) {
+          draft = profile;
+        }
       }
-    }
 
-    if (draft != null && draft.id != cancelToProfileId) {
-      await locator<DeleteProfileUsecase>().deleteProfile(draft);
+      if (draft != null) {
+        await locator<DeleteProfileUsecase>().deleteProfile(draft);
+      }
+      if (!mounted) return;
+
+      if (cancelTo != null) {
+        await locator<ProfileSwitchCoordinator>().switchTo(context, cancelTo);
+      } else {
+        ProfileSwitchCoordinator.reloadTabBlocs();
+        Navigator.pushReplacementNamed(context, NavigationOptions.mainRoute);
+      }
+    } catch (_) {
+      _showCancelFailed();
+      rethrow;
+    } finally {
+      _cancelling = false;
     }
+  }
+
+  void _showCancelFailed() {
     if (!mounted) return;
-
-    if (cancelTo != null) {
-      await locator<ProfileSwitchCoordinator>().switchTo(context, cancelTo);
-    } else {
-      ProfileSwitchCoordinator.reloadTabBlocs();
-      Navigator.pushReplacementNamed(context, NavigationOptions.mainRoute);
-    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(S.of(context).onboardingCancelFailedSnack)),
+      );
   }
 
   Widget _getLoadingContent() {
@@ -198,6 +228,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           image: _defaultImageWidget,
           bodyWidget: OnboardingIntroPageBody(
             setPageContent: _setIntroPageData,
+            runDemoSetup: _saveAlone,
             initialAcceptedPolicy: _introPageButtonActive,
             initialAcceptedDataCollection: selection.acceptDataCollection,
           ),
@@ -462,8 +493,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// reminder on: false when the user declined the system permission, so
   /// the stored config never claims a reminder that cannot fire. The bloc
   /// then schedules it, through the same scheduler as start-up and Settings.
+  ///
+  /// A reminder that was already on is left as it is, without asking: all
+  /// profiles share it, so adding one must not switch it off, not even when
+  /// the permission has been withdrawn since.
   Future<bool> _requestDailyReminderPermission(BuildContext context) async {
     if (!_onboardingBloc.userSelection.dailyReminderEnabled) return false;
+    if (_onboardingBloc.dailyReminderWasEnabled) return true;
 
     final l10n = S.of(context);
     final notificationService = locator<NotificationService>();
@@ -480,7 +516,38 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return true;
   }
 
-  Future<void> _onOverviewStartButtonPressed(BuildContext context) async {
+  bool _busy = false;
+
+  /// Runs [action] unless another one is still running. Cancelling activates
+  /// another profile, and a save writes to whichever profile is active, so a
+  /// save that overlapped it would end up in a finished profile.
+  Future<void> _runAlone(Future<void> Function() action) async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      await action();
+    } finally {
+      _busy = false;
+    }
+  }
+
+  /// [_runAlone] for a [save] into the active profile. Refused after a failed
+  /// cancel that left a finished profile active: the user can only go Back
+  /// again then.
+  Future<void> _saveAlone(Future<void> Function() save) => _runAlone(() async {
+    final draftId = _draftId;
+    if (draftId != null &&
+        locator<GetProfilesUsecase>().activeProfileId != draftId) {
+      _showCancelFailed();
+      return;
+    }
+    await save();
+  });
+
+  Future<void> _onOverviewStartButtonPressed(BuildContext context) =>
+      _saveAlone(() => _saveAndOpenApp(context));
+
+  Future<void> _saveAndOpenApp(BuildContext context) async {
     final userEntity = _onboardingBloc.userSelection.toUserEntity();
     final hasAcceptedDataCollection =
         _onboardingBloc.userSelection.acceptDataCollection;
