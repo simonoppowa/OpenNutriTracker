@@ -1,4 +1,5 @@
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_data_usecase.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
@@ -51,14 +52,49 @@ class RestoreBackupUsecase {
   /// Whether the active profile already has a body profile.
   final Future<bool> Function() _hasUserData;
 
+  /// Whether the active profile holds anything a backup brings back.
+  final Future<bool> Function() _hasDiaryData;
+
   final SettingsBloc Function() _settingsBloc;
 
   RestoreBackupUsecase(
     this._importDataUsecase, {
     required Future<bool> Function() hasUserData,
+    required Future<bool> Function() hasDiaryData,
     required SettingsBloc Function() settingsBloc,
   }) : _hasUserData = hasUserData,
+       _hasDiaryData = hasDiaryData,
        _settingsBloc = settingsBloc;
+
+  /// Whether the active profile's boxes hold diary data a backup restores:
+  /// meals, activities, tracked days, weigh-ins or favourites.
+  static bool holdsDiaryData(HiveDBProvider hive) =>
+      hive.intakeBox.isNotEmpty ||
+      hive.userActivityBox.isNotEmpty ||
+      hive.trackedDayBox.isNotEmpty ||
+      hive.weightLogBox.isNotEmpty ||
+      hive.favouriteMealBox.isNotEmpty;
+
+  /// Whether an earlier launch restored a backup that onboarding never
+  /// finished: diary data, but no body profile yet.
+  ///
+  /// Onboarding keeps no diary of its own before the body profile is saved,
+  /// so data there came from a restore, also one stopped partway. Asked
+  /// when onboarding opens, so a restore the app was closed in the middle
+  /// of still keeps the demo, which would wipe it, off, and is finished
+  /// once the body profile is saved. A failed check counts as none.
+  Future<bool> hasUnfinishedRestore() async {
+    try {
+      return !await _hasUserData() && await _hasDiaryData();
+    } catch (error, stackTrace) {
+      _log.warning(
+        'Could not check for an unfinished restore',
+        error,
+        stackTrace,
+      );
+      return false;
+    }
+  }
 
   /// Lets the user pick a backup and writes it to the active profile.
   ///

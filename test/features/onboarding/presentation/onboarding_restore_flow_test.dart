@@ -113,6 +113,12 @@ class _FakeRestore extends Fake implements RestoreBackupUsecase {
 
   @override
   Future<void> finish() async => log.add('finish');
+
+  /// Whether the profile already holds a restore from an earlier launch.
+  bool unfinished = false;
+
+  @override
+  Future<bool> hasUnfinishedRestore() async => unfinished;
 }
 
 /// Nothing configured. The Other options page reads this as soon as it is
@@ -458,6 +464,28 @@ void main() {
     await tapFooter(tester);
 
     expect(log, ['restore', 'save', 'finish']);
+  });
+
+  testWidgets('a restore left unfinished by an earlier launch keeps the demo '
+      'off and is completed once onboarding ends', (tester) async {
+    restore.unfinished = true;
+    await pumpOnboarding(tester);
+    await acceptPolicy(tester);
+    final demo = tester.widget<ButtonStyleButton>(
+      find.ancestor(
+        of: find.byIcon(Icons.visibility_outlined),
+        matching: find.bySubtype<ButtonStyleButton>(),
+      ),
+    );
+    expect(demo.enabled, isFalse);
+
+    await tapFooter(tester);
+    await enterBodyProfile(tester);
+    await tapFooter(tester);
+    await tapFooter(tester);
+    await tapFooter(tester);
+
+    expect(log, ['save', 'finish']);
   });
 
   testWidgets('a profile that is already set up is refused with a pointer '

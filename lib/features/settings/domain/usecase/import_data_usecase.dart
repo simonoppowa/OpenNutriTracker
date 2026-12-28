@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart';
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
@@ -119,7 +120,6 @@ class ImportDataUsecase {
     String goalSettingsJsonFileName = 'goal_settings.json',
     String favouriteJsonFileName = 'user_favourites.json',
   }) async {
-    _pendingUserGoals = null;
     final startedOn = ProfileStamp.now();
     final archive = await _pickAndDecodeArchive();
 
@@ -226,6 +226,10 @@ class ImportDataUsecase {
     );
 
     final imported = await storeImportOnProfile(() async {
+      // Only now, with the archive read and checked: a pick that is
+      // cancelled or a file that is rejected keeps what an earlier import
+      // left waiting for the user (#1355).
+      _pendingUserGoals = null;
       if (healthDeletions != null) {
         // First, so a write that fails further down cannot leave a restored
         // diary whose deleted workouts the health import would bring back.
@@ -360,7 +364,13 @@ class ImportDataUsecase {
   /// Without a user there is nothing to write them to, and the body data a
   /// user needs is not in the backup, so both wait for
   /// [applyPendingUserGoalSettings].
-  Future<void> _restoreUserGoalSettings(GoalSettingsBackup goals) async {
+  ///
+  /// With [matchGoal], a pace that heads the other way from the user's goal
+  /// is left out: that goal was chosen after the backup was read.
+  Future<void> _restoreUserGoalSettings(
+    GoalSettingsBackup goals, {
+    bool matchGoal = false,
+  }) async {
     final users = _userRepository;
     final pace = goals.weeklyWeightGoal;
     final taper = goals.caloriesTaperEnabled;
@@ -371,17 +381,35 @@ class ImportDataUsecase {
     }
 
     final user = await users.getUserData();
-    if (pace != null) user.weeklyWeightGoalKg = pace.kgPerWeek;
+    if (pace != null &&
+        (!matchGoal || _paceFitsGoal(pace.kgPerWeek, user.goal))) {
+      user.weeklyWeightGoalKg = pace.kgPerWeek;
+    }
     if (taper != null) user.caloriesTaperEnabled = taper;
     await users.updateUserData(user);
   }
 
   /// Writes the weekly pace and the taper of an import that ran before
   /// onboarding had saved the user (#1355). Does nothing after any other.
+  ///
+  /// The pace overrides the goal in the calorie goal, so one that heads the
+  /// other way from the goal just chosen in onboarding is dropped rather
+  /// than undoing that choice; the user can set a new one in Profile.
   Future<void> applyPendingUserGoalSettings() async {
     final goals = _pendingUserGoals;
     _pendingUserGoals = null;
-    if (goals != null) await _restoreUserGoalSettings(goals);
+    if (goals != null) await _restoreUserGoalSettings(goals, matchGoal: true);
+  }
+
+  /// Whether a weekly pace of [kgPerWeek] heads where [goal] does. Clearing
+  /// the pace (null) always fits.
+  static bool _paceFitsGoal(double? kgPerWeek, UserWeightGoalEntity goal) {
+    if (kgPerWeek == null) return true;
+    return switch (goal) {
+      UserWeightGoalEntity.loseWeight => kgPerWeek < 0,
+      UserWeightGoalEntity.gainWeight => kgPerWeek > 0,
+      UserWeightGoalEntity.maintainWeight => kgPerWeek == 0,
+    };
   }
 
   /// Writes the entries and the rows, then moves the rows from the

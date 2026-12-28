@@ -31,6 +31,7 @@ import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoin
 import 'package:opennutritracker/features/onboarding/domain/entity/user_activity_selection_entity.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_gender_selection_entity.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_goal_selection_entity.dart';
+import 'package:opennutritracker/features/onboarding/domain/usecase/restore_backup_usecase.dart';
 import 'package:opennutritracker/features/onboarding/onboarding_screen.dart';
 import 'package:opennutritracker/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
@@ -209,6 +210,12 @@ class _FakeReminderScheduler extends Fake implements DailyReminderScheduler {
 
 class _FakeProbeRunner extends Fake implements AiEndpointProbeRunner {}
 
+/// No backup was restored before this onboarding opened.
+class _NoRestore extends Fake implements RestoreBackupUsecase {
+  @override
+  Future<bool> hasUnfinishedRestore() async => false;
+}
+
 class _FakeProfileBloc extends Fake implements ProfileBloc {
   @override
   void add(ProfileEvent event) {}
@@ -277,6 +284,7 @@ void main() {
       )
       ..registerSingleton(AiCredentialStorage(const FlutterSecureStorage()))
       ..registerSingleton<AiEndpointProbeRunner>(_FakeProbeRunner())
+      ..registerSingleton<RestoreBackupUsecase>(_NoRestore())
       ..registerSingleton(GetProfilesUsecase(repository, hive))
       ..registerSingleton<ProfileSwitchCoordinator>(coordinator)
       ..registerSingleton(

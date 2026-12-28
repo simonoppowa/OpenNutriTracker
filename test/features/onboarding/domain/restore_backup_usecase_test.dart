@@ -157,12 +157,14 @@ Map<String, dynamic> _intakeJson(String id, DateTime at) => {
 };
 
 /// The body profile someone enters on the new phone. A backup has none.
-UserEntity _newPhoneUser() => UserEntity(
+UserEntity _newPhoneUser({
+  UserWeightGoalEntity goal = UserWeightGoalEntity.loseWeight,
+}) => UserEntity(
   birthday: DateTime(1990, 6, 15),
   heightCM: 180,
   weightKG: 78,
   gender: UserGenderEntity.male,
-  goal: UserWeightGoalEntity.loseWeight,
+  goal: goal,
   pal: UserPALEntity.active,
 );
 
@@ -317,6 +319,7 @@ void main() {
     restore = RestoreBackupUsecase(
       importer,
       hasUserData: userDataSource.hasUserData,
+      hasDiaryData: () async => RestoreBackupUsecase.holdsDiaryData(provider),
       settingsBloc: () => settingsBloc,
     );
   });
@@ -412,9 +415,11 @@ void main() {
 
   /// What the screen does when the last body-profile page's Start is
   /// tapped after a restore.
-  Future<void> finishOnboarding() async {
+  Future<void> finishOnboarding({
+    UserWeightGoalEntity goal = UserWeightGoalEntity.loseWeight,
+  }) async {
     await onboardingBloc.saveOnboardingData(
-      _newPhoneUser(),
+      _newPhoneUser(goal: goal),
       false,
       false,
       BodyWeightUnit.kg,
@@ -612,6 +617,72 @@ void main() {
     expect((await userRepository.getUserData()).weeklyWeightGoalKg, isNull);
   });
 
+  test('a second restore that is cancelled keeps the pace and taper of the '
+      'first', () async {
+    await exportFromOldPhoneThenReinstall();
+    await restore.restore();
+    pick = () async => null;
+
+    expect((await restore.restore()).outcome, RestoreBackupOutcome.cancelled);
+    await finishOnboarding();
+
+    final user = await userRepository.getUserData();
+    expect(user.weeklyWeightGoalKg, -0.25);
+    expect(user.caloriesTaperEnabled, isTrue);
+  });
+
+  test('a second file that is rejected keeps the pace and taper of the '
+      'first', () async {
+    await exportFromOldPhoneThenReinstall();
+    await restore.restore();
+    File(backupPath()).writeAsStringSync('this is not a zip');
+
+    expect((await restore.restore()).outcome, RestoreBackupOutcome.failed);
+    await finishOnboarding();
+
+    final user = await userRepository.getUserData();
+    expect(user.weeklyWeightGoalKg, -0.25);
+    expect(user.caloriesTaperEnabled, isTrue);
+  });
+
+  for (final goal in [
+    UserWeightGoalEntity.maintainWeight,
+    UserWeightGoalEntity.gainWeight,
+  ]) {
+    test('a restored losing pace is dropped when ${goal.name} is chosen '
+        'during onboarding, and the taper stays', () async {
+      await exportFromOldPhoneThenReinstall();
+      await restore.restore();
+
+      await finishOnboarding(goal: goal);
+
+      final user = await userRepository.getUserData();
+      expect(
+        user.weeklyWeightGoalKg,
+        isNull,
+        reason: 'the goal just chosen decides; a pace would override it',
+      );
+      expect(user.caloriesTaperEnabled, isTrue);
+    });
+  }
+
+  test('a restore that onboarding never finished is found again, and is '
+      'over once the body profile is saved', () async {
+    expect(await restore.hasUnfinishedRestore(), isFalse);
+    await exportFromOldPhoneThenReinstall();
+    expect(
+      await restore.hasUnfinishedRestore(),
+      isFalse,
+      reason: 'a fresh install holds nothing',
+    );
+
+    await restore.restore();
+    expect(await restore.hasUnfinishedRestore(), isTrue);
+
+    await finishOnboarding();
+    expect(await restore.hasUnfinishedRestore(), isFalse);
+  });
+
   test('the goals go on the day the diary is on, not the calendar date, and '
       'the nutrient goals come along', () async {
     // The day starts at 23:59, so until then the diary is on yesterday.
@@ -636,6 +707,7 @@ void main() {
     final failing = RestoreBackupUsecase(
       _UnusedImportData(),
       hasUserData: () async => false,
+      hasDiaryData: () async => false,
       settingsBloc: () => throw StateError('no settings'),
     );
 

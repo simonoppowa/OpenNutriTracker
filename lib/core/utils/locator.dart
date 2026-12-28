@@ -615,6 +615,8 @@ Future<void> initLocator() async {
     () => RestoreBackupUsecase(
       locator(),
       hasUserData: () => locator<UserDataSource>().hasUserData(),
+      hasDiaryData: () async =>
+          RestoreBackupUsecase.holdsDiaryData(locator<HiveDBProvider>()),
       settingsBloc: () => locator<SettingsBloc>(),
     ),
   );

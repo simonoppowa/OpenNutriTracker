@@ -97,6 +97,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _onboardingBloc.resetSelection();
     _onboardingBloc.add(LoadOnboardingEvent());
     super.initState();
+    _resumeUnfinishedRestore();
+  }
+
+  /// Picks up a restore an earlier launch left before the body profile was
+  /// saved: the flag that says so lives only as long as this screen.
+  Future<void> _resumeUnfinishedRestore() async {
+    final unfinished =
+        await locator<RestoreBackupUsecase>().hasUnfinishedRestore();
+    if (unfinished && mounted) setState(() => _hasRestoredData = true);
   }
 
   @override
