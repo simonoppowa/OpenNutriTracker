@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/utils/bounds/validator.dart';
 import 'package:opennutritracker/core/utils/calc/healthy_weight_calc.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_display_format.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/body_weight_input.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/feet_inches_input.dart';
@@ -730,11 +731,9 @@ class _OnboardingBodyMeasurementsPageBodyState
                           decimal: true,
                         ),
                         textInputAction: TextInputAction.done,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'^\d+([.,]\d{0,1})?$'),
-                          ),
-                        ],
+                        inputFormatters: CustomTextInputFormatter.doubleAsTyped(
+                          maxDecimals: 1,
+                        ),
                       ),
                     ),
                   ),
@@ -820,11 +819,9 @@ class _OnboardingBodyMeasurementsPageBodyState
                           decimal: true,
                         ),
                         textInputAction: TextInputAction.done,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'^\d+([.,]\d{0,1})?$'),
-                          ),
-                        ],
+                        inputFormatters: CustomTextInputFormatter.doubleAsTyped(
+                          maxDecimals: 1,
+                        ),
                       ),
                     ),
                   ),

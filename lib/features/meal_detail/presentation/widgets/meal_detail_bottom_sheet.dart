@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/presentation/widgets/bottom_sheet_safe_area.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
@@ -8,6 +7,7 @@ import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/serving_label_localizer.dart';
@@ -266,11 +266,8 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                               keyboardType: TextInputType.numberWithOptions(
                                 decimal: true,
                               ),
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                  RegExp(r'^\d+([.,]\d{0,2})?$'),
-                                ),
-                              ],
+                              inputFormatters:
+                                  CustomTextInputFormatter.doubleAsTyped(),
                               decoration: InputDecoration(
                                 border: const OutlineInputBorder(
                                   borderRadius: Dimens.borderRadiusM,

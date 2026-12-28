@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -259,9 +260,7 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
                                 controller: widget.quantityTextController,
                                 keyboardType: TextInputType.number,
                                 inputFormatters: <TextInputFormatter>[
-                                  FilteringTextInputFormatter.allow(
-                                    RegExp(r'[0-9]+[,.]{0,1}[0-9]*'),
-                                  ),
+                                  ...CustomTextInputFormatter.doubleAsTyped(),
                                   TextInputFormatter.withFunction(
                                     (oldValue, newValue) => newValue.copyWith(
                                       text: newValue.text.replaceAll(',', '.'),

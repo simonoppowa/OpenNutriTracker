@@ -42,6 +42,7 @@ import 'package:opennutritracker/features/settings/settings_screen.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
+import '../../../helpers/amount_field_check.dart';
 import '../../../helpers/fake_dictation_service.dart';
 import '../../../helpers/test_l10n.dart';
 
@@ -1749,6 +1750,24 @@ void main() {
     final write = _mealDetailBloc.writes.single;
     expect(write.unit, 'serving');
     expect(double.parse(write.amount), 100); // 2 servings x 50 g
+  });
+
+  testWidgets('a key the amount cannot take leaves the text before it', (
+    tester,
+  ) async {
+    await _register({
+      'toast': [_meal('Toast')],
+    });
+    await tester.pumpWidget(_app());
+    await _parse(tester, '100g toast');
+
+    await checkAmountField(tester, find.byType(TextField).at(1));
+
+    await tester.enterText(find.byType(TextField).at(1), '12,34');
+    await tester.pumpAndSettle();
+    await tester.tap(_submitButton());
+    await tester.pumpAndSettle();
+    expect(double.parse(_mealDetailBloc.writes.single.amount), 12.34);
   });
 
   testWidgets('an invalid amount blocks the whole batch', (tester) async {

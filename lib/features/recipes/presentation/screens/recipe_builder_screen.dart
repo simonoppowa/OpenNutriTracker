@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image_picker_tile.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
@@ -296,11 +297,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(
-                    RegExp(r'^\d+([.,]\d{0,2})?$'),
-                  ),
-                ],
+                inputFormatters: CustomTextInputFormatter.doubleAsTyped(),
                 decoration: InputDecoration(
                   labelText: S.of(context).recipeTotalWeightLabel,
                   // Says which of the two the number is, since nothing else

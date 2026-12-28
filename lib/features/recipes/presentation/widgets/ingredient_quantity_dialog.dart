@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/utils/sheet_bottom_inset.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -165,11 +165,7 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(
-                        RegExp(r'^\d+([.,]\d{0,2})?$'),
-                      ),
-                    ],
+                    inputFormatters: CustomTextInputFormatter.doubleAsTyped(),
                     decoration: InputDecoration(
                       labelText: S.of(context).recipeIngredientAmountLabel,
                       border: fieldBorder,
