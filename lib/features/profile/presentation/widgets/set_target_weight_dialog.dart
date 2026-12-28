@@ -134,7 +134,7 @@ class _SetTargetWeightDialogState extends State<SetTargetWeightDialog> {
                   minValue: minWeight,
                   maxValue: maxWeight,
                   initialPosition: InitialPosition.center,
-                  divisions: 1000,
+                  divisions: weightDivisions(_pickerDisplayWeight, isImperial),
                   suffix: isImperial
                       ? S.of(context).lbsLabel
                       : S.of(context).kgLabel,

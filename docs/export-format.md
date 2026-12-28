@@ -27,10 +27,11 @@ next to its CSV counterpart will not find one.
 | `user_tracked_day.json`          | Canonical format the app re-imports from.                |
 | `user_recipes.json`              | Recipes only. Nested-ingredient shape, no CSV counterpart. |
 | `user_custom_meals.json`         | The saved custom meals. See [below](#user_custom_mealsjson). |
-| `weight_log.json`                | Weight history.                                          |
+| `weight_log.json`                | Weight history. See [below](#weight_logjson).            |
 | `custom_activity_templates.json` | Saved custom activities — name and typical kcal.         |
 | `goal_settings.json`             | The profile's goal settings. See [below](#goal_settingsjson). |
 | `user_favourites.json`           | The starred foods and meals, each with a meal snapshot. See [below](#user_favouritesjson). |
+| `health_deletions.json`          | The health-store records you deleted, so the health import does not bring them back. Only present when there are any. See [below](#health_deletionsjson). |
 | `tracked_day_boundary.json`      | The day boundary the tracked days are keyed by. See [below](#tracked_day_boundaryjson--tracked_day_boundarycsv). |
 
 **CSV bundle**
@@ -90,7 +91,8 @@ to today's row whether it was already on the device or came in the zip. Past
 days keep the goals they were logged with. A zip missing a required file, or
 with any file that does not parse, is rejected before anything on the device
 changes; in a CSV file, a number written as `Infinity` or `NaN` counts as not
-parsing.
+parsing. The deletions in `health_deletions.json` are
+[merged](#health_deletionsjson) with the ones on the device.
 The CSV files also exist so a spreadsheet, a Syncthing-style backup, or external
 tooling can read the same data without going through Hive.
 
@@ -160,6 +162,17 @@ Array of intake records:
 ]
 ```
 
+#### Custom foods without a weight
+
+A custom food saved without the weight of one serving
+([#1751](https://github.com/simonoppowa/OpenNutriTracker/issues/1751)) has
+`servingUnit` `"serving"`, `servingQuantity` `100` and `mealUnit` `"g/ml"`.
+Its `*100` nutriments are the totals of **one serving**, and an entry's
+`amount` is 100 per serving: `200` is two servings, not 200 g. An entry of a
+recipe with such an ingredient and no weight of its own is stored the same way. The CSV carries
+the same values in `meal_serving_unit`, `meal_serving_quantity` and
+`meal_unit`.
+
 #### Micronutrient units on Open Food Facts rows
 
 The `*100` micronutrient fields are stored in the app's units: milligrams
@@ -181,6 +194,19 @@ launch after the upgrade — the diary, the Open Food Facts cache, the saved
 custom meals and the recipe library. The app itself never saves an `off`
 product for reuse, so the saved custom meals are covered, on the device and on
 import, for completeness rather than for a known row.
+
+#### Foods from a pasted JSON import
+
+Builds up to 2.7.0 stored a food from Settings → Import in the unit it was
+pasted in. For `"unit": "oz"` the `*100` nutriments are per 100 oz and the
+entry's `amount` is in oz. Such a `custom` food has the pasted unit in both
+`mealUnit` and `servingUnit`, and its `servingSize` is the `mealQuantity` or
+the `servingQuantity` followed by that unit (`"4.0 oz"`). The importer, and
+the app once at launch, converts these intakes, saved custom meals and
+favourites to g or ml, or to a food without a weight (above) for a unit such
+as `piece`. The energy of an entry does not change. Recipe ingredients are
+left as they are, and so is a food in a unit the app does not know: it may be
+a spelling of gram, which was read correctly.
 
 ### `user_activity.json`
 
@@ -213,8 +239,8 @@ duplicating it) and `sourceReportedKcal` (the energy the device reported before
 the workout calorie credit); the latter two are `null` on manually logged
 activities, and all three round-trip on import/export.
 
-<a id="entry-times"></a>**Entry times.** An intake's `dateTime` and an activity's
-`date` are written as the clock showed where the entry was logged, without an
+<a id="entry-times"></a>**Entry times.** An intake's `dateTime`, an activity's
+`date` and a weight reading's `date` are written as the clock showed where the entry was logged, without an
 offset. `loggedUtcOffsetMinutes` beside it is that place's UTC offset in minutes
 (`-180` for UTC−3), so an import restores both the clock and the exact moment. It
 is `null` for an entry with a day but no time, whose time is midnight with a `Z`.
@@ -251,6 +277,29 @@ Array of per-day calorie/macro totals:
   }
 ]
 ```
+
+### `weight_log.json`
+
+Array of weight readings, at most one per day:
+
+```jsonc
+[
+  {
+    "date": "2026-05-13T00:00:00.000", // midnight of the day it is for
+    "weightKg": 71.4,
+    "note": "morning",                 // or null
+    "loggedUtcOffsetMinutes": 120      // see "Entry times" above
+  }
+]
+```
+
+`date` and `loggedUtcOffsetMinutes` follow the rule of [Entry times](#entry-times),
+so a reading restored in another time zone replaces the one of its own day. A
+reading always has an offset, although its time carries no meaning.
+
+A reading stored by a build up to 2.7.0 has no recorded offset and is exported as
+the current zone reads it. After a change of time zone `date` can be a few hours
+off midnight, and so name the day before.
 
 ### `goal_settings.json`
 
@@ -326,7 +375,52 @@ Only goals that belong to a profile are in the file:
   are set once by hand.
 - **Workout import** settings from Health Connect / Apple Health are left out:
   switching it on needs the system's permission on the new device, and the
-  multiplier is suggested again when it is.
+  multiplier is suggested again when it is. The workouts you deleted do travel,
+  in [`health_deletions.json`](#health_deletionsjson).
+
+### `health_deletions.json`
+
+The imported workouts the active profile deleted
+([#1422](https://github.com/simonoppowa/OpenNutriTracker/issues/1422)). The
+workout import skips these records. Without them, switching it back on after a
+restore would file every workout deleted in the last month again.
+
+```jsonc
+{
+  "version": 1,                     // format version, as in goal_settings.json
+  "deletions": {
+    // health-store record id: when the workout started, in UTC
+    "0b7c…": "2026-12-20T17:30:00.000Z"
+  }
+}
+```
+
+The date is the workout's start, not the moment it was deleted, because that is
+what the import window is compared with. A record is left out, on export and on
+import, once it is older than any window a workout import can still ask for: 31
+days, or a day before the last import when that is longer ago. A date more than
+two days ahead is capped at two days, so a wrong clock cannot make a record
+permanent.
+
+The key is opaque text of up to 512 characters. Another import from the health
+store can keep its deletions here under keys of its own; a build that does not
+know such a key keeps it and matches it against nothing.
+
+Importing merges:
+
+- A deletion only the device has stays. A deletion only the zip has is added.
+  Where both have the key, the later date is kept.
+- Deletions only steer the health import. They never remove a workout that is in
+  the diary or in the zip's `user_activity.json`.
+- A workout that is in the zip but was deleted on the device since comes back,
+  like any other deleted entry in a zip. The device keeps its deletion record, so
+  the health import does not add the workout a second time.
+
+A file that does not parse, a missing version, a value that is not a date, a
+blank or longer key, or more than 10,000 records rejects the whole zip before
+anything on the device changes. A file with a newer `version` is skipped and the
+rest is imported. Unknown keys next to `deletions` are ignored. Zips from builds
+that predate the file don't have one, and older builds ignore it.
 
 ### `tracked_day_boundary.json` / `tracked_day_boundary.csv`
 
