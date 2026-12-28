@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/presentation/widgets/placeholder_card.dart
 import 'package:opennutritracker/core/presentation/widgets/share_qr_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -28,6 +29,8 @@ import 'package:opennutritracker/features/home/presentation/screens/import_meal_
 import 'package:opennutritracker/features/home/presentation/widgets/shared_meal_import_dialogs.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/shared_meal_importer.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
+import 'package:opennutritracker/features/recipes/presentation/screens/recipe_builder_screen.dart';
+import 'package:opennutritracker/features/recipes/util/recipe_ingredient_from_intake.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class IntakeVerticalList extends StatefulWidget {
@@ -111,6 +114,13 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
     _homeBloc = locator<HomeBloc>();
     super.initState();
   }
+
+  /// What a food added from this section is logged with. Home passes the
+  /// moment it was last built as [IntakeVerticalList.day], which can be long
+  /// ago by the time a food is added, and the row shows the time (#1218). The
+  /// Diary passes a day without a time, which stays one.
+  DateTime get _logDateTime =>
+      DayBoundaryCalc.isDayLabel(widget.day) ? widget.day : DateTime.now();
 
   double get totalKcal {
     return widget.intakeList
@@ -286,6 +296,17 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                               fileBaseName: 'meal_qr',
                             );
                           }
+                        case VerticalListPopupMenuSelections.onCreateRecipe:
+                          if (context.mounted) {
+                            Navigator.of(context).pushNamed(
+                              NavigationOptions.recipeBuilderRoute,
+                              arguments: RecipeBuilderArguments.withIngredients(
+                                intakes
+                                    .map(recipeIngredientFromIntake)
+                                    .toList(),
+                              ),
+                            );
+                          }
                         case VerticalListPopupMenuSelections.onImport:
                           if (context.mounted) {
                             Navigator.of(context).pushNamed(
@@ -293,7 +314,7 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                               arguments: ImportMealScannerArguments(
                                 widget.addMealType.getIntakeType(),
                                 widget.addMealType,
-                                widget.day,
+                                _logDateTime,
                               ),
                             );
                           }
@@ -307,7 +328,7 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                               context,
                               widget.addMealType.getIntakeType(),
                               widget.addMealType,
-                              widget.day,
+                              _logDateTime,
                             ).importPayload(payload);
                             if (imported && context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
@@ -336,6 +357,15 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                             PopupMenuItem<VerticalListPopupMenuSelections>(
                                 value: VerticalListPopupMenuSelections.onShare,
                                 child: Text(S.of(context).shareMealLabel)),
+                          if (widget.intakeList.isNotEmpty)
+                            PopupMenuItem<VerticalListPopupMenuSelections>(
+                              value: VerticalListPopupMenuSelections
+                                  .onCreateRecipe,
+                              child: Semantics(
+                                identifier: 'intake-create-recipe',
+                                child: Text(S.of(context).createRecipeTitle),
+                              ),
+                            ),
                           PopupMenuItem<VerticalListPopupMenuSelections>(
                               value: VerticalListPopupMenuSelections.onImport,
                               child: Text(S.of(context).importMealLabel)),
@@ -495,7 +525,7 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
 
   void _onPlaceholderCardTapped(BuildContext context) {
     Navigator.pushNamed(context, NavigationOptions.addMealRoute,
-        arguments: AddMealScreenArguments(widget.addMealType, widget.day));
+        arguments: AddMealScreenArguments(widget.addMealType, _logDateTime));
   }
 
   Future<void> _onItemDropped(IntakeEntity entity) async {
