@@ -168,6 +168,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
         title: Text(_mealType.getTypeName(context)),
         actions: [
           QuickAddAction(
+            identifier: 'add-meal-quick-add',
             title: _mealType.getTypeName(context),
             barWidth:
                 MediaQuery.sizeOf(context).width -
