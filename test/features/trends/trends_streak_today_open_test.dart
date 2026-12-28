@@ -1,0 +1,152 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
+import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
+
+import '../../helpers/seeded_trends_bloc.dart';
+import '../../helpers/test_l10n.dart';
+
+// #549: while today's goal isn't met yet, the streak card shows the run up to
+// yesterday, greyed out, instead of zero.
+
+const _goalKcal = 2000.0;
+
+TrendsLoaded _loaded(
+  List<TrackedDayEntity> days, {
+  TrackedDayEntity? dayBefore,
+}) => TrendsLoaded(
+  rangeDays: 7,
+  windowDays: 7,
+  days: days,
+  priorWeek: const [],
+  dayBeforeWindow: dayBefore,
+  weight: const [],
+  bodyWeightUnit: BodyWeightUnit.kg,
+  targetWeightKg: null,
+  waterByDay: const {},
+  waterGoalMl: 0,
+);
+
+/// The day [daysAgo] calendar days back, with [kcal] eaten of [_goalKcal].
+TrackedDayEntity _day(int daysAgo, double kcal) {
+  final now = DateTime.now();
+  return TrackedDayEntity(
+    day: DateTime(now.year, now.month, now.day - daysAgo),
+    calorieGoal: _goalKcal,
+    caloriesTracked: kcal,
+  );
+}
+
+Future<SeededTrendsBloc> _pump(
+  WidgetTester tester,
+  List<TrackedDayEntity> days, {
+  TrackedDayEntity? dayBefore,
+}) => pumpSeededTrends(tester, _loaded(days, dayBefore: dayBefore));
+
+/// The streak card's number sits right above its "day streak" caption.
+Text _streakNumber(WidgetTester tester) {
+  final column = find
+      .ancestor(
+        of: find.text(l10nEn.trendsDayStreakLabel),
+        matching: find.byType(Column),
+      )
+      .first;
+  return tester.widget<Text>(
+    find.descendant(of: column, matching: find.byType(Text)).first,
+  );
+}
+
+Color? _flameColor(WidgetTester tester) =>
+    tester.widget<Icon>(find.byIcon(Icons.local_fire_department_rounded)).color;
+
+/// What a screen reader says for the card, which merges into one node.
+String _spoken(WidgetTester tester) =>
+    tester.getSemantics(find.text(l10nEn.trendsDayStreakLabel)).label;
+
+void main() {
+  tearDown(() async => locator.reset());
+
+  final muted = AppPalette.light.textMuted;
+
+  void expectCounted(WidgetTester tester, String number) {
+    expect(_streakNumber(tester).data, number);
+    expect(_streakNumber(tester).style?.color, isNot(muted));
+    expect(_flameColor(tester), isNot(muted));
+    expect(
+      _spoken(tester),
+      startsWith('$number\n${l10nEn.trendsDayStreakLabel}\n'),
+    );
+  }
+
+  void expectOpen(WidgetTester tester, String number) {
+    expect(_streakNumber(tester).data, number);
+    expect(_streakNumber(tester).style?.color, muted);
+    expect(_flameColor(tester), muted);
+    expect(
+      _spoken(tester),
+      startsWith(
+        '$number\n${l10nEn.trendsDayStreakLabel}, '
+        '${l10nEn.trendsStreakTodayOpenLabel}\n',
+      ),
+    );
+  }
+
+  testWidgets('nothing logged today: yesterday\'s streak, greyed out', (
+    tester,
+  ) async {
+    await _pump(tester, [_day(3, 1900), _day(2, 2100), _day(1, 2000)]);
+    expectOpen(tester, '3');
+    expect(find.text('${l10nEn.trendsBestStreakLabel} 3'), findsOneWidget);
+  });
+
+  testWidgets('today joins the streak while its goal is met, and leaves it '
+      'when it is missed again', (tester) async {
+    final past = [_day(2, 2100), _day(1, 2000)];
+    // 1000 kcal or more under the goal: not met yet.
+    final bloc = await _pump(tester, [...past, _day(0, 400)]);
+    expectOpen(tester, '2');
+
+    bloc.show(_loaded([...past, _day(0, 1800)]));
+    await tester.pumpAndSettle();
+    expectCounted(tester, '3');
+
+    // 500 kcal or more over: missed.
+    bloc.show(_loaded([...past, _day(0, 2600)]));
+    await tester.pumpAndSettle();
+    expectOpen(tester, '2');
+  });
+
+  testWidgets('a streak as long as the range keeps its length overnight', (
+    tester,
+  ) async {
+    final past = [for (var i = 6; i >= 1; i--) _day(i, 2000)];
+    // Yesterday the 7 days up to then were in the range; the first of them
+    // has left it since.
+    final bloc = await _pump(tester, past, dayBefore: _day(7, 2000));
+    expectOpen(tester, '7');
+    expect(find.text('${l10nEn.trendsBestStreakLabel} 7'), findsOneWidget);
+
+    bloc.show(_loaded([...past, _day(0, 1800)], dayBefore: _day(7, 2000)));
+    await tester.pumpAndSettle();
+    expectCounted(tester, '7');
+
+    // A day before the range that missed its goal adds nothing.
+    bloc.show(_loaded(past, dayBefore: _day(7, 400)));
+    await tester.pumpAndSettle();
+    expectOpen(tester, '6');
+  });
+
+  testWidgets('no streak yesterday stays a plain 0', (tester) async {
+    await _pump(tester, [_day(3, 2000), _day(2, 2000), _day(1, 400)]);
+    expectCounted(tester, '0');
+    expect(find.text('${l10nEn.trendsBestStreakLabel} 2'), findsOneWidget);
+  });
+
+  testWidgets('no tracked day at all stays a plain 0', (tester) async {
+    await _pump(tester, const []);
+    expectCounted(tester, '0');
+  });
+}
