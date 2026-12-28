@@ -219,6 +219,19 @@ custom meals and the recipe library. The app itself never saves an `off`
 product for reuse, so the saved custom meals are covered, on the device and on
 import, for completeness rather than for a known row.
 
+#### Foods from a pasted JSON import
+
+Builds up to 2.7.0 stored a food from Settings → Import in the unit it was
+pasted in. For `"unit": "oz"` the `*100` nutriments are per 100 oz and the
+entry's `amount` is in oz. Such a `custom` food has the pasted unit in both
+`mealUnit` and `servingUnit`, and its `servingSize` is the `mealQuantity` or
+the `servingQuantity` followed by that unit (`"4.0 oz"`). The importer, and
+the app once at launch, converts these intakes, saved custom meals and
+favourites to g or ml, or to a food without a weight (above) for a unit such
+as `piece`. The energy of an entry does not change. Recipe ingredients are
+left as they are, and so is a food in a unit the app does not know: it may be
+a spelling of gram, which was read correctly.
+
 ### `user_activity.json`
 
 Array of logged physical-activity records:

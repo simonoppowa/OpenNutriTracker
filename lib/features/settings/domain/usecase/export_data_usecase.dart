@@ -393,7 +393,7 @@ class ExportDataUsecase {
       // weight log is a JSON-only dataset for now; templates are a small
       // JSON-only convenience. A user who needs spreadsheet-shaped
       // recipes can fall back to the dedicated Sample / Import recipes
-      // CSV path under Import Custom Food Data.
+      // CSV path under Import Custom Meal Data.
       if (format == ExportFormat.json) {
         final fullRecipes = _recipeRepository.getAllRecipesDBO();
         final recipeBytes = utf8.encode(

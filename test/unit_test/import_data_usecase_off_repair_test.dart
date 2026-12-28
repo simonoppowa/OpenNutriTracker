@@ -17,8 +17,11 @@ import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.d
 import 'package:opennutritracker/core/data/data_source/user_activity_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/weight_log_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/meal_nutriments_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
@@ -31,6 +34,7 @@ import 'package:opennutritracker/core/data/repository/tracked_day_repository.dar
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
+import 'package:opennutritracker/features/settings/domain/custom_meal_backup.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_data_usecase.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -203,6 +207,8 @@ void main() {
   late Box<TrackedDayDBO> trackedDayBox;
   late Box<WeightLogDBO> weightLogBox;
   late Box<CustomActivityTemplateDBO> templateBox;
+  late Box<MealDBO> customMealBox;
+  late Box<FavouriteMealDBO> favouriteBox;
   late ImportDataUsecase usecase;
   late File Function(String name, List<int> bytes) write;
 
@@ -230,7 +236,13 @@ void main() {
     templateBox = await Hive.openBox<CustomActivityTemplateDBO>(
       'import_repair_template_$tag',
     );
+    customMealBox = await Hive.openBox<MealDBO>('import_repair_custom_$tag');
+    favouriteBox = await Hive.openBox<FavouriteMealDBO>(
+      'import_repair_favourite_$tag',
+    );
     final provider = FakeHiveDBProvider(
+      customMealBox: customMealBox,
+      favouriteMealBox: favouriteBox,
       intakeBox: intakeBox,
       recipeBox: recipeBox,
       userActivityBox: activityBox,
@@ -255,6 +267,7 @@ void main() {
         CustomMealDataSource(provider),
         RecipeDataSource(provider),
       ),
+      customMealDataSource: CustomMealDataSource(provider),
       pickFile: () async =>
           _PickedFile('backup.zip', File('${tempDir.path}/backup.zip').uri),
     );
@@ -268,6 +281,8 @@ void main() {
     await trackedDayBox.deleteFromDisk();
     await weightLogBox.deleteFromDisk();
     await templateBox.deleteFromDisk();
+    await customMealBox.deleteFromDisk();
+    await favouriteBox.deleteFromDisk();
     if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
   });
 
@@ -408,4 +423,83 @@ void main() {
       expect(off.meal.dataVersion, 1);
     },
   );
+
+  group('a food the JSON import of an older build stored per oz', () {
+    // 4 oz of 400 kcal.
+    final intake = IntakeDBO(
+      id: 'steak',
+      unit: 'oz',
+      amount: 4,
+      type: IntakeTypeDBO.dinner,
+      dateTime: DateTime(2026, 8, 20),
+      meal: MealDBO(
+        code: null,
+        name: 'Steak',
+        brands: null,
+        thumbnailImageUrl: null,
+        mainImageUrl: null,
+        url: null,
+        mealQuantity: '4.0',
+        mealUnit: 'oz',
+        servingQuantity: null,
+        servingUnit: 'oz',
+        servingSize: '4.0 oz',
+        source: MealSourceDBO.custom,
+        nutriments: MealNutrimentsDBO(
+          energyKcal100: 10000,
+          carbohydrates100: 0,
+          fat100: 0,
+          proteins100: 0,
+          sugars100: null,
+          saturatedFat100: null,
+          fiber100: null,
+        ),
+      ),
+    );
+
+    void expectPerGram(MealDBO meal) {
+      expect(meal.mealUnit, 'g');
+      expect(meal.nutriments.energyKcal100, closeTo(352.74, 0.01));
+    }
+
+    test('is converted from a JSON backup', () async {
+      write(
+        'backup.zip',
+        zipWith({
+          ExportImportBloc.userActivityJsonFileName: '[]',
+          ExportImportBloc.userIntakeJsonFileName: jsonEncode([intake]),
+          ExportImportBloc.trackedDayJsonFileName: '[]',
+          CustomMealBackup.jsonFileName: jsonEncode([intake.meal]),
+          'user_favourites.json': jsonEncode([
+            FavouriteMealDBO(meal: intake.meal, addedAt: DateTime(2026, 8)),
+          ]),
+        }),
+      );
+
+      expect(await importJson(), isTrue);
+
+      expect(intakeBox.values.single.amount, closeTo(113.398, 1e-9));
+      expectPerGram(intakeBox.values.single.meal);
+      expectPerGram(customMealBox.values.single);
+      expectPerGram(favouriteBox.values.single.meal);
+    });
+
+    test('is converted from a CSV backup', () async {
+      write(
+        'backup.zip',
+        zipWith({
+          'user_activity.csv':
+              '${CsvDataExporter.userActivityColumns.join(',')}\n',
+          'user_intake.csv': CsvDataExporter.intakesToCsv([intake]),
+          'user_tracked_day.csv':
+              '${CsvDataExporter.trackedDayColumns.join(',')}\n',
+        }),
+      );
+
+      expect(await usecase.importDataCsv(), isTrue);
+
+      expect(intakeBox.values.single.amount, closeTo(113.398, 1e-9));
+      expectPerGram(intakeBox.values.single.meal);
+    });
+  });
 }
