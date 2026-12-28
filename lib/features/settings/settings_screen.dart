@@ -1478,7 +1478,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               },
                       ),
                       if (locked) ...[
-                        const SizedBox(height: 8),
+                        const SizedBox(height: Dimens.spacing8),
                         Text(
                           S.of(context).settingsDemoPrivacyNote,
                           style: Theme.of(context).textTheme.bodySmall,
@@ -1547,7 +1547,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Row(
               children: [
                 const Icon(Icons.code_outlined),
-                const SizedBox(width: 8.0),
+                const SizedBox(width: Dimens.spacing8),
                 Text(S.of(context).settingsSourceCodeLabel),
               ],
             ),
@@ -1559,7 +1559,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Row(
               children: [
                 const Icon(Icons.policy_outlined),
-                const SizedBox(width: 8.0),
+                const SizedBox(width: Dimens.spacing8),
                 Text(S.of(context).privacyPolicyLabel),
               ],
             ),
