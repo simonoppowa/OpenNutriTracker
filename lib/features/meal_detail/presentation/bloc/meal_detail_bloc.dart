@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/add_intakes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
@@ -28,6 +29,17 @@ part 'meal_detail_event.dart';
 
 part 'meal_detail_state.dart';
 
+/// A [MealDetailBloc.copyIntakes] that failed and left some of its copies
+/// behind.
+class CopyNotUndoneException implements Exception {
+  final Object cause;
+
+  CopyNotUndoneException(this.cause);
+
+  @override
+  String toString() => 'CopyNotUndoneException: $cause';
+}
+
 class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
   final log = Logger('MealDetailBloc');
   final AddIntakeUsecase _addIntakeUseCase;
@@ -37,6 +49,9 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
   final GetTrackedDayUsecase _getTrackedDayUsecase;
   final ProductsRepository _productsRepository;
   final RemoteSearchCacheDataSource _remoteSearchCacheDataSource;
+
+  /// Stores the entries of [copyIntakes]. Left out where a test copies none.
+  final AddIntakesUsecase? _addIntakesUsecase;
 
   /// Takes the background refresh's fresh record onto a favourite of the
   /// food (#1307). Left out where a test does not log a starred food.
@@ -54,9 +69,11 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
     this._getTrackedDayUsecase,
     this._productsRepository,
     this._remoteSearchCacheDataSource, {
+    AddIntakesUsecase? addIntakes,
     ToggleFavouriteMealUsecase? favourites,
     DeleteIntakeUsecase? deleteIntake,
   }) : _favourites = favourites,
+       _addIntakesUsecase = addIntakes,
        _deleteIntakeUsecase = deleteIntake,
        super(
           MealDetailInitial(
@@ -71,6 +88,11 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
         final selectedUnit = event.selectedUnit ?? state.selectedUnit;
 
         if (selectedUnit.isEmpty || selectedTotalQuantity.isEmpty) {
+          // A unit picked while the amount is blank is the one the amount
+          // typed next is in, so keep it.
+          if (event.selectedUnit != null) {
+            emit(state.copyWith(selectedUnit: event.selectedUnit));
+          }
           return;
         }
 
@@ -117,7 +139,10 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
             ),
           );
         } else {
-          final goal = await _getKcalGoalUsecase.getKcalGoal();
+          // A day with no row has no activity: logging one creates the row.
+          final goal = await _getKcalGoalUsecase.getKcalGoal(
+            totalKcalActivitiesParam: 0,
+          );
           emit(
             state.copyWith(
               dayKcalConsumed: 0,
@@ -167,7 +192,10 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
   /// read-modify-write (`TrackedDayDataSource.addDayCaloriesTracked`), so
   /// overlapping calls interleave their reads and silently lose updates —
   /// a batch logged concurrently under-counts the day.
-  Future<void> addIntake(
+  ///
+  /// Completes with false when a profile switch overtook the write and
+  /// nothing was stored, so the caller does not report the food as added.
+  Future<bool> addIntake(
     BuildContext context,
     String unit,
     String amountText,
@@ -198,7 +226,7 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
     // back out and puts the day's totals back to what they were, so the
     // caller's retry starts from where the first attempt did instead of
     // logging the food a second time.
-    await withTrackedDayLockOnProfile(() async {
+    final written = await withTrackedDayLockOnProfile(() async {
       await _addIntakeUseCase.addIntake(intakeEntity);
       TrackedDayEntity? before;
       try {
@@ -211,8 +239,10 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
         await _rollBackIntake(intakeEntity, day, before, e, st);
         rethrow;
       }
+      return true;
     });
     unawaited(_refreshCacheForSelectedMeal(meal));
+    return written ?? false;
   }
 
   /// Copies [intakes] into the [target] meal (#842), each on the day it is
@@ -340,6 +370,93 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
     }
   }
 
+  /// Copies [intakes] into the [type] meal of [day] as one step: all of
+  /// them with their totals, or none.
+  ///
+  /// The entries are stored in one write, so a write that fails leaves
+  /// nothing to undo. When the totals fail after it, the entries are deleted
+  /// and the totals put back. [CopyNotUndoneException] says that some of the
+  /// entries could not be deleted; after any other error none is left, and
+  /// the copy can be tried again.
+  ///
+  /// Completes with false when the profile [startedOn] is no longer the
+  /// active one, and nothing was stored.
+  Future<bool> copyIntakes(
+    List<IntakeEntity> intakes,
+    IntakeTypeEntity type,
+    DateTime day, {
+    required ProfileStamp startedOn,
+  }) async {
+    final copies = [
+      for (final intake in intakes)
+        IntakeEntity(
+          id: IdGenerator.getUniqueID(),
+          unit: intake.unit,
+          amount: intake.amount,
+          type: type,
+          meal: intake.meal,
+          dateTime: day,
+        ),
+    ];
+    final written = await withTrackedDayLockOnProfile(() async {
+      await _addIntakesUsecase!.addIntakes(copies);
+      TrackedDayEntity? before;
+      try {
+        for (final copy in copies) {
+          await _updateTrackedDay(
+            copy,
+            day,
+            onBefore: (totals) => before ??= totals,
+          );
+        }
+      } catch (e, st) {
+        if (await _undoCopies(copies, day, before)) rethrow;
+        Error.throwWithStackTrace(CopyNotUndoneException(e), st);
+      }
+      return true;
+    }, startedOn: startedOn);
+    if (written == null) return false;
+    for (final copy in copies) {
+      unawaited(_refreshCacheForSelectedMeal(copy.meal));
+    }
+    return true;
+  }
+
+  /// Takes [copies] back out of [day], whose totals were [before]. Returns
+  /// whether all of them are gone. One that could not be deleted stays
+  /// counted, so the totals still match what the day lists.
+  Future<bool> _undoCopies(
+    List<IntakeEntity> copies,
+    DateTime day,
+    TrackedDayEntity? before,
+  ) async {
+    final left = <IntakeEntity>[];
+    for (final copy in copies) {
+      try {
+        await _deleteIntakeUsecase!.deleteIntake(copy);
+      } catch (e, st) {
+        log.severe('Taking back a copied intake failed', e, st);
+        left.add(copy);
+      }
+    }
+    if (before != null) {
+      double plus(double? total, double Function(IntakeEntity) of) =>
+          left.fold(total ?? 0, (sum, copy) => sum + of(copy));
+      try {
+        await _addTrackedDayUsecase.reconcileDayTracked(
+          day,
+          plus(before.caloriesTracked, (copy) => copy.totalKcal),
+          plus(before.carbsTracked, (copy) => copy.totalCarbsGram),
+          plus(before.fatTracked, (copy) => copy.totalFatsGram),
+          plus(before.proteinTracked, (copy) => copy.totalProteinsGram),
+        );
+      } catch (e, st) {
+        log.severe('Putting back the totals after a failed copy failed', e, st);
+      }
+    }
+    return left.isEmpty;
+  }
+
   /// Adds [intakeEntity] to the day's totals, handing [onBefore] the totals
   /// as they stood before anything was added. Creating the day's row comes
   /// first and is not undone: an empty row is what the day would have had
@@ -351,7 +468,10 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
   }) async {
     final hasTrackedDay = await _addTrackedDayUsecase.hasTrackedDay(day);
     if (!hasTrackedDay) {
-      final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal();
+      // A day with no row has no activity: logging one creates the row.
+      final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal(
+        totalKcalActivitiesParam: 0,
+      );
       final totalCarbsGoal = await _getMacroGoalUsecase.getCarbsGoal(
         totalKcalGoal,
       );

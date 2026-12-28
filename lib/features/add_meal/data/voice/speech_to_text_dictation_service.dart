@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/features/add_meal/domain/voice/dictation_service.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
@@ -14,8 +16,20 @@ import 'package:speech_to_text/speech_to_text.dart';
 /// many Android devices without an offline model for the language.
 class SpeechToTextDictationService implements DictationService {
   static final _log = Logger('SpeechToTextDictationService');
+  static const _deviceChannel = MethodChannel('com.opennutritracker/device');
+
+  /// How long a segment waits for the recognizer's locales. Android 13+ never
+  /// answers when it has no on-device recognition. Shorter than the silence
+  /// after which `DictationSession` stops, as that clock is already running.
+  static const localeLookupLimit = Duration(seconds: 1);
 
   final SpeechToText _speech;
+
+  /// Whether the device has a microphone at all. The manifest declares one
+  /// optional so Play keeps offering the app to tablets without one, and
+  /// there Android still reports a recognizer as available: without this
+  /// check the mic would light up and go off again with no explanation.
+  final Future<bool> Function() _hasMicrophone;
 
   /// Recognizer locale per language, resolved once per app run.
   final _localeIds = <DictationLanguage, String>{};
@@ -28,11 +42,35 @@ class SpeechToTextDictationService implements DictationService {
   /// when the user stops does not switch the mic on afterwards.
   int _segmentToken = 0;
 
-  SpeechToTextDictationService([SpeechToText? speech])
-    : _speech = speech ?? SpeechToText();
+  SpeechToTextDictationService([
+    SpeechToText? speech,
+    Future<bool> Function()? hasMicrophone,
+  ]) : _speech = speech ?? SpeechToText(),
+       _hasMicrophone = hasMicrophone ?? _platformHasMicrophone;
+
+  /// Asks Android's package manager. Only Android registers the other end of
+  /// this channel; on iOS the call raises [MissingPluginException], which like
+  /// any failed lookup leaves dictation to try as before. No platform check,
+  /// for the same reason as `AppLocaleService`: it would say the same thing
+  /// and make this untestable off a handset.
+  static Future<bool> _platformHasMicrophone() async {
+    try {
+      return await _deviceChannel.invokeMethod<bool>('hasMicrophone') ?? true;
+    } catch (e) {
+      _log.fine('Could not ask whether there is a microphone: $e');
+      return true;
+    }
+  }
 
   @override
   Future<void> ensureReady() async {
+    // Checked first, so a device with no microphone is never asked for
+    // microphone permission.
+    if (!await _hasMicrophone()) {
+      throw const DictationUnavailableException(
+        DictationUnavailable.noRecognizer,
+      );
+    }
     // `initialize` caches its first answer, and its listeners are public
     // fields, so they are (re)assigned per segment instead of here.
     final bool ready;
@@ -113,13 +151,26 @@ class SpeechToTextDictationService implements DictationService {
     end?.call();
   }
 
-  /// The recognizer locale for [language], preferring the region the device
-  /// lists for that language ("es_AR" on an Argentine phone) over a
-  /// generic one.
+  /// The recognizer locale for [language], or its fallback when the
+  /// recognizer does not answer within [localeLookupLimit]. That fallback is
+  /// not remembered, so the next segment asks again.
   Future<String> _localeIdFor(DictationLanguage language) async {
     final cached = _localeIds[language];
     if (cached != null) return cached;
+    try {
+      return _localeIds[language] = await _lookUpLocaleId(
+        language,
+      ).timeout(localeLookupLimit);
+    } on TimeoutException {
+      _log.fine('The recognizer did not answer which locales it has');
+      return language.fallbackLocaleId;
+    }
+  }
 
+  /// Asks the recognizer for its locales, preferring the region the device
+  /// lists for that language ("es_AR" on an Argentine phone) over a
+  /// generic one.
+  Future<String> _lookUpLocaleId(DictationLanguage language) async {
     var resolved = language.fallbackLocaleId;
     try {
       final available = (await _speech.locales())
@@ -157,6 +208,6 @@ class SpeechToTextDictationService implements DictationService {
     } catch (e) {
       _log.fine('Could not list recognizer locales: $e');
     }
-    return _localeIds[language] = resolved;
+    return resolved;
   }
 }

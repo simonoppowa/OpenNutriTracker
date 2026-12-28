@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/utils/calc/met_calc.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -19,9 +20,14 @@ import 'package:opennutritracker/features/diary/presentation/widgets/diary_table
 import 'package:opennutritracker/features/diary/presentation/widgets/day_info_widget.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class DiaryPage extends StatefulWidget {
-  const DiaryPage({super.key});
+  /// Holds the day the user picked, null while the Diary is on "today". The
+  /// main screen passes its own, so its + button logs to the day shown.
+  final ValueNotifier<DateTime?>? pickedDay;
+
+  const DiaryPage({super.key, this.pickedDay});
 
   @override
   State<DiaryPage> createState() => _DiaryPageState();
@@ -47,9 +53,13 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
   // the current time, the calendar date is a day nothing is filed under
   // yet, and the Diary opened on it empty while Home showed the food
   // (#1360). A day the user picked stays picked.
-  DateTime? _pickedDate;
-  DateTime get _selectedDate => _pickedDate ?? _currentDate;
+  late final ValueNotifier<DateTime?> _pickedDay =
+      widget.pickedDay ?? ValueNotifier(null);
+  DateTime get _selectedDate => _pickedDay.value ?? _currentDate;
   DateTime get _focusedDate => _selectedDate;
+
+  // The activities of the sections being copied right now, by id.
+  final _copyingActivities = <String>{};
 
   // The "today" the day view was last loaded for, so a reload that moves
   // it (a day-boundary change, or a resume past the boundary) moves the
@@ -63,13 +73,19 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     _calendarDayBloc = locator<CalendarDayBloc>();
     _mealDetailBloc = locator<MealDetailBloc>();
     _activityDetailBloc = locator<ActivityDetailBloc>();
-    if (_diaryBloc.state is DiaryLoadedState) _loadedToday = _currentDate;
+    if (_diaryBloc.state is! DiaryInitial) _loadedToday = _currentDate;
+    // The bloc outlives the page: one built anew, as on a profile switch,
+    // opens on today while the bloc is still on the day last looked at.
+    if (_calendarDayBloc.state is! CalendarDayInitial) {
+      _calendarDayBloc.add(LoadCalendarDayEvent(_selectedDate));
+    }
     super.initState();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (widget.pickedDay == null) _pickedDay.dispose();
     super.dispose();
   }
 
@@ -139,6 +155,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
               padding: const EdgeInsets.only(right: Dimens.spacing8),
               child: IconButton(
                 icon: const Icon(Icons.today_rounded),
+                tooltip: S.of(context).diaryGoToTodayLabel,
                 onPressed: () => _onDateSelected(_currentDate, trackedDaysMap),
               ),
             ),
@@ -168,7 +185,9 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
                 onDeleteIntake: _onDeleteIntakeItem,
                 onDeleteActivity: _onDeleteActivityItem,
                 onCopyIntake: _onCopyIntakeItem,
+                onCopyIntakes: _onCopyIntakeItems,
                 onCopyActivity: _onCopyActivityItem,
+                onCopyActivities: _onCopyActivityItems,
                 onEditIntake: _onEditIntakeItem,
                 onEditActivity: _onEditActivityItem,
                 usesImperialUnits: usesImperialUnits,
@@ -252,6 +271,45 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     }
   }
 
+  /// Copies a whole meal section to today: all of its entries or none, with
+  /// one message and one reload.
+  void _onCopyIntakeItems(
+    List<IntakeEntity> intakes,
+    AddMealType type,
+    ProfileStamp startedOn,
+  ) async {
+    // A profile switch replaced the page while the meal was being picked.
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    String? message;
+    var stored = false;
+    try {
+      stored = await _mealDetailBloc.copyIntakes(
+        intakes,
+        type.getIntakeType(),
+        DateTime.now(),
+        startedOn: startedOn,
+      );
+      if (!stored) message = s.infoIntakeProfileChangedLabel;
+    } catch (error, stackTrace) {
+      log.severe('Copying the meal section failed', error, stackTrace);
+      Sentry.captureException(error, stackTrace: stackTrace);
+      stored = error is CopyNotUndoneException;
+      message = stored
+          ? s.copyToProfileFailedSnackbar
+          : s.infoIntakeNotSavedLabel;
+    }
+    if (message != null) {
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+    if (!stored) return;
+    _diaryBloc.add(const LoadDiaryYearEvent());
+    _diaryBloc.updateHomePage();
+  }
+
   void _onCopyIntakeItem(
     IntakeEntity intakeEntity,
     TrackedDayEntity? trackedDayEntity,
@@ -263,14 +321,70 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     } else {
       finalType = type.getIntakeType();
     }
-    await _mealDetailBloc.addIntake(
-      context,
-      intakeEntity.unit,
-      intakeEntity.amount.toString(),
-      finalType,
-      intakeEntity.meal,
-      DateTime.now(),
-    );
+    // As the food page does: a copy that was not stored says so.
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    String? notAdded;
+    try {
+      final written = await _mealDetailBloc.addIntake(
+        context,
+        intakeEntity.unit,
+        intakeEntity.amount.toString(),
+        finalType,
+        intakeEntity.meal,
+        DateTime.now(),
+      );
+      if (!written) notAdded = s.infoIntakeProfileChangedLabel;
+    } catch (error, stackTrace) {
+      log.severe('Copying the intake failed', error, stackTrace);
+      // Caught here, it no longer reaches crash reports on its own.
+      Sentry.captureException(error, stackTrace: stackTrace);
+      notAdded = s.infoIntakeNotSavedLabel;
+    }
+    if (notAdded != null) {
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(notAdded)));
+      return;
+    }
+    _diaryBloc.add(const LoadDiaryYearEvent());
+    _diaryBloc.updateHomePage();
+  }
+
+  /// Copies the whole activity section to today: all of its entries or none,
+  /// with one message and one reload.
+  void _onCopyActivityItems(List<UserActivityEntity> activities) async {
+    final ids = [for (final activity in activities) activity.id];
+    // Picked again before the first copy was stored: that one will do.
+    if (ids.any(_copyingActivities.contains)) return;
+    _copyingActivities.addAll(ids);
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    String? message;
+    var stored = false;
+    try {
+      stored = await _activityDetailBloc.copyActivities(
+        activities,
+        DateTime.now(),
+      );
+      if (!stored) message = s.infoIntakeProfileChangedLabel;
+    } catch (error, stackTrace) {
+      log.severe('Copying the activity section failed', error, stackTrace);
+      Sentry.captureException(error, stackTrace: stackTrace);
+      stored = error is ActivityNotUndoneException;
+      message = stored
+          ? s.copyToProfileFailedSnackbar
+          : s.infoIntakeNotSavedLabel;
+    } finally {
+      _copyingActivities.removeAll(ids);
+    }
+    if (message != null) {
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+    if (!stored) return;
+    _diaryBloc.add(const LoadDiaryYearEvent());
     _diaryBloc.updateHomePage();
   }
 
@@ -279,32 +393,58 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     TrackedDayEntity? trackedDayEntity,
   ) async {
     final activity = userActivityEntity.physicalActivityEntity;
-    if (activity.isCustom) {
-      // Custom activities (#70) store the user-entered kcal directly — the
-      // MET formula would just return zero for them, so we pass the saved
-      // kcal figure through unchanged so a copied entry keeps its calories.
-      final kcal =
-          userActivityEntity.userKcal ?? userActivityEntity.burnedKcal;
-      await _activityDetailBloc.persistActivity(
-        kcal.toString(),
-        kcal,
-        activity,
-        DateTime.now(),
-      );
-    } else {
-      final user = await locator<GetUserUsecase>().getUserData();
-      final burnedKcal = METCalc.getTotalBurnedKcal(
-        user,
-        activity,
-        userActivityEntity.duration,
-      );
-      await _activityDetailBloc.persistActivity(
-        userActivityEntity.duration.toString(),
-        burnedKcal,
-        activity,
-        DateTime.now(),
-      );
+    // Taken before the user is read: the calories are theirs, and a switch
+    // that ends during that read would let the write into the other profile.
+    final startedOn = ProfileStamp.now();
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    String? message;
+    var stored = true;
+    try {
+      final String quantity;
+      final double burnedKcal;
+      if (activity.isCustom) {
+        // Custom activities (#70) store the user-entered kcal directly — the
+        // MET formula would just return zero for them, so we pass the saved
+        // kcal figure through unchanged so a copied entry keeps its calories.
+        burnedKcal =
+            userActivityEntity.userKcal ?? userActivityEntity.burnedKcal;
+        quantity = burnedKcal.toString();
+      } else {
+        final user = await locator<GetUserUsecase>().getUserData();
+        burnedKcal = METCalc.getTotalBurnedKcal(
+          user,
+          activity,
+          userActivityEntity.duration,
+        );
+        quantity = userActivityEntity.duration.toString();
+      }
+      if (!startedOn.isCurrent ||
+          !await _activityDetailBloc.persistActivity(
+            quantity,
+            burnedKcal,
+            activity,
+            DateTime.now(),
+          )) {
+        stored = false;
+        message = s.infoIntakeProfileChangedLabel;
+      }
+    } catch (error, stackTrace) {
+      log.severe('Copying the activity failed', error, stackTrace);
+      // Caught here, it no longer reaches crash reports on its own.
+      Sentry.captureException(error, stackTrace: stackTrace);
+      stored = error is ActivityNotUndoneException;
+      message = stored
+          ? s.copyToProfileFailedSnackbar
+          : s.infoIntakeNotSavedLabel;
     }
+    if (message != null) {
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+    if (!stored) return;
+    _diaryBloc.add(const LoadDiaryYearEvent());
     _diaryBloc.updateHomePage();
   }
 
@@ -373,7 +513,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     Map<String, TrackedDayEntity> trackedDaysMap,
   ) {
     setState(() {
-      _pickedDate =
+      _pickedDay.value =
           DateUtils.isSameDay(newDate, _currentDate) ? null : newDate;
       _calendarDayBloc.add(LoadCalendarDayEvent(_selectedDate));
     });
@@ -391,9 +531,11 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     final previous = _loadedToday;
     _loadedToday = today;
     if (previous == null || DateUtils.isSameDay(previous, today)) return;
-    if (_pickedDate != null) {
+    if (_pickedDay.value != null) {
       // The picked day may be the new today; stop treating it as picked.
-      if (DateUtils.isSameDay(_pickedDate, today)) _pickedDate = null;
+      if (DateUtils.isSameDay(_pickedDay.value, today)) {
+        _pickedDay.value = null;
+      }
       return;
     }
     _calendarDayBloc.add(LoadCalendarDayEvent(today));
