@@ -234,6 +234,13 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
       meal: meal,
       dateTime: day,
     );
+    return storeIntake(intakeEntity);
+  }
+
+  /// The write behind [addIntake], for a caller that keeps the intake's id to
+  /// take it back later. The amount is already in the meal's base unit.
+  Future<bool> storeIntake(IntakeEntity intakeEntity) async {
+    final day = intakeEntity.dateTime;
     // Write the intake immediately so the Home/Diary refresh that
     // follows on the caller side picks it up. The cache refresh happens
     // in the background — the user shouldn't wait for an OFF round-trip
@@ -262,7 +269,7 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
       }
       return true;
     });
-    unawaited(_refreshCacheForSelectedMeal(meal));
+    unawaited(_refreshCacheForSelectedMeal(intakeEntity.meal));
     return written ?? false;
   }
 
