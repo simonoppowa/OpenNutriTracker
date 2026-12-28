@@ -3,12 +3,14 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/logged_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_logged_days_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
@@ -17,6 +19,7 @@ import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
+import 'package:opennutritracker/features/trends/presentation/widgets/period_balance_card.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
@@ -62,6 +65,11 @@ class _NoWeight extends Fake implements GetWeightLogUsecase {
   Future<List<WeightLogEntity>> getAllEntries() async => [];
 }
 
+class _NoLoggedDays extends Fake implements GetLoggedDaysUsecase {
+  @override
+  Future<Map<String, LoggedDayEntity>> getLoggedDays(int offset) async => {};
+}
+
 void main() {
   tearDown(() async => locator.reset());
 
@@ -79,6 +87,7 @@ void main() {
       _FakeUser(),
       config,
       _NoWater(),
+      getLoggedDaysUsecase: _NoLoggedDays(),
     );
     addTearDown(bloc.close);
     locator.registerSingleton<TrendsBloc>(bloc);
@@ -107,9 +116,17 @@ void main() {
     };
     List<TrendsChart> shown() {
       double top(TrendsChart c) =>
-          tester.getTopLeft(find.text(headings[c]!)).dy;
-      return List.of(TrendsChart.values)
+          tester.getTopLeft(find.text(headings[c]!).last).dy;
+      final order = List.of(TrendsChart.values)
         ..sort((a, b) => top(a).compareTo(top(b)));
+      // The period's sums (#1507) stay right above the calories chart.
+      final sums = tester.getRect(find.byType(PeriodBalanceCard));
+      final calories = order.indexOf(TrendsChart.calories);
+      expect(sums.bottom, lessThan(top(TrendsChart.calories)));
+      if (calories > 0) {
+        expect(sums.top, greaterThan(top(order[calories - 1])));
+      }
+      return order;
     }
 
     expect(shown(), TrendsChart.values);

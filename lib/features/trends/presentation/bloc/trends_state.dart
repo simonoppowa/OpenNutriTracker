@@ -21,12 +21,17 @@ class TrendsLoaded extends TrendsState {
   final List<TrackedDayEntity> days; // tracked days over the selected window
   final List<TrackedDayEntity> priorWeek; // the 7 days before this week
   final List<WeightLogEntity> weight; // full weight history, windowed in the UI
+  // The day right before the window, if tracked: a streak that runs up to
+  // yesterday can start there (#549). Null for "All", which has none.
+  final TrackedDayEntity? dayBeforeWindow;
   final BodyWeightUnit bodyWeightUnit;
   final double? targetWeightKg; // user's #119 target, for the chart reference
   final Map<DateTime, int> waterByDay; // ml logged per calendar day
   final int waterGoalMl;
   // #1306: water amounts follow the food unit preference (ml / fl oz).
   final bool usesImperialFoodUnits;
+  // #1507: the days with food logged, by day key. Null when not read.
+  final Map<String, LoggedDayEntity>? loggedDays;
   // The configured day start (#139), in minutes after midnight, so the
   // cards' windows end on the same logical today as the bloc's ranges.
   final int dayStartMinutes;
@@ -38,11 +43,13 @@ class TrendsLoaded extends TrendsState {
     required this.days,
     required this.priorWeek,
     required this.weight,
+    this.dayBeforeWindow,
     required this.bodyWeightUnit,
     required this.targetWeightKg,
     required this.waterByDay,
     required this.waterGoalMl,
     this.usesImperialFoodUnits = false,
+    this.loggedDays,
     this.dayStartMinutes = 0,
     this.chartOrder = TrendsChart.values,
   });
@@ -70,11 +77,13 @@ class TrendsLoaded extends TrendsState {
         days,
         priorWeek,
         weight,
+        dayBeforeWindow,
         bodyWeightUnit,
         targetWeightKg,
         waterByDay,
         waterGoalMl,
         usesImperialFoodUnits,
+        loggedDays,
         dayStartMinutes,
         chartOrder,
       ];

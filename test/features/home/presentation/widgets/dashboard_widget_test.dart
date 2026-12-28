@@ -1,19 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_goal_breakdown_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_breakdown_usecase.dart';
+import 'package:opennutritracker/core/presentation/widgets/progress_ring.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/dashboard_widget.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
-import 'package:percent_indicator/circular_percent_indicator.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../fixture/user_entity_fixtures.dart';
+import '../../../../helpers/test_l10n.dart';
 
 class _FakeBreakdownUsecase extends Fake implements GetKcalGoalBreakdownUsecase {
   final KcalGoalBreakdownEntity breakdown;
@@ -77,8 +78,8 @@ void main() {
       await tester.pumpWidget(_wrap(dashboardWidget(totalKcalLeft: -300)));
       await tester.pumpAndSettle();
 
-      final gauge = tester.widget<CircularPercentIndicator>(
-        find.byType(CircularPercentIndicator),
+      final gauge = tester.widget<ProgressRing>(
+        find.byType(ProgressRing),
       );
 
       expect(gauge.progressColor, ThemeData().colorScheme.error);
@@ -97,8 +98,8 @@ void main() {
       await tester.pumpWidget(_wrap(dashboardWidget(totalKcalLeft: 1900)));
       await tester.pumpAndSettle();
 
-      final gauge = tester.widget<CircularPercentIndicator>(
-        find.byType(CircularPercentIndicator),
+      final gauge = tester.widget<ProgressRing>(
+        find.byType(ProgressRing),
       );
       expect(gauge.progressColor, ThemeData().colorScheme.primary);
 
@@ -127,4 +128,98 @@ void main() {
       semanticsHandle.dispose();
     },
   );
+
+  Finder goalInfoLink() => find.byWidgetPredicate(
+    (widget) =>
+        widget is Semantics &&
+        widget.properties.identifier == 'home-kcal-goal-info',
+  );
+
+  testWidgets(
+    'a visible "how your goal is calculated" link opens the goal screen '
+    '(#1308: the gauge tap alone was not discoverable)',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(500, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(_wrap(dashboardWidget(totalKcalLeft: 1900)));
+      await tester.pumpAndSettle();
+
+      expect(goalInfoLink(), findsOneWidget);
+      final label = find.descendant(
+        of: goalInfoLink(),
+        matching: find.text(l10nEn.settingsKcalGoalInfoLabel),
+      );
+      expect(label, findsOneWidget);
+
+      await tester.tap(label);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(KcalGoalInfoScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'the goal link does not overflow at text scale 2.0 on a narrow phone',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      // The flip counter in the gauge already overflows at this scale on
+      // develop; that is a separate problem. Collect layout errors and
+      // fail only on ones that don't come from it.
+      final errors = <FlutterErrorDetails>[];
+      final previousOnError = FlutterError.onError;
+      FlutterError.onError = errors.add;
+      addTearDown(() => FlutterError.onError = previousOnError);
+
+      await tester.pumpWidget(_wrap(dashboardWidget(totalKcalLeft: 1900)));
+      await tester.pumpAndSettle();
+      FlutterError.onError = previousOnError;
+
+      expect(goalInfoLink(), findsOneWidget);
+      final unrelated = errors.where(
+        (details) => !details.toString().contains('animated_flip_counter'),
+      );
+      expect(unrelated.map((details) => details.toString()), isEmpty);
+      final label = find.descendant(
+        of: goalInfoLink(),
+        matching: find.text(l10nEn.settingsKcalGoalInfoLabel),
+      );
+      expect(tester.getRect(label).right, lessThanOrEqualTo(320));
+      expect(tester.getRect(label).left, greaterThanOrEqualTo(0));
+    },
+  );
+
+  testWidgets('at twice the font size the macro tiles stack, uncut', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _wrap(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(360, 2000),
+            textScaler: TextScaler.linear(2),
+          ),
+          child: dashboardWidget(totalKcalLeft: 0),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final carbs = tester.getTopLeft(find.text('carbs'));
+    final protein = tester.getTopLeft(find.text('protein'));
+    expect(protein.dy, greaterThan(carbs.dy));
+    // "100/375 g" stays on one line rather than breaking mid-number.
+    final value = tester.renderObject<RenderParagraph>(find.text('100/375 g'));
+    final oneLine = value.getFullHeightForCaret(const TextPosition(offset: 0));
+    expect(value.size.height, lessThan(oneLine * 1.5));
+  });
 }
