@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/user_pal_entity.dart';
+import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class SetPALCategoryDialog extends StatelessWidget {
@@ -10,6 +11,15 @@ class SetPALCategoryDialog extends StatelessWidget {
     return SimpleDialog(
       title: Text(S.of(context).selectPalCategoryLabel),
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Dimens.spacing24,
+            0,
+            Dimens.spacing24,
+            Dimens.spacing8,
+          ),
+          child: Text(S.of(context).onboardingActivityQuestionSubtitle),
+        ),
         SimpleDialogOption(
           child: Text(S.of(context).palSedentaryLabel),
           onPressed: () {
