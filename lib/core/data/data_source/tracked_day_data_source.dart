@@ -1,6 +1,9 @@
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/data/data_source/box_put_back.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/user_activity_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
@@ -127,6 +130,53 @@ class TrackedDayDataSource {
 
   Future<bool> hasTrackedDay(DateTime day) async =>
       await getTrackedDay(day) != null;
+
+  /// Runs [change], which writes the food [intakeId] or the activity
+  /// [activityId] and its share of [day], as one step: when any of it fails,
+  /// the entry and the goals and totals of [day] are put back as they were.
+  /// See [BoxPutBack.putBackOnFailure].
+  Future<T> changeEntryOnDay<T>(
+    DateTime day,
+    Future<T> Function() change, {
+    String? intakeId,
+    String? activityId,
+  }) async {
+    final row = await getTrackedDay(day);
+    Future<T> changeDay() => _trackedDayBox.putBackOnFailure(
+      change,
+      where: (dbo) => identical(dbo, row),
+      remember: _goalsAndTotalsOf,
+    );
+    Future<T> changeActivity() => activityId == null
+        ? changeDay()
+        : UserActivityDataSource(_db).putBackOnFailure(activityId, changeDay);
+    return intakeId == null
+        ? changeActivity()
+        : IntakeDataSource(_db).putBackOnFailure(intakeId, changeActivity);
+  }
+
+  /// Returns what gives [row] the goals and totals back that it has now.
+  static void Function() _goalsAndTotalsOf(TrackedDayDBO row) {
+    final TrackedDayDBO(
+      :calorieGoal,
+      :caloriesTracked,
+      :carbsGoal,
+      :carbsTracked,
+      :fatGoal,
+      :fatTracked,
+      :proteinGoal,
+      :proteinTracked,
+    ) = row;
+    return () => row
+      ..calorieGoal = calorieGoal
+      ..caloriesTracked = caloriesTracked
+      ..carbsGoal = carbsGoal
+      ..carbsTracked = carbsTracked
+      ..fatGoal = fatGoal
+      ..fatTracked = fatTracked
+      ..proteinGoal = proteinGoal
+      ..proteinTracked = proteinTracked;
+  }
 
   Future<void> updateDayCalorieGoal(DateTime day, double calorieGoal) async {
     log.fine('Updating tracked day total calories');

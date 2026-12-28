@@ -363,8 +363,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   ) async {
     // The day, the entry and its row under one lock, so no boundary move
     // or reconciliation lands between them (#1317).
-    final dateTime = await withTrackedDayLockOnProfile(() async {
-      final dateTime = await _currentLogicalDay();
+    final dateTime = await _changeEntry(intakeId: intakeId, (dateTime) async {
       // Get old intake values
       final oldIntakeObject = await _getIntakeUsecase.getIntakeById(intakeId);
       if (oldIntakeObject == null) return null;
@@ -422,8 +421,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
   Future<void> deleteIntakeItem(IntakeEntity intakeEntity) async {
     // Held across the day, the entry and its row (#1317).
-    final dateTime = await withTrackedDayLockOnProfile(() async {
-      final dateTime = await _currentLogicalDay();
+    final id = intakeEntity.id;
+    final dateTime = await _changeEntry(intakeId: id, (dateTime) async {
       await _deleteIntakeUsecase.deleteIntake(intakeEntity);
       await _addTrackedDayUseCase.removeDayCaloriesTracked(
         dateTime,
@@ -444,8 +443,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
   Future<void> deleteUserActivityItem(UserActivityEntity activityEntity) async {
     // Held across the day, the entry and its goal (#1317).
-    final dateTime = await withTrackedDayLockOnProfile(() async {
-      final dateTime = await _currentLogicalDay();
+    final id = activityEntity.id;
+    final dateTime = await _changeEntry(activityId: id, (dateTime) async {
       final deleted = await _deleteUserActivityUsecase.deleteUserActivity(
         activityEntity,
       );
@@ -479,8 +478,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     double newDuration,
   ) async {
     // Held across the day, the entry and its goal (#1317).
-    final dateTime = await withTrackedDayLockOnProfile(() async {
-      final dateTime = await _currentLogicalDay();
+    final id = activityEntity.id;
+    final dateTime = await _changeEntry(activityId: id, (dateTime) async {
       final current = await _updateUserActivityUsecase.currentActivity(
         activityEntity,
       );
@@ -550,6 +549,23 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     add(const LoadItemsEvent());
     return true;
   }
+
+  /// Runs [change], which writes one entry and its share of the current day,
+  /// under the tracked-day lock. When it fails, neither is left changed.
+  /// Returns null when a profile switch overtook it.
+  Future<T?> _changeEntry<T>(
+    Future<T> Function(DateTime day) change, {
+    String? intakeId,
+    String? activityId,
+  }) => withTrackedDayLockOnProfile(() async {
+    final day = await _currentLogicalDay();
+    return _addTrackedDayUseCase.changeEntryOnDay(
+      day,
+      () => change(day),
+      intakeId: intakeId,
+      activityId: activityId,
+    );
+  });
 
   /// #139: tracked-day deltas (calories, macros) must land on the
   /// user's logical "today" — for someone on a 04:30 boundary, a 02:00

@@ -1,5 +1,6 @@
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/data/data_source/box_put_back.dart';
 import 'package:opennutritracker/core/data/data_source/box_upsert.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
@@ -107,6 +108,11 @@ class UserActivityDataSource {
   /// copies, the last: the one [updateUserActivity] builds an edit on.
   Future<UserActivityDBO?> getUserActivityById(String id) async =>
       _userActivityBox.values.where((dbo) => dbo.id == id).lastOrNull;
+
+  /// Runs [change] and puts every stored copy of [id] back as it was when
+  /// that fails. See [BoxPutBack.putBackOnFailure].
+  Future<T> putBackOnFailure<T>(String id, Future<T> Function() change) =>
+      _userActivityBox.putBackOnFailure(change, where: (dbo) => dbo.id == id);
 
   Future<void> deleteIntakeFromId(String activityId) async {
     log.fine('Deleting activity item from db');

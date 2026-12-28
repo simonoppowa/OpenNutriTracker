@@ -187,7 +187,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
   ) async {
     day = _dateLabel(day);
     // The entry and its row together (#1317).
-    await withTrackedDayLockOnProfile(() async {
+    await _changeEntry(intakeId: intakeEntity.id, day, () async {
       await _deleteIntakeUsecase.deleteIntake(intakeEntity);
       await _addTrackedDayUsecase.removeDayCaloriesTracked(
         day,
@@ -209,7 +209,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
   ) async {
     day = _dateLabel(day);
     // The entry and its row together (#1317).
-    await withTrackedDayLockOnProfile(() async {
+    await _changeEntry(intakeId: intakeId, day, () async {
       final oldIntake = await _getIntakeUsecase.getIntakeById(intakeId);
       assert(oldIntake != null);
       final newIntake = await _updateIntakeUsecase.updateIntake(
@@ -252,7 +252,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
   ) async {
     day = _dateLabel(day);
     // The entry and its goal together (#1317).
-    await withTrackedDayLockOnProfile(() async {
+    await _changeEntry(activityId: activityEntity.id, day, () async {
       final deleted = await _deleteUserActivityUsecase.deleteUserActivity(
         activityEntity,
       );
@@ -280,7 +280,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
   ) async {
     day = _dateLabel(day);
     // The entry and its goal together (#1317).
-    await withTrackedDayLockOnProfile(() async {
+    await _changeEntry(activityId: activityEntity.id, day, () async {
       final current = await _updateUserActivityUsecase.currentActivity(
         activityEntity,
       );
@@ -309,6 +309,23 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
       }
     });
   }
+
+  /// Runs [change], which writes one entry and its share of [day], under the
+  /// tracked-day lock. When it fails, neither is left changed. Returns null
+  /// when a profile switch overtook it.
+  Future<T?> _changeEntry<T>(
+    DateTime day,
+    Future<T> Function() change, {
+    String? intakeId,
+    String? activityId,
+  }) => withTrackedDayLockOnProfile(
+    () => _addTrackedDayUsecase.changeEntryOnDay(
+      day,
+      change,
+      intakeId: intakeId,
+      activityId: activityId,
+    ),
+  );
 
   Future<void> _updateDiaryPage(DateTime day) async {
     locator<DiaryBloc>().add(const LoadDiaryYearEvent());

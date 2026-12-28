@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/data/data_source/box_put_back.dart';
 import 'package:opennutritracker/core/data/data_source/box_upsert.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
@@ -132,6 +133,23 @@ class IntakeDataSource {
     await _intakeBox.putAll({for (final copy in copies) copy.key: copy.value});
     return _intakeBox.get(copies.first.key);
   }
+
+  /// Runs [change] and puts every stored copy of [intakeId] back as it was
+  /// when that fails. See [BoxPutBack.putBackOnFailure].
+  Future<T> putBackOnFailure<T>(
+    String intakeId,
+    Future<T> Function() change,
+  ) => _intakeBox.putBackOnFailure(
+    change,
+    where: (dbo) => dbo.id == intakeId,
+    remember: (dbo) {
+      final IntakeDBO(:unit, :amount, :dateTime) = dbo;
+      return () => dbo
+        ..unit = unit
+        ..amount = amount
+        ..dateTime = dateTime;
+    },
+  );
 
   Future<IntakeDBO?> getIntakeById(String intakeId) async {
     return _intakeBox.values.firstWhereOrNull(

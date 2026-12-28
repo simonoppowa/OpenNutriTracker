@@ -17,6 +17,22 @@ class AddTrackedDayUsecase {
     await _trackedDayRepository.reduceDayCalorieGoal(day, amount);
   }
 
+  /// Runs [change], which writes the food [intakeId] or the activity
+  /// [activityId] and its share of [day], as one step: when any of it fails,
+  /// both are put back as they were. Run it under the tracked-day lock, or it
+  /// can take another write back too.
+  Future<T> changeEntryOnDay<T>(
+    DateTime day,
+    Future<T> Function() change, {
+    String? intakeId,
+    String? activityId,
+  }) => _trackedDayRepository.changeEntryOnDay(
+    day,
+    change,
+    intakeId: intakeId,
+    activityId: activityId,
+  );
+
   Future<bool> hasTrackedDay(DateTime day) async {
     return await _trackedDayRepository.hasTrackedDay(day);
   }

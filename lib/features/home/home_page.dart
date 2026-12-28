@@ -18,6 +18,7 @@ import 'package:opennutritracker/core/presentation/widgets/edit_activity_dialog.
 import 'package:opennutritracker/core/presentation/widgets/edit_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/try_entry_change.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
@@ -390,10 +391,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       builder: (context) => const DeleteDialog(),
     );
 
+    // A profile switch replaced the page while the question was open.
+    if (!mounted) return;
     if (deleteIntake != null) {
-      await _homeBloc.deleteUserActivityItem(activityEntity);
+      final deleted = await tryEntryChange(
+        this.context,
+        () => _homeBloc.deleteUserActivityItem(activityEntity),
+      );
       _homeBloc.add(const LoadItemsEvent());
-      if (context.mounted) {
+      if (deleted && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(S.of(context).itemDeletedSnackbar)),
         );
@@ -410,12 +416,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       builder: (context) => const DeleteDialog(),
     );
 
+    if (!mounted) return;
     if (deleteIntake != null) {
       // The write can wait for the tracked-day lock (#1317), and Home
       // reloads only once it is stored, so it does not show the old totals.
-      await _homeBloc.deleteIntakeItem(intakeEntity);
+      final deleted = await tryEntryChange(
+        this.context,
+        () => _homeBloc.deleteIntakeItem(intakeEntity),
+      );
       _homeBloc.add(const LoadItemsEvent());
-      if (context.mounted) {
+      if (deleted && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(S.of(context).itemDeletedSnackbar)),
         );
@@ -447,10 +457,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       context: context,
       builder: (context) => EditActivityDialog(activityEntity: activityEntity),
     );
+    if (!mounted) return;
     if (newDuration != null) {
-      await _homeBloc.updateUserActivityItem(activityEntity, newDuration);
+      final updated = await tryEntryChange(
+        this.context,
+        () => _homeBloc.updateUserActivityItem(activityEntity, newDuration),
+      );
       _homeBloc.add(const LoadItemsEvent());
-      if (context.mounted) {
+      if (updated && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(S.of(context).itemUpdatedSnackbar)),
         );
@@ -476,12 +490,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       if (mounted) onIntakeItemLongPressed(this.context, intakeEntity);
       return;
     }
+    if (!mounted) return;
     if (changeIntakeAmount != null) {
-      await _homeBloc.updateIntakeItem(intakeEntity.id, {
-        'amount': changeIntakeAmount,
-      });
+      final updated = await tryEntryChange(
+        this.context,
+        () => _homeBloc.updateIntakeItem(intakeEntity.id, {
+          'amount': changeIntakeAmount,
+        }),
+      );
       _homeBloc.add(const LoadItemsEvent());
-      if (context.mounted) {
+      if (updated && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(S.of(context).itemUpdatedSnackbar)),
         );
@@ -493,7 +511,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     IntakeEntity intake,
     TrackedDayEntity? trackedDayEntity,
   ) async {
-    await _homeBloc.deleteIntakeItem(intake);
+    // A profile switch replaced the page while the question was open.
+    if (!mounted) return;
+    await tryEntryChange(context, () => _homeBloc.deleteIntakeItem(intake));
     _homeBloc.add(const LoadItemsEvent());
   }
 
@@ -506,6 +526,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (delete == true) {
       onDeleteIntake(intake, null);
     }
+    if (!mounted) return;
     setState(() {
       _isIntakeDragging = false;
     });
@@ -519,10 +540,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       context: context,
       builder: (context) => const DeleteDialog(),
     );
+    if (!mounted) return;
     if (delete == true) {
-      await _homeBloc.deleteUserActivityItem(activity);
+      await tryEntryChange(
+        this.context,
+        () => _homeBloc.deleteUserActivityItem(activity),
+      );
       _homeBloc.add(const LoadItemsEvent());
     }
+    if (!mounted) return;
     setState(() {
       _isActivityDragging = false;
     });
