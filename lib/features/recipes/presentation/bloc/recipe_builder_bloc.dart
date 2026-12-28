@@ -134,7 +134,7 @@ class RecipeBuilderBloc
     final convertedG = _computeUseCase.convertAmountToGrams(
           amount: event.amount,
           unit: event.unit,
-          servingQuantityG: event.meal.servingQuantity,
+          servingQuantityG: event.meal.scalableServingQuantity,
         ) ??
         0;
     final newIngredient = RecipeIngredientEntity(
@@ -157,13 +157,18 @@ class RecipeBuilderBloc
     final old = state.ingredients[event.index];
     // Confirmed as it was. The stored weight stays, since it can be one the
     // amount no longer gives: shares used to round amounts to one decimal.
-    if (event.amount == old.amount && event.unit == old.unit) return;
+    // A stored 0 g is no such weight; it is worked out again.
+    if (event.amount == old.amount &&
+        event.unit == old.unit &&
+        old.convertedAmountG > 0) {
+      return;
+    }
     final convertedG = _computeUseCase.convertAmountToGrams(
           amount: event.amount,
           unit: event.unit,
           // Recipes imported from a share were stored without it.
           servingQuantityG:
-              old.snapshotMeal.servingQuantity ??
+              old.snapshotMeal.scalableServingQuantity ??
               RecipeIngredientEntity.servingWeightOf(
                 amount: old.amount,
                 unit: old.unit,

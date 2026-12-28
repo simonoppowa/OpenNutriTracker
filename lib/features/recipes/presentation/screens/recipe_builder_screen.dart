@@ -440,11 +440,16 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
 
   Future<void> _onEditIngredient(BuildContext context, int index) async {
     final ingredient = _bloc.state.ingredients[index];
+    // Stored in servings that nothing gives a weight for: asked anew, like a
+    // new ingredient. In servings, every amount of it would stay 0 g.
+    final isWeightless = ingredient.unit == 'serving' &&
+        ingredient.convertedAmountG <= 0 &&
+        !ingredientOffersServing(ingredient.snapshotMeal);
     final selection = await showIngredientQuantityDialog(
       context,
       meal: ingredient.snapshotMeal,
-      initialAmount: ingredient.amount,
-      initialUnit: ingredient.unit,
+      initialAmount: isWeightless ? null : ingredient.amount,
+      initialUnit: isWeightless ? null : ingredient.unit,
     );
     if (selection == null) return;
     _bloc.add(

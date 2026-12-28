@@ -12,6 +12,13 @@ class IngredientQuantitySelection {
   const IngredientQuantitySelection({required this.amount, required this.unit});
 }
 
+/// Whether an ingredient of [meal] can be measured in servings.
+///
+/// Not [MealEntity.hasServingValues]: that is true for any serving text, even
+/// an empty one, and such an ingredient was added with 0 g and 0 kcal.
+bool ingredientOffersServing(MealEntity meal) =>
+    (meal.scalableServingQuantity ?? 0) > 0;
+
 /// Modal bottom sheet that asks for the amount + unit of an ingredient.
 /// Returns an [IngredientQuantitySelection] or null if cancelled.
 Future<IngredientQuantitySelection?> showIngredientQuantityDialog(
@@ -69,7 +76,7 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
   }
 
   String _defaultUnit(MealEntity meal) {
-    if (meal.hasServingValues) return 'serving';
+    if (ingredientOffersServing(meal)) return 'serving';
     if (meal.isLiquid) return 'ml';
     return 'g';
   }
@@ -87,7 +94,7 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
 
   List<DropdownMenuItem<String>> _mealUnitItems() {
     final items = <DropdownMenuItem<String>>[];
-    if (widget.meal.hasServingValues) {
+    if (ingredientOffersServing(widget.meal)) {
       items.add(_unitItem('serving'));
     }
     // No weight to measure against (#1751).
