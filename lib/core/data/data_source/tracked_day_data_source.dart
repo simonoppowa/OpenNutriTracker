@@ -1,8 +1,12 @@
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
+import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
@@ -33,15 +37,37 @@ class TrackedDayDataSource {
     return DayBoundaryCalc.dayLabelOf(day, config.dayStartOffsetTotalMinutes);
   }
 
+  /// The weight goal of the profile these rows belong to (#548). A row gets
+  /// it whenever it gets a calorie goal computed from the profile, so the day
+  /// is rated by the goal it was tracked under, also after the goal changes.
+  UserWeightGoalDBO? get _currentWeightGoal =>
+      UserDataSource(_db).userDataOrNull?.effectiveGoal;
+
+  /// The nutrient goals the user has set for this source's profile, the
+  /// ones a newly created day starts with (#1316). Read without a yield,
+  /// so a caller can stamp them and write the row in one step.
+  Map<String, double> userNutrientGoalsNow() => NutrientGoalKeys.sanitise(
+    ConfigDataSource(_db).getConfigNow().userNutrientGoals,
+  );
+
   Future<void> saveTrackedDay(TrackedDayDBO trackedDayDBO) async {
     log.fine('Updating tracked day in db');
     // Stored as the label too: the Diary calendar keys its map by `day`.
     trackedDayDBO.day = await _diaryDayOf(trackedDayDBO.day);
+    trackedDayDBO.weightGoal ??= _currentWeightGoal;
     await _trackedDayBox.put(trackedDayDBO.day.toParsedDay(), trackedDayDBO);
   }
 
+  /// Replaces the rows of the given days. A row without a weight goal, as in
+  /// a CSV file or a backup from an older build, keeps the one stored for its
+  /// day, so importing it does not change how that day is rated (#548).
   Future<void> saveAllTrackedDays(List<TrackedDayDBO> trackedDayDBOList) async {
     log.fine('Updating tracked days in db');
+    for (final trackedDayDBO in trackedDayDBOList) {
+      trackedDayDBO.weightGoal ??= _trackedDayBox
+          .get(trackedDayDBO.day.toParsedDay())
+          ?.weightGoal;
+    }
     await _trackedDayBox.putAll({
       for (var trackedDayDBO in trackedDayDBOList)
         trackedDayDBO.day.toParsedDay(): trackedDayDBO,
@@ -67,6 +93,7 @@ class TrackedDayDataSource {
     final key = trackedDayDBO.day.toParsedDay();
     if (_trackedDayBox.containsKey(key)) return false;
     log.fine('Creating tracked day in db');
+    trackedDayDBO.weightGoal ??= _currentWeightGoal;
     await _trackedDayBox.put(key, trackedDayDBO);
     return true;
   }
@@ -79,6 +106,11 @@ class TrackedDayDataSource {
     return _trackedDayBox.get((await _diaryDayOf(day)).toParsedDay());
   }
 
+  /// The rows of the days from [start] to [end], both included.
+  ///
+  /// Only the calendar dates count, not the instants: a row created from a
+  /// Diary cell holds a UTC midnight, which west of UTC is the evening
+  /// before in local time and fell out of a range starting on its own day.
   Future<List<TrackedDayDBO>> getTrackedDaysInRange(
     DateTime start,
     DateTime end,
@@ -86,8 +118,8 @@ class TrackedDayDataSource {
     List<TrackedDayDBO> trackedDays = _trackedDayBox.values
         .where(
           (trackedDay) =>
-              !trackedDay.calendarDay.isBefore(start) &&
-              !trackedDay.calendarDay.isAfter(end),
+              CalendarDayCalc.daysBetween(start, trackedDay.calendarDay) >= 0 &&
+              CalendarDayCalc.daysBetween(trackedDay.calendarDay, end) >= 0,
         )
         .toList();
     return trackedDays;
@@ -101,7 +133,9 @@ class TrackedDayDataSource {
     final updateDay = await getTrackedDay(day);
 
     if (updateDay != null) {
-      updateDay.calorieGoal = calorieGoal;
+      updateDay
+        ..calorieGoal = calorieGoal
+        ..weightGoal = _currentWeightGoal ?? updateDay.weightGoal;
       await updateDay.save();
     }
   }

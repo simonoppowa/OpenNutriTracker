@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/core/presentation/widgets/image_full_screen.dart';
@@ -25,10 +26,12 @@ import 'package:opennutritracker/features/meal_detail/presentation/widgets/daily
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_bottom_sheet.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_macro_nutrients.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_nutriments_table.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/widgets/food_source_attribution.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_info_button.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_placeholder.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_title_expanded.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/off_disclaimer.dart';
+import 'package:opennutritracker/features/meal_detail/util/last_portion.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class MealDetailScreen extends StatefulWidget {
@@ -65,6 +68,11 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
 
   String _initialUnit = "";
   String _initialQuantity = "";
+
+  /// The last time this food was logged (#1265), once the lookup returns.
+  /// `_applyInitialSelection` opens on its amount when the food still
+  /// offers its unit.
+  IntakeEntity? _lastIntake;
 
   // Set on the first didChangeDependencies pass, which is the only one that
   // reads the route arguments and requests hydration (see there).
@@ -167,6 +175,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       // (serving fields + micronutrients) once, in the background; the
       // listener in build() swaps the displayed meal in when it arrives.
       _mealDetailBloc.add(HydrateMealEvent(meal));
+
+      // A row reopened from the To-log list already has its amount.
+      if (_editingTrayItem == null) _loadLastIntake();
     }
 
     _mealDetailBloc.add(LoadDailyTotalsEvent(_day));
@@ -174,6 +185,18 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     _applyInitialSelection();
 
     super.didChangeDependencies();
+  }
+
+  /// Looks up the last time this food was logged and, if the user has not
+  /// picked an amount meanwhile, re-picks the defaults so it opens on that
+  /// amount instead (#1265).
+  Future<void> _loadLastIntake() async {
+    final last = await _mealDetailBloc.lastIntakeOf(meal);
+    if (!mounted || last == null || _userChangedSelection) return;
+    _lastIntake = last;
+    _initialUnit = "";
+    _initialQuantity = "";
+    _applyInitialSelection();
   }
 
   /// Opened from a row on the To-log list: start from that row's amount, and
@@ -190,7 +213,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     var quantity = item.quantity!;
     if (!offersUnit(meal, unit)) {
       unit = _baseUnitFor(meal);
-      quantity = item.amount;
+      // A row whose food has since lost its weight cannot be converted.
+      quantity = meal.isCountedInServings ? 1 : item.amount;
     }
     _initialUnit = unit;
     _initialQuantity = _formatQuantity(quantity);
@@ -210,8 +234,11 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     );
   }
 
-  /// The g, ml or g/ml unit the dropdown always offers for [meal].
-  static String _baseUnitFor(MealEntity meal) => meal.isLiquid
+  /// The g, ml or g/ml unit the dropdown always offers for [meal], or a
+  /// serving where that is the only unit it has.
+  static String _baseUnitFor(MealEntity meal) => meal.isCountedInServings
+      ? UnitDropdownItem.serving.toString()
+      : meal.isLiquid
       ? UnitDropdownItem.ml.toString()
       : meal.isSolid
       ? UnitDropdownItem.g.toString()
@@ -224,18 +251,43 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
         : rounded.toString();
   }
 
-  /// Pick the default unit and quantity from the meal's shape. Serving-based
-  /// meals default to 1 serving; otherwise to 100 g/ml (or 1 oz/fl oz in
-  /// imperial). Guarded so it only runs while the user hasn't chosen yet, and
-  /// re-run after hydration reveals serving values.
+  /// Pick the default unit and quantity. A food logged before opens on the
+  /// amount it was last logged with, when it still offers that unit (#1265).
+  /// Otherwise, from the meal's shape: serving-based meals default to 1
+  /// serving; others to 100 g/ml (or 1 oz/fl oz in imperial). Guarded so it
+  /// only runs while the user hasn't chosen yet, and re-run after hydration
+  /// reveals serving values.
   void _applyInitialSelection() {
+    final lastPortion = _initialUnit == "" && _initialQuantity == ""
+        ? lastPortionFor(meal, _lastIntake)
+        : null;
+    if (lastPortion != null) {
+      _initialUnit = lastPortion.unit;
+      _initialQuantity = lastPortion.quantity;
+      _applyingInitialSelection = true;
+      try {
+        quantityTextController.text = _initialQuantity;
+      } finally {
+        _applyingInitialSelection = false;
+      }
+      _mealDetailBloc.add(
+        UpdateKcalEvent(
+          meal: meal,
+          totalQuantity: _initialQuantity,
+          selectedUnit: _initialUnit,
+        ),
+      );
+      return;
+    }
+
     // #1126: when the user has opted into raw units in Settings, the
     // scalable-serving branch is skipped so grams/oz (or ml/fl oz)
     // becomes the very first render's default. `hasScalableServing`
     // stays the classifier — a record with no parseable serving still
     // falls through to weight/volume the same way it always did.
     final preferServing =
-        meal.scalableServingQuantity != null && !_defaultToRawFoodUnits;
+        meal.scalableServingQuantity != null &&
+        (!_defaultToRawFoodUnits || meal.isCountedInServings);
 
     _applyingInitialSelection = true;
     try {
@@ -343,53 +395,77 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Built here rather than inside the Builder below, so the frames of the
+    // keyboard animation reuse them instead of rebuilding the whole page.
+    final body = SafeArea(
+      top: false,
+      child: BlocBuilder<MealDetailBloc, MealDetailState>(
+        bloc: _mealDetailBloc,
+        builder: (context, state) {
+          if (state is MealDetailInitial) {
+            return _getLoadedContent(
+              context,
+              state.totalQuantityConverted,
+              state.totalKcal,
+              state.totalCarbs,
+              state.totalFat,
+              state.totalProtein,
+              state.selectedUnit,
+              state.dayKcalConsumed,
+              state.dayKcalGoal,
+              state.isHydrating,
+            );
+          }
+          return const Center(child: CircularProgressIndicator());
+        },
+      ),
+    );
+    final sheet = BlocSelector<MealDetailBloc, MealDetailState, String>(
+      bloc: _mealDetailBloc,
+      selector: (state) => state.selectedUnit,
+      builder: (context, selectedUnit) {
+        return MealDetailBottomSheet(
+          product: meal,
+          day: _day,
+          intakeTypeEntity: intakeTypeEntity,
+          selectedUnit: selectedUnit,
+          usesImperialUnits: _usesImperialUnits,
+          mealDetailBloc: _mealDetailBloc,
+          quantityTextController: quantityTextController,
+          onQuantityOrUnitChanged: onQuantityOrUnitChanged,
+          logTray: _logTray,
+          editingTrayItem: _editingTrayItem,
+        );
+      },
+    );
     return BlocListener<MealDetailBloc, MealDetailState>(
       bloc: _mealDetailBloc,
       listenWhen: (prev, curr) =>
           curr.hydratedMeal != null && curr.hydratedMeal != prev.hydratedMeal,
       listener: (context, state) => _onMealHydrated(state.hydratedMeal!),
-      child: SafeArea(
-        child: Scaffold(
+      // The Scaffold fills the screen so its canvas colour paints behind the
+      // status bar and the home indicator. A SafeArea around it left those
+      // insets unpainted, and they showed black. The pinned SliverAppBar
+      // clears the status bar, and the SafeArea on the body keeps the content
+      // clear of the side insets in landscape.
+      //
+      // The Builder takes the MediaQuery dependency the bottom sheet needs.
+      // On this State's own context, every frame of the keyboard animation
+      // would run didChangeDependencies and reload the day's totals.
+      child: Builder(
+        builder: (context) => Scaffold(
           backgroundColor:
-              (Theme.of(context).brightness == Brightness.dark ? AppPalette.dark : AppPalette.light).canvas,
-          body: BlocBuilder<MealDetailBloc, MealDetailState>(
-            bloc: _mealDetailBloc,
-            builder: (context, state) {
-              if (state is MealDetailInitial) {
-                return _getLoadedContent(
-                  context,
-                  state.totalQuantityConverted,
-                  state.totalKcal,
-                  state.totalCarbs,
-                  state.totalFat,
-                  state.totalProtein,
-                  state.selectedUnit,
-                  state.dayKcalConsumed,
-                  state.dayKcalGoal,
-                  state.isHydrating,
-                );
-              }
-              return const Center(child: CircularProgressIndicator());
-            },
-          ),
-        bottomSheet: BlocSelector<MealDetailBloc, MealDetailState, String>(
-          bloc: _mealDetailBloc,
-          selector: (state) => state.selectedUnit,
-          builder: (context, selectedUnit) {
-            return MealDetailBottomSheet(
-              product: meal,
-              day: _day,
-              intakeTypeEntity: intakeTypeEntity,
-              selectedUnit: selectedUnit,
-              usesImperialUnits: _usesImperialUnits,
-              mealDetailBloc: _mealDetailBloc,
-              quantityTextController: quantityTextController,
-              onQuantityOrUnitChanged: onQuantityOrUnitChanged,
-              logTray: _logTray,
-              editingTrayItem: _editingTrayItem,
-            );
-          },
-          ),
+              (Theme.of(context).brightness == Brightness.dark
+                      ? AppPalette.dark
+                      : AppPalette.light)
+                  .canvas,
+          body: body,
+          // Scaffold strips the bottom padding from the bottom sheet's
+          // MediaQuery, so the sheet's BottomSheetSafeArea would see none and
+          // leave Add behind the home indicator. Hand it the screen's insets
+          // back: its surface still paints behind the indicator, its content
+          // sits above it.
+          bottomSheet: MediaQuery(data: MediaQuery.of(context), child: sheet),
         ),
       ),
     );
@@ -480,6 +556,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                         );
                       },
                 icon: const Icon(Icons.edit_rounded),
+                tooltip: S.of(context).editMealLabel,
               ),
             ),
           ],
@@ -611,6 +688,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                     source: meal.source,
                     backendSource: meal.backendSource,
                   ),
+                  FoodSourceAttribution(backendSource: meal.backendSource),
                   meal.source == MealSourceEntity.off
                       ? const Column(
                           children: [SizedBox(height: 32), OffDisclaimer()],
