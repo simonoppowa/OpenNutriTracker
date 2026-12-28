@@ -233,12 +233,12 @@ void main() {
       },
     );
 
-    test('bread resolves to Bread, rye on a warm cache', () async {
+    test('bread resolves to Bread, white on a warm cache', () async {
       // On this path the page is the twenty the data source keeps of the
       // hundred rows the backend answers `bread` with, each with its
-      // portions, as `getSupabaseFoodsByString` would return it. Since
-      // Backend#10 "Bread, rye" leads the hundred; before it rye was rank
-      // 157, not in the hundred, and the app landed on "Bread, pita".
+      // portions, as `getSupabaseFoodsByString` would return it. White is
+      // two characters longer than rye, which leads the hundred, and has
+      // the most portions of the names that short (#1231).
       repository.fdc['bread'] = BackendPoolFixtures.freshAll(
         rankAndTruncateFoodsByName(
           BackendPoolFixtures.bread,
@@ -251,8 +251,8 @@ void main() {
       await resolveOne('bread');
       final resolved = await resolveOne('bread');
 
-      expect(resolved.selected!.name, 'Bread, rye');
-      expect(resolved.selected!.portions, hasLength(5));
+      expect(resolved.selected!.name, 'Bread, white');
+      expect(resolved.selected!.portions, hasLength(7));
       expect(resolved.confidence, 1.0);
       expect(resolved.candidates.map((m) => m.name), contains('Bread, pita'));
     });
