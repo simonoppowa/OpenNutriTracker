@@ -10,9 +10,14 @@ import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_build
 
 class _FakeRecipeRepository implements RecipeRepository {
   final List<RecipeEntity> saved = [];
+  bool failsOnce = false;
 
   @override
   Future<void> saveRecipe(RecipeEntity recipe) async {
+    if (failsOnce) {
+      failsOnce = false;
+      throw StateError('box is closed');
+    }
     saved.add(recipe);
   }
 
@@ -133,6 +138,56 @@ void main() {
       expect(repo.saved, hasLength(1));
       expect(repo.saved.single.name, 'Cake');
       expect(repo.saved.single.id, isNotEmpty);
+    });
+
+    // Two taps on Save in one frame: the button only goes away with the next.
+    // A duplicate has no id before the save, so each save would make one.
+    test('a second save of a duplicated recipe adds no second one', () async {
+      bloc.add(InitializeBuilderEvent(
+        existing: RecipeEntity(
+          id: '',
+          name: 'Cake (copy)',
+          description: null,
+          ingredients: const [],
+          totalWeightG: 0,
+          aggregatedNutrimentsPer100: MealNutrimentsEntity.empty(),
+          createdAt: DateTime.utc(2024, 1, 1),
+          updatedAt: DateTime.utc(2024, 1, 1),
+          servingsCount: null,
+        ),
+      ));
+      bloc.add(AddIngredientEvent(
+        meal: _meal('flour', kcal: 340),
+        amount: 100,
+        unit: 'g',
+      ));
+      await Future<void>.delayed(Duration.zero);
+      bloc.add(const SaveRecipeEvent());
+      bloc.add(const SaveRecipeEvent());
+      await Future<void>.delayed(Duration.zero);
+
+      expect(repo.saved, hasLength(1));
+      expect(bloc.state.didSave, isTrue);
+    });
+
+    test('a save that failed can be tried again', () async {
+      repo.failsOnce = true;
+      bloc.add(const UpdateNameEvent('Cake'));
+      bloc.add(AddIngredientEvent(
+        meal: _meal('flour', kcal: 340),
+        amount: 100,
+        unit: 'g',
+      ));
+      await Future<void>.delayed(Duration.zero);
+      bloc.add(const SaveRecipeEvent());
+      await Future<void>.delayed(Duration.zero);
+      expect(bloc.state.saveError, SaveError.unknown);
+
+      bloc.add(const SaveRecipeEvent());
+      await Future<void>.delayed(Duration.zero);
+
+      expect(repo.saved, hasLength(1));
+      expect(bloc.state.didSave, isTrue);
     });
 
     test('initialize with existing recipe sets isExistingRecipe', () async {

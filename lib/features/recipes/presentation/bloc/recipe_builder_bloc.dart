@@ -149,10 +149,20 @@ class RecipeBuilderBloc
   ) {
     if (event.index < 0 || event.index >= state.ingredients.length) return;
     final old = state.ingredients[event.index];
+    // Confirmed as it was. The stored weight stays, since it can be one the
+    // amount no longer gives: shares used to round amounts to one decimal.
+    if (event.amount == old.amount && event.unit == old.unit) return;
     final convertedG = _computeUseCase.convertAmountToGrams(
           amount: event.amount,
           unit: event.unit,
-          servingQuantityG: old.snapshotMeal.servingQuantity,
+          // Recipes imported from a share were stored without it.
+          servingQuantityG:
+              old.snapshotMeal.servingQuantity ??
+              RecipeIngredientEntity.servingWeightOf(
+                amount: old.amount,
+                unit: old.unit,
+                convertedAmountG: old.convertedAmountG,
+              ),
         ) ??
         0;
     final updated = old.copyWith(
@@ -216,6 +226,10 @@ class RecipeBuilderBloc
     SaveRecipeEvent event,
     Emitter<RecipeBuilderState> emit,
   ) async {
+    // A second tap on Save can land before the rebuild that removes the
+    // button. A duplicated recipe has no id until it is saved, so it would
+    // be stored twice.
+    if (state.isSaving || state.didSave) return;
     final trimmedName = state.name.trim();
     if (trimmedName.isEmpty) {
       emit(state.copyWith(saveError: SaveError.nameRequired));

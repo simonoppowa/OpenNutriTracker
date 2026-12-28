@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' show Locale;
 
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
@@ -13,6 +14,7 @@ import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/core/utils/locale_units.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
@@ -30,11 +32,18 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   /// second trip through onboarding has to start from a clean sheet rather
   /// than the previous run's data. See [resetSelection].
   UserDataMaskEntity userSelection = UserDataMaskEntity();
+
+  /// Whether the daily reminder was already on when onboarding started, so
+  /// that finishing asks for the notification permission only for a reminder
+  /// that is being switched on.
+  bool dailyReminderWasEnabled = false;
   final AddUserUsecase _addUserUsecase;
   final AddConfigUsecase _addConfigUsecase;
   final GetConfigUsecase _getConfigUsecase;
   final AddWeightLogUsecase _addWeightLogUsecase;
   final DailyReminderScheduler _reminderScheduler;
+  final GetProfilesUsecase? _getProfilesUsecase;
+  final String? _localeName;
   final _log = Logger('OnboardingBloc');
 
   OnboardingBloc(
@@ -42,13 +51,18 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     this._addConfigUsecase,
     this._getConfigUsecase,
     this._addWeightLogUsecase,
-    this._reminderScheduler,
-  ) : super(OnboardingInitialState()) {
+    this._reminderScheduler, {
+    GetProfilesUsecase? getProfilesUsecase,
+    @visibleForTesting String? localeName,
+  }) : _getProfilesUsecase = getProfilesUsecase,
+       _localeName = localeName,
+       super(OnboardingInitialState()) {
     on<LoadOnboardingEvent>((event, emit) async {
       emit(OnboardingLoadingState());
       await _seedUnitSelection();
       await _seedFoodSourceSelection();
-      await _seedAccentSelection();
+      await _seedAppearanceSelection();
+      await _seedDailyReminderSelection();
       emit(OnboardingLoadedState());
     });
   }
@@ -65,6 +79,13 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     userSelection = UserDataMaskEntity();
   }
 
+  /// Whether a profile is being added next to others, rather than the app
+  /// being set up for the first time. The settings they share are then in use
+  /// as they are, even one that nobody ever chose. The profile being set up is
+  /// already in the list. Without a [GetProfilesUsecase] it counts as alone.
+  bool get _otherProfilesExist =>
+      (_getProfilesUsecase?.getProfiles().length ?? 1) > 1;
+
   /// Picks the unit toggles the height/weight page opens on.
   ///
   /// A stored preference always wins. Units live in the shared app config,
@@ -73,9 +94,12 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   /// onboarding writes the units back to the shared box, it would change the
   /// first profile's units too.
   ///
-  /// Only a genuine first run falls through to the locale.
+  /// Only a genuine first run falls through to the locale. The profile count
+  /// decides that together with the stored preference, because a metric choice
+  /// from before the units were split reads as if none had been made.
   Future<void> _seedUnitSelection() async {
-    if (await _getConfigUsecase.hasExplicitUnitPreferences()) {
+    if (_otherProfilesExist ||
+        await _getConfigUsecase.hasExplicitUnitPreferences()) {
       final config = await _getConfigUsecase.getConfig();
       userSelection.heightUsesImperial = config.usesImperialHeightUnits;
       userSelection.bodyWeightUnit = config.bodyWeightUnit;
@@ -83,7 +107,9 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       return;
     }
 
-    final defaults = LocaleUnitDefaults.fromLocale(Platform.localeName);
+    final defaults = LocaleUnitDefaults.fromLocale(
+      _localeName ?? Platform.localeName,
+    );
     userSelection.heightUsesImperial = defaults.heightUsesImperial;
     userSelection.bodyWeightUnit = defaults.bodyWeightUnit;
     userSelection.foodUsesImperial = defaults.foodUsesImperial;
@@ -91,9 +117,12 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
 
   /// Picks which food databases the "Other options" page starts with.
   /// Follows the same rule as the units: a stored choice wins, and only a
-  /// first run falls back to the locale.
+  /// first run falls back to the locale. With other profiles there, having
+  /// stored nothing means every database is on, and that is kept too: the
+  /// locale would switch some of them off for everyone.
   Future<void> _seedFoodSourceSelection() async {
-    if (await _getConfigUsecase.hasExplicitFoodSourceToggles()) {
+    if (_otherProfilesExist ||
+        await _getConfigUsecase.hasExplicitFoodSourceToggles()) {
       final config = await _getConfigUsecase.getConfig();
       userSelection.foodSourceToggles = Map<String, bool>.from(
         config.foodSourceToggles,
@@ -101,17 +130,27 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       return;
     }
     userSelection.foodSourceToggles = defaultFoodSourceToggles(
-      Platform.localeName,
+      _localeName ?? Platform.localeName,
     );
   }
 
-  /// Starts the accent on the stored choice. All profiles share it and
-  /// finishing onboarding writes it back, so without this adding a second
-  /// profile would drop it. An untouched config reads as the default.
-  Future<void> _seedAccentSelection() async {
+  /// Starts the theme and accent on the stored choices. All profiles share
+  /// them and finishing onboarding writes them back, so without this adding a
+  /// second profile would drop them. An untouched config reads as the default.
+  Future<void> _seedAppearanceSelection() async {
     final config = await _getConfigUsecase.getConfig();
+    userSelection.appTheme = config.appTheme;
     userSelection.useMaterialYou = config.useMaterialYou;
     userSelection.accentColor = config.accentColor;
+  }
+
+  /// Starts the daily reminder on the stored setting, for the same reason:
+  /// without it, adding a profile would switch the reminder off for everyone
+  /// and cancel its alarm.
+  Future<void> _seedDailyReminderSelection() async {
+    final config = await _getConfigUsecase.getConfig();
+    dailyReminderWasEnabled = config.notificationsEnabled;
+    userSelection.dailyReminderEnabled = dailyReminderWasEnabled;
   }
 
   Future<void> saveOnboardingData(

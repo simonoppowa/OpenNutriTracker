@@ -32,7 +32,9 @@ import 'package:opennutritracker/core/data/repository/weight_log_repository.dart
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_custom_activity_template_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/add_intakes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/add_user_activities_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_activity_usercase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_water_intake_usecase.dart';
@@ -45,6 +47,7 @@ import 'package:opennutritracker/core/domain/usecase/delete_custom_activity_temp
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_recipe_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_weight_log_usecase.dart';
@@ -77,6 +80,7 @@ import 'package:opennutritracker/core/domain/usecase/update_intake_usecase.dart'
 import 'package:opennutritracker/core/domain/usecase/update_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
 import 'package:opennutritracker/core/utils/config_initializer.dart';
+import 'package:opennutritracker/core/utils/json_import_unit_repair.dart';
 import 'package:opennutritracker/core/utils/off_micronutrient_repair.dart';
 import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
 import 'package:opennutritracker/core/utils/env.dart';
@@ -256,6 +260,7 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator<DailyReminderScheduler>(),
+      getProfilesUsecase: locator<GetProfilesUsecase>(),
     ),
   );
   locator.registerLazySingleton<HomeBloc>(
@@ -347,6 +352,7 @@ Future<void> initLocator() async {
           locator(),
           locator(),
           locator(),
+          locator(),
         ),
   );
 
@@ -363,6 +369,9 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      addUserActivities: locator<AddUserActivitiesUsecase>(),
+      getTrackedDay: locator<GetTrackedDayUsecase>(),
+      deleteUserActivity: locator<DeleteUserActivityUsecase>(),
     ),
   );
   locator.registerFactory<MealDetailBloc>(
@@ -374,6 +383,7 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      addIntakes: locator<AddIntakesUsecase>(),
       favourites: locator<ToggleFavouriteMealUsecase>(),
       deleteIntake: locator<DeleteIntakeUsecase>(),
     ),
@@ -497,6 +507,9 @@ Future<void> initLocator() async {
   locator.registerLazySingleton<AddIntakeUsecase>(
     () => AddIntakeUsecase(locator()),
   );
+  locator.registerLazySingleton<AddIntakesUsecase>(
+    () => AddIntakesUsecase(locator()),
+  );
   locator.registerLazySingleton<DeleteIntakeUsecase>(
     () => DeleteIntakeUsecase(locator()),
   );
@@ -508,6 +521,9 @@ Future<void> initLocator() async {
   );
   locator.registerLazySingleton<AddUserActivityUsecase>(
     () => AddUserActivityUsecase(locator()),
+  );
+  locator.registerLazySingleton<AddUserActivitiesUsecase>(
+    () => AddUserActivitiesUsecase(locator()),
   );
   locator.registerLazySingleton<LogUserActivityUsecase>(
     () => LogUserActivityUsecase(locator(), locator(), locator(), locator()),
@@ -554,7 +570,7 @@ Future<void> initLocator() async {
     () => AddWeightLogUsecase(locator(), locator()),
   );
   locator.registerLazySingleton<DeleteWeightLogUsecase>(
-    () => DeleteWeightLogUsecase(locator()),
+    () => DeleteWeightLogUsecase(locator(), locator()),
   );
   locator.registerLazySingleton<GetFavouriteMealsUsecase>(
     () => GetFavouriteMealsUsecase(locator()),
@@ -589,6 +605,7 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      userRepository: locator(),
     ),
   );
   locator.registerLazySingleton(
@@ -601,6 +618,8 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      userRepository: locator(),
+      customMealDataSource: locator(),
       restoreTrackedDays:
           (
             write, {
@@ -651,7 +670,16 @@ Future<void> initLocator() async {
     () => GetRecentIngredientsUsecase(locator(), locator(), locator()),
   );
   locator.registerLazySingleton(
-    () => MergeCustomMealsUseCase(locator(), locator(), locator(), locator()),
+    () => MergeCustomMealsUseCase(
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+    ),
+  );
+  locator.registerLazySingleton<OtherProfileDiariesUsecase>(
+    () => OtherProfileDiariesUsecase(locator()),
   );
 
   // Repositories
@@ -755,6 +783,8 @@ Future<void> initLocator() async {
   // Before any screen reads the intake log: brings Open Food Facts rows a
   // released build wrote in raw grams into the app's units (#1152).
   await ensureOffMicronutrientsRepaired(hiveDBProvider);
+  // Same reason: foods the JSON import stored per oz, lb or piece.
+  await ensureJsonImportUnitsRepaired(hiveDBProvider);
   // Before Diary and Trends read the day rows: brings each in line with
   // the entries the Diary lists on its day (#1317), then rebuilds any
   // total a NaN intake left NaN (#1254).
@@ -763,6 +793,14 @@ Future<void> initLocator() async {
     locator(),
     currentGoals: _currentTrackedDayGoals,
   );
+  // Today can have been planned ahead, with the goals of that time. Home
+  // does the same when a day starts while the app is open.
+  await RefreshTodayGoalsUsecase(
+    locator(),
+    locator(),
+    locator(),
+    locator(),
+  ).refreshOnAppStart(locator());
 }
 
 /// The goals a tracked day starts from today, before activities — what
