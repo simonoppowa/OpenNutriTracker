@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
@@ -183,22 +184,24 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
 
   Future<void> _load() async {
     final user = await widget.profileBloc.getUser();
-    final today = await widget.settingsBloc.getTodayTrackedDay(
+    // Not today's row: it can hold goals the user has changed since it was
+    // created, and Save would write them over the newer ones (#1316).
+    final goals = await widget.settingsBloc.getNutrientGoalsToEdit(
       await widget.settingsBloc.getCurrentLogicalDay(),
     );
     if (!mounted) return;
     setState(() {
       _user = user;
-      _fibre = today?.fibreGoal;
-      _satFat = today?.satFatGoal;
-      _sugars = today?.sugarsGoal;
-      _sodium = today?.sodiumGoal;
-      _calcium = today?.calciumGoal;
-      _iron = today?.ironGoal;
-      _potassium = today?.potassiumGoal;
-      _magnesium = today?.magnesiumGoal;
-      _vitaminD = today?.vitaminDGoal;
-      _vitaminB12 = today?.vitaminB12Goal;
+      _fibre = goals[NutrientGoalKeys.fibre];
+      _satFat = goals[NutrientGoalKeys.satFat];
+      _sugars = goals[NutrientGoalKeys.sugars];
+      _sodium = goals[NutrientGoalKeys.sodium];
+      _calcium = goals[NutrientGoalKeys.calcium];
+      _iron = goals[NutrientGoalKeys.iron];
+      _potassium = goals[NutrientGoalKeys.potassium];
+      _magnesium = goals[NutrientGoalKeys.magnesium];
+      _vitaminD = goals[NutrientGoalKeys.vitaminD];
+      _vitaminB12 = goals[NutrientGoalKeys.vitaminB12];
       _loaded = true;
     });
     _syncControllers();
@@ -276,7 +279,21 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
         decimalStep: true);
   }
 
+  /// Set while a save runs, so a second tap on Save does nothing. A save that
+  /// fails lets the user try again.
+  bool _saving = false;
+
   Future<void> _save() async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      await _saveAndClose();
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _saveAndClose() async {
     _applyPendingTextInputs();
     // Make sure today's tracked-day row exists before we write per-
     // nutrient values onto it. updateTrackedDay creates the row from
@@ -309,7 +326,9 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
     widget.homeBloc.add(const LoadItemsEvent());
     widget.diaryBloc.add(const LoadDiaryYearEvent());
     widget.calendarDayBloc.add(RefreshCalendarDayEvent());
-    if (!mounted) return;
+    // Back during the save has closed this screen already, and it stays
+    // mounted while it leaves: another pop would close the screen below it.
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
     Navigator.of(context).pop();
   }
 

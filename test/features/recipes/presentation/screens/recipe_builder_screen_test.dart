@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
@@ -6,6 +10,8 @@ import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/compute_recipe_nutrition_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
+import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -25,33 +31,34 @@ class _FakeRecipeRepository implements RecipeRepository {
       throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }
 
-RecipeEntity _soup({required double totalWeightG}) {
+RecipeEntity _soup({required double totalWeightG, bool weighed = true}) {
+  final stock = MealEntity(
+    code: 'stock',
+    name: 'stock',
+    url: null,
+    mealQuantity: null,
+    mealUnit: 'g',
+    servingQuantity: null,
+    servingUnit: null,
+    servingSize: null,
+    nutriments: MealNutrimentsEntity(
+      energyKcal100: 90,
+      carbohydrates100: null,
+      fat100: null,
+      proteins100: null,
+      sugars100: null,
+      saturatedFat100: null,
+      fiber100: null,
+    ),
+    source: MealSourceEntity.off,
+  );
   return RecipeEntity(
     id: 'soup-1',
     name: 'Soup',
     description: null,
     ingredients: [
       RecipeIngredientEntity(
-        snapshotMeal: MealEntity(
-          code: 'stock',
-          name: 'stock',
-          url: null,
-          mealQuantity: null,
-          mealUnit: 'g',
-          servingQuantity: null,
-          servingUnit: null,
-          servingSize: null,
-          nutriments: MealNutrimentsEntity(
-            energyKcal100: 90,
-            carbohydrates100: null,
-            fat100: null,
-            proteins100: null,
-            sugars100: null,
-            saturatedFat100: null,
-            fiber100: null,
-          ),
-          source: MealSourceEntity.off,
-        ),
+        snapshotMeal: weighed ? stock : stock.asCountedInServings(),
         amount: 800,
         unit: 'g',
         convertedAmountG: 800,
@@ -65,10 +72,11 @@ RecipeEntity _soup({required double totalWeightG}) {
   );
 }
 
-Widget _app(RecipeEntity? existing) {
+Widget _app(RecipeEntity? existing, {ThemeData? theme}) {
   return ChangeNotifierProvider<EnergyUnitProvider>(
     create: (_) => EnergyUnitProvider(),
     child: MaterialApp(
+      theme: theme,
       localizationsDelegates: const [S.delegate],
       supportedLocales: S.supportedLocales,
       onGenerateRoute: (_) => MaterialPageRoute(
@@ -84,6 +92,16 @@ Widget _app(RecipeEntity? existing) {
 /// The total-weight field's two states (#1277, PR #1280 review): a weight
 /// typed in by hand has to say so, and has to have a way back to the sum.
 void main() {
+  setUpAll(() async {
+    // The app's own font: the test font is wider and would wrap sooner. Loaded
+    // here because Flutter 3.50 fails a test that still has the "fonts changed"
+    // frame pending when it ends.
+    final nunito = File('fonts/Nunito.ttf').readAsBytesSync();
+    await (FontLoader('Nunito')
+          ..addFont(Future.value(ByteData.sublistView(nunito))))
+        .load();
+  });
+
   setUpAll(() {
     final compute = ComputeRecipeNutritionUseCase();
     GetIt.instance.registerFactory<RecipeBuilderBloc>(
@@ -113,6 +131,18 @@ void main() {
         TextField,
         l10nEn.recipeTotalWeightLabel,
       );
+
+  testWidgets('a weight that stands on an unweighed food says so (#1751)', (
+    tester,
+  ) async {
+    await pumpBuilder(tester, _soup(totalWeightG: 800, weighed: false));
+    expect(find.text(l10nEn.recipeTotalWeightUnknownHelper), findsOneWidget);
+
+    await tester.enterText(weightField(), '720');
+    await tester.pumpAndSettle();
+    expect(find.text(l10nEn.recipeTotalWeightUnknownHelper), findsNothing);
+    expect(find.text(l10nEn.recipeTotalWeightManualHelper), findsOneWidget);
+  });
 
   testWidgets('a typed weight says so, and Use ingredient total undoes it', (
     tester,
@@ -269,5 +299,27 @@ void main() {
 
     expect(find.text(l10nEn.discardChangesTitle), findsNothing);
     expect(find.byType(RecipeBuilderScreen), findsNothing);
+  });
+
+  testWidgets('the servings hint is not cut off at a large font', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 3000);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(
+      _app(_soup(totalWeightG: 720), theme: buildAppTheme(AppPalette.light)),
+    );
+    await tester.pumpAndSettle();
+
+    final hint = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text(l10nEn.recipeServingsCountHelper),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(hint.didExceedMaxLines, isFalse);
   });
 }

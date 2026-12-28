@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
+import 'package:opennutritracker/core/presentation/widgets/placeholder_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/share_qr_dialog.dart';
 import 'package:opennutritracker/features/home/domain/entity/shared_meal_payload.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
@@ -23,10 +24,12 @@ import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/core/utils/vertical_list_popup_menu_selections.dart';
+import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/home/presentation/screens/import_meal_scanner_screen.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/intake_vertical_list.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -42,17 +45,22 @@ Completer<void>? _addGate;
 /// Writes like the real blocs: each under the tracked-day lock.
 class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
   @override
-  Future<void> addIntake(
+  Future<bool> addIntake(
     BuildContext context,
     String unit,
     String amountText,
     IntakeTypeEntity type,
     MealEntity meal,
     DateTime day,
-  ) => withTrackedDayLock(() async {
-    await _addGate?.future;
-    _dropLog.add('add');
-  });
+  ) async {
+    final written = await withTrackedDayLockOnProfile(() async {
+      await _addGate?.future;
+      _dropLog.add('add');
+      return true;
+    });
+    if (written == null) _dropLog.add('add dropped');
+    return written ?? false;
+  }
 }
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
@@ -337,6 +345,91 @@ void main() {
     expect(importedRecipe.aggregatedNutrimentsPer100.energyKcal100, 200);
   });
 
+  group('the time a food added from a section is logged with (#1218)', () {
+    final builtAt = DateTime(2026, 1, 1, 8);
+
+    /// When the widget had been built and the tap was about to happen.
+    late DateTime beforeTap;
+
+    Future<Object?> argumentsAfter(
+      WidgetTester tester,
+      DateTime day,
+      Future<void> Function() act,
+    ) async {
+      Object? arguments;
+      await tester.pumpWidget(
+        ChangeNotifierProvider<EnergyUnitProvider>(
+          // A fresh navigator each time.
+          key: UniqueKey(),
+          create: (_) => EnergyUnitProvider(),
+          child: MaterialApp(
+            localizationsDelegates: const [S.delegate],
+            supportedLocales: S.supportedLocales,
+            onGenerateRoute: (settings) {
+              arguments = settings.arguments;
+              return MaterialPageRoute<void>(builder: (_) => const SizedBox());
+            },
+            home: Scaffold(
+              body: IntakeVerticalList(
+                day: day,
+                title: 'Lunch',
+                listIcon: Icons.lunch_dining_outlined,
+                addMealType: AddMealType.lunchType,
+                intakeList: const [],
+                usesImperialUnits: false,
+                onDeleteIntakeCallback: (_, _) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      beforeTap = DateTime.now();
+      await act();
+      await tester.pumpAndSettle();
+      return arguments;
+    }
+
+    Future<void> import(WidgetTester tester) async {
+      await tester.tap(
+        find.byType(PopupMenuButton<VerticalListPopupMenuSelections>),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.importMealLabel));
+    }
+
+    testWidgets('is the moment of the tap, not when Home was last built', (
+      tester,
+    ) async {
+      final add = await argumentsAfter(
+        tester,
+        builtAt,
+        () => tester.tap(find.byType(PlaceholderCard)),
+      );
+      expect((add! as AddMealScreenArguments).day.isBefore(beforeTap), isFalse);
+
+      final scan = await argumentsAfter(tester, builtAt, () => import(tester));
+      expect(
+        (scan! as ImportMealScannerArguments).day.isBefore(beforeTap),
+        isFalse,
+      );
+    });
+
+    testWidgets('stays a day without a time in the Diary', (tester) async {
+      for (final day in [DateTime.utc(2025, 12, 30), DateTime(2025, 12, 30)]) {
+        final add = await argumentsAfter(
+          tester,
+          day,
+          () => tester.tap(find.byType(PlaceholderCard)),
+        );
+        expect((add! as AddMealScreenArguments).day, day);
+
+        final scan = await argumentsAfter(tester, day, () => import(tester));
+        expect((scan! as ImportMealScannerArguments).day, day);
+      }
+    });
+  });
+
   testWidgets('passes macro sort to rows and drag feedback', (tester) async {
     await tester.pumpWidget(_wrapWithMaterial(IntakeVerticalList(
       day: DateTime(2026, 1, 1),
@@ -498,6 +591,63 @@ void main() {
     },
   );
 
+  // #1315: with a meal target the header read "837 / 2439 kcal" in kJ mode,
+  // because the unit was baked into the string while both numbers were kJ.
+  Widget targetHeader({required bool usesKilojoules}) {
+    return ChangeNotifierProvider<EnergyUnitProvider>(
+      create: (_) => EnergyUnitProvider(usesKilojoules: usesKilojoules),
+      child: MaterialApp(
+        localizationsDelegates: const [S.delegate],
+        supportedLocales: S.supportedLocales,
+        home: Scaffold(
+          body: IntakeVerticalList(
+            day: DateTime(2026, 1, 1),
+            title: 'Breakfast',
+            listIcon: Icons.bakery_dining_outlined,
+            addMealType: AddMealType.breakfastType,
+            intakeList: intakes,
+            usesImperialUnits: false,
+            showMealMacros: false,
+            mealKcalTarget: 583,
+            onDeleteIntakeCallback: (_, _) {},
+          ),
+        ),
+      ),
+    );
+  }
+
+  testWidgets('meal target header shows kcal in kcal mode', (tester) async {
+    await tester.pumpWidget(targetHeader(usesKilojoules: false));
+    await tester.pump();
+
+    expect(find.text('200 / 583 ${l10nEn.kcalLabel}'), findsOneWidget);
+  });
+
+  testWidgets('meal target header shows kJ in kJ mode (#1315)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(targetHeader(usesKilojoules: true));
+    await tester.pump();
+
+    // 200 kcal * 4.184 = 836.8 -> 837; 583 kcal * 4.184 = 2439.3 -> 2439
+    expect(find.text('837 / 2439 ${l10nEn.kjLabel}'), findsOneWidget);
+    expect(find.textContaining(l10nEn.kcalLabel), findsNothing);
+  });
+
+  testWidgets('a screen reader reads the target header in kJ in kJ mode', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(targetHeader(usesKilojoules: true));
+    await tester.pump();
+
+    expect(
+      find.bySemanticsLabel('837 / 2439 ${l10nEn.kjLabel}'),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
   // Regression: at a phone-width header the title used to be starved of space
   // by a Spacer competing with the kcal summary for flex, so "Breakfast"
   // wrapped onto a second line ("Breakfas" / "t"). The title now takes an
@@ -566,12 +716,150 @@ void main() {
     );
     await tester.pump();
     // The switch takes the lock from the box swap on.
-    final switched = withTrackedDayLock(() async => _dropLog.add('switch'));
+    final switched = withProfileSwitchLock(
+      () async => _dropLog.add('switch'),
+    );
     _addGate!.complete();
     await tester.pump();
     await switched;
     await tester.pump();
 
     expect(_dropLog, ['add', 'delete', 'switch']);
+  });
+
+  // The add inside the move cannot be dropped on its own, which would leave
+  // the delete to lose the entry: the move holds the lock a switch needs.
+  testWidgets('a drag between meals that a profile switch overtakes neither '
+      'adds nor deletes', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        IntakeVerticalList(
+          day: DateTime(2026, 1, 1),
+          title: 'Lunch',
+          listIcon: Icons.lunch_dining_outlined,
+          addMealType: AddMealType.lunchType,
+          intakeList: const [],
+          usesImperialUnits: false,
+          onDeleteIntakeCallback: (_, _) {},
+        ),
+      ),
+    );
+    _dropLog.clear();
+    final target = tester.widget<DragTarget<IntakeEntity>>(
+      find.byType(DragTarget<IntakeEntity>),
+    );
+    void drop() => target.onAcceptWithDetails!(
+      DragTargetDetails(data: intakes.single, offset: Offset.zero),
+    );
+
+    final otherWrite = Completer<void>();
+    final writing = withTrackedDayLock(() => otherWrite.future);
+    final release = Completer<void>();
+    final switched = withProfileSwitchLock(() => release.future);
+    drop(); // Before the switch starts.
+    otherWrite.complete();
+    await writing;
+    await tester.pump();
+    drop(); // While it runs.
+    release.complete();
+    await switched;
+    await tester.pumpAndSettle();
+
+    expect(_dropLog, isEmpty);
+  });
+
+  testWidgets('the section title is a heading and its menu names the section', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        IntakeVerticalList(
+          day: DateTime(2026, 1, 1),
+          title: 'Breakfast',
+          listIcon: Icons.bakery_dining_outlined,
+          addMealType: AddMealType.breakfastType,
+          intakeList: intakes,
+          usesImperialUnits: false,
+          onDeleteIntakeCallback: (_, _) {},
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      tester.getSemantics(find.text('Breakfast')),
+      isSemantics(isHeader: true),
+    );
+    expect(
+      find.byTooltip(l10nEn.sectionOptionsLabel('Breakfast')),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('the header summary is read in words', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        IntakeVerticalList(
+          day: DateTime(2026, 1, 1),
+          title: 'Breakfast',
+          listIcon: Icons.bakery_dining_outlined,
+          addMealType: AddMealType.breakfastType,
+          intakeList: intakes,
+          usesImperialUnits: false,
+          onDeleteIntakeCallback: (_, _) {},
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.bySemanticsLabel(
+        '200 ${l10nEn.kcalLabel}, '
+        '20 ${l10nEn.gramUnit} ${l10nEn.carbsLabel}, '
+        '10 ${l10nEn.gramUnit} ${l10nEn.fatLabel}, '
+        '5 ${l10nEn.gramUnit} ${l10nEn.proteinLabel}',
+      ),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('at twice the font size the header summary wraps, uncut', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(360, 800),
+            textScaler: TextScaler.linear(2),
+          ),
+          child: IntakeVerticalList(
+            day: DateTime(2026, 1, 1),
+            title: 'Breakfast',
+            listIcon: Icons.bakery_dining_outlined,
+            addMealType: AddMealType.breakfastType,
+            intakeList: intakes,
+            usesImperialUnits: false,
+            onDeleteIntakeCallback: (_, _) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final summary = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text(headerWithMacros()),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(summary.didExceedMaxLines, isFalse);
   });
 }
