@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 
@@ -143,16 +145,32 @@ class ValueValidator {
       (now ?? DateTime.now()).year - 30;
 
   /// Completed years between [birthday] and today, counted on the calendar
-  /// (a birthday that hasn't come round yet this year doesn't count).
+  /// (a birthday that hasn't come round yet this year doesn't count). 0 for a
+  /// birthday in the future.
+  ///
+  /// Today is the phone's date, not the diary's: "day starts at" moves meals
+  /// to another day, not a birthday. A 29 February birthday counts from
+  /// 1 March in a year without one.
   static int ageInYears(DateTime birthday, {DateTime? now}) {
     final today = now ?? DateTime.now();
-    var age = today.year - birthday.year;
+    final born = _birthDate(birthday);
+    var age = today.year - born.year;
     final hadBirthdayThisYear =
-        today.month > birthday.month ||
-        (today.month == birthday.month && today.day >= birthday.day);
+        today.month > born.month ||
+        (today.month == born.month && today.day >= born.day);
     if (!hadBirthdayThisYear) age--;
-    return age;
+    return math.max(0, age);
   }
+
+  /// The date [birthday] was entered as. It is stored as a moment, midnight
+  /// where the phone was then, so further west it reads as the evening
+  /// before. The nearest midnight undoes a move of less than 12 hours.
+  static DateTime _birthDate(DateTime birthday) => DateTime.utc(
+    birthday.year,
+    birthday.month,
+    birthday.day,
+    birthday.hour + 12,
+  );
 
   /// Whether someone with this exact birthday is too young for the adult
   /// equations. The onboarding notice knows only the year and asks
