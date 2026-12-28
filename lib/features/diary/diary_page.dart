@@ -19,6 +19,7 @@ import 'package:opennutritracker/features/diary/presentation/widgets/diary_table
 import 'package:opennutritracker/features/diary/presentation/widgets/day_info_widget.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class DiaryPage extends StatefulWidget {
   /// Holds the day the user picked, null while the Diary is on "today". The
@@ -275,14 +276,32 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     } else {
       finalType = type.getIntakeType();
     }
-    await _mealDetailBloc.addIntake(
-      context,
-      intakeEntity.unit,
-      intakeEntity.amount.toString(),
-      finalType,
-      intakeEntity.meal,
-      DateTime.now(),
-    );
+    // As the food page does: a copy that was not stored says so.
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    String? notAdded;
+    try {
+      final written = await _mealDetailBloc.addIntake(
+        context,
+        intakeEntity.unit,
+        intakeEntity.amount.toString(),
+        finalType,
+        intakeEntity.meal,
+        DateTime.now(),
+      );
+      if (!written) notAdded = s.infoIntakeProfileChangedLabel;
+    } catch (error, stackTrace) {
+      log.severe('Copying the intake failed', error, stackTrace);
+      // Caught here, it no longer reaches crash reports on its own.
+      Sentry.captureException(error, stackTrace: stackTrace);
+      notAdded = s.infoIntakeNotSavedLabel;
+    }
+    if (notAdded != null) {
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(notAdded)));
+      return;
+    }
     _diaryBloc.add(const LoadDiaryYearEvent());
     _diaryBloc.updateHomePage();
   }

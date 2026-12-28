@@ -18,6 +18,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/search_products_usecase.dart';
@@ -203,9 +204,13 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
     DateTime day,
   ) async {
     if (failAt == writes.length) throw StateError('write failed');
-    await gate?.future;
-    writes.add((unit: unit, amount: amountText, name: meal.name, meal: meal));
-    return true;
+    // Under the lock, as the real bloc writes: a profile switch can drop it.
+    final written = await withTrackedDayLockOnProfile(() async {
+      await gate?.future;
+      writes.add((unit: unit, amount: amountText, name: meal.name, meal: meal));
+      return true;
+    });
+    return written ?? false;
   }
 }
 
@@ -785,6 +790,85 @@ void main() {
       // Oats is in the diary; retrying must not write it a second time.
       expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
       _mealDetailBloc.failAt = null;
+      await tester.tap(_logButton());
+      await tester.pumpAndSettle();
+      expect(_mealDetailBloc.writes.map((w) => w.name), ['Oats', 'Milk']);
+    });
+
+    /// Two foods on the list, ready to log.
+    Future<void> listOatsAndMilk(WidgetTester tester) async {
+      await _register([_meal('Oats'), _meal('Milk')]);
+      await _openAddMeal(tester, []);
+      await _tapPlus(tester, 'Oats');
+      await tester.pumpAndSettle();
+      await _tapPlus(tester, 'Milk');
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a profile switch that overtakes the first item logs nothing '
+        'and keeps the list', (tester) async {
+      await listOatsAndMilk(tester);
+      final otherWrite = Completer<void>();
+      final writing = withTrackedDayLock(() => otherWrite.future);
+      final switching = withProfileSwitchLock(() async {});
+
+      await tester.tap(_logButton());
+      await tester.pump();
+      otherWrite.complete();
+      await tester.pumpAndSettle();
+      await writing;
+      await switching;
+
+      // Milk used to be written to the profile switched to.
+      expect(_mealDetailBloc.writes, isEmpty);
+      expect(find.text(l10nEn.infoIntakeProfileChangedLabel), findsOneWidget);
+      expect(find.text(l10nEn.infoAddedIntakeLabel), findsNothing);
+      expect(find.text(l10nEn.bulkAddSubmitLabel(2)), findsOneWidget);
+      expect(_homeBloc.refreshed, isFalse);
+
+      await tester.tap(_logButton());
+      await tester.pumpAndSettle();
+      expect(_mealDetailBloc.writes.map((w) => w.name), ['Oats', 'Milk']);
+      expect(find.byKey(const Key('main')), findsOneWidget);
+    });
+
+    testWidgets('a list logged while a switch is running logs nothing', (
+      tester,
+    ) async {
+      await listOatsAndMilk(tester);
+      final release = Completer<void>();
+      final switching = withProfileSwitchLock(() => release.future);
+      await tester.pump();
+
+      await tester.tap(_logButton());
+      await tester.pump();
+      release.complete();
+      await tester.pumpAndSettle();
+      await switching;
+
+      expect(_mealDetailBloc.writes, isEmpty);
+      expect(find.text(l10nEn.infoIntakeProfileChangedLabel), findsOneWidget);
+      expect(find.text(l10nEn.bulkAddSubmitLabel(2)), findsOneWidget);
+    });
+
+    testWidgets('a profile switch between two items keeps the second one', (
+      tester,
+    ) async {
+      await listOatsAndMilk(tester);
+      final gate = _mealDetailBloc.gate = Completer<void>();
+
+      await tester.tap(_logButton());
+      await tester.pump();
+      final switching = withProfileSwitchLock(() async {});
+      gate.complete();
+      await tester.pumpAndSettle();
+      await switching;
+
+      expect(_mealDetailBloc.writes.map((w) => w.name), ['Oats']);
+      expect(find.text(l10nEn.infoIntakeProfileChangedLabel), findsOneWidget);
+      expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
+      expect(_homeBloc.refreshed, isTrue, reason: 'Oats was stored');
+
       await tester.tap(_logButton());
       await tester.pumpAndSettle();
       expect(_mealDetailBloc.writes.map((w) => w.name), ['Oats', 'Milk']);

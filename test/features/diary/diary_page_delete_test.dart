@@ -64,6 +64,11 @@ import '../../helpers/test_l10n.dart';
 /// These drive the delete through the page itself — swipe back a day,
 /// long-press the entry, confirm — and check which row changed.
 class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
+  _FakeMealDetailBloc([this.outcome]);
+
+  /// How a copy ends; stored when null.
+  final Future<bool> Function()? outcome;
+
   @override
   Future<bool> addIntake(
     BuildContext context,
@@ -72,7 +77,7 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
     IntakeTypeEntity type,
     MealEntity meal,
     DateTime day,
-  ) async => true;
+  ) async => await outcome?.call() ?? true;
 }
 
 class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {
@@ -430,6 +435,41 @@ void main() {
       expect(rowOf(tomorrow), isNull);
     });
   });
+
+  for (final (what, outcome, message) in [
+    (
+      'a profile switch dropped',
+      () async => false,
+      l10nEn.infoIntakeProfileChangedLabel,
+    ),
+    (
+      'that failed',
+      () async => throw StateError('disk full'),
+      l10nEn.infoIntakeNotSavedLabel,
+    ),
+  ]) {
+    testWidgets('a copy to today $what says so', (tester) async {
+      await setUpDiary(yesterdayHasRow: true);
+      locator.unregister<MealDetailBloc>();
+      locator.registerFactory<MealDetailBloc>(
+        () => _FakeMealDetailBloc(outcome),
+      );
+      await openYesterday(tester);
+      var reloads = 0;
+      final subscription = locator<DiaryBloc>().stream.listen((state) {
+        if (state is DiaryLoadedState) reloads++;
+      });
+      addTearDown(subscription.cancel);
+      final day = tester.widget<DayInfoWidget>(find.byType(DayInfoWidget));
+
+      day.onCopyIntake(day.breakfastIntake.single, null, null);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text(message), findsOneWidget);
+      expect(reloads, 0);
+    });
+  }
 
   // #1689: the calendar dots, and the streak that follows the Diary, have to
   // count the copy.
