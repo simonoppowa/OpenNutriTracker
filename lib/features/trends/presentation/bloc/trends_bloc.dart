@@ -2,9 +2,11 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/core/domain/entity/logged_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_logged_days_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
@@ -30,6 +32,10 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
   // open pull requests, keep compiling. Without it the nutrient chart is not
   // shown; the app always passes it.
   final GetNutrientDaysUsecase? _getNutrientDaysUsecase;
+  // Optional only so that tests which build the bloc without it, here and in
+  // open pull requests, keep compiling. Without it the period total is not
+  // shown; the app always passes it.
+  final GetLoggedDaysUsecase? _getLoggedDaysUsecase;
 
   /// The range of the last [LoadTrendsEvent], so a [RefreshTrendsEvent]
   /// keeps the chip the user picked. Null until the page first loads.
@@ -46,7 +52,9 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
     this._getConfigUsecase,
     this._getWaterIntakeUsecase, {
     GetNutrientDaysUsecase? getNutrientDaysUsecase,
+    GetLoggedDaysUsecase? getLoggedDaysUsecase,
   }) : _getNutrientDaysUsecase = getNutrientDaysUsecase,
+       _getLoggedDaysUsecase = getLoggedDaysUsecase,
        super(const TrendsInitial()) {
     on<RefreshTrendsEvent>((event, emit) {
       final rangeDays = _rangeDays;
@@ -89,6 +97,10 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
         );
         final user = await _getUserUsecase.getUserData();
         final nutrientDays = await _nutrientDays(dayStartMinutes);
+
+        final loggedDays = await _getLoggedDaysUsecase?.getLoggedDays(
+          dayStartMinutes,
+        );
 
         // Water totalled per logical day, as Home counts it; the card fills
         // missing days with 0.
@@ -158,6 +170,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
             caloriesProfile: user.caloriesProfile,
           ),
           usesImperialFoodUnits: config.usesImperialFoodUnits,
+          loggedDays: loggedDays,
           dayStartMinutes: dayStartMinutes,
           nutrientDays: nutrientDays,
           nutrients: _getNutrientDaysUsecase == null
