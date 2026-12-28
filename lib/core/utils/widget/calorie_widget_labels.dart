@@ -86,7 +86,7 @@ class CalorieWidgetLabels {
       gram: s.gramUnit,
       actions: {
         'actionScan': s.noResultsScanBarcode,
-        'actionFood': s.addFoodLabel,
+        'actionFood': s.calorieWidgetAddFoodLabel,
         'actionWater': s.logWaterDialogTitle,
         'actionWeight': s.weightHistoryWeightLabel,
       },
