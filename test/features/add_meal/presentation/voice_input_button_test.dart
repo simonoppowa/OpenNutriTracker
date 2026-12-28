@@ -310,6 +310,22 @@ void main() {
       expect(controller.text, 'two eggs');
     });
 
+    testWidgets('typing before the button offers to give up counts too', (
+      tester,
+    ) async {
+      final unanswered = service.ready = Completer<void>();
+      await pump(tester, locale: const Locale('en'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.mic_rounded));
+      await tester.pump(DictationSession.waitingAfter ~/ 2);
+      await tester.enterText(find.byType(TextField), 'two eggs');
+
+      unanswered.complete();
+      await tester.pump(const Duration(seconds: 10));
+      expect(service.segments, 0);
+      expect(controller.text, 'two eggs');
+    });
+
     testWidgets('moving the cursor does not give up', (tester) async {
       controller.text = 'two eggs';
       final unanswered = await tapAndWait(tester);

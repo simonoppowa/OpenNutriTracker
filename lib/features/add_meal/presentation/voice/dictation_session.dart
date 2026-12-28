@@ -55,6 +55,10 @@ class DictationSession extends ChangeNotifier {
 
   bool get isListening => _listening;
 
+  /// Whether a [start] is still waiting for the recognizer to get ready, from
+  /// the first moment on. [isWaiting] says so only after a while.
+  bool get isStarting => _starting;
+
   /// How long [start] waits for the recognizer before [isWaiting] says so.
   /// Most answers come at once, and a hasty second tap belongs to the first.
   static const waitingAfter = Duration(seconds: 1);

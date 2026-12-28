@@ -90,7 +90,7 @@ class VoiceInputButtonState extends State<VoiceInputButton> {
   /// start, and the completion would overwrite it again. The same goes for
   /// an edit while waiting for the recognizer.
   void _onControllerChanged() {
-    if ((_session.isListening || _session.isWaiting) &&
+    if ((_session.isListening || _session.isStarting) &&
         widget.controller.text != _written) {
       unawaited(_session.cancel());
     }
