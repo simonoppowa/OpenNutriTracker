@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/bmi_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -26,6 +27,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
   final AddTrackedDayUsecase _addTrackedDayUsecase;
   final GetConfigUsecase _getConfigUsecase;
   final GetKcalGoalUsecase _getKcalGoalUsecase;
+  final GetMacroGoalUsecase _getMacroGoalUsecase;
 
   ProfileBloc(
     this._getUserUsecase,
@@ -33,6 +35,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     this._addTrackedDayUsecase,
     this._getConfigUsecase,
     this._getKcalGoalUsecase,
+    this._getMacroGoalUsecase,
   ) : super(ProfileInitial()) {
     on<LoadProfileEvent>((event, emit) async {
       emit(ProfileLoadingState());
@@ -103,6 +106,8 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     trendsBloc.add(LoadTrendsEvent(rangeDays: rangeDays));
   }
 
+  /// Writes the calorie goal of [user], and the macro goals made from it, to
+  /// the row of [day], if there is one.
   Future<void> _updateTrackedDayCalorieGoal(UserEntity user, DateTime day) =>
       // The goal counts the day's activities, so it is read and written
       // with no boundary move between (#1317).
@@ -113,7 +118,15 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
             userEntity: user,
           );
 
-          await _addTrackedDayUsecase.updateDayCalorieGoal(day, totalKcalGoal);
+          await _addTrackedDayUsecase.updateDayGoals(
+            day,
+            calorieGoal: totalKcalGoal,
+            carbsGoal: await _getMacroGoalUsecase.getCarbsGoal(totalKcalGoal),
+            fatGoal: await _getMacroGoalUsecase.getFatsGoal(totalKcalGoal),
+            proteinGoal: await _getMacroGoalUsecase.getProteinsGoal(
+              totalKcalGoal,
+            ),
+          );
         }
       });
 }

@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
@@ -46,6 +47,8 @@ class _FakeGetConfigUsecase extends Fake implements GetConfigUsecase {
 }
 
 class _FakeGetKcalGoalUsecase extends Fake implements GetKcalGoalUsecase {}
+
+class _FakeGetMacroGoalUsecase extends Fake implements GetMacroGoalUsecase {}
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
   @override
@@ -85,6 +88,7 @@ void main() {
       _FakeAddTrackedDayUsecase(),
       _FakeGetConfigUsecase(),
       _FakeGetKcalGoalUsecase(),
+      _FakeGetMacroGoalUsecase(),
     );
   }
 

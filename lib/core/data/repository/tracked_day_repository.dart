@@ -155,12 +155,14 @@ class TrackedDayRepository {
 
   Future<void> updateDayMacroGoal(
     DateTime day, {
+    double? calorieGoal,
     double? carbGoal,
     double? fatGoal,
     double? proteinGoal,
   }) async {
     await _trackedDayDataSource.updateDayMacroGoals(
       day,
+      calorieGoal: calorieGoal,
       carbsGoal: carbGoal,
       fatGoal: fatGoal,
       proteinGoal: proteinGoal,
