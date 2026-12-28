@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive_io.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:meta/meta.dart';
+import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
@@ -23,8 +24,10 @@ import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/export_write_verifier.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
+import 'package:opennutritracker/features/settings/domain/custom_meal_backup.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
+import 'package:opennutritracker/features/settings/domain/health_deletions_backup.dart';
 import 'package:opennutritracker/features/settings/domain/tracked_day_boundary_record.dart';
 
 /// The two export shapes available from Settings → Export / Import App Data.
@@ -97,17 +100,18 @@ class ExportDataUsecase {
   }) : _userRepository = userRepository,
        _saveFile = saveFile;
 
-  /// Exports user activity, intake, tracked day, recipe, weight-log, Custom
-  /// activity template and favourites data, plus the profile's goal
-  /// settings, to a zip at a user-specified location, in the [format] the
-  /// user picked.
+  /// Exports user activity, intake, tracked day, recipe, custom meal,
+  /// weight-log, Custom activity template and favourites data, plus the
+  /// profile's goal settings, to a zip at a user-specified location, in the
+  /// [format] the user picked.
   ///
   /// JSON export contains JSON files only and is what the app re-imports
   /// from. CSV export contains CSV files only and is intended for
-  /// opening in a spreadsheet — recipes, photos, the weight log, Custom
-  /// activity templates, goal settings and favourites are omitted from CSV
-  /// because their shape doesn't flatten cleanly. A user who wants both can
-  /// run the export twice. See `docs/export-format.md` for the schema.
+  /// opening in a spreadsheet — recipes, custom meals, photos, the weight
+  /// log, Custom activity templates, goal settings and favourites are
+  /// omitted from CSV because their shape doesn't flatten cleanly. A user
+  /// who wants both can run the export twice. See `docs/export-format.md`
+  /// for the schema.
   ///
   /// Returns the [SavedExport] once the zip is written, or null when the
   /// user dismissed the save dialog. A save under another name than
@@ -322,7 +326,7 @@ class ExportDataUsecase {
       // weight log is a JSON-only dataset for now; templates are a small
       // JSON-only convenience. A user who needs spreadsheet-shaped
       // recipes can fall back to the dedicated Sample / Import recipes
-      // CSV path under Import Custom Food Data.
+      // CSV path under Import Custom Meal Data.
       if (format == ExportFormat.json) {
         final fullRecipes = _recipeRepository.getAllRecipesDBO();
         final recipeBytes = utf8.encode(
@@ -332,8 +336,23 @@ class ExportDataUsecase {
           ArchiveFile(recipeJsonFileName, recipeBytes.length, recipeBytes),
         );
 
+        // The saved custom meals. The diary holds only those that were
+        // logged, so without this file a restore on another device lost the
+        // rest, and left the saved meals empty (#1752).
+        final customMeals = _customMealDataSource.getAllCustomMeals();
+        final customMealBytes = utf8.encode(
+          jsonEncode(customMeals.map(CustomMealBackup.toJson).toList()),
+        );
+        archive.addFile(
+          ArchiveFile(
+            CustomMealBackup.jsonFileName,
+            customMealBytes.length,
+            customMealBytes,
+          ),
+        );
+
         // Export the current library version while preserving when it was
-        // starred. The custom-meal and recipe libraries are not exported.
+        // starred.
         final fullFavourites = await _favouriteMealRepository
             .getAllFavouritesDBO();
         final favouriteBytes = utf8.encode(
@@ -354,7 +373,7 @@ class ExportDataUsecase {
         imagePaths.addAll(
           userImagePaths(
             recipes: fullRecipes,
-            customMeals: _customMealDataSource.getAllCustomMeals(),
+            customMeals: customMeals,
             intakes: fullIntake,
             favourites: fullFavourites,
           ),
@@ -392,9 +411,10 @@ class ExportDataUsecase {
         // The profile's goal settings (#1363), so a restore after a reset or
         // a reinstall brings back the goals and not just the diary. The
         // weekly pace and the taper come from the user (#1395).
+        final config = await _configRepository.getConfigDBO();
         final users = _userRepository;
         final goalSettings = GoalSettingsBackup.fromConfigDBO(
-          await _configRepository.getConfigDBO(),
+          config,
           user: users != null && await users.hasUserData()
               ? await users.getUserDBO()
               : null,
@@ -409,6 +429,25 @@ class ExportDataUsecase {
             goalSettingsBytes,
           ),
         );
+
+        // The health records the user deleted (#1422), so the health import
+        // does not bring them back after a restore. Left out when there are
+        // none, which reads the same as a bundle from before the file.
+        final healthDeletions = HealthDeletionsBackup.toJson(
+          ConfigDataSource.datedHealthDeletions(config),
+          now: DateTime.now(),
+          lastImportAt: config.healthLastImportAt,
+        );
+        if (healthDeletions != null) {
+          final bytes = utf8.encode(healthDeletions);
+          archive.addFile(
+            ArchiveFile(
+              HealthDeletionsBackup.jsonFileName,
+              bytes.length,
+              bytes,
+            ),
+          );
+        }
       }
     });
 

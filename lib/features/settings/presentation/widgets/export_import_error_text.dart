@@ -12,6 +12,8 @@ String exportImportErrorText(S l10n, ExportImportFailureReason reason) {
       return l10n.exportImportErrorUnreadableLabel;
     case ExportImportFailureReason.writeFailed:
       return l10n.exportImportErrorWriteFailedLabel;
+    case ExportImportFailureReason.importIncomplete:
+      return l10n.exportImportErrorIncompleteLabel;
     case ExportImportFailureReason.unexpected:
       return l10n.exportImportErrorLabel;
     case ExportImportFailureReason.cancelled:

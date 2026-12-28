@@ -66,13 +66,46 @@ void main() {
     await pump(tester, breakdown(fixed: 2000));
 
     expect(find.text(l10nEn.kcalGoalInfoFixedExplanation), findsOneWidget);
-    // Fixed-goal card plus its line in the result card.
+    // Fixed-goal card plus its row in the summary card.
     expect(find.text('2000 kcal'), findsNWidgets(2));
     // 2000 + 320.
     expect(find.text('2320 kcal'), findsOneWidget);
     // The TDEE is still shown in its own step, but no longer in the sum.
     expect(find.text('3165 kcal'), findsOneWidget);
     expect(find.textContaining('2320 × 60 % ÷ 4 = 348 g'), findsOneWidget);
+  });
+
+  testWidgets('the summary has the fixed goal and activities, and the '
+      'calculated rows are gone', (tester) async {
+    await pump(tester, breakdown(fixed: 2000));
+
+    String textOf(String key) =>
+        tester.widget<Text>(find.byKey(ValueKey(key))).data!;
+    expect(
+      textOf('kcal-goal-summary-fixedGoal-label'),
+      l10nEn.fixedKcalGoalLabel,
+    );
+    expect(textOf('kcal-goal-summary-fixedGoal'), '2000 kcal');
+    expect(textOf('kcal-goal-summary-activities'), contains('320'));
+    expect(textOf('kcal-goal-summary-total'), '2320 kcal');
+    for (final term in ['maintenance', 'weightGoal', 'manualAdjustment']) {
+      expect(find.byKey(ValueKey('kcal-goal-summary-$term')), findsNothing);
+    }
+  });
+
+  testWidgets('without a fixed goal the summary has no fixed-goal row', (
+    tester,
+  ) async {
+    await pump(tester, breakdown());
+
+    expect(
+      find.byKey(const ValueKey('kcal-goal-summary-fixedGoal')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('kcal-goal-summary-maintenance')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('shows the fixed goal in kJ', (tester) async {

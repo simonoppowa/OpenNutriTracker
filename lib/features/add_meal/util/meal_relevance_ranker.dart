@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_search_match.dart';
 
 /// Scores [meal] against [query] on a 0.0-1.0 scale that is comparable
 /// across sources (OFF, Supabase backend, FDC, custom meals, ...). Existing
@@ -76,7 +77,8 @@ List<MealEntity> rankMealsByRelevance(List<MealEntity> meals, String query) {
 /// first rather than by relevance to [query]. This dedupes across sources,
 /// then keeps the user's own content (custom meals, recipes) as a tier
 /// above everything else, relevance-sorting within each tier rather than
-/// leaving the arbitrary per-source order.
+/// leaving the arbitrary per-source order. Own foods that hold the query as
+/// one piece come before those that only hold its words (#1752).
 ///
 /// Beyond exact-key duplicates, the same Open Food Facts product frequently
 /// exists as *separate* records (one product, several barcodes) — those
@@ -86,16 +88,67 @@ List<MealEntity> rankMealsByRelevance(List<MealEntity> meals, String query) {
 /// away, even if a remote result happens to share a name, and backend
 /// (FDC/BLS/...) records are never merged with anything — see the note on
 /// [_nearDuplicateKey] for why (#1164).
-List<MealEntity> mergeAndRankMeals(List<MealEntity> a, List<MealEntity> b, String query) {
+///
+/// [recentlyLogged] holds the [mealSearchKey]s of results the user has
+/// logged before (`SearchProductsResult.recentlyLoggedKeys`). Those form a
+/// tier of their own, between the user's own content and everything else,
+/// relevance-sorted within it (#576): each source's list already puts them
+/// above its remote page, and merging used to sort them back into it, so a
+/// closer remote match pushed out the food the user logs every day. An OFF
+/// product that collapses with a logged one is dropped in favour of the
+/// logged copy, whichever scores higher — it is the record the user chose.
+/// Two logged copies of one OFF product (two barcodes) collapse to one by
+/// the same rule as the rest of the list.
+/// A key that matches nothing in [a] or [b] adds nothing. The resolver
+/// passes none: it picks its match automatically and stays relevance-only.
+List<MealEntity> mergeAndRankMeals(
+  List<MealEntity> a,
+  List<MealEntity> b,
+  String query, {
+  Set<String> recentlyLogged = const {},
+}) {
   final own = <MealEntity>[];
+  final logged = <MealEntity>[];
   final rest = <MealEntity>[];
   for (final meal in _deduplicateAcrossSources([...a, ...b])) {
-    final isOwn = meal.source == MealSourceEntity.custom || meal.source == MealSourceEntity.recipe;
-    (isOwn ? own : rest).add(meal);
+    final isOwn =
+        meal.source == MealSourceEntity.custom ||
+        meal.source == MealSourceEntity.recipe;
+    if (isOwn) {
+      own.add(meal);
+    } else if (recentlyLogged.contains(mealSearchKey(meal))) {
+      logged.add(meal);
+    } else {
+      rest.add(meal);
+    }
   }
-  final collapsedRest = _collapseNearDuplicates(rest, query);
-  return [...rankMealsByRelevance(own, query), ...rankMealsByRelevance(collapsedRest, query)];
+  final collapsedLogged = _collapseNearDuplicates(logged, query);
+  final loggedNearKeys = {
+    for (final meal in collapsedLogged) _nearDuplicateKey(meal),
+  };
+  final collapsedRest = _collapseNearDuplicates([
+    for (final meal in rest)
+      if (!loggedNearKeys.contains(_nearDuplicateKey(meal))) meal,
+  ], query);
+  return [
+    ...rankMealsByRelevance(
+      own.where((meal) => mealHasPhrase(meal, query)).toList(),
+      query,
+    ),
+    ...rankMealsByRelevance(
+      own.where((meal) => !mealHasPhrase(meal, query)).toList(),
+      query,
+    ),
+    ...rankMealsByRelevance(collapsedLogged, query),
+    ...rankMealsByRelevance(collapsedRest, query),
+  ];
 }
+
+/// The key a search result is known by across the search stack: its source
+/// plus its code, falling back to its name. `SearchProductsUseCase` dedups
+/// on it and reports logged results by it ([mergeAndRankMeals]).
+String mealSearchKey(MealEntity meal) =>
+    '${meal.source.name}:${meal.code ?? meal.name ?? ''}';
 
 /// Same dedup key as `SearchProductsUseCase._deduplicateMeals` (source +
 /// code, falling back to name) so a custom meal or recipe that independently
