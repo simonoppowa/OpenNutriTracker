@@ -344,21 +344,26 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     // says so and stays on the page, so the user can try again.
     final messenger = ScaffoldMessenger.of(context);
     final s = S.of(context);
-    String? notAdded;
+    String? message;
+    var stored = true;
     try {
-      if (!await persisted) notAdded = s.infoIntakeProfileChangedLabel;
+      stored = await persisted;
+      if (!stored) message = s.infoIntakeProfileChangedLabel;
     } catch (error, stackTrace) {
       log.severe('Adding the activity failed', error, stackTrace);
       // Caught here, it no longer reaches crash reports on its own.
       Sentry.captureException(error, stackTrace: stackTrace);
-      notAdded = s.infoIntakeNotSavedLabel;
+      stored = error is ActivityNotUndoneException;
+      message = stored
+          ? s.copyToProfileFailedSnackbar
+          : s.infoIntakeNotSavedLabel;
     }
-    if (notAdded != null) {
+    if (message != null) {
       messenger
         ..removeCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(notAdded)));
-      return;
+        ..showSnackBar(SnackBar(content: Text(message)));
     }
+    if (!stored) return;
 
     // Refresh Home Page
     locator<HomeBloc>().add(const LoadItemsEvent());
@@ -367,7 +372,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     locator<DiaryBloc>().add(const LoadDiaryYearEvent());
     locator<CalendarDayBloc>().add(RefreshCalendarDayEvent());
 
-    if (!context.mounted) return;
+    if (message != null || !context.mounted) return;
     // Show snackbar and return to dashboard
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(S.of(context).infoAddedActivityLabel)),

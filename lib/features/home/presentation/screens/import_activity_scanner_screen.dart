@@ -325,14 +325,21 @@ class _ImportActivityScannerScreenState
           activity,
           item.duration,
         );
-        if (!startedOn.isCurrent ||
-            !await _activityDetailBloc.persistActivity(
-              item.duration.toString(),
-              burnedKcal,
-              activity,
-              today,
-            )) {
-          return _ImportOutcome.profileChanged;
+        try {
+          if (!startedOn.isCurrent ||
+              !await _activityDetailBloc.persistActivity(
+                item.duration.toString(),
+                burnedKcal,
+                activity,
+                today,
+              )) {
+            return _ImportOutcome.profileChanged;
+          }
+        } on ActivityNotUndoneException catch (error, stackTrace) {
+          // It is in the diary all the same, with its goal credit: offering
+          // it again would log it twice.
+          _log.severe('An activity could not be undone', error, stackTrace);
+          Sentry.captureException(error, stackTrace: stackTrace);
         }
         stored.add(item);
       }

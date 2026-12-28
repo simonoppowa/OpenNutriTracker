@@ -91,6 +91,9 @@ class DayInfoWidget extends StatefulWidget {
     UserActivityEntity userActivityEntity,
     TrackedDayEntity? trackedDayEntity,
   ) onCopyActivity;
+
+  /// Copies the whole activity section, as one step.
+  final Function(List<UserActivityEntity> activities) onCopyActivities;
   final Function(BuildContext context, IntakeEntity intake, bool usesImperialUnits)?
       onEditIntake;
   final Function(BuildContext context, UserActivityEntity activity)?
@@ -115,6 +118,7 @@ class DayInfoWidget extends StatefulWidget {
     required this.onCopyIntake,
     required this.onCopyIntakes,
     required this.onCopyActivity,
+    required this.onCopyActivities,
     this.onEditIntake,
     this.onEditActivity,
     this.breakfastKcalTarget = 0,
@@ -314,11 +318,10 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 userActivityList: widget.userActivities,
                 onItemLongPressedCallback: onActivityItemLongPressed,
                 onItemTappedCallback: widget.onEditActivity,
-                onCopyActivityCallback:
+                onCopyActivitiesCallback:
                     _showsCurrentDay
                         ? null
-                        : (activity) =>
-                            widget.onCopyActivity(activity, widget.trackedDayEntity),
+                        : widget.onCopyActivities,
               ),
             ],
             // #150 follow-up: a 0% share hides an empty section so OMAD users
