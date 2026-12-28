@@ -227,6 +227,9 @@ Future<void> _search(WidgetTester tester, String query) async {
   // the test; it finds the submitted query already answered.
   await tester.pump(const Duration(seconds: 1));
   await tester.pumpAndSettle();
+  // Asked for by name, whichever source typing leads to.
+  await tester.tap(find.widgetWithText(ChoiceChip, l10nEn.allItemsLabel));
+  await tester.pumpAndSettle();
 }
 
 void main() {
