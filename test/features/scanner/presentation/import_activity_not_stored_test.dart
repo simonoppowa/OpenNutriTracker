@@ -168,6 +168,27 @@ void main() {
     expect(find.byType(ImportActivityScannerScreen), findsNothing);
   });
 
+  // Offering it again would log it twice.
+  testWidgets('an activity that failed but could not be taken back is not '
+      'offered again', (tester) async {
+    await openConfirm(tester);
+    bloc
+      ..notUndoneOn = _workout[0].code
+      ..failOn = _workout[1].code;
+
+    await confirm(tester);
+
+    expect(bloc.stored, [_workout[0].code]);
+    expect(find.text(l10nEn.importActivityConfirmTitle(2)), findsOneWidget);
+    expect(reloads.diaryReloaded, isTrue);
+
+    bloc.failOn = null;
+    await confirm(tester);
+
+    expect(bloc.stored, [for (final activity in _workout) activity.code]);
+    expect(find.text(l10nEn.importActivitySuccessLabel), findsOneWidget);
+  });
+
   testWidgets('declining the rest leaves the import screen usable', (
     tester,
   ) async {
@@ -207,6 +228,7 @@ void main() {
 class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {
   final stored = <String>[];
   String? failOn;
+  String? notUndoneOn;
 
   /// Set to make every write wait for it.
   Completer<void>? gate;
@@ -222,6 +244,9 @@ class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {
       await gate?.future;
       if (activityEntity.code == failOn) throw StateError('disk full');
       stored.add(activityEntity.code);
+      if (activityEntity.code == notUndoneOn) {
+        throw ActivityNotUndoneException('disk full');
+      }
       return true;
     });
     return written ?? false;

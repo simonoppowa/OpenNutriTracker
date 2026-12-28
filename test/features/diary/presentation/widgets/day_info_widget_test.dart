@@ -112,6 +112,7 @@ Future<void> _pumpOmadDay(
             onCopyIntake: (intake, _, _) => onCopyIntake?.call(intake),
             onCopyIntakes: (_, _, _) {},
             onCopyActivity: (_, _) {},
+            onCopyActivities: (_) {},
             breakfastSharePct: 0,
             lunchSharePct: 0,
             dinnerSharePct: 100,

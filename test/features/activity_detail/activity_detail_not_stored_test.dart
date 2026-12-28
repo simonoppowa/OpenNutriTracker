@@ -14,6 +14,7 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
+import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_custom_activity_template_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_activity_usercase.dart';
@@ -23,6 +24,7 @@ import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart'
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
@@ -46,6 +48,7 @@ void main() {
     late Box<UserActivityDBO> activities;
     late Box<TrackedDayDBO> days;
     late _FailingAddTrackedDay addTrackedDay;
+    late _FailingDelete deleteActivity;
     late ActivityDetailBloc bloc;
 
     setUpAll(registerHiveAdaptersOnce);
@@ -76,6 +79,10 @@ void main() {
       );
       final dayRepository = TrackedDayRepository(TrackedDayDataSource(db));
       addTrackedDay = _FailingAddTrackedDay(dayRepository);
+      deleteActivity = _FailingDelete(
+        activityRepository,
+        ConfigRepository(ConfigDataSource(db)),
+      );
       bloc = ActivityDetailBloc(
         _FakeGetUser(),
         AddUserActivityUsecase(activityRepository),
@@ -85,10 +92,7 @@ void main() {
         _FakeAddTemplate(),
         _FakeGetTemplates(),
         getTrackedDay: GetTrackedDayUsecase(dayRepository),
-        deleteUserActivity: DeleteUserActivityUsecase(
-          activityRepository,
-          ConfigRepository(ConfigDataSource(db)),
-        ),
+        deleteUserActivity: deleteActivity,
       );
     });
 
@@ -142,7 +146,45 @@ void main() {
         expect(activities.values, hasLength(1));
         expect(days.values.single.calorieGoal, 2100);
       });
+
+      test('an activity that a failed $step goal update could not take back '
+          'keeps its goal credit, and the error says it is there', () async {
+        fail();
+        deleteActivity.fail = true;
+
+        await expectLater(
+          persist(),
+          throwsA(
+            isA<ActivityNotUndoneException>().having(
+              (e) => e.cause,
+              'cause',
+              isStateError,
+            ),
+          ),
+        );
+
+        expect(activities.values, hasLength(1));
+        final row = days.values.single;
+        expect(row.calorieGoal, 2100);
+        expect(row.carbsGoal, 200 + MacroCalc.getTotalCarbsGoal(300));
+        expect(row.fatGoal, 60 + MacroCalc.getTotalFatsGoal(300));
+        expect(row.proteinGoal, 90 + MacroCalc.getTotalProteinsGoal(300));
+      });
     }
+
+    test('the macro goals go back even if the calorie goal cannot', () async {
+      addTrackedDay
+        ..failMacros = true
+        ..failRestore = true;
+
+      await expectLater(persist(), throwsStateError);
+
+      expect(activities.values, isEmpty);
+      final row = days.values.single;
+      expect(row.carbsGoal, 200);
+      expect(row.fatGoal, 60);
+      expect(row.proteinGoal, 90);
+    });
   });
 
   group('the activity page', () {
@@ -247,6 +289,20 @@ void main() {
       expect(bloc.stored, 1);
       expect(find.byType(ActivityDetailScreen), findsNothing);
     });
+
+    testWidgets('does not say that nothing was added when the activity could '
+        'not be taken back, and shows it', (tester) async {
+      await open(tester);
+
+      bloc.notUndone = true;
+      await tapAdd(tester);
+
+      expect(find.text(l10nEn.copyToProfileFailedSnackbar), findsOneWidget);
+      expect(find.text(l10nEn.infoIntakeNotSavedLabel), findsNothing);
+      expect(find.text(l10nEn.infoAddedActivityLabel), findsNothing);
+      expect(find.byType(ActivityDetailScreen), findsOneWidget);
+      expect(reloads.diaryReloaded, isTrue);
+    });
   });
 }
 
@@ -254,8 +310,15 @@ void main() {
 class _FailingAddTrackedDay extends AddTrackedDayUsecase {
   bool failCalories = false;
   bool failMacros = false;
+  bool failRestore = false;
 
   _FailingAddTrackedDay(super.repository);
+
+  @override
+  Future<void> updateDayCalorieGoal(DateTime day, double calorieGoal) async {
+    if (failRestore) throw StateError('disk full');
+    await super.updateDayCalorieGoal(day, calorieGoal);
+  }
 
   @override
   Future<void> increaseDayCalorieGoal(DateTime day, double amount) async {
@@ -286,6 +349,20 @@ class _FailingAddTrackedDay extends AddTrackedDayUsecase {
   }
 }
 
+class _FailingDelete extends DeleteUserActivityUsecase {
+  bool fail = false;
+
+  _FailingDelete(super.activities, super.config);
+
+  @override
+  Future<UserActivityEntity?> deleteUserActivity(
+    UserActivityEntity activityEntity,
+  ) async {
+    if (fail) throw StateError('delete failed');
+    return super.deleteUserActivity(activityEntity);
+  }
+}
+
 class _FakeGetUser extends Fake implements GetUserUsecase {}
 
 class _FakeAddTemplate extends Fake
@@ -303,6 +380,7 @@ class _FakeGetMacroGoal extends Fake implements GetMacroGoalUsecase {}
 class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {
   int stored = 0;
   bool fail = false;
+  bool notUndone = false;
 
   @override
   ActivityDetailState get state => ActivityDetailLoadingState();
@@ -320,6 +398,7 @@ class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {
     final written = await withTrackedDayLockOnProfile(() async {
       if (fail) throw StateError('disk full');
       stored++;
+      if (notUndone) throw ActivityNotUndoneException('disk full');
       return true;
     });
     return written ?? false;

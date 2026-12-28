@@ -532,6 +532,30 @@ void main() {
     });
   }
 
+  testWidgets('a copied activity that failed but could not be taken back does '
+      'not read as not added, and shows', (tester) async {
+    await setUpDiary(yesterdayHasRow: true);
+    locator.unregister<ActivityDetailBloc>();
+    locator.registerFactory<ActivityDetailBloc>(
+      () => _FakeActivityDetailBloc(
+        () async => throw ActivityNotUndoneException('disk full'),
+      ),
+    );
+    await openYesterday(tester);
+    var reloads = 0;
+    final subscription = locator<DiaryBloc>().stream.listen((state) {
+      if (state is DiaryLoadedState) reloads++;
+    });
+    addTearDown(subscription.cancel);
+    final day = tester.widget<DayInfoWidget>(find.byType(DayInfoWidget));
+
+    day.onCopyActivity(customActivity(), null);
+    await settle(tester);
+
+    expect(find.text(l10nEn.copyToProfileFailedSnackbar), findsOneWidget);
+    expect(reloads, 1);
+  });
+
   // The weight that decides the calories is read first, and a switch can
   // finish during that read. The write alone would not notice.
   testWidgets('a copied activity is not stored in a profile switched to '

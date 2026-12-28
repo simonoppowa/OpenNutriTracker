@@ -58,6 +58,9 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
   DateTime get _selectedDate => _pickedDay.value ?? _currentDate;
   DateTime get _focusedDate => _selectedDate;
 
+  // The activities of the sections being copied right now, by id.
+  final _copyingActivities = <String>{};
+
   // The "today" the day view was last loaded for, so a reload that moves
   // it (a day-boundary change, or a resume past the boundary) moves the
   // day view along with it.
@@ -184,6 +187,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
                 onCopyIntake: _onCopyIntakeItem,
                 onCopyIntakes: _onCopyIntakeItems,
                 onCopyActivity: _onCopyActivityItem,
+                onCopyActivities: _onCopyActivityItems,
                 onEditIntake: _onEditIntakeItem,
                 onEditActivity: _onEditActivityItem,
                 usesImperialUnits: usesImperialUnits,
@@ -347,6 +351,43 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     _diaryBloc.updateHomePage();
   }
 
+  /// Copies the whole activity section to today: all of its entries or none,
+  /// with one message and one reload.
+  void _onCopyActivityItems(List<UserActivityEntity> activities) async {
+    final ids = [for (final activity in activities) activity.id];
+    // Picked again before the first copy was stored: that one will do.
+    if (ids.any(_copyingActivities.contains)) return;
+    _copyingActivities.addAll(ids);
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    String? message;
+    var stored = false;
+    try {
+      stored = await _activityDetailBloc.copyActivities(
+        activities,
+        DateTime.now(),
+      );
+      if (!stored) message = s.infoIntakeProfileChangedLabel;
+    } catch (error, stackTrace) {
+      log.severe('Copying the activity section failed', error, stackTrace);
+      Sentry.captureException(error, stackTrace: stackTrace);
+      stored = error is ActivityNotUndoneException;
+      message = stored
+          ? s.copyToProfileFailedSnackbar
+          : s.infoIntakeNotSavedLabel;
+    } finally {
+      _copyingActivities.removeAll(ids);
+    }
+    if (message != null) {
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+    if (!stored) return;
+    _diaryBloc.add(const LoadDiaryYearEvent());
+    _diaryBloc.updateHomePage();
+  }
+
   void _onCopyActivityItem(
     UserActivityEntity userActivityEntity,
     TrackedDayEntity? trackedDayEntity,
@@ -357,7 +398,8 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     final startedOn = ProfileStamp.now();
     final messenger = ScaffoldMessenger.of(context);
     final s = S.of(context);
-    String? notAdded;
+    String? message;
+    var stored = true;
     try {
       final String quantity;
       final double burnedKcal;
@@ -384,20 +426,24 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
             activity,
             DateTime.now(),
           )) {
-        notAdded = s.infoIntakeProfileChangedLabel;
+        stored = false;
+        message = s.infoIntakeProfileChangedLabel;
       }
     } catch (error, stackTrace) {
       log.severe('Copying the activity failed', error, stackTrace);
       // Caught here, it no longer reaches crash reports on its own.
       Sentry.captureException(error, stackTrace: stackTrace);
-      notAdded = s.infoIntakeNotSavedLabel;
+      stored = error is ActivityNotUndoneException;
+      message = stored
+          ? s.copyToProfileFailedSnackbar
+          : s.infoIntakeNotSavedLabel;
     }
-    if (notAdded != null) {
+    if (message != null) {
       messenger
         ..removeCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(notAdded)));
-      return;
+        ..showSnackBar(SnackBar(content: Text(message)));
     }
+    if (!stored) return;
     _diaryBloc.add(const LoadDiaryYearEvent());
     _diaryBloc.updateHomePage();
   }

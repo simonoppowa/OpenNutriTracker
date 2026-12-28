@@ -34,6 +34,7 @@ import 'package:opennutritracker/core/domain/usecase/add_custom_activity_templat
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intakes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/add_user_activities_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_activity_usercase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_water_intake_usecase.dart';
@@ -368,6 +369,7 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      addUserActivities: locator<AddUserActivitiesUsecase>(),
       getTrackedDay: locator<GetTrackedDayUsecase>(),
       deleteUserActivity: locator<DeleteUserActivityUsecase>(),
     ),
@@ -519,6 +521,9 @@ Future<void> initLocator() async {
   );
   locator.registerLazySingleton<AddUserActivityUsecase>(
     () => AddUserActivityUsecase(locator()),
+  );
+  locator.registerLazySingleton<AddUserActivitiesUsecase>(
+    () => AddUserActivitiesUsecase(locator()),
   );
   locator.registerLazySingleton<LogUserActivityUsecase>(
     () => LogUserActivityUsecase(locator(), locator(), locator(), locator()),
