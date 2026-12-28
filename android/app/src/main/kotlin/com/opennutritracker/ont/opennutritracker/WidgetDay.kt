@@ -7,16 +7,17 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import org.json.JSONObject
 
 /**
  * The logical day a widget's stored snapshot belongs to, read from the
  * `day` and `offsetMinutes` every snapshot carries. The same rule as
- * `DayBoundaryCalc` on the Dart side: subtract the offset, then take the
- * local date.
+ * `DayBoundaryCalc` on the Dart side and `CalorieWidgetProvider`: take the
+ * offset off the clock reading, not off elapsed time, so a clock change the
+ * same night does not move the boundary.
  */
 internal class WidgetDay private constructor(
     private val date: LocalDate,
@@ -25,9 +26,7 @@ internal class WidgetDay private constructor(
     /** How today relates to the snapshot's day: 0 on that day, 1 on the
      * next, negative when the clock or the time zone moved back past it. */
     fun daysSince(): Long {
-        val today = Instant.now().minusSeconds(offsetMinutes * 60)
-            .atZone(ZoneId.systemDefault())
-            .toLocalDate()
+        val today = LocalDateTime.now().minusMinutes(offsetMinutes).toLocalDate()
         return today.toEpochDay() - date.toEpochDay()
     }
 
@@ -41,12 +40,15 @@ internal class WidgetDay private constructor(
         provider: Class<out AppWidgetProvider>,
         daysAhead: Long,
     ) {
-        // `atStartOfDay` resolves a midnight that a clock change skips or
-        // repeats to the first moment of the new date.
-        val start = date.plusDays(daysAhead)
-            .atStartOfDay(ZoneId.systemDefault())
-            .toInstant()
-            .plusSeconds(offsetMinutes * 60 + 1)
+        // When the clock reads the offset on that date. A boundary a clock
+        // change skips resolves to the change itself, the first moment past
+        // it, and one it repeats to the earlier of the two.
+        val zone = ZoneId.systemDefault()
+        val boundary = date.plusDays(daysAhead).atStartOfDay().plusMinutes(offsetMinutes)
+        val skipped = zone.rules.getTransition(boundary)?.takeIf { it.isGap }
+        val start = (skipped?.instant ?: boundary.atZone(zone).toInstant())
+            // A second past the boundary, so the update reads the new day.
+            .plusSeconds(1)
         context.getSystemService(AlarmManager::class.java)?.setWindow(
             AlarmManager.RTC,
             start.toEpochMilli(),
