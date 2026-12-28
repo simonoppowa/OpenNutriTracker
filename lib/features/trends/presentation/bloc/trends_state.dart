@@ -21,6 +21,9 @@ class TrendsLoaded extends TrendsState {
   final List<TrackedDayEntity> days; // tracked days over the selected window
   final List<TrackedDayEntity> priorWeek; // the 7 days before this week
   final List<WeightLogEntity> weight; // full weight history, windowed in the UI
+  // The day right before the window, if tracked: a streak that runs up to
+  // yesterday can start there (#549). Null for "All", which has none.
+  final TrackedDayEntity? dayBeforeWindow;
   // #1287: the full history; empty hides the card.
   final List<BodyFatLogEntity> bodyFat;
   final BodyWeightUnit bodyWeightUnit;
@@ -39,6 +42,7 @@ class TrendsLoaded extends TrendsState {
     required this.days,
     required this.priorWeek,
     required this.weight,
+    this.dayBeforeWindow,
     this.bodyFat = const [],
     required this.bodyWeightUnit,
     required this.targetWeightKg,
@@ -71,6 +75,7 @@ class TrendsLoaded extends TrendsState {
         days,
         priorWeek,
         weight,
+        dayBeforeWindow,
         bodyFat,
         bodyWeightUnit,
         targetWeightKg,
