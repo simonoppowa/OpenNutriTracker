@@ -78,6 +78,45 @@ void main() {
       }
     });
 
+    for (final (usesImperialUnits, heights) in [
+      (
+        false,
+        [1.5, 2.0, 30.0, 95.0, 95.3, 100.99, 101.0, 101.2, 170.18, 300.0],
+      ),
+      (true, [1.1, 3.0, 5.9, 10.95, 11.0, 11.1, 15.0]),
+    ]) {
+      final unit = usesImperialUnits ? 'ft' : 'cm';
+      final step = usesImperialUnits ? 0.05 : 0.5;
+
+      for (final height in heights) {
+        test('$height $unit is the middle value of the ruler', () {
+          final minHeight = minSelectableHeight(height, usesImperialUnits);
+          final maxHeight = maxSelectableHeight(height, usesImperialUnits);
+          final divisions = heightDivisions(height, usesImperialUnits);
+
+          expect(minHeight, greaterThanOrEqualTo(1));
+          expect(minHeight, lessThan(maxHeight));
+          expect((minHeight + maxHeight) / 2, closeTo(height, 1e-9));
+          // The ruler opens on the middle value, so there has to be one.
+          expect(divisions.isEven, isTrue);
+          expect((maxHeight - minHeight) / divisions, closeTo(step, 1e-9));
+        });
+      }
+    }
+
+    test('a low height reaches down to 1 and as far up', () {
+      expect(minSelectableHeight(30, false), 1);
+      expect(maxSelectableHeight(30, false), 59);
+    });
+
+    test('a height at or below the minimum still gets a whole range', () {
+      for (final height in [-200.0, 0.0, 1.0]) {
+        expect(minSelectableHeight(height, false), 1);
+        expect(maxSelectableHeight(height, false), 101);
+        expect(heightDivisions(height, false), 200);
+      }
+    });
+
     test('selected values are clamped to computed minimum', () {
       expect(clampHeightSelection(0.5, 1), 1);
       expect(clampWeightSelection(0.5, 1), 1);
