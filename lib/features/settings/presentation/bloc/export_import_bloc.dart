@@ -2,7 +2,10 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
+import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/download_sample_csv_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/download_sample_json_usecase.dart';
@@ -12,6 +15,7 @@ import 'package:opennutritracker/features/settings/domain/usecase/import_meals_c
 import 'package:opennutritracker/features/settings/domain/usecase/import_meals_json_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_recipes_csv_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_recipes_json_usecase.dart';
+import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 
 part 'export_import_event.dart';
@@ -85,10 +89,11 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
     });
 
     on<ImportDataEvent>((event, emit) async {
+      var previousTargets = const <int, int>{};
       try {
         emit(ExportImportLoadingState());
 
-        final previousTargets = await _weekdayKcalTargets();
+        previousTargets = await _weekdayKcalTargets();
         final result = event.format == ExportFormat.csv
             ? await _importDataUsecase.importDataCsv()
             : await _importDataUsecase.importData(
@@ -104,13 +109,15 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
         if (result) {
           await _syncTodayGoals(previousTargets);
           emit(ExportImportSuccess());
+          _reloadAfterRestore();
         } else {
           emit(ExportImportInitial());
         }
       } catch (e, stackTrace) {
+        final incomplete = _isIncomplete(e);
+        if (incomplete) await _syncTodayGoals(previousTargets);
         emit(_failed('Import (${event.format.name})', e, stackTrace));
-      } finally {
-        _reloadProfile();
+        if (incomplete) _reloadAfterRestore();
       }
     });
 
@@ -127,10 +134,15 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
             skipped: result.skipped,
             anyHadBarcode: result.anyImportedHadBarcode,
           ));
+          _reloadEntries();
         }
       } catch (e, stackTrace) {
         _log.severe('Import meals CSV failed', e, stackTrace);
-        emit(CsvImportErrorState(e.toString()));
+        _emitImportFailed(
+          emit,
+          e,
+          otherwise: CsvImportErrorState(e.toString()),
+        );
       }
     });
 
@@ -145,10 +157,15 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
             imported: result.imported,
             skipped: result.skippedRows,
           ));
+          _reloadEntries();
         }
       } catch (e, stackTrace) {
         _log.severe('Import recipes CSV failed', e, stackTrace);
-        emit(CsvImportErrorState(e.toString()));
+        _emitImportFailed(
+          emit,
+          e,
+          otherwise: CsvImportErrorState(e.toString()),
+        );
       }
     });
 
@@ -198,10 +215,15 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
             savedAsCustomMeals: result.savedAsCustomMeals,
             errorMessages: result.errorMessages,
           ));
+          _reloadEntries();
         }
       } catch (e, stackTrace) {
         _log.severe('Import meals JSON failed', e, stackTrace);
-        emit(JsonImportErrorState([e.toString()]));
+        _emitImportFailed(
+          emit,
+          e,
+          otherwise: JsonImportErrorState([e.toString()]),
+        );
       }
     });
 
@@ -219,10 +241,15 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
             skipped: result.skippedRecipes,
             errorMessages: result.errorMessages,
           ));
+          _reloadEntries();
         }
       } catch (e, stackTrace) {
         _log.severe('Import recipes JSON failed', e, stackTrace);
-        emit(RecipeJsonImportErrorState([e.toString()]));
+        _emitImportFailed(
+          emit,
+          e,
+          otherwise: RecipeJsonImportErrorState([e.toString()]),
+        );
       }
     });
 
@@ -289,15 +316,50 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
     }
   }
 
-  /// Drops the user the Profile page loaded before the import.
+  /// Whether an import that threw [error] may have stored part of its file.
+  static bool _isIncomplete(Object error) =>
+      error is ExportImportFailure &&
+      error.reason == ExportImportFailureReason.importIncomplete;
+
+  /// Ends a meal or recipe import that threw [error]. [otherwise] is the
+  /// state for a file that could not be read, when nothing was stored.
+  void _emitImportFailed(
+    Emitter<ExportImportState> emit,
+    Object error, {
+    required ExportImportState otherwise,
+  }) {
+    if (!_isIncomplete(error)) return emit(otherwise);
+    emit(const ExportImportError(ExportImportFailureReason.importIncomplete));
+    _reloadEntries();
+  }
+
+  /// Has every screen that keeps entries, recipes or saved meals loaded read
+  /// them again.
   ///
-  /// Every edit there writes that whole user back, which would undo the
-  /// restored weekly pace and calorie taper (#1395). It is done here and
-  /// not in the dialog because an import that fails halfway has already
-  /// written them, and the dialog can be dismissed while it runs.
-  void _reloadProfile() {
-    if (!locator.isRegistered<ProfileBloc>()) return;
-    locator<ProfileBloc>().add(LoadProfileEvent());
+  /// It is done here and not in the dialogs because an import that fails
+  /// halfway has already stored some, and a dialog can be dismissed while
+  /// the import runs.
+  void _reloadEntries() {
+    if (!locator.isRegistered<HomeBloc>()) return;
+    locator<HomeBloc>().add(const LoadItemsEvent());
+    reloadDiaryAndTrends();
+    locator<RecipesBloc>().add(const LoadRecipesEvent());
+    locator<CustomMealsBloc>().add(LoadCustomMealsEvent());
+  }
+
+  /// [_reloadEntries], and what a full restore can replace besides: the
+  /// goal settings (#1363), which the Settings dialogs read from their
+  /// bloc, and the user the Profile page loaded before the import. Every
+  /// edit there writes that whole user back, which would undo the restored
+  /// weekly pace and calorie taper (#1395).
+  void _reloadAfterRestore() {
+    _reloadEntries();
+    if (locator.isRegistered<SettingsBloc>()) {
+      locator<SettingsBloc>().add(LoadSettingsEvent());
+    }
+    if (locator.isRegistered<ProfileBloc>()) {
+      locator<ProfileBloc>().add(LoadProfileEvent());
+    }
   }
 
   /// The state to emit when [operation] threw [error].

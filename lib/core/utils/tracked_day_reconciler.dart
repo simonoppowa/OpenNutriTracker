@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
@@ -20,6 +21,7 @@ typedef TrackedDayGoals = ({
   double? carbs,
   double? fat,
   double? protein,
+  UserWeightGoalDBO? weightGoal,
 });
 
 /// Below this a total counts as zero: summing the same entries in another
@@ -343,6 +345,7 @@ TrackedDayDBO? _newRow(
         nearest.proteinGoal,
         MacroCalc.getTotalProteinsGoal(burned),
       ),
+      weightGoal: nearest.weightGoal,
     );
   }
   if (base == null) return null;
@@ -369,6 +372,7 @@ TrackedDayDBO? _newRow(
     vitaminDGoal: nearest?.vitaminDGoal,
     vitaminB12Goal: nearest?.vitaminB12Goal,
     magnesiumGoal: nearest?.magnesiumGoal,
+    weightGoal: base.weightGoal,
   );
 }
 
@@ -526,7 +530,22 @@ Future<int> restoreTrackedDays(
 }) => withTrackedDayLock(() async {
   final offset = _offsetMinutesNow(configDataSource);
   final deviceCredit = _burnedByDay(db.userActivityBox.values, offset);
-  await write();
+  try {
+    await write();
+  } catch (_) {
+    // The rows are written last, so the archive's are not in yet, but its
+    // entries may be: the device's rows count and credit those now.
+    try {
+      await reconcileTrackedDays(
+        db,
+        offsetMinutes: offset,
+        creditedBurned: deviceCredit,
+      );
+    } catch (e, stack) {
+      _log.warning('Could not repair the days of a failed restore', e, stack);
+    }
+    rethrow;
+  }
   final keyedBy = keyedByOffsetMinutes ?? 0;
   final importKeyedBy = keyedByOffsetMinutes == null ? offset : null;
   // Keyed like the upsert: a repeated id is stored once, as its last

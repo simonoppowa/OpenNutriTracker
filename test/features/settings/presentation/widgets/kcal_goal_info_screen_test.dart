@@ -132,6 +132,7 @@ void main() {
       expect(find.text('2720 kcal'), findsOneWidget);
       // Its own step card only, not the result card as well.
       expect(find.text('Your TDEE'), findsOneWidget);
+      expect(find.text('Estimated maintenance (TDEE)'), findsNothing);
     });
 
     testWidgets('says nothing about weekdays on a day without a target', (
@@ -140,7 +141,7 @@ void main() {
       await _pump(tester, maleBreakdown());
 
       expect(find.textContaining('Target for'), findsNothing);
-      expect(find.text('Your TDEE'), findsNWidgets(2));
+      expect(find.text('Estimated maintenance (TDEE)'), findsOneWidget);
     });
 
     testWidgets('shows PAL and PA values from the IOM tables', (tester) async {
@@ -267,6 +268,27 @@ void main() {
       );
     });
 
+    testWidgets('a weekly rate names itself in the summary, not the goal', (
+      tester,
+    ) async {
+      // The rate wins over the goal, so the goal's name can contradict the
+      // number beside it.
+      final breakdown = KcalGoalBreakdownEntity.compute(
+        user: _buildUser(
+          goal: UserWeightGoalEntity.maintainWeight,
+          weeklyWeightGoalKg: -0.5,
+        ),
+        totalKcalActivities: 0,
+      );
+      await _pump(tester, breakdown);
+
+      expect(
+        find.text(l10nEn.kcalGoalInfoSummaryGoalRow('Maintain Weight')),
+        findsNothing,
+      );
+      expect(find.text(l10nEn.weeklyWeightGoalLabel), findsNWidgets(2));
+    });
+
     testWidgets('female profile uses the female formula constants only', (
       tester,
     ) async {
@@ -318,6 +340,21 @@ void main() {
       expect(find.textContaining('× 40 % ÷ 4'), findsOneWidget);
       expect(find.textContaining('× 30 % ÷ 9'), findsOneWidget);
       expect(find.textContaining('× 30 % ÷ 4'), findsOneWidget);
+    });
+
+    // Edge-to-edge draws the navigation bar over the list; its end clears
+    // the bar so the last row is not under it.
+    testWidgets('the list ends above the navigation bar', (tester) async {
+      // A 48 dp bar; _pump renders at 1x.
+      tester.view.padding = const FakeViewPadding(bottom: 48);
+      tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+      await _pump(tester, maleBreakdown());
+
+      final padding = tester.widget<ListView>(find.byType(ListView)).padding!;
+      expect(
+        padding.resolve(TextDirection.ltr).bottom,
+        greaterThanOrEqualTo(48),
+      );
     });
   });
 }

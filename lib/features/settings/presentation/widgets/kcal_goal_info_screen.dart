@@ -8,11 +8,13 @@ import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
 import 'package:opennutritracker/core/utils/weekday_name.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
+import 'package:provider/provider.dart';
 
 /// Transparency screen: shows every variable and intermediate step behind
 /// today's kcal goal, so the number on the home screen is fully auditable
@@ -65,9 +67,13 @@ class _KcalGoalInfoScreenState extends State<KcalGoalInfoScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           return ListView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: Dimens.spacing16,
-              vertical: Dimens.spacing16,
+            // The list draws under the navigation bar (edge-to-edge), so
+            // its end clears the bar for the last row to be readable.
+            padding: EdgeInsets.fromLTRB(
+              Dimens.spacing16,
+              Dimens.spacing16,
+              Dimens.spacing16,
+              Dimens.spacing16 + MediaQuery.paddingOf(context).bottom,
             ),
             children: [
               Text(
@@ -75,6 +81,10 @@ class _KcalGoalInfoScreenState extends State<KcalGoalInfoScreen> {
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: Dimens.spacing16),
+              // The short answer first (#1308); the steps below explain
+              // each row.
+              _SummaryCard(breakdown: breakdown),
+              const SizedBox(height: Dimens.spacing12),
               if (breakdown.scheduledKcalTarget != null) ...[
                 _WeekdayTargetCard(breakdown: breakdown),
                 const SizedBox(height: Dimens.spacing12),
@@ -88,8 +98,6 @@ class _KcalGoalInfoScreenState extends State<KcalGoalInfoScreen> {
               _ManualAdjustmentCard(breakdown: breakdown),
               const SizedBox(height: Dimens.spacing12),
               _ActivityCard(breakdown: breakdown),
-              const SizedBox(height: Dimens.spacing12),
-              _ResultCard(breakdown: breakdown),
               const SizedBox(height: Dimens.spacing12),
               _MacroCard(breakdown: breakdown),
               const SizedBox(height: Dimens.spacing16),
@@ -419,60 +427,131 @@ class _ActivityCard extends StatelessWidget {
   }
 }
 
-/// The final sum, mirroring the goal shown on the home screen.
-class _ResultCard extends StatelessWidget {
+/// Today's target in a few rows (#1308): maintenance, the weight-goal
+/// deficit or surplus, the manual offset and logged activities, each only
+/// when it changes the number. A weekday target (#749) takes the place of
+/// all but the activities. The rows come from
+/// [KcalGoalBreakdownEntity.summary], so they add up to the total shown
+/// here, which is the goal Home uses.
+class _SummaryCard extends StatelessWidget {
   final KcalGoalBreakdownEntity breakdown;
 
-  const _ResultCard({required this.breakdown});
+  const _SummaryCard({required this.breakdown});
 
   @override
   Widget build(BuildContext context) {
     final l10n = S.of(context);
     final theme = Theme.of(context);
-    return _SectionCard(
-      title: l10n.kcalGoalInfoResultSection,
-      children: [
-        if (breakdown.scheduledKcalTarget != null)
-          _WeekdayTargetRow(breakdown: breakdown)
-        else ...[
-          _ValueRow(
-            label: l10n.kcalGoalInfoTdeeResultLabel,
-            value: EnergyDisplay.formatWithUnit(context, breakdown.tdeeKcal),
+    final unit = EnergyDisplay.unitLabel(context);
+    final summary = breakdown.summary(
+      kilojoules: context.watch<EnergyUnitProvider>().usesKilojoules,
+    );
+    final hasGoalRow = summary.rows.any(
+      (row) => row.term == KcalGoalSummaryTerm.weightGoal,
+    );
+    return AppCard(
+      key: const ValueKey('kcal-goal-summary'),
+      padding: const EdgeInsets.all(Dimens.spacing16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final row in summary.rows)
+            _ValueRow(
+              label: _termLabel(context, row.term),
+              value: row.term.isBase
+                  ? _energyText(row.value, unit)
+                  : _signedEnergyText(row.value, unit),
+              valueKey: ValueKey('kcal-goal-summary-${row.term.name}'),
+              labelKey: ValueKey('kcal-goal-summary-${row.term.name}-label'),
+            ),
+          const Divider(height: Dimens.spacing20),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.kcalGoalInfoResultSection,
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              const SizedBox(width: Dimens.spacing8),
+              // Shrinks rather than wraps or overflows at a large text
+              // scale, so the target stays one readable number.
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Text(
+                    _energyText(summary.total, unit),
+                    key: const ValueKey('kcal-goal-summary-total'),
+                    maxLines: 1,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-          _ValueRow(
-            label: l10n.kcalGoalInfoAppliedAdjustmentLabel,
-            value: _signedEnergy(context, breakdown.effectiveAdjustmentKcal),
+          const SizedBox(height: Dimens.spacing12),
+          if (hasGoalRow) ...[
+            Text(
+              l10n.kcalGoalInfoSummaryIncludedNote,
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: Dimens.spacing4),
+          ],
+          Text(
+            l10n.kcalGoalInfoActivityExplanation,
+            style: theme.textTheme.bodySmall,
           ),
-          _ValueRow(
-            label: l10n.settingsKcalAdjustmentLabel,
-            value: _signedEnergy(context, breakdown.manualKcalAdjustment),
+          const SizedBox(height: Dimens.spacing4),
+          Semantics(
+            identifier: 'kcal-goal-summary-equation',
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                alignment: AlignmentDirectional.centerStart,
+              ),
+              onPressed: () => _launchEquationSource(context),
+              icon: const Icon(Icons.open_in_new_rounded, size: 18),
+              label: Text(l10n.kcalGoalInfoSummaryEquationLink),
+            ),
           ),
         ],
-        _ValueRow(
-          label: l10n.activityLabel,
-          value: _signedEnergy(context, breakdown.activityKcal),
-        ),
-        const Divider(height: Dimens.spacing20),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Text(
-                l10n.kcalGoalInfoResultSection,
-                style: theme.textTheme.titleMedium,
-              ),
-            ),
-            Text(
-              EnergyDisplay.formatWithUnit(context, breakdown.totalKcalGoal),
-              style: theme.textTheme.titleLarge?.copyWith(
-                color: theme.colorScheme.primary,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-      ],
+      ),
     );
+  }
+
+  String _termLabel(BuildContext context, KcalGoalSummaryTerm term) {
+    final l10n = S.of(context);
+    switch (term) {
+      case KcalGoalSummaryTerm.weekdayTarget:
+        return l10n.homeWeekdayKcalTargetLabel(
+          weekdayName(context, breakdown.scheduledWeekday!),
+        );
+      case KcalGoalSummaryTerm.maintenance:
+        return l10n.kcalGoalInfoSummaryMaintenanceRow;
+      case KcalGoalSummaryTerm.weightGoal:
+        // A weekly rate replaces the goal in the calculation, and the two can
+        // disagree: "Maintain Weight" beside −550 kcal.
+        return breakdown.weeklyWeightGoalKg != null
+            ? l10n.weeklyWeightGoalLabel
+            : l10n.kcalGoalInfoSummaryGoalRow(breakdown.goal.getName(context));
+      case KcalGoalSummaryTerm.manualAdjustment:
+        return l10n.settingsKcalAdjustmentLabel;
+      case KcalGoalSummaryTerm.activities:
+        return l10n.kcalGoalInfoSummaryActivitiesRow;
+    }
+  }
+
+  /// Opens the IOM 2005 report the Sources screen cites for the TDEE.
+  Future<void> _launchEquationSource(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final errorText = S.of(context).errorOpeningBrowser;
+    if (await tryLaunchExternalUrl(URLConst.sourceEnergyIomDriURL)) return;
+    messenger.showSnackBar(SnackBar(content: Text(errorText)));
   }
 }
 
@@ -565,11 +644,15 @@ class _ValueRow extends StatelessWidget {
   final String label;
   final String value;
   final bool emphasized;
+  final Key? valueKey;
+  final Key? labelKey;
 
   const _ValueRow({
     required this.label,
     required this.value,
     this.emphasized = false,
+    this.valueKey,
+    this.labelKey,
   });
 
   @override
@@ -580,18 +663,53 @@ class _ValueRow extends StatelessWidget {
         : theme.textTheme.bodyMedium;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: Dimens.spacing4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
-          const SizedBox(width: Dimens.spacing8),
-          Text(value, style: valueStyle),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // The label keeps every pixel the value doesn't need, and wraps
+            // to at most two lines before it ellipsizes.
+            Expanded(
+              child: Text(
+                label,
+                key: labelKey,
+                style: theme.textTheme.bodyMedium,
+                maxLines: _labelMaxLines,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: Dimens.spacing8),
+            // The value sizes to its content. Only a value too wide for
+            // [_valueMaxWidthFraction] of the row (very large text scale)
+            // shrinks to fit, so it can never take the label's space or
+            // push the row past the card edge.
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: constraints.maxWidth * _valueMaxWidthFraction,
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerEnd,
+                child: Text(
+                  value,
+                  key: valueKey,
+                  style: valueStyle,
+                  maxLines: 1,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
+
+/// Lines a [_ValueRow] label may wrap to before it ellipsizes.
+const int _labelMaxLines = 2;
+
+/// The widest a [_ValueRow] value may get, as a share of the row.
+const double _valueMaxWidthFraction = 0.5;
 
 class _FormulaSideLabel extends StatelessWidget {
   final String text;
@@ -654,3 +772,11 @@ String _signedEnergy(BuildContext context, double kcal) {
   if (kcal < 0) return '−$formatted';
   return '+$formatted';
 }
+
+/// A whole display-unit value from [KcalGoalBreakdownEntity.summary], with
+/// the same minus sign the signed rows use.
+String _energyText(int value, String unit) =>
+    value < 0 ? '−${-value} $unit' : '$value $unit';
+
+String _signedEnergyText(int value, String unit) =>
+    value < 0 ? '−${-value} $unit' : '+$value $unit';
