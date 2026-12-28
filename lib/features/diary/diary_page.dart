@@ -59,6 +59,13 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
   DateTime get _selectedDate => _pickedDay.value ?? _currentDate;
   DateTime get _focusedDate => _selectedDate;
 
+  // The selected day as the calendar spells a tapped one, for what is added
+  // on it. "Today" and a day swiped to are local midnights, which stop
+  // naming a day without a time in another time zone, or where the clocks
+  // skip midnight (#1218).
+  DateTime get _selectedDayLabel =>
+      DateTime.utc(_selectedDate.year, _selectedDate.month, _selectedDate.day);
+
   // The activities of the sections being copied right now, by id.
   final _copyingActivities = <String>{};
 
@@ -176,7 +183,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
               } else if (state is CalendarDayLoaded) {
                 return DayInfoWidget(
                 trackedDayEntity: state.trackedDayEntity,
-                selectedDay: _selectedDate,
+                selectedDay: _selectedDayLabel,
                 currentDay: _currentDate,
                 userActivities: state.userActivityList,
                 breakfastIntake: state.breakfastIntakeList,
