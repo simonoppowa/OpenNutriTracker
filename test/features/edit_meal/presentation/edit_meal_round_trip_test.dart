@@ -479,7 +479,10 @@ void main() {
 
       await tester.enterText(energyField(), '900.1');
 
-      await expectRefused(tester, 'Kcal value seems too high');
+      await expectRefused(
+        tester,
+        l10nEn.mealEnergyTooHighForBaseQuantity('100'),
+      );
     });
 
     // The converted number equals the text the field opened with, in the
@@ -747,17 +750,20 @@ void main() {
       testWidgets('$kcal kcal per $base g is refused', (tester) async {
         await enterFat(tester, base: base, kcal: kcal);
 
-        await expectRefused(tester, 'Kcal value seems too high');
+        await expectRefused(
+          tester,
+          l10nEn.mealEnergyTooHighForBaseQuantity(base),
+        );
       });
     }
 
-    for (final (name, label) in [
-      ('Carbs', l10nEn.mealCarbsLabel),
-      ('Fat', l10nEn.mealFatLabel),
-      ('Protein', l10nEn.mealProteinLabel),
+    for (final label in [
+      l10nEn.mealCarbsLabel,
+      l10nEn.mealFatLabel,
+      l10nEn.mealProteinLabel,
     ]) {
       for (final (base, amount) in [('100', '101'), ('5', '5.01')]) {
-        testWidgets('$amount g of $name per $base g is refused', (
+        testWidgets('$amount g of $label per $base g is refused', (
           tester,
         ) async {
           await pumpEditor(
@@ -767,7 +773,10 @@ void main() {
           await tester.enterText(baseField(), base);
           await tester.enterText(field(label), amount);
 
-          await expectRefused(tester, '$name cannot exceed base quantity');
+          await expectRefused(
+            tester,
+            l10nEn.mealMacroExceedsBaseQuantity(label, base),
+          );
         });
       }
     }

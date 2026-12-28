@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/day_rating_info_button.dart';
+import 'package:opennutritracker/core/presentation/widgets/nearest_day_line_chart.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
@@ -20,6 +21,7 @@ import 'package:opennutritracker/features/profile/presentation/widgets/set_weigh
 import 'package:opennutritracker/features/profile/presentation/widgets/weight_trend_chart.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_calc.dart';
+import 'package:opennutritracker/features/trends/presentation/widgets/period_balance_card.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class TrendsPage extends StatefulWidget {
@@ -74,12 +76,23 @@ class _TrendsView extends StatelessWidget {
               days: state.days,
               today: state.logicalToday,
               priorWeek: state.priorWeek,
+              dayBeforeWindow: state.dayBeforeWindow,
               rangeDays: state.windowDays,
               palette: palette,
             ),
             const SizedBox(height: Dimens.spacing16),
             _RangeSelector(rangeDays: state.rangeDays),
             const SizedBox(height: Dimens.spacing16),
+            if (state.loggedDays case final loggedDays?) ...[
+              PeriodBalanceCard(
+                days: state.days,
+                loggedDays: loggedDays,
+                windowDays: state.windowDays,
+                today: state.logicalToday,
+                palette: palette,
+              ),
+              const SizedBox(height: Dimens.spacing16),
+            ],
             _CaloriesTrendCard(
                 days: state.days,
                 today: state.logicalToday,
@@ -152,12 +165,14 @@ class _StreakCard extends StatelessWidget {
   // The Diary's logical today (#139), which the streak and week run to.
   final DateTime today;
   final List<TrackedDayEntity> priorWeek;
+  final TrackedDayEntity? dayBeforeWindow;
   final int rangeDays;
   final AppPalette palette;
   const _StreakCard({
     required this.days,
     required this.today,
     required this.priorWeek,
+    required this.dayBeforeWindow,
     required this.rangeDays,
     required this.palette,
   });
@@ -178,7 +193,13 @@ class _StreakCard extends StatelessWidget {
       for (final d in days)
         if (onTrack(d)) DateTime(d.day.year, d.day.month, d.day.day),
     };
-    final stats = streakStats(onTrackDays, windowStart, today);
+    final before = dayBeforeWindow;
+    final stats = streakStats({
+      ...onTrackDays,
+      if (before != null && onTrack(before))
+        DateTime(before.day.year, before.day.month, before.day.day),
+    }, windowStart, today);
+    final streakColor = stats.todayOpen ? palette.textMuted : accent;
 
     // Week-over-week on-track delta (this week vs the prior week).
     // Suppress the chip when the prior week is empty — a new user with
@@ -199,17 +220,25 @@ class _StreakCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(Dimens.spacing12),
             decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.16), shape: BoxShape.circle),
+                color: streakColor.withValues(alpha: 0.16),
+                shape: BoxShape.circle),
             child: Icon(Icons.local_fire_department_rounded,
-                color: accent, size: 28),
+                color: streakColor, size: 28),
           ),
           const SizedBox(width: Dimens.spacing16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${stats.current}', style: text.headlineSmall),
+                Text('${stats.current}',
+                    style: text.headlineSmall?.copyWith(
+                        color: stats.todayOpen ? palette.textMuted : null)),
                 Text(S.of(context).trendsDayStreakLabel,
+                    // The grey alone says nothing to a screen reader.
+                    semanticsLabel: stats.todayOpen
+                        ? '${S.of(context).trendsDayStreakLabel}, '
+                            '${S.of(context).trendsStreakTodayOpenLabel}'
+                        : null,
                     style: text.bodyMedium?.copyWith(color: palette.textMuted)),
               ],
             ),
@@ -324,7 +353,7 @@ class _CaloriesTrendCard extends StatelessWidget {
             label: S.of(context).trendsCaloriesLabel,
             child: SizedBox(
             height: 140,
-            child: LineChart(
+            child: NearestDayLineChart(
               LineChartData(
                 minX: 0,
                 maxX: (rangeDays - 1).toDouble(),
@@ -449,7 +478,7 @@ class _WaterTrendCard extends StatelessWidget {
             label: S.of(context).trendsWaterLabel,
             child: SizedBox(
               height: 140,
-              child: LineChart(
+              child: NearestDayLineChart(
                 LineChartData(
                   minX: 0,
                   maxX: (rangeDays - 1).toDouble(),

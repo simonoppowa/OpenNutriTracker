@@ -16,9 +16,10 @@ class RecipeBuilderBloc
   final ComputeRecipeNutritionUseCase _computeUseCase;
   final SaveRecipeUseCase _saveUseCase;
 
-  /// The state an existing recipe opened with, after the first recompute.
-  /// An opened recipe is never empty, so Back compares against this to
-  /// tell whether anything was edited (#1443).
+  /// The state an existing recipe, or a new one with ingredients filled in
+  /// (#843), opened with, after the first recompute. Neither is ever empty,
+  /// so Back compares against this to tell whether anything was edited
+  /// (#1443).
   RecipeBuilderState? get loadedState => _loadedState;
   RecipeBuilderState? _loadedState;
 
@@ -56,7 +57,12 @@ class RecipeBuilderBloc
       // (recipe_images/<id>.webp). The id is still kept on save below.
       emit(RecipeBuilderState.initial().copyWith(
         id: IdGenerator.getUniqueID(),
+        ingredients: event.ingredients,
       ));
+      if (event.ingredients.isNotEmpty) {
+        _recompute(emit);
+        _loadedState = state;
+      }
     } else {
       final r = event.existing!;
       // Empty id is the sentinel used by the duplicate-recipe action: keep
@@ -149,10 +155,20 @@ class RecipeBuilderBloc
   ) {
     if (event.index < 0 || event.index >= state.ingredients.length) return;
     final old = state.ingredients[event.index];
+    // Confirmed as it was. The stored weight stays, since it can be one the
+    // amount no longer gives: shares used to round amounts to one decimal.
+    if (event.amount == old.amount && event.unit == old.unit) return;
     final convertedG = _computeUseCase.convertAmountToGrams(
           amount: event.amount,
           unit: event.unit,
-          servingQuantityG: old.snapshotMeal.servingQuantity,
+          // Recipes imported from a share were stored without it.
+          servingQuantityG:
+              old.snapshotMeal.servingQuantity ??
+              RecipeIngredientEntity.servingWeightOf(
+                amount: old.amount,
+                unit: old.unit,
+                convertedAmountG: old.convertedAmountG,
+              ),
         ) ??
         0;
     final updated = old.copyWith(
@@ -216,6 +232,10 @@ class RecipeBuilderBloc
     SaveRecipeEvent event,
     Emitter<RecipeBuilderState> emit,
   ) async {
+    // A second tap on Save can land before the rebuild that removes the
+    // button. A duplicated recipe has no id until it is saved, so it would
+    // be stored twice.
+    if (state.isSaving || state.didSave) return;
     final trimmedName = state.name.trim();
     if (trimmedName.isEmpty) {
       emit(state.copyWith(saveError: SaveError.nameRequired));
