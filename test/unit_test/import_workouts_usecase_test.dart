@@ -30,6 +30,7 @@ import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
+import 'package:opennutritracker/core/domain/entity/workout_import_report.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_activity_usercase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
@@ -126,6 +127,19 @@ class _FakeWorkoutReader extends Fake implements HealthConnectWorkoutReader {
     final error = calorieError;
     if (error != null) throw error;
     return calorieRecords;
+  }
+
+  List<CalorieRecord> activeCalorieRecords = const [];
+  Object? activeCalorieError;
+
+  @override
+  Future<List<CalorieRecord>> readActiveCaloriesBurned({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final error = activeCalorieError;
+    if (error != null) throw error;
+    return activeCalorieRecords;
   }
 }
 
@@ -966,6 +980,9 @@ void main() {
     final start = DateTime(2026, 5, 23, 7, 0);
     final day = DateTime(2026, 5, 23);
 
+    /// Of the last [importWith].
+    late WorkoutImportReport report;
+
     Future<UserActivityEntity> row() async =>
         UserActivityEntity.fromUserActivityDBO(
           (await userActivityRepository.getAllUserActivityDBO()).single,
@@ -1009,7 +1026,7 @@ void main() {
       healthService.workouts = [
         _workout(start: start, energyBurnedKcal: kcal, activityTypeName: type),
       ];
-      await usecase.importNow();
+      report = await usecase.syncNow();
     }
 
     test('a higher figure raises the row and its day', () async {
@@ -1020,7 +1037,7 @@ void main() {
       expect((await row()).userKcal, closeTo(500, 0.001));
       expect((await row()).sourceReportedKcal, closeTo(500, 0.001));
       expect((await row()).externalId, 'record-1');
-      expect(usecase.energyUpdates, 1);
+      expect(report.energyUpdated, 1);
       await expectDayCredited(500);
     });
 
@@ -1036,7 +1053,7 @@ void main() {
       await importWith(500);
       await importWith(500);
 
-      expect(usecase.energyUpdates, 0);
+      expect(report.energyUpdated, 0);
       await expectDayCredited(500);
     });
 
@@ -1071,7 +1088,7 @@ void main() {
       expect(edited!.burnedKcal, closeTo(50, 0.001));
       expect((await row()).burnedKcal, closeTo(50, 0.001));
       expect((await row()).duration, 30);
-      expect(usecase.energyUpdates, 0);
+      expect(report.energyUpdated, 0);
     });
 
     test('a custom workout whose kcal the user edited keeps it', () async {
@@ -1084,7 +1101,7 @@ void main() {
       await importWith(500, type: 'OTHER');
 
       expect((await row()).burnedKcal, 250);
-      expect(usecase.energyUpdates, 0);
+      expect(report.energyUpdated, 0);
     });
 
     test('an unedited custom workout is updated', () async {
@@ -1102,7 +1119,7 @@ void main() {
       await importWith(500);
 
       expect(await userActivityRepository.getAllUserActivityDBO(), isEmpty);
-      expect(usecase.energyUpdates, 0);
+      expect(report.energyUpdated, 0);
     });
 
     test('two rows holding one record are left alone', () async {
@@ -1112,7 +1129,7 @@ void main() {
       );
       await importWith(500);
 
-      expect(usecase.energyUpdates, 0);
+      expect(report.energyUpdated, 0);
       await expectDayCredited(100);
     });
 
@@ -1310,6 +1327,45 @@ void main() {
       ImportWorkoutsUsecase.clock = () =>
           now.add(ImportWorkoutsUsecase.rateLimitBackoff);
       expect(await androidUsecase.importIfDue(), equals(1));
+    });
+
+    test('a rate-limited active calorie read is not taken for a workout '
+        'without active calories', () async {
+      // Falling back to the total here would file 41 kcal instead of 332.
+      reader.calorieRecords = [
+        CalorieRecord(
+          start: sessionStart.add(const Duration(minutes: 25)),
+          end: sessionStart.add(const Duration(minutes: 30)),
+          kcal: 41,
+          sourceName: 'com.fitbit.FitbitMobile',
+        ),
+      ];
+      reader.activeCalorieError = PlatformException(
+        code: HealthConnectWorkoutReader.rateLimitedCode,
+      );
+
+      expect(await androidUsecase.importIfDue(), equals(0));
+      expect(await userActivityRepository.getAllUserActivityDBO(), isEmpty);
+      expect((await configRepository.getConfig()).healthLastImportAt, isNull);
+
+      reader.activeCalorieError = null;
+      reader.activeCalorieRecords = [
+        CalorieRecord(
+          start: sessionStart,
+          end: sessionStart.add(const Duration(hours: 1)),
+          kcal: 332,
+          sourceName: 'com.fitbit.FitbitMobile',
+        ),
+      ];
+      ImportWorkoutsUsecase.clock = () =>
+          now.add(ImportWorkoutsUsecase.rateLimitBackoff);
+      expect(await androidUsecase.importIfDue(), equals(1));
+      expect(
+        (await userActivityRepository.getAllUserActivityDBO())
+            .single
+            .sourceReportedKcal,
+        closeTo(332, 0.001),
+      );
     });
 
     test('a failed calorie read reaches the user-initiated path', () async {
