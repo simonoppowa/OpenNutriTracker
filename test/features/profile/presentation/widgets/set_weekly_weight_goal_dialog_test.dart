@@ -6,8 +6,9 @@ import 'package:opennutritracker/features/profile/presentation/widgets/set_weekl
 import 'package:opennutritracker/generated/l10n.dart';
 import '../../../../helpers/test_l10n.dart';
 
-Widget _wrap(Widget child) {
+Widget _wrap(Widget child, {Locale locale = const Locale('en')}) {
   return MaterialApp(
+    locale: locale,
     localizationsDelegates: const [
       S.delegate,
       GlobalMaterialLocalizations.delegate,
@@ -98,5 +99,30 @@ void main() {
       expect(captured, isA<WeeklyWeightGoalSet>());
       expect((captured as WeeklyWeightGoalSet).kgPerWeek, -0.25);
     });
+
+    for (final (language, unit, min, max) in [
+      ('en', BodyWeightUnit.kg, '-1.0 kg', '+1.0 kg'),
+      ('en', BodyWeightUnit.lb, '-2.2 lbs', '+2.2 lbs'),
+      ('en', BodyWeightUnit.st, '-0.16 st', '+0.16 st'),
+      ('de', BodyWeightUnit.kg, '-1.0 kg', '+1.0 kg'),
+      ('ru', BodyWeightUnit.kg, '-1.0 кг', '+1.0 кг'),
+      ('ru', BodyWeightUnit.lb, '-2.2 фунт', '+2.2 фунт'),
+      ('ru', BodyWeightUnit.st, '-0.16 стоун', '+0.16 стоун'),
+    ]) {
+      testWidgets('the slider ends name ${unit.name} in $language', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          _wrap(
+            SetWeeklyWeightGoalDialog(currentGoalKg: 0.5, bodyWeightUnit: unit),
+            locale: Locale(language),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(min), findsOneWidget);
+        expect(find.text(max), findsOneWidget);
+      });
+    }
   });
 }
