@@ -8,6 +8,8 @@ import 'package:opennutritracker/core/utils/csv_meal_importer.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 
 class ImportMealsCsvResult {
+  /// How many foods the file left in the library. Rows without a barcode
+  /// that share a name end as one food, the last of them, and count once.
   final int imported;
   final int skipped;
   final List<String> errorMessages;
@@ -27,6 +29,10 @@ class ImportMealsCsvResult {
 /// Picks a CSV file from disk, parses it via [CsvMealImporter], and saves
 /// the successfully-parsed meals into the existing custom-meal box. The
 /// caller surfaces the counts via a snackbar / dialog.
+///
+/// Importing a file again updates the foods it added. A row without a barcode
+/// never replaces a food of that name that has a code, as every food made in
+/// the app does: both are kept.
 class ImportMealsCsvUsecase {
   final CustomMealDataSource _customMealDataSource;
 
@@ -51,19 +57,54 @@ class ImportMealsCsvUsecase {
       await ExportImportFailure.guard(
         ExportImportFailureReason.importIncomplete,
         'Could not save an imported meal',
-        () => _customMealDataSource.saveCustomMeal(
-          MealDBO.fromMealEntity(meal),
+        () => _customMealDataSource.restoreCustomMeal(
+          _withOwnDetails(MealDBO.fromMealEntity(meal)),
         ),
       );
     }
 
     return ImportMealsCsvResult(
-      imported: parseResult.meals.length,
+      imported: {
+        for (final m in parseResult.meals)
+          (m.code, m.code == null ? m.name : null),
+      }.length,
       skipped: parseResult.errors.length,
       errorMessages: parseResult.errors,
       anyImportedHadBarcode: parseResult.meals.any(
         (m) => m.code != null && m.code!.isNotEmpty,
       ),
+    );
+  }
+
+  /// [row] with what the saved food of the same barcode has and the file does
+  /// not: its photo, which a CSV has no column for, and its brand when the row
+  /// names none.
+  MealDBO _withOwnDetails(MealDBO row) {
+    if (row.code == null) return row;
+    final saved = _customMealDataSource
+        .getAllCustomMeals()
+        .where((m) => m.code == row.code)
+        .firstOrNull;
+    if (saved == null) return row;
+    return MealDBO(
+      code: row.code,
+      name: row.name,
+      brands: row.brands ?? saved.brands,
+      thumbnailImageUrl: row.thumbnailImageUrl,
+      mainImageUrl: row.mainImageUrl,
+      url: row.url,
+      mealQuantity: row.mealQuantity,
+      mealUnit: row.mealUnit,
+      servingQuantity: row.servingQuantity,
+      servingUnit: row.servingUnit,
+      servingSize: row.servingSize,
+      nutriments: row.nutriments,
+      source: row.source,
+      localImagePath: saved.localImagePath,
+      detailed: row.detailed,
+      backendSource: row.backendSource,
+      machineTranslatedName: row.machineTranslatedName,
+      dataVersion: row.dataVersion,
     );
   }
 }

@@ -40,9 +40,8 @@ class ImportMealsJsonResult {
 /// the user can log it again later from their saved-meals list without
 /// re-typing the nutriments.
 ///
-/// Custom-meal writes dedupe by case-insensitive name (matching the
-/// existing CSV-import flow via [CustomMealDataSource.saveCustomMeal],
-/// which already dedupes by name when the meal has no barcode). Re-pasting
+/// Custom-meal writes dedupe by case-insensitive name: an entry whose name
+/// is already in the library is not saved to it again. Re-pasting
 /// the same entry creates a second intake but does not bloat the saved
 /// list with a duplicate.
 class ImportMealsJsonUsecase {

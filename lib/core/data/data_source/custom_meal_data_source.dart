@@ -52,12 +52,13 @@ class CustomMealDataSource {
     }
   }
 
-  /// Puts [mealDBO] from a backup in place of the saved meal with the same
-  /// identity, or adds it.
+  /// Puts [mealDBO] from a backup or a meals CSV in place of the saved meal
+  /// with the same identity, or adds it.
   ///
   /// [saveCustomMeal] matches a meal without a code by its name alone, so it
   /// would also replace a different meal of that name that has a code. A
-  /// backup can hold both, and must not cost the device a meal of its own.
+  /// backup can hold both, and neither file must cost the device a meal of
+  /// its own.
   Future<void> restoreCustomMeal(MealDBO mealDBO) async {
     final existing = _customMealBox.values
         .where((m) => m.code == mealDBO.code)
