@@ -44,11 +44,28 @@ class RefreshTodayGoalsUsecase {
   Future<void> refreshOnAppStart(GetTrackedDayUsecase getTrackedDay) =>
       withTrackedDayLock(() async {
         try {
-          if (!await _isUpToDate(getTrackedDay)) await refreshTodayGoals();
+          if (await _isUpToDate(getTrackedDay)) {
+            await _addMissingWeightGoal(getTrackedDay);
+          } else {
+            await refreshTodayGoals();
+          }
         } catch (e, stack) {
           _log.warning('Could not refresh the goals of today', e, stack);
         }
       });
+
+  /// A row an older build wrote has no weight goal to rate the day by (#548).
+  /// Writing its calorie goal again adds it, and leaves the macros as they
+  /// are.
+  Future<void> _addMissingWeightGoal(GetTrackedDayUsecase getTrackedDay) async {
+    final config = await _getConfigUsecase.getConfig();
+    final today = DayBoundaryCalc.currentLogicalDayMinutes(
+      config.dayStartOffsetTotalMinutes,
+    );
+    final row = await getTrackedDay.getTrackedDay(today);
+    if (row == null || row.weightGoal != null) return;
+    await _addTrackedDayUsecase.updateDayCalorieGoal(today, row.calorieGoal);
+  }
 
   /// Whether today has no row, or one with the live goals the way logging
   /// leaves them: the user's split of the goal without activities, plus the

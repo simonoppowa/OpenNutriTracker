@@ -99,7 +99,13 @@ void main() {
 
   test('a day without entries has zero totals and the goals if known', () {
     final known = payload(
-      emptyDayGoals: (kcal: 1800, carbs: 270, fat: null, protein: 67.5),
+      emptyDayGoals: (
+        kcal: 1800,
+        carbs: 270,
+        fat: null,
+        protein: 67.5,
+        weightGoal: null,
+      ),
       importedWorkoutKcal: 500,
     );
     expect(known['energy_kcal'], 0);

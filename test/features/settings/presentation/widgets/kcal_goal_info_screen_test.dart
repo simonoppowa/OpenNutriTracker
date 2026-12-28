@@ -234,6 +234,27 @@ void main() {
       );
     });
 
+    testWidgets('a weekly rate names itself in the summary, not the goal', (
+      tester,
+    ) async {
+      // The rate wins over the goal, so the goal's name can contradict the
+      // number beside it.
+      final breakdown = KcalGoalBreakdownEntity.compute(
+        user: _buildUser(
+          goal: UserWeightGoalEntity.maintainWeight,
+          weeklyWeightGoalKg: -0.5,
+        ),
+        totalKcalActivities: 0,
+      );
+      await _pump(tester, breakdown);
+
+      expect(
+        find.text(l10nEn.kcalGoalInfoSummaryGoalRow('Maintain Weight')),
+        findsNothing,
+      );
+      expect(find.text(l10nEn.weeklyWeightGoalLabel), findsNWidgets(2));
+    });
+
     testWidgets('female profile uses the female formula constants only', (
       tester,
     ) async {

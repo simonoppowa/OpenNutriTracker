@@ -236,7 +236,13 @@ class TotalsHarness {
     ProfileRepository(ProfileDataSource(db)),
     targets,
     DailyTotalsSender(timeout: timeout),
-    () async => (kcal: 1800.0, carbs: 270.0, fat: 50.0, protein: 67.5),
+    () async => (
+      kcal: 1800.0,
+      carbs: 270.0,
+      fat: 50.0,
+      protein: 67.5,
+      weightGoal: null,
+    ),
     delay: delay,
     retryDelays: retryDelays,
   );
