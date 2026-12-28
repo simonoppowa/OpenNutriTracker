@@ -16,6 +16,7 @@ import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_recent_ingredients_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/recipes/domain/entity/shared_recipe_payload.dart';
 
 import '../../../../helpers/fake_hive_db_provider.dart';
 import '../../../../helpers/hive_test_setup.dart';
@@ -381,6 +382,84 @@ void main() {
     final offered = await usecase.getRecentIngredients();
     expect(offered.map((meal) => meal.code), ['id-2', 'id-3']);
     expect(offered.map((meal) => meal.nutriments.energyKcal100), [884, 820]);
+  });
+
+  group('a database food in a recipe imported from a QR code', () {
+    MealEntity bls({
+      double kcal = 370,
+      double? iron,
+      double? serving,
+      String name = 'Oats BLS',
+    }) => MealEntity(
+      code: '456',
+      name: name,
+      url: null,
+      mealQuantity: null,
+      mealUnit: 'g',
+      servingQuantity: serving,
+      servingUnit: 'g',
+      servingSize: null,
+      nutriments: MealNutrimentsEntity(
+        energyKcal100: kcal,
+        carbohydrates100: 59,
+        fat100: 7,
+        proteins100: 13,
+        sugars100: 1,
+        saturatedFat100: 1,
+        fiber100: 10,
+        iron100: iron,
+      ),
+      source: MealSourceEntity.fdc,
+      backendSource: 'bls',
+    );
+
+    Future<void> import(String id, MealEntity meal, DateTime at) {
+      final sent = recipe(id, [meal], updatedAt: at);
+      final got = SharedRecipePayload.fromJsonString(
+        SharedRecipePayload.fromRecipe(sent).toJsonString(),
+      ).toRecipeEntity();
+      return recipeRepo.saveRecipe(
+        recipe(id, [
+          for (final item in got.ingredients) item.snapshotMeal,
+        ], updatedAt: at),
+      );
+    }
+
+    test('does not hide the copy the user logged', () async {
+      await log('a', bls(iron: 4.5, serving: 40), DateTime(2026, 10, 1));
+      // The sender had edited theirs.
+      await import('porridge', bls(kcal: 500), DateTime(2026, 10, 2));
+
+      final offered = await usecase.getRecentIngredients();
+
+      expect([for (final m in offered) m.nutriments.energyKcal100], [500, 370]);
+      expect(offered.last.nutriments.iron100, 4.5);
+      expect(offered.last.servingQuantity, 40);
+      expect([for (final m in offered) m.backendSource], ['bls', 'bls']);
+    });
+
+    test(
+      'does not hide a logged copy that only differs in its serving',
+      () async {
+        await log('a', bls(serving: 40), DateTime(2026, 10, 1));
+        await import('porridge', bls(), DateTime(2026, 10, 2));
+
+        expect(
+          [
+            for (final m in await usecase.getRecentIngredients())
+              m.servingQuantity,
+          ],
+          [null, 40],
+        );
+      },
+    );
+
+    test('is offered once when several such recipes hold it', () async {
+      await import('one', bls(), DateTime(2026, 10, 1));
+      await import('two', bls(), DateTime(2026, 10, 2));
+
+      expect(names(await usecase.getRecentIngredients()), ['Oats BLS']);
+    });
   });
 
   test('a recipe used as an ingredient is offered as it is now', () async {
