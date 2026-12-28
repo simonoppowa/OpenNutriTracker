@@ -63,7 +63,15 @@ class SharedMealOffRef {
 }
 
 // Array field order: [name, brands, unit, amount, ec, cb, ft, pr, sg, sf, fb,
-//                     thumbUrl, imgUrl, source, code]
+//                     thumbUrl, imgUrl, source, code, countedInServings,
+//                     backendSource]
+//
+// `countedInServings` (`1`) is there only for a food without a weight (#1751).
+// Appended without a version bump, like the recipe payload's last field:
+// readers take elements by index, so older apps ignore it and show the food
+// per 100 g/ml, as they show any other. `backendSource` was appended the same
+// way, only for an 'fdc' food whose database is known; `countedInServings` is
+// then `0` when it does not apply.
 //
 // `source` is 'custom' or 'fdc' — added in v2. Null/absent means 'custom' so
 // v1 payloads still parse correctly. `code` (added in v2) lets cached FDC
@@ -86,6 +94,12 @@ class SharedMealItem {
   final MealSourceEntity source;
   final String? code;
 
+  /// See [MealEntity.isCountedInServings].
+  final bool countedInServings;
+
+  /// See [MealEntity.backendSource].
+  final String? backendSource;
+
   const SharedMealItem({
     required this.name,
     required this.brands,
@@ -102,6 +116,8 @@ class SharedMealItem {
     required this.mainImageUrl,
     required this.source,
     required this.code,
+    this.countedInServings = false,
+    this.backendSource,
   });
 
   factory SharedMealItem.fromIntakeEntity(IntakeEntity intake) {
@@ -121,6 +137,10 @@ class SharedMealItem {
       mainImageUrl: intake.meal.mainImageUrl,
       source: intake.meal.source,
       code: intake.meal.code,
+      countedInServings: intake.meal.isCountedInServings,
+      backendSource: intake.meal.source == MealSourceEntity.fdc
+          ? intake.meal.backendSource
+          : null,
     );
   }
 
@@ -147,6 +167,10 @@ class SharedMealItem {
       mainImageUrl: atStr(12),
       source: source,
       code: atStr(14),
+      countedInServings: a.length > 15 && a[15] == 1,
+      backendSource: source == MealSourceEntity.fdc
+          ? sharedBackendSourceAt(a, 16)
+          : null,
     );
   }
 
@@ -167,11 +191,13 @@ class SharedMealItem {
       mainImageUrl,
       source == MealSourceEntity.fdc ? 'fdc' : 'custom',
       code,
+      if (countedInServings) 1 else if (backendSource != null) 0,
+      ?backendSource,
     ];
   }
 
   MealEntity toMealEntity() {
-    return MealEntity(
+    final meal = MealEntity(
       // FDC items keep their original code so the receiver's cache can dedupe
       // future searches; custom items get a fresh UUID since they're a new
       // entry in the receiver's library.
@@ -201,7 +227,9 @@ class SharedMealItem {
         fiber100: fiber100,
       ),
       source: source,
+      backendSource: backendSource,
     );
+    return countedInServings ? meal.asCountedInServings() : meal;
   }
 }
 

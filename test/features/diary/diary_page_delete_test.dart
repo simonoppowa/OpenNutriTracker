@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -21,8 +22,10 @@ import 'package:opennutritracker/core/data/repository/tracked_day_repository.dar
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
+import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
@@ -32,12 +35,15 @@ import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_activity_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/activity_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -46,11 +52,13 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/day_info_widget.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/home/presentation/widgets/intake_vertical_list.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../../fixture/physical_activity_entity_fixtures.dart';
+import '../../fixture/user_entity_fixtures.dart';
 import '../../helpers/fake_hive_db_provider.dart';
 import '../../helpers/hive_test_setup.dart';
 import '../../helpers/test_l10n.dart';
@@ -62,9 +70,50 @@ import '../../helpers/test_l10n.dart';
 /// debited today's row and deleting its activity lowered today's goal.
 /// These drive the delete through the page itself — swipe back a day,
 /// long-press the entry, confirm — and check which row changed.
-class _FakeMealDetailBloc extends Fake implements MealDetailBloc {}
+class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
+  _FakeMealDetailBloc([this.outcome]);
 
-class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {}
+  /// How a copy ends; stored when null.
+  final Future<bool> Function()? outcome;
+
+  @override
+  Future<bool> addIntake(
+    BuildContext context,
+    String unit,
+    String amountText,
+    IntakeTypeEntity type,
+    MealEntity meal,
+    DateTime day,
+  ) async => await outcome?.call() ?? true;
+}
+
+class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {
+  _FakeActivityDetailBloc([this.outcome]);
+
+  /// How a copy ends; stored when null.
+  final Future<bool> Function()? outcome;
+
+  @override
+  Future<bool> persistActivity(
+    String quantityText,
+    double totalKcalBurned,
+    PhysicalActivityEntity activityEntity,
+    DateTime day,
+  ) async => await outcome?.call() ?? true;
+}
+
+/// Reads the profile's weight only once [_gate] opens.
+class _SlowGetUser extends Fake implements GetUserUsecase {
+  _SlowGetUser(this._gate);
+
+  final Future<void> _gate;
+
+  @override
+  Future<UserEntity> getUserData() async {
+    await _gate;
+    return UserEntityFixtures.youngSedentaryMaleWantingToMaintainWeight;
+  }
+}
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
   @override
@@ -242,7 +291,7 @@ void main() {
         ),
       )
       ..registerFactory<MealDetailBloc>(_FakeMealDetailBloc.new)
-      ..registerFactory<ActivityDetailBloc>(_FakeActivityDetailBloc.new)
+      ..registerFactory<ActivityDetailBloc>(() => _FakeActivityDetailBloc())
       ..registerSingleton<HomeBloc>(_FakeHomeBloc())
       ..registerFactory<GetProfilesUsecase>(_SingleProfile.new);
   }
@@ -306,6 +355,27 @@ void main() {
 
   TrackedDayDBO? rowOf(DateTime day) => trackedDayBox.get(day.toParsedDay());
 
+  // A local midnight reads as 7 am after a flight from Berlin to Tokyo, and
+  // is 1 am where the clocks skip midnight, as in Cairo on this 24 April.
+  // The card would show that as the time of the food (#1218).
+  testWidgets('today and a day swiped to are UTC day labels for a food added '
+      'there', (tester) async {
+    DayBoundaryCalc.clock = () => DateTime(2026, 4, 25, 12);
+    addTearDown(() => DayBoundaryCalc.clock = DateTime.now);
+    await setUpDiary(yesterdayHasRow: false);
+    await pumpDiary(tester);
+
+    Set<DateTime> sectionDays() => tester
+        .widgetList<IntakeVerticalList>(find.byType(IntakeVerticalList))
+        .map((section) => section.day)
+        .toSet();
+    expect(sectionDays(), {DateTime.utc(2026, 4, 25)});
+
+    await tester.fling(find.byType(DayInfoWidget), const Offset(400, 0), 1500);
+    await settle(tester);
+    expect(sectionDays(), {DateTime.utc(2026, 4, 24)});
+  });
+
   testWidgets('deleting a past day\'s entries changes only that day\'s row', (
     tester,
   ) async {
@@ -337,6 +407,53 @@ void main() {
     expect(activityBox.isEmpty, isTrue);
     expect(rowOf(today)!.calorieGoal, 2000, reason: 'was lowered to 1850');
     expect(rowOf(yesterday), isNull);
+  });
+
+  testWidgets('the edit dialog\'s Delete asks, then deletes on the entry\'s '
+      'day', (tester) async {
+    await setUpDiary(yesterdayHasRow: true);
+    await openYesterday(tester);
+
+    await tester.tap(find.text('Toast'));
+    await settle(tester);
+    await tester.tap(find.bySemanticsIdentifier('edit-item-delete'));
+    await settle(tester);
+    expect(find.byType(DeleteDialog), findsOneWidget);
+    await tester.tap(find.text(l10nEn.dialogCancelLabel));
+    await settle(tester);
+    expect(intakeBox.length, 1, reason: 'Cancel keeps the entry');
+
+    await tester.tap(find.text('Toast'));
+    await settle(tester);
+    await tester.tap(find.bySemanticsIdentifier('edit-item-delete'));
+    await settle(tester);
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await settle(tester);
+
+    expect(intakeBox.isEmpty, isTrue);
+    expect(rowOf(yesterday)!.caloriesTracked, 0);
+    expect(rowOf(today)!.caloriesTracked, 500);
+  });
+
+  testWidgets('the edit dialog\'s Delete still asks when the day was reloaded '
+      'behind it', (tester) async {
+    await setUpDiary(yesterdayHasRow: true);
+    await openYesterday(tester);
+    await tester.tap(find.text('Toast'));
+    await settle(tester);
+
+    // What coming back to the app does: the tapped card is gone for a frame.
+    final calendarDayBloc = locator<CalendarDayBloc>();
+    calendarDayBloc.emit(CalendarDayLoading());
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Toast', skipOffstage: false), findsNothing);
+    calendarDayBloc.add(LoadCalendarDayEvent(yesterday));
+    await settle(tester);
+    await tester.tap(find.bySemanticsIdentifier('edit-item-delete'));
+    await settle(tester);
+
+    expect(find.byType(DeleteDialog), findsOneWidget);
   });
 
   group('#1360: "today" moving on while a dialog is open', () {
@@ -410,5 +527,160 @@ void main() {
       expect(rowOf(today)!.calorieGoal, 1850, reason: 'was left at 2000');
       expect(rowOf(tomorrow), isNull);
     });
+  });
+
+  UserActivityEntity customActivity() => UserActivityEntity(
+    'custom',
+    0,
+    150,
+    yesterday,
+    const PhysicalActivityEntity(
+      PhysicalActivityEntity.customCode,
+      'Yoga',
+      '',
+      0,
+      [],
+      PhysicalActivityTypeEntity.sport,
+    ),
+    userKcal: 150,
+  );
+
+  for (final (what, outcome, message) in [
+    (
+      'a profile switch dropped',
+      () async => false,
+      l10nEn.infoIntakeProfileChangedLabel,
+    ),
+    (
+      'that failed',
+      () async => throw StateError('disk full'),
+      l10nEn.infoIntakeNotSavedLabel,
+    ),
+  ]) {
+    testWidgets('a copy to today $what says so', (tester) async {
+      await setUpDiary(yesterdayHasRow: true);
+      locator.unregister<MealDetailBloc>();
+      locator.registerFactory<MealDetailBloc>(
+        () => _FakeMealDetailBloc(outcome),
+      );
+      await openYesterday(tester);
+      var reloads = 0;
+      final subscription = locator<DiaryBloc>().stream.listen((state) {
+        if (state is DiaryLoadedState) reloads++;
+      });
+      addTearDown(subscription.cancel);
+      final day = tester.widget<DayInfoWidget>(find.byType(DayInfoWidget));
+
+      day.onCopyIntake(day.breakfastIntake.single, null, null);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text(message), findsOneWidget);
+      expect(reloads, 0);
+    });
+
+    testWidgets('a copied activity $what says so', (tester) async {
+      await setUpDiary(yesterdayHasRow: true);
+      locator.unregister<ActivityDetailBloc>();
+      locator.registerFactory<ActivityDetailBloc>(
+        () => _FakeActivityDetailBloc(outcome),
+      );
+      await openYesterday(tester);
+      var reloads = 0;
+      final subscription = locator<DiaryBloc>().stream.listen((state) {
+        if (state is DiaryLoadedState) reloads++;
+      });
+      addTearDown(subscription.cancel);
+      final day = tester.widget<DayInfoWidget>(find.byType(DayInfoWidget));
+
+      day.onCopyActivity(customActivity(), null);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text(message), findsOneWidget);
+      expect(reloads, 0);
+    });
+  }
+
+  testWidgets('a copied activity that failed but could not be taken back does '
+      'not read as not added, and shows', (tester) async {
+    await setUpDiary(yesterdayHasRow: true);
+    locator.unregister<ActivityDetailBloc>();
+    locator.registerFactory<ActivityDetailBloc>(
+      () => _FakeActivityDetailBloc(
+        () async => throw ActivityNotUndoneException('disk full'),
+      ),
+    );
+    await openYesterday(tester);
+    var reloads = 0;
+    final subscription = locator<DiaryBloc>().stream.listen((state) {
+      if (state is DiaryLoadedState) reloads++;
+    });
+    addTearDown(subscription.cancel);
+    final day = tester.widget<DayInfoWidget>(find.byType(DayInfoWidget));
+
+    day.onCopyActivity(customActivity(), null);
+    await settle(tester);
+
+    expect(find.text(l10nEn.copyToProfileFailedSnackbar), findsOneWidget);
+    expect(reloads, 1);
+  });
+
+  // The weight that decides the calories is read first, and a switch can
+  // finish during that read. The write alone would not notice.
+  testWidgets('a copied activity is not stored in a profile switched to '
+      'while its calories are worked out', (tester) async {
+    await setUpDiary(yesterdayHasRow: true);
+    var writes = 0;
+    locator.unregister<ActivityDetailBloc>();
+    locator.registerFactory<ActivityDetailBloc>(
+      () => _FakeActivityDetailBloc(() async {
+        writes++;
+        return true;
+      }),
+    );
+    final userRead = Completer<void>();
+    locator.registerSingleton<GetUserUsecase>(_SlowGetUser(userRead.future));
+    await openYesterday(tester);
+    final day = tester.widget<DayInfoWidget>(find.byType(DayInfoWidget));
+
+    day.onCopyActivity(
+      UserActivityEntity(
+        'ride',
+        30,
+        240,
+        yesterday,
+        PhysicalActivityFixtures.moderateBicycling,
+      ),
+      null,
+    );
+    await withProfileSwitchLock(() async {});
+    userRead.complete();
+    await tester.pump();
+    await tester.pump();
+
+    expect(writes, 0);
+    expect(find.text(l10nEn.infoIntakeProfileChangedLabel), findsOneWidget);
+  });
+
+  // #1689: the calendar dots, and the streak that follows the Diary, have to
+  // count the copy.
+  testWidgets('copying an entry to today reloads the Diary', (tester) async {
+    await setUpDiary(yesterdayHasRow: true);
+    await openYesterday(tester);
+    var reloads = 0;
+    final subscription = locator<DiaryBloc>().stream.listen((state) {
+      if (state is DiaryLoadedState) reloads++;
+    });
+    addTearDown(subscription.cancel);
+    final day = tester.widget<DayInfoWidget>(find.byType(DayInfoWidget));
+
+    day.onCopyIntake(day.breakfastIntake.single, null, null);
+    await settle(tester);
+    expect(reloads, 1);
+
+    day.onCopyActivity(customActivity(), null);
+    await settle(tester);
+    expect(reloads, 2);
   });
 }

@@ -100,7 +100,7 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
   final writes = <({String unit, String amount, MealEntity meal})>[];
 
   @override
-  Future<void> addIntake(
+  Future<bool> addIntake(
     BuildContext context,
     String unit,
     String amountText,
@@ -109,6 +109,7 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
     DateTime day,
   ) async {
     writes.add((unit: unit, amount: amountText, meal: meal));
+    return true;
   }
 }
 
