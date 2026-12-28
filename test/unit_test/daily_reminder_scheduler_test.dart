@@ -86,14 +86,7 @@ class _RecordingNotificationService extends NotificationService {
   }
 
   @override
-  Future<void> scheduleDailyReminder({
-    required int hour,
-    required int minute,
-    required String title,
-    required String body,
-    required String channelName,
-    required String channelDescription,
-  }) async {
+  Future<void> scheduleDailyReminder(DailyReminder reminder) async {
     if (failNextSchedule) {
       failNextSchedule = false;
       throw StateError('exact alarms not permitted');
@@ -102,11 +95,11 @@ class _RecordingNotificationService extends NotificationService {
     await Future<void>.delayed(Duration.zero);
     scheduled.add(
       pending = {
-        'hour': hour,
-        'minute': minute,
-        'title': title,
-        'body': body,
-        'channelName': channelName,
+        'hour': reminder.hour,
+        'minute': reminder.minute,
+        'title': reminder.title,
+        'body': reminder.body,
+        'channelName': reminder.channelName,
       },
     );
   }
