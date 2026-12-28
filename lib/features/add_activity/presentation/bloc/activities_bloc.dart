@@ -33,7 +33,9 @@ class ActivitiesBloc extends Bloc<ActivitiesEvent, ActivitiesState> {
     on<SearchActivitiesEvent>((event, emit) async {
       emit(ActivitiesLoadingState());
       try {
-        final query = event.searchString;
+        // Keyboards add a space after a suggested word.
+        final query =
+            event.searchString.trim().replaceAll(RegExp(r'\s+'), ' ');
         List<PhysicalActivityEntity> activitySuggestions = [];
         if (query == "") {
           activitySuggestions = physicalActivities;
