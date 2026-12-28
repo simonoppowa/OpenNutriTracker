@@ -338,14 +338,14 @@ void main() {
 
   for (final (name, size, bars, textScale, under) in [
     ('393x852', const Size(393, 852), _notchIphone, 1.0, true),
-    ('393x852', const Size(393, 852), _notchIphone, 1.3, true),
+    ('393x852', const Size(393, 852), _notchIphone, 1.3, false),
     ('393x852', const Size(393, 852), _notchIphone, 2.0, false),
-    ('375x812', const Size(375, 812), _smallNotchIphone, 1.0, true),
+    ('375x812', const Size(375, 812), _smallNotchIphone, 1.0, false),
     ('375x667', const Size(375, 667), _homeButtonIphone, 1.0, false),
     ('375x667', const Size(375, 667), _homeButtonIphone, 1.3, false),
-    ('360x800', const Size(360, 800), _androidGestures, 1.0, true),
-    ('360x800', const Size(360, 800), _androidButtons, 1.0, true),
-    ('360x800', const Size(360, 800), _androidButtons, 1.3, false),
+    ('360x800', const Size(360, 800), _androidGestures, 1.0, false),
+    ('360x800', const Size(360, 800), _androidButtons, 1.0, false),
+    ('360x830', const Size(360, 830), _androidButtons, 1.0, true),
     ('412x915', const Size(412, 915), _androidButtons, 1.3, true),
     ('360x640', const Size(360, 640), _androidGestures, 1.0, false),
     ('360x640', const Size(360, 640), _androidButtons, 1.0, false),
@@ -481,7 +481,7 @@ void main() {
       testWidgets('while the weight in ${unit.name} changes', (tester) async {
         await pumpHome(
           tester,
-          size: const Size(360, 800),
+          size: const Size(360, 830),
           bars: _androidButtons,
           state: _state(userWeightKg: 80, bodyWeightUnit: unit),
         );

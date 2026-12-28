@@ -95,7 +95,10 @@ class _DashboardWidgetState extends State<DashboardWidget> {
       child: Column(
         children: [
           AppCard(
-            padding: const EdgeInsets.fromLTRB(Dimens.spacing24, Dimens.spacing20, Dimens.spacing24, Dimens.spacing24),
+            // Less below: the link there brings its own space, being as high
+            // as a finger needs. On a common phone these pixels decide whether
+            // the water button still fits under the dashboard (#530).
+            padding: const EdgeInsets.fromLTRB(Dimens.spacing24, Dimens.spacing20, Dimens.spacing24, Dimens.spacing8),
             child: Column(
               children: [
                 Row(
@@ -176,7 +179,6 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                     ),
                   ),
                 ),
-                const SizedBox(height: Dimens.spacing8),
                 // The gauge tap above is easy to miss, and users who pick
                 // "lose weight" keep asking where the target comes from
                 // (#1308), so the same screen also gets a visible link.
