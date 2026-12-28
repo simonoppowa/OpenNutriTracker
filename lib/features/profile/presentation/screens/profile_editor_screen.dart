@@ -1,18 +1,16 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/update_profile_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
+import 'package:opennutritracker/core/presentation/user_image_edit.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image_picker_tile.dart';
 import 'package:opennutritracker/core/utils/demo/unsplash_attribution.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
-/// Edits a single profile's name and picture. The picture is imported the
-/// moment it's picked (the profile already has an id to key the file by),
-/// mirroring the recipe builder's image flow.
+/// Edits a single profile's name and picture. Neither changes before Save; see
+/// [UserImageEdit] for the picture.
 class ProfileEditorScreen extends StatefulWidget {
   final ProfileEntity profile;
 
@@ -24,20 +22,25 @@ class ProfileEditorScreen extends StatefulWidget {
 
 class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
   late final TextEditingController _nameController;
-  late String? _imagePath;
+  late final UserImageEdit _image;
   Future<({String name, String profileUrl})?>? _imageCredit;
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.profile.name);
-    _imagePath = widget.profile.imagePath;
-    _imageCredit = _creditFor(_imagePath);
+    _image = UserImageEdit(
+      kind: UserImageKind.profile,
+      ownerId: widget.profile.id,
+      stored: widget.profile.imagePath,
+    );
+    _imageCredit = _creditFor(_image.shown);
   }
 
   @override
   void dispose() {
     _nameController.dispose();
+    _image.close();
     super.dispose();
   }
 
@@ -71,7 +74,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
           Center(
             child: UserImagePickerTile(
               kind: UserImageKind.profile,
-              imagePath: _imagePath,
+              imagePath: _image.shown,
               onPickFromGallery: () =>
                   _onPickImage(source: ImageSource.gallery),
               onTakePhoto: () => _onPickImage(source: ImageSource.camera),
@@ -100,26 +103,17 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
 
   Future<void> _onPickImage({required ImageSource source}) async {
     final picked = await ImagePicker().pickImage(source: source);
-    if (picked == null) return;
-    final relative = await UserImageStorage.importFrom(
-      kind: UserImageKind.profile,
-      ownerId: widget.profile.id,
-      sourcePath: picked.path,
-    );
-    FileImage(File(await UserImageStorage.absolutePath(relative))).evict();
+    if (picked == null || !mounted) return;
+    await _image.pick(picked.path);
+    if (!mounted) return;
     setState(() {
-      _imagePath = relative;
-      // importFrom deletes any stale credit sidecar, so re-read once.
-      _imageCredit = _creditFor(relative);
+      _imageCredit = _creditFor(_image.shown);
     });
   }
 
   Future<void> _onRemoveImage() async {
-    final current = _imagePath;
-    if (current == null) return;
-    await UserImageStorage.delete(current);
     setState(() {
-      _imagePath = null;
+      _image.remove();
       _imageCredit = null;
     });
   }
@@ -139,14 +133,16 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
   }
 
   Future<void> _saveAndClose() async {
-    final toSave = ProfileEntity(
-      id: widget.profile.id,
-      name: _nameController.text.trim(),
-      createdAt: widget.profile.createdAt,
-      boxSuffix: widget.profile.boxSuffix,
-      imagePath: _imagePath,
-    );
-    await locator<UpdateProfileUsecase>().updateProfile(toSave);
+    await _image.save((imagePath) {
+      final toSave = ProfileEntity(
+        id: widget.profile.id,
+        name: _nameController.text.trim(),
+        createdAt: widget.profile.createdAt,
+        boxSuffix: widget.profile.boxSuffix,
+        imagePath: imagePath,
+      );
+      return locator<UpdateProfileUsecase>().updateProfile(toSave);
+    });
     // Back during the save has closed this screen already, and it stays
     // mounted while it leaves: another pop would close the screen below it.
     if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;

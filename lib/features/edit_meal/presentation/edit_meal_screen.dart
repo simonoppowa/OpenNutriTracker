@@ -11,6 +11,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/user_image_edit.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image_picker_tile.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
@@ -140,12 +141,11 @@ class _EditMealScreenState extends State<EditMealScreen> {
   /// the first build seeds the field.
   bool? _lastRenderedUsesKj;
 
-  // #64 follow-up: user-attached photo for a custom meal. Mirrors
+  // #64 follow-up: user-attached photo for a custom meal. Starts as
   // _mealEntity.localImagePath but is held separately so the picker
   // can update the on-screen preview before the parent entity is
   // rebuilt at save time.
-  String? _localImagePath;
-  bool _localImageCleared = false;
+  late final UserImageEdit _image;
 
   @override
   void initState() {
@@ -221,7 +221,18 @@ class _EditMealScreenState extends State<EditMealScreen> {
         _mealEntity.nutriments.vitaminD100.toStringOrEmpty();
     _vitaminB12TextController.text =
         _mealEntity.nutriments.vitaminB12100.toStringOrEmpty();
-    _localImagePath = _mealEntity.localImagePath;
+    // For custom meals the entity's `code` is a stable UUID seeded at
+    // MealEntity.empty() time; we use it as the photo's filename so a
+    // re-edit of the same meal lands at the same on-disk slug. If the
+    // user has typed a real barcode into the code field, fall back to
+    // the entity's original code rather than the in-progress text — the
+    // photo identity is the meal, not the barcode. Without a code nothing
+    // can be picked.
+    _image = UserImageEdit(
+      kind: UserImageKind.meal,
+      ownerId: _mealEntity.code ?? '',
+      stored: _mealEntity.localImagePath,
+    );
     selectedUnit = _switchButtonUnit(_mealEntity.mealUnit);
 
     // Convert meal size to imperial units if necessary
@@ -260,6 +271,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
 
   @override
   void dispose() {
+    _image.close();
     _nameTextController.dispose();
     _brandsTextController.dispose();
     _barcodeTextController.dispose();
@@ -582,7 +594,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
           Center(
             child: UserImagePickerTile(
               kind: UserImageKind.meal,
-              imagePath: _localImagePath,
+              imagePath: _image.shown,
               onPickFromGallery: () => _onPickMealImage(ImageSource.gallery),
               onTakePhoto: () => _onPickMealImage(ImageSource.camera),
               onRemove: _onRemoveMealImage,
@@ -1004,6 +1016,13 @@ class _EditMealScreenState extends State<EditMealScreen> {
         }
       }
 
+      // Persist custom meal template (#267). Skipped for one-off entries
+      // (#249) when the user has turned off "Save for next time" — the
+      // intake itself is still logged below, but no template is kept.
+      final shouldPersistTemplate =
+          _mealEntity.source == MealSourceEntity.custom &&
+          (_editOnly || _saveForLater);
+
       final MealEntity newMealEntity;
       if (_formMode == CustomMealFormMode.simple) {
         // Simple mode (#232): the user typed totals for one serving. Convert
@@ -1056,8 +1075,10 @@ class _EditMealScreenState extends State<EditMealScreen> {
           vitaminB12Text: _nutrientScaler.textOf(_vitaminB12TextController),
           countedInServings: weight == null,
           barcodeOverride: rawBarcode,
-          localImagePathOverride: _localImagePath,
-          clearLocalImagePath: _localImageCleared && _localImagePath == null,
+          localImagePathOverride: _image.pathToSave(
+            keepStored: !shouldPersistTemplate,
+          ),
+          clearLocalImagePath: _image.shown == null,
         );
       } else {
         // Advanced mode: validate nutritional consistency (#213).
@@ -1251,22 +1272,20 @@ class _EditMealScreenState extends State<EditMealScreen> {
           vitaminB12Text: vitaminB12Text,
           countedInServings: countsServings,
           barcodeOverride: rawBarcode,
-          localImagePathOverride: _localImagePath,
-          clearLocalImagePath: _localImageCleared && _localImagePath == null,
+          localImagePathOverride: _image.pathToSave(
+            keepStored: !shouldPersistTemplate,
+          ),
+          clearLocalImagePath: _image.shown == null,
         );
       }
 
-      // Persist custom meal template (#267). Skipped for one-off entries
-      // (#249) when the user has turned off "Save for next time" — the
-      // intake itself is still logged below, but no template is kept.
-      final shouldPersistTemplate = _editOnly || _saveForLater;
-      if (newMealEntity.source == MealSourceEntity.custom &&
-          shouldPersistTemplate) {
+      await _image.save((_) async {
+        if (!shouldPersistTemplate) return;
         await _editMealBloc.saveCustomMeal(
           newMealEntity,
           previous: _mealEntity,
         );
-      }
+      }, keepStored: !shouldPersistTemplate);
 
       // Still mounted, but no longer current, right after Back.
       if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
@@ -1344,29 +1363,14 @@ class _EditMealScreenState extends State<EditMealScreen> {
   }
 
   Future<void> _onPickMealImage(ImageSource source) async {
-    // For custom meals the entity's `code` is a stable UUID seeded at
-    // MealEntity.empty() time; we use it as the photo's filename so a
-    // re-edit of the same meal lands at the same on-disk slug. If the
-    // user has typed a real barcode into the code field, fall back to
-    // the entity's original code rather than the in-progress text — the
-    // photo identity is the meal, not the barcode.
-    final ownerId = _mealEntity.code;
-    if (ownerId == null) return;
+    if (_mealEntity.code == null) return;
     try {
       final picker = ImagePicker();
       final picked = await picker.pickImage(source: source);
-      if (picked == null) return;
-      final relative = await UserImageStorage.importFrom(
-        kind: UserImageKind.meal,
-        ownerId: ownerId,
-        sourcePath: picked.path,
-      );
-      await UserImage.photoChanged(relative);
+      if (picked == null || !mounted) return;
+      await _image.pick(picked.path);
       if (!mounted) return;
-      setState(() {
-        _localImagePath = relative;
-        _localImageCleared = false;
-      });
+      setState(() {});
     } catch (e, st) {
       // Pick / encode failure is rare; surfacing a SnackBar from inside
       // the picker flow felt noisier than the failure deserves. The user
@@ -1376,15 +1380,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
   }
 
   Future<void> _onRemoveMealImage() async {
-    final current = _localImagePath;
-    if (current == null) return;
-    await UserImageStorage.delete(current);
-    await UserImage.photoChanged(current);
-    if (!mounted) return;
-    setState(() {
-      _localImagePath = null;
-      _localImageCleared = true;
-    });
+    setState(_image.remove);
   }
 
   /// Names the typed energy and the one the macros add up to, both in the

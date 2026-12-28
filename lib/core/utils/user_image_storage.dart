@@ -149,6 +149,17 @@ class UserImageStorage {
     return relativePathFor(kind, ownerId);
   }
 
+  /// Moves the image at `from` to `to`, over the one that is there. The photo
+  /// credit of the replaced image goes with it, as in [importFrom].
+  static Future<void> move(String from, String to) async {
+    final source = sanitizeRelative(from);
+    final target = sanitizeRelative(to);
+    if (source == null || target == null) return;
+    final destPath = await absolutePath(target);
+    await File(await absolutePath(source)).rename(destPath);
+    await _deleteCreditFile(destPath);
+  }
+
   /// Removes the file at `relativePath` if it exists. Silent no-op
   /// when the file is already gone — callers don't need to
   /// special-case that.

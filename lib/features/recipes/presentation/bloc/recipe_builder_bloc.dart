@@ -4,7 +4,9 @@ import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/compute_recipe_nutrition_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
+import 'package:opennutritracker/core/presentation/user_image_edit.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
+import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 
@@ -22,6 +24,12 @@ class RecipeBuilderBloc
   /// (#1443).
   RecipeBuilderState? get loadedState => _loadedState;
   RecipeBuilderState? _loadedState;
+
+  /// The picture of the open recipe; [RecipeBuilderState.imagePath] shows it.
+  /// Null for a duplicate, which has no id to file one under until it is
+  /// saved.
+  UserImageEdit? get image => _image;
+  UserImageEdit? _image;
 
   RecipeBuilderBloc(this._computeUseCase, this._saveUseCase)
       : super(RecipeBuilderState.initial()) {
@@ -52,9 +60,8 @@ class RecipeBuilderBloc
     Emitter<RecipeBuilderState> emit,
   ) {
     if (event.existing == null) {
-      // Generate the recipe id eagerly so any photo the user attaches
-      // before they hit save can be filed under the correct filename
-      // (recipe_images/<id>.webp). The id is still kept on save below.
+      // Generate the recipe id eagerly so that a photo can be attached before
+      // the first save, which files it under recipe_images/<id>.webp.
       emit(RecipeBuilderState.initial().copyWith(
         id: IdGenerator.getUniqueID(),
         ingredients: event.ingredients,
@@ -99,6 +106,14 @@ class RecipeBuilderBloc
       _recompute(emit);
       _loadedState = state;
     }
+    final id = state.id;
+    _image = id == null
+        ? null
+        : UserImageEdit(
+            kind: UserImageKind.recipe,
+            ownerId: id,
+            stored: state.imagePath,
+          );
   }
 
   void _onUpdateName(
@@ -253,25 +268,26 @@ class RecipeBuilderBloc
     emit(state.copyWith(isSaving: true, clearSaveError: true));
     try {
       final now = DateTime.now();
-      final recipe = RecipeEntity(
-        id: state.id ?? IdGenerator.getUniqueID(),
-        name: trimmedName,
-        description: state.description?.trim().isEmpty ?? true
-            ? null
-            : state.description?.trim(),
-        ingredients: state.ingredients,
-        totalWeightG: state.totalWeightG,
-        aggregatedNutrimentsPer100: state.aggregatedNutrimentsPer100,
-        createdAt: state.isExistingRecipe ? now : now,
-        updatedAt: now,
-        servingsCount: state.servingsCount,
-        tags: state.tags,
-        imagePath: state.imagePath,
-      );
-      await _saveUseCase.save(
-        recipe,
+      Future<void> store(String? imagePath) => _saveUseCase.save(
+        RecipeEntity(
+          id: state.id ?? IdGenerator.getUniqueID(),
+          name: trimmedName,
+          description: state.description?.trim().isEmpty ?? true
+              ? null
+              : state.description?.trim(),
+          ingredients: state.ingredients,
+          totalWeightG: state.totalWeightG,
+          aggregatedNutrimentsPer100: state.aggregatedNutrimentsPer100,
+          createdAt: state.isExistingRecipe ? now : now,
+          updatedAt: now,
+          servingsCount: state.servingsCount,
+          tags: state.tags,
+          imagePath: imagePath,
+        ),
         totalWeightOverridden: state.totalWeightOverridden,
       );
+      final image = _image;
+      await (image == null ? store(null) : image.save(store));
       emit(state.copyWith(isSaving: false, didSave: true));
     } catch (e) {
       emit(
