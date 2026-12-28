@@ -29,10 +29,22 @@ num _compactAmount(double v) =>
 
 double? _toDouble(dynamic v) => (v as num?)?.toDouble();
 
+/// Element [index] of a shared food's array as a database code
+/// (`MealEntity.backendSource`), or null when the payload has none. A code
+/// this version does not know is kept, so a later version can name it.
+String? sharedBackendSourceAt(List<dynamic> a, int index) {
+  final value = a.length > index ? a[index] : null;
+  return value is String && value.trim().isNotEmpty ? value : null;
+}
+
 /// Compact array form of one recipe ingredient. Field order:
 ///   [name, brands, amount, unit, convertedG,
 ///    kcal/100, carbs/100, fat/100, protein/100,
-///    sugars/100, satFat/100, fiber/100, thumbUrl, counted?]
+///    sugars/100, satFat/100, fiber/100, thumbUrl, counted?,
+///    backendSource?, code?]
+///
+/// The last two are there only for a food whose database is known. Appended
+/// without a version bump: older versions ignore them.
 ///
 /// Extended micros (vitamins/minerals) are intentionally excluded from the
 /// QR payload to keep the encoded size within QR capacity. Recipients
@@ -56,6 +68,13 @@ class SharedRecipeIngredient {
   /// A food without the weight of a serving (`MealEntity.isCountedInServings`).
   final bool countedInServings;
 
+  /// See [MealEntity.backendSource].
+  final String? backendSource;
+
+  /// The food's id in the backend, so the receiver has the same food rather
+  /// than a new one per share. Null without a [backendSource].
+  final String? code;
+
   const SharedRecipeIngredient({
     required this.name,
     required this.brands,
@@ -71,10 +90,15 @@ class SharedRecipeIngredient {
     required this.fiber100,
     required this.thumbnailImageUrl,
     this.countedInServings = false,
+    this.backendSource,
+    this.code,
   });
 
   factory SharedRecipeIngredient.fromIngredient(RecipeIngredientEntity i) {
     final n = i.snapshotMeal.nutriments;
+    final backendSource = i.snapshotMeal.source == MealSourceEntity.fdc
+        ? i.snapshotMeal.backendSource
+        : null;
     return SharedRecipeIngredient(
       name: i.snapshotMeal.name,
       brands: i.snapshotMeal.brands,
@@ -90,12 +114,15 @@ class SharedRecipeIngredient {
       fiber100: n.fiber100,
       thumbnailImageUrl: i.snapshotMeal.thumbnailImageUrl,
       countedInServings: i.snapshotMeal.isCountedInServings,
+      backendSource: backendSource,
+      code: backendSource == null ? null : i.snapshotMeal.code,
     );
   }
 
   factory SharedRecipeIngredient.fromArray(List<dynamic> a) {
     num? atNum(int i) => a.length > i ? a[i] as num? : null;
     String? atStr(int i) => a.length > i ? a[i] as String? : null;
+    final code = a.length > 15 ? a[15] : null;
     return SharedRecipeIngredient(
       name: a[0] as String?,
       brands: a[1] as String?,
@@ -111,6 +138,8 @@ class SharedRecipeIngredient {
       fiber100: atNum(11)?.toDouble(),
       thumbnailImageUrl: atStr(12),
       countedInServings: a.length > 13 && a[13] == 1,
+      backendSource: sharedBackendSourceAt(a, 14),
+      code: code is String && code.isNotEmpty ? code : null,
     );
   }
 
@@ -129,7 +158,8 @@ class SharedRecipeIngredient {
         _compact(fiber100),
         thumbnailImageUrl,
         // Only for such a food; older versions ignore it (#1751).
-        if (countedInServings) 1,
+        if (countedInServings) 1 else if (backendSource != null) 0,
+        if (backendSource != null) ...[backendSource, code],
       ];
 
   RecipeIngredientEntity toIngredient() {
@@ -140,7 +170,9 @@ class SharedRecipeIngredient {
       convertedAmountG: convertedAmountG,
     );
     final meal = MealEntity(
-      code: IdGenerator.getUniqueID(),
+      code: backendSource == null
+          ? IdGenerator.getUniqueID()
+          : code ?? IdGenerator.getUniqueID(),
       name: name,
       brands: brands,
       thumbnailImageUrl: thumbnailImageUrl,
@@ -160,7 +192,11 @@ class SharedRecipeIngredient {
         saturatedFat100: saturatedFat100,
         fiber100: fiber100,
       ),
-      source: MealSourceEntity.custom,
+      // Only a food of this source gets its database named and linked.
+      source: backendSource == null
+          ? MealSourceEntity.custom
+          : MealSourceEntity.fdc,
+      backendSource: backendSource,
     );
     return RecipeIngredientEntity(
       snapshotMeal: countedInServings ? meal.asCountedInServings() : meal,
