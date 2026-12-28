@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/serving_label_localizer.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -286,7 +287,15 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                               // The 4 pt padding keeps it as tall as the
                               // quantity field at the default size.
                               isDense: false,
-                              initialValue: widget.selectedUnit,
+                              // The bloc follows a frame after the food, so
+                              // its unit can be one this food does not list.
+                              initialValue:
+                                  offersUnit(
+                                    widget.product,
+                                    widget.selectedUnit,
+                                  )
+                                  ? widget.selectedUnit
+                                  : null,
                               key: ValueKey(widget.selectedUnit),
                               decoration: InputDecoration(
                                 border: const OutlineInputBorder(
@@ -307,7 +316,8 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                                   ..._getSolidUnitDropdownItems(context),
                                 if (offersLiquidUnits(widget.product))
                                   ..._getLiquidUnitDropdownItems(context),
-                                ..._getOtherDropdownItems(context),
+                                if (offersBaseUnit(widget.product))
+                                  ..._getOtherDropdownItems(context),
                               ],
                               onChanged: (value) {
                                 if (value != null) _onUnitSelected(value);
@@ -401,7 +411,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                         ),
                       productMissingRequiredInfo
                           ? Text(
-                              '${S.of(context).missingProductInfo}\n'
+                              '${S.of(context).missingProductInfoPer100g}\n'
                               '$missingFieldsText',
                               style: Theme.of(context).textTheme.bodyMedium
                                   ?.copyWith(
@@ -421,16 +431,19 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   }
 
   bool _hasRequiredProductInfoMissing() =>
-      _missingRequiredProductInfo().isNotEmpty;
+      widget.product.missingRequiredNutrients.isNotEmpty;
 
   /// The labels of the required values the product lacks, so the warning
-  /// can say which one is missing (#1474).
+  /// can say which one is missing (#1474). Energy is named in the unit the
+  /// user reads it in.
   List<String> _missingRequiredProductInfo() {
     final s = S.of(context);
     return [
       for (final nutrient in widget.product.missingRequiredNutrients)
         switch (nutrient) {
-          RequiredNutrient.energy => s.energyLabel,
+          RequiredNutrient.energy => s.energyInUnitLabel(
+            EnergyDisplay.unitLabel(context),
+          ),
           RequiredNutrient.carbohydrates => s.carbohydrateLabel,
           RequiredNutrient.fat => s.fatLabel,
           RequiredNutrient.protein => s.proteinLabel,
@@ -651,7 +664,9 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
     // servingSize string rather than null. An empty (or whitespace-only)
     // description should fall through to the constructed label so the option
     // doesn't render blank — otherwise '' wins over the ?? fallback (#495).
-    final servingSize = widget.product.servingSize;
+    final servingSize = widget.product.isCountedInServings
+        ? S.of(context).servingLabel
+        : widget.product.servingSize;
     // Serving labels are stored in English (see MealEntity._spServingLabel);
     // translate the common household units at display time.
     final servingLabel = (servingSize != null && servingSize.trim().isNotEmpty)
@@ -735,11 +750,15 @@ bool offersServingUnit(MealEntity meal) => meal.scalableServingQuantity != null;
 
 /// Whether the unit dropdown lists g and oz for [meal].
 bool offersSolidUnits(MealEntity meal) =>
-    meal.isSolid || !meal.isLiquid && !meal.isSolid;
+    meal.isSolid || !meal.isLiquid && offersBaseUnit(meal);
 
 /// Whether the unit dropdown lists ml and fl oz for [meal].
 bool offersLiquidUnits(MealEntity meal) =>
-    meal.isLiquid || !meal.isLiquid && !meal.isSolid;
+    meal.isLiquid || !meal.isSolid && offersBaseUnit(meal);
+
+/// Whether the unit dropdown lists g/ml for [meal]: always, except for a food
+/// counted in servings, which has no weight to measure against (#1751).
+bool offersBaseUnit(MealEntity meal) => !meal.isCountedInServings;
 
 /// Whether [unit] is one of the values the unit dropdown offers for [meal].
 /// A value it does not list would fail the dropdown's assertion.
@@ -755,5 +774,5 @@ bool offersUnit(MealEntity meal, String unit) {
       unit == UnitDropdownItem.flOz.toString()) {
     return offersLiquidUnits(meal);
   }
-  return unit == UnitDropdownItem.gml.toString();
+  return unit == UnitDropdownItem.gml.toString() && offersBaseUnit(meal);
 }

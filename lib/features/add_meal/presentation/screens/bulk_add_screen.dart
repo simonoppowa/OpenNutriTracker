@@ -671,6 +671,8 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
             S.of(context).bulkAddPhotoCameraFailedLabel,
           BulkAddPhotoError.unreadable =>
             S.of(context).bulkAddPhotoUnreadableLabel,
+          BulkAddPhotoError.forbidden =>
+            S.of(context).bulkAddPhotoForbiddenLabel,
           BulkAddPhotoError.unsupported =>
             S.of(context).bulkAddPhotoUnsupportedLabel,
           BulkAddPhotoError.insecureDestination =>
@@ -678,14 +680,14 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
           BulkAddPhotoError.billing => S.of(context).bulkAddPhotoNoCreditLabel,
           BulkAddPhotoError.cutOff => S.of(context).bulkAddPhotoCutOffLabel,
         },
-        // #992. Four of these sentences send the user to Settings by name and
-        // the fifth is answered there too, but only the *text* path ever
+        // #992. Five of these sentences send the user to Settings by name and
+        // the sixth is answered there too, but only the *text* path ever
         // carried a way in — the photo path said "check it in Settings" and
         // left the user to find it, which is the hunt #852 already fixed once,
         // in the same dialog, for the same failures.
         //
-        // Exhaustive, and deliberately not a `_ => null` default: a tenth photo
-        // failure has to say here whether Settings answers it, rather than
+        // Exhaustive, and deliberately not a `_ => null` default: an eleventh
+        // photo failure has to say here whether Settings answers it, rather than
         // inheriting silence from a case nobody weighed it against.
         //
         // The four that get nothing point somewhere else, and a Settings button
@@ -697,6 +699,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
         action: switch (state.error) {
           BulkAddPhotoError.unavailable ||
           BulkAddPhotoError.auth ||
+          BulkAddPhotoError.forbidden ||
           BulkAddPhotoError.unsupported ||
           BulkAddPhotoError.cutOff ||
           BulkAddPhotoError.insecureDestination => () => _openAiSettings(
@@ -1468,7 +1471,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
     final unit = row.effectiveUnit;
     final base = convertQuantityToBaseUnit(quantity, unit, meal);
     final s = S.of(context);
-    if (isPortionUnit(unit)) {
+    if (isPortionUnit(unit) && !meal.isCountedInServings) {
       final baseUnit = meal.isLiquid ? s.milliliterUnit : s.gramUnit;
       return '≈ ${base.round()} $baseUnit';
     }
@@ -1812,6 +1815,9 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
   /// written — a half-logged meal with no rollback. Checking every row up
   /// front is what makes the batch all-or-nothing.
   Future<void> _onSubmitPressed(BulkAddLoadedState state) async {
+    // Checked here, not only through the disabled button: a second tap can
+    // land before the rebuild that disables it.
+    if (_submitting) return;
     // Validate the whole batch before writing any of it. addIntake parses
     // the amount with `double.parse` and no guard, so one bad row would
     // otherwise throw mid-loop and leave the rows before it already

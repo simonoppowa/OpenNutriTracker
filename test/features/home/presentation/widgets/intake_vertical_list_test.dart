@@ -491,6 +491,63 @@ void main() {
     },
   );
 
+  // #1315: with a meal target the header read "837 / 2439 kcal" in kJ mode,
+  // because the unit was baked into the string while both numbers were kJ.
+  Widget targetHeader({required bool usesKilojoules}) {
+    return ChangeNotifierProvider<EnergyUnitProvider>(
+      create: (_) => EnergyUnitProvider(usesKilojoules: usesKilojoules),
+      child: MaterialApp(
+        localizationsDelegates: const [S.delegate],
+        supportedLocales: S.supportedLocales,
+        home: Scaffold(
+          body: IntakeVerticalList(
+            day: DateTime(2026, 1, 1),
+            title: 'Breakfast',
+            listIcon: Icons.bakery_dining_outlined,
+            addMealType: AddMealType.breakfastType,
+            intakeList: intakes,
+            usesImperialUnits: false,
+            showMealMacros: false,
+            mealKcalTarget: 583,
+            onDeleteIntakeCallback: (_, _) {},
+          ),
+        ),
+      ),
+    );
+  }
+
+  testWidgets('meal target header shows kcal in kcal mode', (tester) async {
+    await tester.pumpWidget(targetHeader(usesKilojoules: false));
+    await tester.pump();
+
+    expect(find.text('200 / 583 ${l10nEn.kcalLabel}'), findsOneWidget);
+  });
+
+  testWidgets('meal target header shows kJ in kJ mode (#1315)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(targetHeader(usesKilojoules: true));
+    await tester.pump();
+
+    // 200 kcal * 4.184 = 836.8 -> 837; 583 kcal * 4.184 = 2439.3 -> 2439
+    expect(find.text('837 / 2439 ${l10nEn.kjLabel}'), findsOneWidget);
+    expect(find.textContaining(l10nEn.kcalLabel), findsNothing);
+  });
+
+  testWidgets('a screen reader reads the target header in kJ in kJ mode', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(targetHeader(usesKilojoules: true));
+    await tester.pump();
+
+    expect(
+      find.bySemanticsLabel('837 / 2439 ${l10nEn.kjLabel}'),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
   // Regression: at a phone-width header the title used to be starved of space
   // by a Spacer competing with the kcal summary for flex, so "Breakfast"
   // wrapped onto a second line ("Breakfas" / "t"). The title now takes an
@@ -566,5 +623,100 @@ void main() {
     await tester.pump();
 
     expect(_dropLog, ['add', 'delete', 'switch']);
+  });
+
+  testWidgets('the section title is a heading and its menu names the section', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        IntakeVerticalList(
+          day: DateTime(2026, 1, 1),
+          title: 'Breakfast',
+          listIcon: Icons.bakery_dining_outlined,
+          addMealType: AddMealType.breakfastType,
+          intakeList: intakes,
+          usesImperialUnits: false,
+          onDeleteIntakeCallback: (_, _) {},
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      tester.getSemantics(find.text('Breakfast')),
+      isSemantics(isHeader: true),
+    );
+    expect(
+      find.byTooltip(l10nEn.sectionOptionsLabel('Breakfast')),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('the header summary is read in words', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        IntakeVerticalList(
+          day: DateTime(2026, 1, 1),
+          title: 'Breakfast',
+          listIcon: Icons.bakery_dining_outlined,
+          addMealType: AddMealType.breakfastType,
+          intakeList: intakes,
+          usesImperialUnits: false,
+          onDeleteIntakeCallback: (_, _) {},
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.bySemanticsLabel(
+        '200 ${l10nEn.kcalLabel}, '
+        '20 ${l10nEn.gramUnit} ${l10nEn.carbsLabel}, '
+        '10 ${l10nEn.gramUnit} ${l10nEn.fatLabel}, '
+        '5 ${l10nEn.gramUnit} ${l10nEn.proteinLabel}',
+      ),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('at twice the font size the header summary wraps, uncut', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(360, 800),
+            textScaler: TextScaler.linear(2),
+          ),
+          child: IntakeVerticalList(
+            day: DateTime(2026, 1, 1),
+            title: 'Breakfast',
+            listIcon: Icons.bakery_dining_outlined,
+            addMealType: AddMealType.breakfastType,
+            intakeList: intakes,
+            usesImperialUnits: false,
+            onDeleteIntakeCallback: (_, _) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final summary = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text(headerWithMacros()),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(summary.didExceedMaxLines, isFalse);
   });
 }

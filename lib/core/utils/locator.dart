@@ -257,6 +257,7 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator<DailyReminderScheduler>(),
+      getProfilesUsecase: locator<GetProfilesUsecase>(),
     ),
   );
   locator.registerLazySingleton<HomeBloc>(
@@ -556,7 +557,7 @@ Future<void> initLocator() async {
     () => AddWeightLogUsecase(locator(), locator()),
   );
   locator.registerLazySingleton<DeleteWeightLogUsecase>(
-    () => DeleteWeightLogUsecase(locator()),
+    () => DeleteWeightLogUsecase(locator(), locator()),
   );
   locator.registerLazySingleton<GetFavouriteMealsUsecase>(
     () => GetFavouriteMealsUsecase(locator()),

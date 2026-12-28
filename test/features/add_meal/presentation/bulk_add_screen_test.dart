@@ -63,6 +63,9 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
   final writes = <_Write>[];
   final bool failOnSecondWrite;
 
+  /// Set to make every write wait for it.
+  Completer<void>? gate;
+
   _FakeMealDetailBloc({this.failOnSecondWrite = false});
 
   @override
@@ -78,6 +81,7 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
       throw StateError('write failed');
     }
     writes.add(_Write(unit, amountText, meal.name));
+    await gate?.future;
     return true;
   }
 }
@@ -299,6 +303,7 @@ MealInterpreterFailure _throwsFor(MealTextModelFailure kind) => switch (kind) {
 bool _offersSettings(BulkAddPhotoError error) => switch (error) {
   BulkAddPhotoError.unavailable ||
   BulkAddPhotoError.auth ||
+  BulkAddPhotoError.forbidden ||
   BulkAddPhotoError.unsupported ||
   BulkAddPhotoError.cutOff ||
   BulkAddPhotoError.insecureDestination => true,
@@ -904,6 +909,24 @@ void main() {
 
     expect(find.text('slice'), findsOneWidget);
     expect(find.text(lookupS(const Locale('en')).servingLabel), findsNothing);
+  });
+
+  testWidgets('a serving nobody weighed shows no grams (#1751)', (tester) async {
+    final bread = _meal('Bread', servingQuantity: 38);
+    for (final (meal, hint) in [
+      (bread, findsOneWidget),
+      (bread.asCountedInServings(), findsNothing),
+    ]) {
+      await _register({
+        'bread': [meal],
+      });
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await _parse(tester, '3 bread');
+      expect(find.text(l10nEn.servingLabel), findsOneWidget);
+      expect(find.textContaining('≈'), hint);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('and never in a locale that word is not written in', (
@@ -1526,6 +1549,20 @@ void main() {
     );
   }
 
+  testWidgets('a request the provider refused does not blame the photo', (
+    tester,
+  ) async {
+    await _photoFailure(tester, BulkAddPhotoError.forbidden, pushed: []);
+
+    expect(find.text(l10nEn.bulkAddPhotoForbiddenLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddPhotoUnreadableLabel), findsNothing);
+    expect(
+      l10nEn.bulkAddPhotoForbiddenLabel,
+      isNot(contains('nother photo')),
+      reason: 'a region block refuses every photo',
+    );
+  });
+
   testWidgets('the settings button is reachable at 2x in German', (
     tester,
   ) async {
@@ -1650,6 +1687,24 @@ void main() {
       'Milk',
     ]);
     expect(_homeBloc.refreshed, isTrue);
+  });
+
+  testWidgets('a second tap before the button is disabled writes nothing '
+      'more', (tester) async {
+    await _register({
+      'toast': [_meal('Toast')],
+      'milk': [_meal('Milk')],
+    });
+    await tester.pumpWidget(_app());
+    await _parse(tester, '100g toast, 200g milk');
+
+    final gate = _mealDetailBloc.gate = Completer<void>();
+    await tester.tap(_submitButton());
+    await tester.tap(_submitButton());
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(_mealDetailBloc.writes.map((w) => w.mealName), ['Toast', 'Milk']);
   });
 
   testWidgets('converts the amount before writing it', (tester) async {

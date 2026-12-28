@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
+import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
@@ -16,16 +17,20 @@ import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
+import 'package:opennutritracker/core/utils/locale_units.dart';
+import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_const.dart';
 import 'package:opennutritracker/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 
 import '../fixture/user_entity_fixtures.dart';
+import '../helpers/fake_get_profiles.dart';
 import '../helpers/fake_hive_db_provider.dart';
 import '../helpers/hive_test_setup.dart';
 import '../helpers/recording_add_weight_log_usecase.dart';
 
-/// The theme and the accent are shared by all profiles and finishing onboarding
-/// writes them. Adding a second profile must therefore start from the stored
-/// ones, or it would drop the first profile's choice (#523).
+/// The theme, the accent, the units and the food databases are shared by all
+/// profiles and finishing onboarding writes them. Adding a second profile must
+/// therefore start from the stored ones, or it would drop the first profile's
+/// choice (#523).
 
 class _FakeUserRepository extends Fake implements UserRepository {
   @override
@@ -58,6 +63,8 @@ void main() {
 
   /// Runs onboarding as the screen does: reset, load, answer, save.
   Future<ConfigEntity> onboard({
+    int profiles = 1,
+    String? localeName,
     void Function(OnboardingBloc bloc)? answer,
   }) async {
     final repository = ConfigRepository(source);
@@ -67,6 +74,8 @@ void main() {
       GetConfigUsecase(repository),
       RecordingAddWeightLogUsecase(),
       _FakeReminderScheduler(),
+      getProfilesUsecase: FakeGetProfiles(profiles),
+      localeName: localeName,
     );
     addTearDown(bloc.close);
     bloc.resetSelection();
@@ -175,5 +184,79 @@ void main() {
 
     expect(offered, AppThemeEntity.system);
     expect(config.appTheme, AppThemeEntity.system);
+  });
+
+  // Installs set up before onboarding asked for the food databases, or whose
+  // user left them alone in 2.0, have no stored choice: every one is on.
+  group('food databases nobody chose', () {
+    Future<Map<String, bool>?> stored() => source.getFoodSourceToggles();
+
+    test('stay on when a profile is added', () async {
+      final config = await onboard(profiles: 2);
+
+      expect(await stored(), isNull);
+      for (final code in SPConst.settingsSelectableFoodSources) {
+        expect(config.isFoodSourceEnabled(code), isTrue, reason: code);
+      }
+    });
+
+    test('save only what is switched off while adding a profile', () async {
+      await onboard(
+        profiles: 2,
+        answer: (bloc) =>
+            bloc.userSelection.foodSourceToggles['fdc_branded'] = false,
+      );
+
+      expect(await stored(), {'fdc_branded': false});
+    });
+
+    test('follow the region on a first run', () async {
+      await onboard();
+
+      expect(await stored(), defaultFoodSourceToggles(Platform.localeName));
+    });
+  });
+
+  test('adding a profile keeps the chosen food databases', () async {
+    await source.setConfigFoodSourceToggles({'bls': true, 'fdc_survey': false});
+
+    await onboard(profiles: 2);
+
+    expect(await source.getFoodSourceToggles(), {
+      'bls': true,
+      'fdc_survey': false,
+    });
+  });
+
+  // Before the units were split, onboarding stored a metric choice as the
+  // same value an untouched install has.
+  group('metric units from before the split', () {
+    test('stay metric when a profile is added on a US device', () async {
+      final config = await onboard(profiles: 2, localeName: 'en_US');
+
+      expect(config.usesImperialHeightUnits, isFalse);
+      expect(config.usesImperialFoodUnits, isFalse);
+      expect(config.bodyWeightUnit, BodyWeightUnit.kg);
+    });
+
+    test('still follow the region on a first run', () async {
+      final config = await onboard(localeName: 'en_US');
+
+      expect(config.usesImperialHeightUnits, isTrue);
+      expect(config.usesImperialFoodUnits, isTrue);
+      expect(config.bodyWeightUnit, BodyWeightUnit.lb);
+    });
+  });
+
+  test('adding a profile keeps the chosen units', () async {
+    await source.setConfigUsesImperialHeightUnits(true);
+    await source.setConfigUsesImperialFoodUnits(false);
+    await source.setConfigBodyWeightUnitIndex(BodyWeightUnit.st.index);
+
+    final config = await onboard(profiles: 2, localeName: 'de_DE');
+
+    expect(config.usesImperialHeightUnits, isTrue);
+    expect(config.usesImperialFoodUnits, isFalse);
+    expect(config.bodyWeightUnit, BodyWeightUnit.st);
   });
 }
