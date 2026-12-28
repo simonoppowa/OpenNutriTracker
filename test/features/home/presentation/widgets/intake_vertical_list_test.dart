@@ -42,13 +42,16 @@ Completer<void>? _addGate;
 /// Writes like the real blocs: each under the tracked-day lock.
 class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
   @override
-  Future<bool> logIntake(IntakeEntity intakeEntity) =>
-      withTrackedDayLock(() async {
-        await _addGate?.future;
-        _dropLog.add('add');
-        _movedIds.add(intakeEntity.id);
-        return true;
-      });
+  Future<bool> logIntake(IntakeEntity intakeEntity) async {
+    final written = await withTrackedDayLockOnProfile(() async {
+      await _addGate?.future;
+      _dropLog.add('add');
+      _movedIds.add(intakeEntity.id);
+      return true;
+    });
+    if (written == null) _dropLog.add('add dropped');
+    return written ?? false;
+  }
 }
 
 final _movedIds = <String>[];
@@ -500,6 +503,63 @@ void main() {
     },
   );
 
+  // #1315: with a meal target the header read "837 / 2439 kcal" in kJ mode,
+  // because the unit was baked into the string while both numbers were kJ.
+  Widget targetHeader({required bool usesKilojoules}) {
+    return ChangeNotifierProvider<EnergyUnitProvider>(
+      create: (_) => EnergyUnitProvider(usesKilojoules: usesKilojoules),
+      child: MaterialApp(
+        localizationsDelegates: const [S.delegate],
+        supportedLocales: S.supportedLocales,
+        home: Scaffold(
+          body: IntakeVerticalList(
+            day: DateTime(2026, 1, 1),
+            title: 'Breakfast',
+            listIcon: Icons.bakery_dining_outlined,
+            addMealType: AddMealType.breakfastType,
+            intakeList: intakes,
+            usesImperialUnits: false,
+            showMealMacros: false,
+            mealKcalTarget: 583,
+            onDeleteIntakeCallback: (_, _) {},
+          ),
+        ),
+      ),
+    );
+  }
+
+  testWidgets('meal target header shows kcal in kcal mode', (tester) async {
+    await tester.pumpWidget(targetHeader(usesKilojoules: false));
+    await tester.pump();
+
+    expect(find.text('200 / 583 ${l10nEn.kcalLabel}'), findsOneWidget);
+  });
+
+  testWidgets('meal target header shows kJ in kJ mode (#1315)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(targetHeader(usesKilojoules: true));
+    await tester.pump();
+
+    // 200 kcal * 4.184 = 836.8 -> 837; 583 kcal * 4.184 = 2439.3 -> 2439
+    expect(find.text('837 / 2439 ${l10nEn.kjLabel}'), findsOneWidget);
+    expect(find.textContaining(l10nEn.kcalLabel), findsNothing);
+  });
+
+  testWidgets('a screen reader reads the target header in kJ in kJ mode', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(targetHeader(usesKilojoules: true));
+    await tester.pump();
+
+    expect(
+      find.bySemanticsLabel('837 / 2439 ${l10nEn.kjLabel}'),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
   // Regression: at a phone-width header the title used to be starved of space
   // by a Spacer competing with the kcal summary for flex, so "Breakfast"
   // wrapped onto a second line ("Breakfas" / "t"). The title now takes an
@@ -568,7 +628,9 @@ void main() {
     );
     await tester.pump();
     // The switch takes the lock from the box swap on.
-    final switched = withTrackedDayLock(() async => _dropLog.add('switch'));
+    final switched = withProfileSwitchLock(
+      () async => _dropLog.add('switch'),
+    );
     _addGate!.complete();
     await tester.pump();
     await switched;
@@ -577,5 +639,141 @@ void main() {
     expect(_dropLog, ['add', 'delete', 'switch']);
     // #745: prepared food is told which entry replaces the dragged one.
     expect(_followed, [(intakes.single.id, _movedIds.single)]);
+  });
+
+  // The add inside the move cannot be dropped on its own, which would leave
+  // the delete to lose the entry: the move holds the lock a switch needs.
+  testWidgets('a drag between meals that a profile switch overtakes neither '
+      'adds nor deletes', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        IntakeVerticalList(
+          day: DateTime(2026, 1, 1),
+          title: 'Lunch',
+          listIcon: Icons.lunch_dining_outlined,
+          addMealType: AddMealType.lunchType,
+          intakeList: const [],
+          usesImperialUnits: false,
+          onDeleteIntakeCallback: (_, _) {},
+        ),
+      ),
+    );
+    _dropLog.clear();
+    final target = tester.widget<DragTarget<IntakeEntity>>(
+      find.byType(DragTarget<IntakeEntity>),
+    );
+    void drop() => target.onAcceptWithDetails!(
+      DragTargetDetails(data: intakes.single, offset: Offset.zero),
+    );
+
+    final otherWrite = Completer<void>();
+    final writing = withTrackedDayLock(() => otherWrite.future);
+    final release = Completer<void>();
+    final switched = withProfileSwitchLock(() => release.future);
+    drop(); // Before the switch starts.
+    otherWrite.complete();
+    await writing;
+    await tester.pump();
+    drop(); // While it runs.
+    release.complete();
+    await switched;
+    await tester.pumpAndSettle();
+
+    expect(_dropLog, isEmpty);
+  });
+
+  testWidgets('the section title is a heading and its menu names the section', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        IntakeVerticalList(
+          day: DateTime(2026, 1, 1),
+          title: 'Breakfast',
+          listIcon: Icons.bakery_dining_outlined,
+          addMealType: AddMealType.breakfastType,
+          intakeList: intakes,
+          usesImperialUnits: false,
+          onDeleteIntakeCallback: (_, _) {},
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      tester.getSemantics(find.text('Breakfast')),
+      isSemantics(isHeader: true),
+    );
+    expect(
+      find.byTooltip(l10nEn.sectionOptionsLabel('Breakfast')),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('the header summary is read in words', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        IntakeVerticalList(
+          day: DateTime(2026, 1, 1),
+          title: 'Breakfast',
+          listIcon: Icons.bakery_dining_outlined,
+          addMealType: AddMealType.breakfastType,
+          intakeList: intakes,
+          usesImperialUnits: false,
+          onDeleteIntakeCallback: (_, _) {},
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.bySemanticsLabel(
+        '200 ${l10nEn.kcalLabel}, '
+        '20 ${l10nEn.gramUnit} ${l10nEn.carbsLabel}, '
+        '10 ${l10nEn.gramUnit} ${l10nEn.fatLabel}, '
+        '5 ${l10nEn.gramUnit} ${l10nEn.proteinLabel}',
+      ),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('at twice the font size the header summary wraps, uncut', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _wrapWithMaterial(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(360, 800),
+            textScaler: TextScaler.linear(2),
+          ),
+          child: IntakeVerticalList(
+            day: DateTime(2026, 1, 1),
+            title: 'Breakfast',
+            listIcon: Icons.bakery_dining_outlined,
+            addMealType: AddMealType.breakfastType,
+            intakeList: intakes,
+            usesImperialUnits: false,
+            onDeleteIntakeCallback: (_, _) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final summary = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text(headerWithMacros()),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(summary.didExceedMaxLines, isFalse);
   });
 }

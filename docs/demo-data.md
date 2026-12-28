@@ -28,11 +28,15 @@ shipped-in-every-build feature:
   sample data is tracked by `ConfigEntity.isDemoData` — stored in the
   per-profile `ConfigBox`, never the shared `AppConfigBox`, so onboarding a
   second profile leaves the first one's banner alone — cleared for free by
-  `DeleteAllUserDataUsecase.deleteAll()` (which already wipes the whole
+  `DeleteAllUserDataUsecase` (which already wipes the whole
   config box) and defensively re-cleared when real onboarding completes
   (`OnboardingBloc.saveOnboardingData`). Older builds kept it in the app box
   and copied it between profiles; `ConfigDataSource.dropStaleDemoFlags`
   cleans that up once, at the first start after the update.
+  Next to other profiles, starting or leaving the demo clears only its own
+  profile: the AI provider key, the daily reminder and the "you left a tip"
+  line are shared, so they stay. On its own, the demo profile is reset in
+  full, like "Reset profile data".
 
 Both callers share [`lib/core/utils/demo/`](../lib/core/utils/demo/) — this
 is **not** dev-only, since the onboarding flow needs it in every build:
@@ -47,6 +51,12 @@ is **not** dev-only, since the onboarding flow needs it in every build:
 - `demo_content.dart` — the food set, activity pool, recipes, and the
   per-day macro-targeting algorithm. Duration-agnostic; reused unchanged by
   both presets.
+- `demo_shared_content.dart` — takes the sample recipes and the sample
+  activity template back out when the demo is left or seeded again. Those
+  libraries belong to every profile, so only a sample nobody changed is
+  removed; it is recognised by its content, because samples stored by older
+  builds carry no mark. Changing a sample in `demo_content.dart` means adding
+  the new version there and keeping the old one.
 - `unsplash_attribution.dart` — a small, hand-picked set of Unsplash photo
   ids (not a live search), so seeding needs network access only to fetch
   those fixed URLs (and downloads the profile picture locally); a failed

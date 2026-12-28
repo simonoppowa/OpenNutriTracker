@@ -17,6 +17,9 @@ class HealthImportRepository {
   Future<bool> requestPermissions() async =>
       await _healthService.requestPermissions();
 
+  Future<bool> isActiveCaloriesGrantMissing() async =>
+      await _healthService.isActiveCaloriesGrantMissing();
+
   Future<List<ExternalWorkout>> getWorkouts({
     required DateTime from,
     required DateTime to,
