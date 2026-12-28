@@ -812,7 +812,7 @@ void main() {
       // "stays on your own network" claim from this very sentence.
       expect(
         find.textContaining(
-          l10nEn.aiAssistDisclosureOwnServerPlaintext('192.168.1.5:11434'),
+          l10nEn.aiAssistDisclosureServerAddressPlaintext('192.168.1.5:11434'),
         ),
         findsOneWidget,
         reason: 'the dialog is the only place a user learns this',
@@ -825,13 +825,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.textContaining(
-          l10nEn.aiAssistDisclosureOwnServerSecure('ollama.example.com'),
+          l10nEn.aiAssistDisclosureServerAddressSecure('ollama.example.com'),
         ),
         findsOneWidget,
       );
       expect(
         find.textContaining(
-          l10nEn.aiAssistDisclosureOwnServerPlaintext('ollama.example.com'),
+          l10nEn.aiAssistDisclosureServerAddressPlaintext('ollama.example.com'),
         ),
         findsNothing,
       );
