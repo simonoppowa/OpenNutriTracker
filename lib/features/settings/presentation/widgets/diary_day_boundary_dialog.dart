@@ -54,7 +54,21 @@ class _DiaryDayBoundaryDialogState extends State<DiaryDayBoundaryDialog> {
     });
   }
 
+  /// Set while a save runs, so a second tap on OK does nothing. A save that
+  /// fails lets the user try again.
+  bool _saving = false;
+
   Future<void> _save() async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      await _saveAndClose();
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _saveAndClose() async {
     await widget.settingsBloc.setDayStartOffset(_hours, _minutes);
     widget.settingsBloc.add(LoadSettingsEvent());
     // Refresh anywhere day rollover affects what's shown: the home
@@ -68,7 +82,10 @@ class _DiaryDayBoundaryDialogState extends State<DiaryDayBoundaryDialog> {
     widget.diaryBloc.add(const LoadDiaryYearEvent());
     widget.calendarDayBloc.add(RefreshCalendarDayEvent());
     locator<TrendsBloc>().add(const RefreshTrendsEvent());
-    if (!mounted) return;
+    // Back, Cancel or a tap outside during the save has closed the dialog
+    // already, and it stays mounted while it fades out: another pop would
+    // close the screen below it.
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
     Navigator.of(context).pop();
   }
 

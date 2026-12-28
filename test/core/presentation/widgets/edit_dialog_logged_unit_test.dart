@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/edit_dialog.dart';
+import 'package:opennutritracker/core/utils/json_import_unit_repair.dart';
 import 'package:opennutritracker/core/utils/json_meal_importer.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -54,6 +55,40 @@ IntakeEntity _imported(num amount, String unit, {num? servingSize}) =>
         ).intakes.single,
       ),
     );
+
+/// The same as an older version stored it, per 100 of the pasted [unit]. One
+/// the app cannot place is left that way by `JsonImportUnitRepair`.
+IntakeEntity _importedBefore(double amount, String unit, {double? servingSize}) {
+  final entry = IntakeDBO.fromIntakeEntity(
+    _logged(
+      MealEntity(
+        code: 'food',
+        name: 'Food',
+        url: null,
+        mealQuantity: '$amount',
+        mealUnit: unit,
+        servingQuantity: servingSize,
+        servingUnit: unit,
+        servingSize: '${servingSize?.toStringAsFixed(0) ?? amount} $unit',
+        nutriments: MealNutrimentsEntity(
+          energyKcal100: 400 / amount * 100,
+          carbohydrates100: null,
+          fat100: null,
+          proteins100: null,
+          sugars100: null,
+          saturatedFat100: null,
+          fiber100: null,
+        ),
+        source: MealSourceEntity.custom,
+      ),
+      unit,
+      amount,
+    ),
+  );
+  final repaired = JsonImportUnitRepair.repairIntake(entry);
+  expect(repaired, same(entry));
+  return IntakeEntity.fromIntakeDBO(repaired);
+}
 
 class _Opened {
   IntakeEdit? edit;
@@ -424,38 +459,44 @@ void main() {
   // The JSON import stores an amount as pasted, 4 for 4 oz, and nutrients per
   // 100 of that same unit. Nothing about it is in grams.
   group('foods imported in a unit of their own', () {
-    for (final imperial in [false, true]) {
-      final setting = imperial ? 'imperial' : 'metric';
-      for (final (amount, unit, typed, kcal) in [
-        (4, 'oz', '5', 500),
-        (8, 'fl.oz', '10', 500),
-        (8, 'fl oz', '10', 500),
-        (0.5, 'kg', '0.6', 480),
-        (2, 'l', '3', 600),
-        (2, 'slice', '3', 600),
-        (2, 'serving', '3', 600),
+    for (final (amount, unit, metric, imperial) in [
+      (4, 'oz', '113.4', '4'),
+      (8, 'fl.oz', '236.59', '8'),
+      (0.5, 'kg', '500', '17.64'),
+      (2, 'l', '2000', '67.63'),
+      // Counted in servings, whatever the setting.
+      (2, 'slice', '2', '2'),
+      (2, 'serving', '2', '2'),
+    ]) {
+      for (final (setting, shown) in [
+        ('metric', metric),
+        ('imperial', imperial),
       ]) {
-        testWidgets('$amount $unit opens as such and keeps its calories in '
+        testWidgets('$amount $unit opens converted and keeps its calories in '
             'proportion, $setting', (tester) async {
           final intake = _imported(amount, unit);
           expect(intake.totalKcal, closeTo(400, 0.001));
-          final opened = await _open(tester, intake, imperial: imperial);
+          final opened = await _open(
+            tester,
+            intake,
+            imperial: setting == 'imperial',
+          );
 
-          expect(_amount(tester), '$amount');
-          expect(find.text(unit), findsOneWidget);
-          expect(_unitField, findsNothing);
-          await _type(tester, typed);
+          expect(_amount(tester), shown);
+          await _type(tester, formatAmountInUnit(double.parse(shown) * 2));
           await _ok(tester);
 
-          final edit = opened.edit!;
-          expect(edit.amount, double.parse(typed));
-          expect(edit.unit, unit);
+          // Twice the food, give or take the two decimals shown.
           expect(
-            edit.amount * intake.meal.nutriments.energyPerUnit!,
-            closeTo(kcal, 0.001),
+            opened.edit!.amount * intake.meal.nutriments.energyPerUnit!,
+            closeTo(800, 0.5),
           );
         });
       }
+    }
+
+    for (final imperial in [false, true]) {
+      final setting = imperial ? 'imperial' : 'metric';
 
       testWidgets('OK without a change keeps the entry, $setting', (
         tester,
@@ -463,22 +504,33 @@ void main() {
         final intake = _imported(4.125, 'oz');
         final opened = await _open(tester, intake, imperial: imperial);
         await _ok(tester);
-        expect(opened.edit!.fieldsFor(intake), {'amount': 4.125});
+        expect(opened.edit!.fieldsFor(intake), {'amount': intake.amount});
+      });
+
+      testWidgets('an older entry in a unit the app does not know opens as '
+          'such, $setting', (tester) async {
+        final intake = _importedBefore(2, 'bunch');
+        expect(intake.totalKcal, closeTo(400, 0.001));
+        final opened = await _open(tester, intake, imperial: imperial);
+
+        expect(_amount(tester), '2');
+        expect(find.text('bunch'), findsOneWidget);
+        expect(_unitField, findsNothing);
+        await _type(tester, '3');
+        await _ok(tester);
+
+        expect(opened.edit!.fieldsFor(intake), {'amount': 3});
       });
     }
 
-    testWidgets('a serving size of the import does not add a second unit', (
+    testWidgets('a serving size of such an entry does not add a second unit', (
       tester,
     ) async {
-      for (final unit in ['oz', 'slice', 'serving']) {
-        await _open(tester, _imported(4, unit, servingSize: 2));
-        expect(_unitField, findsNothing);
-        expect(_amount(tester), '4');
-        expect(find.text(unit), findsOneWidget);
-        expect(tester.takeException(), isNull);
-        await tester.tap(find.text(l10nEn.dialogCancelLabel));
-        await tester.pumpAndSettle();
-      }
+      await _open(tester, _importedBefore(4, 'bunch', servingSize: 2));
+      expect(_unitField, findsNothing);
+      expect(_amount(tester), '4');
+      expect(find.text('bunch'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('an import in grams is in grams, so it follows the setting', (

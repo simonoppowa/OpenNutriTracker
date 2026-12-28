@@ -15,8 +15,8 @@ final _serving = UnitDropdownItem.serving.toString();
 ///
 /// The weight follows the user's food units, as the diary row does. An entry
 /// logged in ounces by someone who otherwise uses grams offers both. A food
-/// imported in a unit of its own has only that one, and a food without a
-/// weight only its serving (#1751).
+/// still stored in a unit the app does not know has only that one, and a food
+/// without a weight only its serving (#1751).
 List<String> unitsForLogged(
   IntakeEntity intake, {
   required bool usesImperialUnits,
@@ -128,13 +128,15 @@ bool _statesWeight(MealEntity meal, double weight) {
   return stated == null || (stated - weight).abs() <= max(0.5, weight * 0.02);
 }
 
-/// The unit a food pasted as JSON came in when that is not grams or
-/// millilitres: "oz", "kg", "slice". Null for every other food.
+/// The unit a food pasted as JSON into an older version came in, when the app
+/// cannot place it: "bunch". Null for every other food. The import converts
+/// every unit now, and `JsonImportUnitRepair` the older foods in a unit it
+/// knows.
 ///
-/// The import stores the amount as pasted, 4 for 4 oz, and the nutrients per
-/// 100 of that unit, so neither may be converted. Such an entry is known by
-/// its custom food: the app's own form offers only [_formUnits], and a product
-/// from a database, whose unit may be "oz" too, is stored in grams.
+/// Such a food keeps the amount as pasted, 2 for 2 bunches, and the nutrients
+/// per 100 of that unit, so neither may be converted. It is known by being a
+/// custom food: the app's own form offers only [_formUnits], and a product
+/// from a database, whose unit may be "oz", is stored in grams.
 String? _importedUnit(MealEntity meal) {
   final unit = meal.mealUnit;
   if (meal.source != MealSourceEntity.custom || unit == null || unit.isEmpty) {

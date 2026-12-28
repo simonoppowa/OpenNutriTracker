@@ -48,6 +48,16 @@ class UserDBO extends HiveObject {
     this.caloriesTaperEnabled = false,
   });
 
+  /// The direction the calorie goal really has. A weekly rate replaces
+  /// [goal] in `CalorieGoalCalc.getKcalGoalAdjustment`, and nothing keeps the
+  /// two in step: "Maintain Weight" with +0.5 kg a week is a surplus.
+  UserWeightGoalDBO get effectiveGoal => switch (weeklyWeightGoalKg) {
+    null => goal,
+    > 0 => UserWeightGoalDBO.gainWeight,
+    < 0 => UserWeightGoalDBO.loseWeight,
+    _ => UserWeightGoalDBO.maintainWeight,
+  };
+
   factory UserDBO.fromUserEntity(UserEntity entity) {
     return UserDBO(
       birthday: entity.birthday,
