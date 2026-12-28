@@ -620,6 +620,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
                             ...ps.recentlyLoggedKeys,
                           if (fs is FoodLoadedState) ...fs.recentlyLoggedKeys,
                         },
+                        genericFirst: true,
                       );
                       final imperial = ps is ProductsLoadedState
                           ? ps.usesImperialUnits
