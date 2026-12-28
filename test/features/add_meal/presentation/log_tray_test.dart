@@ -18,6 +18,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/search_products_usecase.dart';
@@ -39,6 +40,7 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/scanner/scanner_screen.dart';
+import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 import '../../../helpers/fake_favourites.dart';
@@ -73,6 +75,35 @@ MealEntity _meal(
   ),
   source: source,
   detailed: detailed,
+);
+
+/// Shaped as Quick Add stores its entry: per 100 g/ml, no serving, and
+/// only the macros that were typed (#1295).
+MealEntity _quickAdded(
+  String name, {
+  double? kcal = 350,
+  double? carbs,
+  double? fat,
+  double? protein,
+}) => MealEntity(
+  code: name,
+  name: name,
+  url: null,
+  mealQuantity: '100',
+  mealUnit: 'gml',
+  servingQuantity: null,
+  servingUnit: 'gml',
+  servingSize: '',
+  nutriments: MealNutrimentsEntity(
+    energyKcal100: kcal,
+    carbohydrates100: carbs,
+    fat100: fat,
+    proteins100: protein,
+    sugars100: null,
+    saturatedFat100: null,
+    fiber100: null,
+  ),
+  source: MealSourceEntity.custom,
 );
 
 IntakeEntity _intake(MealEntity meal) => IntakeEntity(
@@ -156,14 +187,15 @@ class _FakeProducts extends Fake implements ProductsRepository {
 }
 
 class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
-  final writes = <({String unit, String amount, String? name})>[];
+  final writes =
+      <({String unit, String amount, String? name, MealEntity meal})>[];
   int? failAt;
 
   /// When set, every write waits on it.
   Completer<void>? gate;
 
   @override
-  Future<void> addIntake(
+  Future<bool> addIntake(
     BuildContext context,
     String unit,
     String amountText,
@@ -172,8 +204,13 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
     DateTime day,
   ) async {
     if (failAt == writes.length) throw StateError('write failed');
-    await gate?.future;
-    writes.add((unit: unit, amount: amountText, name: meal.name));
+    // Under the lock, as the real bloc writes: a profile switch can drop it.
+    final written = await withTrackedDayLockOnProfile(() async {
+      await gate?.future;
+      writes.add((unit: unit, amount: amountText, name: meal.name, meal: meal));
+      return true;
+    });
+    return written ?? false;
   }
 }
 
@@ -192,6 +229,11 @@ class _FakeDiaryBloc extends Fake implements DiaryBloc {
 class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
   @override
   void add(CalendarDayEvent event) {}
+}
+
+class _FakeTrendsBloc extends Fake implements TrendsBloc {
+  @override
+  void add(TrendsEvent event) {}
 }
 
 /// Quick add's direct write: records the intakes it stores.
@@ -257,6 +299,7 @@ Future<void> _register(List<MealEntity> recent) async {
   getIt.registerFactory<HomeBloc>(() => _homeBloc);
   getIt.registerFactory<DiaryBloc>(() => _FakeDiaryBloc());
   getIt.registerFactory<CalendarDayBloc>(() => _FakeCalendarDayBloc());
+  getIt.registerFactory<TrendsBloc>(() => _FakeTrendsBloc());
   _products = _FakeProducts();
   getIt.registerSingleton<RemoteSearchCacheDataSource>(_FakeCache());
   getIt.registerSingleton<ProductsRepository>(_products);
@@ -574,8 +617,56 @@ void main() {
       expect(item.selectedUnit, 'oz');
     });
 
-    testWidgets('a food missing a macro has no default', (tester) async {
-      expect(await resolve(tester, _meal('Odd', complete: false)), isNull);
+    testWidgets('a database food missing a macro has no default', (
+      tester,
+    ) async {
+      expect(
+        await resolve(
+          tester,
+          _meal('Odd', complete: false, source: MealSourceEntity.fdc),
+        ),
+        isNull,
+      );
+    });
+
+    testWidgets('a Quick Add entry with only energy goes on as entered', (
+      tester,
+    ) async {
+      final item = await resolve(tester, _quickAdded('Cake'));
+      expect(item!.unit, 'g/ml');
+      expect(item.amount, 100);
+      expect(item.kcal, 350);
+    });
+
+    // 1 is the imperial default for an ounce; a Quick Add entry has no such
+    // unit, and 1 g of it is a hundredth of what was entered.
+    testWidgets('a Quick Add entry goes on as entered in imperial too', (
+      tester,
+    ) async {
+      final item = await resolve(tester, _quickAdded('Cake'), imperial: true);
+      expect(item!.unit, 'g/ml');
+      expect(item.amount, 100);
+      expect(item.kcal, 350);
+    });
+
+    testWidgets('a Quick Add entry with some macros goes on as entered', (
+      tester,
+    ) async {
+      final item = await resolve(tester, _quickAdded('Cake', carbs: 40));
+      expect(item!.amount, 100);
+      expect(item.kcal, 350);
+    });
+
+    testWidgets('a food the user made without energy has no default', (
+      tester,
+    ) async {
+      expect(
+        await resolve(
+          tester,
+          _quickAdded('Odd', kcal: null, carbs: 1, fat: 1, protein: 1),
+        ),
+        isNull,
+      );
     });
   });
 
@@ -699,6 +790,85 @@ void main() {
       // Oats is in the diary; retrying must not write it a second time.
       expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
       _mealDetailBloc.failAt = null;
+      await tester.tap(_logButton());
+      await tester.pumpAndSettle();
+      expect(_mealDetailBloc.writes.map((w) => w.name), ['Oats', 'Milk']);
+    });
+
+    /// Two foods on the list, ready to log.
+    Future<void> listOatsAndMilk(WidgetTester tester) async {
+      await _register([_meal('Oats'), _meal('Milk')]);
+      await _openAddMeal(tester, []);
+      await _tapPlus(tester, 'Oats');
+      await tester.pumpAndSettle();
+      await _tapPlus(tester, 'Milk');
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a profile switch that overtakes the first item logs nothing '
+        'and keeps the list', (tester) async {
+      await listOatsAndMilk(tester);
+      final otherWrite = Completer<void>();
+      final writing = withTrackedDayLock(() => otherWrite.future);
+      final switching = withProfileSwitchLock(() async {});
+
+      await tester.tap(_logButton());
+      await tester.pump();
+      otherWrite.complete();
+      await tester.pumpAndSettle();
+      await writing;
+      await switching;
+
+      // Milk used to be written to the profile switched to.
+      expect(_mealDetailBloc.writes, isEmpty);
+      expect(find.text(l10nEn.infoIntakeProfileChangedLabel), findsOneWidget);
+      expect(find.text(l10nEn.infoAddedIntakeLabel), findsNothing);
+      expect(find.text(l10nEn.bulkAddSubmitLabel(2)), findsOneWidget);
+      expect(_homeBloc.refreshed, isFalse);
+
+      await tester.tap(_logButton());
+      await tester.pumpAndSettle();
+      expect(_mealDetailBloc.writes.map((w) => w.name), ['Oats', 'Milk']);
+      expect(find.byKey(const Key('main')), findsOneWidget);
+    });
+
+    testWidgets('a list logged while a switch is running logs nothing', (
+      tester,
+    ) async {
+      await listOatsAndMilk(tester);
+      final release = Completer<void>();
+      final switching = withProfileSwitchLock(() => release.future);
+      await tester.pump();
+
+      await tester.tap(_logButton());
+      await tester.pump();
+      release.complete();
+      await tester.pumpAndSettle();
+      await switching;
+
+      expect(_mealDetailBloc.writes, isEmpty);
+      expect(find.text(l10nEn.infoIntakeProfileChangedLabel), findsOneWidget);
+      expect(find.text(l10nEn.bulkAddSubmitLabel(2)), findsOneWidget);
+    });
+
+    testWidgets('a profile switch between two items keeps the second one', (
+      tester,
+    ) async {
+      await listOatsAndMilk(tester);
+      final gate = _mealDetailBloc.gate = Completer<void>();
+
+      await tester.tap(_logButton());
+      await tester.pump();
+      final switching = withProfileSwitchLock(() async {});
+      gate.complete();
+      await tester.pumpAndSettle();
+      await switching;
+
+      expect(_mealDetailBloc.writes.map((w) => w.name), ['Oats']);
+      expect(find.text(l10nEn.infoIntakeProfileChangedLabel), findsOneWidget);
+      expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
+      expect(_homeBloc.refreshed, isTrue, reason: 'Oats was stored');
+
       await tester.tap(_logButton());
       await tester.pumpAndSettle();
       expect(_mealDetailBloc.writes.map((w) => w.name), ['Oats', 'Milk']);
@@ -930,6 +1100,38 @@ void main() {
       expect(_mealDetailBloc.writes.single.name, 'Oats');
     });
 
+    testWidgets('"Search all" below recent matches scrolls clear of the log '
+        'button above the keyboard', (tester) async {
+      await _register([_meal('Oats'), _meal('Oat milk')]);
+      await _openAddMeal(tester, []);
+      await _tapPlus(tester, 'Oats');
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(MealSearchBar),
+          matching: find.byType(TextField),
+        ),
+        'oat',
+      );
+      await tester.pumpAndSettle();
+
+      await tester.drag(
+        find.bySemanticsIdentifier('add-meal-recent-list'),
+        const Offset(0, -900),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .getBottomLeft(
+              find.bySemanticsIdentifier('add-meal-recent-search-all'),
+            )
+            .dy,
+        lessThanOrEqualTo(tester.getTopLeft(_logButton()).dy),
+      );
+    });
+
     testWidgets('+ on a thin search hit uses the full record\'s serving', (
       tester,
     ) async {
@@ -1035,10 +1237,12 @@ void main() {
       expect(find.byKey(const Key('main')), findsOneWidget);
     });
 
-    testWidgets('a food missing a macro opens its detail instead', (
+    testWidgets('a database food missing a macro opens its detail instead', (
       tester,
     ) async {
-      await _register([_meal('Odd', complete: false)]);
+      await _register([
+        _meal('Odd', complete: false, source: MealSourceEntity.fdc),
+      ]);
       final pushed = <RouteSettings>[];
       await _openAddMeal(tester, pushed);
 
@@ -1047,6 +1251,40 @@ void main() {
 
       expect(pushed.single.name, NavigationOptions.mealDetailRoute);
       expect(_logButton(), findsNothing);
+    });
+
+    // #1295: a Quick Add entry saved with only its energy sat in Recents
+    // and could not be logged again.
+    testWidgets('+ on a Quick Add entry with only energy logs it again', (
+      tester,
+    ) async {
+      await _register([_quickAdded('Cake')]);
+      final pushed = <RouteSettings>[];
+      await _openAddMeal(tester, pushed);
+
+      // It is in Recents, and its + no longer sends it to the detail
+      // screen's "missing data" warning.
+      expect(_card('Cake'), findsOneWidget);
+
+      await _tapPlus(tester, 'Cake');
+      await tester.pumpAndSettle();
+
+      expect(pushed, isEmpty);
+      expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
+      expect(find.text('350 kcal'), findsWidgets);
+
+      await tester.tap(_logButton());
+      await tester.pumpAndSettle();
+
+      final write = _mealDetailBloc.writes.single;
+      expect(write.name, 'Cake');
+      expect(write.unit, 'g/ml');
+      expect(write.amount, '100.0');
+      // Still unknown, not 0 g, as the first Quick Add stored them.
+      expect(write.meal.nutriments.carbohydrates100, isNull);
+      expect(write.meal.nutriments.fat100, isNull);
+      expect(write.meal.nutriments.proteins100, isNull);
+      expect(write.meal.nutriments.energyKcal100, 350);
     });
   });
 }

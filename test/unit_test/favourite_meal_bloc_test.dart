@@ -78,6 +78,17 @@ void main() {
     expect(_names(bloc.state), ['Yoghurt']);
   });
 
+  test('filters by the words of the name and brand, in any order', () async {
+    favourites
+      ..add(_meal('1', 'Nudeln mit Tomate', brands: 'Barilla'))
+      ..add(_meal('2', 'Nudeln mit Pesto'));
+
+    bloc.add(const LoadFavouriteMealEvent(searchString: 'barilla tomate'));
+    await bloc.stream.firstWhere((s) => s is FavouriteMealLoadedState);
+
+    expect(_names(bloc.state), ['Nudeln mit Tomate']);
+  });
+
   test('an empty list is a loaded state, not a failure', () async {
     bloc.add(const LoadFavouriteMealEvent(searchString: ''));
     await bloc.stream.firstWhere((s) => s is FavouriteMealLoadedState);
