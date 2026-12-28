@@ -115,4 +115,14 @@ class IntakeRepository {
     fromMealKey: fromMealKey,
     toMeal: toMeal,
   );
+
+  /// The newest entry of [meal] in the active profile, matched by its
+  /// source and [code]. See [IntakeDataSource.getLatestIntakeOfMeal].
+  IntakeEntity? getLatestIntakeOfMeal(MealEntity meal, String code) {
+    final dbo = _intakeDataSource.getLatestIntakeOfMeal(
+      MealSourceDBO.fromMealSourceEntity(meal.source),
+      code,
+    );
+    return dbo == null ? null : IntakeEntity.fromIntakeDBO(dbo);
+  }
 }
