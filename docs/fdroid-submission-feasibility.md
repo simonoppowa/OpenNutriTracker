@@ -344,7 +344,7 @@ One thing #575 gets right and is worth repeating: do **not** commit F-Droid buil
 
 **The decisions only the maintainer can make:**
 
-1. **Barcode scanning.** Replace `mobile_scanner` with `flutter_zxing` everywhere (my recommendation — one dependency swap, no permanent fork, F-Droid gets feature parity), or maintain `.fdroid` source variants and ship a scanner-less F-Droid build with a trimmed description. There is no third option that keeps ML Kit.
+1. **Barcode scanning.** *Decided on 2026-12-28: neither. The store builds keep `mobile_scanner`, and the F-Droid recipe swaps in [`packages/mobile_scanner_zxing`](../packages/mobile_scanner_zxing/README.md), a package of the same name on `flutter_zxing`, by copying one file before `flutter pub get`. No source file changes and the description stays true. What stood here before:* Replace `mobile_scanner` with `flutter_zxing` everywhere (my recommendation — one dependency swap, no permanent fork, F-Droid gets feature parity), or maintain `.fdroid` source variants and ship a scanner-less F-Droid build with a trimmed description. There is no third option that keeps ML Kit.
 2. **The Supabase credentials.** Publish the project URL and anon key in public fdroiddata metadata (following Energize's precedent), or ship stubs and accept an Open-Food-Facts-only F-Droid build.
 3. **Sentry**, if a reviewer objects: accept a `Tracking` anti-feature, or strip it from the F-Droid build.
 4. **Signing stance**: F-Droid-signed (simple, but no upgrade path from existing installs) versus reproducible/`Binaries` (preserves the signature, but Flutter build-path reproducibility is a project of its own).

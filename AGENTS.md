@@ -258,7 +258,8 @@ lib/
     add_meal/     # Food search (text + barcode) and meal logging
     meal_detail/  # Nutritional detail view for a food item, with daily kcal banner
     edit_meal/    # Edit a logged intake entry, custom meal create / template
-    scanner/      # Barcode camera scanner (with manual entry fallback)
+    scanner/      # Barcode camera scanner (with manual entry fallback); the F-Droid
+                  # build swaps mobile_scanner for packages/mobile_scanner_zxing
     add_activity/ # Log physical activity, including custom kcal templates
     activity_detail/ # View logged activity
     fasting/      # Intermittent-fasting timer with content-warning gate

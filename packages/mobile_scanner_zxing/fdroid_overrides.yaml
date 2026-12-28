@@ -1,0 +1,4 @@
+# The F-Droid build copies this file to pubspec_overrides.yaml in the root.
+dependency_overrides:
+  mobile_scanner:
+    path: packages/mobile_scanner_zxing

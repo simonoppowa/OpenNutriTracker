@@ -1,0 +1,8 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+  errors:
+    # As in the app's own analysis_options.yaml.
+    deprecated_member_use: ignore

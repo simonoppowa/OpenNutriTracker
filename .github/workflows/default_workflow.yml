@@ -193,6 +193,11 @@ jobs:
       - name: Run the DST tests in a zone with transitions
         run: just test_dst
 
+      # No build in this repository uses this scanner, so nothing else notices
+      # when a screen starts to use a part of mobile_scanner that it lacks.
+      - name: Check the scanner of the F-Droid build
+        run: just check_fdroid_scanner
+
       # The iOS pod-install fallback parser is the only piece of the iOS
       # CI flow that decides which pods to update when Podfile.lock
       # drifts. A regression in its regexes would silently degrade the
