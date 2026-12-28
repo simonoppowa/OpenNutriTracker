@@ -27,6 +27,9 @@ class BMICalc {
   /// Returns Nutritional Status from given BMI value
   /// https://www.who.int/europe/news-room/fact-sheets/item/a-healthy-lifestyle---who-recommendations
   static UserNutritionalStatus getNutritionalStatus(double bmi) {
+    // Absorbs floating-point error: 64 kg at 160 cm is exactly 25 but divides
+    // to 24.999999999999996, which would land in the category below.
+    bmi = (bmi * 1e9).roundToDouble() / 1e9;
     UserNutritionalStatus nutritionalStatus;
     if (bmi < healthyBmiMin) {
       nutritionalStatus = UserNutritionalStatus.underWeight;

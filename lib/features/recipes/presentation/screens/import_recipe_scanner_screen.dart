@@ -162,7 +162,12 @@ class _ImportRecipeScannerScreenState extends State<ImportRecipeScannerScreen>
         );
         locator<RecipesBloc>().add(const LoadRecipesEvent());
         if (mounted) {
-          Navigator.of(context).pop();
+          // Back during the save has left this screen already, and it stays
+          // mounted while it slides out: another pop would close the screen
+          // below it.
+          if (ModalRoute.of(context)?.isCurrent != false) {
+            Navigator.of(context).pop();
+          }
           didPop = true;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(S.of(context).importRecipeSuccessLabel)),
