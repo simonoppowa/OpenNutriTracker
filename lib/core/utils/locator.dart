@@ -410,9 +410,19 @@ Future<void> initLocator() async {
     () => BulkAddBloc(locator(), locator(), locator()),
   );
   locator.registerFactory<ProductsBloc>(
-    () => ProductsBloc(locator(), locator()),
+    () => ProductsBloc(
+      locator(),
+      locator(),
+      ownFoodChanges: locator<SearchProductsUseCase>().watchOwnFoods(),
+    ),
   );
-  locator.registerFactory<FoodBloc>(() => FoodBloc(locator(), locator()));
+  locator.registerFactory<FoodBloc>(
+    () => FoodBloc(
+      locator(),
+      locator(),
+      ownFoodChanges: locator<SearchProductsUseCase>().watchOwnFoods(),
+    ),
+  );
   locator.registerFactory(() => RecentMealBloc(locator(), locator()));
   // #516: the recipe ingredient picker's Recent tab.
   locator.registerFactory(

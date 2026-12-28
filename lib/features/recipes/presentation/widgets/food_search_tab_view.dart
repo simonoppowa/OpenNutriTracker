@@ -66,6 +66,8 @@ class _FoodSearchTabViewState extends State<FoodSearchTabView>
   @override
   void dispose() {
     _tabController.dispose();
+    _productsBloc.close();
+    _foodBloc.close();
     super.dispose();
   }
 

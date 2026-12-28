@@ -36,6 +36,9 @@ class FoodLoadedState extends FoodState {
   /// ProductsLoadedState.recentlyLoggedKeys.
   final Set<String> recentlyLoggedKeys;
 
+  /// Differs from one load to the next, see ProductsLoadedState.load.
+  final int load;
+
   const FoodLoadedState({
     required this.food,
     this.usesImperialUnits = false,
@@ -43,6 +46,7 @@ class FoodLoadedState extends FoodState {
     this.remoteSourceFailed = false,
     this.query = '',
     this.recentlyLoggedKeys = const {},
+    this.load = 0,
   });
 
   @override
@@ -53,6 +57,7 @@ class FoodLoadedState extends FoodState {
     remoteSourceFailed,
     query,
     recentlyLoggedKeys,
+    load,
   ];
 }
 

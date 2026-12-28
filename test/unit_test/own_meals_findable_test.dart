@@ -176,6 +176,25 @@ void main() {
     ]);
   });
 
+  test('a saved meal renamed away from the query is not listed as its older '
+      'logged copy', () async {
+    await save(_meal('uuid-1', 'Stew'));
+    await log(_meal('uuid-1', 'Soup'));
+
+    expect(await search('soup'), isEmpty);
+    expect(await search('stew'), ['Stew']);
+
+    // The AI logger still gets the copy, as above.
+    final resolved = await ResolveParsedMealsUseCase(
+      searchUseCase(),
+    ).resolve([const ParsedMealItem(query: 'soup')]);
+    expect(resolved.single.candidates.map((meal) => meal.name), ['Soup']);
+
+    // Once the meal is no longer saved, the copy is all there is.
+    await library.deleteCustomMeal('uuid-1');
+    expect(await search('soup'), ['Soup']);
+  });
+
   test('the Recently list ignores a space after the word and the order of '
       'the words, and stays newest first', () async {
     await log(_meal('uuid-1', 'Nudeln mit Tomate'));

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
@@ -26,8 +29,18 @@ class FoodBloc extends Bloc<FoodEvent, FoodState> {
   /// See [ProductsBloc]: only the latest search run of any event may emit.
   int _generation = 0;
 
-  FoodBloc(this._searchProductUseCase, this._getConfigUsecase)
-      : super(FoodInitial()) {
+  /// See [ProductsBloc]: these keep the user's own foods on screen current.
+  SearchProductsResult? _shown;
+  int _loads = 0;
+  int _ownFoodChanges = 0;
+  StreamSubscription<void>? _ownFoods;
+
+  /// See [ProductsBloc] for [ownFoodChanges].
+  FoodBloc(
+    this._searchProductUseCase,
+    this._getConfigUsecase, {
+    Stream<void>? ownFoodChanges,
+  }) : super(FoodInitial()) {
     on<LoadFoodEvent>(
       (event, emit) => _loadFood(event.searchString, emit, force: true),
     );
@@ -44,6 +57,14 @@ class FoodBloc extends Bloc<FoodEvent, FoodState> {
         emit(FoodLoadingState());
       }
       await _loadFood(_searchString, emit, force: true);
+    });
+    on<_OwnFoodsChangedEvent>(
+      (event, emit) => _refreshOwnFoods(emit),
+      transformer: restartable(),
+    );
+    _ownFoods = ownFoodChanges?.listen((_) {
+      _ownFoodChanges++;
+      add(const _OwnFoodsChangedEvent());
     });
   }
 
@@ -70,6 +91,7 @@ class FoodBloc extends Bloc<FoodEvent, FoodState> {
     // Bumped only for a run that actually searches: a skipped duplicate
     // must not orphan the in-flight run it deferred to.
     final run = ++_generation;
+    final ownFoodChanges = _ownFoodChanges;
     _searchString = searchString;
     // See ProductsBloc: keep visible results during a refinement, but an
     // empty list blanks to the spinner rather than a premature "no results".
@@ -92,14 +114,59 @@ class FoodBloc extends Bloc<FoodEvent, FoodState> {
           remoteSourceFailed: result.remoteSourceFailed,
           query: searchString,
           recentlyLoggedKeys: result.recentlyLoggedKeys,
+          load: ++_loads,
         ),
       );
       _completedQuery = searchString;
+      _shown = result;
+      if (ownFoodChanges != _ownFoodChanges) {
+        add(const _OwnFoodsChangedEvent());
+      }
     } catch (error) {
       if (run != _generation) return;
       log.severe(error);
       _completedQuery = null;
       if (!emit.isDone) emit(FoodFailedState());
     }
+  }
+
+  /// See [ProductsBloc].
+  Future<void> _refreshOwnFoods(Emitter<FoodState> emit) async {
+    final current = state;
+    final shown = _shown;
+    if (current is! FoodLoadedState || shown == null) return;
+    try {
+      final result = await _searchProductUseCase.withCurrentOwnFoods(
+        current.query,
+        shown,
+        cacheSource: MealSourceEntity.fdc,
+      );
+      // A search that has replaced the list meanwhile looks after itself.
+      if (emit.isDone || !identical(state, current)) return;
+      emit(
+        FoodLoadedState(
+          food: result.meals,
+          usesImperialUnits: current.usesImperialUnits,
+          remoteSourceEmpty: result.remoteSourceEmpty,
+          remoteSourceFailed: result.remoteSourceFailed,
+          query: current.query,
+          recentlyLoggedKeys: result.recentlyLoggedKeys,
+          load: ++_loads,
+        ),
+      );
+      _shown = result;
+    } catch (error) {
+      if (emit.isDone || !identical(state, current)) return;
+      // Not left on screen: its foods would be logged as they were.
+      log.severe(error);
+      _completedQuery = null;
+      emit(FoodFailedState());
+    }
+  }
+
+  @override
+  Future<void> close() async {
+    await _ownFoods?.cancel();
+    return super.close();
   }
 }
