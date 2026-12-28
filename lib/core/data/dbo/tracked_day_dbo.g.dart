@@ -36,13 +36,14 @@ class TrackedDayDBOAdapter extends TypeAdapter<TrackedDayDBO> {
       vitaminDGoal: (fields[16] as num?)?.toDouble(),
       vitaminB12Goal: (fields[17] as num?)?.toDouble(),
       magnesiumGoal: (fields[18] as num?)?.toDouble(),
+      weightGoal: fields[20] as UserWeightGoalDBO?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TrackedDayDBO obj) {
     writer
-      ..writeByte(19)
+      ..writeByte(20)
       ..writeByte(0)
       ..write(obj.day)
       ..writeByte(1)
@@ -80,7 +81,9 @@ class TrackedDayDBOAdapter extends TypeAdapter<TrackedDayDBO> {
       ..writeByte(17)
       ..write(obj.vitaminB12Goal)
       ..writeByte(18)
-      ..write(obj.magnesiumGoal);
+      ..write(obj.magnesiumGoal)
+      ..writeByte(20)
+      ..write(obj.weightGoal);
   }
 
   @override
@@ -119,6 +122,11 @@ TrackedDayDBO _$TrackedDayDBOFromJson(Map<String, dynamic> json) =>
       vitaminDGoal: (json['vitaminDGoal'] as num?)?.toDouble(),
       vitaminB12Goal: (json['vitaminB12Goal'] as num?)?.toDouble(),
       magnesiumGoal: (json['magnesiumGoal'] as num?)?.toDouble(),
+      weightGoal: $enumDecodeNullable(
+        _$UserWeightGoalDBOEnumMap,
+        json['weightGoal'],
+        unknownValue: JsonKey.nullForUndefinedEnumValue,
+      ),
     );
 
 Map<String, dynamic> _$TrackedDayDBOToJson(TrackedDayDBO instance) =>
@@ -142,4 +150,11 @@ Map<String, dynamic> _$TrackedDayDBOToJson(TrackedDayDBO instance) =>
       'vitaminDGoal': instance.vitaminDGoal,
       'vitaminB12Goal': instance.vitaminB12Goal,
       'magnesiumGoal': instance.magnesiumGoal,
+      'weightGoal': _$UserWeightGoalDBOEnumMap[instance.weightGoal],
     };
+
+const _$UserWeightGoalDBOEnumMap = {
+  UserWeightGoalDBO.loseWeight: 'loseWeight',
+  UserWeightGoalDBO.maintainWeight: 'maintainWeight',
+  UserWeightGoalDBO.gainWeight: 'gainWeight',
+};

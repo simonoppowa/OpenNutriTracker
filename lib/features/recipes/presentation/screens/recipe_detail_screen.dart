@@ -18,7 +18,11 @@ import 'package:opennutritracker/generated/l10n.dart';
 
 class RecipeDetailArguments {
   final String recipeId;
-  const RecipeDetailArguments({required this.recipeId});
+
+  /// The day the recipe is logged to, null for now.
+  final DateTime? day;
+
+  const RecipeDetailArguments({required this.recipeId, this.day});
 }
 
 enum _RecipeMenuAction { duplicate, delete }
@@ -33,6 +37,7 @@ class RecipeDetailScreen extends StatefulWidget {
 class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   late RecipeDetailBloc _bloc;
   bool _initialized = false;
+  DateTime? _day;
 
   @override
   void initState() {
@@ -47,6 +52,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       _initialized = true;
       final args = ModalRoute.of(context)?.settings.arguments
           as RecipeDetailArguments;
+      _day = args.day;
       _bloc.add(LoadRecipeEvent(args.recipeId));
     }
   }
@@ -57,7 +63,15 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       bloc: _bloc,
       listener: (context, state) {
         if (state is RecipeDetailDeleted || state is RecipeDetailMissing) {
-          Navigator.of(context).pop();
+          // Back during the delete has left this screen already, and it stays
+          // mounted while it slides out: another pop would close the screen
+          // below it. Not isCurrent: a dialog opened during the delete is on
+          // top then, and has to close along with this screen.
+          final route = ModalRoute.of(context);
+          if (route == null || !route.isActive) return;
+          Navigator.of(context)
+            ..popUntil((r) => r == route)
+            ..pop();
         }
       },
       builder: (context, state) {
@@ -250,7 +264,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       arguments: MealDetailScreenArguments(
         recipe.toMealEntity(),
         intakeType,
-        DateTime.now(),
+        _day ?? DateTime.now(),
         config.usesImperialFoodUnits,
       ),
     );

@@ -124,7 +124,13 @@ class _ScannerScreenState extends State<ScannerScreen>
           if (!_navigatedAfterLoad) {
             _navigatedAfterLoad = true;
             Future.microtask(() {
-              if (!context.mounted) return;
+              // Back during the lookup has left the scanner, which stays
+              // mounted while it slides out. Not isCurrent: the camera also
+              // finds products behind the manual entry dialog.
+              if (!context.mounted ||
+                  ModalRoute.of(context)?.isActive == false) {
+                return;
+              }
               if (_pickMode) {
                 // Recipe ingredient picker — hand the loaded MealEntity back
                 // to whoever pushed us instead of routing into the meal-detail
@@ -333,7 +339,7 @@ class _ScannerScreenState extends State<ScannerScreen>
     final day = _day!;
     final navigator = Navigator.of(context);
     Future.microtask(() {
-      if (!mounted) return;
+      if (!mounted || ModalRoute.of(context)?.isActive == false) return;
       switch (kind) {
         case SharedPayloadKind.meal:
           navigator.pushReplacementNamed(

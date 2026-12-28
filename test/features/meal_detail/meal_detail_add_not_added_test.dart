@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
+import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
@@ -46,6 +49,12 @@ class _NothingLoggedGetIntakeUsecase extends Fake implements GetIntakeUsecase {
     int dayStartOffsetHours = 0,
     int dayStartOffsetMinutes = 0,
   }) async => [];
+}
+
+class _DefaultConfig extends Fake implements GetConfigUsecase {
+  @override
+  Future<ConfigEntity> getConfig() async =>
+      const ConfigEntity(true, true, false, AppThemeEntity.system);
 }
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
@@ -118,6 +127,7 @@ void main() {
   setUp(() {
     homeRefreshes = 0;
     GetIt.instance
+      ..registerFactory<GetConfigUsecase>(_DefaultConfig.new)
       ..registerFactory<GetIntakeUsecase>(_NothingLoggedGetIntakeUsecase.new)
       ..registerFactory<HomeBloc>(_FakeHomeBloc.new)
       ..registerFactory<DiaryBloc>(_FakeDiaryBloc.new)
@@ -160,10 +170,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // The snackbar names the meal the food went to.
+  final added = l10nEn.quickAddAddedSnack(l10nEn.breakfastLabel);
+
   testWidgets('a stored food says Added and goes back', (tester) async {
     await tapAdd(tester, _OutcomeMealDetailBloc(() async => true));
 
-    expect(find.text(l10nEn.infoAddedIntakeLabel), findsOneWidget);
+    expect(find.text(added), findsOneWidget);
     expect(find.text('home'), findsOneWidget);
     expect(homeRefreshes, 1);
   });
@@ -175,7 +188,7 @@ void main() {
     );
 
     expect(find.text(l10nEn.infoIntakeNotSavedLabel), findsOneWidget);
-    expect(find.text(l10nEn.infoAddedIntakeLabel), findsNothing);
+    expect(find.text(added), findsNothing);
     expect(find.byType(MealDetailBottomSheet), findsOneWidget);
     expect(homeRefreshes, 0);
     // Add can be tapped again.
@@ -223,7 +236,7 @@ void main() {
     await tapAdd(tester, _OutcomeMealDetailBloc(() async => false));
 
     expect(find.text(l10nEn.infoIntakeProfileChangedLabel), findsOneWidget);
-    expect(find.text(l10nEn.infoAddedIntakeLabel), findsNothing);
+    expect(find.text(added), findsNothing);
     expect(find.byType(MealDetailBottomSheet), findsOneWidget);
     expect(homeRefreshes, 0);
   });
