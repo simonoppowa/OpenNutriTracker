@@ -16,8 +16,7 @@ typedef OpenedFileImportAction = ({
 /// and importing a meals file twice logs every meal twice. The import
 /// buttons are therefore off while an import runs and gone once one
 /// succeeded; after a failed one they are back. While it runs the dialog also
-/// stays open: closing would not stop the import, and the screens reload only
-/// from the dialog.
+/// stays open: closing would not stop the import, only hide how it ended.
 class OpenedFileImportActions extends StatefulWidget {
   final ExportImportBloc bloc;
   final List<OpenedFileImportAction> imports;

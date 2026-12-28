@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart'
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/utils/json_meal_importer.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
+import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 
 /// Outcome of a JSON-paste import. [imported] is the number of entries
 /// written to the diary; [savedAsCustomMeals] is how many of those entries
@@ -114,9 +115,11 @@ class ImportMealsJsonUsecase {
 
     var imported = 0;
     for (final intake in parsed.intakes) {
-      final written = await withTrackedDayLockOnProfile(() async {
-        await _addIntakeUsecase.addIntake(intake);
+      final written = await storeImportOnProfile(() async {
+        // The day first: when its goals cannot be computed, no entry is
+        // left that Home lists and the Diary does not count.
         await _ensureTrackedDay(intake.dateTime);
+        await _addIntakeUsecase.addIntake(intake);
         await _addTrackedDayUsecase.addDayCaloriesTracked(
           intake.dateTime,
           intake.totalKcal,

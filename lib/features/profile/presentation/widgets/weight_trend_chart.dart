@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/nearest_day_line_chart.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/calc/weight_moving_average.dart';
@@ -221,7 +222,7 @@ class WeightTrendChart extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 24, 16),
       child: SizedBox(
         height: chartHeight,
-        child: LineChart(
+        child: NearestDayLineChart(
           LineChartData(
             minX: 0,
             maxX: (windowDays - 1).toDouble(),
