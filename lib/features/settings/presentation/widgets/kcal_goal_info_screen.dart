@@ -480,7 +480,11 @@ class _SummaryCard extends StatelessWidget {
       case KcalGoalSummaryTerm.maintenance:
         return l10n.kcalGoalInfoSummaryMaintenanceRow;
       case KcalGoalSummaryTerm.weightGoal:
-        return l10n.kcalGoalInfoSummaryGoalRow(breakdown.goal.getName(context));
+        // A weekly rate replaces the goal in the calculation, and the two can
+        // disagree: "Maintain Weight" beside −550 kcal.
+        return breakdown.weeklyWeightGoalKg != null
+            ? l10n.weeklyWeightGoalLabel
+            : l10n.kcalGoalInfoSummaryGoalRow(breakdown.goal.getName(context));
       case KcalGoalSummaryTerm.manualAdjustment:
         return l10n.settingsKcalAdjustmentLabel;
       case KcalGoalSummaryTerm.activities:
