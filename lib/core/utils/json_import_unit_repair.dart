@@ -46,6 +46,7 @@ class JsonImportUnitRepair {
       meal: MealDBO.fromMealEntity(converted.meal),
       dateTime: intake.dateTime,
       loggedUtcOffsetMinutes: intake.loggedUtcOffsetMinutes,
+      extraMeal: intake.extraMeal,
     );
   }
 

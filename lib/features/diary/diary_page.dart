@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/edit_activity_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/edit_dialog.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -57,6 +58,13 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
       widget.pickedDay ?? ValueNotifier(null);
   DateTime get _selectedDate => _pickedDay.value ?? _currentDate;
   DateTime get _focusedDate => _selectedDate;
+
+  // The selected day as the calendar spells a tapped one, for what is added
+  // on it. "Today" and a day swiped to are local midnights, which stop
+  // naming a day without a time in another time zone, or where the clocks
+  // skip midnight (#1218).
+  DateTime get _selectedDayLabel =>
+      DateTime.utc(_selectedDate.year, _selectedDate.month, _selectedDate.day);
 
   // The activities of the sections being copied right now, by id.
   final _copyingActivities = <String>{};
@@ -175,7 +183,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
               } else if (state is CalendarDayLoaded) {
                 return DayInfoWidget(
                 trackedDayEntity: state.trackedDayEntity,
-                selectedDay: _selectedDate,
+                selectedDay: _selectedDayLabel,
                 currentDay: _currentDate,
                 userActivities: state.userActivityList,
                 breakfastIntake: state.breakfastIntakeList,
@@ -464,6 +472,17 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
         usesImperialUnits: usesImperialUnits,
       ),
     );
+    if (changeIntakeAmount == EditDialog.deleteResult) {
+      // Asked as a long-press delete asks, and deleted on the same day. From
+      // the page, not the tapped card: a reload behind the dialog drops it.
+      if (!mounted) return;
+      final delete = await showDialog<bool>(
+        context: this.context,
+        builder: (context) => const DeleteDialog(),
+      );
+      if (delete == true) _onDeleteIntakeItem(intakeEntity, day);
+      return;
+    }
     if (changeIntakeAmount != null) {
       await _calendarDayBloc.updateIntakeItem(
         intakeEntity.id,

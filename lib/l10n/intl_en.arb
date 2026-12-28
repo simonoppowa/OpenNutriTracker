@@ -429,6 +429,26 @@
     }
   },
   "lowKcalWarningViewDisclaimer": "View disclaimer",
+  "deleteSelectedCustomMealsConfirmContent": "They will be removed for every profile. Past diary entries logged with them will be kept. This can't be undone.",
+  "deleteSelectedCustomMealsConfirmTitle": "{count, plural, one{Delete 1 custom meal?} other{Delete {count} custom meals?}}",
+  "@deleteSelectedCustomMealsConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "customMealsPartlyDeletedSnackbar": "Deleted {deleted} of {selected} custom meals. What is left is still selected. Please try again.",
+  "@customMealsPartlyDeletedSnackbar": {
+    "placeholders": {
+      "deleted": {
+        "type": "int"
+      },
+      "selected": {
+        "type": "int"
+      }
+    }
+  },
   "deleteSelectedRecipesConfirmTitle": "Delete {count} recipe(s)?",
   "deleteTimeDialogContent": "Do you want to delete the selected item?",
   "deleteTimeDialogPluralContent": "Do you want to delete all items of this meal?",
@@ -555,6 +575,10 @@
   "trendsCaloriesLabel": "Calories",
   "trendsDaysOnTrack": "days on track this week",
   "trendsDayStreakLabel": "day streak",
+  "trendsStreakTodayOpenLabel": "today not counted yet",
+  "@trendsStreakTodayOpenLabel": {
+    "description": "Read out by screen readers after 'day streak' while the greyed-out streak runs up to yesterday, because today's calorie goal is not met yet."
+  },
   "trendsBestStreakLabel": "best",
   "dayRatingInfoTitle": "Which days count?",
   "@dayRatingInfoTitle": {
@@ -733,6 +757,19 @@
   "kcalGoalInfoPaRowLabel": "Activity coefficient (PA)",
   "kcalGoalInfoPalRowLabel": "Physical activity level (PAL)",
   "kcalGoalInfoResultSection": "Today's calorie goal",
+  "kcalGoalInfoSummaryActivitiesRow": "Activities logged today",
+  "kcalGoalInfoSummaryEquationLink": "Maintenance equation: IOM 2005",
+  "kcalGoalInfoSummaryGoalRow": "Goal \"{goal}\"",
+  "@kcalGoalInfoSummaryGoalRow": {
+    "description": "Row label for the daily deficit or surplus of the user's weight goal. goal is the goal's name, e.g. Lose Weight.",
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "kcalGoalInfoSummaryIncludedNote": "Your goal's deficit or surplus is already part of this number. Don't subtract it again.",
+  "kcalGoalInfoSummaryMaintenanceRow": "Estimated maintenance (TDEE)",
   "kcalGoalInfoTaperNote": "Because the target-weight taper is on, the adjustment is scaled down as you approach your target weight (full effect beyond 5 kg, maintenance within 1 kg).",
   "kcalGoalInfoTdeeExplanation": "Your total daily energy expenditure (TDEE) — the energy you use on a typical day — is estimated with the IOM 2005 equation from your age, weight, height, and activity level.",
   "kcalGoalInfoTdeeResultLabel": "Your TDEE",
@@ -1267,6 +1304,7 @@
   "recipesLoadErrorLabel": "Could not load recipes. Try again later.",
   "reportErrorDialogText": "Do you want to report an error to the developer?",
   "retryLabel": "Retry",
+  "saltLabel": "salt",
   "saturatedFatLabel": "saturated fat",
   "scanProductLabel": "Scan Product",
   "scannerManualEntryButton": "Type code manually",
@@ -1486,6 +1524,8 @@
   "fastingWarningDecline": "Not for me",
   "fastingWarningAccept": "I understand, enable timer",
   "fastingPresetCustom": "Custom",
+  "fastingEndTimeLabel": "End time",
+  "fastingEndTimePassed": "This time has passed. Choose another one.",
   "fastingStart": "Start timer",
   "fastingCancel": "End fast",
   "fastingCancelConfirmTitle": "End fast now?",
@@ -1798,6 +1838,8 @@
   "settingsHealthSyncSubtitle": "Import workouts",
   "healthSyncAutoImportLabel": "Automatically import workouts from {platform}",
   "@healthSyncAutoImportLabel": {"placeholders": {"platform": {"type": "String"}}},
+  "healthSyncEverydayMovementNote": "Everyday movement is already part of the activity level in your profile. From {platform}, only recorded workouts are added on top.",
+  "@healthSyncEverydayMovementNote": {"placeholders": {"platform": {"type": "String"}}},
   "healthSyncKcalMultiplierLabel": "Workout calorie credit",
   "healthSyncKcalMultiplierSubtitle": "Your body typically compensates for exercise by burning fewer calories the rest of the day. 100% credits every workout calorie toward your daily goal.",
   "healthSyncKcalMultiplierValueLabel": "{percent}%",

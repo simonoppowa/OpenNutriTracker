@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
@@ -20,6 +21,7 @@ typedef TrackedDayGoals = ({
   double? carbs,
   double? fat,
   double? protein,
+  UserWeightGoalDBO? weightGoal,
 });
 
 /// Below this a total counts as zero: summing the same entries in another
@@ -331,6 +333,7 @@ TrackedDayDBO? _newRow(
         nearest.proteinGoal,
         MacroCalc.getTotalProteinsGoal(burned),
       ),
+      weightGoal: nearest.weightGoal,
     );
   }
   if (base == null) return null;
@@ -357,6 +360,7 @@ TrackedDayDBO? _newRow(
     vitaminDGoal: nearest?.vitaminDGoal,
     vitaminB12Goal: nearest?.vitaminB12Goal,
     magnesiumGoal: nearest?.magnesiumGoal,
+    weightGoal: base.weightGoal,
   );
 }
 
