@@ -22,7 +22,7 @@ TrendsLoaded _loaded(
   windowDays: 7,
   days: days,
   priorWeek: const [],
-  dayBeforeWindow: dayBefore,
+  daysBeforeWindow: [?dayBefore],
   weight: const [],
   bodyWeightUnit: BodyWeightUnit.kg,
   targetWeightKg: null,
@@ -119,19 +119,18 @@ void main() {
     expectOpen(tester, '2');
   });
 
-  testWidgets('a streak as long as the range keeps its length overnight', (
+  testWidgets('a streak longer than the range keeps its length overnight', (
     tester,
   ) async {
     final past = [for (var i = 6; i >= 1; i--) _day(i, 2000)];
-    // Yesterday the 7 days up to then were in the range; the first of them
-    // has left it since.
+    // The first day of the streak lies before the range.
     final bloc = await _pump(tester, past, dayBefore: _day(7, 2000));
     expectOpen(tester, '7');
     expect(find.text('${l10nEn.trendsBestStreakLabel} 7'), findsOneWidget);
 
     bloc.show(_loaded([...past, _day(0, 1800)], dayBefore: _day(7, 2000)));
     await tester.pumpAndSettle();
-    expectCounted(tester, '7');
+    expectCounted(tester, '8');
 
     // A day before the range that missed its goal adds nothing.
     bloc.show(_loaded(past, dayBefore: _day(7, 400)));

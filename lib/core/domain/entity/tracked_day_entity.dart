@@ -122,10 +122,20 @@ class TrackedDayEntity extends Equatable {
       (fatTracked ?? 0) != 0 ||
       (proteinTracked ?? 0) != 0;
 
-  /// The rule behind the rating colours below, for code without a
-  /// BuildContext (#533).
+  /// Whether the day counts towards the streak: it ends within [kcalLimits]
+  /// of its goal, by calories that were logged. With a goal below the lower
+  /// limit a day without any is within the limits too, but logged nothing.
+  /// For code without a BuildContext (#533).
   bool get isOnTrack =>
+      isWithinKcalLimits && caloriesTracked > _maxKcalResidue;
+
+  /// The rule behind the rating colours below. True for an empty day whose
+  /// goal is below the lower limit, so it does not say that the day counts.
+  bool get isWithinKcalLimits =>
       _hasExceededMaxKcalDifferenceGoal(calorieGoal, caloriesTracked);
+
+  // Deleting a day's last entry can leave its total just off zero.
+  static const _maxKcalResidue = 1e-6;
 
   // TODO: make enum class for rating
   Color getCalendarDayRatingColor(BuildContext context) {

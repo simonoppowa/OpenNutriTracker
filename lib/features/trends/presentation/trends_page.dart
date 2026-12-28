@@ -75,8 +75,7 @@ class _TrendsView extends StatelessWidget {
               days: state.days,
               today: state.logicalToday,
               priorWeek: state.priorWeek,
-              dayBeforeWindow: state.dayBeforeWindow,
-              rangeDays: state.windowDays,
+              daysBeforeWindow: state.daysBeforeWindow,
               palette: palette,
             ),
             const SizedBox(height: Dimens.spacing16),
@@ -154,15 +153,13 @@ class _StreakCard extends StatelessWidget {
   // The Diary's logical today (#139), which the streak and week run to.
   final DateTime today;
   final List<TrackedDayEntity> priorWeek;
-  final TrackedDayEntity? dayBeforeWindow;
-  final int rangeDays;
+  final List<TrackedDayEntity> daysBeforeWindow;
   final AppPalette palette;
   const _StreakCard({
     required this.days,
     required this.today,
     required this.priorWeek,
-    required this.dayBeforeWindow,
-    required this.rangeDays,
+    required this.daysBeforeWindow,
     required this.palette,
   });
 
@@ -170,7 +167,6 @@ class _StreakCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
     final text = Theme.of(context).textTheme;
-    final windowStart = CalendarDayCalc.addDays(today, -(rangeDays - 1));
     final weekEnd = today;
     // Calendar days: a `Duration` lands an hour off midnight across a DST
     // transition and can pull an eighth day into the week (#1224).
@@ -182,12 +178,15 @@ class _StreakCard extends StatelessWidget {
       for (final d in days)
         if (onTrack(d)) DateTime(d.day.year, d.day.month, d.day.day),
     };
-    final before = dayBeforeWindow;
-    final stats = streakStats({
+    // The whole history, not the picked range: a streak is as long as it is,
+    // and so is the best one.
+    final streakDays = <DateTime>{
       ...onTrackDays,
-      if (before != null && onTrack(before))
-        DateTime(before.day.year, before.day.month, before.day.day),
-    }, windowStart, today);
+      for (final d in daysBeforeWindow)
+        if (onTrack(d)) DateTime(d.day.year, d.day.month, d.day.day),
+    };
+    final firstDay = streakDays.fold(today, (a, b) => b.isBefore(a) ? b : a);
+    final stats = streakStats(streakDays, firstDay, today);
     final streakColor = stats.todayOpen ? palette.textMuted : accent;
 
     // Week-over-week on-track delta (this week vs the prior week).

@@ -84,13 +84,12 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           waterByDay[d] = (waterByDay[d] ?? 0) + e.amountMl;
         }
 
-        final dayBeforeWindow = isAll
-            ? const <TrackedDayEntity>[]
-            : await _getTrackedDayUsecase.getTrackedDaysByRange(
-                DateTime(today.year, today.month, today.day - fetchDays),
-                DateTime(
-                    today.year, today.month, today.day - fetchDays, 23, 59, 59),
-              );
+        // The streak counts on past the start of the window.
+        final daysBeforeWindow =
+            await _getTrackedDayUsecase.getTrackedDaysByRange(
+          DateTime(1),
+          DateTime(today.year, today.month, today.day - fetchDays, 23, 59, 59),
+        );
 
         // For a fixed chip the window is the chip; for "All" it stretches back
         // to exactly the earliest data point (across days, weight, and water)
@@ -130,7 +129,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           days: days,
           priorWeek: priorWeek,
           weight: weight,
-          dayBeforeWindow: dayBeforeWindow.firstOrNull,
+          daysBeforeWindow: daysBeforeWindow,
           bodyWeightUnit: config.bodyWeightUnit,
           targetWeightKg: user.targetWeightKg,
           waterByDay: waterByDay,

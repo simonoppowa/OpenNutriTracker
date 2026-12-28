@@ -63,6 +63,15 @@ void main() {
     expect(_day(2500).isOnTrack, isFalse);
   });
 
+  test('without calories no goal makes a day count', () {
+    for (final goal in [0.0, 800.0, 999.0, 1000.0, 2000.0]) {
+      expect(_day(0, goal: goal).isOnTrack, isFalse, reason: '$goal');
+    }
+    // What deleting the only entry can leave behind.
+    expect(_day(0.1 + 0.2 - 0.3, goal: 800).isOnTrack, isFalse);
+    expect(_day(1, goal: 800).isOnTrack, isTrue);
+  });
+
   testWidgets('a past day below the goal: figures, rule, no word on today', (
     tester,
   ) async {
