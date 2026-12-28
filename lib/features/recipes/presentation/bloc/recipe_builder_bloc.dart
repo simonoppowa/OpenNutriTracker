@@ -16,9 +16,10 @@ class RecipeBuilderBloc
   final ComputeRecipeNutritionUseCase _computeUseCase;
   final SaveRecipeUseCase _saveUseCase;
 
-  /// The state an existing recipe opened with, after the first recompute.
-  /// An opened recipe is never empty, so Back compares against this to
-  /// tell whether anything was edited (#1443).
+  /// The state an existing recipe, or a new one with ingredients filled in
+  /// (#843), opened with, after the first recompute. Neither is ever empty,
+  /// so Back compares against this to tell whether anything was edited
+  /// (#1443).
   RecipeBuilderState? get loadedState => _loadedState;
   RecipeBuilderState? _loadedState;
 
@@ -56,7 +57,12 @@ class RecipeBuilderBloc
       // (recipe_images/<id>.webp). The id is still kept on save below.
       emit(RecipeBuilderState.initial().copyWith(
         id: IdGenerator.getUniqueID(),
+        ingredients: event.ingredients,
       ));
+      if (event.ingredients.isNotEmpty) {
+        _recompute(emit);
+        _loadedState = state;
+      }
     } else {
       final r = event.existing!;
       // Empty id is the sentinel used by the duplicate-recipe action: keep
