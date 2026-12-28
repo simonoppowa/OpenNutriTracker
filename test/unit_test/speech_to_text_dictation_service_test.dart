@@ -23,6 +23,15 @@ class _FakeSpeech extends Fake implements SpeechToText {
   SpeechResultListener? resultListener;
   int initializations = 0;
   bool ready = true;
+  bool permitted = true;
+
+  /// Holds back the answer to `initialize` while set.
+  Completer<bool>? initializeReply;
+
+  /// Android refuses a second `initialize` while one is unanswered; iOS
+  /// asks again.
+  bool oneAtATime = true;
+  bool _asking = false;
 
   @override
   SpeechErrorListener? errorListener;
@@ -48,11 +57,21 @@ class _FakeSpeech extends Fake implements SpeechToText {
     List<SpeechConfigOption>? options,
   }) async {
     initializations++;
-    return ready;
+    if (_asking && oneAtATime) {
+      throw PlatformException(code: 'multipleRequests');
+    }
+    final reply = initializeReply;
+    if (reply == null) return ready;
+    _asking = true;
+    try {
+      return await reply.future;
+    } finally {
+      _asking = false;
+    }
   }
 
   @override
-  Future<bool> get hasPermission async => true;
+  Future<bool> get hasPermission async => permitted;
 
   @override
   Future<void> stop() async {}
@@ -292,6 +311,147 @@ void main() {
           ),
         ),
       );
+    });
+  });
+
+  group('an initialize that is not answered', () {
+    Matcher unavailable(DictationUnavailable reason) => throwsA(
+      isA<DictationUnavailableException>().having(
+        (e) => e.reason,
+        'reason',
+        reason,
+      ),
+    );
+
+    late _FakeSpeech speech;
+    late SpeechToTextDictationService service;
+    late Completer<bool> answer;
+
+    void setUpUnanswered() {
+      answer = Completer<bool>();
+      speech = _FakeSpeech()..initializeReply = answer;
+      service = SpeechToTextDictationService(speech, () async => true);
+    }
+
+    setUp(setUpUnanswered);
+
+    for (final (name, permitted) in [('yes', true), ('denial', false)]) {
+      test('Android: later tries wait for the same $name', () async {
+        final tries = [for (var i = 0; i < 3; i++) service.ensureReady()]
+            .map(
+              (t) => expectLater(
+                t,
+                permitted
+                    ? completes
+                    : unavailable(DictationUnavailable.permission),
+              ),
+            )
+            .toList();
+        await pumpEventQueue();
+        expect(speech.initializations, 3);
+
+        speech.permitted = permitted;
+        answer.complete(permitted);
+        await Future.wait(tries);
+      });
+    }
+
+    test('Android: a try after the late answer asks afresh', () async {
+      final first = expectLater(
+        service.ensureReady(),
+        unavailable(DictationUnavailable.permission),
+      );
+      await pumpEventQueue();
+      speech.permitted = false;
+      answer.complete(false);
+      await first;
+
+      speech
+        ..initializeReply = null
+        ..permitted = true;
+      await service.ensureReady();
+    });
+
+    test('iOS: the next try asks again and can succeed on its own', () async {
+      speech.oneAtATime = false;
+      unawaited(service.ensureReady());
+      await pumpEventQueue();
+
+      speech.initializeReply = null;
+      await service.ensureReady();
+
+      expect(speech.initializations, 2);
+    });
+
+    test('refused with nothing to wait for reports it', () async {
+      speech._asking = true;
+      await expectLater(
+        service.ensureReady(),
+        unavailable(DictationUnavailable.noRecognizer),
+      );
+    });
+
+    test('an error is reported, and the next try can succeed', () async {
+      final first = expectLater(
+        service.ensureReady(),
+        unavailable(DictationUnavailable.noRecognizer),
+      );
+      answer.completeError(PlatformException(code: 'recognizerNotAvailable'));
+      await first;
+
+      speech.initializeReply = null;
+      await service.ensureReady();
+    });
+
+    // The whole way from the tap: the plugin's one pending question is
+    // shared, but only the try the user still wants may use its answer.
+    testWidgets('given up and tried again, one late yes starts once', (
+      tester,
+    ) async {
+      setUpUnanswered(); // Again, inside the fake clock.
+      final session = DictationSession(service);
+      addTearDown(session.dispose);
+      Future<void> tap() => session.start(
+        language: const DictationLanguage('de'),
+        existingText: '',
+        onComplete: (_) {},
+      );
+      speech.localesReply.complete([LocaleName('de_DE', 'German')]);
+
+      unawaited(tap());
+      await tester.pump(DictationSession.waitingAfter);
+      await session.cancel();
+      unawaited(tap());
+      await tester.pump(DictationSession.waitingAfter);
+      expect(session.isWaiting, isTrue);
+
+      answer.complete(true);
+      await tester.pump();
+      expect(speech.listens, 1);
+      await session.cancel();
+    });
+
+    testWidgets('given up, a late yes never opens the microphone', (
+      tester,
+    ) async {
+      setUpUnanswered(); // Again, inside the fake clock.
+      final session = DictationSession(service);
+      addTearDown(session.dispose);
+      unawaited(
+        session.start(
+          language: const DictationLanguage('de'),
+          existingText: '',
+          onComplete: (_) {},
+        ),
+      );
+      await tester.pump(DictationSession.waitingAfter);
+      await session.cancel();
+
+      answer.complete(true);
+      await tester.pump(const Duration(seconds: 10));
+
+      expect(speech.localeLookups, 0);
+      expect(speech.listens, 0);
     });
   });
 

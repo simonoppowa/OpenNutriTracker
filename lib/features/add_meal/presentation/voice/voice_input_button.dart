@@ -59,8 +59,9 @@ class VoiceInputButtonState extends State<VoiceInputButton> {
 
   DictationLanguage? _language;
 
-  /// The text this button last wrote into the field. Anything else seen
-  /// there while listening is the user's own edit.
+  /// The text this button last wrote into the field, or found there when
+  /// the mic was tapped. Anything else seen there while waiting or listening
+  /// is the user's own edit.
   String? _written;
 
   @override
@@ -86,9 +87,11 @@ class VoiceInputButtonState extends State<VoiceInputButton> {
 
   /// An edit by the user while listening ends dictation and keeps the edit:
   /// the next result would rewrite the field from the text captured at the
-  /// start, and the completion would overwrite it again.
+  /// start, and the completion would overwrite it again. The same goes for
+  /// an edit while waiting for the recognizer.
   void _onControllerChanged() {
-    if (_session.isListening && widget.controller.text != _written) {
+    if ((_session.isListening || _session.isWaiting) &&
+        widget.controller.text != _written) {
       unawaited(_session.cancel());
     }
   }
@@ -179,9 +182,14 @@ class VoiceInputButtonState extends State<VoiceInputButton> {
       await _session.stop();
       return;
     }
+    if (_session.isWaiting) {
+      await _session.cancel();
+      return;
+    }
     FocusScope.of(context).unfocus();
     final s = S.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    _written = widget.controller.text;
     try {
       await _session.start(
         language: _effectiveLanguage(context),
@@ -213,13 +221,14 @@ class VoiceInputButtonState extends State<VoiceInputButton> {
     final colors = Theme.of(context).colorScheme;
     final language = _effectiveLanguage(context);
     final listening = _session.isListening;
+    final waiting = _session.isWaiting;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Semantics(
           identifier: 'voice-input-language',
           child: TextButton(
-            onPressed: listening ? null : _toggleLanguage,
+            onPressed: listening || waiting ? null : _toggleLanguage,
             style: TextButton.styleFrom(
               minimumSize: const Size(40, 40),
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -235,7 +244,9 @@ class VoiceInputButtonState extends State<VoiceInputButton> {
           identifier: 'voice-input-mic',
           child: IconButton(
             onPressed: _onMicPressed,
-            tooltip: listening
+            tooltip: waiting
+                ? s.bulkAddWaitCancelLabel
+                : listening
                 ? s.voiceInputStopTooltip
                 : s.voiceInputStartTooltip,
             isSelected: listening,
@@ -245,7 +256,18 @@ class VoiceInputButtonState extends State<VoiceInputButton> {
                     foregroundColor: colors.onError,
                   )
                 : null,
-            icon: Icon(listening ? Icons.stop_rounded : Icons.mic_rounded),
+            icon: waiting
+                ? const Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      SizedBox.square(
+                        dimension: 24,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      Icon(Icons.close_rounded, size: 16),
+                    ],
+                  )
+                : Icon(listening ? Icons.stop_rounded : Icons.mic_rounded),
           ),
         ),
         const SizedBox(width: 4),

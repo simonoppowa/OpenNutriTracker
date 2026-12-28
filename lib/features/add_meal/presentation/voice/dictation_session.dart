@@ -40,8 +40,10 @@ class DictationSession extends ChangeNotifier {
   DictationTranscript? _transcript;
   bool _listening = false;
   bool _starting = false;
+  bool _waiting = false;
   bool _stopping = false;
   bool _segmentHeard = false;
+  Timer? _waitingTimer;
   Timer? _silenceTimer;
   Timer? _maxTimer;
   Timer? _graceTimer;
@@ -52,6 +54,15 @@ class DictationSession extends ChangeNotifier {
   int _generation = 0;
 
   bool get isListening => _listening;
+
+  /// How long [start] waits for the recognizer before [isWaiting] says so.
+  /// Most answers come at once, and a hasty second tap belongs to the first.
+  static const waitingAfter = Duration(seconds: 1);
+
+  /// Whether a start is still waiting for the recognizer to get ready, and
+  /// has for long enough that the user may want to [cancel] it. Never timed
+  /// out: the system's permission dialogs are part of that wait.
+  bool get isWaiting => _waiting;
 
   /// What the text field should show while listening.
   String get text => _transcript?.text ?? '';
@@ -68,10 +79,19 @@ class DictationSession extends ChangeNotifier {
     // recognizer gets ready abandons this start rather than resuming it.
     final generation = ++_generation;
     _starting = true;
+    _waitingTimer = Timer(waitingAfter, () {
+      _waiting = true;
+      notifyListeners();
+    });
     try {
       await _service.ensureReady();
+    } catch (_) {
+      // Given up: the user is not waiting to hear why it failed.
+      if (generation != _generation) return;
+      rethrow;
     } finally {
-      _starting = false;
+      // An abandoned start must not end the wait of the one after it.
+      if (generation == _generation) _endStarting();
     }
     if (generation != _generation) return;
     _transcript = DictationTranscript(prefix: existingText);
@@ -98,9 +118,10 @@ class DictationSession extends ChangeNotifier {
 
   /// Ends the session at once without reporting it: the mic goes off and
   /// [start]'s `onComplete` is not called. Also abandons a start still
-  /// waiting for the recognizer.
+  /// waiting for the recognizer, so that [start] can be called again.
   Future<void> cancel() async {
     _generation++;
+    _endStarting();
     if (!_listening) return;
     _listening = false;
     _stopping = false;
@@ -110,6 +131,14 @@ class DictationSession extends ChangeNotifier {
     _onComplete = null;
     notifyListeners();
     await _service.cancel();
+  }
+
+  void _endStarting() {
+    _starting = false;
+    _waitingTimer?.cancel();
+    if (!_waiting) return;
+    _waiting = false;
+    notifyListeners();
   }
 
   Future<void> _startSegment(DictationLanguage language, int generation) async {
@@ -171,6 +200,7 @@ class DictationSession extends ChangeNotifier {
   @override
   void dispose() {
     _generation++;
+    _waitingTimer?.cancel();
     _silenceTimer?.cancel();
     _maxTimer?.cancel();
     _graceTimer?.cancel();

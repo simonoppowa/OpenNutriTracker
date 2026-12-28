@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/features/add_meal/domain/voice/dictation_service.dart';
+import 'package:opennutritracker/features/add_meal/presentation/voice/dictation_session.dart';
 import 'package:opennutritracker/features/add_meal/presentation/voice/voice_input_button.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -223,5 +226,102 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  group('while the recognizer does not answer', () {
+    /// Taps the mic and waits until the button offers to give up.
+    Future<Completer<void>> tapAndWait(WidgetTester tester) async {
+      final unanswered = service.ready = Completer<void>();
+      await pump(tester, locale: const Locale('en'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.mic_rounded));
+      await tester.pump(DictationSession.waitingAfter);
+      return unanswered;
+    }
+
+    testWidgets('a tap gives up, and a late yes keeps the mic off', (
+      tester,
+    ) async {
+      final unanswered = await tapAndWait(tester);
+      expect(find.byIcon(Icons.mic_rounded), findsNothing);
+      expect(find.byTooltip('Cancel'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pump();
+      expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
+
+      unanswered.complete();
+      await tester.pump(const Duration(seconds: 10));
+      expect(service.segments, 0);
+      expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
+      expect(dictated, isEmpty);
+    });
+
+    testWidgets('a tap gives up, and the next one tries again', (tester) async {
+      final unanswered = await tapAndWait(tester);
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pump();
+
+      service.ready = null;
+      await tester.tap(find.byIcon(Icons.mic_rounded));
+      await tester.pump();
+      expect(service.segments, 1);
+      expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
+
+      unanswered.completeError(
+        const DictationUnavailableException(DictationUnavailable.permission),
+      );
+      await tester.pump();
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
+      service.endSegment();
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('a denial is explained and the mic can be tapped again', (
+      tester,
+    ) async {
+      final unanswered = await tapAndWait(tester);
+      unanswered.completeError(
+        const DictationUnavailableException(DictationUnavailable.permission),
+      );
+      await tester.pump();
+      expect(find.byType(SnackBar), findsOneWidget);
+
+      service.ready = null;
+      await tester.tap(find.byIcon(Icons.mic_rounded));
+      await tester.pump();
+      expect(service.segments, 1);
+      service.endSegment();
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    // Typed instead of dictated: starting now would put back the text from
+    // before the tap.
+    testWidgets('typing gives up and keeps what was typed', (tester) async {
+      final unanswered = await tapAndWait(tester);
+      await tester.enterText(find.byType(TextField), 'two eggs');
+      await tester.pump();
+      expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
+
+      unanswered.complete();
+      await tester.pump(const Duration(seconds: 10));
+      expect(service.segments, 0);
+      expect(controller.text, 'two eggs');
+    });
+
+    testWidgets('moving the cursor does not give up', (tester) async {
+      controller.text = 'two eggs';
+      final unanswered = await tapAndWait(tester);
+      controller.selection = const TextSelection.collapsed(offset: 3);
+      await tester.pump();
+      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+
+      unanswered.complete();
+      await tester.pump();
+      expect(service.segments, 1);
+      service.endSegment();
+      await tester.pump(const Duration(seconds: 1));
+    });
   });
 }
