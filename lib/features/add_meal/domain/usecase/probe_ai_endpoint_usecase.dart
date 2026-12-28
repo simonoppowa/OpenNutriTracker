@@ -217,6 +217,9 @@ class AiEndpointProber {
       // The request itself was refused — on the photo probe, that is the
       // image. Also true again tomorrow, with the same picture.
       MealInterpreterFailure.rejected => AiCapability.failed,
+      // Refused, and true again tomorrow: the region, the account and the key
+      // do not change on their own. A 403 has always been this verdict here.
+      MealInterpreterFailure.forbidden => AiCapability.failed,
       // Neither says anything about capability. A user's own server should
       // not be answering either of these, and if it does, the thing to fix
       // is not the model.
@@ -235,6 +238,10 @@ class AiEndpointProber {
       // camera — so the honest wording wins, and "we could not tell" is what
       // actually happened.
       MealInterpreterFailure.timeout => AiCapability.unknown,
+      // As inconclusive as a timeout, and kept apart so the dialog can say
+      // what happened: "try again when it is awake" cannot help a server that
+      // answered (#1723).
+      MealInterpreterFailure.cutOff => AiCapability.cutOff,
       // #758 landed first, so this switch had to rule on its member too —
       // the same forced question, and the same answer. The app refused to
       // send, so nothing was learned about the model. What needs fixing is
