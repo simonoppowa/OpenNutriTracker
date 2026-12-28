@@ -225,7 +225,7 @@ void main() {
       expectAt(
         tester,
         'Timer starten',
-        const Rect.fromLTRB(125.4, 434, 220.6, 454),
+        const Rect.fromLTRB(125.4, 520, 220.6, 540),
       );
     });
 
