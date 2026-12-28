@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
@@ -12,13 +10,7 @@ import 'package:opennutritracker/features/settings/presentation/widgets/accent_c
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
-/// WCAG 2.x contrast ratio, computed here so the test checks the formula
-/// rather than the code under test.
-double _contrast(Color a, Color b) {
-  final la = a.computeLuminance();
-  final lb = b.computeLuminance();
-  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
-}
+import '../../helpers/contrast.dart';
 
 String _hex(Color c) => '0x${c.toARGB32().toRadixString(16).toUpperCase()}';
 
@@ -49,7 +41,7 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
 /// yellow or amber is under 2:1.
 void _expectReadableTick(WidgetTester tester, Color swatch) {
   final tick = tester.widget<Icon>(find.byIcon(Icons.check_rounded));
-  final ratio = _contrast(tick.color!, swatch);
+  final ratio = contrastRatio(tick.color!, swatch);
   expect(
     ratio,
     greaterThanOrEqualTo(4.5),

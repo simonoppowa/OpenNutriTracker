@@ -221,12 +221,18 @@ class DayBoundaryCalc {
   /// exactly 00:00:00.000000 local stays on its wall-clock day instead
   /// of rolling back; `DateTime.now()` carries microseconds, so that is
   /// a rounding error against mis-filing every import.
+  ///
+  /// Where the clocks go forward at midnight (Cairo, Beirut, Santiago,
+  /// Havana), that day has no 00:00 and its label, `DateTime(y, m, d)`, is
+  /// 01:00. Only the hour is compared, so an entry's logged clock, which has
+  /// UTC fields, is read alike. The zone is looked up for whole hours only.
   static bool isDayLabel(DateTime value) =>
-      value.hour == 0 &&
       value.minute == 0 &&
       value.second == 0 &&
       value.millisecond == 0 &&
-      value.microsecond == 0;
+      value.microsecond == 0 &&
+      (value.hour == 0 ||
+          value.hour == DateTime(value.year, value.month, value.day).hour);
 
   static int _sanitiseHours(int? offsetHours) {
     if (offsetHours == null) return 0;
