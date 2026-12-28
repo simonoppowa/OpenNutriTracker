@@ -121,9 +121,8 @@ void main() {
     test('DST spring-forward: 02:30 in US/Eastern does not exist on '
         '2026-03-08, slot rolls to next day', () {
       // 2026-03-08 in America/New_York: clocks jump 02:00 → 03:00, so 02:30
-      // is a non-existent local time. The TZDateTime constructor canonicalises
-      // it to 03:30 EDT. Verify the next-occurrence helper still produces a
-      // valid future TZDateTime in this case.
+      // is a non-existent local time. The TZDateTime constructor turns it
+      // into 01:30 EST, which the plugin would then repeat every day.
       final ny = tz.getLocation('America/New_York');
       final beforeJump = tz.TZDateTime(
         ny,
@@ -135,12 +134,7 @@ void main() {
       ); // 01:00, well before the gap
       final next = NotificationService.computeNextOccurrence(beforeJump, 2, 30);
 
-      // The helper should return *some* later TZDateTime (it canonicalises
-      // 02:30 → 03:30 but that's still after 01:00, so it stays on the same
-      // day). The crucial property is that it doesn't crash and the return
-      // value is strictly after `beforeJump`.
-      expect(next.isAfter(beforeJump), isTrue);
-      expect(next.day, equals(8));
+      expect(next, equals(tz.TZDateTime(ny, 2026, 3, 9, 2, 30)));
     });
 
     test('DST fall-back: 01:30 occurs twice on 2026-11-01 in US/Eastern; '
@@ -179,6 +173,145 @@ void main() {
       expect(next.day, equals(15));
       expect(next.hour, equals(23));
       expect(next.minute, equals(59));
+    });
+
+    // The plugin repeats the reminder at the hour and minute it is handed, so
+    // these compare the whole local time: an hour off here is an hour off
+    // every day until the reminder is scheduled again.
+    group('across a clock change', () {
+      void expectNext(
+        String zone, {
+        required List<int> now,
+        required List<int> next,
+      }) {
+        final location = tz.getLocation(zone);
+        tz.TZDateTime at(List<int> t) =>
+            tz.TZDateTime(location, t[0], t[1], t[2], t[3], t[4]);
+
+        final result = NotificationService.computeNextOccurrence(
+          at(now),
+          next[3],
+          next[4],
+        );
+
+        expect(result, equals(at(next)));
+        expect([result.hour, result.minute], equals([next[3], next[4]]));
+        expect(result.isAfter(at(now)), isTrue);
+      }
+
+      test('keeps the time when the clocks go forward overnight', () {
+        expectNext(
+          'Europe/Berlin',
+          now: [2026, 3, 28, 20, 0],
+          next: [2026, 3, 29, 8, 0],
+        );
+      });
+
+      test('keeps the time when the clocks go back overnight', () {
+        expectNext(
+          'Europe/Berlin',
+          now: [2026, 10, 24, 20, 0],
+          next: [2026, 10, 25, 8, 0],
+        );
+      });
+
+      test('keeps a late-evening time when the clocks go forward', () {
+        expectNext(
+          'Europe/Berlin',
+          now: [2026, 3, 28, 23, 45],
+          next: [2026, 3, 29, 23, 30],
+        );
+      });
+
+      test('keeps a late-evening time when the clocks go back', () {
+        expectNext(
+          'Europe/Berlin',
+          now: [2026, 10, 24, 23, 45],
+          next: [2026, 10, 25, 23, 30],
+        );
+      });
+
+      test('keeps the time over the end of a month', () {
+        // Clocks went forward on Sunday 31 March 2024.
+        expectNext(
+          'Europe/Berlin',
+          now: [2024, 3, 30, 20, 0],
+          next: [2024, 3, 31, 8, 0],
+        );
+        expectNext(
+          'Europe/Berlin',
+          now: [2024, 3, 31, 20, 0],
+          next: [2024, 4, 1, 8, 0],
+        );
+      });
+
+      test('keeps the time over the end of a year', () {
+        expectNext(
+          'Europe/Berlin',
+          now: [2026, 12, 31, 20, 0],
+          next: [2027, 1, 1, 8, 0],
+        );
+      });
+
+      test('keeps the time when the clocks go forward at midnight', () {
+        expectNext(
+          'Africa/Cairo',
+          now: [2026, 4, 23, 20, 0],
+          next: [2026, 4, 24, 8, 0],
+        );
+      });
+
+      // A time that the change skips would come back as another one, and the
+      // plugin would repeat that: an hour late east of UTC, an hour early
+      // west of it.
+      test('hands out no other time when tomorrow skips it', () {
+        expectNext(
+          'Europe/Berlin',
+          now: [2026, 3, 28, 20, 0],
+          next: [2026, 3, 30, 2, 30],
+        );
+        expectNext(
+          'America/New_York',
+          now: [2026, 3, 7, 20, 0],
+          next: [2026, 3, 9, 2, 30],
+        );
+        expectNext(
+          'Africa/Cairo',
+          now: [2026, 4, 23, 20, 0],
+          next: [2026, 4, 25, 0, 30],
+        );
+      });
+
+      test('hands out no other time when today skips it', () {
+        expectNext(
+          'Europe/Berlin',
+          now: [2026, 3, 29, 1, 0],
+          next: [2026, 3, 30, 2, 30],
+        );
+      });
+
+      test('stays in the future when tomorrow skips midnight in the west', () {
+        // 00:30 on 6 September 2026 does not exist in Santiago and resolves
+        // to 23:30 on the 5th, which is over by 23:45.
+        expectNext(
+          'America/Santiago',
+          now: [2026, 9, 5, 23, 45],
+          next: [2026, 9, 7, 0, 30],
+        );
+      });
+
+      test('still returns a future time for an hour no day has', () {
+        final now = tz.TZDateTime(
+          tz.getLocation('Europe/Berlin'),
+          2026,
+          6,
+          15,
+          20,
+        );
+        final next = NotificationService.computeNextOccurrence(now, 24, 0);
+
+        expect(next.isAfter(now), isTrue);
+      });
     });
   });
 }
