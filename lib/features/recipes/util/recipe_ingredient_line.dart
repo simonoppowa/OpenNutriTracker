@@ -339,7 +339,8 @@ class RecipeIngredientLine {
 
 /// What an ingredient line comes to on one particular food.
 class ProposedAmount {
-  /// In grams, or ml for a food measured in ml.
+  /// In grams, in ml for a food measured in ml, or in servings for a food
+  /// counted in them.
   final double value;
 
   /// False when the figure rests on an assumption the user has to check.
@@ -358,6 +359,13 @@ class ProposedAmount {
 ProposedAmount? proposeAmount(RecipeIngredientLine line, MealEntity meal) {
   final quantity = line.quantity;
   if (quantity == null) return null;
+  if (meal.isCountedInServings) {
+    // Nothing says what a serving weighs, so a weight or a cup says nothing
+    // about how many there are.
+    return line.isGrams || line.isMillilitres || line.measure != null
+        ? null
+        : ProposedAmount(quantity, isCertain: false);
+  }
   if (line.isGrams) {
     return ProposedAmount(quantity, isCertain: line.isClear && !meal.isLiquid);
   }

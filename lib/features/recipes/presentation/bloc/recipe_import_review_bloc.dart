@@ -158,8 +158,9 @@ class RecipeImportReviewBloc
     required bool isSure,
   }) {
     // An amount the user typed is a weight that holds for any food, unless it
-    // counts servings of the previous one.
-    final ownGrams = row.amountIsOwn && row.unit != 'serving'
+    // counts servings of the previous one or this one has no weight.
+    final counted = meal.isCountedInServings;
+    final ownGrams = row.amountIsOwn && row.unit != 'serving' && !counted
         ? row.grams
         : null;
     final proposed = proposeAmount(row.line, meal);
@@ -167,7 +168,11 @@ class RecipeImportReviewBloc
     final amount = value == null
         ? null
         : double.parse(value.toStringAsFixed(1));
-    final unit = meal.isLiquid ? 'ml' : 'g';
+    final unit = counted
+        ? 'serving'
+        : meal.isLiquid
+        ? 'ml'
+        : 'g';
     return RecipeImportRow(
       line: row.line,
       searched: row.searched,

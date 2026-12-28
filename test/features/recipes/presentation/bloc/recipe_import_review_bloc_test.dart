@@ -135,6 +135,22 @@ void main() {
       expect(bloc.state.canSave, isFalse);
     });
 
+    test('a food without a serving weight is counted in servings', () async {
+      resolver.foods['granola'] = importFood(
+        'Granola',
+        kcal: 300,
+      ).asCountedInServings();
+      final bloc = build(['200 g granola', '2 granola']);
+      await search(bloc);
+
+      final [weighed, counted] = bloc.state.rows;
+      expect(weighed.needsAmount, isTrue);
+      expect((counted.amount, counted.unit), (2, 'serving'));
+      expect(counted.kcal, 600);
+      expect(counted.checks, {RecipeImportCheck.amount});
+      expect(bloc.state.canSave, isFalse);
+    });
+
     test('a failing search leaves the rows to the user', () async {
       resolver.error = Exception('offline');
       final bloc = build(['200 g flour', '100 g butter', '1', '2', '3 eggs']);
@@ -175,6 +191,16 @@ void main() {
       final bloc = build(['1 cup flour']);
       await search(bloc);
       await send(bloc, const SetImportAmountEvent(0, 1, 'serving'));
+      expect(bloc.state.rows.single.needsAmount, isTrue);
+      expect(bloc.state.canSave, isFalse);
+    });
+
+    test('a typed weight does not carry over to counted servings', () async {
+      final bloc = build(['1 cup flour']);
+      await search(bloc);
+      await send(bloc, const SetImportAmountEvent(0, 200, 'g'));
+      final granola = importFood('Granola', kcal: 300).asCountedInServings();
+      await send(bloc, ChooseImportFoodEvent(0, granola));
       expect(bloc.state.rows.single.needsAmount, isTrue);
       expect(bloc.state.canSave, isFalse);
     });

@@ -127,6 +127,14 @@ void main() {
       expect(propose('200 g flour', _food()), (200, true));
     });
 
+    test('a food counted in servings takes pieces, not weights', () {
+      final granola = _food().asCountedInServings();
+      expect(propose('200 g granola', granola), isNull);
+      expect(propose('200 ml granola', granola), isNull);
+      expect(propose('1 cup granola', granola), isNull);
+      expect(propose('2 granola', granola), (2, false));
+    });
+
     test('a weight with more to it has to be checked', () {
       expect(propose('about 200 g flour', _food()), (200, false));
       expect(propose('about 200 ml milk', _food(unit: 'ml')), (200, false));
