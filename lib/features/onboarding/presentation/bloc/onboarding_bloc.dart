@@ -20,6 +20,7 @@ import 'package:opennutritracker/core/utils/locale_units.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
+import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_data_mask_entity.dart';
 
@@ -142,6 +143,22 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     userSelection.appTheme = config.appTheme;
     userSelection.useMaterialYou = config.useMaterialYou;
     userSelection.accentColor = config.accentColor;
+  }
+
+  /// Puts [theme] back to the stored theme and accent. The options page shows
+  /// a choice at once, but only finishing onboarding stores it, so every other
+  /// way out ends here. A failure is logged: it must not keep the user from
+  /// leaving, and the next start reads the stored look anyway.
+  Future<void> showStoredAppearance(ThemeModeProvider theme) async {
+    try {
+      final config = await _getConfigUsecase.getConfig();
+      theme
+        ..updateTheme(config.appTheme)
+        ..updateUseMaterialYou(config.useMaterialYou)
+        ..updateAccentColor(config.accentColor);
+    } catch (error, stackTrace) {
+      _log.warning('Could not show the stored theme again', error, stackTrace);
+    }
   }
 
   /// Starts the daily reminder on the stored setting, for the same reason:

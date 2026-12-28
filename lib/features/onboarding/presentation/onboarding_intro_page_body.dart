@@ -4,11 +4,15 @@ import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_banner_version.dart';
 import 'package:opennutritracker/core/utils/app_const.dart';
 import 'package:opennutritracker/core/utils/demo/demo_seeder.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
+import 'package:opennutritracker/features/onboarding/presentation/bloc/onboarding_bloc.dart';
+import 'package:provider/provider.dart';
 
 class OnboardingIntroPageBody extends StatefulWidget {
   const OnboardingIntroPageBody({
@@ -218,6 +222,12 @@ class _OnboardingIntroPageBodyState extends State<OnboardingIntroPageBody> {
     setState(() => _seedingDemo = true);
     try {
       await seedDemoData(DemoSeedOptions.onboarding);
+      if (!mounted) return;
+      // The demo stores none of the answers, so a theme picked on the options
+      // page before coming back here goes too.
+      await locator<OnboardingBloc>().showStoredAppearance(
+        Provider.of<ThemeModeProvider>(context, listen: false),
+      );
       if (!mounted) return;
       // The screen-persistent tab BLoCs were created before the demo profile
       // existed (or hold another profile's data). Refresh them against the
