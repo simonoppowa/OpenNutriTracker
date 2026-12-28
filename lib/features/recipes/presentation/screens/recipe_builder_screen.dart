@@ -1,11 +1,10 @@
-import 'dart:io';
-
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image_picker_tile.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -99,7 +98,15 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
       bloc: _bloc,
       listener: (context, state) {
         if (state.didSave) {
-          Navigator.of(context).pop();
+          // Back during the save has left this screen already, and it stays
+          // mounted while it slides out: another pop would close the screen
+          // below it. Not isCurrent: a sheet opened during the save is on
+          // top then, and has to close along with this screen.
+          final route = ModalRoute.of(context);
+          if (route == null || !route.isActive) return;
+          Navigator.of(context)
+            ..popUntil((r) => r == route)
+            ..pop();
           return;
         }
         // Sync the auto-computed total weight into the controller so the
@@ -204,7 +211,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                 decoration: InputDecoration(
                   labelText: S.of(context).recipeServingsCountLabel,
                   helperText: S.of(context).recipeServingsCountHelper,
-                  helperMaxLines: 2,
+                  helperMaxLines: 4,
                   border: fieldBorder,
                   enabledBorder: fieldBorder,
                 ),
@@ -285,6 +292,9 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                   // on screen does unless the ingredients are added up.
                   helperText: state.totalWeightOverridden
                       ? S.of(context).recipeTotalWeightManualHelper
+                      // Such a food adds a placeholder, not a weight (#1751).
+                      : state.isWeightUnknown
+                      ? S.of(context).recipeTotalWeightUnknownHelper
                       : S.of(context).recipeTotalWeightCalculatedHelper,
                   helperMaxLines: 3,
                   border: fieldBorder,
@@ -319,6 +329,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
               RecipeNutritionSummary(
                 nutrimentsPer100: state.aggregatedNutrimentsPer100,
                 totalWeightG: state.totalWeightG,
+                weightUnknown: state.isWeightUnknown,
               ),
               const SizedBox(height: Dimens.spacing32),
             ],
@@ -450,10 +461,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
         ownerId: recipeId,
         sourcePath: picked.path,
       );
-      // Bust the in-memory Image.file cache so the new picture shows up
-      // immediately instead of redrawing the previous bytes for this path.
-      FileImage(File(await UserImageStorage.absolutePath(relative)))
-          .evict();
+      await UserImage.photoChanged(relative);
       _bloc.add(UpdateImagePathEvent(relative));
     } catch (_) {
       if (!context.mounted) return;
@@ -467,6 +475,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
     final current = _bloc.state.imagePath;
     if (current == null) return;
     await UserImageStorage.delete(current);
+    await UserImage.photoChanged(current);
     _bloc.add(const UpdateImagePathEvent(null));
   }
 
