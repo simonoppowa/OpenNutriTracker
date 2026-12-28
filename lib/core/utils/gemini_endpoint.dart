@@ -8,8 +8,8 @@ const geminiOpenAiCompatibleHost = 'generativelanguage.googleapis.com';
 /// **One check for both places that depend on it**: the request asks for the
 /// tool by name only here, and the disclosure names Google as the recipient
 /// only here. Two copies of the match could disagree, and the one that drifted
-/// would either break Gemini or tell someone sending their meals to Google
-/// that no third party receives them.
+/// would either break Gemini or leave Google unnamed to someone sending their
+/// meals there.
 ///
 /// Matched on the exact host, so a look-alike such as
 /// `generativelanguage.googleapis.com.example.org` is not Google.

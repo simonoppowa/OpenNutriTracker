@@ -19,8 +19,9 @@ The backend aggregates several national food databases into one canonical schema
 | `bls` | Bundeslebensmittelschlüssel 4.0 | CC BY 4.0 (attribute Max Rubner-Institut) |
 | `indb` | [Anuvaad INDB](https://anuvaad.org.in) | CC BY 4.0 |
 | `tbca` | [TBCA Brazil](https://www.tbca.net.br) | free with attribution (USP/FoRC) |
+| `tfda` *(opt-in)* | [Taiwan TFDA food composition dataset](https://data.gov.tw/dataset/8543) | [Open Government Data License 1.0](https://data.gov.tw/license) (statement required) |
 
-Users pick which sources they want to search in **Settings → Food databases**. The source list the app offers is `SPConst.settingsSelectableFoodSources` in `lib/features/add_meal/data/dto/sp/sp_const.dart` — INDB and TBCA exist in the schema but are not selectable until their imports carry data.
+Users pick which sources they want to search in **Settings → Food databases**. The source list the app offers is `SPConst.settingsSelectableFoodSources` in `lib/features/add_meal/data/dto/sp/sp_const.dart` — INDB and TBCA exist in the schema but are not selectable until their imports carry data. `tfda` is not selectable either: once imported, a search finds its foods only while every selectable database is switched on, and onboarding starts with one switched off (BLS or FDC Branded, by country).
 
 ## What the app reads
 
@@ -107,4 +108,4 @@ To sanity-check the wiring, search for a common English food name (something lik
 
 ## Attribution
 
-All the bundled sources permit reuse, but the attribution requirements differ — CC0 for FDC, CC BY 4.0 for BLS (Max Rubner-Institut) and INDB, attribution to USP/FoRC for TBCA. If you serve the data to anyone beyond yourself, attribute each source per the table above, as the app's own Acknowledgments do.
+All the bundled sources permit reuse, but the attribution requirements differ — CC0 for FDC, CC BY 4.0 for BLS (Max Rubner-Institut) and INDB, attribution to USP/FoRC for TBCA, and a fixed statement for TFDA. The app shows that statement on the food's page (`SPConst.foodSourceAttributions`); its year and version date must match the release you imported. If you serve the data to anyone beyond yourself, attribute each source per the table above, as the app's own Acknowledgments do.
