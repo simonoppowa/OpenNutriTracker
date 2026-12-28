@@ -19,8 +19,8 @@ import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.d
 
 /// Records the (start, end) ranges it is asked for so the bloc's date-window
 /// arithmetic can be asserted, and returns a canned list. The bloc calls this
-/// twice per load — first for the selected window, then for the prior week —
-/// so [rangeCalls] holds both in order.
+/// for the selected window, then for the prior week, then, unless the range is
+/// "All", for the day before the window, so [rangeCalls] holds them in order.
 class _FakeGetTrackedDayUsecase implements GetTrackedDayUsecase {
   final List<({DateTime start, DateTime end})> rangeCalls = [];
   List<TrackedDayEntity> result = [];
@@ -225,6 +225,38 @@ void main() {
       expect(trackedDay.rangeCalls.first.start, daysBack(89));
     });
 
+    test('a fixed range also brings the calendar day right before it (#549)',
+        () async {
+      for (final range in [7, 30, 90]) {
+        trackedDay.rangeCalls.clear();
+        final before = DateTime(today.year, today.month, today.day - range);
+        trackedDay.result = [
+          TrackedDayEntity(
+              day: before, calorieGoal: 2000, caloriesTracked: 2000),
+        ];
+
+        final emitted = await load(LoadTrendsEvent(rangeDays: range));
+
+        final asked = trackedDay.rangeCalls.last;
+        expect(asked.start, before);
+        expect(asked.end,
+            DateTime(before.year, before.month, before.day, 23, 59, 59));
+        expect((emitted.last as TrendsLoaded).dayBeforeWindow?.day, before);
+      }
+    });
+
+    test('a day before the range that was never tracked is null (#549)',
+        () async {
+      final emitted = await load(const LoadTrendsEvent());
+      expect((emitted.last as TrendsLoaded).dayBeforeWindow, isNull);
+    });
+
+    test('"All" has no day before it (#549)', () async {
+      final emitted = await load(const LoadTrendsEvent(rangeDays: 0));
+      expect(trackedDay.rangeCalls, hasLength(2));
+      expect((emitted.last as TrendsLoaded).dayBeforeWindow, isNull);
+    });
+
     test('weight uses the full history, not a windowed range', () async {
       await load(const LoadTrendsEvent());
       expect(weightLog.getAllCalls, 1);
@@ -360,8 +392,9 @@ void main() {
       await load(const LoadTrendsEvent());
       expect(trackedDay.rangeCalls[0].start, DateTime(2026, 10, 26));
       expect(trackedDay.rangeCalls[1].start, DateTime(2026, 10, 19));
+      expect(trackedDay.rangeCalls[2].start, DateTime(2026, 10, 25));
       await load(const LoadTrendsEvent(rangeDays: 90));
-      expect(trackedDay.rangeCalls[2].start, DateTime(2026, 8, 4));
+      expect(trackedDay.rangeCalls[3].start, DateTime(2026, 8, 4));
     });
   });
 
