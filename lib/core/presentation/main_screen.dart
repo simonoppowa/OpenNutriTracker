@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/presentation/widgets/home_appbar.dart';
 import 'package:opennutritracker/features/home/home_page.dart';
 import 'package:opennutritracker/core/presentation/widgets/main_appbar.dart';
 import 'package:opennutritracker/features/profile/profile_page.dart';
+import 'package:opennutritracker/features/quick_snack/presentation/widgets/quick_snack_long_press.dart';
 import 'package:opennutritracker/features/settings/presentation/opened_file_dialogs.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
@@ -170,12 +171,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           ),
         ],
       ),
-      floatingActionButton: Semantics(
-        identifier: 'fab-add-item',
-        child: FloatingActionButton(
-          onPressed: () => _onFabPressed(context),
-          tooltip: S.of(context).addLabel,
-          child: const Icon(Icons.add, size: 30),
+      floatingActionButton: QuickSnackLongPress(
+        pickedDay: () => _pickedDayInView,
+        child: Semantics(
+          identifier: 'fab-add-item',
+          child: FloatingActionButton(
+            onPressed: () => _onFabPressed(context),
+            tooltip: S.of(context).addLabel,
+            child: const Icon(Icons.add, size: 30),
+          ),
         ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
@@ -242,13 +246,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     });
   }
 
+  /// A day picked in the Diary while that tab is open. Null means now, which
+  /// keeps the time of day.
+  DateTime? get _pickedDayInView =>
+      _selectedPageIndex == _diaryPageIndex ? _diaryPickedDay.value : null;
+
   Future<void> _onFabPressed(BuildContext context) async {
-    // The day in view: a day picked in the Diary while that tab is open,
-    // otherwise now, which keeps the time of day.
-    final pickedDay = _selectedPageIndex == _diaryPageIndex
-        ? _diaryPickedDay.value
-        : null;
-    final day = pickedDay ?? DateTime.now();
+    final day = _pickedDayInView ?? DateTime.now();
     final config = await locator<GetConfigUsecase>().getConfig();
     if (!context.mounted) return;
     showAddItemBottomSheet(
