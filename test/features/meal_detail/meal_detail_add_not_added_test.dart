@@ -170,10 +170,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // The snackbar names the meal the food went to.
+  final added = l10nEn.quickAddAddedSnack(l10nEn.breakfastLabel);
+
   testWidgets('a stored food says Added and goes back', (tester) async {
     await tapAdd(tester, _OutcomeMealDetailBloc(() async => true));
 
-    expect(find.text(l10nEn.infoAddedIntakeLabel), findsOneWidget);
+    expect(find.text(added), findsOneWidget);
     expect(find.text('home'), findsOneWidget);
     expect(homeRefreshes, 1);
   });
@@ -185,7 +188,7 @@ void main() {
     );
 
     expect(find.text(l10nEn.infoIntakeNotSavedLabel), findsOneWidget);
-    expect(find.text(l10nEn.infoAddedIntakeLabel), findsNothing);
+    expect(find.text(added), findsNothing);
     expect(find.byType(MealDetailBottomSheet), findsOneWidget);
     expect(homeRefreshes, 0);
     // Add can be tapped again.
@@ -233,7 +236,7 @@ void main() {
     await tapAdd(tester, _OutcomeMealDetailBloc(() async => false));
 
     expect(find.text(l10nEn.infoIntakeProfileChangedLabel), findsOneWidget);
-    expect(find.text(l10nEn.infoAddedIntakeLabel), findsNothing);
+    expect(find.text(added), findsNothing);
     expect(find.byType(MealDetailBottomSheet), findsOneWidget);
     expect(homeRefreshes, 0);
   });

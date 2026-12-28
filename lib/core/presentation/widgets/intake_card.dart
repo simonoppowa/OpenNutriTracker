@@ -5,11 +5,13 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/logged_food_nutrients_sheet.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -21,6 +23,13 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// name and amount, and the energy on the trailing edge. Replaces the old
 /// 120x120 tile so a day's meals read as a clean scannable list.
 class IntakeCard extends StatelessWidget {
+  /// What a 12-hour time needs at the normal text size.
+  static const double _minTimeWidth = 56;
+
+  /// About the width of a short energy such as "90 kcal" at the normal text
+  /// size.
+  static const double _shortEnergyWidth = 43;
+
   final IntakeEntity intake;
   final Function(BuildContext, IntakeEntity)? onItemLongPressed;
   final Function(BuildContext, IntakeEntity, bool)? onItemTapped;
@@ -60,6 +69,7 @@ class IntakeCard extends StatelessWidget {
             locale: Localizations.localeOf(context).toString(),
             decimalDigits: 1,
           ).format(macro.$1);
+    final time = _timeLabel(context);
     return Padding(
       padding: spacing.rowMargin,
       child: Material(
@@ -142,6 +152,24 @@ class IntakeCard extends StatelessWidget {
                                 color: palette.textMuted,
                               ),
                       ),
+                      if (time != null)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: _timeMaxWidth(context),
+                          ),
+                          // Shrinks to fit: cut off, a time would read as a
+                          // different one.
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              time,
+                              maxLines: 1,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: palette.textMuted,
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -155,15 +183,31 @@ class IntakeCard extends StatelessWidget {
                         color: palette.textMuted,
                       ),
                       shape: Dimens.shapeM,
-                      itemBuilder: (_) => [
-                        PopupMenuItem<void>(
-                          onTap: onShare,
-                          child: Semantics(
-                            identifier: 'intake-share-food',
-                            child: Text(s.shareFoodLabel),
+                      itemBuilder: (_) {
+                        // The row goes away if the list reloads while the
+                        // menu is open. The navigator stays.
+                        final navigator = Navigator.of(context);
+                        return [
+                          PopupMenuItem<void>(
+                            onTap: () => showLoggedFoodNutrients(
+                              navigator.context,
+                              intake,
+                              usesImperialUnits: usesImperialUnits,
+                            ),
+                            child: Semantics(
+                              identifier: 'intake-show-nutrients',
+                              child: Text(s.nutritionInfoLabel),
+                            ),
                           ),
-                        ),
-                      ],
+                          PopupMenuItem<void>(
+                            onTap: onShare,
+                            child: Semantics(
+                              identifier: 'intake-share-food',
+                              child: Text(s.shareFoodLabel),
+                            ),
+                          ),
+                        ];
+                      },
                     ),
                   ),
               ],
@@ -171,6 +215,27 @@ class IntakeCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  /// The time the entry was logged at (#1218), on the device's 12- or
+  /// 24-hour clock. Null for one that only names a day, such as a food added
+  /// from the Diary or imported without a time: its midnight is not a time.
+  String? _timeLabel(BuildContext context) {
+    final moment = intake.dateTime;
+    if (DayBoundaryCalc.isDayLabel(moment)) return null;
+    // Only an import that names a zone is stored as UTC with a time.
+    return TimeOfDay.fromDateTime(moment.toLocal()).format(context);
+  }
+
+  /// Follows a short energy as the text grows, so that at a large size the
+  /// time takes no room from the name and amount, which have little left on a
+  /// small phone.
+  double _timeMaxWidth(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(10) / 10;
+    return (_shortEnergyWidth * textScale).clamp(
+      _minTimeWidth,
+      double.infinity,
     );
   }
 
