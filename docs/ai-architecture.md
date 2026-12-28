@@ -176,7 +176,7 @@ would have had with the feature switched off. On the photo path there is nothing
 it becomes the one line the screen has for it: *Couldn't read the photo. Check your connection and
 try again.* Right for the common cause of a transient failure, and wrong for this one.
 
-**Being cut off is recognised in one place.** The answer is capped at 1024 tokens, which is roomy
+**Being cut off is not a refusal.** The answer is capped at 1024 tokens, which is roomy
 for a short list of short strings and short enough that a runaway is stopped early. A model that
 thinks first spends the cap on thinking, so two requests get more: 4096 for an OpenRouter model
 that is not forced to call the tool, and 8192 for Mistral's hosted API reached as your own server
@@ -186,12 +186,17 @@ a reply that stopped at the cap with no tool call in it, it reports `cutOff`, an
 will not call the tool. Half a tool call that does not parse is `cutOff` there too, while a partial
 list that parses is believed as though it were the whole answer. A cut-off reply is not transient
 either: the connection was fine and the cap is the same next time, so both paths say the reply was
-cut off and offer Settings, where another model can be picked. The direct Anthropic and OpenAI
-clients do not make the distinction: no tool call is `unsupported` there, and half of one is
-transient.
+cut off and offer Settings, where another model can be picked.
 
-A reply that a content filter stopped is a third thing. The chat-completions client reports it as
-`rejected`, a refusal of this request, so one blocked photo does not take the camera away.
+The direct clients read it from their own fields. OpenAI's says `status: "incomplete"` with the
+reason `max_output_tokens`, and marks a tool call it did not finish, so there a list from an
+unfinished call is not believed even where it parses. Anthropic's says `stop_reason: "max_tokens"`
+(or `model_context_window_exceeded`) and hands over the tool input as an object either way, so a
+short list cannot be told from a whole one and no cut-off reply is used at all.
+
+A reply that a content filter stopped, or that the provider marks as refused, is a third thing. All
+three clients report it as `rejected`, a refusal of this request, so one blocked photo is not taken
+for a model that cannot read any. On a server of yours that would take the camera away.
 
 **None of the three clients puts what you typed, or your photograph, into a log or an error
 string.** A socket error can carry the request URL and, on some platforms, part of the payload,
