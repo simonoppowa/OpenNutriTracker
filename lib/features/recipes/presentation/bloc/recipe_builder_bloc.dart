@@ -16,10 +16,10 @@ class RecipeBuilderBloc
   final ComputeRecipeNutritionUseCase _computeUseCase;
   final SaveRecipeUseCase _saveUseCase;
 
-  /// The state an existing recipe, or a new one with ingredients filled in
-  /// (#843), opened with, after the first recompute. Neither is ever empty,
-  /// so Back compares against this to tell whether anything was edited
-  /// (#1443).
+  /// The state an existing recipe, a copy of one, or a new one with
+  /// ingredients filled in (#843) opened with, after the first recompute.
+  /// None of them is ever empty, so Back compares against this to tell
+  /// whether anything was edited (#1443). Null for a new, empty recipe.
   RecipeBuilderState? get loadedState => _loadedState;
   RecipeBuilderState? _loadedState;
 
@@ -66,8 +66,8 @@ class RecipeBuilderBloc
     } else {
       final r = event.existing!;
       // Empty id is the sentinel used by the duplicate-recipe action: keep
-      // the field values but treat the builder as a fresh create so save()
-      // assigns a new uuid.
+      // the field values but treat the builder as a fresh create. The copy
+      // gets its own id right away, like a new recipe above.
       final isDuplicate = r.id.isEmpty;
       // The override flag is not persisted, but an unedited total is always
       // the exact sum of the stored ingredient grams, so any difference means
@@ -78,7 +78,7 @@ class RecipeBuilderBloc
       );
       emit(
         state.copyWith(
-          id: isDuplicate ? null : r.id,
+          id: isDuplicate ? IdGenerator.getUniqueID() : r.id,
           name: r.name,
           description: r.description,
           servingsCount: r.servingsCount,
@@ -233,8 +233,7 @@ class RecipeBuilderBloc
     Emitter<RecipeBuilderState> emit,
   ) async {
     // A second tap on Save can land before the rebuild that removes the
-    // button. A duplicated recipe has no id until it is saved, so it would
-    // be stored twice.
+    // button, and the recipe would be written twice.
     if (state.isSaving || state.didSave) return;
     final trimmedName = state.name.trim();
     if (trimmedName.isEmpty) {
