@@ -386,6 +386,7 @@ Future<void> initLocator() async {
       addIntakes: locator<AddIntakesUsecase>(),
       favourites: locator<ToggleFavouriteMealUsecase>(),
       deleteIntake: locator<DeleteIntakeUsecase>(),
+      getIntake: locator<GetIntakeUsecase>(),
     ),
   );
   locator.registerFactory<ScannerBloc>(() => ScannerBloc(locator(), locator()));
