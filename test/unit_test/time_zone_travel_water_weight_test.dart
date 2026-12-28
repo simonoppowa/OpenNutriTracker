@@ -410,7 +410,7 @@ void main() {
         (e) => e.weightKg == 81,
       );
 
-      await DeleteWeightLogUsecase(repository).deleteEntry(entry);
+      await DeleteWeightLogUsecase(repository, _Users()).deleteEntry(entry);
 
       expect(box.keys, ['2026-04-08']);
     });

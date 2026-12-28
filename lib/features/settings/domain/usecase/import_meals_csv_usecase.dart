@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/utils/csv_meal_importer.dart';
+import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 
 class ImportMealsCsvResult {
   final int imported;
@@ -47,7 +48,13 @@ class ImportMealsCsvUsecase {
     final parseResult = CsvMealImporter.parse(content);
 
     for (final meal in parseResult.meals) {
-      await _customMealDataSource.saveCustomMeal(MealDBO.fromMealEntity(meal));
+      await ExportImportFailure.guard(
+        ExportImportFailureReason.importIncomplete,
+        'Could not save an imported meal',
+        () => _customMealDataSource.saveCustomMeal(
+          MealDBO.fromMealEntity(meal),
+        ),
+      );
     }
 
     return ImportMealsCsvResult(
