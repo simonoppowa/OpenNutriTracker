@@ -148,9 +148,7 @@ class DayBoundaryCalc {
   }) {
     final day = !clockReading && isDayLabel(moment)
         ? moment
-        : moment.subtract(
-            Duration(minutes: _sanitiseTotalMinutes(offsetTotalMinutes)),
-          );
+        : _shiftedClock(moment, _sanitiseTotalMinutes(offsetTotalMinutes));
     String pad(int value, int width) => '$value'.padLeft(width, '0');
     return '${pad(day.year, 4)}-${pad(day.month, 2)}-${pad(day.day, 2)}';
   }
@@ -172,8 +170,36 @@ class DayBoundaryCalc {
         dayA.day == dayB.day;
   }
 
+  /// [moment]'s clock reading moved back by [totalMinutes], as UTC fields.
+  ///
+  /// The boundary is a time on the clock, not an amount of elapsed time.
+  /// Subtracted from a local [moment], the hours a clock change repeats or
+  /// skips count too, and beside a 04:00 boundary an entry at 03:30 landed
+  /// on the wrong side of it that night. UTC fields have no such change, and
+  /// `LoggedTime.wallClock` hands in the same reading, so an entry, its row
+  /// and "today" agree (#1309). The native widgets follow the same rule.
+  ///
+  /// Known limit: beside a boundary inside an hour the clocks repeat (02:30
+  /// in Berlin), "today" goes back a day when the clock does, until it reads
+  /// the boundary again. The listing, the rows and the widgets go by the
+  /// same rule, so they name the same day.
+  /// Telling the two passes apart takes the logging zone's rules, and an
+  /// entry records only its offset: Berlin's second 02:10 and an ordinary
+  /// 02:10 at UTC+1 are stored alike.
+  static DateTime _shiftedClock(DateTime moment, int totalMinutes) =>
+      DateTime.utc(
+        moment.year,
+        moment.month,
+        moment.day,
+        moment.hour,
+        moment.minute,
+        moment.second,
+        moment.millisecond,
+        moment.microsecond,
+      ).subtract(Duration(minutes: totalMinutes));
+
   static DateTime _logicalDayOfTotalMinutes(DateTime moment, int totalMinutes) {
-    final shifted = moment.subtract(Duration(minutes: totalMinutes));
+    final shifted = _shiftedClock(moment, totalMinutes);
     return DateTime(shifted.year, shifted.month, shifted.day);
   }
 
@@ -195,12 +221,18 @@ class DayBoundaryCalc {
   /// exactly 00:00:00.000000 local stays on its wall-clock day instead
   /// of rolling back; `DateTime.now()` carries microseconds, so that is
   /// a rounding error against mis-filing every import.
+  ///
+  /// Where the clocks go forward at midnight (Cairo, Beirut, Santiago,
+  /// Havana), that day has no 00:00 and its label, `DateTime(y, m, d)`, is
+  /// 01:00. Only the hour is compared, so an entry's logged clock, which has
+  /// UTC fields, is read alike. The zone is looked up for whole hours only.
   static bool isDayLabel(DateTime value) =>
-      value.hour == 0 &&
       value.minute == 0 &&
       value.second == 0 &&
       value.millisecond == 0 &&
-      value.microsecond == 0;
+      value.microsecond == 0 &&
+      (value.hour == 0 ||
+          value.hour == DateTime(value.year, value.month, value.day).hour);
 
   static int _sanitiseHours(int? offsetHours) {
     if (offsetHours == null) return 0;
