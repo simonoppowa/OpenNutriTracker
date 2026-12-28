@@ -118,7 +118,7 @@ class OpenAiMealItemsApi implements MealItemsApi {
       _log.warning('Interpreter call failed with ${response.statusCode}');
       throw MealInterpreterException(
         'provider returned ${response.statusCode}',
-        failure: _failureFor(response.statusCode, _errorFields(response.body)),
+        failure: _failureFor(response.statusCode, _errorFields(response)),
         statusCode: response.statusCode,
       );
     }
@@ -167,6 +167,9 @@ class OpenAiMealItemsApi implements MealItemsApi {
       throw const MealInterpreterException('response has no output');
     }
 
+    final stoppedEarly = _stoppedEarly(decoded);
+    if (stoppedEarly != null && !output.any(_isWholeCall)) throw stoppedEarly;
+
     for (final entry in output) {
       if (entry is! Map || entry['type'] != 'function_call') continue;
       // Checked, not assumed, and both other clients check it too. Only one
@@ -193,6 +196,14 @@ class OpenAiMealItemsApi implements MealItemsApi {
       return mealItemsFromJson(parsed['items']);
     }
 
+    if (output.any(_isRefusal)) {
+      // About this request and not the model: another photo may well be read.
+      throw const MealInterpreterException(
+        'request refused by the model',
+        failure: MealInterpreterFailure.rejected,
+      );
+    }
+
     // A forced tool call that came back as prose. Raising beats returning
     // empty: empty means "no food in this", and reporting that for a
     // photograph of a meal is the failure #669 found to be worse than a
@@ -211,6 +222,55 @@ class OpenAiMealItemsApi implements MealItemsApi {
     );
   }
 
+  /// Why the reply stopped before the model was done, or null for one that
+  /// was not `incomplete`.
+  ///
+  /// **Out of tokens, it says nothing about the model.** Reasoning counts
+  /// against [_maxOutputTokens], and OpenAI documents that it can use all of it
+  /// before any output. The same reason covers the context window.
+  ///
+  /// **Stopped by the content filter, it is this request that was refused.**
+  /// Any other reason, and one this app does not know, says nothing lasting.
+  /// https://developers.openai.com/api/docs/guides/reasoning
+  static MealInterpreterException? _stoppedEarly(Map<String, dynamic> decoded) {
+    if (decoded['status'] != 'incomplete') return null;
+    final details = decoded['incomplete_details'];
+    return switch (details is Map ? details['reason'] : null) {
+      'max_output_tokens' => const MealInterpreterException(
+        'reply cut off',
+        failure: MealInterpreterFailure.cutOff,
+      ),
+      'content_filter' => const MealInterpreterException(
+        'reply stopped by a content filter',
+        failure: MealInterpreterFailure.rejected,
+      ),
+      _ => const MealInterpreterException('reply is incomplete'),
+    };
+  }
+
+  /// Whether a tool call made it out whole before the reply stopped. One that
+  /// did not may still parse, with foods missing, so its own `status` counts
+  /// too. That field is optional.
+  static bool _isWholeCall(Object? entry) {
+    if (entry is! Map || entry['type'] != 'function_call') return false;
+    if (entry['status'] == 'incomplete') return false;
+    final arguments = entry['arguments'];
+    if (arguments is! String) return false;
+    try {
+      final parsed = jsonDecode(arguments);
+      return parsed is Map && parsed['items'] is List;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// A refusal is a part of an ordinary message, in a reply that completed.
+  static bool _isRefusal(Object? entry) {
+    final content = entry is Map ? entry['content'] : null;
+    return content is List &&
+        content.any((part) => part is Map && part['type'] == 'refusal');
+  }
+
   /// The provider's machine-readable error fields, or nulls.
   ///
   /// Only the codes — never the message. OpenAI's 401 body echoes the key in
@@ -223,9 +283,11 @@ class OpenAiMealItemsApi implements MealItemsApi {
   /// `error.type` can still be `insufficient_quota`"* — so `code` may carry
   /// something narrower than the state the app has to act on, and reading it
   /// alone would miss exactly the accounts whose cause is spelled out.
-  static ({String? code, String? type}) _errorFields(String body) {
+  static ({String? code, String? type}) _errorFields(http.Response response) {
     try {
-      final decoded = jsonDecode(body);
+      // Decoded in here because `Response.body` throws on bytes that do not
+      // match the charset the server claimed.
+      final decoded = jsonDecode(response.body);
       if (decoded is Map && decoded['error'] is Map) {
         final error = decoded['error'] as Map;
         return (
@@ -269,7 +331,10 @@ class OpenAiMealItemsApi implements MealItemsApi {
     int statusCode,
     ({String? code, String? type}) error,
   ) => switch (statusCode) {
-    401 || 403 => MealInterpreterFailure.auth,
+    401 => MealInterpreterFailure.auth,
+    // Documented first as "Country, region, or territory not supported",
+    // which a working key does not change (#1710).
+    403 => MealInterpreterFailure.forbidden,
     400 when error.code == 'model_not_found' =>
       MealInterpreterFailure.unsupported,
     400 || 422 => MealInterpreterFailure.rejected,

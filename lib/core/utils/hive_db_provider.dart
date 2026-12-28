@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -93,6 +94,15 @@ class HiveDBProvider extends ChangeNotifier {
     waterIntakeBoxName,
     fastingBoxName,
     favouriteMealBoxName,
+  ];
+
+  // The only boxes that hold nothing the user entered: what a search or a scan
+  // downloaded, and when. A diary entry, recipe or favourite keeps its own copy
+  // of the food. So these, and no other box, may be emptied when nothing in
+  // them can be read (#1628).
+  static const downloadedBoxNames = <String>[
+    cachedOffMealBoxName,
+    cachedOffMealTimestampsBoxName,
   ];
 
   // Global boxes — opened once, never closed on a profile switch.
@@ -198,6 +208,7 @@ class HiveDBProvider extends ChangeNotifier {
       _adaptersRegistered = true;
     }
 
+    await _checkNoOtherProcessHoldsABox();
     profileBox = await _openEncryptedBox(profileBoxName);
     cachedOffMealBox = await _openEncryptedBox(cachedOffMealBoxName);
     cachedOffMealTimestampsBox = await _openEncryptedBox(
@@ -209,6 +220,28 @@ class HiveDBProvider extends ChangeNotifier {
     customActivityTemplateBox = await _openEncryptedBox(
       customActivityTemplateBoxName,
     );
+  }
+
+  /// Throws the [FileSystemException] of the refused lock when another process
+  /// has a box open. Hive refuses such a box too, but deletes its lock file
+  /// while doing so, and then opens it on the next try, next to the other
+  /// process: both would write to the same file.
+  Future<void> _checkNoOtherProcessHoldsABox() async {
+    final directory = await getApplicationDocumentsDirectory();
+    if (!await directory.exists()) return;
+    await for (final file in directory.list(followLinks: false)) {
+      if (file is! File || !file.path.endsWith('.lock')) continue;
+      final name = file.uri.pathSegments.last.replaceFirst('.lock', '');
+      // Closing any handle on the file would give up this process's own lock.
+      if (Hive.isBoxOpen(name)) continue;
+      // Appending does not empty the file, which is the other process's.
+      final handle = await file.open(mode: FileMode.append);
+      try {
+        await handle.lock();
+      } finally {
+        await handle.close();
+      }
+    }
   }
 
   /// Opens the per-profile box-set for [profileId] / [boxSuffix] and
@@ -316,10 +349,8 @@ class HiveDBProvider extends ChangeNotifier {
     }
   }
 
-  /// A box whose start still reads with the current key and that holds
-  /// nothing intact after the damage lost only its last writes and can be cut
-  /// back; anything else may be a wrong key or damage in the middle, so it
-  /// gets no repair offer.
+  /// Tells damage that can be repaired from a possible wrong key, which gets
+  /// no repair offer. See [HiveBoxRecovery].
   Future<HiveStorageIntegrityException> _classifyDamagedBox(
     String name,
     HiveError error,
@@ -327,11 +358,19 @@ class HiveDBProvider extends ChangeNotifier {
     try {
       // Hive.initFlutter() keeps the boxes in the documents directory.
       final directory = (await getApplicationDocumentsDirectory()).path;
-      final recovery = HiveBoxRecovery(directory, _cipher);
+      final recovery = HiveBoxRecovery(
+        directory,
+        _cipher,
+        rebuildable: {for (final box in downloadedBoxNames) box.toLowerCase()},
+      );
       final damaged = await recovery.findDamagedBoxes();
-      if (damaged.any((box) => box.name == name.toLowerCase())) {
-        return HiveStorageIntegrityException.boxDamagedAtEnd(
+      final failed = damaged
+          .where((box) => box.name == name.toLowerCase())
+          .firstOrNull;
+      if (failed != null) {
+        return HiveStorageIntegrityException.boxDamaged(
           error,
+          atEnd: failed.repair == HiveBoxRepair.cutEnd,
           damagedBoxes: damaged,
           recover: () => recovery.recoverDamagedBoxes(damaged),
         );

@@ -130,6 +130,10 @@ class ConfigRepository {
     await _configDataSource.setNotificationTime(hour, minute);
   }
 
+  Future<void> setReminderSkipsLoggedDays(bool skips) async {
+    await _configDataSource.setReminderSkipsLoggedDays(skips);
+  }
+
   Future<String?> getSelectedLocale() async {
     return await _configDataSource.getSelectedLocale();
   }
@@ -244,6 +248,12 @@ class ConfigRepository {
       externalId,
       startedAt,
     );
+  }
+
+  Future<void> mergeConfigHealthDeletedWorkouts(
+    Map<String, DateTime> restored,
+  ) async {
+    await _configDataSource.mergeConfigHealthDeletedWorkouts(restored);
   }
 
   Future<void> pruneConfigHealthDeletedWorkouts(DateTime cutoff) async {

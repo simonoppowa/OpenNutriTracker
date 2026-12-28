@@ -19,8 +19,8 @@ import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.d
 
 /// Records the (start, end) ranges it is asked for so the bloc's date-window
 /// arithmetic can be asserted, and returns a canned list. The bloc calls this
-/// twice per load — first for the selected window, then for the prior week —
-/// so [rangeCalls] holds both in order.
+/// for the selected window, then for the prior week, then, unless the range is
+/// "All", for the day before the window, so [rangeCalls] holds them in order.
 class _FakeGetTrackedDayUsecase implements GetTrackedDayUsecase {
   final List<({DateTime start, DateTime end})> rangeCalls = [];
   List<TrackedDayEntity> result = [];
@@ -117,6 +117,22 @@ class _FakeGetWaterIntakeUsecase implements GetWaterIntakeUsecase {
 WeightLogEntity _wl(DateTime date, double kg) =>
     WeightLogEntity(date: date, weightKg: kg);
 
+/// Hours in the local calendar day that starts at [day]'s midnight: 24
+/// normally, 25 on a fall-back day, 23 on a spring-forward day.
+int _hoursIn(DateTime day) =>
+    DateTime(day.year, day.month, day.day + 1).difference(day).inHours;
+
+/// The DST groups need a zone with both transitions; `just test` runs in the
+/// process zone (UTC on CI), where they skip, and `just test_dst` reruns this
+/// file under Europe/Berlin, which fell back on 2025-10-26 and springs
+/// forward on 2026-03-29.
+final String? _skipWithoutDst =
+    _hoursIn(DateTime(2025, 10, 26)) == 25 &&
+        _hoursIn(DateTime(2026, 3, 29)) == 23
+    ? null
+    : 'no DST transitions in zone ${DateTime(2026, 1, 1).timeZoneName}; '
+          'run `just test_dst` (TZ=Europe/Berlin)';
+
 void main() {
   // The bloc anchors every window on midnight-today; mirror that here so the
   // expected ranges line up with what the bloc computes.
@@ -207,6 +223,38 @@ void main() {
       final emitted = await load(const LoadTrendsEvent(rangeDays: 90));
       expect((emitted.last as TrendsLoaded).rangeDays, 90);
       expect(trackedDay.rangeCalls.first.start, daysBack(89));
+    });
+
+    test('a fixed range also brings the calendar day right before it (#549)',
+        () async {
+      for (final range in [7, 30, 90]) {
+        trackedDay.rangeCalls.clear();
+        final before = DateTime(today.year, today.month, today.day - range);
+        trackedDay.result = [
+          TrackedDayEntity(
+              day: before, calorieGoal: 2000, caloriesTracked: 2000),
+        ];
+
+        final emitted = await load(LoadTrendsEvent(rangeDays: range));
+
+        final asked = trackedDay.rangeCalls.last;
+        expect(asked.start, before);
+        expect(asked.end,
+            DateTime(before.year, before.month, before.day, 23, 59, 59));
+        expect((emitted.last as TrendsLoaded).dayBeforeWindow?.day, before);
+      }
+    });
+
+    test('a day before the range that was never tracked is null (#549)',
+        () async {
+      final emitted = await load(const LoadTrendsEvent());
+      expect((emitted.last as TrendsLoaded).dayBeforeWindow, isNull);
+    });
+
+    test('"All" has no day before it (#549)', () async {
+      final emitted = await load(const LoadTrendsEvent(rangeDays: 0));
+      expect(trackedDay.rangeCalls, hasLength(2));
+      expect((emitted.last as TrendsLoaded).dayBeforeWindow, isNull);
     });
 
     test('weight uses the full history, not a windowed range', () async {
@@ -344,8 +392,87 @@ void main() {
       await load(const LoadTrendsEvent());
       expect(trackedDay.rangeCalls[0].start, DateTime(2026, 10, 26));
       expect(trackedDay.rangeCalls[1].start, DateTime(2026, 10, 19));
+      expect(trackedDay.rangeCalls[2].start, DateTime(2026, 10, 25));
       await load(const LoadTrendsEvent(rangeDays: 90));
-      expect(trackedDay.rangeCalls[2].start, DateTime(2026, 8, 4));
+      expect(trackedDay.rangeCalls[3].start, DateTime(2026, 8, 4));
     });
   });
+
+  // #1224: the tracked-day fetches start at calendar midnight. Each pinned
+  // today puts its transition inside both the 30-day window and the prior
+  // week, so `today.subtract(Duration(days: n))` would start the fetch at
+  // 01:00 (fall-back: an entry stamped before 01:00 drops out) or at 23:00
+  // the evening before (spring-forward: a day too many).
+  final pinned = {
+    'a fall-back': (
+      clock: DateTime(2025, 11, 5, 9),
+      windowStart: DateTime(2025, 10, 7),
+      priorWeekStart: DateTime(2025, 10, 23),
+    ),
+    'a spring-forward': (
+      clock: DateTime(2026, 4, 5, 9),
+      windowStart: DateTime(2026, 3, 7),
+      priorWeekStart: DateTime(2026, 3, 23),
+    ),
+  };
+  for (final MapEntry(key: name, value: p) in pinned.entries) {
+    group('TrendsBloc across $name', () {
+      late _FakeGetTrackedDayUsecase trackedDay;
+      late TrendsBloc bloc;
+      final today = DateTime(p.clock.year, p.clock.month, p.clock.day);
+
+      setUp(() {
+        DayBoundaryCalc.clock = () => p.clock;
+        trackedDay = _FakeGetTrackedDayUsecase();
+        bloc = TrendsBloc(
+          trackedDay,
+          _FakeGetWeightLogUsecase(),
+          _FakeGetUserUsecase(),
+          _FakeGetConfigUsecase(),
+          _FakeGetWaterIntakeUsecase(),
+        );
+      });
+
+      tearDown(() async {
+        DayBoundaryCalc.clock = DateTime.now;
+        await bloc.close();
+      });
+
+      Future<TrendsState> load(int rangeDays) async {
+        bloc.add(LoadTrendsEvent(rangeDays: rangeDays));
+        return bloc.stream.firstWhere((s) => s is! TrendsLoading);
+      }
+
+      test(
+        'the window and prior-week fetches start at calendar midnight',
+        () async {
+          await load(30);
+          expect(trackedDay.rangeCalls.first.start, p.windowStart);
+          expect(
+            trackedDay.rangeCalls.first.end,
+            DateTime(today.year, today.month, today.day, 23, 59, 59),
+          );
+          expect(trackedDay.rangeCalls[1].start, p.priorWeekStart);
+          expect(
+            trackedDay.rangeCalls[1].end,
+            DateTime(today.year, today.month, today.day - 7, 23, 59, 59),
+          );
+        },
+      );
+
+      test('a one-day range fetches today from midnight', () async {
+        await load(1);
+        expect(trackedDay.rangeCalls.first.start, today);
+      });
+
+      test('"All" with no data starts 3650 calendar days back', () async {
+        final state = await load(0) as TrendsLoaded;
+        expect(state.windowDays, 30);
+        expect(
+          trackedDay.rangeCalls.first.start,
+          DateTime(today.year, today.month, today.day - 3649),
+        );
+      });
+    }, skip: _skipWithoutDst);
+  }
 }

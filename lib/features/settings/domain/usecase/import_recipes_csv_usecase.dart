@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/utils/csv_recipe_importer.dart';
+import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_data_usecase.dart'
     show PickImportFile;
 
@@ -59,9 +60,13 @@ class ImportRecipesCsvUsecase {
       // or QR import. `totalWeightOverridden` is threaded through so an
       // explicit `recipe_total_weight_g` survives the recompute instead
       // of collapsing back to the ingredient sum (#1139 / #1194).
-      await _saveRecipeUseCase.save(
-        imported.recipe,
-        totalWeightOverridden: imported.totalWeightOverridden,
+      await ExportImportFailure.guard(
+        ExportImportFailureReason.importIncomplete,
+        'Could not save an imported recipe',
+        () => _saveRecipeUseCase.save(
+          imported.recipe,
+          totalWeightOverridden: imported.totalWeightOverridden,
+        ),
       );
     }
 

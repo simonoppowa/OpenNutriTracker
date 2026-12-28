@@ -62,9 +62,7 @@ void main() {
       final bytes = await profiles.readAsBytes();
       await profiles.writeAsBytes(bytes.sublist(0, bytes.length - 7));
       final settings = await writeBox(HiveDBProvider.appConfigBoxName);
-      await settings.writeAsBytes(
-        (await settings.readAsBytes())..fillRange(0, 64, 0),
-      );
+      await settings.writeAsBytes(List.filled(await settings.length(), 0));
     });
 
     await bootstrap(tester);
@@ -74,6 +72,8 @@ void main() {
       find.textContaining('Your data files have not been changed.'),
       findsOneWidget,
     );
+    // A copy of the files can be saved before anything is repaired (#1628).
+    expect(find.text('Save a copy of the data files'), findsOneWidget);
     // The repair and the retry after it do real file work, so what starts
     // them has to run outside the test's fake clock too.
     await tester.runAsync(() async {
