@@ -41,7 +41,7 @@ class TrackedDayDataSource {
   /// it whenever it gets a calorie goal computed from the profile, so the day
   /// is rated by the goal it was tracked under, also after the goal changes.
   UserWeightGoalDBO? get _currentWeightGoal =>
-      UserDataSource(_db).userDataOrNull?.goal;
+      UserDataSource(_db).userDataOrNull?.effectiveGoal;
 
   /// The nutrient goals the user has set for this source's profile, the
   /// ones a newly created day starts with (#1316). Read without a yield,

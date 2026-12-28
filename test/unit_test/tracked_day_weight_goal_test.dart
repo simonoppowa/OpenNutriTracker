@@ -90,7 +90,7 @@ class _FakeTrendsBloc extends Fake implements TrendsBloc {
   void add(TrendsEvent event) {}
 }
 
-UserEntity _user(UserWeightGoalEntity goal) {
+UserEntity _user(UserWeightGoalEntity goal, {double? weeklyWeightGoalKg}) {
   final base = UserEntityFixtures.youngSedentaryMaleWantingToMaintainWeight;
   return UserEntity(
     birthday: base.birthday,
@@ -99,6 +99,7 @@ UserEntity _user(UserWeightGoalEntity goal) {
     gender: base.gender,
     goal: goal,
     pal: base.pal,
+    weeklyWeightGoalKg: weeklyWeightGoalKg,
   );
 }
 
@@ -197,6 +198,24 @@ void main() {
     expect((await dataSource.getTrackedDay(yesterday))!.calorieGoal, 2500);
     expect((await dataSource.getTrackedDay(today))!.calorieGoal, 1500);
   });
+
+  // The weekly rate replaces the goal in the calorie target, so a day is
+  // rated by the direction it was really tracked in.
+  for (final (rate, expected) in [
+    (0.5, UserWeightGoalEntity.gainWeight),
+    (0.0, UserWeightGoalEntity.maintainWeight),
+    (-0.5, UserWeightGoalEntity.loseWeight),
+  ]) {
+    test('a weekly rate of $rate decides over the goal', () async {
+      for (final goal in UserWeightGoalEntity.values) {
+        await days.clear();
+        await addUser.addUser(_user(goal, weeklyWeightGoalKg: rate));
+        await addTrackedDay.addNewTrackedDayIfAbsent(past, 2500, 1, 1, 1);
+        await addTrackedDay.updateDayCalorieGoal(past, 2600);
+        expect(await goalOf(past), expected, reason: goal.name);
+      }
+    });
+  }
 
   test('a day that exists keeps its goal when it is asked for again', () async {
     await addUser.addUser(_user(UserWeightGoalEntity.gainWeight));
