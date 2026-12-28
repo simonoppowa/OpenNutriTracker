@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/day_rating_info_button.dart';
+import 'package:opennutritracker/core/presentation/widgets/nearest_day_line_chart.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
@@ -324,7 +325,7 @@ class _CaloriesTrendCard extends StatelessWidget {
             label: S.of(context).trendsCaloriesLabel,
             child: SizedBox(
             height: 140,
-            child: LineChart(
+            child: NearestDayLineChart(
               LineChartData(
                 minX: 0,
                 maxX: (rangeDays - 1).toDouble(),
@@ -449,7 +450,7 @@ class _WaterTrendCard extends StatelessWidget {
             label: S.of(context).trendsWaterLabel,
             child: SizedBox(
               height: 140,
-              child: LineChart(
+              child: NearestDayLineChart(
                 LineChartData(
                   minX: 0,
                   maxX: (rangeDays - 1).toDouble(),
