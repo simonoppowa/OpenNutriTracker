@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
 import 'package:opennutritracker/core/data/repository/prepared_food_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
@@ -32,6 +33,8 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
   /// Left out where a test has no prepared food (#745).
   final PreparedFoodRepository? _preparedFoodRepository;
 
+  bool _bulkDeleting = false;
+
   CustomMealsBloc(
     this._customMealDataSource,
     this._getIntakeUsecase,
@@ -44,6 +47,8 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
   }) : _preparedFoodRepository = preparedFood,
        super(CustomMealsInitial()) {
     on<LoadCustomMealsEvent>((event, emit) async {
+      // The bulk delete shows the list itself once it is done.
+      if (_bulkDeleting) return;
       emit(CustomMealsLoadingState());
       try {
         final meals = _customMealDataSource
@@ -99,6 +104,53 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
         emit(_changeFailed());
       }
       _reloadDiaryScreens();
+    });
+
+    on<RemoveCustomMealsFromLibraryEvent>((event, emit) async {
+      _bulkDeleting = true;
+      emit(CustomMealsLoadingState());
+      int selectedIn(Iterable<MealDBO> meals) => meals
+          .where((m) => event.mealKeys.contains(m.code ?? m.name ?? ''))
+          .length;
+      try {
+        final selectedCount = selectedIn(
+          _customMealDataSource.getAllCustomMeals(),
+        );
+        // The library and the favourites rewritten below belong to every
+        // profile, so a profile switch in between changes nothing here.
+        await withTrackedDayLock(() async {
+          for (final mealKey in event.mealKeys) {
+            // One meal that cannot be deleted must not keep the others.
+            try {
+              // A starred meal stays on Favourites as its snapshot; bring
+              // that up to the version being deleted first.
+              await _favouriteMealRepository.keepLatestCustomMealSnapshot(
+                mealKey,
+              );
+              await _customMealDataSource.deleteCustomMeal(mealKey);
+            } catch (error, stackTrace) {
+              log.severe('Could not delete a custom meal', error, stackTrace);
+            }
+          }
+        });
+        final library = _customMealDataSource.getAllCustomMeals();
+        final meals = library.map(MealEntity.fromMealDBO).toList();
+        final leftCount = selectedIn(library);
+        emit(
+          leftCount == 0
+              ? CustomMealsLoadedState(meals: meals)
+              : CustomMealsPartlyDeletedState(
+                  meals: meals,
+                  deletedCount: selectedCount - leftCount,
+                  selectedCount: selectedCount,
+                ),
+        );
+      } catch (error) {
+        log.severe(error);
+        emit(CustomMealsFailedState());
+      } finally {
+        _bulkDeleting = false;
+      }
     });
 
     on<MergeCustomMealsEvent>((event, emit) async {

@@ -17,20 +17,71 @@ import 'package:opennutritracker/generated/l10n.dart';
 
 /// Embeddable list of user-created custom meals (formerly the body of
 /// CustomMealsScreen in Settings). Hosted inside RecipesPage's TabBarView.
-class CustomMealsTab extends StatelessWidget {
+///
+/// A long press selects meals to delete together, as on the Recipes tab.
+class CustomMealsTab extends StatefulWidget {
   final bool usesImperialUnits;
 
   const CustomMealsTab({super.key, required this.usesImperialUnits});
 
+  @override
+  State<CustomMealsTab> createState() => _CustomMealsTabState();
+}
+
+class _CustomMealsTabState extends State<CustomMealsTab> {
+  final _searchController = TextEditingController();
+
+  /// Keys ([_keyFor]) of the selected meals. Empty set = normal mode.
+  final Set<String> _selectedKeys = {};
+  bool get _selectionMode => _selectedKeys.isNotEmpty;
+
   static String _keyFor(MealEntity meal) => meal.code ?? meal.name ?? '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  /// Whether every word typed stands in the name or the brand of [meal].
+  bool _matchesSearch(MealEntity meal) {
+    final text = '${meal.name ?? ''} ${meal.brands ?? ''}'.toLowerCase();
+    return _searchController.text
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .every(text.contains);
+  }
+
+  void _toggleSelected(MealEntity meal) => setState(() {
+    final key = _keyFor(meal);
+    if (!_selectedKeys.remove(key)) _selectedKeys.add(key);
+  });
 
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<CustomMealsBloc, CustomMealsState>(
-      listenWhen: (prev, curr) =>
-          curr is CustomMealsMergedState ||
-          curr is CustomMealsChangeFailedState,
+      listenWhen: (prev, curr) => curr is CustomMealsLoadedState,
       listener: (context, state) {
+        if (state is CustomMealsLoadedState && _selectionMode) {
+          // A selected meal may be gone: deleted, merged or renamed. After a
+          // bulk delete that failed in part, what is left stays selected.
+          final keys = state.meals.map(_keyFor).toSet();
+          setState(() => _selectedKeys.retainAll(keys));
+        }
+        if (state is CustomMealsPartlyDeletedState) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                S
+                    .of(context)
+                    .customMealsPartlyDeletedSnackbar(
+                      state.deletedCount,
+                      state.selectedCount,
+                    ),
+              ),
+            ),
+          );
+        }
         if (state is CustomMealsChangeFailedState) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -79,24 +130,34 @@ class CustomMealsTab extends StatelessWidget {
           final isDark = Theme.of(context).brightness == Brightness.dark;
           final palette = isDark ? AppPalette.dark : AppPalette.light;
           final textTheme = Theme.of(context).textTheme;
-          return ListView.builder(
+          final filtered = state.meals.where(_matchesSearch).toList();
+          final list = ListView.builder(
             // The list draws under the navigation bar (edge-to-edge), so
             // its end clears the bar for the last meal to be reachable.
             padding: EdgeInsets.only(
               top: Dimens.spacing8,
               bottom: Dimens.spacing8 + MediaQuery.paddingOf(context).bottom,
             ),
-            itemCount: state.meals.length,
+            itemCount: filtered.length,
             itemBuilder: (context, index) {
-              final meal = state.meals[index];
+              final meal = filtered[index];
               final canMerge = state.meals.length >= 2;
+              final isSelected = _selectedKeys.contains(_keyFor(meal));
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Dimens.spacing16, vertical: Dimens.spacing4),
                 child: AppCard(
+                  color: isSelected
+                      ? Theme.of(
+                          context,
+                        ).colorScheme.primary.withValues(alpha: 0.12)
+                      : null,
                   padding: EdgeInsets.zero,
                   child: InkWell(
                     borderRadius: Dimens.borderRadiusL,
-                    onTap: () => _openEditMeal(context, meal),
+                    onTap: () => _selectionMode
+                        ? _toggleSelected(meal)
+                        : _openEditMeal(context, meal),
+                    onLongPress: () => _toggleSelected(meal),
                     child: Padding(
                       padding: const EdgeInsets.all(Dimens.spacing12),
                       child: Row(
@@ -125,39 +186,48 @@ class CustomMealsTab extends StatelessWidget {
                               ],
                             ),
                           ),
-                          Semantics(
-                            identifier: 'custom-foods-merge-open',
-                            child: PopupMenuButton<String>(
-                              icon: Icon(Icons.more_vert_rounded, color: palette.textMuted),
-                              tooltip: S.of(context).customMealsRowMoreTooltip,
-                              onSelected: (value) {
-                                if (value == 'merge') {
-                                  _startMerge(context, meal, state.meals);
-                                } else if (value == 'keep-portions') {
-                                  keepPortionsForLater(context, meal);
-                                }
-                              },
-                              itemBuilder: (ctx) => [
-                                PopupMenuItem<String>(
-                                  value: 'keep-portions',
-                                  child: Text(
-                                    S.of(context).preparedFoodKeepLabel,
-                                  ),
-                                ),
-                                if (canMerge)
+                          if (_selectionMode) ...[
+                            const SizedBox(width: Dimens.spacing8),
+                            _SelectionMark(isSelected: isSelected),
+                          ],
+                          if (!_selectionMode)
+                            Semantics(
+                              identifier: 'custom-foods-merge-open',
+                              child: PopupMenuButton<String>(
+                                icon: Icon(Icons.more_vert_rounded, color: palette.textMuted),
+                                tooltip: S.of(context).customMealsRowMoreTooltip,
+                                onSelected: (value) {
+                                  if (value == 'merge') {
+                                    _startMerge(context, meal, state.meals);
+                                  } else if (value == 'keep-portions') {
+                                    keepPortionsForLater(context, meal);
+                                  }
+                                },
+                                itemBuilder: (ctx) => [
                                   PopupMenuItem<String>(
-                                    value: 'merge',
+                                    value: 'keep-portions',
                                     child: Text(
-                                      S.of(context).customMealsMergeAction,
+                                      S.of(context).preparedFoodKeepLabel,
                                     ),
                                   ),
-                              ],
+                                  if (canMerge)
+                                    PopupMenuItem<String>(
+                                      value: 'merge',
+                                      child: Text(
+                                        S.of(context).customMealsMergeAction,
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
-                          ),
-                          IconButton(
-                            icon: Icon(Icons.delete_outline_rounded, color: palette.textMuted),
-                            onPressed: () => _confirmDelete(context, meal),
-                          ),
+                          if (!_selectionMode)
+                            IconButton(
+                              icon: Icon(
+                                Icons.delete_outline_rounded,
+                                color: palette.textMuted,
+                              ),
+                              onPressed: () => _confirmDelete(context, meal),
+                            ),
                         ],
                       ),
                     ),
@@ -165,6 +235,28 @@ class CustomMealsTab extends StatelessWidget {
                 ),
               );
             },
+          );
+          return Column(
+            children: [
+              _buildSearchField(context, palette),
+              if (_selectionMode)
+                _buildSelectionBar(context, state.meals, filtered),
+              Expanded(
+                child: filtered.isEmpty
+                    ? Center(
+                        child: Text(
+                          S.of(context).noResultsFound,
+                          style: textTheme.bodyLarge?.copyWith(
+                            color: palette.textMuted,
+                          ),
+                        ),
+                      )
+                    : Semantics(
+                        identifier: 'custom-foods-list',
+                        child: list,
+                      ),
+              ),
+            ],
           );
         }
         return SingleChildScrollView(
@@ -181,6 +273,149 @@ class CustomMealsTab extends StatelessWidget {
     );
   }
 
+  Widget _buildSearchField(BuildContext context, AppPalette palette) {
+    final border = OutlineInputBorder(
+      borderRadius: Dimens.borderRadiusM,
+      borderSide: BorderSide.none,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Dimens.spacing16,
+        Dimens.spacing12,
+        Dimens.spacing16,
+        Dimens.spacing4,
+      ),
+      child: Semantics(
+        identifier: 'custom-foods-search',
+        child: TextField(
+          controller: _searchController,
+          onChanged: (_) => setState(() {}),
+          // A focused field keeps its tab alive, and would take what is typed
+          // while the other tab is shown.
+          onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+          decoration: InputDecoration(
+            isDense: true,
+            filled: true,
+            fillColor: palette.surfaceMuted,
+            hintText: S.of(context).searchLabel,
+            prefixIcon: Icon(Icons.search_rounded, color: palette.textMuted),
+            suffixIcon: _searchController.text.isEmpty
+                ? null
+                : Semantics(
+                    identifier: 'custom-foods-search-clear',
+                    child: IconButton(
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).clearButtonTooltip,
+                      icon: Icon(Icons.clear_rounded, color: palette.textMuted),
+                      onPressed: () => setState(_searchController.clear),
+                    ),
+                  ),
+            border: border,
+            enabledBorder: border,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Stays above the list while a search hides selected meals, so the count
+  /// always covers what the delete button removes.
+  Widget _buildSelectionBar(
+    BuildContext context,
+    List<MealEntity> meals,
+    List<MealEntity> shown,
+  ) {
+    final s = S.of(context);
+    // Not the number of keys: meals saved by older versions can share one.
+    final count = meals.where((m) => _selectedKeys.contains(_keyFor(m))).length;
+    final accent = Theme.of(context).colorScheme.primary;
+    return Container(
+      margin: const EdgeInsets.symmetric(
+        horizontal: Dimens.spacing16,
+        vertical: Dimens.spacing4,
+      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: Dimens.spacing8,
+        vertical: Dimens.spacing4,
+      ),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.12),
+        borderRadius: Dimens.borderRadiusM,
+      ),
+      child: Row(
+        children: [
+          Semantics(
+            identifier: 'custom-foods-selection-cancel',
+            child: IconButton(
+              tooltip: s.dialogCancelLabel,
+              icon: Icon(Icons.close_rounded, color: accent),
+              onPressed: () => setState(_selectedKeys.clear),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              s.selectionCountLabel(count),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: accent,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Semantics(
+            identifier: 'custom-foods-selection-all',
+            child: IconButton(
+              tooltip: MaterialLocalizations.of(context).selectAllButtonLabel,
+              icon: Icon(Icons.select_all_rounded, color: accent),
+              onPressed: () =>
+                  setState(() => _selectedKeys.addAll(shown.map(_keyFor))),
+            ),
+          ),
+          Semantics(
+            identifier: 'custom-foods-selection-delete',
+            child: IconButton(
+              tooltip: s.dialogDeleteLabel,
+              icon: Icon(Icons.delete_outline_rounded, color: accent),
+              onPressed: () => _confirmBulkDelete(context, count),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmBulkDelete(BuildContext context, int count) async {
+    final s = S.of(context);
+    final bloc = context.read<CustomMealsBloc>();
+    final keys = Set.of(_selectedKeys);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.deleteSelectedCustomMealsConfirmTitle(count)),
+        content: Text(s.deleteSelectedCustomMealsConfirmContent),
+        actions: [
+          Semantics(
+            identifier: 'custom-foods-bulk-delete-cancel',
+            child: TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(s.dialogCancelLabel),
+            ),
+          ),
+          Semantics(
+            identifier: 'custom-foods-bulk-delete-confirm',
+            child: FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(s.dialogDeleteLabel),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) bloc.add(RemoveCustomMealsFromLibraryEvent(keys));
+  }
+
   Future<void> _openEditMeal(BuildContext context, MealEntity meal) async {
     final bloc = context.read<CustomMealsBloc>();
     await Navigator.of(context).pushNamed(
@@ -189,7 +424,7 @@ class CustomMealsTab extends StatelessWidget {
         DateTime.now(),
         meal,
         IntakeTypeEntity.breakfast,
-        usesImperialUnits,
+        widget.usesImperialUnits,
         editOnly: true,
       ),
     );
@@ -382,6 +617,28 @@ class CustomMealsTab extends StatelessWidget {
             child: Text(s.customMealsMergeConfirmAction),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Trailing mark of a row while meals are being selected, in place of the
+/// row's own actions.
+class _SelectionMark extends StatelessWidget {
+  final bool isSelected;
+
+  const _SelectionMark({required this.isSelected});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      selected: isSelected,
+      child: Icon(
+        isSelected
+            ? Icons.check_circle_rounded
+            : Icons.radio_button_unchecked_rounded,
+        color: Theme.of(context).colorScheme.primary,
+        size: 24,
       ),
     );
   }
