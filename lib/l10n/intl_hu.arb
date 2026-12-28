@@ -1392,22 +1392,6 @@
   "aiAssistProviderOwnServerLabel": "Saját szerver",
   "aiAssistEndpointFieldLabel": "Kiszolgáló címe",
   "aiAssistModelFieldLabel": "Modellnév",
-  "aiAssistDisclosureOwnServerSecure": "Ha egy címet elmentett, a többelemű hozzáadási képernyőn beírt szöveg, valamint az ott megtekintésre kiválasztott fotók a(z) {host} szerverre kerülnek – amely az Ön szervere. Harmadik fél nem kapja meg ezeket, és a projektnek nincs kapcsolata azzal a géppel, így nem tud semmilyen garanciát vállalni arra vonatkozóan, hogy mit tárol az adott szerver. A kapcsolat titkosított.",
-  "@aiAssistDisclosureOwnServerSecure": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiAssistDisclosureOwnServerPlaintext": "Ha egy címet elmentett, a többelemű hozzáadási képernyőn beírt szöveg, valamint az ott megtekintésre kiválasztott fotók a(z) {host} címre kerülnek elküldésre — ez egy általad üzemeltetett szerver. Harmadik fél nem kapja meg ezeket, és a projektnek nincs kapcsolata azzal a géppel, így nem tud semmiféle garanciát vállalni arra vonatkozóan, hogy mit tárol az adott szerver. Ez a cím egyszerű HTTP-cím, így a kapcsolat nem titkosított: a telefon és a szerver közötti hálózaton bárki elolvashatja az elküldött adatokat.",
-  "@aiAssistDisclosureOwnServerPlaintext": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "aiAssistEndpointInvalidLabel": "Adjon meg egy http:// vagy https:// kezdetű címet",
   "aiAssistModelRequiredLabel": "Adja meg a szerver által használandó modell nevét.",
   "aiAssistEndpointPublicPlaintextLabel": "Ez a cím nyilvános és titkosítatlan, ezért az oda érkező kéréseket elutasítja a rendszer. Használjon https-t vagy egy privát címet.",

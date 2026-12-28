@@ -1411,22 +1411,6 @@
   "aiAssistProviderOwnServerLabel": "Din egen server",
   "aiAssistEndpointFieldLabel": "Serveradress",
   "aiAssistModelFieldLabel": "Modellnamn",
-  "aiAssistDisclosureOwnServerSecure": "När en adress har sparats skickas texten som du skriver på skärmen för att lägga till flera livsmedel, och eventuella foton som du väljer att tolka där, till {host} – en server som du driver. Ingen tredje part tar emot materialet, och projektet har ingen koppling till den datorn och kan inte lova något om vad den sparar. Anslutningen är krypterad.",
-  "@aiAssistDisclosureOwnServerSecure": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiAssistDisclosureOwnServerPlaintext": "När en adress har sparats skickas texten som du skriver på skärmen för att lägga till flera livsmedel, och eventuella foton som du väljer att tolka där, till {host} – en server som du driver. Ingen tredje part tar emot materialet, och projektet har ingen koppling till den datorn och kan inte lova något om vad den sparar. Adressen använder vanlig HTTP, så anslutningen är inte krypterad: enheter längs nätverksvägen mellan den här telefonen och servern kan läsa det som skickas.",
-  "@aiAssistDisclosureOwnServerPlaintext": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "aiAssistEndpointInvalidLabel": "Ange en adress som börjar med http:// eller https://",
   "aiAssistModelRequiredLabel": "Ange namnet på modellen som servern ska använda.",
   "aiAssistEndpointPublicPlaintextLabel": "Adressen är offentlig och okrypterad, så förfrågningar till den nekas. Använd https eller en privat adress.",

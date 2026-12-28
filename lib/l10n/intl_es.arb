@@ -1409,22 +1409,6 @@
   "aiAssistProviderOwnServerLabel": "Tu propio servidor",
   "aiAssistEndpointFieldLabel": "Dirección del servidor",
   "aiAssistModelFieldLabel": "Nombre del modelo",
-  "aiAssistDisclosureOwnServerSecure": "Con una dirección guardada, el texto que escribas en la pantalla de agregar varios elementos, y cualquier foto que elijas leer allí, se envía a {host} — un servidor que tú gestionas. Ningún tercero lo recibe, y el proyecto no tiene ninguna relación con esa máquina y no puede prometer nada sobre lo que conserva. La conexión está cifrada.",
-  "@aiAssistDisclosureOwnServerSecure": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiAssistDisclosureOwnServerPlaintext": "Con una dirección guardada, el texto que escribas en la pantalla de agregar varios elementos, y cualquier foto que elijas leer allí, se envía a {host} — un servidor que tú gestionas. Ningún tercero lo recibe, y el proyecto no tiene ninguna relación con esa máquina y no puede prometer nada sobre lo que conserva. Esta dirección es HTTP simple, así que la conexión no está cifrada: cualquier equipo de la red entre este teléfono y ese servidor puede leer lo que se envía.",
-  "@aiAssistDisclosureOwnServerPlaintext": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "aiAssistEndpointInvalidLabel": "Escribe una dirección que empiece por http:// o https://",
   "aiAssistModelRequiredLabel": "Indica el nombre del modelo que debe usar este servidor.",
   "aiAssistEndpointPublicPlaintextLabel": "Esa dirección es pública y no está cifrada, así que se rechazan las solicitudes hacia ella. Usa https, o una dirección privada.",

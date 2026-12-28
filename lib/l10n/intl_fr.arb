@@ -1538,22 +1538,6 @@
   "aiAssistProviderOwnServerLabel": "Votre propre serveur",
   "aiAssistEndpointFieldLabel": "Adresse du serveur",
   "aiAssistModelFieldLabel": "Nom du modèle",
-  "aiAssistDisclosureOwnServerSecure": "Une fois l'adresse enregistrée, le texte que vous saisissez sur l'écran d'ajout de plusieurs éléments, ainsi que toute photo que vous choisissez d'y lire, sont envoyés à {host} — un serveur que vous gérez vous-même. Aucun tiers n'y a accès, et le projet n'a aucun lien avec cette machine et ne peut donner aucune garantie quant aux données qu'elle conserve. La connexion est cryptée.",
-  "@aiAssistDisclosureOwnServerSecure": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiAssistDisclosureOwnServerPlaintext": "Une fois l’adresse enregistrée, le texte que vous saisissez sur l’écran d’ajout de plusieurs éléments, ainsi que toute photo que vous choisissez d’y lire, sont envoyés à {host} — un serveur que vous gérez. Aucun tiers ne les reçoit, et le projet n’a aucun lien avec cette machine et ne peut donner aucune garantie quant aux données qu’elle conserve. Cette adresse utilise le protocole HTTP en clair ; la connexion n’est donc pas chiffrée : tout élément présent sur le réseau entre ce téléphone et ce serveur peut lire les données envoyées.",
-  "@aiAssistDisclosureOwnServerPlaintext": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "aiAssistDisclosureOwnServerGemini": "Une fois l'adresse enregistrée, le texte que vous saisissez sur l'écran d'ajout de plusieurs éléments, ainsi que toute photo que vous choisissez d'y lire, sont envoyés à l'API Gemini de Google à l'adresse {host}. Il ne s'agit pas d'un serveur que vous gérez : c'est Google qui les reçoit, et le projet n'a aucun lien avec Google. Dans le cadre d'une utilisation non payante de l'API Gemini, Google peut utiliser ce que vous envoyez pour améliorer ses produits et son apprentissage automatique, et des modérateurs humains peuvent le lire. En cas d’utilisation payante, ainsi que pour toute utilisation au sein de l’EEE, en Suisse et au Royaume-Uni, Google n’utilise pas ces données pour améliorer ses produits, mais les conserve pendant une durée limitée afin de détecter toute utilisation abusive.",
   "@aiAssistDisclosureOwnServerGemini": {
     "placeholders": {

@@ -1563,22 +1563,6 @@
   "aiAssistProviderOwnServerLabel": "Seu próprio servidor",
   "aiAssistEndpointFieldLabel": "Endereço do servidor",
   "aiAssistModelFieldLabel": "Nome do modelo",
-  "aiAssistDisclosureOwnServerSecure": "Com um endereço salvo, o texto que você digita na tela de adição de múltiplos itens e qualquer foto que você escolher ler lá é enviado para {host} — um servidor que você opera. Nenhum terceiro o recebe, e o projeto não tem relação com essa máquina e não pode prometer nada sobre o que ela mantém. A conexão é criptografada.",
-  "@aiAssistDisclosureOwnServerSecure": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiAssistDisclosureOwnServerPlaintext": "Com um endereço salvo, o texto que você digita na tela de adição de múltiplos itens e qualquer foto que você escolher ler lá é enviado para {host} — um servidor que você opera. Nenhum terceiro o recebe, e o projeto não tem relação com essa máquina e não pode prometer nada sobre o que ela mantém. Este endereço é HTTP simples, portanto a conexão não é criptografada: qualquer coisa na rede entre este telefone e esse servidor pode ler o que é enviado.",
-  "@aiAssistDisclosureOwnServerPlaintext": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "aiAssistDisclosureOwnServerGemini": "Com um endereço salvo, o texto que você digita na tela de adição de múltiplos itens e qualquer foto que você escolher ler lá é enviado para a API Gemini do Google em {host}. Este não é um servidor que você opera: o Google o recebe, e o projeto não tem relação com o Google. No uso não pago da API Gemini, o Google pode usar o que você envia para melhorar seus produtos e modelos de aprendizado de máquina, e revisores humanos podem lê-lo. No uso pago, e em todo uso no EEE, Suíça e Reino Unido, o Google não o usa para melhorar seus produtos, mas o registra por um tempo limitado para detectar uso indevido.",
   "@aiAssistDisclosureOwnServerGemini": {
     "placeholders": {

@@ -1563,22 +1563,6 @@
   "aiAssistProviderOwnServerLabel": "自分のサーバー",
   "aiAssistEndpointFieldLabel": "サーバーのアドレス",
   "aiAssistModelFieldLabel": "モデル名",
-  "aiAssistDisclosureOwnServerSecure": "アドレスを保存してこの機能を使うと、「まとめて追加」画面で入力したテキストや、読み取り用に選んだ写真が、ご自身で管理するサーバー（{host}）に送信されます。第三者には送信されません。OpenNutriTrackerはこのサーバーの運用に関与していないため、どのデータが保持されるかについては保証できません。通信は暗号化されます。",
-  "@aiAssistDisclosureOwnServerSecure": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiAssistDisclosureOwnServerPlaintext": "アドレスを保存してこの機能を使うと、「まとめて追加」画面で入力したテキストや、読み取り用に選んだ写真が、ご自身で管理するサーバー（{host}）に送信されます。第三者には送信されません。OpenNutriTrackerはこのサーバーの運用に関与していないため、どのデータが保持されるかについては保証できません。このアドレスはHTTPを使うため、通信は暗号化されません。この端末とサーバーの間の通信経路上で、送信内容を誰でも読み取れる状態になります。",
-  "@aiAssistDisclosureOwnServerPlaintext": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "aiAssistDisclosureOwnServerGemini": "アドレスを保存してこの機能を使うと、「まとめて追加」画面で入力したテキストや、読み取り用に選んだ写真がGoogleのGemini API（{host}）に送信されます。送信先はご自身で管理するサーバーではなく、Googleです。OpenNutriTrackerとGoogleに提携関係はありません。Gemini APIを無料で利用する場合、Googleが送信内容を製品の改善や機械学習に利用したり、担当者が内容を確認したりすることがあります。有料で利用する場合や、欧州経済領域（EEA）、スイス、英国で利用する場合（無料利用を含む）、Googleは送信内容を製品の改善に利用しませんが、不正利用の検出のために一定期間記録します。",
   "@aiAssistDisclosureOwnServerGemini": {
     "placeholders": {

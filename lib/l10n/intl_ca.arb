@@ -1563,22 +1563,6 @@
   "aiAssistProviderOwnServerLabel": "Servidor propi",
   "aiAssistEndpointFieldLabel": "Adreça del servidor",
   "aiAssistModelFieldLabel": "Nom del model",
-  "aiAssistDisclosureOwnServerSecure": "Amb una adreça desada, el text que escriviu a la pantalla d'afegir diversos aliments, i qualsevol foto que hi decidiu llegir, s'envia a {host}, un servidor que gestioneu vós. No ho rep cap tercer, i el projecte no té cap relació amb aquella màquina ni pot garantir res sobre el que hi queda guardat. La connexió està xifrada.",
-  "@aiAssistDisclosureOwnServerSecure": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiAssistDisclosureOwnServerPlaintext": "Amb una adreça desada, el text que escriviu a la pantalla d'afegir diversos aliments, i qualsevol foto que hi decidiu llegir, s'envia a {host}, un servidor que gestioneu vós. No ho rep cap tercer, i el projecte no té cap relació amb aquella màquina ni pot garantir res sobre el que hi queda guardat. Aquesta adreça és HTTP simple, així que la connexió no està xifrada: qualsevol dispositiu de la xarxa entre aquest telèfon i aquell servidor pot llegir el que s'hi envia.",
-  "@aiAssistDisclosureOwnServerPlaintext": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "aiAssistDisclosureOwnServerGemini": "Amb una adreça desada, el text que escriviu a la pantalla d'afegir diversos aliments, i qualsevol foto que hi decidiu llegir, s'envia a l'API Gemini de Google a {host}. Aquest no és un servidor que gestioneu vós: ho rep Google, i el projecte no té cap relació amb Google. Amb l'ús gratuït de l'API Gemini, Google pot fer servir el que envieu per millorar els seus productes i les seves tecnologies d'aprenentatge automàtic, i és possible que revisors humans ho llegeixin. Amb l'ús de pagament, i amb qualsevol ús a l'Espai Econòmic Europeu, Suïssa i el Regne Unit, Google no ho fa servir per millorar els seus productes, però ho registra durant un temps limitat per detectar-ne usos indeguts.",
   "@aiAssistDisclosureOwnServerGemini": {
     "placeholders": {
