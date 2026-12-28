@@ -17,7 +17,7 @@
          is (#1639). Each is off by default, and weights are the only thing
          ever written.
 
-         These two reads, and no more. Play's Health Connect permissions policy
+         These three reads, and no more. Play's Health Connect permissions policy
          rejected READ_BODY_FAT, READ_DISTANCE and READ_STEPS as excessive for
          the features this app offers (enforced 8 Sept 2026), and the policy
          asks for the minimum a feature needs rather than the minimum a
@@ -33,9 +33,15 @@
 
          READ_BODY_FAT personalised the workout calorie-credit suggestion.
          That suggestion falls back to a BMI-derived percentile, which is what
-         Android now uses; iOS still reads body fat from HealthKit. -->
+         Android now uses; iOS still reads body fat from HealthKit.
+
+         READ_ACTIVE_CALORIES_BURNED gives a workout its energy where the
+         writer logs active calories per session (Zepp) and its total records
+         do not line up with the session. Optional: without it the import
+         falls back to the total. -->
     <uses-permission android:name="android.permission.health.READ_EXERCISE"/>
     <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED"/>
+    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED"/>
     <uses-permission android:name="android.permission.health.WRITE_WEIGHT"/>
 
     <!-- Provide required visibility configuration for API level 30 and above -->
@@ -67,10 +73,17 @@
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules">
+        <!-- singleTask, so there is only ever one MainActivity: a second one
+             brings a second Flutter engine, and two engines writing the same
+             Hive files damage them. singleTop only reuses the activity at the
+             top of the task the intent lands in, which misses Health Connect's
+             "privacy policy" link and a notification tapped while a picker is
+             open. The price is that an intent closes whatever is open above
+             MainActivity, such as a picker or the camera. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"

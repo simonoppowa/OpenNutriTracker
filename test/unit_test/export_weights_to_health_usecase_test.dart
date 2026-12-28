@@ -180,7 +180,7 @@ void main() {
     log = WeightLogRepository(WeightLogDataSource(profiles));
     export = newExport();
     add = AddWeightLogUsecase(log, users, exportToHealth: export);
-    delete = DeleteWeightLogUsecase(log, exportToHealth: export);
+    delete = DeleteWeightLogUsecase(log, users, exportToHealth: export);
   });
 
   tearDown(() async {

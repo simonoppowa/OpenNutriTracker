@@ -45,6 +45,7 @@ const _samsungHealth = 'com.sec.android.app.shealth';
 class _FakeHealthConnect extends Fake implements Health {
   final sessions = <Map<String, Object?>>[];
   final calories = <Map<String, Object?>>[];
+  final activeCalories = <Map<String, Object?>>[];
 
   bool granted = true;
   PlatformException? readError;
@@ -69,7 +70,8 @@ class _FakeHealthConnect extends Fake implements Health {
     DateTime start,
     double kcal, {
     Duration duration = const Duration(minutes: 40),
-  }) => calories.add({
+    bool active = false,
+  }) => (active ? activeCalories : calories).add({
     'startMillis': start.millisecondsSinceEpoch,
     'endMillis': start.add(duration).millisecondsSinceEpoch,
     'kcal': kcal,
@@ -113,6 +115,9 @@ class _FakeHealthConnect extends Fake implements Health {
     }
     if (call.method == 'readTotalCaloriesBurned') {
       return _startingIn(calories, from, to);
+    }
+    if (call.method == 'readActiveCaloriesBurned') {
+      return _startingIn(activeCalories, from, to);
     }
     throw MissingPluginException(call.method);
   }
@@ -256,6 +261,16 @@ void main() {
         expect(await importedIds(), isEmpty);
       },
     );
+
+    // Zepp writes active calories with a session's exact times, and totals
+    // that do not line up with it.
+    test('a session with only active calories is imported', () async {
+      healthConnect.addSession('run', today);
+      healthConnect.addCalories(today, 300, active: true);
+
+      expect(await usecase.syncNow(), isReport(imported: 1));
+      expect(await importedIds(), ['run']);
+    });
 
     test('a calorie record of zero is no calories either', () async {
       healthConnect.addWorkout('run', today, kcal: 0);

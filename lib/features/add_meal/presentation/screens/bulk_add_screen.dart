@@ -17,6 +17,7 @@ import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_photo_interpreter.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_text_usecase.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/bulk_add_bloc.dart';
@@ -1815,6 +1816,9 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
   /// written — a half-logged meal with no rollback. Checking every row up
   /// front is what makes the batch all-or-nothing.
   Future<void> _onSubmitPressed(BulkAddLoadedState state) async {
+    // Checked here, not only through the disabled button: a second tap can
+    // land before the rebuild that disables it.
+    if (_submitting) return;
     // Validate the whole batch before writing any of it. addIntake parses
     // the amount with `double.parse` and no guard, so one bad row would
     // otherwise throw mid-loop and leave the rows before it already
@@ -1921,38 +1925,58 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
     });
 
     final mealDetailBloc = locator<MealDetailBloc>();
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    final written = <BulkAddRow>[];
+    // One stamp for the whole batch: `addIntake` takes its own per row, so
+    // after a switch the rows left would go to the other profile.
+    final startedOn = ProfileStamp.now();
+    String? notAdded;
     try {
       // Sequential, not concurrent. The tracked-day totals are accumulated
       // with a read-modify-write, so overlapping writes lose updates and
       // the day silently under-counts.
       for (final write in writes) {
-        await mealDetailBloc.addIntake(
-          context,
-          // The suffix is a display device; the stored vocabulary stays
-          // the closed set the export format and QR payload were written
-          // against. #864 decision 3.
-          storedUnit(write.row.effectiveUnit),
-          write.amount.toString(),
-          _args.intakeTypeEntity,
-          write.row.meal!,
-          _args.day,
-        );
+        if (!startedOn.isCurrent ||
+            !await mealDetailBloc.addIntake(
+              context,
+              // The suffix is a display device; the stored vocabulary stays
+              // the closed set the export format and QR payload were written
+              // against. #864 decision 3.
+              storedUnit(write.row.effectiveUnit),
+              write.amount.toString(),
+              _args.intakeTypeEntity,
+              write.row.meal!,
+              _args.day,
+            )) {
+          notAdded = s.infoIntakeProfileChangedLabel;
+          break;
+        }
+        written.add(write.row);
       }
     } catch (e, stackTrace) {
       _log.severe('Bulk intake write failed', e, stackTrace);
-      if (!mounted) return;
-      setState(() => _submitting = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(S.of(context).bulkAddSearchFailedLabel)),
-      );
-      return;
+      notAdded = s.infoIntakeNotSavedLabel;
     }
 
-    if (!mounted) return;
+    // What was stored is stored, whether or not the rest was and whether or
+    // not this screen is still open.
+    if (written.isNotEmpty) {
+      locator<HomeBloc>().add(const LoadItemsEvent());
+      locator<DiaryBloc>().add(const LoadDiaryYearEvent());
+      locator<CalendarDayBloc>().add(const RefreshCalendarDayEvent());
+    }
 
-    locator<HomeBloc>().add(const LoadItemsEvent());
-    locator<DiaryBloc>().add(const LoadDiaryYearEvent());
-    locator<CalendarDayBloc>().add(const RefreshCalendarDayEvent());
+    if (notAdded != null) {
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(notAdded)));
+      if (!mounted) return;
+      _bloc.add(RemoveLoggedRowsEvent(written));
+      setState(() => _submitting = false);
+      return;
+    }
+    if (!mounted) return;
 
     ScaffoldMessenger.of(
       context,
