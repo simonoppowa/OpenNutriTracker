@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_relevance_ranker.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_search_match.dart';
 import 'package:opennutritracker/features/meal_detail/util/hydrate_off_meal.dart';
 
@@ -26,17 +27,25 @@ import 'package:opennutritracker/features/meal_detail/util/hydrate_off_meal.dart
 /// typed text well enough to log unread ([mealFitsUnread]), where [meals]
 /// lists the food under another name that does not. For the AI logger, which
 /// takes no such food.
+///
+/// [recentlyLoggedKeys] holds the [mealSearchKey]s of the entries in [meals]
+/// of the searched source that the user has logged, most recently logged
+/// first. The "All" view ranks those above the rest of the merged page
+/// (#576), the way this list already puts them above its own page. Custom
+/// meals and recipes are never in it: they rank as the user's own anyway.
 class SearchProductsResult {
   final List<MealEntity> meals;
   final List<MealEntity> renamedCopies;
   final bool remoteSourceEmpty;
   final bool remoteSourceFailed;
+  final Set<String> recentlyLoggedKeys;
 
   const SearchProductsResult({
     required this.meals,
     this.renamedCopies = const [],
     required this.remoteSourceEmpty,
     this.remoteSourceFailed = false,
+    this.recentlyLoggedKeys = const {},
   });
 }
 
@@ -292,18 +301,23 @@ class SearchProductsUseCase {
     };
     bool logged(MealEntity meal) => loggedKeys.contains(_dedupKey(meal));
 
+    final meals = _deduplicateMeals([
+      ...mealsWithPhrase(own, searchString),
+      ...mealsMatchingSearch(
+        own.where((meal) => !mealHasPhrase(meal, searchString)),
+        searchString,
+      ),
+      ...fromCache.where(logged),
+      ...fromRemote.where(logged),
+      ...fromRemote,
+      ...fromCache,
+    ]);
+    // In the order the user logged them, newest first, and only those the
+    // list carries: a logged record this search did not return, or one
+    // from a food source the user turned off, is not named.
+    final listedKeys = {for (final meal in meals) _dedupKey(meal)};
     return SearchProductsResult(
-      meals: _deduplicateMeals([
-        ...mealsWithPhrase(own, searchString),
-        ...mealsMatchingSearch(
-          own.where((meal) => !mealHasPhrase(meal, searchString)),
-          searchString,
-        ),
-        ...fromCache.where(logged),
-        ...fromRemote.where(logged),
-        ...fromRemote,
-        ...fromCache,
-      ]),
+      meals: meals,
       renamedCopies: _deduplicateMeals([
         for (final meal in fromIntakeHistory)
           if (looseKeys.contains(_dedupKey(meal)) &&
@@ -312,6 +326,12 @@ class SearchProductsUseCase {
       ]),
       remoteSourceEmpty: remoteSourceEmpty,
       remoteSourceFailed: remoteFailed,
+      recentlyLoggedKeys: {
+        for (final intake in recentIntake)
+          if (intake.meal.source == cacheSource &&
+              listedKeys.contains(_dedupKey(intake.meal)))
+            _dedupKey(intake.meal),
+      },
     );
   }
 
@@ -329,8 +349,7 @@ class SearchProductsUseCase {
     return fresh;
   }
 
-  String _dedupKey(MealEntity meal) =>
-      '${meal.source.name}:${meal.code ?? meal.name ?? ''}';
+  String _dedupKey(MealEntity meal) => mealSearchKey(meal);
 
   List<MealEntity> _deduplicateMeals(List<MealEntity> meals) {
     final seenKeys = <String>{};
