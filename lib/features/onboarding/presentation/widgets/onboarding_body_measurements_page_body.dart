@@ -99,6 +99,10 @@ class _OnboardingBodyMeasurementsPageBodyState
   double? _parsedTargetWeight;
   late bool _targetHasInput;
 
+  /// Counts the taps on the suggestion chip. It keys the stones target input,
+  /// which reads its value only when it is built.
+  int _targetSuggestionsApplied = 0;
+
   // Whether each field's error text is allowed on screen yet. Validation
   // runs on every keystroke, since that is what gates the Next button, but
   // the red text only appears once the user has left the field or tried to
@@ -144,24 +148,27 @@ class _OnboardingBodyMeasurementsPageBodyState
     }
 
     final initialWeightKg = widget.initialWeightKg;
-    if (initialWeightKg != null && !_isWeightSt) {
-      final displayWeight = _isWeightLb
-          ? UnitCalc.kgToLbs(initialWeightKg)
-          : initialWeightKg;
+    if (initialWeightKg != null) {
       _parsedWeight = initialWeightKg;
-      _weightController.text = _formatRestoredNumber(displayWeight);
+      // For the stones unit, BodyWeightInput seeds itself from initialKg.
+      if (!_isWeightSt) {
+        final displayWeight = _isWeightLb
+            ? UnitCalc.kgToLbs(initialWeightKg)
+            : initialWeightKg;
+        _weightController.text = _formatRestoredNumber(displayWeight);
+      }
     }
-    // For the stones unit, BodyWeightInput seeds itself from initialKg.
 
     final initialTargetWeightKg = widget.initialTargetWeightKg;
-    if (initialTargetWeightKg != null && !_isWeightSt) {
-      final displayTarget = _isWeightLb
-          ? UnitCalc.kgToLbs(initialTargetWeightKg)
-          : initialTargetWeightKg;
+    if (initialTargetWeightKg != null) {
       _parsedTargetWeight = initialTargetWeightKg;
-      _targetWeightController.text = _formatRestoredNumber(displayTarget);
+      if (!_isWeightSt) {
+        final displayTarget = _isWeightLb
+            ? UnitCalc.kgToLbs(initialTargetWeightKg)
+            : initialTargetWeightKg;
+        _targetWeightController.text = _formatRestoredNumber(displayTarget);
+      }
     }
-    // For the stones unit, BodyWeightInput seeds itself from initialKg.
   }
 
   void _onHeightFocusChange() {
@@ -366,6 +373,7 @@ class _OnboardingBodyMeasurementsPageBodyState
     setState(() {
       _parsedTargetWeight = kg;
       _confirmedTargetKg = null;
+      _targetSuggestionsApplied++;
       if (!_isWeightSt) {
         final display = _isWeightLb ? UnitCalc.kgToLbs(kg) : kg;
         _targetWeightController.text = _formatRestoredNumber(display);
@@ -484,8 +492,18 @@ class _OnboardingBodyMeasurementsPageBodyState
   /// also makes sure a value the user just typed survives a round trip
   /// through the stones unit, whose own [BodyWeightInput] widget is
   /// unmounted/remounted on every toggle rather than updated in place.
-  void _reseedWeightControllersForUnitChange() {
-    if (_isWeightSt) return;
+  ///
+  /// An entry that is empty or invalid has no value to convert, so it does not
+  /// carry over to or from stones: the field in the new unit starts empty.
+  void _reseedWeightControllersForUnitChange({required bool fromStones}) {
+    if (_isWeightSt) {
+      _targetHasInput = _parsedTargetWeight != null;
+      return;
+    }
+    if (fromStones) {
+      _weightController.clear();
+      _targetWeightController.clear();
+    }
     if (_parsedWeight != null) {
       final displayWeight = _isWeightLb
           ? UnitCalc.kgToLbs(_parsedWeight!)
@@ -660,8 +678,11 @@ class _OnboardingBodyMeasurementsPageBodyState
                 selected: {_bodyWeightUnit},
                 onSelectionChanged: (Set<BodyWeightUnit> selection) {
                   setState(() {
+                    final fromStones = _isWeightSt;
                     _bodyWeightUnit = selection.first;
-                    _reseedWeightControllersForUnitChange();
+                    _reseedWeightControllersForUnitChange(
+                      fromStones: fromStones,
+                    );
                     if (!_isWeightSt) {
                       _weightFormKey.currentState?.validate();
                       _targetWeightFormKey.currentState?.validate();
@@ -756,10 +777,9 @@ class _OnboardingBodyMeasurementsPageBodyState
                     canRequestFocus: false,
                     onFocusChange: _onTargetGroupFocusChange,
                     child: BodyWeightInput(
-                      // Keyed on the applied suggestion so tapping the chip
-                      // re-seeds the stones/pounds pair, which reads its
-                      // value from initialKg only when it is built.
-                      key: ValueKey(_parsedTargetWeight),
+                      // Not keyed on the target itself: that changes with
+                      // each digit, and a new key drops focus and text.
+                      key: ValueKey(_targetSuggestionsApplied),
                       initialKg:
                           _parsedTargetWeight ?? widget.initialTargetWeightKg,
                       unit: BodyWeightUnit.st,
