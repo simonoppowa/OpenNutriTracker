@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/utils/calc/bmi_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/bmi_category_color.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 
@@ -171,18 +172,36 @@ class _ClassificationRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // Not the accent, which could read as a rating of the category (#522). The
+    // category's own colour is a dot, since the amber is too light for text.
     final style = isUsers
-        ? theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: theme.colorScheme.primary,
-          )
+        ? theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold)
         : theme.textTheme.bodyMedium;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: Dimens.spacing4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Expanded(child: Text(row.status.getName(context), style: style)),
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(row.status.getName(context), style: style),
+                ),
+                if (isUsers) ...[
+                  const SizedBox(width: Dimens.spacing8),
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: row.status.getColor(theme.brightness),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
           const SizedBox(width: Dimens.spacing8),
           Text(row.range, style: style),
         ],
