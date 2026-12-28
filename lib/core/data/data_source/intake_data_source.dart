@@ -144,17 +144,21 @@ class IntakeDataSource {
         .toList();
   }
 
+  /// The day [intake] was logged on, as a number that sorts like the date.
+  static int _dayNumberOf(IntakeDBO intake) {
+    final clock = intake.loggedWallClock;
+    return (clock.year * 100 + clock.month) * 100 + clock.day;
+  }
+
   Future<List<IntakeDBO>> getRecentlyAddedIntake({int number = 100000}) async {
     // Newest day first and, within a day, last added first. The time of day
     // says nothing about the order here: an entry logged from the Diary has
     // its day's midnight, one logged from Home the time it was logged. The
     // first copy of a food is the one kept, so going by the time brought a
     // food corrected and logged again back uncorrected (#506).
-    int dayNumberOf(DateTime clock) =>
-        (clock.year * 100 + clock.month) * 100 + clock.day;
     final byDay = [
       for (final intake in _intakeBox.values.toList().reversed)
-        (day: dayNumberOf(intake.loggedWallClock), intake: intake),
+        (day: _dayNumberOf(intake), intake: intake),
     ];
     // Unlike List.sort, this keeps the order of equal days.
     mergeSort(byDay, compare: (a, b) => b.day.compareTo(a.day));
@@ -174,16 +178,19 @@ class IntakeDataSource {
   /// The newest intake of the food [source] knows as [code] in the active
   /// profile, or null when it was never logged there (#1265).
   ///
-  /// Newest by the entry's date; of two at the same moment, the one added
-  /// last. Matched by source and code only, never by name: two foods can
+  /// Newest by the entry's day; of two on the same day, the one added last,
+  /// for the reason in [getRecentlyAddedIntake]. Matched by source and code only, never by name: two foods can
   /// share a name, and a name is not a stable key. One pass over the box,
   /// without sorting or copying it.
   IntakeDBO? getLatestIntakeOfMeal(MealSourceDBO source, String code) {
     IntakeDBO? latest;
+    var latestDay = 0;
     for (final intake in _intakeBox.values) {
       if (intake.meal.source != source || intake.meal.code != code) continue;
-      if (latest == null || !intake.dateTime.isBefore(latest.dateTime)) {
+      final day = _dayNumberOf(intake);
+      if (latest == null || day >= latestDay) {
         latest = intake;
+        latestDay = day;
       }
     }
     return latest;

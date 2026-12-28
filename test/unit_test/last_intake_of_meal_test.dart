@@ -155,6 +155,17 @@ void main() {
     expect((await usecase.getLastIntakeOfMeal(_food('cereal')))?.id, 'second');
   });
 
+  test('of one day the entry added last wins, whatever its time', () async {
+    // An entry added from the Diary has its day's midnight (#506).
+    final cereal = _meal(code: 'cereal');
+    await boxA.addAll([
+      _intake('home', cereal, DateTime(2026, 3, 1, 8, 30), amount: 60),
+      _intake('diary', cereal, DateTime.utc(2026, 3, 1), amount: 80),
+    ]);
+
+    expect((await usecase.getLastIntakeOfMeal(_food('cereal')))?.id, 'diary');
+  });
+
   test('matched by code, not by name', () async {
     await boxA.add(
       _intake(

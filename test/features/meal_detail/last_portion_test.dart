@@ -102,6 +102,46 @@ void main() {
     expect(portion?.quantity, '2');
   });
 
+  test('a food that gained or lost its serving weight falls back', () {
+    // Without a weight one serving is stored as 100 (#1751), which is no
+    // weight to divide by, or to divide.
+    final weighed = _meal(servingQuantity: 40);
+    final counted = weighed.asCountedInServings();
+
+    expect(
+      lastPortionFor(weighed, _logged('serving', 100, meal: counted)),
+      isNull,
+    );
+    expect(
+      lastPortionFor(counted, _logged('serving', 40, meal: weighed)),
+      isNull,
+    );
+  });
+
+  test('a food counted in servings comes back as the same servings', () {
+    final counted = _meal(servingQuantity: 40).asCountedInServings();
+    for (final (amount, quantity) in [(200.0, '2'), (100 / 3, '0.33')]) {
+      final portion = lastPortionFor(
+        counted,
+        _logged('serving', amount, meal: counted),
+      );
+
+      expect(portion?.unit, 'serving');
+      expect(portion?.quantity, quantity);
+    }
+  });
+
+  test('servings two decimals cannot hold come back as the weight', () {
+    // 30 g of a 240 g serving is 0.125: 0.13 would log 31.2 g.
+    for (final (mealUnit, unit) in [('g', 'g'), ('ml', 'ml'), ('gml', 'g/ml')]) {
+      final food = _meal(mealUnit: mealUnit, servingQuantity: 240);
+      final portion = lastPortionFor(food, _logged('serving', 30, meal: food));
+
+      expect(portion?.unit, unit);
+      expect(portion?.quantity, '30');
+    }
+  });
+
   test('ounces come back in ounces', () {
     final portion = lastPortionFor(_meal(), _logged('oz', UnitCalc.ozToG(2)));
 
