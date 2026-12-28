@@ -57,6 +57,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         trackedDaysOffsetMinutes: (fields[40] as num?)?.toInt(),
         localeSyncSeeded: fields[41] as bool?,
         hasLeftTip: fields[42] as bool?,
+        reminderSkipsLoggedDays: fields[62] as bool?,
         userNutrientGoals: (fields[48] as Map?)?.cast<String, double>(),
         autoExportFolder: fields[71] as String?,
         autoExportState: (fields[72] as Map?)?.cast<String, String>(),
@@ -69,7 +70,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(46)
+      ..writeByte(47)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -158,6 +159,8 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..write(obj.hasLeftTip)
       ..writeByte(48)
       ..write(obj.userNutrientGoals)
+      ..writeByte(62)
+      ..write(obj.reminderSkipsLoggedDays)
       ..writeByte(71)
       ..write(obj.autoExportFolder)
       ..writeByte(72)
@@ -240,6 +243,7 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
             ?.toInt(),
         localeSyncSeeded: json['localeSyncSeeded'] as bool?,
         hasLeftTip: json['hasLeftTip'] as bool?,
+        reminderSkipsLoggedDays: json['reminderSkipsLoggedDays'] as bool?,
         userNutrientGoals: (json['userNutrientGoals'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, (e as num).toDouble())),
         autoExportFolder: json['autoExportFolder'] as String?,
@@ -298,6 +302,7 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   'hasLeftTip': instance.hasLeftTip,
   'autoExportFolder': instance.autoExportFolder,
   'autoExportState': instance.autoExportState,
+  'reminderSkipsLoggedDays': instance.reminderSkipsLoggedDays,
   'userNutrientGoals': instance.userNutrientGoals,
 };
 

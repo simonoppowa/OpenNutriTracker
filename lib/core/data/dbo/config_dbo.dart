@@ -233,6 +233,12 @@ class ConfigDBO extends HiveObject {
   // it. Per-profile and not in the backup, like the folder.
   @HiveField(72)
   Map<String, String>? autoExportState;
+  // #538: whether the daily reminder is left out on a day that already has
+  // food logged. Device-wide, like the reminder itself. Null means no, so an
+  // existing install keeps its reminder every day. Fields 43 to 61 are used
+  // or reserved by open PRs.
+  @HiveField(62)
+  bool? reminderSkipsLoggedDays;
 
   // #1316: the goals set under Settings → Nutrient goals, keyed by
   // [NutrientGoalKeys]. Every tracked day created afterwards starts with
@@ -286,6 +292,7 @@ class ConfigDBO extends HiveObject {
     this.trackedDaysOffsetMinutes,
     this.localeSyncSeeded,
     this.hasLeftTip,
+    this.reminderSkipsLoggedDays,
     this.userNutrientGoals,
     this.autoExportFolder,
     this.autoExportState,

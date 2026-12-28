@@ -551,6 +551,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                     ),
+                  if (state.notificationsEnabled)
+                    _SettingsSwitchTile(
+                      identifier: 'settings-reminder-skip-logged',
+                      palette: palette,
+                      icon: Icons.notifications_paused_rounded,
+                      title: S.of(context).settingsReminderSkipsLoggedDaysLabel,
+                      subtitle: S
+                          .of(context)
+                          .settingsReminderSkipsLoggedDaysSubtitle,
+                      value: state.reminderSkipsLoggedDays,
+                      onChanged: (value) =>
+                          _onReminderSkipToggled(context, value),
+                    ),
                 ],
               ),
               const SizedBox(height: Dimens.spacing20),
@@ -753,6 +766,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
       locale: locale,
     );
     _settingsBloc.add(LoadSettingsEvent());
+  }
+
+  Future<void> _onReminderSkipToggled(BuildContext context, bool skips) async {
+    try {
+      await locator<DailyReminderScheduler>().setSkipsLoggedDays(
+        skips,
+        locale: Localizations.localeOf(context),
+      );
+    } finally {
+      // Also after a failure: the switch shows what is saved.
+      _settingsBloc.add(LoadSettingsEvent());
+    }
   }
 
   Future<void> _pickNotificationTime(
@@ -1454,6 +1479,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // lock the control only while it is off, so it can still be turned off.
     final locked = isDemoData && !hasAcceptedAnonymousData;
     bool switchActive = hasAcceptedAnonymousData;
+    // Set while a save runs, so a second tap on OK does nothing. A save that
+    // fails lets the user try again.
+    bool saving = false;
     showDialog(
       context: context,
       builder: (context) {
@@ -1501,10 +1529,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             TextButton(
               onPressed: () async {
-                await _settingsBloc.setHasAcceptedAnonymousData(switchActive);
+                if (saving) return;
+                saving = true;
+                try {
+                  await _settingsBloc.setHasAcceptedAnonymousData(switchActive);
+                } finally {
+                  saving = false;
+                }
                 if (!switchActive) Sentry.close();
                 _settingsBloc.add(LoadSettingsEvent());
-                if (!context.mounted) return;
+                // Back, Cancel or a tap outside during the save has closed
+                // the dialog already, and it stays mounted while it fades
+                // out: another pop would close Settings below it.
+                if (!context.mounted ||
+                    ModalRoute.of(context)?.isCurrent == false) {
+                  return;
+                }
                 Navigator.of(context).pop();
               },
               child: Text(S.of(context).dialogOKLabel),
