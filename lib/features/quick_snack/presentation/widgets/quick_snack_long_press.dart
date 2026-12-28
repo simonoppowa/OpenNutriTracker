@@ -18,7 +18,11 @@ import 'package:opennutritracker/generated/l10n.dart';
 class QuickSnackLongPress extends StatefulWidget {
   final Widget child;
 
-  const QuickSnackLongPress({super.key, required this.child});
+  /// The past or coming day the snack goes to, read when a share is chosen.
+  /// Null logs it now.
+  final DateTime? Function()? pickedDay;
+
+  const QuickSnackLongPress({super.key, required this.child, this.pickedDay});
 
   @override
   State<QuickSnackLongPress> createState() => _QuickSnackLongPressState();
@@ -81,7 +85,9 @@ class _QuickSnackLongPressState extends State<QuickSnackLongPress> {
     // The panel leaves with the next frame, so a second tap can still land.
     if (_panel == null) return;
     _close();
-    unawaited(startQuickSnack(context, eighths));
+    unawaited(
+      startQuickSnack(context, eighths, pickedDay: widget.pickedDay?.call()),
+    );
   }
 
   void _onSlide(LongPressMoveUpdateDetails details) {

@@ -32,7 +32,13 @@ const _undoDuration = Duration(seconds: 8);
 /// itself: a barcode that is not found, a failed lookup, a refused camera and
 /// going back all end here without a food. A food whose package weight is not
 /// known opens on its own screen, where the user enters the amount.
-Future<void> startQuickSnack(BuildContext context, int eighths) async {
+///
+/// It goes to [pickedDay], or to the time of the scan when that is null.
+Future<void> startQuickSnack(
+  BuildContext context,
+  int eighths, {
+  DateTime? pickedDay,
+}) async {
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final s = S.of(context);
@@ -46,7 +52,7 @@ Future<void> startQuickSnack(BuildContext context, int eighths) async {
   if (!context.mounted) return;
 
   final usesImperialUnits = config.usesImperialFoodUnits;
-  final day = DateTime.now();
+  final day = pickedDay ?? DateTime.now();
   final amount = snackAmountOf(meal, eighths);
   if (amount == null) {
     // In place of an earlier snack's confirmation, not queued behind it.

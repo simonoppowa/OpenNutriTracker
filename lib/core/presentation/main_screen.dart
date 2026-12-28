@@ -166,6 +166,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         ],
       ),
       floatingActionButton: QuickSnackLongPress(
+        pickedDay: () => _pickedDayInView,
         child: Semantics(
           identifier: 'fab-add-item',
           child: FloatingActionButton(
@@ -239,13 +240,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     });
   }
 
+  /// A day picked in the Diary while that tab is open. Null means now, which
+  /// keeps the time of day.
+  DateTime? get _pickedDayInView =>
+      _selectedPageIndex == _diaryPageIndex ? _diaryPickedDay.value : null;
+
   Future<void> _onFabPressed(BuildContext context) async {
-    // The day in view: a day picked in the Diary while that tab is open,
-    // otherwise now, which keeps the time of day.
-    final pickedDay = _selectedPageIndex == _diaryPageIndex
-        ? _diaryPickedDay.value
-        : null;
-    final day = pickedDay ?? DateTime.now();
+    final day = _pickedDayInView ?? DateTime.now();
     final config = await locator<GetConfigUsecase>().getConfig();
     if (!context.mounted) return;
     showAddItemBottomSheet(
