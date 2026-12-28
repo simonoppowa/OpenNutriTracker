@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -6,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/utils/export_write_verifier.dart';
+import 'package:opennutritracker/core/utils/hive_box_recovery.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/secure_app_storage_provider.dart';
 import 'package:path_provider/path_provider.dart';
@@ -14,6 +16,9 @@ import 'package:path_provider/path_provider.dart';
 typedef SavedDataFiles = ({int bytes, List<String> missing});
 
 typedef _DataFile = ({File file, int bytes});
+
+/// The finished zip, and the files that could not be read for it.
+typedef _Zip = ({Uint8List bytes, List<String> unreadable});
 
 enum DataFilesCopyFailure { noFiles, unreadable, tooLarge }
 
@@ -48,25 +53,18 @@ class DataFilesCopy {
   static const reportFileName = 'report.txt';
 
   /// Boxes that only hold food data the app can download again.
-  static final _cacheFiles = {
-    for (final name in [
-      HiveDBProvider.cachedOffMealBoxName,
-      HiveDBProvider.cachedOffMealTimestampsBoxName,
-    ])
-      '${name.toLowerCase()}.hive',
+  static final _cacheBoxes = {
+    for (final name in HiveDBProvider.downloadedBoxNames) name.toLowerCase(),
   };
-
-  /// The longest record looked for behind damage, where any four bytes can
-  /// look like a length. Real ones are far shorter: photos are own files.
-  static const _maxSearchedBytes = 1 << 20;
 
   static final _log = Logger('DataFilesCopy');
 
   /// Why the boxes could not be opened, for the report.
   final String errorCode;
 
-  /// Reads and saves; tests replace them to fail.
-  final Future<Uint8List> Function(File file) readFile;
+  /// Reads and saves; tests replace them to fail. [readFile] runs in another
+  /// isolate, so it must not refer to anything that cannot be sent there.
+  final Uint8List Function(File file) readFile;
   final Future<Uri?> Function(String fileName, Uint8List bytes) saveFile;
 
   /// The save dialog takes the whole file from memory and passes it to
@@ -76,7 +74,7 @@ class DataFilesCopy {
 
   final Future<Uint8List?> Function() _readKey;
 
-  static Future<Uint8List> _readFile(File file) => file.readAsBytes();
+  static Uint8List _readFile(File file) => file.readAsBytesSync();
 
   static Future<Uri?> _saveFile(String fileName, Uint8List bytes) =>
       FilePicker.saveFile(
@@ -101,40 +99,100 @@ class DataFilesCopy {
     for (final name in unlisted) {
       report.writeln('$name: folder could not be read');
     }
-    if (_totalBytes(files) > maxBytes) {
-      for (final name in files.keys.toList()) {
-        if (!_cacheFiles.contains(name.split('/').last)) continue;
-        final file = files.remove(name)!;
-        missing.add(name);
-        report.writeln(
-          '$name: ${file.bytes} bytes, left out because of the size (only '
-          'holds food data that can be downloaded again)',
-        );
-      }
-      final bytes = _totalBytes(files);
-      if (bytes > maxBytes) {
-        throw DataFilesCopyException(
-          DataFilesCopyFailure.tooLarge,
-          bytes: bytes,
-        );
-      }
+    final leftOut = _leaveOut(files);
+    missing.addAll(leftOut.keys);
+    final bytes = _totalBytes(files);
+    if (bytes > maxBytes) {
+      throw DataFilesCopyException(DataFilesCopyFailure.tooLarge, bytes: bytes);
     }
 
-    final keyCrc = await _readKeyCrc();
-    final archive = Archive();
-    for (final MapEntry(key: name, value: file) in files.entries) {
-      final Uint8List bytes;
+    final zip = await _zip(
+      files,
+      leftOut,
+      report.toString(),
+      await _readKeyCrc(),
+      readFile,
+    );
+    for (final name in zip.unreadable) {
+      _log.warning('Could not read $name.');
+      // A file that was left out is named already.
+      if (files.containsKey(name)) missing.add(name);
+    }
+    final day = DateTime.now().toIso8601String().split('T').first;
+    final uri = await saveFile(
+      'opennutritracker-data-files-$day.zip',
+      zip.bytes,
+    );
+    if (uri == null) return null;
+    ExportWriteVerifier.verify(uri, zip.bytes.length);
+    return (bytes: zip.bytes.length, missing: missing);
+  }
+
+  /// Takes files out of [files] until the rest fits [maxBytes], and returns
+  /// them: the food cache first, then the copies repairs made, oldest first. A
+  /// repaired box still holds every entry that could be read in its copy.
+  Map<String, _DataFile> _leaveOut(Map<String, _DataFile> files) {
+    final names = [
+      ...files.keys.where(_isCache),
+      ...files.keys.where((name) => !_isCache(name) && _isRepairCopy(name)),
+    ];
+    final leftOut = <String, _DataFile>{};
+    for (final name in names) {
+      if (_totalBytes(files) <= maxBytes) break;
+      leftOut[name] = files.remove(name)!;
+    }
+    return leftOut;
+  }
+
+  static bool _isCache(String name) =>
+      _cacheBoxes.contains(name.split('/').last.split('.').first);
+
+  static bool _isRepairCopy(String name) =>
+      name.contains('/') && name.startsWith(HiveBoxRecovery.backupFolderPrefix);
+
+  /// Checks every file for the report and packs [files]. In another isolate,
+  /// so a large box does not freeze the screen.
+  static Future<_Zip> _zip(
+    Map<String, _DataFile> files,
+    Map<String, _DataFile> leftOut,
+    String reportStart,
+    int? keyCrc,
+    Uint8List Function(File file) readFile,
+  ) => Isolate.run(() {
+    final report = StringBuffer(reportStart);
+    final unreadable = <String>[];
+
+    /// The bytes of a file, or null after noting why it cannot be read.
+    Uint8List? read(String name, _DataFile file) {
       try {
-        bytes = await readFile(file.file);
-      } on FileSystemException catch (error, stackTrace) {
-        _log.warning('Could not read $name.', error, stackTrace);
-        missing.add(name);
+        return readFile(file.file);
+      } on FileSystemException catch (error) {
+        unreadable.add(name);
         final reason = error.osError?.message ?? error.message;
         report.writeln(
           '$name: ${file.bytes} bytes, could not be read ($reason)',
         );
-        continue;
+        return null;
       }
+    }
+
+    // First, while no other file is held in memory.
+    for (final MapEntry(key: name, value: file) in leftOut.entries) {
+      final bytes = read(name, file);
+      if (bytes == null) continue;
+      final reason = _isCache(name)
+          ? 'only holds food data that can be downloaded again'
+          : 'copy made by a repair';
+      report.writeln(
+        '$name: ${describe(bytes, keyCrc)}, left out because of the size '
+        '($reason)',
+      );
+    }
+
+    final archive = Archive();
+    for (final MapEntry(key: name, value: file) in files.entries) {
+      final bytes = read(name, file);
+      if (bytes == null) continue;
       // Encrypted data does not get smaller, so it is stored as it is.
       archive.addFile(ArchiveFile.noCompress(name, bytes.length, bytes));
       report.writeln('$name: ${describe(bytes, keyCrc)}');
@@ -143,14 +201,8 @@ class DataFilesCopy {
       throw const DataFilesCopyException(DataFilesCopyFailure.unreadable);
     }
     archive.addFile(ArchiveFile.string(reportFileName, report.toString()));
-
-    final zip = ZipEncoder().encodeBytes(archive);
-    final day = DateTime.now().toIso8601String().split('T').first;
-    final uri = await saveFile('opennutritracker-data-files-$day.zip', zip);
-    if (uri == null) return null;
-    ExportWriteVerifier.verify(uri, zip.length);
-    return (bytes: zip.length, missing: missing);
-  }
+    return (bytes: ZipEncoder().encodeBytes(archive), unreadable: unreadable);
+  });
 
   /// Every box file by its path below the documents folder, sorted, and the
   /// folders that could not be listed. `.hivec` is a box Hive was rewriting
@@ -202,8 +254,8 @@ class DataFilesCopy {
     }
   }
 
-  /// One line for the report. Holds sizes and counts only, never a record's
-  /// key or value.
+  /// One line for the report. Holds sizes and counts only, never an entry's
+  /// key or value. Uses the scan of the repair, so that both say the same.
   static String describe(Uint8List bytes, int? keyCrc) {
     final size = '${bytes.length} bytes';
     if (bytes.isEmpty) return '$size, empty';
@@ -215,67 +267,23 @@ class DataFilesCopy {
     final end = zeros < 8 ? '' : ', the last $zeros bytes are zeros';
     if (keyCrc == null) return '$size, not checked: no usable key$end';
 
-    var records = 0;
-    var recordsAfter = 0;
-    int? damagedAt;
-    var offset = 0;
-    while (offset < bytes.length) {
-      final length = _recordLength(
-        bytes,
-        offset,
-        keyCrc,
-        maxLength: damagedAt == null ? bytes.length : _maxSearchedBytes,
-      );
-      if (length == null) {
-        damagedAt ??= offset;
-        // The length of a damaged record cannot be trusted, so the next intact
-        // one is looked for at every byte.
-        offset++;
-        continue;
-      }
-      damagedAt == null ? records++ : recordsAfter++;
-      offset += length;
+    final HiveBoxScan scan;
+    try {
+      scan = HiveBoxRecovery.scan(bytes, keyCrc);
+    } on Exception {
+      return '$size, too damaged to check$end';
     }
-
-    if (damagedAt == null) return '$size, intact, $records records';
-    if (records == 0 && recordsAfter == 0) {
-      return '$size, no record can be read with the key on this phone$end';
+    if (scan.keptBytes == bytes.length) {
+      return '$size, intact, ${scan.keptEntries} entries';
     }
-    final after = recordsAfter == 0
-        ? 'no intact record found after that'
-        : 'at least $recordsAfter intact records after that';
-    return '$size, damaged after $records records at byte $damagedAt, '
-        '$after$end';
-  }
-
-  /// The length of the intact record at [start], or null when there is none.
-  ///
-  /// A record is its own length (uint32), its key (type 0 and a uint32, or
-  /// type 1, a byte count and the text), its value (nothing for a deletion,
-  /// else a 16-byte IV and whole 16-byte AES blocks) and a checksum seeded
-  /// with the key. Checking that shape first keeps a search fast: almost no
-  /// other offset gets as far as the checksum.
-  static int? _recordLength(
-    Uint8List bytes,
-    int start,
-    int keyCrc, {
-    required int maxLength,
-  }) {
-    // The shortest record deletes a key of one character.
-    if (start + 11 > bytes.length) return null;
-    final keyType = bytes[start + 4];
-    if (keyType > 1) return null;
-    final data = ByteData.sublistView(bytes);
-    final length = data.getUint32(start, Endian.little);
-    if (length < 11 || length > maxLength) return null;
-    if (length > bytes.length - start) return null;
-    final keyLength = keyType == 0 ? 5 : 2 + bytes[start + 5];
-    final valueLength = length - 8 - keyLength;
-    if (valueLength != 0 && (valueLength < 32 || valueLength % 16 != 0)) {
-      return null;
+    if (scan.intact.isEmpty) {
+      return '$size, no entry can be read with the key on this phone$end';
     }
-    final crcAt = start + length - 4;
-    final crc = getCrc32(Uint8List.sublistView(bytes, start, crcAt), keyCrc);
-    return crc == data.getUint32(crcAt, Endian.little) ? length : null;
+    final readableAfter = scan.intact.last.$2 > scan.keptBytes;
+    final after = readableAfter
+        ? '${scan.intactEntries} entries readable in all'
+        : 'nothing readable after that';
+    return '$size, damaged after ${scan.keptEntries} entries at byte '
+        '${scan.keptBytes}, $after$end';
   }
 }

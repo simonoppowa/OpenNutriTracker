@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -8,6 +9,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:opennutritracker/core/utils/data_files_copy.dart';
+import 'package:opennutritracker/core/utils/hive_box_recovery.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
@@ -19,6 +21,13 @@ class _FakePathProvider extends PathProviderPlatform
 
   @override
   Future<String?> getApplicationDocumentsPath() async => documentsPath;
+}
+
+Uint8List _read(File file) => file.readAsBytesSync();
+
+Uint8List _deleteUserBoxFirst(File file) {
+  if (file.path.endsWith('userbox.hive')) file.deleteSync();
+  return file.readAsBytesSync();
 }
 
 void main() {
@@ -63,7 +72,7 @@ void main() {
   }
 
   DataFilesCopy copy({
-    Future<Uint8List> Function(File)? readFile,
+    Uint8List Function(File)? readFile,
     Future<Uri?> Function(String, Uint8List)? saveFile,
     int? maxBytes,
   }) {
@@ -76,7 +85,7 @@ void main() {
 
     return DataFilesCopy(
       errorCode: 'hive_wrong_key_or_corrupted',
-      readFile: readFile ?? (file) => file.readAsBytes(),
+      readFile: readFile ?? _read,
       saveFile: saveFile ?? keep,
       maxBytes: maxBytes ?? 64 * 1000 * 1000,
     );
@@ -175,15 +184,15 @@ void main() {
     String describe() => DataFilesCopy.describe(bytes, keyCrc);
 
     test('an intact box', () {
-      expect(describe(), '${bytes.length} bytes, intact, 5 records');
+      expect(describe(), '${bytes.length} bytes, intact, 5 entries');
     });
 
     test('damage in the middle, with what follows it', () {
       bytes[frame * 2 + 14] ^= 1;
       expect(
         describe(),
-        '${bytes.length} bytes, damaged after 2 records at byte ${frame * 2}, '
-        'at least 2 intact records after that',
+        '${bytes.length} bytes, damaged after 2 entries at byte ${frame * 2}, '
+        '4 entries readable in all',
       );
     });
 
@@ -191,8 +200,8 @@ void main() {
       bytes[14] ^= 1;
       expect(
         describe(),
-        '${bytes.length} bytes, damaged after 0 records at byte 0, at least 4 '
-        'intact records after that',
+        '${bytes.length} bytes, damaged after 0 entries at byte 0, 4 entries '
+        'readable in all',
       );
     });
 
@@ -211,14 +220,14 @@ void main() {
         damage(frame * 2);
         expect(
           describe(),
-          '${bytes.length} bytes, damaged after 2 records at byte '
-          '${frame * 2}, at least 2 intact records after that',
+          '${bytes.length} bytes, damaged after 2 entries at byte '
+          '${frame * 2}, 4 entries readable in all',
         );
         damage(0);
         expect(
           describe(),
-          '${bytes.length} bytes, damaged after 0 records at byte 0, at least '
-          '3 intact records after that',
+          '${bytes.length} bytes, damaged after 0 entries at byte 0, 3 entries '
+          'readable in all',
         );
       });
     }
@@ -234,7 +243,7 @@ void main() {
 
       expect(
         DataFilesCopy.describe(await file('long.hive').readAsBytes(), keyCrc),
-        endsWith('intact, 1 records'),
+        endsWith('intact, 1 entries'),
       );
     });
 
@@ -252,7 +261,9 @@ void main() {
 
       expect(
         DataFilesCopy.describe(numbered, keyCrc),
-        endsWith('at least 2 intact records after that'),
+        endsWith(
+          'damaged after 0 entries at byte 0, 1 entries readable in all',
+        ),
       );
     });
 
@@ -264,18 +275,53 @@ void main() {
       final watch = Stopwatch()..start();
       expect(
         DataFilesCopy.describe(large, keyCrc),
-        contains('no record can be read'),
+        contains('no entry can be read'),
       );
       expect(watch.elapsed, lessThan(const Duration(seconds: 10)));
+    });
+
+    test('says the same as the repair about a long record behind '
+        'damage', () async {
+      final box = await Hive.openBox<String>(
+        'long',
+        encryptionCipher: HiveAesCipher(key),
+        path: dir.path,
+      );
+      await box.put('a', 'x');
+      await box.put('b', 'x' * (2 << 20));
+      await box.close();
+      final long = await file('long.hive').readAsBytes();
+      long[14] ^= 1;
+      await file('long.hive').writeAsBytes(long);
+
+      final repair = await HiveBoxRecovery(
+        dir.path,
+        HiveAesCipher(key),
+      ).findDamagedBoxes();
+      expect(repair.single.keptEntries, 1);
+      expect(
+        DataFilesCopy.describe(long, keyCrc),
+        endsWith('at byte 0, 1 entries readable in all'),
+      );
+    });
+
+    test('gives up on a pattern that keeps looking like records', () {
+      const pattern = [0x0D, 0, 1, 0, 0];
+      final repeated = Uint8List.fromList(
+        List.generate(200000, (i) => pattern[i % pattern.length]),
+      );
+      expect(
+        DataFilesCopy.describe(repeated, keyCrc),
+        '200000 bytes, too damaged to check',
+      );
     });
 
     test('writes lost at the end', () {
       bytes.fillRange(frame * 4 + 6, bytes.length, 0);
       expect(
         describe(),
-        '${bytes.length} bytes, damaged after 4 records at byte ${frame * 4}, '
-        'no intact record found after that, the last ${frame - 6} bytes are '
-        'zeros',
+        '${bytes.length} bytes, damaged after 4 entries at byte ${frame * 4}, '
+        'nothing readable after that, the last ${frame - 6} bytes are zeros',
       );
     });
 
@@ -283,8 +329,8 @@ void main() {
       final cut = Uint8List.sublistView(bytes, 0, bytes.length - 7);
       expect(
         DataFilesCopy.describe(cut, keyCrc),
-        '${cut.length} bytes, damaged after 4 records at byte ${frame * 4}, '
-        'no intact record found after that',
+        '${cut.length} bytes, damaged after 4 entries at byte ${frame * 4}, '
+        'nothing readable after that',
       );
     });
 
@@ -292,7 +338,7 @@ void main() {
       final longer = Uint8List.fromList([...bytes, 1, 2, 3]);
       expect(
         DataFilesCopy.describe(longer, keyCrc),
-        startsWith('${longer.length} bytes, damaged after 5 records'),
+        startsWith('${longer.length} bytes, damaged after 5 entries'),
       );
     });
 
@@ -302,7 +348,7 @@ void main() {
           bytes,
           HiveAesCipher(otherKey).calculateKeyCrc(),
         ),
-        '${bytes.length} bytes, no record can be read with the key on this '
+        '${bytes.length} bytes, no entry can be read with the key on this '
         'phone',
       );
     });
@@ -310,7 +356,7 @@ void main() {
     test('a file of nothing but zeros, and an empty one', () {
       expect(
         DataFilesCopy.describe(Uint8List(100), keyCrc),
-        '100 bytes, no record can be read with the key on this phone, the '
+        '100 bytes, no entry can be read with the key on this phone, the '
         'last 100 bytes are zeros',
       );
       expect(DataFilesCopy.describe(Uint8List(0), keyCrc), '0 bytes, empty');
@@ -367,12 +413,7 @@ void main() {
     await writeBox('intakebox');
     await writeBox('userbox');
 
-    final result = await copy(
-      readFile: (source) async {
-        if (source.path.endsWith('userbox.hive')) await source.delete();
-        return source.readAsBytes();
-      },
-    ).save();
+    final result = await copy(readFile: _deleteUserBoxFirst).save();
 
     expect(result!.missing, ['userbox.hive']);
   });
@@ -411,22 +452,100 @@ void main() {
     final raf = await file('intakebox.hive').open(mode: FileMode.write);
     await raf.truncate(65 * 1000 * 1000);
     await raf.close();
-    var reads = 0;
+    // Reading it would fail as [DataFilesCopyFailure.unreadable] instead.
+    await Process.run('chmod', ['000', file('intakebox.hive').path]);
 
     await expectLater(
-      copy(
-        readFile: (source) {
-          reads++;
-          return source.readAsBytes();
-        },
-      ).save(),
+      copy().save(),
       throwsA(
         isA<DataFilesCopyException>()
             .having((e) => e.failure, 'failure', DataFilesCopyFailure.tooLarge)
             .having((e) => e.bytes, 'bytes', 65 * 1000 * 1000),
       ),
     );
-    expect(reads, 0);
+  });
+
+  test('a food cache left out for its size is still checked', () async {
+    final bytes = await writeBox('intakebox');
+    final cache = await writeBox('cachedoffmealbox');
+    cache[cache.length ~/ 5 * 2 + 14] ^= 1;
+    await file('cachedoffmealbox.hive').writeAsBytes(cache);
+
+    await copy(maxBytes: bytes.length).save();
+
+    expect(
+      report(),
+      matches(
+        RegExp(
+          r'cachedoffmealbox\.hive: .*damaged after 2 entries.*left out '
+          'because of the size',
+        ),
+      ),
+    );
+  });
+
+  test('a food cache Hive was rewriting is left out too', () async {
+    final bytes = await writeBox('intakebox');
+    await file('cachedoffmealbox.hivec').writeAsBytes(bytes);
+
+    final result = await copy(maxBytes: bytes.length).save();
+
+    expect(result!.missing, ['cachedoffmealbox.hivec']);
+    expect(unzip().keys, ['intakebox.hive', 'report.txt']);
+  });
+
+  test('copies of a repair are left out, oldest first, only as far as '
+      'needed', () async {
+    final bytes = await writeBox('intakebox');
+    for (final folder in ['damaged-2026-12-01', 'damaged-2026-12-02']) {
+      await Directory('${dir.path}/$folder').create();
+      await file('$folder/intakebox.hive').writeAsBytes(bytes);
+    }
+
+    final result = await copy(maxBytes: bytes.length * 2).save();
+
+    expect(result!.missing, ['damaged-2026-12-01/intakebox.hive']);
+    expect(unzip().keys, [
+      'damaged-2026-12-02/intakebox.hive',
+      'intakebox.hive',
+      'report.txt',
+    ]);
+    expect(report(), contains('copy made by a repair'));
+  });
+
+  test('a repair does not turn a copy that fits into one that is '
+      'refused', () async {
+    final bytes = await writeBox('intakebox');
+    bytes[bytes.length ~/ 5 * 2 + 14] ^= 1;
+    await file('intakebox.hive').writeAsBytes(bytes);
+    final recovery = HiveBoxRecovery(dir.path, HiveAesCipher(key));
+    await recovery.recoverDamagedBoxes(await recovery.findDamagedBoxes());
+
+    final result = await copy(maxBytes: bytes.length).save();
+
+    expect(result!.missing.single, startsWith('damaged-'));
+    expect(unzip().keys, ['intakebox.hive', 'report.txt']);
+  });
+
+  test('checking and zipping do not block the screen', () async {
+    final random = Random(1);
+    await file(
+      'intakebox.hive',
+    ).writeAsBytes(List.generate(40 * 1000 * 1000, (_) => random.nextInt(256)));
+    var last = DateTime.now();
+    var longest = Duration.zero;
+    final timer = Timer.periodic(const Duration(milliseconds: 2), (_) {
+      final now = DateTime.now();
+      if (now.difference(last) > longest) longest = now.difference(last);
+      last = now;
+    });
+
+    final watch = Stopwatch()..start();
+    await copy().save();
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    timer.cancel();
+
+    expect(longest, lessThan(watch.elapsed ~/ 2));
   });
 
   test('a cancelled save dialog is not a saved copy', () async {
