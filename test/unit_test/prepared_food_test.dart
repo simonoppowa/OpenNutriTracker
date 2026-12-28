@@ -186,7 +186,7 @@ void main() {
       _Cache(),
       deleteIntake: DeleteIntakeUsecase(intakes),
     );
-    eat = EatPreparedFoodUsecase(prepared, mealDetailBloc.logIntake);
+    eat = EatPreparedFoodUsecase(prepared, mealDetailBloc.storeIntake);
     undo = UndoLoggedIntakeUsecase(intakes, trackedDay);
   });
 

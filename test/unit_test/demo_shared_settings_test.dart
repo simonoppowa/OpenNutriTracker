@@ -46,14 +46,8 @@ class _FakeNotifications extends Fake implements NotificationService {
   Future<void> initialize() async {}
 
   @override
-  Future<void> scheduleDailyReminder({
-    required int hour,
-    required int minute,
-    required String title,
-    required String body,
-    required String channelName,
-    required String channelDescription,
-  }) async => reminderPending = true;
+  Future<void> scheduleDailyReminder(DailyReminder reminder) async =>
+      reminderPending = true;
 
   @override
   Future<void> cancelDailyReminder() async => reminderPending = false;

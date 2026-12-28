@@ -541,7 +541,7 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
       // A portion of prepared food stays eaten when its entry moves (#745).
       await locator<PreparedFoodRepository>()
           .followMovedIntake(entity.id, movedId);
-      await _mealDetailBloc.logIntake(
+      await _mealDetailBloc.storeIntake(
         IntakeEntity(
           id: movedId,
           unit: entity.unit,
