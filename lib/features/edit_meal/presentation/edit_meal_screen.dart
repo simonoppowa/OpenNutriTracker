@@ -948,8 +948,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
           return s.ozUnit;
         case 'ml':
           return s.flOzUnit;
-        default:
-          return '${s.ozUnit}/${s.flOzUnit}';
+        // A size in g/ml is not converted, so it stays labelled that way.
       }
     }
     switch (unit) {
