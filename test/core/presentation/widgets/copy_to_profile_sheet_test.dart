@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
@@ -40,6 +42,22 @@ class _Copies extends Fake implements SendIntakeToProfilesUsecase {
       for (final target in targetProfiles)
         if (skip.contains(target.id)) target,
     ];
+  }
+}
+
+/// Copies wait until the test ends them.
+class _SlowCopies extends _Copies {
+  final List<Completer<List<ProfileEntity>>> copies = [];
+
+  _SlowCopies() : super({});
+
+  @override
+  Future<List<ProfileEntity>> copyToProfiles(
+    List<IntakeEntity> intakes,
+    List<ProfileEntity> targetProfiles,
+  ) {
+    copies.add(Completer());
+    return copies.last.future;
   }
 }
 
@@ -112,5 +130,64 @@ void main() {
     await copyToBoth(tester, {'partner', 'guest'});
 
     expect(find.text('Nothing was copied to Partner, Guest.'), findsOneWidget);
+  });
+
+  // The sheet opens over the main screen: one pop too many leaves the app
+  // without a screen.
+  group('while copying', () {
+    late _SlowCopies copies;
+
+    Future<void> openSheet(WidgetTester tester) async {
+      copies = _SlowCopies();
+      locator.registerSingleton<GetProfilesUsecase>(_Profiles());
+      locator.registerSingleton<SendIntakeToProfilesUsecase>(copies);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showCopyToProfileSheet(context, const []),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Partner'));
+      await tester.pump();
+    }
+
+    testWidgets('a second tap before the button is disabled does nothing', (
+      tester,
+    ) async {
+      await openSheet(tester);
+
+      await tester.tap(find.byType(FilledButton));
+      await tester.tap(find.byType(FilledButton));
+      expect(copies.copies, hasLength(1));
+      copies.copies.single.complete([]);
+      await tester.pumpAndSettle();
+
+      expect(find.text('open'), findsOneWidget);
+      expect(find.byType(CheckboxListTile), findsNothing);
+      expect(find.text('Meal copied to profile'), findsOneWidget);
+    });
+
+    testWidgets('Back closes only the sheet', (tester) async {
+      await openSheet(tester);
+
+      await tester.tap(find.byType(FilledButton));
+      await tester.binding.handlePopRoute();
+      // The copy ends while the sheet is still sliding out.
+      copies.copies.single.complete([]);
+      await tester.pumpAndSettle();
+
+      expect(find.text('open'), findsOneWidget);
+      expect(find.byType(CheckboxListTile), findsNothing);
+    });
   });
 }
