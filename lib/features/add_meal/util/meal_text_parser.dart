@@ -385,10 +385,10 @@ final _readUnits = [
 /// What starts like a unit and belongs to the food: `2 pound cakes`, `2 chili
 /// peppers` beside the Italian `2 chili di patate`, `2 gram flour pancakes`
 /// and, as a cookbook shortens `große`, `2 gr. Eier`. The last only after a
-/// single digit, so `200 gr. pilav` is a weight.
+/// single digit or a `½`, so `200 gr. pilav` is a weight.
 const _nameOfAFood =
     r'(?:pound\s+cakes?|chili)(?!\p{L})|gram\s+flour\s+\p{L}'
-    r'|(?<=(?<![\d.,])\d\s*)gr\.\s+\p{L}';
+    '|(?<=(?:(?<![\\d.,])\\d|$_fraction)\\s*)gr\\.\\s+\\p{L}';
 
 /// Scripts that do not put spaces between words. A number and the food it
 /// counts sit flush against each other in all of them, so the whitespace
@@ -438,17 +438,40 @@ const _number = r'-?\d+(?:[.,]\d+)?';
 ///
 /// A hyphen right after a [_kanaMark] is no minus sign: `コーヒー-200ml` stays a
 /// name rather than being refused as less than nothing.
+///
+/// A multiplier counts, or multiplies the amount beside it: `2x eggs`, `3 x
+/// 330 ml beer`, `eggs x2`. An `x` with more letters against it is part of a
+/// word: `100xyz toast`, `2 x-large eggs`. A share is no amount: `2 % milk`.
+///
+/// After the food a `1/2` needs a unit, since `牛乳1/2` is a kind of milk.
 final _leadingQuantity = RegExp(
-  '^($_number)\\s*(?:($_unitName)\\.?)?(?:\\s+|(?=$_unspacedScript))(.+)\$',
+  '^(?<sign>-?)$_multipliedNumber'
+  '(?:$_unitAndFactor|\\s*$_times)?'
+  '(?:\\s+|(?=$_unspacedScript)|(?<=[×*]))(?!\\s*%)(?<food>.+)\$',
   caseSensitive: false,
   unicode: true,
 );
 final _trailingQuantity = RegExp(
-  '^(.+?)(?:\\s+|(?<=$_unspacedScript)(?!(?<=$_kanaMark)-))($_number)\\s*'
-  '(?:($_unitName)\\.?)?\\s*\$',
+  '^(?<food>.+?)'
+  '(?:\\s+|(?<=$_unspacedScript)(?!(?<=$_kanaMark)-)|(?=[×*]))'
+  '(?<sign>-?)(?:$_times\\s*(?=$_unsigned\\s*\$))?$_multipliedNumber'
+  '(?:$_unitAndFactor|(?<!/\\d+)(?:\\s*$_times)?)\\s*\$',
   caseSensitive: false,
   unicode: true,
 );
+
+/// `330`, `3 x 330`, `1½` or `1 1/2`.
+///
+/// Fewer fractions than [_anyNumber] has, which only sees what stands before a
+/// unit: `80/20 beef`, `50/50 juice` and `cola 6/330 ml` are none.
+const _multipliedNumber =
+    '(?<factors>(?:$_unsigned\\s*$_times\\s*)*)'
+    '(?<number>(?:\\d+\\s*)?$_fraction'
+    '|(?:\\d+\\s+)?[1-9]/(?:[2-9]|1[06])(?!\\d)|$_unsigned)';
+
+/// The ` ml` of `330 ml`, or the ` ml x 3` of `330 ml x 3`.
+final _unitAndFactor =
+    '\\s*(?<unit>$_unitName)\\.?(?:\\s*$_times\\s*(?<times>$_unsigned))?';
 
 /// Both decimal separators reach here; `double.parse` only accepts `.`.
 double _parseQuantity(String raw) => double.parse(raw.replaceAll(',', '.'));
@@ -473,24 +496,24 @@ class _Extracted {
 _Extracted _extractQuantityAndUnit(String segment) {
   final halfWidth = _halfWidth(segment);
   final leading = _leadingQuantity.firstMatch(halfWidth);
-  if (leading != null) {
-    return _Extracted(
-      query: segment.substring(segment.length - leading.group(3)!.length),
-      quantity: _parseQuantity(leading.group(1)!),
-      unit: leading.group(2),
-    );
-  }
+  final match = leading ?? _trailingQuantity.firstMatch(halfWidth);
+  if (match == null) return _Extracted(query: segment);
 
-  final trailing = _trailingQuantity.firstMatch(halfWidth);
-  if (trailing != null) {
-    return _Extracted(
-      query: segment.substring(0, trailing.group(1)!.length),
-      quantity: _parseQuantity(trailing.group(2)!),
-      unit: trailing.group(3),
-    );
+  final length = match.namedGroup('food')!.length;
+  final unit = match.namedGroup('unit');
+  var quantity = _readNumberOf(unit, match.namedGroup('number')!);
+  for (final factor in RegExp(_unsigned).allMatches(
+    '${match.namedGroup('factors')} ${match.namedGroup('times') ?? ''}',
+  )) {
+    quantity *= _parseQuantity(factor[0]!);
   }
-
-  return _Extracted(query: segment);
+  return _Extracted(
+    query: leading != null
+        ? segment.substring(segment.length - length)
+        : segment.substring(0, length),
+    quantity: match.namedGroup('sign') == '-' ? -quantity : quantity,
+    unit: unit,
+  );
 }
 
 /// The app's [UnitDropdownItem] (`meal_detail_bloc.dart`) has no `kg` or
@@ -574,7 +597,8 @@ MealTextParseResult parseMealText(String input) {
     // Applied after kg/l conversion, so '15 kg' is rejected as 15000 g
     // rather than silently becoming a valid-looking 15.
     if (quantity != null) {
-      if (quantity <= 0) {
+      // Not `<= 0`: zero times a number too long for a double is NaN.
+      if (!(quantity > 0)) {
         errors.add(QuantityTooSmallError(itemNum));
         continue;
       }

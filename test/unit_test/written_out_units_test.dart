@@ -152,6 +152,13 @@ void main() {
       ('rice 200 grams', 'rice', 200),
       ('Milch 2 dl', 'Milch', 200),
       ('гречка 300 г', 'гречка', 300),
+      ('1,000 g flour', 'flour', 1000),
+      ('1.500 ml water', 'water', 1500),
+      ('½ l Milch', 'Milch', 500),
+      ('3 x 330 ml beer', 'beer', 990),
+      // Servings of 50 g.
+      ('1/2 avocado', 'avocado', 25),
+      ('2x eggs', 'eggs', 100),
     ]) {
       test('$line is $amount', () async {
         final row = (await rowsFor(line)).single;

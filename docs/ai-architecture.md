@@ -81,7 +81,7 @@ an amount the parser can read is kept only if `textStatesAUnit` sees a unit in t
 That runs the parser's own segmentation and extraction rather than looking for the unit, because
 `l` occurs inside `Glas`. The parser only looks at either end of a segment, so the middle of one
 (*"a 330 ml can of coke"*) is read by a pattern of its own, which takes a unit only as a whole word
-with a number against it. What neither can read, *"½ l milk"*, is kept where the parser
+with a number against it. What neither can read, *"500 mg salt"*, is kept where the parser
 would look for it, at the start or end of its part of the line.
 
 A weight or volume that is not confirmed loses its unit — before the kg/l conversion, because after
