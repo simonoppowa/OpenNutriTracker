@@ -22,6 +22,7 @@ import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/utils/app_locale_service.dart';
 import 'package:opennutritracker/core/utils/app_locale_sync.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
+import 'package:opennutritracker/core/utils/data_files_copy.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/core/utils/env.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
@@ -106,6 +107,7 @@ Future<void> _bootstrapApp({bool locatorReady = false}) async {
         errorCode: error.code,
         backupFolders: backupFolders,
         onRetry: _bootstrapApp,
+        onSaveFiles: DataFilesCopy(errorCode: error.code).save,
         damagedBoxes: error.damagedBoxes,
         onRecover: error.recover,
       ),
