@@ -1,3 +1,4 @@
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
@@ -8,6 +9,7 @@ import 'package:opennutritracker/core/presentation/widgets/activity_vertial_list
 import 'package:opennutritracker/core/presentation/widgets/copy_or_delete_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/macro_nutriments_widget.dart';
 import 'package:opennutritracker/core/presentation/widgets/copy_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/day_rating_info_button.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
@@ -16,6 +18,7 @@ import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/custom_icons.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/daily_nutrient_panel.dart';
@@ -76,6 +79,14 @@ class DayInfoWidget extends StatefulWidget {
     TrackedDayEntity? trackedDayEntity,
     AddMealType? type,
   ) onCopyIntake;
+
+  /// Copies a whole meal section, as one step. See
+  /// [IntakeVerticalList.onCopyIntakeCallback].
+  final Function(
+    List<IntakeEntity> intakes,
+    AddMealType type,
+    ProfileStamp startedOn,
+  ) onCopyIntakes;
   final Function(
     UserActivityEntity userActivityEntity,
     TrackedDayEntity? trackedDayEntity,
@@ -102,6 +113,7 @@ class DayInfoWidget extends StatefulWidget {
     required this.onDeleteIntake,
     required this.onDeleteActivity,
     required this.onCopyIntake,
+    required this.onCopyIntakes,
     required this.onCopyActivity,
     this.onEditIntake,
     this.onEditActivity,
@@ -227,25 +239,40 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: Dimens.spacing16,
-                              vertical: Dimens.spacing12,
-                            ),
-                            decoration: BoxDecoration(
-                              color: widget.trackedDayEntity
-                                  ?.getRatingDayTextBackgroundColor(context),
-                              borderRadius: Dimens.borderRadiusM,
-                            ),
-                            child: Text(
-                              _getCaloriesTrackedDisplayString(
-                                  context, trackedDay),
-                              style: textTheme.titleLarge?.copyWith(
-                                color: widget.trackedDayEntity
-                                    ?.getRatingDayTextColor(context),
-                                fontWeight: FontWeight.w800,
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: Dimens.spacing16,
+                                    vertical: Dimens.spacing12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: widget.trackedDayEntity
+                                        ?.getRatingDayTextBackgroundColor(context),
+                                    borderRadius: Dimens.borderRadiusM,
+                                  ),
+                                  child: AutoSizeText(
+                                    _getCaloriesTrackedDisplayString(
+                                        context, trackedDay),
+                                    maxLines: 1,
+                                    minFontSize: 12,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: textTheme.titleLarge?.copyWith(
+                                      color: widget.trackedDayEntity
+                                          ?.getRatingDayTextColor(context),
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
+                              DayRatingInfoButton(
+                                identifier: 'diary-day-rating-info',
+                                trackedDay: trackedDay,
+                                date: widget.selectedDay,
+                                today: widget.currentDay,
+                              ),
+                            ],
                           ),
                           const SizedBox(height: Dimens.spacing16),
                           MacroNutrientsView(
@@ -315,7 +342,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 onCopyIntakeCallback:
                     _showsCurrentDay
                         ? null
-                        : widget.onCopyIntake,
+                        : widget.onCopyIntakes,
                 usesImperialUnits: widget.usesImperialUnits,
                 showMealMacros: widget.showMealMacros,
                 trackedDayEntity: trackedDay,
@@ -343,7 +370,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 onCopyIntakeCallback:
                     _showsCurrentDay
                         ? null
-                        : widget.onCopyIntake,
+                        : widget.onCopyIntakes,
                 trackedDayEntity: trackedDay,
                 mealKcalTarget: widget.lunchKcalTarget,
                 sortType: _sortByMeal[IntakeTypeEntity.lunch],
@@ -367,7 +394,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 onCopyIntakeCallback:
                     _showsCurrentDay
                         ? null
-                        : widget.onCopyIntake,
+                        : widget.onCopyIntakes,
                 usesImperialUnits: widget.usesImperialUnits,
                 showMealMacros: widget.showMealMacros,
                 mealKcalTarget: widget.dinnerKcalTarget,
@@ -394,7 +421,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 onCopyIntakeCallback:
                     _showsCurrentDay
                         ? null
-                        : widget.onCopyIntake,
+                        : widget.onCopyIntakes,
                 trackedDayEntity: trackedDay,
                 mealKcalTarget: widget.snackKcalTarget,
                 sortType: _sortByMeal[IntakeTypeEntity.snack],

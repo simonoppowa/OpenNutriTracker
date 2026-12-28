@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
@@ -27,6 +28,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/no_results_widget.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/meal_item_card.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/partial_results_notice.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/quick_add_action.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/quick_add_bottom_sheet.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/products_bloc.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_relevance_ranker.dart';
@@ -164,12 +166,13 @@ class _AddMealScreenState extends State<AddMealScreen> {
       appBar: AppBar(
         title: Text(_mealType.getTypeName(context)),
         actions: [
-          Semantics(
+          QuickAddAction(
             identifier: 'add-meal-quick-add',
-            child: TextButton(
-              onPressed: _onQuickAddPressed,
-              child: Text(S.of(context).quickAddCardLabel),
-            ),
+            title: _mealType.getTypeName(context),
+            barWidth:
+                MediaQuery.sizeOf(context).width -
+                MediaQuery.paddingOf(context).horizontal,
+            onPressed: _onQuickAddPressed,
           ),
           BlocBuilder<AddMealBloc, AddMealState>(
             bloc: _addMealBloc,
@@ -181,6 +184,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
                     onPressed: () =>
                         _onCustomAddButtonPressed(state.usesImperialUnits),
                     icon: const Icon(Icons.add_circle_outline),
+                    tooltip: S.of(context).newCustomMealLabel,
                   ),
                 );
               }
@@ -1050,19 +1054,29 @@ class _AddMealScreenState extends State<AddMealScreen> {
     setState(() => _logging = true);
     final mealDetailBloc = locator<MealDetailBloc>();
     final type = _mealType.getIntakeType();
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
     final written = <LogTrayItem>[];
+    // One stamp for the whole list: `addIntake` takes its own per item, so
+    // after a switch the items left would go to the other profile.
+    final startedOn = ProfileStamp.now();
+    var profileChanged = false;
     try {
       // Sequential, not concurrent: the tracked-day totals are a
       // read-modify-write, and overlapping writes would lose updates.
       for (final item in _logTray.items) {
-        await mealDetailBloc.addIntake(
-          context,
-          item.unit,
-          item.amount.toString(),
-          type,
-          item.meal,
-          _day,
-        );
+        if (!startedOn.isCurrent ||
+            !await mealDetailBloc.addIntake(
+              context,
+              item.unit,
+              item.amount.toString(),
+              type,
+              item.meal,
+              _day,
+            )) {
+          profileChanged = true;
+          break;
+        }
         written.add(item);
       }
     } catch (e, stackTrace) {
@@ -1078,6 +1092,18 @@ class _AddMealScreenState extends State<AddMealScreen> {
       return;
     } finally {
       _refreshLoggedDays(written.length);
+    }
+    if (profileChanged) {
+      // Said even if the switch has already replaced this screen.
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(s.infoIntakeProfileChangedLabel)),
+        );
+      if (!mounted) return;
+      _logTray.removeAll(written);
+      setState(() => _logging = false);
+      return;
     }
     if (!mounted) return;
     _logTray.clear();
@@ -1149,15 +1175,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
   }
 
   void _onQuickAddPressed() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) => QuickAddBottomSheet(
-        intakeType: _mealType.getIntakeType(),
-        day: _day,
-        logTray: _logTray,
-      ),
+    showQuickAddBottomSheet(
+      context,
+      intakeType: _mealType.getIntakeType(),
+      day: _day,
+      logTray: _logTray,
     );
   }
 
