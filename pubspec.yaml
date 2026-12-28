@@ -97,6 +97,10 @@ dependencies:
   in_app_purchase: ^3.3.1
   in_app_purchase_storekit: ^0.4.17
   in_app_purchase_android: ^0.5.5
+  # The types the tip jar works with; Dart only, so a build that swaps in
+  # NoTipStore can drop the three store plugins above
+  # (docs/fdroid-submission-feasibility.md).
+  in_app_purchase_platform_interface: ^1.4.1
 
   # Dictating a meal on the Describe fields. Uses the platform recognizer
   # (Android SpeechRecognizer / iOS SFSpeech); no audio is sent by the app.
