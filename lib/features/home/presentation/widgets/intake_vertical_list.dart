@@ -44,8 +44,12 @@ class IntakeVerticalList extends StatefulWidget {
   final Function(BuildContext, IntakeEntity)? onItemLongPressedCallback;
   final Function(bool)? onItemDragCallback;
   final Function(BuildContext, IntakeEntity, bool)? onItemTappedCallback;
-  final Function(IntakeEntity intake, TrackedDayEntity? trackedDayEntity,
-      AddMealType? type)? onCopyIntakeCallback;
+
+  /// Copies the whole section to today, into the meal picked from its menu.
+  /// The stamp is the profile the entries belong to: a switch can land while
+  /// the meal is being picked.
+  final Function(List<IntakeEntity> intakes, AddMealType type,
+      ProfileStamp startedOn)? onCopyIntakeCallback;
   final TrackedDayEntity? trackedDayEntity;
   // #150: optional recommended kcal target for this meal section. When
   // supplied and > 0, the section header shows "consumed / target kcal" so
@@ -140,9 +144,10 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
   String _buildHeaderSummary(BuildContext context) {
     final consumed = EnergyDisplay.formatValue(context, totalKcal);
     final kcalLine = _hasMealKcalTarget
-        ? S.of(context).diaryMealKcalConsumedOfTarget(
+        ? S.of(context).diaryMealEnergyConsumedOfTarget(
               consumed,
-              EnergyDisplay.formatValue(context, widget.mealKcalTarget!),
+              // The unit rides on the target, so it follows kcal/kJ (#1315).
+              EnergyDisplay.formatWithUnit(context, widget.mealKcalTarget!),
             )
         : EnergyDisplay.formatWithUnit(context, totalKcal);
     if (widget.showMealMacros && totalKcal > 0) {
@@ -152,6 +157,23 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
           '${totalProteinsGram.toInt()} ${S.of(context).proteinLabelShort}';
     }
     return kcalLine;
+  }
+
+  /// The header summary in words, "20 g carbs" rather than "20 C".
+  String _headerSummaryLabel(BuildContext context) {
+    final s = S.of(context);
+    final consumed = EnergyDisplay.formatValue(context, totalKcal);
+    final kcalLine = _hasMealKcalTarget
+        ? s.diaryMealEnergyConsumedOfTarget(
+            consumed,
+            EnergyDisplay.formatWithUnit(context, widget.mealKcalTarget!),
+          )
+        : EnergyDisplay.formatWithUnit(context, totalKcal);
+    if (!widget.showMealMacros || totalKcal <= 0) return kcalLine;
+    return '$kcalLine, '
+        '${totalCarbsGram.toInt()} ${s.gramUnit} ${s.carbsLabel}, '
+        '${totalFatsGram.toInt()} ${s.gramUnit} ${s.fatLabel}, '
+        '${totalProteinsGram.toInt()} ${s.gramUnit} ${s.proteinLabel}';
   }
 
   @override
@@ -183,14 +205,18 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
               ),
               const SizedBox(width: Dimens.spacing12),
               Expanded(
-                child: AutoSizeText(
-                  widget.title,
-                  maxLines: 1,
-                  minFontSize: 14,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleLarge?.copyWith(
-                    color: palette.textStrong,
-                    fontWeight: FontWeight.w700,
+                // A heading screen readers can jump between.
+                child: Semantics(
+                  header: true,
+                  child: AutoSizeText(
+                    widget.title,
+                    maxLines: 1,
+                    minFontSize: 14,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleLarge?.copyWith(
+                      color: palette.textStrong,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -199,8 +225,9 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                 Flexible(
                   child: Text(
                     _buildHeaderSummary(context),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                    semanticsLabel: _headerSummaryLabel(context),
+                    // No line limit: at a large font the macros wrap rather
+                    // than being cut off (an ellipsis would keep one line).
                     style: textTheme.labelMedium?.copyWith(
                       color: palette.textMuted,
                       fontWeight: FontWeight.w700,
@@ -217,6 +244,7 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                   // Row's full-width box and coordinate taps miss the button.
                   container: true,
                   child: PopupMenuButton<VerticalListPopupMenuSelections>(
+                    tooltip: S.of(context).sectionOptionsLabel(widget.title),
                     icon: Icon(Icons.more_vert_rounded, color: palette.textMuted),
                     shape: Dimens.shapeM,
                     onSelected:
@@ -226,6 +254,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                       // open (#1360), rebuilding this list for that day.
                       final intakes = widget.intakeList;
                       final onDeleteIntake = widget.onDeleteIntakeCallback;
+                      final onCopyIntakes = widget.onCopyIntakeCallback;
+                      final startedOn = ProfileStamp.now();
                       final trackedDay = widget.trackedDayEntity;
                       switch (selection) {
                         case VerticalListPopupMenuSelections.onCopy:
@@ -236,10 +266,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                                   context: context,
                                   builder: (context) => copyDialog);
                           if (selectedMealType != null) {
-                            for (IntakeEntity intake in intakes) {
-                              widget.onCopyIntakeCallback!(
-                                  intake, null, selectedMealType);
-                            }
+                            onCopyIntakes!(
+                                intakes, selectedMealType, startedOn);
                           }
                           break;
                         case VerticalListPopupMenuSelections.onDelete:

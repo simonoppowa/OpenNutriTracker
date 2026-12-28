@@ -20,6 +20,7 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_portion_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -61,12 +62,15 @@ class _Write {
 
 class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
   final writes = <_Write>[];
-  final bool failOnSecondWrite;
+  bool failOnSecondWrite;
+
+  /// Set to make every write wait for it.
+  Completer<void>? gate;
 
   _FakeMealDetailBloc({this.failOnSecondWrite = false});
 
   @override
-  Future<void> addIntake(
+  Future<bool> addIntake(
     BuildContext context,
     String unit,
     String amountText,
@@ -77,7 +81,13 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
     if (failOnSecondWrite && writes.length == 1) {
       throw StateError('write failed');
     }
-    writes.add(_Write(unit, amountText, meal.name));
+    // Under the lock, as the real bloc writes: a profile switch can drop it.
+    final written = await withTrackedDayLockOnProfile(() async {
+      writes.add(_Write(unit, amountText, meal.name));
+      await gate?.future;
+      return true;
+    });
+    return written ?? false;
   }
 }
 
@@ -298,6 +308,7 @@ MealInterpreterFailure _throwsFor(MealTextModelFailure kind) => switch (kind) {
 bool _offersSettings(BulkAddPhotoError error) => switch (error) {
   BulkAddPhotoError.unavailable ||
   BulkAddPhotoError.auth ||
+  BulkAddPhotoError.forbidden ||
   BulkAddPhotoError.unsupported ||
   BulkAddPhotoError.cutOff ||
   BulkAddPhotoError.insecureDestination => true,
@@ -594,6 +605,12 @@ Future<void> _parse(WidgetTester tester, String text) async {
   // By icon, not label: these tests also pump a German locale, where the
   // button reads something else entirely.
   await tester.tap(find.widgetWithIcon(FilledButton, Icons.search));
+  await tester.pumpAndSettle();
+}
+
+/// The snackbar lies over the submit button until it times out.
+Future<void> _waitOutSnackBar(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 5));
   await tester.pumpAndSettle();
 }
 
@@ -903,6 +920,24 @@ void main() {
 
     expect(find.text('slice'), findsOneWidget);
     expect(find.text(lookupS(const Locale('en')).servingLabel), findsNothing);
+  });
+
+  testWidgets('a serving nobody weighed shows no grams (#1751)', (tester) async {
+    final bread = _meal('Bread', servingQuantity: 38);
+    for (final (meal, hint) in [
+      (bread, findsOneWidget),
+      (bread.asCountedInServings(), findsNothing),
+    ]) {
+      await _register({
+        'bread': [meal],
+      });
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      await _parse(tester, '3 bread');
+      expect(find.text(l10nEn.servingLabel), findsOneWidget);
+      expect(find.textContaining('≈'), hint);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('and never in a locale that word is not written in', (
@@ -1525,6 +1560,20 @@ void main() {
     );
   }
 
+  testWidgets('a request the provider refused does not blame the photo', (
+    tester,
+  ) async {
+    await _photoFailure(tester, BulkAddPhotoError.forbidden, pushed: []);
+
+    expect(find.text(l10nEn.bulkAddPhotoForbiddenLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddPhotoUnreadableLabel), findsNothing);
+    expect(
+      l10nEn.bulkAddPhotoForbiddenLabel,
+      isNot(contains('nother photo')),
+      reason: 'a region block refuses every photo',
+    );
+  });
+
   testWidgets('the settings button is reachable at 2x in German', (
     tester,
   ) async {
@@ -1649,6 +1698,24 @@ void main() {
       'Milk',
     ]);
     expect(_homeBloc.refreshed, isTrue);
+  });
+
+  testWidgets('a second tap before the button is disabled writes nothing '
+      'more', (tester) async {
+    await _register({
+      'toast': [_meal('Toast')],
+      'milk': [_meal('Milk')],
+    });
+    await tester.pumpWidget(_app());
+    await _parse(tester, '100g toast, 200g milk');
+
+    final gate = _mealDetailBloc.gate = Completer<void>();
+    await tester.tap(_submitButton());
+    await tester.tap(_submitButton());
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(_mealDetailBloc.writes.map((w) => w.mealName), ['Toast', 'Milk']);
   });
 
   testWidgets('converts the amount before writing it', (tester) async {
@@ -1892,6 +1959,65 @@ void main() {
     await _parse(tester, '2 eggs');
 
     expect(find.text(l10nEn.bulkAddLeftOutLabel), findsOneWidget);
+  });
+
+  testWidgets('a weight the line does not confirm is flagged', (tester) async {
+    // #1759. The potatoes have a serving, so the 2 of `two kg` was logged as
+    // two of them, with nothing on the row.
+    const line = 'two kg potatoes, 100g toast';
+    final interpreter = await _registerWithGatedReader({
+      'potatoes': [_meal('Potatoes', servingQuantity: 200)],
+      'toast': [_meal('Toast')],
+    }, _hostedStored);
+    await _startWaiting(tester, line);
+    interpreter.gate.complete(
+      validateParsedMealItems(const [
+        ParsedMealItem(query: 'potatoes', quantity: 2, unit: 'kg'),
+        ParsedMealItem(query: 'toast', quantity: 100, unit: 'g'),
+      ], statedIn: line),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddSubmitLabel(1)), findsOneWidget);
+
+    await tester.tap(_submitButton());
+    await tester.pumpAndSettle();
+
+    expect(_mealDetailBloc.writes.map((w) => w.mealName), ['Toast']);
+  });
+
+  testWidgets('a weight the line does not confirm asks for the unit on a '
+      'recipe too', (tester) async {
+    // 200 is more servings than the recipe makes, but it counts none, and no
+    // other amount would include the row.
+    const line = 'two hundred g pelmeni';
+    final interpreter = await _registerWithGatedReader({
+      'pelmeni': [
+        MealEntity(
+          code: 'pelmeni',
+          name: 'Pelmeni',
+          url: null,
+          mealQuantity: '1200.0',
+          mealUnit: 'g',
+          servingQuantity: 200,
+          servingUnit: 'g',
+          servingSize: '6 servings',
+          source: MealSourceEntity.recipe,
+          nutriments: MealNutrimentsEntity.empty(),
+        ),
+      ],
+    }, _hostedStored);
+    await _startWaiting(tester, line);
+    interpreter.gate.complete(
+      validateParsedMealItems(const [
+        ParsedMealItem(query: 'pelmeni', quantity: 200, unit: 'g'),
+      ], statedIn: line),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10nEn.bulkAddLeftOutLabel), findsOneWidget);
+    expect(find.text(l10nEn.bulkAddLeftOutRecipeLabel), findsNothing);
   });
 
   testWidgets('a flagged row is not written by Save all', (tester) async {
@@ -2344,7 +2470,7 @@ void main() {
     await tester.tap(_submitButton());
     await tester.pumpAndSettle();
 
-    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.text(l10nEn.infoIntakeNotSavedLabel), findsOneWidget);
     // Still on the bulk screen rather than popped to Home, so the user is
     // not told the meal was logged when it was not.
     expect(find.byType(BulkAddScreen), findsOneWidget);
@@ -2353,6 +2479,81 @@ void main() {
     // leaves earlier rows written, and there is no rollback. The user is
     // shown the error and left on the screen to sort it out.
     expect(_mealDetailBloc.writes, hasLength(1));
+    expect(_homeBloc.refreshed, isTrue, reason: 'the toast was stored');
+
+    // Only the row that was not stored is left, so trying again cannot log
+    // the toast twice.
+    expect(find.text('Toast'), findsNothing);
+    _mealDetailBloc.failOnSecondWrite = false;
+    await _waitOutSnackBar(tester);
+    await tester.tap(_submitButton());
+    await tester.pumpAndSettle();
+    expect(_mealDetailBloc.writes.map((w) => w.mealName), ['Toast', 'Egg']);
+    expect(_mealDetailBloc.writes.last.amount, '100.0');
+    expect(find.byType(BulkAddScreen), findsNothing);
+  });
+
+  group('a profile switch while the batch is logged', () {
+    Future<void> matchToastAndEggs(WidgetTester tester) async {
+      await _register({
+        'toast': [_meal('Toast')],
+        'eggs': [_meal('Egg', servingQuantity: 50)],
+      });
+      await tester.pumpWidget(_app());
+      await _parse(tester, '100g toast, 2 eggs');
+    }
+
+    testWidgets('before the first row logs nothing and keeps both', (
+      tester,
+    ) async {
+      await matchToastAndEggs(tester);
+      final otherWrite = Completer<void>();
+      final writing = withTrackedDayLock(() => otherWrite.future);
+      final switching = withProfileSwitchLock(() async {});
+
+      await tester.tap(_submitButton());
+      await tester.pump();
+      otherWrite.complete();
+      await tester.pumpAndSettle();
+      await writing;
+      await switching;
+
+      // The eggs used to be written to the profile switched to.
+      expect(_mealDetailBloc.writes, isEmpty);
+      expect(find.text(l10nEn.infoIntakeProfileChangedLabel), findsOneWidget);
+      expect(find.text(l10nEn.infoAddedIntakeLabel), findsNothing);
+      expect(find.text('Toast'), findsOneWidget);
+      expect(find.text('Egg'), findsOneWidget);
+      expect(_homeBloc.refreshed, isFalse);
+
+      await _waitOutSnackBar(tester);
+      await tester.tap(_submitButton());
+      await tester.pumpAndSettle();
+      expect(_mealDetailBloc.writes.map((w) => w.mealName), ['Toast', 'Egg']);
+    });
+
+    testWidgets('between two rows keeps the second one', (tester) async {
+      await matchToastAndEggs(tester);
+      final gate = _mealDetailBloc.gate = Completer<void>();
+
+      await tester.tap(_submitButton());
+      await tester.pump();
+      final switching = withProfileSwitchLock(() async {});
+      gate.complete();
+      await tester.pumpAndSettle();
+      await switching;
+
+      expect(_mealDetailBloc.writes.map((w) => w.mealName), ['Toast']);
+      expect(find.text(l10nEn.infoIntakeProfileChangedLabel), findsOneWidget);
+      expect(find.text('Toast'), findsNothing);
+      expect(find.text('Egg'), findsOneWidget);
+      expect(_homeBloc.refreshed, isTrue, reason: 'the toast was stored');
+
+      await _waitOutSnackBar(tester);
+      await tester.tap(_submitButton());
+      await tester.pumpAndSettle();
+      expect(_mealDetailBloc.writes.map((w) => w.mealName), ['Toast', 'Egg']);
+    });
   });
 
   testWidgets('picking a different candidate updates the row', (tester) async {
