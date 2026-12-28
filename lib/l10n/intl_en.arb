@@ -1260,6 +1260,44 @@
   "quickAddProteinHint": "Protein (g, optional)",
   "quickAddSubmitLabel": "Add",
   "quickAddTitleHint": "Title",
+  "quickSnackTitle": "Quick snack",
+  "@quickSnackTitle": {
+    "description": "Title of the panel a long press on the + button opens, and the name of that action for screen readers."
+  },
+  "quickSnackHint": "How much of the package did you eat? Pick a share, then scan the barcode.",
+  "quickSnackShareLabel": "{percent} of the package",
+  "@quickSnackShareLabel": {
+    "description": "Screen reader label of a share button that shows a fraction such as ⅜. {percent} is formatted, for example 37.5%.",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSnackAddedSnackbar": "Added to {mealType}: {amount}, {food}",
+  "@quickSnackAddedSnackbar": {
+    "description": "Confirmation after a quick snack was logged, for example: Added to Snack: 21 g, Chocolate bar.",
+    "placeholders": {
+      "mealType": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "food": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSnackEnterAmountSnackbar": "Not added yet. Check this food and enter the amount.",
+  "@quickSnackEnterAmountSnackbar": {
+    "description": "Shown on the food page when a quick snack could not be logged by itself, for example because the package weight is not known."
+  },
+  "quickSnackUndoFailedSnackbar": "Couldn't undo. Check the entry in your diary.",
+  "undoLabel": "Undo",
+  "@undoLabel": {
+    "description": "Button on a confirmation that takes back what was just added."
+  },
   "readLabel": "I have read and accept the privacy policy.",
   "recentlyAddedLabel": "Recently",
   "recipeAddIngredientLabel": "Add Ingredient",
