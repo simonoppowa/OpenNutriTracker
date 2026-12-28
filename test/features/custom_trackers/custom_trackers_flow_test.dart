@@ -78,12 +78,12 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
 
 class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {
   @override
-  Future<void> persistActivity(
+  Future<bool> persistActivity(
     String quantityText,
     double totalKcalBurned,
     PhysicalActivityEntity activityEntity,
     DateTime day,
-  ) async {}
+  ) async => true;
 }
 
 class _FakeHomeBloc extends Fake implements HomeBloc {

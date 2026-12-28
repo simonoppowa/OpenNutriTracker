@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:opennutritracker/core/l10n/app_locales.dart';
 import 'package:opennutritracker/core/utils/hive_box_recovery.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
+import 'package:opennutritracker/core/utils/startup_failure.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class StorageRecoveryApp extends StatelessWidget {
@@ -14,6 +15,7 @@ class StorageRecoveryApp extends StatelessWidget {
     this.backupFolders = const [],
     this.damagedBoxes = const [],
     this.onRecover,
+    this.startupFailure,
     super.key,
   });
 
@@ -34,6 +36,10 @@ class StorageRecoveryApp extends StatelessWidget {
   /// `hive_box_damaged`; never for a possible wrong key.
   final Future<HiveRecoveryResult> Function()? onRecover;
 
+  /// Set when the app could not start for a reason that says nothing about
+  /// the data: the screen then does not mention damage or data files.
+  final StartupFailure? startupFailure;
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -52,6 +58,7 @@ class StorageRecoveryApp extends StatelessWidget {
         backupFolders: backupFolders,
         damagedBoxes: damagedBoxes,
         onRecover: onRecover,
+        startupFailure: startupFailure,
       ),
     );
   }
@@ -64,6 +71,7 @@ class _StorageRecoveryScreen extends StatefulWidget {
     required this.backupFolders,
     required this.damagedBoxes,
     required this.onRecover,
+    required this.startupFailure,
   });
 
   final String errorCode;
@@ -71,6 +79,7 @@ class _StorageRecoveryScreen extends StatefulWidget {
   final List<String>? backupFolders;
   final List<DamagedHiveBox> damagedBoxes;
   final Future<HiveRecoveryResult> Function()? onRecover;
+  final StartupFailure? startupFailure;
 
   @override
   State<_StorageRecoveryScreen> createState() => _StorageRecoveryScreenState();
@@ -219,6 +228,24 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
         : 'Your data files have not been changed. ';
   }
 
+  String get _title => widget.startupFailure == null
+      ? 'Your local data could not be opened safely'
+      : S.of(context).startupFailedTitle;
+
+  String get _message {
+    final s = S.of(context);
+    return switch (widget.startupFailure) {
+      null =>
+        '${_fileState}Try again. If the problem persists, '
+            'contact support before clearing the app data or reinstalling.',
+      StartupFailure.diskFull =>
+        '${s.startupFailedDiskFull} ${s.startupFailedMessage}',
+      StartupFailure.unknownRecordType =>
+        '${s.startupFailedUnknownData} ${s.startupFailedMessage}',
+      _ => s.startupFailedMessage,
+    };
+  }
+
   /// ENOSPC, which has the same number on Android and iOS.
   static bool _isDiskFull(Object error) =>
       error is FileSystemException && error.osError?.errorCode == 28;
@@ -276,22 +303,20 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    Icons.storage_rounded,
+                    widget.startupFailure == null
+                        ? Icons.storage_rounded
+                        : Icons.error_outline_rounded,
                     size: 64,
                     color: Theme.of(context).colorScheme.error,
                   ),
                   const SizedBox(height: 24),
                   Text(
-                    'Your local data could not be opened safely',
+                    _title,
                     style: Theme.of(context).textTheme.headlineSmall,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
-                  Text(
-                    '${_fileState}Try again. If the problem persists, '
-                    'contact support before clearing the app data or reinstalling.',
-                    textAlign: TextAlign.center,
-                  ),
+                  Text(_message, textAlign: TextAlign.center),
                   const SizedBox(height: 12),
                   Text(
                     'Error code: ${widget.errorCode}',

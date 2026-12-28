@@ -26,6 +26,7 @@ import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
+import 'package:opennutritracker/core/utils/json_import_unit_repair.dart';
 import 'package:opennutritracker/core/utils/off_micronutrient_repair.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
@@ -142,7 +143,10 @@ class ImportDataUsecase {
     final intakeDBOs = _decodeJsonList(
       _requireEntry(archive, userIntakeJsonFileName),
       IntakeDBO.fromJson,
-    ).map(OffMicronutrientRepair.repairIntake).toList();
+    )
+        .map(OffMicronutrientRepair.repairIntake)
+        .map(JsonImportUnitRepair.repairIntake)
+        .toList();
 
     final trackedDayDBOs = _decodeJsonList(
       _requireEntry(archive, trackedDayJsonFileName),
@@ -168,7 +172,10 @@ class ImportDataUsecase {
         : _decodeJsonList(
             customMealFile,
             MealDBO.fromJson,
-          ).map(OffMicronutrientRepair.repairMeal).toList();
+          )
+            .map(OffMicronutrientRepair.repairMeal)
+            .map(JsonImportUnitRepair.repairMeal)
+            .toList();
     final customMealDataSource = _customMealDataSource;
     if (customMealDataSource == null && (customMealDBOs ?? []).isNotEmpty) {
       throw StateError('No library to import the saved custom meals into');
@@ -190,7 +197,10 @@ class ImportDataUsecase {
     final favouriteFile = archive.findFile(favouriteJsonFileName);
     final favouriteDBOs = favouriteFile == null
         ? null
-        : _decodeJsonList(favouriteFile, FavouriteMealDBO.fromJson);
+        : _decodeJsonList(
+            favouriteFile,
+            FavouriteMealDBO.fromJson,
+          ).map(JsonImportUnitRepair.repairFavourite).toList();
 
     // The custom trackers (#1304), absent from zips written before them. The
     // two files are checked against each other too.
@@ -242,7 +252,7 @@ class ImportDataUsecase {
       TrackedDayBoundaryRecord.fromJson,
     );
 
-    final imported = await withTrackedDayLockOnProfile(() async {
+    final imported = await storeImportOnProfile(() async {
       if (healthDeletions != null) {
         // First, so a write that fails further down cannot leave a restored
         // diary whose deleted workouts the health import would bring back.
@@ -349,7 +359,10 @@ class ImportDataUsecase {
     final intakeDBOs = _decodeCsv(
       _requireEntry(archive, userIntakeCsvFileName),
       CsvDataExporter.parseIntakesFromCsv,
-    ).map(OffMicronutrientRepair.repairIntake).toList();
+    )
+        .map(OffMicronutrientRepair.repairIntake)
+        .map(JsonImportUnitRepair.repairIntake)
+        .toList();
     final trackedDayDBOs = _decodeCsv(
       _requireEntry(archive, trackedDayCsvFileName),
       CsvDataExporter.parseTrackedDaysFromCsv,
@@ -360,7 +373,7 @@ class ImportDataUsecase {
       TrackedDayBoundaryRecord.fromCsv,
     );
 
-    final imported = await withTrackedDayLockOnProfile(
+    final imported = await storeImportOnProfile(
       () => _writeEntriesAndRows(
         activityDBOs,
         intakeDBOs,

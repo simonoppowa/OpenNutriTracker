@@ -43,8 +43,8 @@ void main() {
     'aiAssistProviderOwnServerLabel',
     'aiAssistEndpointFieldLabel',
     'aiAssistModelFieldLabel',
-    'aiAssistDisclosureOwnServerSecure',
-    'aiAssistDisclosureOwnServerPlaintext',
+    'aiAssistDisclosureServerAddressSecure',
+    'aiAssistDisclosureServerAddressPlaintext',
     // What the dialog says instead of storing an address that can never be
     // requested, or a server with no model to ask for.
     'aiAssistEndpointInvalidLabel',
@@ -226,8 +226,8 @@ void main() {
   });
 
   test('no AI string claims the data stays on the device', () {
-    // The other half of the same trap. Data does leave — it goes to a machine
-    // the user controls, which is "no third party", not "never leaves".
+    // The other half of the same trap. Data does leave, whoever runs the
+    // machine it goes to.
     // Deliberately narrow. A first draft forbade "on this device" and fired
     // on `aiAssistDisclosureCommon` — *"the key is stored on this device
     // only"* — which is true, load-bearing, and about the **key** rather than
@@ -285,8 +285,13 @@ void main() {
     expect(privacy, contains('Load models'));
     expect(
       privacy,
-      contains('No third party receives anything on this path'),
-      reason: 'the honest claim, which is not "it never leaves"',
+      contains('Whoever runs the server at that address receives what is sent'),
+      reason: 'the address can be a company\'s hosted API',
+    );
+    expect(
+      privacy,
+      isNot(contains('No third party receives anything on this path')),
+      reason: 'false for every hosted API typed into the address field',
     );
   });
 
@@ -336,10 +341,10 @@ void main() {
       'nur erlaubt, weil',
     ];
     for (final locale in localesWith([
-      'aiAssistDisclosureOwnServerPlaintext',
+      'aiAssistDisclosureServerAddressPlaintext',
     ])) {
       final value =
-          arb[locale]!['aiAssistDisclosureOwnServerPlaintext'] as String;
+          arb[locale]!['aiAssistDisclosureServerAddressPlaintext'] as String;
       for (final phrase in forbidden) {
         expect(
           value.toLowerCase(),

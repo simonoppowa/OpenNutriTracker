@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -204,6 +205,7 @@ class HiveDBProvider extends ChangeNotifier {
       _adaptersRegistered = true;
     }
 
+    await _checkNoOtherProcessHoldsABox();
     profileBox = await _openEncryptedBox(profileBoxName);
     cachedOffMealBox = await _openEncryptedBox(cachedOffMealBoxName);
     cachedOffMealTimestampsBox = await _openEncryptedBox(
@@ -215,6 +217,28 @@ class HiveDBProvider extends ChangeNotifier {
     customActivityTemplateBox = await _openEncryptedBox(
       customActivityTemplateBoxName,
     );
+  }
+
+  /// Throws the [FileSystemException] of the refused lock when another process
+  /// has a box open. Hive refuses such a box too, but deletes its lock file
+  /// while doing so, and then opens it on the next try, next to the other
+  /// process: both would write to the same file.
+  Future<void> _checkNoOtherProcessHoldsABox() async {
+    final directory = await getApplicationDocumentsDirectory();
+    if (!await directory.exists()) return;
+    await for (final file in directory.list(followLinks: false)) {
+      if (file is! File || !file.path.endsWith('.lock')) continue;
+      final name = file.uri.pathSegments.last.replaceFirst('.lock', '');
+      // Closing any handle on the file would give up this process's own lock.
+      if (Hive.isBoxOpen(name)) continue;
+      // Appending does not empty the file, which is the other process's.
+      final handle = await file.open(mode: FileMode.append);
+      try {
+        await handle.lock();
+      } finally {
+        await handle.close();
+      }
+    }
   }
 
   /// Opens the per-profile box-set for [profileId] / [boxSuffix] and

@@ -18,6 +18,7 @@ import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/custom_icons.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/custom_trackers/presentation/widgets/custom_tracker_day_section.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
@@ -81,10 +82,21 @@ class DayInfoWidget extends StatefulWidget {
     TrackedDayEntity? trackedDayEntity,
     AddMealType? type,
   ) onCopyIntake;
+
+  /// Copies a whole meal section, as one step. See
+  /// [IntakeVerticalList.onCopyIntakeCallback].
+  final Function(
+    List<IntakeEntity> intakes,
+    AddMealType type,
+    ProfileStamp startedOn,
+  ) onCopyIntakes;
   final Function(
     UserActivityEntity userActivityEntity,
     TrackedDayEntity? trackedDayEntity,
   ) onCopyActivity;
+
+  /// Copies the whole activity section, as one step.
+  final Function(List<UserActivityEntity> activities) onCopyActivities;
   final Function(BuildContext context, IntakeEntity intake, bool usesImperialUnits)?
       onEditIntake;
   final Function(BuildContext context, UserActivityEntity activity)?
@@ -108,7 +120,9 @@ class DayInfoWidget extends StatefulWidget {
     required this.onDeleteIntake,
     required this.onDeleteActivity,
     required this.onCopyIntake,
+    required this.onCopyIntakes,
     required this.onCopyActivity,
+    required this.onCopyActivities,
     this.onEditIntake,
     this.onEditActivity,
     this.breakfastKcalTarget = 0,
@@ -308,11 +322,10 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 userActivityList: widget.userActivities,
                 onItemLongPressedCallback: onActivityItemLongPressed,
                 onItemTappedCallback: widget.onEditActivity,
-                onCopyActivityCallback:
+                onCopyActivitiesCallback:
                     _showsCurrentDay
                         ? null
-                        : (activity) =>
-                            widget.onCopyActivity(activity, widget.trackedDayEntity),
+                        : widget.onCopyActivities,
               ),
             ],
             // #150 follow-up: a 0% share hides an empty section so OMAD users
@@ -336,7 +349,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 onCopyIntakeCallback:
                     _showsCurrentDay
                         ? null
-                        : widget.onCopyIntake,
+                        : widget.onCopyIntakes,
                 usesImperialUnits: widget.usesImperialUnits,
                 showMealMacros: widget.showMealMacros,
                 trackedDayEntity: trackedDay,
@@ -364,7 +377,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 onCopyIntakeCallback:
                     _showsCurrentDay
                         ? null
-                        : widget.onCopyIntake,
+                        : widget.onCopyIntakes,
                 trackedDayEntity: trackedDay,
                 mealKcalTarget: widget.lunchKcalTarget,
                 sortType: _sortByMeal[IntakeTypeEntity.lunch],
@@ -388,7 +401,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 onCopyIntakeCallback:
                     _showsCurrentDay
                         ? null
-                        : widget.onCopyIntake,
+                        : widget.onCopyIntakes,
                 usesImperialUnits: widget.usesImperialUnits,
                 showMealMacros: widget.showMealMacros,
                 mealKcalTarget: widget.dinnerKcalTarget,
@@ -415,7 +428,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 onCopyIntakeCallback:
                     _showsCurrentDay
                         ? null
-                        : widget.onCopyIntake,
+                        : widget.onCopyIntakes,
                 trackedDayEntity: trackedDay,
                 mealKcalTarget: widget.snackKcalTarget,
                 sortType: _sortByMeal[IntakeTypeEntity.snack],

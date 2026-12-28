@@ -25,6 +25,21 @@ class RecipeIngredientEntity extends Equatable {
     );
   }
 
+  /// The weight of one serving, read back from an ingredient measured in
+  /// servings whose food does not state it. Null when the numbers do not
+  /// give one.
+  static double? servingWeightOf({
+    required double amount,
+    required String unit,
+    required double convertedAmountG,
+  }) {
+    if (unit != 'serving' || !(amount > 0)) return null;
+    final weightG = double.parse(
+      (convertedAmountG / amount).toStringAsFixed(2),
+    );
+    return weightG > 0 && weightG.isFinite ? weightG : null;
+  }
+
   RecipeIngredientDBO toDBO() {
     return RecipeIngredientDBO(
       snapshotMeal: MealDBO.fromMealEntity(snapshotMeal),
