@@ -99,28 +99,30 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     );
   }
 
-  void setAppTheme(AppThemeEntity appTheme) async {
-    await _addConfigUsecase.setConfigAppTheme(appTheme);
+  Future<void> setAppTheme(AppThemeEntity appTheme) {
+    return _addConfigUsecase.setConfigAppTheme(appTheme);
   }
 
-  void setUsesImperialUnits(bool usesImperialUnits) {
-    _addConfigUsecase.setConfigUsesImperialUnits(usesImperialUnits);
+  Future<void> setUsesImperialUnits(bool usesImperialUnits) {
+    return _addConfigUsecase.setConfigUsesImperialUnits(usesImperialUnits);
   }
 
-  void setUsesImperialFoodUnits(bool usesImperial) {
-    _addConfigUsecase.setConfigUsesImperialFoodUnits(usesImperial);
+  Future<void> setUsesImperialFoodUnits(bool usesImperial) {
+    return _addConfigUsecase.setConfigUsesImperialFoodUnits(usesImperial);
   }
 
-  void setUsesImperialHeightUnits(bool usesImperial) {
-    _addConfigUsecase.setConfigUsesImperialHeightUnits(usesImperial);
+  Future<void> setUsesImperialHeightUnits(bool usesImperial) {
+    return _addConfigUsecase.setConfigUsesImperialHeightUnits(usesImperial);
   }
 
-  void setBodyWeightUnit(BodyWeightUnit unit) {
-    _addConfigUsecase.setConfigBodyWeightUnit(unit);
+  Future<void> setBodyWeightUnit(BodyWeightUnit unit) {
+    return _addConfigUsecase.setConfigBodyWeightUnit(unit);
   }
 
-  void setShowActivityTracking(bool showActivityTracking) {
-    _addConfigUsecase.setConfigShowActivityTracking(showActivityTracking);
+  Future<void> setShowActivityTracking(bool showActivityTracking) {
+    return _addConfigUsecase.setConfigShowActivityTracking(
+      showActivityTracking,
+    );
   }
 
   Future<void> setHealthImportEnabled(bool enabled) {
@@ -141,24 +143,24 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   Future<void> setSelectedLocale(String? locale) =>
       _addConfigUsecase.setSelectedLocale(locale);
 
-  void setShowMicronutrients(bool show) {
-    _addConfigUsecase.setConfigShowMicronutrients(show);
+  Future<void> setShowMicronutrients(bool show) {
+    return _addConfigUsecase.setConfigShowMicronutrients(show);
   }
 
-  void setUsesKilojoules(bool usesKilojoules) {
-    _addConfigUsecase.setConfigUsesKilojoules(usesKilojoules);
+  Future<void> setUsesKilojoules(bool usesKilojoules) {
+    return _addConfigUsecase.setConfigUsesKilojoules(usesKilojoules);
   }
 
-  void setDefaultToRawFoodUnits(bool value) {
-    _addConfigUsecase.setConfigDefaultToRawFoodUnits(value);
+  Future<void> setDefaultToRawFoodUnits(bool value) {
+    return _addConfigUsecase.setConfigDefaultToRawFoodUnits(value);
   }
 
-  void setUseMaterialYou(bool useMaterialYou) {
-    _addConfigUsecase.setConfigUseMaterialYou(useMaterialYou);
+  Future<void> setUseMaterialYou(bool useMaterialYou) {
+    return _addConfigUsecase.setConfigUseMaterialYou(useMaterialYou);
   }
 
-  void setAccentColor(int? value) {
-    _addConfigUsecase.setConfigAccentColor(value);
+  Future<void> setAccentColor(int? value) {
+    return _addConfigUsecase.setConfigAccentColor(value);
   }
 
   Future<Map<String, int>?> getDiarySortPreferences() async {
