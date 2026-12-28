@@ -250,6 +250,60 @@ void main() {
     );
   });
 
+  group('readActiveCaloriesBurned', () {
+    test('asks its own method and decodes records like the total', () async {
+      response = [
+        {
+          'startMillis': DateTime(2026, 8, 13, 18).millisecondsSinceEpoch,
+          'endMillis': DateTime(2026, 8, 13, 19).millisecondsSinceEpoch,
+          'kcal': 332.0,
+          'sourceName': 'com.huami.midong',
+        },
+      ];
+
+      final records = await reader.readActiveCaloriesBurned(from: from, to: to);
+
+      expect(lastCall?.method, 'readActiveCaloriesBurned');
+      expect(lastCall?.arguments, {
+        'fromMillis': from.millisecondsSinceEpoch,
+        'toMillis': to.millisecondsSinceEpoch,
+      });
+      expect(records.single.kcal, 332);
+      expect(records.single.sourceName, 'com.huami.midong');
+    });
+
+    test('a missing grant arrives as no records', () async {
+      response = const <Object?>[];
+
+      expect(
+        await reader.readActiveCaloriesBurned(from: from, to: to),
+        isEmpty,
+      );
+    });
+
+    test('a rate limit throws', () async {
+      response = PlatformException(
+        code: HealthConnectWorkoutReader.rateLimitedCode,
+      );
+
+      await expectLater(
+        reader.readActiveCaloriesBurned(from: from, to: to),
+        throwsA(isA<PlatformException>()),
+      );
+    });
+  });
+
+  group('hasActiveCaloriesPermission', () {
+    test('relays the platform\'s answer, and no answer is no grant', () async {
+      response = true;
+      expect(await reader.hasActiveCaloriesPermission(), isTrue);
+      expect(lastCall?.method, 'hasActiveCaloriesPermission');
+
+      response = null;
+      expect(await reader.hasActiveCaloriesPermission(), isFalse);
+    });
+  });
+
   group('hasWorkoutReadPermissions', () {
     test('relays the platform\'s answer', () async {
       response = true;

@@ -1453,6 +1453,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // lock the control only while it is off, so it can still be turned off.
     final locked = isDemoData && !hasAcceptedAnonymousData;
     bool switchActive = hasAcceptedAnonymousData;
+    // Set while a save runs, so a second tap on OK does nothing. A save that
+    // fails lets the user try again.
+    bool saving = false;
     showDialog(
       context: context,
       builder: (context) {
@@ -1500,10 +1503,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             TextButton(
               onPressed: () async {
-                await _settingsBloc.setHasAcceptedAnonymousData(switchActive);
+                if (saving) return;
+                saving = true;
+                try {
+                  await _settingsBloc.setHasAcceptedAnonymousData(switchActive);
+                } finally {
+                  saving = false;
+                }
                 if (!switchActive) Sentry.close();
                 _settingsBloc.add(LoadSettingsEvent());
-                if (!context.mounted) return;
+                // Back, Cancel or a tap outside during the save has closed
+                // the dialog already, and it stays mounted while it fades
+                // out: another pop would close Settings below it.
+                if (!context.mounted ||
+                    ModalRoute.of(context)?.isCurrent == false) {
+                  return;
+                }
                 Navigator.of(context).pop();
               },
               child: Text(S.of(context).dialogOKLabel),

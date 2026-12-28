@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// #284: Dialog for setting the weekly weight change rate. The dialog
@@ -54,8 +55,8 @@ class SetWeeklyWeightGoalDialog extends StatefulWidget {
 class _SetWeeklyWeightGoalDialogState
     extends State<SetWeeklyWeightGoalDialog> {
   // Slider range in kg/week: -1.0 (lose 1 kg/wk) to +1.0 (gain 1 kg/wk)
-  static const double _minKg = -1.0;
-  static const double _maxKg = 1.0;
+  static const double _minKg = Ranges.minWeeklyWeightGoalKg;
+  static const double _maxKg = Ranges.maxWeeklyWeightGoalKg;
   static const int _divisions = 8; // steps of 0.25 kg
 
   late double _selectedKg;

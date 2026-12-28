@@ -23,6 +23,9 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 /// deliberate exception rather than an oversight — see [deleteAll] — and the
 /// confirmation dialog says so. The Support page's "you left a tip" line is
 /// the other device-wide flag it clears (#1536).
+///
+/// The demo wipes its profile through this class too, and next to other
+/// profiles it leaves the device-wide part out: see [clearActiveProfile].
 class DeleteAllUserDataUsecase {
   final _log = Logger('DeleteAllUserDataUsecase');
   final HiveDBProvider _hiveDBProvider;
@@ -52,13 +55,25 @@ class DeleteAllUserDataUsecase {
        _forgetTipRecord = forgetTipRecord,
        _forgetDailyTotals = forgetDailyTotals;
 
-  Future<void> deleteAll() async {
+  Future<void> deleteAll() => _wipe(keepShared: false);
+
+  /// Clears what belongs to the active profile alone, and leaves the AI
+  /// credentials, the daily reminder and the "you left a tip" line to the
+  /// other profiles.
+  ///
+  /// Only for a profile that has others beside it. The credentials are then in
+  /// use, and whoever is added to such a device shares them anyway, so none is
+  /// inherited that would not have been. With no other profile, #892 holds:
+  /// use [deleteAll].
+  Future<void> clearActiveProfile() => _wipe(keepShared: true);
+
+  Future<void> _wipe({required bool keepShared}) async {
     _log.info('Clearing the active profile\'s Hive boxes on user request');
 
     // Before the boxes, not after, and in two halves — either alone leaves
     // the reminder alive. #764 watched an 08:00 ping survive a delete-all,
     // where only uninstalling the app removed it.
-    await _stopScheduledNotifications();
+    if (!keepShared) await _stopScheduledNotifications();
 
     // Before the boxes as well, or the emptied days would still be sent. A
     // failure may not keep the data; the second call below reports it.
@@ -120,6 +135,8 @@ class DeleteAllUserDataUsecase {
     // may not report success while the address and the secret are still
     // stored, like the AI credentials next.
     await _forgetDailyTotals?.call();
+
+    if (keepShared) return;
 
     // The device-wide exception. This store is keyed by provider, not by
     // profile, so clearing it takes a credential the other profiles share —
