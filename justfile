@@ -151,21 +151,38 @@ check_agents_md:
 test:
   flutter test
 
-# The #1207 DST tests pin dates around Europe/Berlin's transitions and skip,
-# with a reason, in a zone that has none on those dates -- the UTC of `just
-# test` on CI. Dart's DateTime only knows the process zone, so the zone has
-# to come from TZ: rerun the two files under it so the guard executes.
+# The #1207, #1224 and #1286 DST tests pin dates around Europe/Berlin's
+# transitions and skip, with a reason, in a zone that has none on those dates
+# -- the UTC of `just test` on CI. Dart's DateTime only knows the process zone,
+# so the zone has to come from TZ: rerun these files under it so the guards
+# execute.
+# The tracked-day range file needs a zone on either side of UTC too, and the
+# skipped-midnight file one whose clocks go forward at midnight.
 # The nutrient goals file (#1316) reads days stored as a UTC midnight, which
 # only land on another date away from UTC: one zone on either side of it.
 test_dst:
   TZ=Europe/Berlin flutter test \
     test/unit_test/calendar_day_calc_test.dart \
+    test/unit_test/fasting_end_time_test.dart \
     test/features/profile/presentation/widgets/weight_trend_chart_test.dart \
+    test/unit_test/period_balance_calc_test.dart \
     test/unit_test/time_zone_travel_day_keys_test.dart \
-    test/features/settings/presentation/bloc/day_boundary_logical_day_goals_test.dart
+    test/unit_test/time_zone_travel_water_weight_test.dart \
+    test/features/settings/presentation/bloc/day_boundary_logical_day_goals_test.dart \
+    test/unit_test/trends_calc_test.dart \
+    test/unit_test/trends_bloc_test.dart \
+    test/unit_test/demo_seeder_weight_log_test.dart \
+    test/features/trends/trends_page_calendar_days_test.dart \
+    test/features/diary/presentation/widgets/daily_nutrient_panel_week_days_test.dart
+  TZ=Africa/Cairo flutter test \
+    test/unit_test/skipped_midnight_day_label_test.dart \
+    test/features/diary/presentation/widgets/daily_nutrient_panel_week_days_test.dart
   TZ=America/Los_Angeles flutter test \
+    test/unit_test/time_zone_travel_water_weight_test.dart \
+    test/unit_test/tracked_day_range_time_zone_test.dart \
     test/features/settings/presentation/bloc/settings_bloc_nutrient_goals_persist_test.dart
   TZ=Pacific/Auckland flutter test \
+    test/unit_test/tracked_day_range_time_zone_test.dart \
     test/features/settings/presentation/bloc/settings_bloc_nutrient_goals_persist_test.dart
 
 # Run CI checks

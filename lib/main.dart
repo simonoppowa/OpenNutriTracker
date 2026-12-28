@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
+import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/l10n/app_locales.dart';
 import 'package:opennutritracker/core/presentation/main_screen.dart';
@@ -21,13 +22,16 @@ import 'package:opennutritracker/core/styles/app_theme.dart';
 import 'package:opennutritracker/core/utils/app_locale_service.dart';
 import 'package:opennutritracker/core/utils/app_locale_sync.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
+import 'package:opennutritracker/core/utils/data_files_copy.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/core/utils/env.dart';
+import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/hive_storage_integrity_exception.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/logger_config.dart';
 import 'package:opennutritracker/core/utils/sentry_config.dart';
+import 'package:opennutritracker/core/utils/startup_failure.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locale_provider.dart';
@@ -74,10 +78,19 @@ Future<void> main() async {
   await _bootstrapApp();
 }
 
-Future<void> _bootstrapApp() async {
+/// Ends on the app or on a screen that says why not, never on neither.
+/// [locatorReady] is true for a retry after a start that got past the locator:
+/// that one holds services which already run, so it is not filled again.
+Future<void> _bootstrapApp({bool locatorReady = false}) async {
   final log = Logger('main');
   try {
-    await initLocator();
+    if (!locatorReady) {
+      // A start that stopped inside initLocator left registrations behind.
+      await locator.reset();
+      await initLocator();
+      locatorReady = true;
+    }
+    await _startApp();
   } on HiveStorageIntegrityException catch (error, stackTrace) {
     // Consent (and thus Sentry) lives in the encrypted Config Hive box, so it
     // cannot be read on this path. Keep diagnostics local and preserve the
@@ -88,9 +101,39 @@ Future<void> _bootstrapApp() async {
       error,
       stackTrace,
     );
-    runApp(StorageRecoveryApp(errorCode: error.code, onRetry: _bootstrapApp));
-    return;
+    final backupFolders = await HiveDBProvider.repairBackupFolders();
+    runApp(
+      StorageRecoveryApp(
+        errorCode: error.code,
+        backupFolders: backupFolders,
+        onRetry: _bootstrapApp,
+        onSaveFiles: DataFilesCopy(errorCode: error.code).save,
+        damagedBoxes: error.damagedBoxes,
+        onRecover: error.recover,
+      ),
+    );
+  } catch (error, stackTrace) {
+    final failure = StartupFailure.of(error);
+    // Only the type: the text of an error can quote stored values.
+    log.severe(
+      'Start failed (code=${failure.code}, ${error.runtimeType}). '
+      'Not reporting to Sentry.',
+      error,
+      stackTrace,
+    );
+    runApp(
+      StorageRecoveryApp(
+        errorCode: failure.code,
+        startupFailure: failure,
+        onRetry: () => _bootstrapApp(locatorReady: locatorReady),
+      ),
+    );
   }
+}
+
+/// Everything between a filled locator and the first frame.
+Future<void> _startApp() async {
+  final log = Logger('main');
 
   // Finish tip purchases an earlier run left open, and on Google Play
   // consume leftover tips, before anything else can buy one (#1536).
@@ -140,6 +183,11 @@ Future<void> _bootstrapApp() async {
   // Not awaited: it queues on the scheduler at once, so Settings still runs
   // after it, but start-up never waits on (or fails with) the plugin.
   unawaited(_refreshDailyReminder(savedLocale));
+  // #538: logging food can leave the next reminder out, and deleting it can
+  // bring that reminder back.
+  locator<IntakeRepository>().listen(
+    locator<DailyReminderScheduler>().foodChanged,
+  );
   final hasAcceptedAnonymousData = await configRepo
       .getConfigHasAcceptedAnonymousData();
   final savedAppTheme = await configRepo.getConfigAppTheme();
@@ -151,7 +199,7 @@ Future<void> _bootstrapApp() async {
   // sentry enabled, else run without it
   if (kReleaseMode && hasAcceptedAnonymousData) {
     log.info('Starting App with Sentry enabled ...');
-    _runAppWithSentryReporting(
+    await _runAppWithSentryReporting(
       isUserInitialized,
       savedAppTheme,
       savedLocale,
@@ -172,7 +220,7 @@ Future<void> _bootstrapApp() async {
   }
 }
 
-void _runAppWithSentryReporting(
+Future<void> _runAppWithSentryReporting(
   bool isUserInitialized,
   AppThemeEntity savedAppTheme,
   Locale? savedLocale,

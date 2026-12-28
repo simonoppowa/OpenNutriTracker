@@ -477,6 +477,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         usesImperialUnits: usesImperialUnits,
       ),
     );
+    if (changeIntakeAmount == EditDialog.deleteResult) {
+      // Asked and confirmed as a long-press delete. From the page, not the
+      // tapped card: a reload behind the dialog drops it.
+      if (mounted) onIntakeItemLongPressed(this.context, intakeEntity);
+      return;
+    }
     if (changeIntakeAmount != null) {
       await _homeBloc.updateIntakeItem(intakeEntity.id, {
         'amount': changeIntakeAmount,

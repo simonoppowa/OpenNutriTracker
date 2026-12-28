@@ -124,7 +124,11 @@ class BulkAddRow extends Equatable {
       isResolved ? resolved.candidates[selectedIndex] : null;
 
   /// The row's amount cannot be trusted to mean what the user typed, for
-  /// any of three reasons.
+  /// any of four reasons.
+  ///
+  /// **The number is a weight or volume the typed line does not confirm**
+  /// ([ParsedMealItem.unitUnconfirmed]), whatever the food can count: `two
+  /// kg potatoes` is not 2 servings (#1759).
   ///
   /// **No unit was stated** and the matched food has no scalable serving, so
   /// there is nothing for the "2" in `2 eggs` to count (#622).
@@ -175,7 +179,8 @@ class BulkAddRow extends Equatable {
           // Nothing stated, and nothing for the number to count — or a
           // portion named that the food's own rows do not hold, so the
           // count fell to the default row instead.
-          ? meal?.servingQuantity == null ||
+          ? resolved.parsed.unitUnconfirmed ||
+                meal?.servingQuantity == null ||
                 portionKeyMissed ||
                 // More servings than a recipe's batch makes. A count the
                 // user typed is the one to check: correcting it is how the
@@ -325,6 +330,11 @@ class BulkAddRow extends Equatable {
     // relabels the row, clears the warning and logs the same wrong number.
     else if (meal?.servingQuantity != null)
       UnitDropdownItem.serving.toString(),
+    // A food counted in servings has no weight, so nothing else (#1751).
+    if (!(meal?.isCountedInServings ?? false)) ..._weightUnits,
+  ];
+
+  List<String> get _weightUnits => [
     if (meal?.isSolid ?? false) ...[
       UnitDropdownItem.g.toString(),
       UnitDropdownItem.oz.toString(),
@@ -342,8 +352,11 @@ class BulkAddRow extends Equatable {
     UnitDropdownItem.gml.toString(),
   ];
 
-  String get effectiveUnit =>
-      allowedUnits.contains(unit) ? unit : UnitDropdownItem.gml.toString();
+  String get effectiveUnit => allowedUnits.contains(unit)
+      ? unit
+      : (meal?.isCountedInServings ?? false)
+      ? UnitDropdownItem.serving.toString()
+      : UnitDropdownItem.gml.toString();
 
   /// True when the row's number would reach the diary meaning something
   /// other than what was asked for.
@@ -363,7 +376,8 @@ class BulkAddRow extends Equatable {
   ///   is a count about to be read as a weight — `2 Eier` as two grams. Or
   ///   a portion was named that the food's rows do not hold
   ///   ([portionKeyMissed]), so the count landed on the default row instead
-  ///   of the one that was asked for.
+  ///   of the one that was asked for. Or the number was never a count
+  ///   ([ParsedMealItem.unitUnconfirmed]).
   /// * **A serving the food cannot scale.** `3 serving` against a record
   ///   with no scalable serving converts to a bare `3`, and so does
   ///   `3 g/ml` — numerically identical, both meaningless, so comparing the
@@ -391,6 +405,8 @@ class BulkAddRow extends Equatable {
   bool get countIsPastRecipe =>
       amountWouldBeWrong &&
       resolved.parsed.unit == null &&
+      // No count at all, so no other amount settles it.
+      !resolved.parsed.unitUnconfirmed &&
       countExceedsRecipe(meal, _servingsCount);
 
   /// Rows that will actually be written when the user confirms.
@@ -491,6 +507,7 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
     on<ChangeRowAmountEvent>(_onChangeAmount);
     on<ChangeRowUnitEvent>(_onChangeUnit);
     on<ToggleRowSkippedEvent>(_onToggleSkipped);
+    on<RemoveLoggedRowsEvent>(_onRemoveLogged);
   }
 
   Future<void> _onParse(
@@ -548,6 +565,7 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
             // The provider will refuse this picture every time, so it lands
             // on "try another photo" rather than on "try again".
             MealPhotoFailure.rejectedImage => BulkAddPhotoError.unreadable,
+            MealPhotoFailure.forbidden => BulkAddPhotoError.forbidden,
             MealPhotoFailure.unsupported => BulkAddPhotoError.unsupported,
             MealPhotoFailure.insecureDestination =>
               BulkAddPhotoError.insecureDestination,
@@ -660,6 +678,7 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
   ) {
     final parsedQuantity = parsed.quantity;
     if (parsedQuantity != null) return _amountText(parsedQuantity);
+    if (meal != null && meal.isCountedInServings) return '1';
 
     if (meal != null && meal.hasServingValues) {
       final serving = meal.servingQuantity;
@@ -680,6 +699,8 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
         ? UnitDropdownItem.oz.toString()
         : UnitDropdownItem.gml.toString();
     if (meal == null) return fallback;
+    // A weight that lost its unit counts neither portions nor servings.
+    if (parsed.unitUnconfirmed) return fallback;
 
     // The user named a portion, so their word decides which — "3 slices of
     // bread" is slices, not the cup that happens to sort first. Above the
@@ -762,10 +783,17 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
       // warning while the amount stayed a weight, which is the #622
       // failure again with the warning switched off. Only for a pristine
       // row: anything the user typed or chose outranks a default.
-      if (!moved.isPristine) return moved;
+      // Except a weight on a food that has none (#1751): kept, 250 g would
+      // be logged as 250 servings.
+      final weightWithoutOne =
+          (moved.meal?.isCountedInServings ?? false) &&
+          moved.effectiveUnit != moved.unit;
+      if (!moved.isPristine && !weightWithoutOne) return moved;
       return moved.copyWith(
         amountText: _initialAmount(row.resolved.parsed, moved.meal, imperial),
         unit: _initialUnit(row.resolved.parsed, moved.meal, imperial),
+        unitChosenByUser: false,
+        amountEditedByUser: false,
       );
     });
   }
@@ -804,6 +832,25 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
       event.rowIndex,
       emit,
       (row) => row.copyWith(skipped: !row.skipped),
+    );
+  }
+
+  void _onRemoveLogged(
+    RemoveLoggedRowsEvent event,
+    Emitter<BulkAddState> emit,
+  ) {
+    final current = state;
+    if (current is! BulkAddLoadedState) return;
+    emit(
+      current.copyWith(
+        rows: [
+          for (final row in current.rows)
+            if (!event.logged.any(
+              (gone) => identical(gone.resolved, row.resolved),
+            ))
+              row,
+        ],
+      ),
     );
   }
 
