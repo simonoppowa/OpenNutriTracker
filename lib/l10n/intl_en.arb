@@ -683,6 +683,52 @@
   "trendsPerWeekSuffix": "/week",
   "trendsWeeksToGoalLabel": "weeks to goal",
   "trendsWaterLabel": "Water",
+  "trendsPeriodBalanceLabel": "Total intake and goal",
+  "trendsPeriodDaysCounted": "{total, plural, one{{counted} of {total} day counted: only days with food logged.} other{{counted} of {total} days counted: only days with food logged.}}",
+  "@trendsPeriodDaysCounted": {
+    "description": "Trends, under the title of the card that adds up intake and goal over the selected period. total is the length of the period in days, counted how many of them have food logged.",
+    "placeholders": {
+      "counted": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "trendsPeriodTodayIncluded": "Today is included with what is logged so far.",
+  "trendsPeriodNothingLogged": "No food logged in this period.",
+  "trendsPeriodBasedOnDays": "{days, plural, one{Based on {days} day} other{Based on {days} days}}",
+  "@trendsPeriodBasedOnDays": {
+    "description": "Trends: under one nutrient's total, when fewer days have a value and a goal for it than have food logged.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "trendsPeriodIncompleteNote": "Some foods have no value for this, so the total can be too low.",
+  "@trendsPeriodIncompleteNote": {
+    "description": "Trends: under one nutrient's total (calories, carbs, fat or protein). 'this' is that nutrient."
+  },
+  "trendsPeriodUnderGoal": "{amount} under goal",
+  "@trendsPeriodUnderGoal": {
+    "description": "Trends: how far a period's total intake is below its total goal. amount is a number with its unit, for example '638 kcal'.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsPeriodOverGoal": "{amount} over goal",
+  "@trendsPeriodOverGoal": {
+    "description": "Trends: how far a period's total intake is above its total goal. amount is a number with its unit, for example '638 kcal'.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "importAction": "Import",
   "importActivityConfirmContent": "These activities will be added to today.",
   "importActivityConfirmTitle": "Import {count} activities?",
@@ -929,15 +975,14 @@
   "onboardingActivityQuestionSubtitle": "How active are you? (without workouts)",
   "onboardingAdultEquationNotice": "Calorie goals are calculated with adult reference equations. Under 19, check the result with a doctor or dietitian.",
   "onboardingBirthdayHint": "Enter Date",
-  "onboardingBirthdayQuestionSubtitle": "When is your birthday?",
+  "onboardingBirthYearQuestionSubtitle": "What year were you born?",
   "onboardingBlockedActivitySnack": "Select your activity level to continue",
   "onboardingBlockedBodySnack": "Enter a valid height and weight to continue",
   "onboardingBlockedDemoPolicySnack": "Accept the privacy policy to try the demo",
   "onboardingBlockedGoalSnack": "Select your weight goal to continue",
   "onboardingBlockedOverviewSnack": "Some details are missing. Go back and complete the previous steps.",
   "onboardingBlockedPolicySnack": "Accept the privacy policy to continue",
-  "onboardingBlockedProfileSnack": "Select your gender and enter your birthday to continue",
-  "onboardingEnterBirthdayLabel": "Birthday",
+  "onboardingBlockedAboutYouSnack": "Select your gender and year of birth to continue",
   "onboardingGenderQuestionSubtitle": "What's your gender?",
   "onboardingCancelFailedSnack": "Couldn't cancel adding this profile. Use your device's Back to try again.",
   "@onboardingCancelFailedSnack": {
@@ -1269,6 +1314,44 @@
   "quickAddProteinHint": "Protein (g, optional)",
   "quickAddSubmitLabel": "Add",
   "quickAddTitleHint": "Title",
+  "quickSnackTitle": "Quick snack",
+  "@quickSnackTitle": {
+    "description": "Title of the panel a long press on the + button opens, and the name of that action for screen readers."
+  },
+  "quickSnackHint": "How much of the package did you eat? Pick a share, then scan the barcode.",
+  "quickSnackShareLabel": "{percent} of the package",
+  "@quickSnackShareLabel": {
+    "description": "Screen reader label of a share button that shows a fraction such as ⅜. {percent} is formatted, for example 37.5%.",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSnackAddedSnackbar": "Added to {mealType}: {amount}, {food}",
+  "@quickSnackAddedSnackbar": {
+    "description": "Confirmation after a quick snack was logged, for example: Added to Snack: 21 g, Chocolate bar.",
+    "placeholders": {
+      "mealType": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "food": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSnackEnterAmountSnackbar": "Not added yet. Check this food and enter the amount.",
+  "@quickSnackEnterAmountSnackbar": {
+    "description": "Shown on the food page when a quick snack could not be logged by itself, for example because the package weight is not known."
+  },
+  "quickSnackUndoFailedSnackbar": "Couldn't undo. Check the entry in your diary.",
+  "undoLabel": "Undo",
+  "@undoLabel": {
+    "description": "Button on a confirmation that takes back what was just added."
+  },
   "readLabel": "I have read and accept the privacy policy.",
   "recentlyAddedLabel": "Recently",
   "recipeAddIngredientLabel": "Add Ingredient",
@@ -1399,6 +1482,8 @@
   "settingsMetricLabel": "Metric (kg, cm, ml)",
   "settingsNotificationsLabel": "Daily Reminder",
   "settingsNotificationsTimeLabel": "Reminder time: {time}",
+  "settingsReminderSkipsLoggedDaysLabel": "Skip days with logged food",
+  "settingsReminderSkipsLoggedDaysSubtitle": "No reminder if you've already logged food that day.",
   "settingsNutrientGoalsHint": "Personal targets for every nutrient on the daily panel. The diary uses these in place of the default daily references whenever you set one.",
   "settingsNutrientGoalsLabel": "Nutrient goals",
   "settingsNutrientsHelp": "Choose which nutrients are visible on the daily panel. Hidden ones can be turned back on at any time.",
@@ -1505,6 +1590,10 @@
   "weightHistoryNoteLabel": "Note (optional)",
   "weightHistoryWeightLabel": "Weight",
   "weightLabel": "Weight",
+  "yearOfBirthHint": "Only the year is needed. Pick one and your age is counted from the middle of it.",
+  "yearOfBirthLabel": "Year of birth",
+  "yearOfBirthMinimumAgeHint": "The list ends at {year}: everyone born by then is at least {age}.",
+  "@yearOfBirthMinimumAgeHint": {"placeholders": {"age": {"type": "int"}, "year": {"type": "String"}}},
   "yearsLabel": "{age} years",
   "@yearsLabel": {"placeholders": {"age": {"type": "int"}}},
   "logWaterAmountLabel": "Add {amount} ml",
@@ -1934,5 +2023,79 @@
   "removeIngredientLabel": "Remove ingredient",
   "@removeIngredientLabel": {
     "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
+  },
+  "storageRecoverySaveFilesLabel": "Save a copy of the data files",
+  "@storageRecoverySaveFilesLabel": {
+    "description": "Button on the screen shown when the local database cannot be opened, and the title of the dialog it opens. Saves the encrypted database files to a place the user picks."
+  },
+  "dataFilesCopyDescription": "Saves the encrypted files with your diary, body data and settings to a place you choose. It changes nothing in the app and does not repair your data.",
+  "@dataFilesCopyDescription": {
+    "description": "First paragraph of the dialog that saves a copy of the encrypted database files."
+  },
+  "dataFilesCopyKeyWarning": "The copy does not contain the key that opens the files. Only the app on this phone can have it, so uninstalling the app or clearing its data can lose the key for good, and then nobody can open the files or the copy.",
+  "@dataFilesCopyKeyWarning": {
+    "description": "Second paragraph of the dialog that saves a copy of the encrypted database files."
+  },
+  "dataFilesCopyPrivacyNote": "Even without the key, the copy shows dates, barcodes and the names of starred foods, so give it only to people you trust. For a bug report, the file report.txt inside it is enough: it holds none of these.",
+  "@dataFilesCopyPrivacyNote": {
+    "description": "Third paragraph of the dialog that saves a copy of the encrypted database files. report.txt is a file name, do not translate it."
+  },
+  "dataFilesCopySavedLabel": "Copy saved ({size}). Check that the file is in the place you chose and has about this size.",
+  "@dataFilesCopySavedLabel": {
+    "description": "Shown after the copy of the database files was saved. Some storage apps report success without writing anything, hence the request to check.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "4.2 MB"
+      }
+    }
+  },
+  "dataFilesCopyMissingLabel": "Not in the copy: {files}. The file report.txt inside it says why.",
+  "@dataFilesCopyMissingLabel": {
+    "description": "Shown after a copy of the database files was saved without some of them. report.txt is a file name, do not translate it.",
+    "placeholders": {
+      "files": {
+        "type": "String",
+        "example": "intakebox.hive, userbox.hive"
+      }
+    }
+  },
+  "dataFilesCopyNoFilesError": "There are no data files on this phone to save.",
+  "@dataFilesCopyNoFilesError": {
+    "description": "Error in the dialog that saves a copy of the database files."
+  },
+  "dataFilesCopyUnreadableError": "None of the data files could be read, so nothing was saved.",
+  "@dataFilesCopyUnreadableError": {
+    "description": "Error in the dialog that saves a copy of the database files."
+  },
+  "dataFilesCopyTooLargeError": "The data files are too large to save as one file ({size}), so nothing was saved.",
+  "@dataFilesCopyTooLargeError": {
+    "description": "Error in the dialog that saves a copy of the database files.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "212 MB"
+      }
+    }
+  },
+  "fileSizeKilobytes": "{size} kB",
+  "@fileSizeKilobytes": {
+    "description": "A file size, as shown by the phone's file manager.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "12"
+      }
+    }
+  },
+  "fileSizeMegabytes": "{size} MB",
+  "@fileSizeMegabytes": {
+    "description": "A file size, as shown by the phone's file manager.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "4.2"
+      }
+    }
   }
 }

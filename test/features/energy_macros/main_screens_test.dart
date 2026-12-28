@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/custom_activity_template_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/logged_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
@@ -309,6 +310,16 @@ class _TrendsBloc extends TrendsBloc {
         targetWeightKg: null,
         waterByDay: {_today: 750},
         waterGoalMl: 2000,
+        // Shows the balance card, which sums calories, carbs and fat.
+        loggedDays: {
+          _today.toParsedDay(): const LoggedDayEntity(
+            entries: 1,
+            withEnergy: 1,
+            withCarbs: 1,
+            withFat: 1,
+            withProtein: 1,
+          ),
+        },
       ),
     );
   }
