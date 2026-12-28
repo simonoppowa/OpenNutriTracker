@@ -74,11 +74,22 @@ class _ScannerScreenState extends State<ScannerScreen>
       case AppLifecycleState.detached:
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
-        unawaited(_cameraController.stop());
+        unawaited(_tryCamera(_cameraController.stop));
       case AppLifecycleState.resumed:
-        unawaited(_cameraController.start());
+        unawaited(_tryCamera(_cameraController.start));
       case AppLifecycleState.inactive:
         break;
+    }
+  }
+
+  /// For camera calls that nobody awaits. The controller throws when it is
+  /// used while the camera is still starting, for example when the app comes
+  /// back during a restart. The camera carries on, so there is nothing to show.
+  Future<void> _tryCamera(Future<void> Function() call) async {
+    try {
+      await call();
+    } on Exception catch (error, stackTrace) {
+      log.warning('The camera call failed', error, stackTrace);
     }
   }
 
@@ -183,26 +194,34 @@ class _ScannerScreenState extends State<ScannerScreen>
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
-          IconButton(
-            icon: ValueListenableBuilder(
-              valueListenable: _cameraController,
-              builder: (context, state, child) {
-                switch (state.torchState) {
-                  case TorchState.off || TorchState.unavailable:
-                    return Icon(
-                      Icons.flash_off_rounded,
-                      color: palette.textMuted,
-                    );
-                  case TorchState.on || TorchState.auto:
-                    return const Icon(Icons.flash_on_rounded);
-                }
-              },
-            ),
-            onPressed: () => _cameraController.toggleTorch(),
+          ValueListenableBuilder(
+            valueListenable: _cameraController,
+            builder: (context, state, child) {
+              final hasTorch =
+                  state.isRunning && state.torchState != TorchState.unavailable;
+              final isOn =
+                  state.torchState == TorchState.on ||
+                  state.torchState == TorchState.auto;
+              return IconButton(
+                icon: Icon(
+                  isOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
+                  // Null leaves a disabled button its own colour.
+                  color: isOn || !hasTorch ? null : palette.textMuted,
+                ),
+                onPressed: hasTorch
+                    ? () => _tryCamera(_cameraController.toggleTorch)
+                    : null,
+              );
+            },
           ),
-          IconButton(
-            icon: const Icon(Icons.flip_camera_android_rounded),
-            onPressed: () => _cameraController.switchCamera(),
+          ValueListenableBuilder(
+            valueListenable: _cameraController,
+            builder: (context, state, child) => IconButton(
+              icon: const Icon(Icons.flip_camera_android_rounded),
+              onPressed: state.isRunning
+                  ? () => _tryCamera(_cameraController.switchCamera)
+                  : null,
+            ),
           ),
           buildPortraitLockAction(context),
         ],
