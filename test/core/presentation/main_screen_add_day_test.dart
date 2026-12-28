@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
@@ -12,6 +13,7 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/features/add_activity/presentation/add_activity_screen.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
@@ -80,7 +82,15 @@ class _FakeCalendarDayBloc extends Cubit<CalendarDayState>
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-class _FakeMealDetailBloc extends Fake implements MealDetailBloc {}
+class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
+  final stored = <IntakeEntity>[];
+
+  @override
+  Future<bool> storeIntake(IntakeEntity intake) async {
+    stored.add(intake);
+    return true;
+  }
+}
 
 class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {}
 
@@ -105,6 +115,27 @@ final _recipe = RecipeEntity(
   createdAt: DateTime(2026, 11, 1),
   updatedAt: DateTime(2026, 11, 1),
   servingsCount: 2,
+);
+
+MealEntity _crisps({required String? packageGrams}) => MealEntity(
+  code: '4000000000001',
+  name: 'Crisps',
+  url: null,
+  mealQuantity: packageGrams,
+  mealUnit: 'g',
+  servingQuantity: null,
+  servingUnit: null,
+  servingSize: null,
+  source: MealSourceEntity.off,
+  nutriments: const MealNutrimentsEntity(
+    energyKcal100: 520,
+    carbohydrates100: 50,
+    fat100: 32,
+    proteins100: 6,
+    sugars100: null,
+    saturatedFat100: null,
+    fiber100: null,
+  ),
 );
 
 class _LoadedRecipesBloc extends Cubit<RecipesState> implements RecipesBloc {
@@ -136,17 +167,19 @@ void main() {
   final pastDay = DateUtils.addDaysToDate(today, -3);
 
   late _LoadedDiaryBloc diaryBloc;
+  late _FakeMealDetailBloc mealDetailBloc;
   late List<RouteSettings> opened;
 
   setUp(() {
     diaryBloc = _LoadedDiaryBloc(today);
+    mealDetailBloc = _FakeMealDetailBloc();
     opened = [];
     locator
       ..registerSingleton<GetConfigUsecase>(_FakeConfig())
       ..registerSingleton<HomeBloc>(_IdleHomeBloc())
       ..registerSingleton<DiaryBloc>(diaryBloc)
       ..registerSingleton<CalendarDayBloc>(_FakeCalendarDayBloc())
-      ..registerSingleton<MealDetailBloc>(_FakeMealDetailBloc())
+      ..registerSingleton<MealDetailBloc>(mealDetailBloc)
       ..registerSingleton<ActivityDetailBloc>(_FakeActivityDetailBloc())
       ..registerSingleton<ImportWorkoutsUsecase>(_NoWorkouts())
       ..registerSingleton<ProfileBloc>(_IdleProfileBloc())
@@ -259,6 +292,53 @@ void main() {
     await tap(tester, id('add-item-recipes'));
 
     expect(await dayOfLoggedRecipe(tester), pastDay);
+  });
+
+  /// Holds +, picks half a package and lets the scanner find [meal].
+  Future<void> quickSnack(WidgetTester tester, MealEntity meal) async {
+    await tester.longPress(id('fab-add-item'));
+    await settle(tester);
+    await tap(tester, find.text('½'));
+    expect(opened.last.name, NavigationOptions.scannerRoute);
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop(meal);
+    await settle(tester);
+  }
+
+  testWidgets('a quick snack goes to the past day the Diary shows', (
+    tester,
+  ) async {
+    await pumpDiary(tester);
+    await pick(tester, pastDay);
+
+    await quickSnack(tester, _crisps(packageGrams: '200'));
+
+    expect(mealDetailBloc.stored.single.dateTime, pastDay);
+    expect(mealDetailBloc.stored.single.amount, 100);
+  });
+
+  testWidgets('so does one whose package weight has to be entered', (
+    tester,
+  ) async {
+    await pumpDiary(tester);
+    await pick(tester, pastDay);
+
+    await quickSnack(tester, _crisps(packageGrams: null));
+
+    expect(opened.last.name, NavigationOptions.mealDetailRoute);
+    expect(
+      (opened.last.arguments! as MealDetailScreenArguments).day,
+      pastDay,
+    );
+  });
+
+  testWidgets('a quick snack is logged now from another tab', (tester) async {
+    await pumpDiary(tester);
+    await pick(tester, pastDay);
+    await tap(tester, id('nav-home'));
+
+    await quickSnack(tester, _crisps(packageGrams: '200'));
+
+    expectNow(mealDetailBloc.stored.single.dateTime);
   });
 
   testWidgets('a recipe is logged now while the Diary is on today', (
