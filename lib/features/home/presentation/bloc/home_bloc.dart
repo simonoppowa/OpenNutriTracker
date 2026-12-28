@@ -35,6 +35,7 @@ import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart'
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -522,8 +523,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   }
 
   /// Logs a single water intake entry and reloads the home view so the
-  /// chip updates immediately. The dialog itself only owns the slider
-  /// value; persistence and recomputation flow back through the bloc.
+  /// chip updates immediately, and Trends, which charts the water. The dialog
+  /// itself only owns the slider value; persistence and recomputation flow
+  /// back through the bloc. Stores nothing if a profile switch overtook it.
   Future<void> addWaterIntake(int amountMl) async {
     if (amountMl <= 0) return;
     final entry = WaterIntakeEntity(
@@ -531,23 +533,33 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       dateTime: DateTime.now(),
       amountMl: amountMl,
     );
-    await _addWaterIntakeUsecase.addEntry(entry);
+    final stored = await withTrackedDayLockOnProfile(() async {
+      await _addWaterIntakeUsecase.addEntry(entry);
+      return true;
+    });
+    if (stored != true) return;
     add(const LoadItemsEvent());
+    reloadDiaryAndTrends();
   }
 
   /// Rolls back the most recent water entry for the configured logical
   /// day. Returns whether anything was deleted, so the dialog can react
   /// without re-reading state.
   Future<bool> undoLastWaterIntake() async {
-    final config = await _getConfigUsecase.getConfig();
-    final entries = await _getWaterIntakeUsecase.getTodayEntries(
-      dayStartOffsetTotalMinutes: config.dayStartOffsetTotalMinutes,
-    );
-    if (entries.isEmpty) return false;
-    // In the order they were logged. Their clocks can disagree with it after
-    // a flight (#1309).
-    await _deleteWaterIntakeUsecase.deleteEntry(entries.last.id);
+    final deleted = await withTrackedDayLockOnProfile(() async {
+      final config = await _getConfigUsecase.getConfig();
+      final entries = await _getWaterIntakeUsecase.getTodayEntries(
+        dayStartOffsetTotalMinutes: config.dayStartOffsetTotalMinutes,
+      );
+      if (entries.isEmpty) return false;
+      // In the order they were logged. Their clocks can disagree with it after
+      // a flight (#1309).
+      await _deleteWaterIntakeUsecase.deleteEntry(entries.last.id);
+      return true;
+    });
+    if (deleted != true) return false;
     add(const LoadItemsEvent());
+    reloadDiaryAndTrends();
     return true;
   }
 

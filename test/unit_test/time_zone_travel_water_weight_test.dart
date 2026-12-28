@@ -39,10 +39,12 @@ import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/update_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 
 import '../helpers/fake_hive_db_provider.dart';
+import '../helpers/fake_reload_blocs.dart';
 import '../helpers/hive_test_setup.dart';
 
 /// #1309, for water and the weight log: a glass or a weigh-in stays on the
@@ -257,6 +259,8 @@ void main() {
       );
       await glass('a', landed, landed.timeZoneOffset.inMinutes);
       DayBoundaryCalc.clock = () => landed;
+      ReloadRecorder().register();
+      addTearDown(locator.reset);
       final bloc = _homeBloc(water, DeleteWaterIntakeUsecase(repository));
       addTearDown(bloc.close);
 
