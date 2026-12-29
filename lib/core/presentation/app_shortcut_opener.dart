@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/utils/meal_type_suggester.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/presentation/screens/bulk_add_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/quick_add_bottom_sheet.dart';
+import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/features/scanner/scanner_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -32,6 +33,9 @@ class AppShortcutOpener {
       // taken yet, so the main screen that follows opens the requests.
       return;
     }
+    // The boxes are open again before that screen is there, and it would
+    // take a form opened now with it.
+    if (ProfileSwitchCoordinator.isSwitching) return;
     final requests = await AppShortcutChannel.takePendingRequests();
     if (requests.isEmpty || !navigator.mounted) return;
 

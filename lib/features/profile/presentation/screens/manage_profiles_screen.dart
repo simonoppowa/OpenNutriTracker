@@ -113,7 +113,10 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
       ),
     );
     if (confirmed != true) return;
+    await ProfileSwitchCoordinator.whileSwitching(() => _delete(profile));
+  }
 
+  Future<void> _delete(ProfileEntity profile) async {
     // Deleting the active profile switches to another first, which routes
     // away from this screen — so let the coordinator take over and stop.
     final wasActive = profile.id == _activeId;

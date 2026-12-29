@@ -5,19 +5,25 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart';
 import 'package:opennutritracker/core/presentation/main_screen.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -35,7 +41,12 @@ import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_det
 import 'package:opennutritracker/features/onboarding/onboarding_screen.dart';
 import 'package:opennutritracker/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/profile/presentation/screens/manage_profiles_screen.dart';
+import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/scanner/scanner_screen.dart';
+import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
+import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -221,6 +232,73 @@ const _bagel = {
   'meal': 'lunch',
 };
 
+final _active = ProfileEntity(
+  id: 'a',
+  name: 'Ann',
+  createdAt: DateTime(2026),
+  boxSuffix: 'a',
+);
+final _other = ProfileEntity(
+  id: 'b',
+  name: 'Ben',
+  createdAt: DateTime(2026, 2),
+  boxSuffix: 'b',
+);
+
+class _TwoProfiles extends Fake implements GetProfilesUsecase {
+  @override
+  String get activeProfileId => _active.id;
+
+  @override
+  List<ProfileEntity> getProfiles() => [_active, _other];
+
+  @override
+  ProfileEntity? getActiveProfile() => _active;
+}
+
+class _SlowSwitch extends Fake implements SwitchProfileUsecase {
+  final Completer<void> repairs;
+
+  _SlowSwitch(this.repairs);
+
+  @override
+  Future<void> switchProfile(ProfileEntity profile) => repairs.future;
+}
+
+class _SlowDelete extends Fake implements DeleteProfileUsecase {
+  final Completer<void> deleted;
+
+  _SlowDelete(this.deleted);
+
+  @override
+  Future<void> deleteProfile(ProfileEntity profile) => deleted.future;
+}
+
+class _OnboardedUser extends Fake implements UserRepository {
+  @override
+  Future<bool> hasUserData() async => true;
+}
+
+class _NoWidget extends Fake implements CalorieWidgetStore {
+  @override
+  Future<void> clear() async {}
+}
+
+class _IdleRecipesBloc extends Fake implements RecipesBloc {
+  @override
+  void add(RecipesEvent event) {}
+}
+
+class _IdleCustomMealsBloc extends Fake implements CustomMealsBloc {
+  @override
+  void add(CustomMealsEvent event) {}
+}
+
+class _IdleSettingsBloc extends Fake implements SettingsBloc {
+  @override
+  void add(SettingsEvent event) {}
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('com.opennutritracker/app_shortcuts');
@@ -269,6 +347,24 @@ void main() {
         ),
       );
   });
+
+  /// A profile switch whose last steps wait for [repairs].
+  late _SlowSwitch switcher;
+  ProfileSwitchCoordinator registerSwitch({required Completer<void> repairs}) {
+    switcher = _SlowSwitch(repairs);
+    final coordinator = ProfileSwitchCoordinator(
+      switcher,
+      _OnboardedUser(),
+      calorieWidgetStore: _NoWidget(),
+    );
+    locator
+      ..registerSingleton<GetProfilesUsecase>(_TwoProfiles())
+      ..registerSingleton<ProfileSwitchCoordinator>(coordinator)
+      ..registerSingleton<RecipesBloc>(_IdleRecipesBloc())
+      ..registerSingleton<CustomMealsBloc>(_IdleCustomMealsBloc())
+      ..registerSingleton<SettingsBloc>(_IdleSettingsBloc());
+    return coordinator;
+  }
 
   tearDown(() async {
     messenger.setMockMethodCallHandler(channel, null);
@@ -572,6 +668,62 @@ void main() {
       ),
     );
     await settle(tester);
+    expect(fieldText(tester, 'quick-add-title'), 'Bagel');
+  });
+
+  // The boxes are open again long before the new profile's main screen, which
+  // takes a form opened in between with it.
+  testWidgets('one that runs late in a profile switch waits too', (
+    tester,
+  ) async {
+    final navigator = await pumpApp(tester);
+    final coordinator = registerSwitch(repairs: Completer());
+    unawaited(coordinator.switchTo(navigator.context, _other));
+    await run(tester, [_bagel]);
+    expect(find.byType(QuickAddBottomSheet), findsNothing);
+    expect(pending, hasLength(1));
+
+    switcher.repairs.complete();
+    await settle(tester);
+    expect(fieldText(tester, 'quick-add-title'), 'Bagel');
+  });
+
+  testWidgets('one that runs while the active profile is deleted waits too', (
+    tester,
+  ) async {
+    final navigator = await pumpApp(tester);
+    registerSwitch(repairs: Completer()..complete());
+    final deleted = Completer<void>();
+    locator.registerSingleton<DeleteProfileUsecase>(_SlowDelete(deleted));
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(builder: (_) => const ManageProfilesScreen()),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byIcon(Icons.delete_outline).first);
+    await settle(tester);
+    await tester.tap(find.text(l10nEn.dialogDeleteLabel));
+    await settle(tester);
+    await run(tester, [_bagel]);
+    expect(find.byType(QuickAddBottomSheet), findsNothing);
+    expect(pending, hasLength(1));
+
+    deleted.complete();
+    await settle(tester);
+    expect(fieldText(tester, 'quick-add-title'), 'Bagel');
+  });
+
+  testWidgets('one that runs after a failed profile switch opens', (
+    tester,
+  ) async {
+    final navigator = await pumpApp(tester);
+    final coordinator = registerSwitch(repairs: Completer());
+    final switching = coordinator.switchTo(navigator.context, _other);
+    final failed = expectLater(switching, throwsStateError);
+    switcher.repairs.completeError(StateError('disk full'));
+    await failed;
+    await run(tester, [_bagel]);
     expect(fieldText(tester, 'quick-add-title'), 'Bagel');
   });
 

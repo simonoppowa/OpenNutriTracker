@@ -35,7 +35,27 @@ class ProfileSwitchCoordinator {
     CalorieWidgetStore? calorieWidgetStore,
   }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore();
 
-  Future<void> switchTo(BuildContext context, ProfileEntity profile) async {
+  static int _switches = 0;
+
+  /// Whether the profile is being changed. It ends with the new profile's
+  /// first screen on the navigator, later than the swap of the boxes, and
+  /// that screen takes whatever was open with it.
+  static bool get isSwitching => _switches > 0;
+
+  /// Runs [change], which ends in a switch, with [isSwitching] set.
+  static Future<T> whileSwitching<T>(Future<T> Function() change) async {
+    _switches++;
+    try {
+      return await change();
+    } finally {
+      _switches--;
+    }
+  }
+
+  Future<void> switchTo(BuildContext context, ProfileEntity profile) =>
+      whileSwitching(() => _switchTo(context, profile));
+
+  Future<void> _switchTo(BuildContext context, ProfileEntity profile) async {
     // Remember where we came from. If we end up routing into onboarding
     // (the target has no user data yet — e.g. a just-added profile), this
     // is the profile to fall back to if the user backs out before
@@ -55,10 +75,9 @@ class ProfileSwitchCoordinator {
 
     if (hasUserData) {
       reloadTabBlocs();
-      Navigator.of(context).pushNamedAndRemoveUntil(
-        NavigationOptions.mainRoute,
-        (route) => false,
-      );
+      Navigator.of(
+        context,
+      ).pushNamedAndRemoveUntil(NavigationOptions.mainRoute, (route) => false);
     } else {
       Navigator.of(context).pushNamedAndRemoveUntil(
         NavigationOptions.onboardingRoute,
