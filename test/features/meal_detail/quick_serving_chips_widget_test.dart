@@ -12,6 +12,7 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dar
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_bottom_sheet.dart';
+import 'package:opennutritracker/features/meal_detail/util/package_portion.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 // Widget-side counterpart to `quick_serving_option_test.dart`. Drives the
@@ -98,6 +99,37 @@ Future<void> _pumpSheet(
 }
 
 void main() {
+  testWidgets('the package chip and unit (#1755) fit a narrow screen with '
+      'large text', (tester) async {
+    tester.view.physicalSize = const Size(320, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final product = MealEntity(
+      code: 'package-chip-test',
+      name: 'Test product',
+      url: null,
+      mealQuantity: '87.5',
+      mealUnit: 'g',
+      servingQuantity: null,
+      servingUnit: 'g',
+      servingSize: null,
+      nutriments: _nutriments,
+      source: MealSourceEntity.off,
+    );
+    await _pumpSheet(
+      tester,
+      product: product,
+      quantityController: TextEditingController(text: '1'),
+      onChanged: (_, _) {},
+      initialUnit: packageUnitFor(product),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('1 package (87.5 g)'), findsNWidgets(2));
+  });
+
   testWidgets('renders one chip per option with a stable ASCII identifier', (
     tester,
   ) async {

@@ -44,7 +44,12 @@ MealEntity _product(Object? quantity, String? size) =>
     );
 
 /// A row as an earlier version stored it, zero serving included.
-MealDBO _stored(double? quantity, String? size, {String unit = 'g'}) {
+MealDBO _stored(
+  double? quantity,
+  String? size, {
+  String unit = 'g',
+  String? package,
+}) {
   final row = MealDBO.fromMealEntity(_product(null, null));
   return MealDBO(
     code: row.code,
@@ -53,7 +58,7 @@ MealDBO _stored(double? quantity, String? size, {String unit = 'g'}) {
     thumbnailImageUrl: row.thumbnailImageUrl,
     mainImageUrl: row.mainImageUrl,
     url: row.url,
-    mealQuantity: row.mealQuantity,
+    mealQuantity: package ?? row.mealQuantity,
     mealUnit: unit,
     servingQuantity: quantity,
     servingUnit: unit,
@@ -216,7 +221,11 @@ void main() {
     }
 
     testWidgets('a drink opens on 1 fl oz in imperial', (tester) async {
-      final meal = MealEntity.fromMealDBO(_stored(0, '0 ml', unit: 'ml'));
+      // A bottle too large to be one portion; a small one opens on the whole
+      // package (#1755).
+      final meal = MealEntity.fromMealDBO(
+        _stored(0, '0 ml', unit: 'ml', package: '1000'),
+      );
       final item = await _quickAdd(tester, meal, imperial: true);
       expect((item.quantity, item.unit), (1, 'fl.oz'));
       expect(item.amount, closeTo(29.57, 0.01));
