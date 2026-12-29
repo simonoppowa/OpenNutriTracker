@@ -599,7 +599,7 @@ Future<void> initLocator() async {
     ),
   );
   locator.registerLazySingleton<ExportWeightsToHealthUsecase>(
-    () => ExportWeightsToHealthUsecase(locator(), locator()),
+    () => ExportWeightsToHealthUsecase(locator(), locator(), locator()),
   );
   locator.registerLazySingleton<GetFavouriteMealsUsecase>(
     () => GetFavouriteMealsUsecase(locator()),

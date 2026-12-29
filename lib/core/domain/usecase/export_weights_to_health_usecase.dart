@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_weight_store.dart';
 import 'package:opennutritracker/core/data/repository/health_weight_repository.dart';
+import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/core/domain/entity/health_weight_record.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
@@ -33,6 +34,7 @@ class ExportWeightsToHealthUsecase {
   final _log = Logger('ExportWeightsToHealthUsecase');
   final HealthWeightStore _store;
   final HealthWeightRepository _repository;
+  final WeightLogRepository _weightLog;
   final DateTime Function() _clock;
 
   /// The run under way. Two at once could each remove what is at a record's
@@ -42,7 +44,8 @@ class ExportWeightsToHealthUsecase {
 
   ExportWeightsToHealthUsecase(
     this._store,
-    this._repository, {
+    this._repository,
+    this._weightLog, {
     DateTime Function() clock = DateTime.now,
   }) : _clock = clock;
 
@@ -199,10 +202,14 @@ class ExportWeightsToHealthUsecase {
       // Everything is read again after each wait: the user can switch
       // profiles, turn the export off or change this very weight meanwhile.
       if (!startedOn.isCurrent || !_repository.isExportEnabled) return;
+      // A change that waited can be older than the log: a restored backup
+      // replaces weights without telling this class.
+      final logged = await _weightLog.getEntry(DateTime.parse(day));
+      if (!startedOn.isCurrent || !_repository.isExportEnabled) return;
       final record = _repository.records[day];
       if (record == null || !record.isPending) continue;
+      final weightKg = record.toDelete ? null : logged?.weightKg;
       try {
-        final weightKg = record.weightToWrite;
         if (weightKg != null) {
           await _store.put(record.time, weightKg);
         } else {
@@ -218,7 +225,7 @@ class ExportWeightsToHealthUsecase {
       if (_repository.records[day] != record) continue;
       await _repository.setRecord(
         day,
-        record.toDelete ? null : HealthWeightRecord.settled(record.time),
+        weightKg == null ? null : HealthWeightRecord.settled(record.time),
       );
     }
   }

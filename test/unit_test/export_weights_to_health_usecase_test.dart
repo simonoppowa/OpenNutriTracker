@@ -143,6 +143,7 @@ void main() {
       platform: HealthTargetPlatform.ios,
     ),
     repository,
+    log,
     clock: tick,
   );
 
@@ -484,6 +485,21 @@ void main() {
       status = await export.getStatus();
       expect(status.isPermitted, isTrue);
       expect(status.pendingCount, 0);
+    });
+
+    // A restored backup changes the log without telling the export.
+    test('a weight that waited is written as the log has it by then', () async {
+      health.permitted = false;
+      await save(today, 80);
+      await save(daysAgo(1), 81);
+      await log.addEntry(WeightLogEntity(date: today, weightKg: 78));
+      await log.deleteEntry(daysAgo(1));
+
+      health.permitted = true;
+      await export.writePending();
+
+      expect(health.weights, [78]);
+      expect(pending(), 0);
     });
 
     test('health store gone: the weight is logged and waits', () async {
