@@ -65,7 +65,12 @@ class ImportRecipesJsonUsecase {
       return null;
     }
 
-    final file = File(picked.path!);
+    return importFromFile(picked.path!);
+  }
+
+  /// [importFromPickedFile] for a file that is already chosen (#621).
+  Future<ImportRecipesJsonResult> importFromFile(String path) async {
+    final file = File(path);
     if (await file.length() > SchemaOrgRecipeParser.maxFileBytes) {
       return const ImportRecipesJsonResult.toReview(
         RecipeFileContent(

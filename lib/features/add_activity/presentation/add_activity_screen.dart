@@ -153,6 +153,11 @@ class _AddActivityScreenState extends State<AddActivityScreen>
                           }
                           if (state is ActivitiesLoadedState) {
                             final physicalActivities = state.activities;
+                            if (physicalActivities.isEmpty) {
+                              // Flexible, so that it scrolls above an open
+                              // keyboard instead of overflowing.
+                              return const Flexible(child: NoResultsWidget());
+                            }
                             return Flexible(
                               child: ListView.builder(
                                 itemCount: physicalActivities.length,
@@ -167,10 +172,12 @@ class _AddActivityScreenState extends State<AddActivityScreen>
                             );
                           }
                           if (state is ActivitiesFailedState) {
-                            return ErrorDialog(
-                              errorText: S.of(context).errorLoadingActivities,
-                              onRefreshPressed:
-                                  _onActivitiesRefreshButtonPressed,
+                            return Flexible(
+                              child: ErrorDialog(
+                                errorText: S.of(context).errorLoadingActivities,
+                                onRefreshPressed:
+                                    _onActivitiesRefreshButtonPressed,
+                              ),
                             );
                           }
                           return const SizedBox();
@@ -210,13 +217,17 @@ class _AddActivityScreenState extends State<AddActivityScreen>
                                       },
                                     ),
                                   )
-                                : const NoResultsWidget();
+                                // Bounded, so it scrolls where it does not
+                                // fit instead of overflowing.
+                                : const Flexible(child: NoResultsWidget());
                           }
                           if (state is RecentActivitiesFailedState) {
-                            return ErrorDialog(
-                              errorText: S.of(context).errorLoadingActivities,
-                              onRefreshPressed:
-                                  _onRecentActivitiesRefreshButtonPressed,
+                            return Flexible(
+                              child: ErrorDialog(
+                                errorText: S.of(context).errorLoadingActivities,
+                                onRefreshPressed:
+                                    _onRecentActivitiesRefreshButtonPressed,
+                              ),
                             );
                           }
                           return const SizedBox();

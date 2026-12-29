@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/utils/day_range.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
@@ -25,6 +26,12 @@ part 'export_import_state.dart';
 
 class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
   static const exportZipFileName = 'opennutritracker-export.zip';
+
+  /// Names its days, so the zips of two periods cannot be mixed up and
+  /// neither passes for a full backup.
+  static String rangeExportZipFileName(DayRange range) =>
+      'opennutritracker-export-${range.startKey}-to-${range.endKey}.zip';
+
   static const userActivityJsonFileName = 'user_activity.json';
   static const userIntakeJsonFileName = 'user_intake.json';
   static const trackedDayJsonFileName = 'user_tracked_day.json';
@@ -66,8 +73,9 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
       try {
         emit(ExportImportLoadingState());
 
+        final range = event.range;
         final result = await _exportDataUsecase.exportData(
-          exportZipFileName,
+          range == null ? exportZipFileName : rangeExportZipFileName(range),
           userActivityJsonFileName,
           userIntakeJsonFileName,
           trackedDayJsonFileName,
@@ -77,6 +85,7 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
           format: event.format,
           goalSettingsJsonFileName: goalSettingsJsonFileName,
           favouriteJsonFileName: favouriteJsonFileName,
+          range: range,
         );
 
         if (result != null) {
@@ -94,7 +103,7 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
         emit(ExportImportLoadingState());
 
         final result = event.format == ExportFormat.csv
-            ? await _importDataUsecase.importDataCsv()
+            ? await _importDataUsecase.importDataCsv(filePath: event.filePath)
             : await _importDataUsecase.importData(
                 userActivityJsonFileName,
                 userIntakeJsonFileName,
@@ -104,6 +113,7 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
                 customActivityTemplateJsonFileName,
                 goalSettingsJsonFileName: goalSettingsJsonFileName,
                 favouriteJsonFileName: favouriteJsonFileName,
+                filePath: event.filePath,
               );
         if (result) {
           await _syncTodayGoals();
@@ -127,10 +137,13 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
         if (result == null) {
           // User cancelled the file picker — go back to initial.
           emit(ExportImportInitial());
+        } else if (result.imported == 0) {
+          emit(CsvImportErrorState(result.errorMessages));
         } else {
           emit(CsvImportResultState(
             imported: result.imported,
             skipped: result.skipped,
+            errorMessages: result.errorMessages,
             anyHadBarcode: result.anyImportedHadBarcode,
           ));
           _reloadEntries();
@@ -140,7 +153,7 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
         _emitImportFailed(
           emit,
           e,
-          otherwise: CsvImportErrorState(e.toString()),
+          otherwise: const CsvImportErrorState([]),
         );
       }
     });
@@ -151,10 +164,13 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
         final result = await _importRecipesCsvUsecase.importFromPickedFile();
         if (result == null) {
           emit(ExportImportInitial());
+        } else if (result.imported == 0) {
+          emit(CsvImportErrorState(result.errorMessages));
         } else {
           emit(RecipeCsvImportResultState(
             imported: result.imported,
             skipped: result.skippedRows,
+            errorMessages: result.errorMessages,
           ));
           _reloadEntries();
         }
@@ -163,7 +179,7 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
         _emitImportFailed(
           emit,
           e,
-          otherwise: CsvImportErrorState(e.toString()),
+          otherwise: const CsvImportErrorState([]),
         );
       }
     });
@@ -202,7 +218,10 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
     on<ImportMealsJsonEvent>((event, emit) async {
       try {
         emit(ExportImportLoadingState());
-        final result = await _importMealsJsonUsecase.importFromPickedFile();
+        final filePath = event.filePath;
+        final result = filePath == null
+            ? await _importMealsJsonUsecase.importFromPickedFile()
+            : await _importMealsJsonUsecase.importFromFile(filePath);
         if (result == null) {
           // User cancelled the file picker.
           emit(ExportImportInitial());
@@ -229,7 +248,10 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
     on<ImportRecipesJsonEvent>((event, emit) async {
       try {
         emit(ExportImportLoadingState());
-        final result = await _importRecipesJsonUsecase.importFromPickedFile();
+        final filePath = event.filePath;
+        final result = filePath == null
+            ? await _importRecipesJsonUsecase.importFromPickedFile()
+            : await _importRecipesJsonUsecase.importFromFile(filePath);
         if (result == null) {
           emit(ExportImportInitial());
         } else if (result.toReview case final content?) {
