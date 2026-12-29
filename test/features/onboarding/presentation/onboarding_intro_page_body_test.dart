@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -254,6 +255,112 @@ void main() {
     await tester.pump();
 
     expect(lastPolicy, isTrue);
+  });
+
+  group('a screen reader', () {
+    /// The elements it stops at, from the first checkbox to the demo button.
+    List<SemanticsNode> stops(WidgetTester tester, S s) {
+      final all = tester.semantics.simulatedAccessibilityTraversal().toList();
+      final intro = all.indexWhere(
+        (node) => node.label == s.onboardingIntroDescription,
+      );
+      final demo = all.indexWhere(
+        (node) => node.label == s.onboardingTryDemoLabel,
+      );
+      return all.sublist(intro + 1, demo);
+    }
+
+    void act(WidgetTester tester, SemanticsNode node) =>
+        node.owner!.performAction(node.id, SemanticsAction.tap);
+
+    for (final locale in const [Locale('en'), Locale('de')]) {
+      testWidgets('finds two named checkboxes and the link ($locale)', (
+        tester,
+      ) async {
+        final s = lookupS(locale);
+        await pumpIntroPage(
+          tester,
+          onSetPageContent: (_, _) {},
+          locale: locale,
+        );
+
+        final [policy, link, data] = stops(tester, s);
+        for (final (box, label) in [
+          (policy, s.readLabel),
+          (data, s.dataCollectionLabel),
+        ]) {
+          expect(
+            box,
+            isSemantics(
+              label: label,
+              hasCheckedState: true,
+              isChecked: false,
+              hasEnabledState: true,
+              isEnabled: true,
+              isButton: false,
+              hasTapAction: true,
+            ),
+          );
+        }
+        expect(link, isSemantics(isLink: true, hasTapAction: true));
+        expect(link.label.trim(), s.privacyPolicyLabel);
+      });
+    }
+
+    testWidgets('checks each box, and hears that it is checked', (
+      tester,
+    ) async {
+      (bool, bool)? reported;
+      await pumpIntroPage(
+        tester,
+        onSetPageContent: (policy, data) => reported = (policy, data),
+      );
+
+      act(tester, stops(tester, l10nEn).first);
+      await tester.pump();
+      expect(reported, (true, false));
+      expect(stops(tester, l10nEn).first, isSemantics(isChecked: true));
+      expect(stops(tester, l10nEn).last, isSemantics(isChecked: false));
+
+      act(tester, stops(tester, l10nEn).last);
+      await tester.pump();
+      expect(reported, (true, true));
+      expect(stops(tester, l10nEn).last, isSemantics(isChecked: true));
+
+      act(tester, stops(tester, l10nEn).first);
+      await tester.pump();
+      expect(reported, (false, true));
+      expect(stops(tester, l10nEn).first, isSemantics(isChecked: false));
+    });
+
+    testWidgets('opens the policy without checking the box', (tester) async {
+      final launcher = _RecordingLauncher()..install();
+      addTearDown(_RecordingLauncher.remove);
+      var reports = 0;
+      await pumpIntroPage(tester, onSetPageContent: (_, _) => reports++);
+
+      act(tester, stops(tester, l10nEn)[1]);
+      await tester.pumpAndSettle();
+
+      expect(launcher.launched, [URLConst.privacyPolicyURLEn]);
+      expect(reports, 0);
+    });
+  });
+
+  // tools/adb/walk-onboarding.sh taps the middle of the node with this id. The
+  // middle of the whole row can be the link.
+  testWidgets('the id of the policy checkbox marks the box, not the row', (
+    tester,
+  ) async {
+    await pumpIntroPage(tester, onSetPageContent: (_, _) {});
+
+    final id = find.semantics.byPredicate(
+      (node) => node.identifier == 'onboarding-checkbox-privacy',
+    );
+    expect(
+      id.evaluate().single.rect.size,
+      tester.getSize(find.byType(Checkbox).first),
+    );
   });
 
   group('the privacy policy link follows the device language', () {
