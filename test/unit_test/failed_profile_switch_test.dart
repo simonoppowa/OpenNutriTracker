@@ -1,15 +1,22 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_nutriments_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_gender_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_pal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
+import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/create_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
@@ -20,9 +27,15 @@ import 'package:opennutritracker/core/utils/hive_storage_integrity_exception.dar
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/profile_bootstrap.dart';
 import 'package:opennutritracker/core/utils/secure_app_storage_provider.dart';
+import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/profile/presentation/screens/manage_profiles_screen.dart';
+import 'package:opennutritracker/generated/l10n.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
+
+import '../helpers/test_l10n.dart';
 
 class _FakePathProvider extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -282,6 +295,72 @@ void main() {
     expect(db().activeProfileId, ben.id);
     expect(foods(), ['of Ben']);
     expect(locator<GetProfilesUsecase>().getProfiles(), hasLength(1));
+  });
+
+  testWidgets('after such a deletion, a change on Home reaches the profile '
+      'that stayed', (tester) async {
+    // Settings reads it when the tabs reload.
+    PackageInfo.setMockInitialValues(
+      appName: 'OpenNutriTracker',
+      packageName: 'com.example.opennutritracker',
+      version: '1.2.0',
+      buildNumber: '46',
+      buildSignature: '',
+    );
+    await tester.runAsync(() async {
+      Future<void> pumpUntil(bool Function() done) async {
+        for (var i = 0; i < 400 && !done(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+        expect(done(), isTrue);
+      }
+
+      await locator<UserDataSource>().saveUserData(
+        UserDBO(
+          birthday: DateTime(1990, 6, 15),
+          heightCM: 180,
+          weightKG: 80,
+          gender: UserGenderDBO.male,
+          goal: UserWeightGoalDBO.maintainWeight,
+          pal: UserPALDBO.active,
+        ),
+      );
+      final home = locator<HomeBloc>()..add(const LoadItemsEvent());
+      await pumpUntil(() => home.state is HomeLoadedState);
+      damage(HiveDBProvider.trackedDayBoxName, ben);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          localizationsDelegates: S.localizationsDelegates,
+          supportedLocales: S.supportedLocales,
+          home: ManageProfilesScreen(),
+        ),
+      );
+      await pumpUntil(find.byType(FloatingActionButton).tryEvaluate);
+      final reloaded = home.stream.firstWhere((s) => s is HomeLoadedState);
+      await tester.tap(
+        find.descendant(
+          of: find.widgetWithText(ListTile, l10nEn.profileActiveLabel),
+          matching: find.byIcon(Icons.delete_outline),
+        ),
+      );
+      final confirm = find.text(l10nEn.dialogDeleteLabel);
+      await pumpUntil(confirm.tryEvaluate);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(confirm);
+      await pumpUntil(
+        find.text(l10nEn.switchProfileFailedSnackbar).tryEvaluate,
+      );
+      expect(locator<GetProfilesUsecase>().getProfiles(), hasLength(2));
+
+      await reloaded.timeout(const Duration(seconds: 10));
+      await home.deleteIntakeItem(
+        IntakeEntity.fromIntakeDBO(db().intakeBox.values.single),
+      );
+      expect(foods(), isEmpty);
+    });
+    await expectInAnna();
   });
 
   test('a new profile that cannot be opened stays in the list for another '

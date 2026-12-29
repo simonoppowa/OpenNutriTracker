@@ -68,8 +68,14 @@ class _Switch extends Fake implements SwitchProfileUsecase {
 
 /// Like the real boxes, cannot be read during a switch.
 class _Users extends Fake implements UserRepository {
+  bool failsOnce = false;
+
   @override
   Future<bool> hasUserData() async {
+    if (failsOnce) {
+      failsOnce = false;
+      throw StateError('cannot read');
+    }
     if (!ProfileStamp.now().isCurrent) throw StateError('switching');
     return true;
   }
@@ -152,6 +158,7 @@ void main() {
   late _Widget widget;
   late _Home home;
   late _Trends trends;
+  late _Users users;
 
   setUp(() {
     profiles = _Profiles();
@@ -160,13 +167,14 @@ void main() {
     widget = _Widget();
     home = _Home();
     trends = _Trends();
+    users = _Users();
     locator
       ..registerSingleton<GetProfilesUsecase>(profiles)
       ..registerSingleton<DeleteProfileUsecase>(delete)
       ..registerSingleton(
         ProfileSwitchCoordinator(
           switchProfile,
-          _Users(),
+          users,
           calorieWidgetStore: widget,
         ),
       )
@@ -286,6 +294,30 @@ void main() {
     expect(find.text('Anna'), findsOneWidget);
     expect(find.text(l10nEn.profileActiveLabel), findsOneWidget);
     expect(mainRoute, findsNothing);
+    // What was loading during the attempt could not read the boxes.
+    expect(home.loads, 1);
+    expect(trends.reloads, 1);
+  });
+
+  testWidgets('an error after the new profile was opened still reloads the '
+      'tabs, which stay on the page of the old one', (tester) async {
+    await pump(tester, const Scaffold(body: ProfileSwitcherHeader()));
+    final context = tester.element(find.byType(ProfileSwitcherHeader));
+    users.failsOnce = true;
+    Object? error;
+    unawaited(
+      locator<ProfileSwitchCoordinator>()
+          .switchTo(context, _profile('Cleo'))
+          .catchError((Object e) => error = e),
+    );
+    await finish(tester);
+
+    expect(error, isStateError);
+    expect(profiles.activeProfileId, 'Cleo');
+    expect(home.loads, 1);
+    expect(trends.reloads, 1);
+    // The switch itself worked.
+    expect(message, findsNothing);
   });
 
   testWidgets('another error while deleting is not taken for a failed '

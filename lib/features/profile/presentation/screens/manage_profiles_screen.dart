@@ -103,6 +103,7 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
     } catch (_) {
       final activeId = locator<GetProfilesUsecase>().activeProfileId;
       if (!wasActive || activeId != profile.id) rethrow;
+      ProfileSwitchCoordinator.reloadShownTabs();
       if (messenger.mounted) {
         ProfileSwitchCoordinator.showSwitchFailed(messenger);
       }

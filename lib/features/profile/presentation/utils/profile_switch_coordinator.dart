@@ -58,26 +58,32 @@ class ProfileSwitchCoordinator {
       // Another switch is running, and does the rest.
       if (!ProfileStamp.now().isCurrent) return;
       final active = locator<GetProfilesUsecase>().getActiveProfile();
-      // Arrived, so it was not the switch that failed.
-      if (active?.id == profile.id) rethrow;
       // Without an active profile the app shows its recovery screen.
       if (active == null) return;
-      if (!alone && context.mounted) {
+      // Then it was not the switch that failed.
+      final arrived = active.id == profile.id;
+      if (!arrived && !alone && context.mounted) {
         // This one may have overtaken a switch to the now active profile
         // before the screens moved there.
         await _switchAndRoute(context, active);
       } else if (await _userRepository.hasUserData()) {
-        // What was loading during the attempt could not read the boxes.
-        reloadTabBlocs();
-        // Its page stays as well; after a switch that works it loads anew.
-        locator<TrendsBloc>().add(const RefreshTrendsEvent());
+        reloadShownTabs();
       }
+      if (arrived) rethrow;
       if (messenger != null && messenger.mounted) {
         showSwitchFailed(messenger);
       }
     } finally {
       _running--;
     }
+  }
+
+  /// Reloads the tabs when a failed switch leaves their pages in place: what
+  /// was loading during the attempt could not read the boxes. Trends too,
+  /// whose page loads anew only after a switch that worked.
+  static void reloadShownTabs() {
+    reloadTabBlocs();
+    locator<TrendsBloc>().add(const RefreshTrendsEvent());
   }
 
   static void showSwitchFailed(ScaffoldMessengerState messenger) => messenger
