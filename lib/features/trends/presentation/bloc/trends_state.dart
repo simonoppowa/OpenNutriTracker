@@ -21,9 +21,9 @@ class TrendsLoaded extends TrendsState {
   final List<TrackedDayEntity> days; // tracked days over the selected window
   final List<TrackedDayEntity> priorWeek; // the 7 days before this week
   final List<WeightLogEntity> weight; // full weight history, windowed in the UI
-  // The day right before the window, if tracked: a streak that runs up to
-  // yesterday can start there (#549). Null for "All", which has none.
-  final TrackedDayEntity? dayBeforeWindow;
+  // Every tracked day before the window, for the streak card only: a streak
+  // does not end where the picked range starts.
+  final List<TrackedDayEntity> daysBeforeWindow;
   final BodyWeightUnit bodyWeightUnit;
   final double? targetWeightKg; // user's #119 target, for the chart reference
   final Map<DateTime, int> waterByDay; // ml logged per calendar day
@@ -35,6 +35,7 @@ class TrendsLoaded extends TrendsState {
   // The configured day start (#139), in minutes after midnight, so the
   // cards' windows end on the same logical today as the bloc's ranges.
   final int dayStartMinutes;
+  final List<TrendsChart> chartOrder; // #531
 
   const TrendsLoaded({
     required this.rangeDays,
@@ -42,7 +43,7 @@ class TrendsLoaded extends TrendsState {
     required this.days,
     required this.priorWeek,
     required this.weight,
-    this.dayBeforeWindow,
+    this.daysBeforeWindow = const [],
     required this.bodyWeightUnit,
     required this.targetWeightKg,
     required this.waterByDay,
@@ -50,6 +51,7 @@ class TrendsLoaded extends TrendsState {
     this.usesImperialFoodUnits = false,
     this.loggedDays,
     this.dayStartMinutes = 0,
+    this.chartOrder = TrendsChart.values,
   });
 
   /// The Diary's today, which every window on the page ends on.
@@ -75,7 +77,7 @@ class TrendsLoaded extends TrendsState {
         days,
         priorWeek,
         weight,
-        dayBeforeWindow,
+        daysBeforeWindow,
         bodyWeightUnit,
         targetWeightKg,
         waterByDay,
@@ -83,6 +85,7 @@ class TrendsLoaded extends TrendsState {
         usesImperialFoodUnits,
         loggedDays,
         dayStartMinutes,
+        chartOrder,
       ];
 }
 

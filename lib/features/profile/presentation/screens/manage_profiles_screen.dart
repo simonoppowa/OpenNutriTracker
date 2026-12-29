@@ -107,6 +107,9 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
                   Semantics(
                     identifier: 'manage-profiles-edit',
                     child: IconButton(
+                      tooltip:
+                          '${s.editProfileTitle}: '
+                          '${profileDisplayName(context, profile)}',
                       icon: const Icon(Icons.edit_outlined),
                       onPressed: () => _onEdit(profile),
                     ),
@@ -115,8 +118,11 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
                     Semantics(
                       identifier: 'manage-profiles-delete',
                       child: IconButton(
+                        tooltip:
+                            '${s.dialogDeleteLabel}: '
+                            '${profileDisplayName(context, profile)}',
                         icon: const Icon(Icons.delete_outline),
-                        onPressed: () => _onDelete(profile),
+                        onPressed: () => _deleteOrExplain(profile),
                       ),
                     ),
                 ],
@@ -151,21 +157,50 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
   }
 
   Future<void> _onEdit(ProfileEntity profile) async {
-    final saved = await Navigator.of(context).push<bool>(
+    await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => ProfileEditorScreen(profile: profile),
+        builder: (_) => ProfileEditorScreen(
+          profile: profile,
+          // Not the editor's result: Back during the save closes the editor
+          // before the new name is stored.
+          onSaved: () {
+            if (mounted) setState(_reload);
+          },
+        ),
       ),
     );
-    if (saved == true && mounted) setState(_reload);
+  }
+
+  /// Deleting the active profile first switches to another one. When that
+  /// fails, nothing was deleted, and the message says so.
+  Future<void> _deleteOrExplain(ProfileEntity profile) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final wasActive = profile.id == _activeId;
+    try {
+      await _onDelete(profile);
+    } catch (_) {
+      final activeId = locator<GetProfilesUsecase>().activeProfileId;
+      if (!wasActive || activeId != profile.id) rethrow;
+      ProfileSwitchCoordinator.reloadShownTabs();
+      if (messenger.mounted) {
+        ProfileSwitchCoordinator.showSwitchFailed(messenger);
+      }
+    }
   }
 
   Future<void> _onDelete(ProfileEntity profile) async {
     final s = S.of(context);
+    final navigator = Navigator.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(s.deleteProfileConfirmTitle),
-        content: Text(s.deleteProfileConfirmContent),
+        // Its text would be cut off at a large font on a small screen.
+        scrollable: true,
+        content: Text(
+          '${profileDisplayName(context, profile)}\n\n'
+          '${s.deleteProfileConfirmContent}',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -180,18 +215,25 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
     );
     if (confirmed != true) return;
 
-    // Deleting the active profile switches to another first, which routes
-    // away from this screen — so let the coordinator take over and stop.
+    // Deleting the active profile switches to another first. The coordinator
+    // moves the tabs onto it, also when the deletion fails after that or this
+    // screen is gone: they would go on showing the deleted profile.
     final wasActive = profile.id == _activeId;
-    await locator<DeleteProfileUsecase>().deleteProfile(profile);
-    if (!mounted) return;
-    if (wasActive) {
-      final fallback = locator<GetProfilesUsecase>().getActiveProfile();
-      if (fallback != null) {
-        await locator<ProfileSwitchCoordinator>().switchTo(context, fallback);
-        return;
+    try {
+      await locator<DeleteProfileUsecase>().deleteProfile(profile);
+    } finally {
+      final active = locator<GetProfilesUsecase>().getActiveProfile();
+      if (wasActive &&
+          active != null &&
+          active.id != profile.id &&
+          navigator.mounted) {
+        await locator<ProfileSwitchCoordinator>().switchTo(
+          navigator.context,
+          active,
+        );
+      } else if (mounted) {
+        setState(_reload);
       }
     }
-    setState(_reload);
   }
 }
