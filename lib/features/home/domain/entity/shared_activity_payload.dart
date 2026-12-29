@@ -95,6 +95,11 @@ class SharedActivityPayload {
         version: version,
         items: rawItems
             .map((e) => SharedActivityItem.fromArray(e as List<dynamic>))
+            // A number too large for a double (`1e400`) decodes to infinity.
+            .map((item) => item.duration.isFinite
+                ? item
+                : throw SharedActivityParseException(
+                    'Duration is not a finite number'))
             .toList(),
       );
     } on SharedActivityParseException {

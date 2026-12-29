@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/json_import_units.dart';
+import 'package:opennutritracker/core/utils/strict_import_values.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 
@@ -234,7 +235,7 @@ class JsonMealImporter {
       if (dateRaw == null || dateRaw.isEmpty) {
         date = DateTime(today.year, today.month, today.day);
       } else {
-        final parsedDate = DateTime.tryParse(dateRaw);
+        final parsedDate = StrictImportValues.tryParseDate(dateRaw);
         if (parsedDate == null) {
           errors.add(
             'Entry $entryNum: date must be ISO-8601 (for example "2026-05-13"); '
@@ -277,16 +278,19 @@ class JsonMealImporter {
       );
 
       final converted = JsonImportUnits.convert(meal);
-      intakes.add(
-        IntakeEntity(
-          id: IdGenerator.getUniqueID(),
-          unit: converted?.unit ?? unit,
-          amount: amount * (converted?.perPasted ?? 1),
-          type: mealType,
-          meal: converted?.meal ?? meal,
-          dateTime: date,
-        ),
+      final intake = IntakeEntity(
+        id: IdGenerator.getUniqueID(),
+        unit: converted?.unit ?? unit,
+        amount: amount * (converted?.perPasted ?? 1),
+        type: mealType,
+        meal: converted?.meal ?? meal,
+        dateTime: date,
       );
+      if (!_isStorable(intake)) {
+        errors.add('Entry $entryNum: the numbers are too large or too small');
+        continue;
+      }
+      intakes.add(intake);
     }
 
     return JsonImportResult(intakes: intakes, errors: errors);
@@ -294,13 +298,35 @@ class JsonMealImporter {
 
   static double? _asDouble(dynamic value) {
     if (value == null) return null;
-    if (value is num) return value.toDouble();
+    if (value is num) return _finite(value.toDouble());
     if (value is String) {
       final trimmed = value.trim();
       if (trimmed.isEmpty) return null;
-      return double.tryParse(trimmed.replaceAll(',', '.'));
+      return _finite(double.tryParse(trimmed.replaceAll(',', '.')));
     }
     return null;
+  }
+
+  /// Null for `"NaN"`, `"Infinity"` and a number too large for a double
+  /// (`1e400`), which `double.parse` and `jsonDecode` accept.
+  static double? _finite(double? value) =>
+      value != null && value.isFinite ? value : null;
+
+  /// Whether the pasted numbers, each finite, still are once converted to the
+  /// app's units and to nutrients per 100 of them.
+  static bool _isStorable(IntakeEntity intake) {
+    final nutriments = intake.meal.nutriments;
+    final serving = intake.meal.servingQuantity ?? 1;
+    return intake.amount > 0 &&
+        serving > 0 &&
+        [
+          intake.amount,
+          serving,
+          nutriments.energyKcal100,
+          nutriments.carbohydrates100,
+          nutriments.fat100,
+          nutriments.proteins100,
+        ].every((value) => _finite(value) != null);
   }
 
   static String _formatNumber(double n) {

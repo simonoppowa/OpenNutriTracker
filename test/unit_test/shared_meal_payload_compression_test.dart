@@ -201,6 +201,21 @@ void main() {
       );
     });
 
+    test('a number that overflows to infinity is refused', () {
+      const valid =
+          '[2,[["4001724039143",100,"g"]],[["Rice",null,"g",100,130]],[]]';
+      expect(SharedMealPayload.fromJsonString(valid).items, hasLength(1));
+      for (final json in [
+        valid.replaceFirst('100', '1e400'),
+        valid.replaceFirst('130', '1e400'),
+      ]) {
+        expect(
+          () => SharedMealPayload.fromJsonString(json),
+          throwsA(isA<SharedMealParseException>()),
+        );
+      }
+    });
+
     test('oversized decompressed payload throws SharedMealParseException', () {
       // A highly compressible blob: 1 MiB of repeated bytes compresses
       // to ~1 KiB but expands well past the 64 KiB cap on decode. A

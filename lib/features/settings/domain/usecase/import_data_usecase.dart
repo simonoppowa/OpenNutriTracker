@@ -25,6 +25,7 @@ import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/json_import_unit_repair.dart';
 import 'package:opennutritracker/core/utils/off_micronutrient_repair.dart';
+import 'package:opennutritracker/core/utils/strict_import_values.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/settings/domain/custom_meal_backup.dart';
@@ -473,19 +474,20 @@ class ImportDataUsecase {
     );
   }
 
-  /// [jsonDecode], but a number too large for a double (`1e400`), which
-  /// decodes to an infinity, is a [FormatException]: stored on the device
-  /// it would make the next JSON export throw. The CSV reader refuses
-  /// `Infinity` the same way.
-  static Object? _decodeFinite(String source) => jsonDecode(
-    source,
-    reviver: (key, value) {
-      if (value is double && !value.isFinite) {
-        throw FormatException('Not a finite number', '$key');
-      }
-      return value;
-    },
-  );
+  /// The keys the bundle's files keep a date under.
+  static const _dateKeys = {
+    'addedAt',
+    'createdAt',
+    'date',
+    'dateTime',
+    'day',
+    'updatedAt',
+  };
+
+  /// [StrictImportValues.decodeJson] for a file of the bundle. The CSV reader
+  /// refuses `Infinity` the same way.
+  static Object? _decodeFinite(String source) =>
+      StrictImportValues.decodeJson(source, dateKeys: _dateKeys);
 
   /// CSV counterpart of [_decodeJsonList].
   List<T> _decodeCsv<T>(ArchiveFile entry, List<T> Function(String) parse) {

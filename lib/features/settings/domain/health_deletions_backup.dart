@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
+import 'package:opennutritracker/core/utils/strict_import_values.dart';
 
 /// The health records the user deleted, as they travel in a JSON backup, as
 /// `health_deletions.json` (#1422). Without them, the health import on a
@@ -78,7 +79,9 @@ class HealthDeletionsBackup {
     }
     return deletions.map((key, value) {
       if (!_isKey(key)) throw const FormatException('Not a deletion key');
-      final at = value is String ? DateTime.tryParse(value) : null;
+      final at = value is String
+          ? StrictImportValues.tryParseDate(value)
+          : null;
       if (at == null) throw FormatException('Not a date', '$value');
       return MapEntry(key, at.toLocal());
     });

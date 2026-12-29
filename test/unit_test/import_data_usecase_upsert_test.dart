@@ -875,6 +875,42 @@ void main() {
         ]).replaceFirst('"energyKcal100":120.0', '"energyKcal100":-1e400'),
         ExportImportBloc.trackedDayJsonFileName: '[]',
       },
+      // `DateTime.parse` reads this as 2 October.
+      'JSON, an intake on 32 September': {
+        ExportImportBloc.userActivityJsonFileName: validActivities,
+        ExportImportBloc.userIntakeJsonFileName: validIntakes.replaceFirst(
+          '2026-10-01',
+          '2026-09-32',
+        ),
+        ExportImportBloc.trackedDayJsonFileName: '[]',
+      },
+      'JSON, an activity on 30 February': {
+        ExportImportBloc.userActivityJsonFileName: validActivities.replaceFirst(
+          '2026-10-01',
+          '2026-02-30',
+        ),
+        ExportImportBloc.userIntakeJsonFileName: validIntakes,
+        ExportImportBloc.trackedDayJsonFileName: '[]',
+      },
+      'JSON, a tracked day in month 13': {
+        ExportImportBloc.userActivityJsonFileName: validActivities,
+        ExportImportBloc.userIntakeJsonFileName: validIntakes,
+        ExportImportBloc.trackedDayJsonFileName: jsonEncode([
+          TrackedDayDBO(
+            day: DateTime(2026, 10, 1),
+            calorieGoal: 2000,
+            caloriesTracked: 0,
+          ).toJson(),
+        ]).replaceFirst('2026-10-01', '2026-13-01'),
+      },
+      'JSON, a weigh-in on 29 February of a common year': {
+        ExportImportBloc.userActivityJsonFileName: validActivities,
+        ExportImportBloc.userIntakeJsonFileName: validIntakes,
+        ExportImportBloc.trackedDayJsonFileName: '[]',
+        ExportImportBloc.weightLogJsonFileName: jsonEncode([
+          {'date': '2026-02-29T08:00:00.000', 'weightKg': 70.0},
+        ]),
+      },
       'JSON, optional template entry malformed': {
         ExportImportBloc.userActivityJsonFileName: validActivities,
         ExportImportBloc.userIntakeJsonFileName: validIntakes,

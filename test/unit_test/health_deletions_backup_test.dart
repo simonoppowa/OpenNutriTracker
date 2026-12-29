@@ -653,6 +653,7 @@ void main() {
       'a number as date': deletions({'ok': at, 'a': 1766600000000}),
       'a null date': deletions({'a': null}),
       'text that is no date': deletions({'a': 'yesterday'}),
+      'a date that does not exist': deletions({'a': '2026-02-30T08:00:00Z'}),
       'an object as date': deletions({
         'a': {'at': at},
       }),

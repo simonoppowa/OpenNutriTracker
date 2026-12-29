@@ -4,6 +4,7 @@ import 'dart:io' show gzip;
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
+import 'package:opennutritracker/core/utils/strict_import_values.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/recipes/domain/entity/shared_recipe_payload.dart';
@@ -360,7 +361,7 @@ class SharedMealPayload {
         jsonString = input;
       }
 
-      final decoded = jsonDecode(jsonString);
+      final decoded = StrictImportValues.decodeJson(jsonString);
       if (decoded is! List) {
         throw SharedMealParseException('Invalid payload format');
       }

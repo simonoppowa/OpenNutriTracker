@@ -8,6 +8,97 @@ import 'package:opennutritracker/core/utils/json_recipe_importer.dart';
 // original JSON supplied a total weight or not.
 
 void main() {
+  group('JsonRecipeImporter.parse refuses numbers that are not real', () {
+    // The second recipe is fine, so each case also shows that only the bad one
+    // is left out.
+    JsonRecipeImportResult parseWith({
+      String recipe = '',
+      String ingredient = '',
+    }) => JsonRecipeImporter.parse(
+      '[{"name":"Bad"$recipe,"ingredients":['
+      '{"name":"Flour","amount":200,"unit":"g","kcalPer100":340$ingredient}]},'
+      '{"name":"Good","ingredients":['
+      '{"name":"Flour","amount":200,"unit":"g","kcalPer100":340}]}]',
+    );
+
+    void expectRefused(JsonRecipeImportResult result, String message) {
+      expect(result.recipes.map((r) => r.recipe.name), ['Good']);
+      expect(result.errors, ['Recipe 1 (Bad)$message']);
+    }
+
+    for (final value in [
+      '"NaN"',
+      '"Infinity"',
+      '"-Infinity"',
+      '"1e400"',
+      '1e400',
+      '-1e400',
+    ]) {
+      test(value, () {
+        const at = ' ingredient 1 (Flour): ';
+        expectRefused(
+          parseWith(ingredient: ',"amount":$value'),
+          '$at"amount" must be a positive number',
+        );
+        for (final key in [
+          'kcalPer100',
+          'carbsPer100',
+          'proteinPer100',
+          'fatPer100',
+        ]) {
+          expectRefused(
+            parseWith(ingredient: ',"$key":$value'),
+            '$at"$key" must be a number',
+          );
+        }
+        expectRefused(
+          parseWith(recipe: ',"totalWeight":$value'),
+          ': "totalWeight" must be a positive finite number',
+        );
+        expectRefused(
+          parseWith(recipe: ',"servings":$value'),
+          ': "servings" must be a number',
+        );
+      });
+    }
+
+    test('a negative amount', () {
+      expectRefused(
+        parseWith(ingredient: ',"amount":-5'),
+        ' ingredient 1 (Flour): "amount" must be a positive number',
+      );
+    });
+
+    test('numbers that only overflow once added up', () {
+      const message = ': the numbers are too large or too small';
+      expectRefused(
+        parseWith(ingredient: ',"amount":1e307,"unit":"kg"'),
+        message,
+      );
+      expectRefused(
+        parseWith(ingredient: ',"amount":1e200,"fatPer100":1e200'),
+        message,
+      );
+      expectRefused(parseWith(recipe: ',"totalWeight":1e-320'), message);
+    });
+
+    test('other values import as before', () {
+      final result = parseWith(
+        recipe: ',"servings":"2,5","totalWeight":"150,5"',
+        ingredient: ',"carbsPer100":"70,5","proteinPer100":null,"fatPer100":""',
+      );
+
+      expect(result.errors, isEmpty);
+      final recipe = result.recipes.first.recipe;
+      expect(recipe.servingsCount, 2);
+      expect(recipe.totalWeightG, 150.5);
+      final flour = recipe.ingredients.single.snapshotMeal.nutriments;
+      expect(flour.carbohydrates100, 70.5);
+      expect(flour.proteins100, isNull);
+      expect(flour.fat100, isNull);
+    });
+  });
+
   group('JsonRecipeImporter.parse totalWeight override flag', () {
     test('sets totalWeightOverridden when the JSON supplies totalWeight', () {
       const json = '''{

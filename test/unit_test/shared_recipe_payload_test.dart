@@ -301,6 +301,19 @@ void main() {
       );
     });
 
+    test('a number that overflows to infinity is refused', () {
+      const valid = '[1,"name",null,null,100,[250,null,null,null,null,null,null],[]]';
+      expect(SharedRecipePayload.fromJsonString(valid).totalWeightG, 100);
+      for (final number in ['100', '250']) {
+        expect(
+          () => SharedRecipePayload.fromJsonString(
+            valid.replaceFirst(number, '1e400'),
+          ),
+          throwsA(isA<SharedRecipeParseException>()),
+        );
+      }
+    });
+
     test('oversized decompressed payload throws SharedRecipeParseException',
         () {
       // 1 MiB of repeated bytes compresses to ~1 KiB but expands well

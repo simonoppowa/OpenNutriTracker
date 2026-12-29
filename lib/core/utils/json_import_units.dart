@@ -190,7 +190,8 @@ class JsonImportUnits {
   static String _short(double value) =>
       _plain(double.parse(value.toStringAsPrecision(8)));
 
-  static String _plain(double value) => value == value.truncateToDouble()
+  static String _plain(double value) =>
+      value.isFinite && value == value.truncateToDouble()
       ? value.toInt().toString()
       : value.toString();
 }

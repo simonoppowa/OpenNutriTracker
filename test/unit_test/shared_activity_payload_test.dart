@@ -50,6 +50,13 @@ void main() {
       );
     });
 
+    test('a duration that overflows to infinity is refused', () {
+      expect(
+        () => SharedActivityPayload.fromJsonString('[1,[["01010",1e400]]]'),
+        throwsA(isA<SharedActivityParseException>()),
+      );
+    });
+
     test('oversized decompressed payload throws SharedActivityParseException',
         () {
       // 1 MiB of repeated bytes compresses to ~1 KiB but expands well

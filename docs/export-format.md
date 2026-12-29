@@ -95,7 +95,8 @@ to today's row whether it was already on the device or came in the zip. Past
 days keep the goals they were logged with. A zip missing a required file, or
 with any file that does not parse, is rejected before anything on the device
 changes; in a CSV file, a number written as `Infinity` or `NaN` counts as not
-parsing. The deletions in `health_deletions.json` are
+parsing, and in a JSON file a date that does not exist, such as `2026-02-30`,
+does too. The deletions in `health_deletions.json` are
 [merged](#health_deletionsjson) with the ones on the device.
 The CSV files also exist so a spreadsheet, a Syncthing-style backup, or external
 tooling can read the same data without going through Hive.

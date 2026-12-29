@@ -209,5 +209,25 @@ void main() {
       expect(addIntake.writtenIntakes, hasLength(3));
       expect(customMealDataSource.getAllCustomMeals(), hasLength(2));
     });
+
+    test('an entry with a value that is not real leaves nothing behind',
+        () async {
+      const json = '['
+          '{"name":"NaN","kcal":95,"protein":0.5,"carbs":"NaN","fat":0.3},'
+          '{"name":"No day","kcal":95,"protein":0.5,"carbs":25,"fat":0.3,'
+          '"date":"2026-02-30"},'
+          '{"name":"Huge","kcal":95,"protein":0.5,"carbs":25,"fat":0.3,'
+          '"serving_size":1e400},'
+          '{"name":"Apple","kcal":95,"protein":0.5,"carbs":25,"fat":0.3}'
+          ']';
+
+      final result = await sut.importFromJsonString(json);
+
+      expect(result.imported, 1);
+      expect(result.savedAsCustomMeals, 1);
+      expect(result.errorMessages, hasLength(3));
+      expect(addIntake.writtenIntakes.single.meal.name, 'Apple');
+      expect(customMealDataSource.getAllCustomMeals().single.name, 'Apple');
+    });
   });
 }
