@@ -45,6 +45,9 @@ class _FastingScreenState extends State<FastingScreen> {
   /// already running when the screen opens, reports blocked notifications.
   bool _justStarted = false;
 
+  /// Whether the running fast has no alarm because notifications are blocked.
+  bool _alarmRefused = false;
+
   @override
   void initState() {
     super.initState();
@@ -55,7 +58,12 @@ class _FastingScreenState extends State<FastingScreen> {
       const Duration(seconds: 15),
       (_) => _refreshIdleView(),
     );
-    _resumeListener = AppLifecycleListener(onResume: _refreshIdleView);
+    _resumeListener = AppLifecycleListener(
+      onResume: () {
+        _refreshIdleView();
+        _retryRefusedAlarm();
+      },
+    );
   }
 
   void _refreshIdleView() {
@@ -549,10 +557,12 @@ class _FastingScreenState extends State<FastingScreen> {
     final justStarted = _justStarted;
     _justStarted = false;
     final permitted = await notificationService.requestPermission();
+    // Only a refusal that can be read counts, so that coming back never asks
+    // for the permission again.
+    _alarmRefused =
+        !permitted && await notificationService.areNotificationsBlocked();
     if (!permitted) {
-      if (justStarted &&
-          await notificationService.areNotificationsBlocked() &&
-          context.mounted) {
+      if (justStarted && _alarmRefused && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(S.of(context).notificationsPermissionDeniedSnack),
@@ -573,6 +583,16 @@ class _FastingScreenState extends State<FastingScreen> {
       channelName: l10n.fastingNotificationChannelName,
       channelDescription: l10n.fastingNotificationChannelDescription,
     );
+  }
+
+  /// Sets the alarm once the user has allowed notifications in the phone
+  /// settings and comes back.
+  Future<void> _retryRefusedAlarm() async {
+    if (!_alarmRefused) return;
+    if (await locator<NotificationService>().areNotificationsBlocked()) return;
+    final state = _bloc.state;
+    if (!mounted || state is! FastingActive) return;
+    await _scheduleCompleteNotification(context, state);
   }
 
   Future<void> _cancelCompleteNotification() async {

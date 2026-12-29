@@ -105,6 +105,20 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> leaveAndReturn(WidgetTester tester) async {
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+  }
+
   final message = find.text(l10nEn.notificationsPermissionDeniedSnack);
   final endButton = _byIdentifier('fasting-cancel');
 
@@ -159,6 +173,45 @@ void main() {
       await open(tester);
       expect(endButton, findsOneWidget);
       expect(message, findsNothing);
+    });
+
+    testOn(
+      target,
+      'blocked, then allowed in the phone settings: the alarm is '
+      'set on the way back',
+      (tester) async {
+        platform.permissionGranted = false;
+        await open(tester);
+        await start(tester);
+
+        await leaveAndReturn(tester);
+        expect(platform.pending, isEmpty, reason: 'still blocked');
+        expect(platform.permissionRequests, 1, reason: 'not asked again');
+
+        platform.permissionGranted = true;
+        await leaveAndReturn(tester);
+        expect(platform.pending.keys, [1]);
+
+        platform.pending.clear();
+        await leaveAndReturn(tester);
+        expect(platform.pending, isEmpty, reason: 'set once');
+      },
+    );
+
+    testOn(target, 'blocked, then allowed after the fast was ended: no alarm', (
+      tester,
+    ) async {
+      platform.permissionGranted = false;
+      await open(tester);
+      await start(tester);
+      await tester.tap(endButton);
+      await tester.pumpAndSettle();
+      await tester.tap(_byIdentifier('fasting-cancel-confirm'));
+      await tester.pumpAndSettle();
+
+      platform.permissionGranted = true;
+      await leaveAndReturn(tester);
+      expect(platform.pending, isEmpty);
     });
 
     testOn(target, 'blocked: the next fast says so again', (tester) async {
