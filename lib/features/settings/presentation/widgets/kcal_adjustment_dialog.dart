@@ -65,6 +65,8 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
         !CalorieGoalCalc.canCalculateGoal(user);
   }
 
+  bool get _showsCalculation => !_fixedMode && !_missesBodyData;
+
   /// Whether the fixed goal is chosen (#671). Saved as a null fixed goal
   /// when false.
   bool _fixedMode = false;
@@ -316,7 +318,7 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
             ),
           ),
           // Reset clears the adjustment, which a fixed goal does not use.
-          if (!_fixedMode && !_missesBodyData) ...[
+          if (_showsCalculation) ...[
             const SizedBox(width: 8),
             TextButton(
               onPressed: _loaded
@@ -353,7 +355,7 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
                   // build currently ships) but kept visible here as a
                   // read-only reference so the source of the kcal target
                   // doesn't feel hidden.
-                  if (!_fixedMode && !_missesBodyData)
+                  if (_showsCalculation)
                   DropdownButtonFormField(
                     isExpanded: true,
                     itemHeight: null,
@@ -375,8 +377,7 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
                   // The calorie reference picker only shows for non-binary
                   // users since the male/female equations are unambiguous
                   // for binary ones — the picker has nothing to offer them.
-                  if (!_fixedMode &&
-                      !_missesBodyData &&
+                  if (_showsCalculation &&
                       _user?.gender == UserGenderEntity.nonBinary) ...[
                     const SizedBox(height: 16),
                     ListTile(
@@ -392,9 +393,9 @@ class _KcalAdjustmentDialogState extends State<KcalAdjustmentDialog> {
                       onTap: _openCaloriesProfileDialog,
                     ),
                   ],
-                  if (!_fixedMode && !_missesBodyData)
+                  if (_showsCalculation)
                     const SizedBox(height: 24),
-                  if (!_fixedMode && !_missesBodyData)
+                  if (_showsCalculation)
                   Builder(builder: (context) {
                     final usesKj =
                         context.watch<EnergyUnitProvider>().usesKilojoules;

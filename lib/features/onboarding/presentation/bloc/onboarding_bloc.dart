@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_goal_breakdown_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
@@ -210,15 +211,29 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   /// Takes back the targets that a save on the other path left behind when it
   /// failed or the app was closed in the middle of it. Without this they would
   /// replace the calculated goal that the overview has just shown.
-  Future<void> clearStoredTargets() async {
+  ///
+  /// [before] holds the goals to put back in their place, which are those of
+  /// a restored backup.
+  Future<void> clearStoredTargets({ConfigEntity? before}) async {
     final config = await _getConfigUsecase.getConfig();
-    if (config.userFixedKcalGoal != null) {
-      await _addConfigUsecase.setConfigFixedKcalGoal(null);
+    final kcal = before?.userFixedKcalGoal;
+    if (config.userFixedKcalGoal != kcal) {
+      await _addConfigUsecase.setConfigFixedKcalGoal(kcal);
     }
-    if (config.userMacroGoalsInGrams == true) {
+    final grams = before?.macroGramGoals;
+    if (grams != null) {
+      await _addConfigUsecase.setConfigMacroGoalGrams(
+        grams.carbs,
+        grams.protein,
+        grams.fat,
+      );
+    } else if (config.userMacroGoalsInGrams == true) {
       await _addConfigUsecase.setConfigMacroGoalsInGrams(false);
     }
   }
+
+  /// The settings as stored now, for [clearStoredTargets].
+  Future<ConfigEntity> getStoredConfig() => _getConfigUsecase.getConfig();
 
   /// Saves everything the pages asked for. [targets] are the goals of someone
   /// who entered them instead of body data (#1754); [userEntity] then has

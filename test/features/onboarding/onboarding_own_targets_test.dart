@@ -485,12 +485,7 @@ void main() {
     expect(tester.widget<TextField>(field('kcal')).controller!.text, isEmpty);
   });
 
-  testWidgets('a save that fails stays put and can be tried again', (
-    tester,
-  ) async {
-    await openAboutYou(tester);
-    await knowTargets(tester);
-    await type(tester, 'kcal', '1900');
+  Future<void> failToSave(WidgetTester tester) async {
     store.failNextUser = true;
     // Nothing awaits the handler, so its error goes to the zone, which would
     // end the test.
@@ -503,6 +498,40 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(errors, [isStateError]);
+  }
+
+  testWidgets('Back keeps targets that are not complete yet', (tester) async {
+    await openAboutYou(tester);
+    await knowTargets(tester);
+    await type(tester, 'kcal', '1900');
+    await type(tester, 'carbs', '200');
+    await goBack(tester);
+    await knowTargets(tester);
+
+    String text(String name) =>
+        tester.widget<TextField>(field(name)).controller!.text;
+    expect(['kcal', 'carbs', 'protein', 'fat'].map(text), [
+      '1900',
+      '200',
+      '',
+      '',
+    ]);
+    await tapButton(tester, l10nEn.buttonStartLabel);
+    expect(store.log, isEmpty);
+
+    // Without the carbs the calories count again.
+    await type(tester, 'carbs', '');
+    await tapButton(tester, l10nEn.buttonStartLabel);
+    expect(store.config.userFixedKcalGoal, 1900);
+  });
+
+  testWidgets('a save that fails stays put and can be tried again', (
+    tester,
+  ) async {
+    await openAboutYou(tester);
+    await knowTargets(tester);
+    await type(tester, 'kcal', '1900');
+    await failToSave(tester);
     expect(store.user, isNull);
     expect(find.byType(OnboardingTargetsPageBody), findsOneWidget);
 
@@ -538,6 +567,44 @@ void main() {
       expect(store.config.userFixedKcalGoal, 1900);
       expect(store.config.userMacroGoalsInGrams, isTrue);
       expect(restore.finished, 1);
+    });
+
+    testWidgets('and come back when others were saved in between', (
+      tester,
+    ) async {
+      restore = _FakeRestore(unfinished: true);
+      await openAboutYou(tester);
+      await knowTargets(tester);
+      await type(tester, 'kcal', '2500');
+      for (final name in ['carbs', 'protein', 'fat']) {
+        await type(tester, name, '');
+      }
+      await failToSave(tester);
+      expect(store.config.userFixedKcalGoal, 2500);
+      // A second failure must not take the first one's goals for the backup's.
+      await failToSave(tester);
+      await goBack(tester);
+      await finishFullPath(tester);
+
+      expect(store.config.userFixedKcalGoal, 1900);
+      expect(store.config.userMacroGoalsInGrams, isTrue);
+      expect(store.config.userFatGoalGrams, 60);
+    });
+
+    testWidgets('a restored backup without a goal of its own ends up with '
+        'none', (tester) async {
+      store.config
+        ..userFixedKcalGoal = null
+        ..userMacroGoalsInGrams = false;
+      restore = _FakeRestore(unfinished: true);
+      await openAboutYou(tester);
+      await knowTargets(tester);
+      await type(tester, 'kcal', '2500');
+      await failToSave(tester);
+      await goBack(tester);
+      await finishFullPath(tester);
+
+      expect(store.config.userFixedKcalGoal, isNull);
     });
 
     testWidgets('fill in the targets page', (tester) async {

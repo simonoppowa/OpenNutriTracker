@@ -15,16 +15,10 @@ class ActivityDetailLoadingState extends ActivityDetailState {
 }
 
 class ActivityDetailLoadedState extends ActivityDetailState {
-  /// Null when the weight it takes is missing (#1754).
-  final double? totalKcalBurned;
   final int quantityMin;
   final UserEntity userEntity;
 
-  const ActivityDetailLoadedState(
-    this.totalKcalBurned,
-    this.userEntity,
-    this.quantityMin,
-  );
+  const ActivityDetailLoadedState(this.userEntity, this.quantityMin);
 
   @override
   List<Object?> get props => [];

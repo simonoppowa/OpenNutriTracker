@@ -17,7 +17,6 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// of doing its own DB read; that read used to race with onboarding's user
 /// write and silently displayed the dummy 80 kg fallback.
 class QuickWeightWidget extends StatelessWidget {
-  ///
   /// Null when there is no weight yet; the chip then offers to add one.
   final double? weightKg;
   final BodyWeightUnit bodyWeightUnit;

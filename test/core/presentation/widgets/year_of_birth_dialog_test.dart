@@ -14,7 +14,11 @@ void main() {
   final now = DateTime.now();
   late int? answer;
 
-  Future<void> open(WidgetTester tester, {DateTime? birthday}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    DateTime? birthday,
+    bool suggestsYear = true,
+  }) async {
     answer = _open;
     await tester.pumpWidget(
       MaterialApp(
@@ -25,7 +29,10 @@ void main() {
             builder: (context) => TextButton(
               onPressed: () async => answer = await showDialog<int>(
                 context: context,
-                builder: (_) => YearOfBirthDialog(birthday: birthday),
+                builder: (_) => YearOfBirthDialog(
+                  birthday: birthday,
+                  suggestsYear: suggestsYear,
+                ),
               ),
               child: const Text('open'),
             ),
@@ -46,6 +53,26 @@ void main() {
     await open(tester);
 
     expect(find.text('${now.year - 30}'), findsOneWidget);
+    await tapOk(tester);
+    expect(answer, now.year - 30);
+  });
+
+  testWidgets('without a suggestion OK waits for a picked year (#1754)', (
+    tester,
+  ) async {
+    await open(tester, suggestsYear: false);
+
+    final suggested = find.text('${now.year - 30}');
+    expect(suggested.hitTestable(), findsOneWidget);
+    expect(
+      tester.getSemantics(suggested),
+      isSemantics(label: '${now.year - 30}', isSelected: false),
+    );
+    await tapOk(tester);
+    expect(answer, _open);
+
+    await tester.tap(suggested);
+    await tester.pumpAndSettle();
     await tapOk(tester);
     expect(answer, now.year - 30);
   });

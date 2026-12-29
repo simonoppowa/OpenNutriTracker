@@ -359,7 +359,8 @@ a missing key, as in older exports, means the percentage split.
 `maintainWeight` or `gainWeight`. It decides how far over or under the calorie
 goal the day may end, so a restored past day keeps its rating; today's row
 takes the goal of the profile it is imported into. It is `null` or missing on
-days from builds that did not store it, and an unknown value reads as `null`.
+days from builds that did not store it, and `null` while the user has not
+entered a weight goal. An unknown value reads as `null` too.
 Such a row keeps the weight goal already stored for its day on the device, or
 else uses the limits of the other two goals. Importing never changes the goal
 in the profile.

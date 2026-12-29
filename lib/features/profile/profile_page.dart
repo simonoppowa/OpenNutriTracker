@@ -662,6 +662,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final birthday = await YearOfBirthDialog.show(
       context,
       birthday: userEntity.birthday,
+      suggestsYear: false,
     );
     if (birthday == null) return;
     await _saveUser((user) => user.birthday = birthday);

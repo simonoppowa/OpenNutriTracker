@@ -11,6 +11,14 @@ import 'package:opennutritracker/features/onboarding/domain/entity/onboarding_ta
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
+/// What the fields of [OnboardingTargetsPageBody] hold, as typed.
+typedef OnboardingTargetsInput = ({
+  String kcal,
+  String carbs,
+  String protein,
+  String fat,
+});
+
 /// Asks for the daily calories and, optionally, the macros of someone who
 /// knows them already (#1754). Nothing about their body is asked, and nothing
 /// is assumed about it.
@@ -18,7 +26,13 @@ class OnboardingTargetsPageBody extends StatefulWidget {
   /// Called with null while the targets can't be used as they are.
   final ValueChanged<OnboardingTargetsEntity?> setPageContent;
 
+  /// Called with every change, also while the targets can't be used yet.
+  final ValueChanged<OnboardingTargetsInput>? onInputChanged;
+
   final OnboardingTargetsEntity? initialTargets;
+
+  /// What was typed on an earlier visit, which may not amount to targets.
+  final OnboardingTargetsInput? initialInput;
 
   /// Ticks when the blocked button is tapped, to point at what is missing.
   final Listenable? showErrorsSignal;
@@ -26,7 +40,9 @@ class OnboardingTargetsPageBody extends StatefulWidget {
   const OnboardingTargetsPageBody({
     super.key,
     required this.setPageContent,
+    this.onInputChanged,
     this.initialTargets,
+    this.initialInput,
     this.showErrorsSignal,
   });
 
@@ -69,6 +85,14 @@ class _OnboardingTargetsPageBodyState extends State<OnboardingTargetsPageBody> {
         _proteinController.text = macros.protein.round().toString();
         _fatController.text = macros.fat.round().toString();
       }
+    }
+    final input = widget.initialInput;
+    if (input != null) {
+      _kcalController.text = input.kcal;
+      _carbsController.text = input.carbs;
+      _proteinController.text = input.protein;
+      _fatController.text = input.fat;
+      _kcal ??= _parseKcal(input.kcal);
     }
     _kcalFocusNode.addListener(_rebuild);
     _macrosFocusNode.addListener(_rebuild);
@@ -114,18 +138,27 @@ class _OnboardingTargetsPageBodyState extends State<OnboardingTargetsPageBody> {
     fat: parseGramGoalInput(_fatController.text),
   );
 
-  void _onKcalChanged(String text) {
+  double? _parseKcal(String text) {
     final parsed = parseEnergyGoalInput(text);
-    _kcal = parsed == null
-        ? null
-        : CalorieGoalCalc.validFixedKcalGoal(
-            _usesKj ? UnitCalc.kjToKcal(parsed) : parsed,
-          );
+    if (parsed == null) return null;
+    return CalorieGoalCalc.validFixedKcalGoal(
+      _usesKj ? UnitCalc.kjToKcal(parsed) : parsed,
+    );
+  }
+
+  void _onKcalChanged(String text) {
+    _kcal = _parseKcal(text);
     _onChanged();
   }
 
   void _onChanged() {
     setState(() {});
+    widget.onInputChanged?.call((
+      kcal: _kcalController.text,
+      carbs: _carbsController.text,
+      protein: _proteinController.text,
+      fat: _fatController.text,
+    ));
     final kcal = _kcal;
     final macros = _macros;
     widget.setPageContent(

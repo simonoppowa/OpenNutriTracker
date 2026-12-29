@@ -292,9 +292,12 @@ class _ImportActivityScannerScreenState
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text(S.of(ctx).dialogCancelLabel),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(S.of(ctx).addWeightLabel),
+          Semantics(
+            identifier: 'import-activity-add-weight',
+            child: TextButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(S.of(ctx).addWeightLabel),
+            ),
           ),
         ],
       ),

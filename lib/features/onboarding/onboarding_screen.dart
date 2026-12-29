@@ -7,6 +7,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
@@ -106,6 +107,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   /// What the targets page holds, null while that can't be saved.
   OnboardingTargetsEntity? _targets;
+
+  /// What was typed on that page, kept apart from [_targets]: going back must
+  /// not lose what isn't complete yet.
+  OnboardingTargetsInput? _targetsInput;
+
+  /// The settings from before the first try to save [_targets]. A try that
+  /// failed can have stored them already, and they must not outlast a change
+  /// to the other path or a restore.
+  ConfigEntity? _configBeforeTargets;
 
   /// Ticked when the targets page's Start is tapped while blocked.
   final _targetsShowErrors = ValueNotifier<int>(0);
@@ -525,7 +535,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       image: _defaultImageWidget,
       bodyWidget: OnboardingTargetsPageBody(
         setPageContent: (targets) => setState(() => _targets = targets),
+        onInputChanged: (input) => _targetsInput = input,
         initialTargets: _targets,
+        initialInput: _targetsInput,
         showErrorsSignal: _targetsShowErrors,
       ),
       footer: HighlightButton(
@@ -541,8 +553,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// Leaves the questions about the body out. Next on the same page takes
   /// them up again.
   Future<void> _onKnowTargets() async {
-    // Those of a restored backup, unless the user has entered some here.
-    final targets = _targets ?? await _onboardingBloc.getStoredTargets();
+    // Those of a restored backup, unless the user has typed here before.
+    final targets = _targetsInput == null
+        ? await _onboardingBloc.getStoredTargets()
+        : _targets;
     if (!mounted) return;
     setState(() {
       _targets = targets;
@@ -608,6 +622,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     setState(() => _restoringBackup = true);
     final RestoreBackupResult result;
     try {
+      final before = _configBeforeTargets;
+      if (before != null) {
+        await _onboardingBloc.clearStoredTargets(before: before);
+        _configBeforeTargets = null;
+      }
       result = await locator<RestoreBackupUsecase>().restore();
     } finally {
       if (mounted) setState(() => _restoringBackup = false);
@@ -623,6 +642,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         setState(() {
           _restoredFromBackup = _hasRestoredData = true;
           _targets = null;
+          _targetsInput = null;
         });
         say(l10n.onboardingRestoreSuccessSnack);
         _scrollToPage(_OnboardingPage.aboutYou);
@@ -843,8 +863,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       final dailyReminderEnabled = await _requestDailyReminderPermission(
         context,
       );
-      if (targets == null && !_hasRestoredData) {
-        await _onboardingBloc.clearStoredTargets();
+      final before = _configBeforeTargets;
+      if (targets != null) {
+        _configBeforeTargets ??= await _onboardingBloc.getStoredConfig();
+      } else if (!_hasRestoredData || before != null) {
+        await _onboardingBloc.clearStoredTargets(
+          before: _hasRestoredData ? before : null,
+        );
       }
       await _onboardingBloc.saveOnboardingData(
         userEntity,

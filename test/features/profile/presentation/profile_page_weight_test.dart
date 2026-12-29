@@ -200,6 +200,16 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('OK in the year of birth dialog stores no year that nobody '
+        'chose', (tester) async {
+      await pumpPage(tester);
+      await tester.tap(find.text(l10nEn.ageLabel));
+      await tester.pumpAndSettle();
+
+      final ok = find.widgetWithText(TextButton, l10nEn.dialogOKLabel);
+      expect(tester.widget<TextButton>(ok).onPressed, isNull);
+    });
+
     testWidgets('each value reads "Not set" and there is no BMI', (
       tester,
     ) async {

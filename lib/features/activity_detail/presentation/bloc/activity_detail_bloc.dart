@@ -80,17 +80,7 @@ class ActivityDetailBloc
       final isCustom = event.physicalActivity.isCustom;
       final quantityDefault = isCustom ? 0.0 : 60.0;
       final user = await _getUserUsecase.getUserData();
-      final totalBurnedKcal = isCustom
-          ? 0.0
-          : getTotalKcalBurned(user, event.physicalActivity, quantityDefault);
-
-      emit(
-        ActivityDetailLoadedState(
-          totalBurnedKcal,
-          user,
-          quantityDefault.toInt(),
-        ),
-      );
+      emit(ActivityDetailLoadedState(user, quantityDefault.toInt()));
     });
   }
 
