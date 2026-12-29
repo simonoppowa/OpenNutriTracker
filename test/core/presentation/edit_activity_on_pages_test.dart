@@ -35,6 +35,9 @@ final _stored = <double>[];
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
   @override
+  DateTime get currentDay => DateTime(2026, 10, 4);
+
+  @override
   HomeState get state => HomeLoadedState(
     showDisclaimerDialog: false,
     totalKcalDaily: 2000,
@@ -77,10 +80,13 @@ class _FakeHomeBloc extends Fake implements HomeBloc {
   void add(HomeEvent event) {}
 
   @override
-  Future<void> updateUserActivityItem(
+  Future<bool> updateUserActivityItem(
     UserActivityEntity activityEntity,
     double newDuration,
-  ) async => _stored.add(newDuration);
+  ) async {
+    _stored.add(newDuration);
+    return true;
+  }
 }
 
 class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
@@ -109,11 +115,14 @@ class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
   void add(CalendarDayEvent event) {}
 
   @override
-  Future<void> updateUserActivityItem(
+  Future<bool> updateUserActivityItem(
     UserActivityEntity activityEntity,
     double newDuration,
     DateTime day,
-  ) async => _stored.add(newDuration);
+  ) async {
+    _stored.add(newDuration);
+    return true;
+  }
 }
 
 class _FakeDiaryBloc extends Fake implements DiaryBloc {
