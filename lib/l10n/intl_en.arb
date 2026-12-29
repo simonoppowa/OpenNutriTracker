@@ -1589,7 +1589,6 @@
     "placeholders": {"min": {"type": "int"}, "max": {"type": "int"}, "unit": {"type": "String"}}
   },
   "waistSaveError": "Couldn't update the history. Try again.",
-  "waistUndoLabel": "Undo",
   "waistToHeightRatioLabel": "Waist-to-height ratio: {ratio}",
   "@waistToHeightRatioLabel": {
     "description": "Under the BMI on the profile. Waist circumference divided by height, a plain number such as 0.48.",

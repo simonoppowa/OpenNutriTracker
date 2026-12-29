@@ -353,7 +353,7 @@ void main() {
     expect(profile.reloads, 1);
     expect(find.text(l10nEn.itemDeletedSnackbar), findsOneWidget);
 
-    await tester.tap(find.text(l10nEn.waistUndoLabel));
+    await tester.tap(find.text(l10nEn.undoLabel));
     await tester.pumpAndSettle();
     expect(log.measurements, {_daysAgo(5): 82.5});
     expect(profile.reloads, 2);
@@ -370,7 +370,7 @@ void main() {
     await openAdd(tester);
     await submit(tester, '80');
 
-    expect(find.text(l10nEn.waistUndoLabel), findsNothing);
+    expect(find.text(l10nEn.undoLabel), findsNothing);
     expect(log.measurements, {_daysAgo(0): 80.0});
   });
 
@@ -386,7 +386,7 @@ void main() {
         .pushReplacement(MaterialPageRoute(builder: (_) => const Scaffold()))
         .ignore();
     await tester.pumpAndSettle();
-    expect(find.text(l10nEn.waistUndoLabel), findsNothing);
+    expect(find.text(l10nEn.undoLabel), findsNothing);
   });
 
   testWidgets('the chart shows the whole history first, and a range with '
@@ -473,7 +473,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(l10nEn.waistSaveError), findsOneWidget);
-    expect(find.text(l10nEn.waistUndoLabel), findsNothing);
+    expect(find.text(l10nEn.undoLabel), findsNothing);
     expect(find.widgetWithText(ListTile, '82.5 cm'), findsOneWidget);
   });
 
@@ -483,7 +483,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.delete_outline));
     await tester.pumpAndSettle();
     log.failsToWrite = true;
-    await tester.tap(find.text(l10nEn.waistUndoLabel));
+    await tester.tap(find.text(l10nEn.undoLabel));
     await tester.pumpAndSettle();
 
     expect(find.text(l10nEn.waistSaveError), findsOneWidget);

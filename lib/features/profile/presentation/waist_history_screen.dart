@@ -110,7 +110,7 @@ class _WaistHistoryScreenState extends State<WaistHistoryScreen> {
         persist: false,
         content: Text(S.of(context).itemDeletedSnackbar),
         action: SnackBarAction(
-          label: S.of(context).waistUndoLabel,
+          label: S.of(context).undoLabel,
           onPressed: () => _save(entry),
         ),
       ),
