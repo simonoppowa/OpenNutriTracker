@@ -13,9 +13,10 @@ import 'package:opennutritracker/features/home/presentation/widgets/intake_verti
 import '../../../helpers/day_screens.dart';
 
 /// Measured on `develop` without the compact layout (#1758), since #589 with
-/// macro tiles that shrink their text to one line: how far the day scrolls,
-/// the top and bottom of the first activity and of the first food, and the top
-/// of the last "+" row.
+/// macro tiles that shrink their text to one line, and since #1299 with the
+/// burned energy beside the Activity heading, which shrinks to fit at a large
+/// font: how far the day scrolls, the top and bottom of the first activity and
+/// of the first food, and the top of the last "+" row.
 const _before = <(DayScreen, Size, double, List<double>)>[
   (
     DayScreen.home,
@@ -29,7 +30,7 @@ const _before = <(DayScreen, Size, double, List<double>)>[
     1.3,
     [2174.71, 764.71, 850.71, 1024.71, 1110.71, 2542.71],
   ),
-  (DayScreen.home, Size(320, 568), 2, [3543, 1156, 1289, 1579, 1724, 3911]),
+  (DayScreen.home, Size(320, 568), 2, [3538, 1151, 1284, 1574, 1719, 3906]),
   (DayScreen.home, Size(360, 800), 1, [1539, 673, 759, 893, 979, 2155]),
   (
     DayScreen.home,
@@ -37,7 +38,7 @@ const _before = <(DayScreen, Size, double, List<double>)>[
     1.3,
     [1766.71, 764.71, 850.71, 1002.71, 1088.71, 2366.71],
   ),
-  (DayScreen.home, Size(360, 800), 2, [3077, 1156, 1265, 1487, 1650, 3677]),
+  (DayScreen.home, Size(360, 800), 2, [3072, 1151, 1260, 1482, 1645, 3672]),
   (DayScreen.home, Size(393, 852), 1, [1487, 673, 759, 893, 979, 2155]),
   (DayScreen.home, Size(393, 852), 1.3, [1533, 695, 781, 915, 1001, 2201]),
   (DayScreen.home, Size(393, 852), 2, [2859, 1156, 1265, 1487, 1596, 3511]),
@@ -49,10 +50,10 @@ const _before = <(DayScreen, Size, double, List<double>)>[
   (DayScreen.home, Size(768, 1024), 2, [2044, 1053, 1162, 1316, 1425, 2868]),
   (DayScreen.diary, Size(320, 568), 1, [2099, 923, 1009, 1163, 1249, 2499]),
   (DayScreen.diary, Size(320, 568), 1.3, [2334, 956, 1042, 1216, 1302, 2734]),
-  (DayScreen.diary, Size(320, 568), 2, [3651, 1296, 1429, 1719, 1864, 4051]),
+  (DayScreen.diary, Size(320, 568), 2, [3646, 1291, 1424, 1714, 1859, 4046]),
   (DayScreen.diary, Size(360, 800), 1, [1758, 896, 982, 1119, 1205, 2390]),
   (DayScreen.diary, Size(360, 800), 1.3, [2021, 963, 1049, 1223, 1309, 2653]),
-  (DayScreen.diary, Size(360, 800), 2, [3364, 1203, 1312, 1602, 1765, 3996]),
+  (DayScreen.diary, Size(360, 800), 2, [3359, 1198, 1307, 1597, 1760, 3991]),
   (DayScreen.diary, Size(393, 852), 1, [1694, 896, 982, 1116, 1202, 2378]),
   (DayScreen.diary, Size(393, 852), 1.3, [1945, 963, 1049, 1223, 1309, 2629]),
   (DayScreen.diary, Size(393, 852), 2, [2881, 1210, 1319, 1541, 1650, 3565]),
@@ -110,6 +111,7 @@ const _textTopsBefore = {
     559,
     629,
     627.5,
+    632.5,
     629,
     704,
     696.5,
@@ -266,6 +268,7 @@ const _textTopsBefore = {
     771,
     852,
     850.5,
+    855.5,
     852,
     927,
     919.5,
@@ -559,7 +562,7 @@ void main() {
       ]) {
         testWidgets('numbers keep their right edge on ${screen.name}, $size at '
             '${textScale}x text in $locale', (tester) async {
-          // The food rows, the activity row and the four section headers.
+          // The food rows, the activity row and the five section headers.
           Future<List<double>> rightEdges({required bool compact}) async {
             await pumpDayScreen(
               tester,
@@ -575,9 +578,9 @@ void main() {
               ),
               matching: find.textContaining('kcal'),
             );
-            expect(numbers, findsNWidgets(15));
+            expect(numbers, findsNWidgets(16));
             return [
-              for (var i = 0; i < 15; i++) tester.getRect(numbers.at(i)).right,
+              for (var i = 0; i < 16; i++) tester.getRect(numbers.at(i)).right,
             ];
           }
 
