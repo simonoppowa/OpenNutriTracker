@@ -29,6 +29,7 @@ import 'package:opennutritracker/core/data/repository/user_activity_repository.d
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/waist_log_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
+import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/json_import_unit_repair.dart';
@@ -352,7 +353,8 @@ class ImportDataUsecase {
       if (goalSettings != null) {
         await _configRepository.setConfigGoalSettings(
           kcalAdjustment: goalSettings.kcalAdjustment,
-          fixedKcalGoal: goalSettings.fixedKcalGoal,
+          fixedKcalGoal:
+              goalSettings.fixedKcalGoal ?? await _fixedKcalGoalToKeep(),
           carbGoalPct: goalSettings.carbGoalPct,
           proteinGoalPct: goalSettings.proteinGoalPct,
           fatGoalPct: goalSettings.fatGoalPct,
@@ -445,6 +447,18 @@ class ImportDataUsecase {
     return imported ?? false;
   }
 
+  /// The fixed goal that a backup without one leaves in place. Such a backup
+  /// means that the goal is calculated, which a profile without body data
+  /// can't do: taking its fixed goal away would leave it none (#1754).
+  Future<double?> _fixedKcalGoalToKeep() async {
+    final users = _userRepository;
+    if (users == null || !await users.hasUserData()) return null;
+    if (CalorieGoalCalc.canCalculateGoal(await users.getUserData())) {
+      return null;
+    }
+    return (await _configRepository.getConfig()).userFixedKcalGoal;
+  }
+
   /// Writes the weekly weight-goal pace and the calorie taper to the active
   /// profile's user (#1395). One the backup does not carry stays as it is.
   ///
@@ -489,9 +503,9 @@ class ImportDataUsecase {
   }
 
   /// Whether a weekly pace of [kgPerWeek] heads where [goal] does. Clearing
-  /// the pace (null) always fits.
-  static bool _paceFitsGoal(double? kgPerWeek, UserWeightGoalEntity goal) {
-    if (kgPerWeek == null) return true;
+  /// the pace (null) always fits, and so does any pace without a goal.
+  static bool _paceFitsGoal(double? kgPerWeek, UserWeightGoalEntity? goal) {
+    if (kgPerWeek == null || goal == null) return true;
     return switch (goal) {
       UserWeightGoalEntity.loseWeight => kgPerWeek < 0,
       UserWeightGoalEntity.gainWeight => kgPerWeek > 0,

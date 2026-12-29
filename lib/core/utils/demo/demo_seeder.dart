@@ -172,7 +172,8 @@ Future<void> seedDemoData(DemoSeedOptions options) async {
       final activity =
           demoActivityPool[demoRng.nextInt(demoActivityPool.length)];
       final duration = 25.0 + demoRng.nextInt(40); // 25-64 min
-      final burnedKcal = METCalc.getTotalBurnedKcal(user, activity, duration);
+      // The demo user has all of the body data.
+      final burnedKcal = METCalc.getTotalBurnedKcal(user, activity, duration)!;
       activityBurnedKcal = burnedKcal;
       activityDBOs.add(
         UserActivityDBO.fromUserActivityEntity(
@@ -276,7 +277,7 @@ Future<void> seedDemoData(DemoSeedOptions options) async {
   await locator<TrackedDayRepository>().addAllTrackedDays(trackedDayDBOs);
   await locator<WaterIntakeRepository>().addAllEntries(waterIntakeDBOs);
   await locator<WeightLogRepository>().addAllEntries(
-    buildDemoWeightLog(startOfToday, user.weightKG, options),
+    buildDemoWeightLog(startOfToday, user.weightKG!, options),
   );
 
   final fastingRepository = locator<FastingRepository>();

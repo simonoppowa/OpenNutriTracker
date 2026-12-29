@@ -11,6 +11,7 @@ import 'package:opennutritracker/core/data/repository/user_activity_repository.d
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
+import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/met_calc.dart';
@@ -157,7 +158,7 @@ void main() {
                 user,
                 activity.physicalActivityEntity,
                 40,
-              ),
+              )!,
               0.001,
             ),
           ),
@@ -300,7 +301,11 @@ void main() {
       expect(
         updated!.burnedKcal,
         closeTo(
-          METCalc.getTotalBurnedKcal(user, activity.physicalActivityEntity, 40),
+          METCalc.getTotalBurnedKcal(
+            user,
+            activity.physicalActivityEntity,
+            40,
+          )!,
           0.001,
         ),
       );
@@ -415,5 +420,19 @@ void main() {
         expectStored(duration: 45, kcal: 150);
       });
     }
+  });
+
+  test('without a weight (#1754) an entry that has nothing to scale keeps its '
+      'kcal', () async {
+    await userBox.clear();
+    await UserRepository(
+      UserDataSource(provider),
+    ).updateUserData(UserEntity.withoutBodyData());
+    final activity = await storeActivity(duration: 0, burnedKcal: 360);
+
+    final updated = await usecase.updateUserActivity(activity, 45);
+
+    expect(updated!.duration, 45);
+    expect(updated.burnedKcal, 360);
   });
 }

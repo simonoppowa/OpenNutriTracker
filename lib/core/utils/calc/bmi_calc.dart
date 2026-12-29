@@ -20,8 +20,12 @@ class BMICalc {
   /// Returns BMI from given UserEntity
   /// BMI = m / l²
   /// m = mass in kg, l = height in m
-  static double getBMI(UserEntity user) {
-    return user.weightKG / pow(user.heightCM / 100, 2);
+  ///
+  /// Null when the user hasn't entered one of them (#1754)
+  static double? getBMI(UserEntity user) {
+    final UserEntity(:heightCM, :weightKG) = user;
+    if (heightCM == null || weightKG == null) return null;
+    return weightKG / pow(heightCM / 100, 2);
   }
 
   /// Returns Nutritional Status from given BMI value

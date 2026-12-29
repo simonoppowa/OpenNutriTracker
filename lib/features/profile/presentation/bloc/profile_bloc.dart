@@ -53,10 +53,12 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     Future<void> loadProfile(int load, Emitter<ProfileState> emit) async {
       final user = await _getUserUsecase.getUserData();
       final userBMIValue = BMICalc.getBMI(user);
-      final userBMIEntity = UserBMIEntity(
-        bmiValue: userBMIValue,
-        nutritionalStatus: BMICalc.getNutritionalStatus(userBMIValue),
-      );
+      final userBMIEntity = userBMIValue == null
+          ? null
+          : UserBMIEntity(
+              bmiValue: userBMIValue,
+              nutritionalStatus: BMICalc.getNutritionalStatus(userBMIValue),
+            );
       final userConfig = await _getConfigUsecase.getConfig();
       final latestWaist =
           (await _getWaistLogUsecase?.getAllEntries())?.firstOrNull;

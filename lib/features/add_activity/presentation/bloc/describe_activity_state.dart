@@ -142,9 +142,14 @@ class DescribeActivityReviewState extends DescribeActivityState {
       if (!row.isSaved) row,
   ];
 
+  /// Whether the calories can't be worked out yet, for want of a weight
+  /// (#1754).
+  bool get needsWeight => user.weightKG == null && unsavedRows.isNotEmpty;
+
   /// An open row is completed or removed, never left out unseen.
   bool get canSave =>
       !isSaving &&
+      !needsWeight &&
       unsavedRows.isNotEmpty &&
       unsavedRows.every((row) => row.isComplete);
 
@@ -154,11 +159,12 @@ class DescribeActivityReviewState extends DescribeActivityState {
 
   DescribeActivityReviewState copyWith({
     List<DescribedActivityRow>? rows,
+    UserEntity? user,
     bool? isSaving,
   }) => DescribeActivityReviewState(
     rows: rows ?? this.rows,
     activities: activities,
-    user: user,
+    user: user ?? this.user,
     isSaving: isSaving ?? this.isSaving,
   );
 

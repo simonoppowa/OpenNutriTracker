@@ -28,9 +28,15 @@ class TDEECalc {
   /// choice routes through the existing male / female formula. The kcal offset
   /// slider in Settings is available for further fine-tuning regardless of
   /// which profile is selected.
-  static double getTDEEKcalIOM2005(UserEntity userEntity) {
+  ///
+  /// Null as long as the user hasn't entered every value the equation takes
+  /// (#1754).
+  static double? getTDEEKcalIOM2005(UserEntity userEntity) {
     final palValue = PalCalc.getPALValueFromActivityCategory(userEntity);
+    if (palValue == null) return null;
     switch (userEntity.gender) {
+      case null:
+        return null;
       case UserGenderEntity.male:
         return iom2005MaleReferenceKcal(userEntity, palValue);
       case UserGenderEntity.female:
@@ -38,9 +44,10 @@ class TDEECalc {
       case UserGenderEntity.nonBinary:
         switch (userEntity.caloriesProfile ?? CaloriesProfileEntity.averaged) {
           case CaloriesProfileEntity.averaged:
-            return (iom2005MaleReferenceKcal(userEntity, palValue) +
-                    iom2005FemaleReferenceKcal(userEntity, palValue)) /
-                2;
+            final male = iom2005MaleReferenceKcal(userEntity, palValue);
+            final female = iom2005FemaleReferenceKcal(userEntity, palValue);
+            if (male == null || female == null) return null;
+            return (male + female) / 2;
           case CaloriesProfileEntity.estrogenTypical:
             return iom2005FemaleReferenceKcal(userEntity, palValue);
           case CaloriesProfileEntity.testosteroneTypical:
@@ -61,16 +68,19 @@ class TDEECalc {
   /// costs a non-sedentary user 109-489 kcal/day (#987); the brackets are the
   /// whole content of this expression, so keep them. See
   /// `docs/tdee-iom-2005-verification.md`.
-  static double iom2005MaleReferenceKcal(
+  ///
+  /// Null without an age, a height or a weight.
+  static double? iom2005MaleReferenceKcal(
       UserEntity userEntity, double palValue) {
+    final UserEntity(:age, :heightCM, :weightKG) = userEntity;
+    if (age == null || heightCM == null || weightKG == null) return null;
     final paValue = PalCalc.getPAValueForFormula(
       palValue: palValue,
       isMaleFormula: true,
     );
     return 864 -
-        9.72 * userEntity.age +
-        paValue *
-            (14.2 * userEntity.weightKG + 503 * (userEntity.heightCM / 100));
+        9.72 * age +
+        paValue * (14.2 * weightKG + 503 * (heightCM / 100));
   }
 
   /// Single-side female reference result for a given PAL value. See
@@ -80,15 +90,16 @@ class TDEECalc {
   /// p. 204, verbatim:
   ///   TEE = 387 - (7.31 x age [y]) + PA x (10.9 x weight [kg]
   ///         + 660.7 x height [m])
-  static double iom2005FemaleReferenceKcal(
+  static double? iom2005FemaleReferenceKcal(
       UserEntity userEntity, double palValue) {
+    final UserEntity(:age, :heightCM, :weightKG) = userEntity;
+    if (age == null || heightCM == null || weightKG == null) return null;
     final paValue = PalCalc.getPAValueForFormula(
       palValue: palValue,
       isMaleFormula: false,
     );
     return 387 -
-        7.31 * userEntity.age +
-        paValue *
-            (10.9 * userEntity.weightKG + 660.7 * (userEntity.heightCM / 100));
+        7.31 * age +
+        paValue * (10.9 * weightKG + 660.7 * (heightCM / 100));
   }
 }

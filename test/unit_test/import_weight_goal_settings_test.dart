@@ -38,12 +38,14 @@ import 'package:opennutritracker/core/data/repository/tracked_day_repository.dar
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
+import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
@@ -762,6 +764,124 @@ void main() {
     expect(await kcalGoal.getKcalGoal(), once);
     expect((await users.getUserData()).weeklyWeightGoalKg, -0.5);
     expect(userBox, hasLength(1));
+  });
+
+  group('a profile without body data (#1754)', () {
+    UserDBO withoutBodyData() =>
+        UserDBO.fromUserEntity(UserEntity.withoutBodyData());
+
+    Future<void> expectNoBodyData() async {
+      final user = await users.getUserData();
+      expect(
+        [
+          user.birthday,
+          user.heightCM,
+          user.weightKG,
+          user.gender,
+          user.goal,
+          user.pal,
+          user.targetWeightKg,
+        ],
+        everyElement(isNull),
+      );
+    }
+
+    test('is stored and read back without any', () async {
+      await users.saveUserData(withoutBodyData());
+      final name = userBox.name;
+      await userBox.close();
+      userBox = await Hive.openBox<UserDBO>(name);
+      boxes[0] = userBox;
+
+      final user = UserEntity.fromUserDBO(userBox.values.single);
+      expect(user.age, isNull);
+      expect(user.weightKG, isNull);
+      expect(CalorieGoalCalc.canCalculateGoal(user), isFalse);
+    });
+
+    test('has its fixed goal as the daily goal', () async {
+      await users.saveUserData(withoutBodyData());
+      await config.setConfigFixedKcalGoal(1900);
+      expect(await kcalGoal.getKcalGoal(), 1900);
+    });
+
+    test('keeps the fixed goal when body data is added, until the user goes '
+        'back to the calculated one', () async {
+      await users.saveUserData(withoutBodyData());
+      await config.setConfigFixedKcalGoal(1900);
+
+      await users.saveUserData(_onboardedUser());
+      expect(await kcalGoal.getKcalGoal(), 1900);
+
+      await config.setConfigFixedKcalGoal(null);
+      final user = UserEntity.fromUserDBO(await users.getUserData());
+      expect(
+        await kcalGoal.getKcalGoal(),
+        CalorieGoalCalc.getTotalKcalGoal(user, 0),
+      );
+      expect(await kcalGoal.getKcalGoal(), greaterThan(1000));
+    });
+
+    test('keeps its fixed goal when the backup has none', () async {
+      await users.saveUserData(withoutBodyData());
+      await config.setConfigFixedKcalGoal(1900);
+      writeZip(jsonEncode({..._oldGoals, 'fixedKcalGoal': null}));
+
+      expect(await importJson(), isTrue);
+
+      expect(await kcalGoal.getKcalGoal(), 1900);
+      expect((await config.getConfig()).userKcalAdjustment, -300);
+      await expectNoBodyData();
+    });
+
+    test('takes the fixed goal of a backup that has one', () async {
+      await users.saveUserData(withoutBodyData());
+      await config.setConfigFixedKcalGoal(1900);
+      writeZip(jsonEncode({..._oldGoals, 'fixedKcalGoal': 2200.0}));
+
+      expect(await importJson(), isTrue);
+
+      expect(await kcalGoal.getKcalGoal(), 2200);
+      await expectNoBodyData();
+    });
+
+    test('a half-filled one keeps its fixed goal too', () async {
+      await users.saveUserData(withoutBodyData()..weightKG = 80);
+      await config.setConfigFixedKcalGoal(1900);
+      writeZip(jsonEncode(_oldGoals));
+
+      expect(await importJson(), isTrue);
+
+      expect(await kcalGoal.getKcalGoal(), 1900);
+    });
+
+    test('a complete profile still goes back to the calculated goal', () async {
+      await users.saveUserData(_onboardedUser());
+      await config.setConfigFixedKcalGoal(1900);
+      writeZip(jsonEncode(_oldGoals));
+
+      expect(await importJson(), isTrue);
+
+      expect((await config.getConfig()).userFixedKcalGoal, isNull);
+    });
+
+    test('its backup brings the goal to a complete profile and leaves the body '
+        'data there', () async {
+      await users.saveUserData(withoutBodyData());
+      await config.setConfigFixedKcalGoal(1900);
+      await config.setConfigMacroGoalGrams(150, 120, 60);
+      writeArchive(await export());
+
+      await resetAndOnboard();
+      expect(await importJson(), isTrue);
+
+      expect(await kcalGoal.getKcalGoal(), 1900);
+      expect((await config.getConfig()).userProteinGoalGrams, 120);
+      final user = await users.getUserData();
+      expect(user.weightKG, 80);
+      expect(user.heightCM, 175);
+      expect(user.birthday, DateTime(1990, 6, 15));
+    });
   });
 }
 

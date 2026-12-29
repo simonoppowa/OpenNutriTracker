@@ -109,7 +109,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _getLoadedContent(
     BuildContext context,
-    UserBMIEntity userBMIEntity,
+    UserBMIEntity? userBMIEntity,
     UserEntity user,
     BodyWeightUnit bodyWeightUnit,
     bool usesImperialHeightUnits,
@@ -119,6 +119,11 @@ class _ProfilePageState extends State<ProfilePage> {
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
+    // For what the user hasn't entered yet (#1754). Tapping the row adds it.
+    final notSet = S.of(context).profileTargetWeightNotSetLabel;
+    final weightKG = user.weightKG;
+    final heightCM = user.heightCM;
+    final age = user.age;
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         Dimens.spacing16,
@@ -129,12 +134,14 @@ class _ProfilePageState extends State<ProfilePage> {
       children: [
         const ProfileSwitcherHeader(),
         const SizedBox(height: Dimens.spacing24),
-        BMIOverview(
-          bmiValue: userBMIEntity.bmiValue,
-          nutritionalStatus: userBMIEntity.nutritionalStatus,
-        ),
-        // One slot whether shown or not, so the rows below keep their index
-        // and the inline Settings its state.
+        // One slot whether shown or not, here and below, so the rows after it
+        // keep their index and the inline Settings its state.
+        userBMIEntity == null
+            ? const SizedBox.shrink()
+            : BMIOverview(
+                bmiValue: userBMIEntity.bmiValue,
+                nutritionalStatus: userBMIEntity.nutritionalStatus,
+              ),
         waistToHeightRatio == null
             ? const SizedBox.shrink()
             : WaistToHeightRatioLabel(ratio: waistToHeightRatio),
@@ -149,7 +156,7 @@ class _ProfilePageState extends State<ProfilePage> {
               palette: palette,
               icon: Icons.directions_walk_rounded,
               title: S.of(context).activityLabel,
-              subtitle: user.pal.getName(context),
+              subtitle: user.pal?.getName(context) ?? notSet,
               onTap: () => _showSetPALCategoryDialog(context),
             ),
             _ProfileTile(
@@ -157,7 +164,7 @@ class _ProfilePageState extends State<ProfilePage> {
               palette: palette,
               icon: Icons.flag_rounded,
               title: S.of(context).goalLabel,
-              subtitle: user.goal.getName(context),
+              subtitle: user.goal?.getName(context) ?? notSet,
               onTap: () => _showSetGoalDialog(context),
             ),
             _ProfileTile(
@@ -190,13 +197,15 @@ class _ProfilePageState extends State<ProfilePage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    formatBodyWeight(
-                      user.weightKG,
-                      bodyWeightUnit,
-                      kgLabel: S.of(context).kgLabel,
-                      lbLabel: S.of(context).lbsLabel,
-                      stLabel: S.of(context).stLabel,
-                    ),
+                    weightKG == null
+                        ? notSet
+                        : formatBodyWeight(
+                            weightKG,
+                            bodyWeightUnit,
+                            kgLabel: S.of(context).kgLabel,
+                            lbLabel: S.of(context).lbsLabel,
+                            stLabel: S.of(context).stLabel,
+                          ),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: palette.textMuted,
                         ),
@@ -205,9 +214,14 @@ class _ProfilePageState extends State<ProfilePage> {
                   // the distance to it directly below the current weight. The
                   // delta is signed-agnostic — the message holds whether the
                   // target is above or below current (cut or gain).
-                  if (user.targetWeightKg != null)
+                  if (weightKG != null && user.targetWeightKg != null)
                     Text(
-                      _targetWeightSubLabel(context, user, bodyWeightUnit),
+                      _targetWeightSubLabel(
+                        context,
+                        weightKG,
+                        user.targetWeightKg!,
+                        bodyWeightUnit,
+                      ),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: palette.textMuted,
                           ),
@@ -224,7 +238,7 @@ class _ProfilePageState extends State<ProfilePage> {
               icon: Icons.flag_rounded,
               title: S.of(context).profileTargetWeightLabel,
               subtitle: user.targetWeightKg == null
-                  ? S.of(context).profileTargetWeightNotSetLabel
+                  ? notSet
                   : formatBodyWeight(
                       user.targetWeightKg!,
                       bodyWeightUnit,
@@ -326,13 +340,15 @@ class _ProfilePageState extends State<ProfilePage> {
               palette: palette,
               icon: Icons.height_rounded,
               title: S.of(context).heightLabel,
-              subtitle: formatHeight(
-                user.heightCM,
-                usesImperialHeightUnits,
-                cmLabel: S.of(context).cmLabel,
-                ftLabel: S.of(context).ftLabel,
-                inLabel: S.of(context).inLabel,
-              ),
+              subtitle: heightCM == null
+                  ? notSet
+                  : formatHeight(
+                      heightCM,
+                      usesImperialHeightUnits,
+                      cmLabel: S.of(context).cmLabel,
+                      ftLabel: S.of(context).ftLabel,
+                      inLabel: S.of(context).inLabel,
+                    ),
               onTap: () {
                 _showSetHeightDialog(context, user, usesImperialHeightUnits);
               },
@@ -342,7 +358,7 @@ class _ProfilePageState extends State<ProfilePage> {
               palette: palette,
               icon: Icons.cake_rounded,
               title: S.of(context).ageLabel,
-              subtitle: S.of(context).yearsLabel(user.age),
+              subtitle: age == null ? notSet : S.of(context).yearsLabel(age),
               onTap: () {
                 _showSetBirthdayDialog(context, user);
               },
@@ -350,9 +366,10 @@ class _ProfilePageState extends State<ProfilePage> {
             _ProfileTile(
               identifier: 'profile-gender',
               palette: palette,
-              iconWidget: user.gender.getIcon(),
+              icon: Icons.person_outline_rounded,
+              iconWidget: user.gender?.getIcon(),
               title: S.of(context).genderLabel,
-              subtitle: user.gender.getName(context),
+              subtitle: user.gender?.getName(context) ?? notSet,
               onTap: () {
                 _showSetGenderDialog(context, user);
               },
@@ -721,12 +738,11 @@ class _ProfilePageState extends State<ProfilePage> {
 
   String _targetWeightSubLabel(
     BuildContext context,
-    UserEntity user,
+    double weightKG,
+    double targetWeightKg,
     BodyWeightUnit bodyWeightUnit,
   ) {
-    final target = user.targetWeightKg;
-    if (target == null) return '';
-    final deltaKg = (target - user.weightKG).abs();
+    final deltaKg = (targetWeightKg - weightKG).abs();
     // Treat "close enough" as reached — under 0.1 kg the noise in body
     // weight measurements outweighs the difference and a "you've reached
     // your target" message lands better than "0.0 kg to go".

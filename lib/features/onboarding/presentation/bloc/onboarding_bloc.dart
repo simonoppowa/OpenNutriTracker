@@ -23,6 +23,7 @@ import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
 import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
+import 'package:opennutritracker/features/onboarding/domain/entity/onboarding_targets_entity.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_data_mask_entity.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_display_format.dart';
 
@@ -175,6 +176,53 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     userSelection.dailyReminderEnabled = dailyReminderWasEnabled;
   }
 
+  /// The goals already stored for this profile, as a restored backup leaves
+  /// them, or null when it has no fixed calorie goal.
+  Future<OnboardingTargetsEntity?> getStoredTargets() async {
+    final config = await _getConfigUsecase.getConfig();
+    final kcal = CalorieGoalCalc.validFixedKcalGoal(config.userFixedKcalGoal);
+    if (kcal == null) return null;
+    return OnboardingTargetsEntity(
+      kcal: kcal,
+      macros: MacroGramGoals.effective(
+        inGrams: config.userMacroGoalsInGrams,
+        carbs: config.userCarbGoalGrams,
+        protein: config.userProteinGoalGrams,
+        fat: config.userFatGoalGrams,
+      ),
+    );
+  }
+
+  Future<void> _saveTargets(OnboardingTargetsEntity targets) async {
+    await _addConfigUsecase.setConfigFixedKcalGoal(targets.kcal);
+    final macros = targets.macros;
+    if (macros == null) {
+      await _addConfigUsecase.setConfigMacroGoalsInGrams(false);
+    } else {
+      await _addConfigUsecase.setConfigMacroGoalGrams(
+        macros.carbs,
+        macros.protein,
+        macros.fat,
+      );
+    }
+  }
+
+  /// Takes back the targets that a save on the other path left behind when it
+  /// failed or the app was closed in the middle of it. Without this they would
+  /// replace the calculated goal that the overview has just shown.
+  Future<void> clearStoredTargets() async {
+    final config = await _getConfigUsecase.getConfig();
+    if (config.userFixedKcalGoal != null) {
+      await _addConfigUsecase.setConfigFixedKcalGoal(null);
+    }
+    if (config.userMacroGoalsInGrams == true) {
+      await _addConfigUsecase.setConfigMacroGoalsInGrams(false);
+    }
+  }
+
+  /// Saves everything the pages asked for. [targets] are the goals of someone
+  /// who entered them instead of body data (#1754); [userEntity] then has
+  /// none.
   Future<void> saveOnboardingData(
     UserEntity userEntity,
     bool hasAcceptedDataCollection,
@@ -187,14 +235,20 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     required Locale reminderLocale,
     required bool useMaterialYou,
     required int? accentColor,
+    OnboardingTargetsEntity? targets,
   }) async {
+    // Before the user: once there is one, onboarding is over, and a user
+    // without body data has no goal but this.
+    if (targets != null) await _saveTargets(targets);
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     // A restored backup can have left a weigh-in for today (#1355).
     final restored = await _weighInOf(today);
+    final weightKG = userEntity.weightKG;
     final sameWeight =
+        weightKG != null &&
         restored != null &&
-        _readsTheSame(restored.weightKg, userEntity.weightKG, bodyWeightUnit);
+        _readsTheSame(restored.weightKg, weightKG, bodyWeightUnit);
     // Kept to the entry's exact weight, so the profile and the log agree.
     if (sameWeight) userEntity.weightKG = restored.weightKg;
     await _addUserUsecase.addUser(userEntity);
@@ -203,13 +257,9 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     // that plainly has a weight (#1367). The log holds one entry a day, so
     // this one would replace a restored one: that stays as it is if the
     // weight is the same, and keeps its note if not.
-    if (!sameWeight) {
+    if (weightKG != null && !sameWeight) {
       await _addWeightLogUsecase.addEntry(
-        WeightLogEntity(
-          date: today,
-          weightKg: userEntity.weightKG,
-          note: restored?.note,
-        ),
+        WeightLogEntity(date: today, weightKg: weightKG, note: restored?.note),
       );
     }
     // Privacy policy is required to leave the intro page, so completing

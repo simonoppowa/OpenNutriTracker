@@ -53,8 +53,8 @@ void main() {
     );
 
     expect(
-      breakdown.tdeeKcal +
-          breakdown.effectiveAdjustmentKcal +
+      breakdown.tdeeKcal! +
+          breakdown.effectiveAdjustmentKcal! +
           breakdown.manualKcalAdjustment +
           breakdown.activityKcal,
       closeTo(breakdown.totalKcalGoal, 0.0001),

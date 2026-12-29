@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/custom_activity_template_entity.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
-import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -22,6 +21,7 @@ import 'package:opennutritracker/features/activity_detail/presentation/widget/ac
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/add_weight_prompt.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
@@ -84,8 +84,11 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     // keyboard animation reuse them instead of rebuilding the whole page.
     final body = SafeArea(
       top: false,
-      child: BlocBuilder<ActivityDetailBloc, ActivityDetailState>(
+      child: BlocConsumer<ActivityDetailBloc, ActivityDetailState>(
         bloc: _activityDetailBloc,
+        // Loaded again after a weight was added: the amount may be typed.
+        listenWhen: (_, state) => state is ActivityDetailLoadedState,
+        listener: (_, _) => _updateTotals(),
         builder: (context, state) {
           if (state is ActivityDetailInitial) {
             _activityDetailBloc.add(LoadActivityDetailEvent(activityEntity));
@@ -93,7 +96,10 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
           } else if (state is ActivityDetailLoadingState) {
             return getLoadingContent();
           } else if (state is ActivityDetailLoadedState) {
-            return getLoadedContent(state.totalKcalBurned, state.userEntity);
+            return getLoadedContent(
+              needsWeight:
+                  !activityEntity.isCustom && state.userEntity.weightKG == null,
+            );
           } else {
             return const SizedBox();
           }
@@ -132,7 +138,15 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     return const Center(child: CircularProgressIndicator());
   }
 
-  Widget getLoadedContent(double totalKcalBurned, UserEntity userEntity) {
+  /// Asks for the weight that the calories of this activity take (#1754), and
+  /// works them out from it.
+  Future<void> _addWeight() async {
+    if (await addMissingWeight(context) && mounted) {
+      _activityDetailBloc.add(LoadActivityDetailEvent(activityEntity));
+    }
+  }
+
+  Widget getLoadedContent({required bool needsWeight}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final accent = Theme.of(context).colorScheme.primary;
@@ -195,43 +209,46 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
               padding: const EdgeInsets.all(Dimens.spacing16),
               child: Column(
                 children: [
-                  AppCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: Dimens.spacing20,
-                      vertical: Dimens.spacing16,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        // set Focus
-                        Text(
-                          // For Custom activities the user enters kcal/kJ directly,
-                          // so the leading tilde (which implies an estimate) is
-                          // dropped: the figure on screen is exactly what they
-                          // typed in.
-                          activityEntity.isCustom
-                              ? EnergyDisplay.formatWithUnit(context, totalKcal)
-                              : '~${EnergyDisplay.formatWithUnit(context, totalKcal)}',
-                          style: text.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: palette.textStrong,
-                          ),
-                        ),
-                        // For Custom activities the duration line would just
-                        // mirror the kcal figure, which is confusing — so we
-                        // hide it.
-                        if (!activityEntity.isCustom)
+                  if (needsWeight)
+                    AddWeightPrompt(onPressed: _addWeight)
+                  else
+                    AppCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: Dimens.spacing20,
+                        vertical: Dimens.spacing16,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          // set Focus
                           Text(
-                            ' / ${formatMinutes(S.of(context), totalQuantity)}',
-                            style: text.titleMedium?.copyWith(
-                              color: palette.textMuted,
+                            // For Custom activities the user enters kcal/kJ directly,
+                            // so the leading tilde (which implies an estimate) is
+                            // dropped: the figure on screen is exactly what they
+                            // typed in.
+                            activityEntity.isCustom
+                                ? EnergyDisplay.formatWithUnit(context, totalKcal)
+                                : '~${EnergyDisplay.formatWithUnit(context, totalKcal)}',
+                            style: text.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: palette.textStrong,
                             ),
                           ),
-                      ],
+                          // For Custom activities the duration line would just
+                          // mirror the kcal figure, which is confusing — so we
+                          // hide it.
+                          if (!activityEntity.isCustom)
+                            Text(
+                              ' / ${formatMinutes(S.of(context), totalQuantity)}',
+                              style: text.titleMedium?.copyWith(
+                                color: palette.textMuted,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
                   const SizedBox(height: Dimens.spacing32),
                   // The Compendium attribution only makes sense for the
                   // built-in activities it actually sourced. Custom activities
@@ -260,8 +277,14 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
   }
 
   void _onQuantityChanged() {
+    if (_updateTotals()) scrollToCalorieText();
+  }
+
+  /// Works out what the card shows for the amount in the field. Returns
+  /// whether it could.
+  bool _updateTotals() {
     final state = _activityDetailBloc.state;
-    if (state is! ActivityDetailLoadedState) return;
+    if (state is! ActivityDetailLoadedState) return false;
     try {
       final newQuantity = double.parse(quantityTextController.text);
       // For custom: the quantity field IS the energy figure; convert it
@@ -272,15 +295,17 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
         activityEntity,
         quantityInKcal,
       );
-      // Too large to show; Add refuses it.
-      if (!newTotalKcal.isFinite) return;
+      // Too large to show; Add refuses it. Null without a weight, which the
+      // prompt in place of the calories asks for.
+      if (newTotalKcal == null || !newTotalKcal.isFinite) return false;
       setState(() {
         totalQuantity = newQuantity;
         totalKcal = newTotalKcal;
-        scrollToCalorieText();
       });
+      return true;
     } on FormatException catch (_) {
       log.warning("Error while parsing: \"${quantityTextController.text}\"");
+      return false;
     }
   }
 
@@ -315,6 +340,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
             quantity,
           )
         : totalKcal;
+    if (burnedKcal == null) return _addWeight();
     if (quantity <= 0 || !burnedKcal.isFinite) {
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()

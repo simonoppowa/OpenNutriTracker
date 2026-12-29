@@ -17,7 +17,7 @@ import '../../../../fixture/user_entity_fixtures.dart';
 import '../../../../helpers/fake_reload_blocs.dart';
 import '../../../../helpers/test_l10n.dart';
 
-final _user = UserEntityFixtures.middleAgedActiveFemaleWantingToLoseWeight;
+var _user = UserEntityFixtures.middleAgedActiveFemaleWantingToLoseWeight;
 
 class _FakeSettingsBloc extends Fake implements SettingsBloc {
   double storedAdjustment = 0;
@@ -68,6 +68,7 @@ void main() {
   late _FakeSettingsBloc settingsBloc;
 
   setUp(() {
+    _user = UserEntityFixtures.middleAgedActiveFemaleWantingToLoseWeight;
     settingsBloc = _FakeSettingsBloc();
     ReloadRecorder().register();
   });
@@ -482,6 +483,67 @@ void main() {
       await tapOk(tester);
 
       expect(settingsBloc.savedFixedGoals, [Ranges.minFixedDailyKcalGoal]);
+    });
+  });
+
+  group('without body data (#1754)', () {
+    final hint = find.text(
+      l10nEn.kcalGoalNeedsBodyDataLabel(l10nEn.youLabel),
+    );
+    bool canSave(WidgetTester tester) =>
+        tester
+            .widget<TextButton>(
+              find.widgetWithText(TextButton, l10nEn.dialogOKLabel),
+            )
+            .onPressed !=
+        null;
+
+    setUp(() {
+      _user = UserEntity.withoutBodyData();
+      settingsBloc.storedFixedGoal = 1900;
+    });
+
+    testWidgets('the fixed goal can be changed', (tester) async {
+      await openDialog(tester);
+      expect(fieldText(tester), '1900');
+      expect(hint, findsNothing);
+
+      await tester.enterText(find.byType(TextField), '2100');
+      await tapOk(tester);
+
+      expect(settingsBloc.savedFixedGoals, [2100]);
+    });
+
+    testWidgets('Calculated says what is missing and cannot be saved', (
+      tester,
+    ) async {
+      await openDialog(tester);
+      await tester.tap(find.text(l10nEn.kcalGoalModeCalculatedLabel));
+      await tester.pumpAndSettle();
+
+      expect(hint, findsOneWidget);
+      expect(find.byType(Slider), findsNothing);
+      expect(canSave(tester), isFalse);
+      await tapOk(tester);
+      expect(settingsBloc.savedFixedGoals, isEmpty);
+
+      // Back to Fixed, the goal is still there.
+      await chooseFixed(tester);
+      expect(fieldText(tester), '1900');
+      expect(canSave(tester), isTrue);
+    });
+
+    testWidgets('with the last value added Calculated can be saved', (
+      tester,
+    ) async {
+      _user = UserEntityFixtures.middleAgedActiveFemaleWantingToLoseWeight;
+      await openDialog(tester);
+      await tester.tap(find.text(l10nEn.kcalGoalModeCalculatedLabel));
+      await tester.pumpAndSettle();
+
+      expect(hint, findsNothing);
+      await tapOk(tester);
+      expect(settingsBloc.savedFixedGoals, [null]);
     });
   });
 }

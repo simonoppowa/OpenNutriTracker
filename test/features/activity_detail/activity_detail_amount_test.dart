@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/custom_activity_template_entity.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
@@ -10,7 +12,9 @@ import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_custom_activity_template_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_activity_usercase.dart';
+import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_custom_activity_templates_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
@@ -23,6 +27,8 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/activity_detail/activity_detail_screen.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
+import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/set_weight_dialog.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
@@ -206,7 +212,7 @@ void main() {
             expect(stored.duration, 12.5);
             expect(
               stored.burnedKcal,
-              closeTo(METCalc.getTotalBurnedKcal(user, activity, 12.5), 1e-9),
+              closeTo(METCalc.getTotalBurnedKcal(user, activity, 12.5)!, 1e-9),
             );
           }
         });
@@ -254,7 +260,7 @@ void main() {
 
     expect(
       activities.stored.single.burnedKcal,
-      closeTo(METCalc.getTotalBurnedKcal(user, bicycling, 30), 1e-9),
+      closeTo(METCalc.getTotalBurnedKcal(user, bicycling, 30)!, 1e-9),
     );
   });
 
@@ -385,6 +391,65 @@ void main() {
       expect(uncaught, [isStateError]);
     });
   });
+
+  group('without a weight (#1754)', () {
+    final prompt = find.text(l10nEn.activityNeedsWeightLabel);
+
+    setUp(() {
+      users.user = UserEntity.withoutBodyData();
+      locator
+        ..registerSingleton<GetUserUsecase>(users)
+        ..registerSingleton<GetConfigUsecase>(_Config())
+        ..registerSingleton<AddWeightLogUsecase>(_WeightLog(users))
+        ..registerSingleton<ProfileBloc>(_ProfileBloc());
+    });
+
+    testWidgets('it is asked for before the activity can be logged', (
+      tester,
+    ) async {
+      await open(tester, bicycling);
+      expect(prompt, findsOneWidget);
+      await type(tester, '30');
+
+      // Add asks for it too, and Cancel logs nothing.
+      await tapAdd(tester);
+      expect(find.byType(SetWeightDialog), findsOneWidget);
+      await tester.tap(find.text(l10nEn.dialogCancelLabel));
+      await settleSave(tester);
+      expect(activities.stored, isEmpty);
+      expect(prompt, findsOneWidget);
+
+      await tester.tap(find.text(l10nEn.addWeightLabel));
+      await settleSave(tester);
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(SetWeightDialog),
+          matching: find.byType(TextField),
+        ),
+        '80',
+      );
+      await tester.pump();
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await settleSave(tester);
+      await settleSave(tester);
+      expect(prompt, findsNothing);
+
+      await tapAdd(tester);
+      expect(activities.stored.single.duration, 30);
+      expect(
+        activities.stored.single.burnedKcal,
+        closeTo(METCalc.getTotalBurnedKcal(users.user, bicycling, 30)!, 1e-9),
+      );
+    });
+
+    testWidgets('a Custom activity needs none', (tester) async {
+      await open(tester, custom);
+      expect(prompt, findsNothing);
+      await type(tester, '400');
+      await tapAdd(tester);
+      expect(activities.stored.single.burnedKcal, 400);
+    });
+  });
 }
 
 Finder _field(String id) => find.descendant(
@@ -410,7 +475,7 @@ void _ignoreListTileInkAssertion() {
 class _User extends Fake implements GetUserUsecase {
   _User(this.user);
 
-  final UserEntity user;
+  UserEntity user;
   Completer<void>? ready;
 
   @override
@@ -489,3 +554,24 @@ class _TrackedDay extends Fake implements GetTrackedDayUsecase {
 class _KcalGoal extends Fake implements GetKcalGoalUsecase {}
 
 class _MacroGoal extends Fake implements GetMacroGoalUsecase {}
+
+class _Config extends Fake implements GetConfigUsecase {
+  @override
+  Future<ConfigEntity> getConfig() async =>
+      ConfigEntity.fromConfigDBO(ConfigDBO.empty());
+}
+
+class _WeightLog extends Fake implements AddWeightLogUsecase {
+  _WeightLog(this._users);
+
+  final _User _users;
+
+  @override
+  Future<void> changeWeight(DateTime day, double weightKg) async =>
+      _users.user = UserEntity.withoutBodyData()..weightKG = weightKg;
+}
+
+class _ProfileBloc extends Fake implements ProfileBloc {
+  @override
+  Future<void> updateUser(UserEntity userEntity) async {}
+}

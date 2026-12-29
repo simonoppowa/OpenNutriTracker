@@ -74,6 +74,7 @@ The goal is then exactly today's, logged activities included, and
 | No watch and nothing recorded for a week | `noData` |
 | Never asked, or HealthKit answers with an error | `readFailed` |
 | Negative, not finite, or above 10,000 kcal | `implausible` |
+| No weight, height, age, gender, activity or goal entered yet | `noBodyData` |
 
 iOS never says that a read was refused; it answers with nothing. A new day has
 nothing either, so `HealthActiveEnergyReader` looks at the seven days before it.

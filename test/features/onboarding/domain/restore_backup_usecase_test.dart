@@ -752,7 +752,7 @@ void main() {
         key: (row.date, row.loggedUtcOffsetMinutes, row.weightKg, row.note),
     };
 
-    Future<double> profileWeight() async =>
+    Future<double?> profileWeight() async =>
         (await userRepository.getUserData()).weightKG;
 
     // What a user in each unit types to repeat the weight the app showed for

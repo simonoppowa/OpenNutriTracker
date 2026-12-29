@@ -188,7 +188,8 @@ class OnboardingOverviewPageBody extends StatelessWidget {
     BuildContext context,
     KcalGoalBreakdownEntity breakdown,
   ) {
-    final adjustment = breakdown.effectiveAdjustmentKcal;
+    // The breakdown here comes from a complete selection.
+    final adjustment = breakdown.effectiveAdjustmentKcal!;
     // The sign stays visible. This is the step that turns maintenance
     // energy into a goal, so its direction matters.
     final adjustmentPrefix = adjustment > 0 ? '+' : '';
@@ -205,7 +206,7 @@ class OnboardingOverviewPageBody extends StatelessWidget {
           _buildDerivationRow(
             context,
             S.of(context).kcalGoalInfoTdeeResultLabel,
-            EnergyDisplay.formatWithUnit(context, breakdown.tdeeKcal),
+            EnergyDisplay.formatWithUnit(context, breakdown.tdeeKcal!),
           ),
           const SizedBox(height: 4.0),
           _buildDerivationRow(

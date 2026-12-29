@@ -57,6 +57,11 @@ class RemoveRowEvent extends DescribeActivityEvent {
   List<Object?> get props => [rowId];
 }
 
+/// Reads the user again, whose weight was added on the review (#1754).
+class ReloadUserEvent extends DescribeActivityEvent {
+  const ReloadUserEvent();
+}
+
 /// Logs every row that is not saved yet.
 class SaveRowsEvent extends DescribeActivityEvent {
   final DateTime day;

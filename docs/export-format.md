@@ -449,6 +449,10 @@ ignores the key and restores the calculated goal with `kcalAdjustment`, and a
 file from such a build has no key, so importing it switches a fixed goal back
 to the calculated one. While a fixed goal is set, `kcalAdjustment` is kept but
 not applied, so switching back in Settings restores it.
+A profile without body data ([#1754](https://github.com/simonoppowa/OpenNutriTracker/issues/1754))
+has nothing to calculate a goal from, so it keeps its fixed goal when the file
+has none. Body data is not part of the file, and importing one never adds or
+removes any.
 
 `weeklyWeightGoalKg` and `caloriesTaperEnabled`
 ([#1395](https://github.com/simonoppowa/OpenNutriTracker/issues/1395)) came

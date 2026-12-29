@@ -30,6 +30,7 @@ import 'package:provider/provider.dart';
 
 import '../../fixture/user_entity_fixtures.dart';
 import '../../helpers/fake_reload_blocs.dart';
+import '../../helpers/test_l10n.dart';
 
 class _FakeGetActivities extends Fake implements GetPhysicalActivityUsecase {
   var failing = false;
@@ -46,9 +47,11 @@ class _FakeGetActivities extends Fake implements GetPhysicalActivityUsecase {
 
 class _FakeGetUser extends Fake implements GetUserUsecase {
   // 80 kg.
-  @override
-  Future<UserEntity> getUserData() async =>
+  UserEntity user =
       UserEntityFixtures.youngSedentaryMaleWantingToMaintainWeight;
+
+  @override
+  Future<UserEntity> getUserData() async => user;
 }
 
 var recentLoads = 0;
@@ -103,19 +106,22 @@ void main() {
 
   late _Diary diary;
   late _FakeGetActivities getActivities;
+  late _FakeGetUser getUser;
+  late DescribeActivityBloc describeBloc;
   late ReloadRecorder reloads;
 
   setUp(() {
     diary = _Diary();
     getActivities = _FakeGetActivities();
+    getUser = _FakeGetUser();
     reloads = ReloadRecorder()..register();
     locator.registerSingleton<HomeBloc>(_FakeHomeBloc(reloads.log));
     locator.registerFactory(() => ActivitiesBloc(getActivities));
     locator.registerFactory(() => RecentActivitiesBloc(_FakeGetUserActivity()));
     locator.registerFactory(
-      () => DescribeActivityBloc(
+      () => describeBloc = DescribeActivityBloc(
         getActivities,
-        _FakeGetUser(),
+        getUser,
         LogDescribedActivitiesUsecase(diary, diary),
       ),
     );
@@ -525,4 +531,33 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'describing');
     });
   }
+
+  testWidgets('without a weight (#1754) it is asked for, and the rows stay', (
+    tester,
+  ) async {
+    getUser.user = UserEntity.withoutBodyData();
+    await describe(tester, '45 min easy run, then 20 min yoga');
+
+    expect(find.text(l10nEn.activityNeedsWeightLabel), findsOneWidget);
+    expect(find.byType(DescribedActivityCard), findsNWidgets(2));
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Log 2 items'),
+          )
+          .onPressed,
+      isNull,
+    );
+
+    // As after the weight dialog.
+    getUser.user = UserEntity.withoutBodyData()..weightKG = 80;
+    describeBloc.add(const ReloadUserEvent());
+    await tester.pumpAndSettle();
+    expect(find.text(l10nEn.activityNeedsWeightLabel), findsNothing);
+    expect(find.byType(DescribedActivityCard), findsNWidgets(2));
+
+    await tester.tap(find.text('Log 2 items'));
+    await tester.pumpAndSettle();
+    expect(diary.entries.first.burnedKcal, closeTo(8.0 * 80 * 0.75, 1e-9));
+  });
 }

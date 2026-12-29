@@ -21,9 +21,13 @@ class OnboardingAboutYouPageBody extends StatefulWidget {
   final CaloriesProfileEntity? initialCaloriesProfile;
   final DateTime? initialBirthday;
 
+  /// Leaves this page and the other questions about the body out (#1754).
+  final VoidCallback onKnowTargets;
+
   const OnboardingAboutYouPageBody({
     super.key,
     required this.setPageContent,
+    required this.onKnowTargets,
     this.initialGender,
     this.initialCaloriesProfile,
     this.initialBirthday,
@@ -108,6 +112,8 @@ class _OnboardingAboutYouPageBodyState
         mainAxisAlignment: MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _buildKnowTargets(),
+          const SizedBox(height: 32.0),
           Row(
             children: [
               Expanded(
@@ -220,6 +226,27 @@ class _OnboardingAboutYouPageBodyState
           ],
         ],
       ),
+    );
+  }
+
+  /// Comes first, so nobody answers questions they could have skipped.
+  Widget _buildKnowTargets() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          identifier: 'onboarding-know-targets',
+          child: OutlinedButton.icon(
+            onPressed: widget.onKnowTargets,
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: Text(S.of(context).onboardingKnowTargetsLabel),
+          ),
+        ),
+        Text(
+          S.of(context).onboardingKnowTargetsSubtitle,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
     );
   }
 

@@ -214,7 +214,7 @@ void main() {
         caloriesTaperEnabled: user.caloriesTaperEnabled,
       );
       expect(
-        total - CalorieGoalCalc.getTdee(user),
+        total - CalorieGoalCalc.getTdee(user)!,
         closeTo(expected, 1e-6),
         reason: reason,
       );

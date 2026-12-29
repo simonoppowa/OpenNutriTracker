@@ -233,7 +233,7 @@ void main() {
 
     test('a goal of exactly zero keeps its rows and sums to 0', () {
       final user = buildUser();
-      final tdee = CalorieGoalCalc.getTdee(user);
+      final tdee = CalorieGoalCalc.getTdee(user)!;
       // Cancel TDEE − 500 with the manual offset.
       final breakdown = breakdownFor(user, manual: -(tdee - 500));
       final summary = breakdown.summary();
@@ -266,8 +266,8 @@ void main() {
             activities: 100 + activities,
           );
           final naive =
-              breakdown.tdeeKcal.round() +
-              breakdown.effectiveAdjustmentKcal.round() +
+              breakdown.tdeeKcal!.round() +
+              breakdown.effectiveAdjustmentKcal!.round() +
               breakdown.manualKcalAdjustment.round() +
               breakdown.activityKcal.round();
           if (naive != breakdown.totalKcalGoal.round()) naiveMismatches++;
@@ -282,7 +282,7 @@ void main() {
     test('the first row matches the TDEE shown in step 1', () {
       final breakdown = breakdownFor(buildUser(), activities: 99.6);
 
-      expect(breakdown.summary().rows.first.value, breakdown.tdeeKcal.round());
+      expect(breakdown.summary().rows.first.value, breakdown.tdeeKcal!.round());
     });
   });
 

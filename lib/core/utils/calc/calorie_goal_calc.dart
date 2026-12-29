@@ -24,8 +24,15 @@ class CalorieGoalCalc {
   ) =>
       totalKcalGoal - totalKcalIntake;
 
-  static double getTdee(UserEntity userEntity) =>
+  /// Null as long as body data is missing, see [canCalculateGoal].
+  static double? getTdee(UserEntity userEntity) =>
       TDEECalc.getTDEEKcalIOM2005(userEntity);
+
+  /// Whether [userEntity] holds everything the calculated goal is made of.
+  /// Someone who gave only their own targets in onboarding doesn't have it
+  /// yet (#1754), and only a fixed goal works for them.
+  static bool canCalculateGoal(UserEntity userEntity) =>
+      userEntity.goal != null && getTdee(userEntity) != null;
 
   // 1 kg of body fat ≈ 7700 kcal; spread over 7 days → ~1100 kcal/day per kg/week
   static const double _kcalPerKgPerWeekDaily = 1100.0;
@@ -34,6 +41,11 @@ class CalorieGoalCalc {
   /// replaces the TDEE, the weight-goal adjustment and [kcalUserAdjustment];
   /// [totalKcalActivities] is still added, as it is to the calculated goal.
   /// A value outside the allowed range is ignored (see [validFixedKcalGoal]).
+  ///
+  /// With neither a usable fixed goal nor the body data for a calculated one,
+  /// the goal is 0 plus the activities. The app does not let that happen: it
+  /// keeps the fixed goal until the body data is complete. It is no reason to
+  /// make a goal up, nor to fail, which would take logging down with it.
   static double getTotalKcalGoal(
     UserEntity userEntity,
     double totalKcalActivities, {
@@ -43,17 +55,23 @@ class CalorieGoalCalc {
   }) {
     final fixed = validFixedKcalGoal(fixedKcalGoal);
     if (fixed != null) return fixed + totalKcalActivities;
+    final tdee = getTdee(userEntity);
+    final goal = userEntity.goal;
+    final weightKG = userEntity.weightKG;
+    if (tdee == null || goal == null || weightKG == null) {
+      return totalKcalActivities;
+    }
     final baseAdjustment = getKcalGoalAdjustment(
-      userEntity.goal,
+      goal,
       weeklyWeightGoalKg: userEntity.weeklyWeightGoalKg,
     );
     final adjustment = applyTargetWeightTaper(
       baseAdjustment: baseAdjustment,
-      currentWeightKg: userEntity.weightKG,
+      currentWeightKg: weightKG,
       targetWeightKg: userEntity.targetWeightKg,
       taperEnabled: caloriesTaperEnabled,
     );
-    return getTdee(userEntity) +
+    return tdee +
         adjustment +
         (kcalUserAdjustment ?? 0) +
         totalKcalActivities;
@@ -143,13 +161,14 @@ class CalorieGoalCalc {
   /// binary female, non-binary on estrogen-typical, non-binary on the
   /// averaged midpoint (because that maps to a TDEE midpoint and the
   /// lower floor sits more naturally beside it), or non-binary who hasn't
-  /// chosen a profile yet — the female floor (≈1200 kcal) is used.
+  /// chosen a profile yet, and anyone who hasn't given a gender (#1754) —
+  /// the female floor (≈1200 kcal) is used.
   ///
   /// The check is intentionally non-strict (`<`), so a value sitting
   /// exactly on the floor does not trip the warning.
   static bool isBelowRecommendedDailyKcalFloor({
     required double goalKcal,
-    required UserGenderEntity gender,
+    required UserGenderEntity? gender,
     CaloriesProfileEntity? caloriesProfile,
   }) =>
       goalKcal <
@@ -162,7 +181,7 @@ class CalorieGoalCalc {
   /// given user, so UI surfaces can quote the actual number in the
   /// warning message.
   static double recommendedDailyKcalFloor({
-    required UserGenderEntity gender,
+    required UserGenderEntity? gender,
     CaloriesProfileEntity? caloriesProfile,
   }) {
     final usesMaleFloor = gender == UserGenderEntity.male ||

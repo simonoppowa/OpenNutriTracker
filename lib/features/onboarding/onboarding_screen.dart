@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_other_finished_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
@@ -17,6 +18,7 @@ import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/notification_service.dart';
 import 'package:opennutritracker/core/utils/quick_action/quick_action.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
+import 'package:opennutritracker/features/onboarding/domain/entity/onboarding_targets_entity.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_activity_selection_entity.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_gender_selection_entity.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_goal_selection_entity.dart';
@@ -33,6 +35,7 @@ import 'package:opennutritracker/features/onboarding/presentation/widgets/onboar
 import 'package:opennutritracker/features/onboarding/presentation/widgets/highlight_button.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_about_you_page_body.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_body_measurements_page_body.dart';
+import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_targets_page_body.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_error_text.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -41,8 +44,9 @@ import 'package:provider/provider.dart';
 /// The onboarding pages, in the order they are shown.
 ///
 /// The pager addresses pages by index, so inserting one used to silently
-/// retarget every jump after it. Declaring the order once means a new page
-/// is added here and the jumps keep pointing at the page they name.
+/// retarget every jump after it. Declaring the order of each path once means
+/// a new page is added here and the jumps keep pointing at the page they
+/// name.
 enum _OnboardingPage {
   intro,
   aboutYou,
@@ -51,6 +55,22 @@ enum _OnboardingPage {
   goal,
   otherOptions,
   overview,
+
+  /// Follows [aboutYou] in place of the rest for someone who knows their
+  /// targets (#1754).
+  targets;
+
+  static const _bodyDataPath = [
+    intro,
+    aboutYou,
+    bodyMeasurements,
+    activity,
+    goal,
+    otherOptions,
+    overview,
+  ];
+
+  static const _targetsPath = [intro, aboutYou, targets];
 }
 
 class OnboardingScreen extends StatefulWidget {
@@ -80,6 +100,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _activityPageButtonActive = false;
   bool _goalPageButtonActive = false;
   bool _overviewPageButtonActive = false;
+
+  /// The pages shown, in order.
+  List<_OnboardingPage> _path = _OnboardingPage._bodyDataPath;
+
+  /// What the targets page holds, null while that can't be saved.
+  OnboardingTargetsEntity? _targets;
+
+  /// Ticked when the targets page's Start is tapped while blocked.
+  final _targetsShowErrors = ValueNotifier<int>(0);
 
   /// Set once a backup was restored from the intro page (#1355). The rest
   /// of the flow then asks only for the body profile the backup leaves out
@@ -135,6 +164,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void dispose() {
     _quickActionListener.dispose();
     _bodyMeasurementsShowErrors.dispose();
+    _targetsShowErrors.dispose();
     super.dispose();
   }
 
@@ -303,11 +333,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  /// Builds the pages in [_OnboardingPage] order. The two have to stay in
-  /// step, since every jump resolves through that enum's indices.
+  /// Builds the pages in [_path] order. The two have to stay in step, since
+  /// every jump resolves through that list's indices.
   List<PageViewModel> _getPageViewModels() {
     final selection = _onboardingBloc.userSelection;
-    final pages = <PageViewModel>[
+    var pages = <PageViewModel>[
         PageViewModel(
           title: _cancelToProfileId == null
               ? S.of(context).onboardingWelcomeLabel
@@ -340,14 +370,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           image: _defaultImageWidget,
           bodyWidget: OnboardingAboutYouPageBody(
             setPageContent: _setAboutYouPageData,
+            onKnowTargets: _onKnowTargets,
             initialGender: selection.gender,
             initialCaloriesProfile: selection.caloriesProfile,
             initialBirthday: selection.birthday,
           ),
           footer: HighlightButton(
             buttonLabel: S.of(context).buttonNextLabel,
-            onButtonPressed: () =>
-                _scrollToPage(_OnboardingPage.bodyMeasurements),
+            onButtonPressed: () {
+              setState(() => _path = _OnboardingPage._bodyDataPath);
+              _scrollToPage(_OnboardingPage.bodyMeasurements);
+            },
             buttonActive: _aboutYouPageButtonActive,
             inactiveMessage: S.of(context).onboardingBlockedAboutYouSnack,
           ),
@@ -474,11 +507,48 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ),
       ];
+    if (_path == _OnboardingPage._targetsPath) {
+      pages = [...pages.take(2), _getTargetsPage()];
+    }
     assert(
-      pages.length == _OnboardingPage.values.length,
+      pages.length == _path.length,
       'a page was added or removed without updating _OnboardingPage',
     );
     return pages;
+  }
+
+  PageViewModel _getTargetsPage() {
+    return PageViewModel(
+      titleWidget: const SizedBox(),
+      // empty
+      decoration: _pageDecoration,
+      image: _defaultImageWidget,
+      bodyWidget: OnboardingTargetsPageBody(
+        setPageContent: (targets) => setState(() => _targets = targets),
+        initialTargets: _targets,
+        showErrorsSignal: _targetsShowErrors,
+      ),
+      footer: HighlightButton(
+        buttonLabel: S.of(context).buttonStartLabel,
+        onButtonPressed: () => _onTargetsStartButtonPressed(context),
+        buttonActive: _targets != null,
+        inactiveMessage: S.of(context).onboardingBlockedTargetsSnack,
+        onBlockedPressed: () => _targetsShowErrors.value++,
+      ),
+    );
+  }
+
+  /// Leaves the questions about the body out. Next on the same page takes
+  /// them up again.
+  Future<void> _onKnowTargets() async {
+    // Those of a restored backup, unless the user has entered some here.
+    final targets = _targets ?? await _onboardingBloc.getStoredTargets();
+    if (!mounted) return;
+    setState(() {
+      _targets = targets;
+      _path = _OnboardingPage._targetsPath;
+    });
+    _scrollToPage(_OnboardingPage.targets);
   }
 
   /// The first page's title below a button that cancels the setup.
@@ -507,7 +577,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void _scrollToPage(_OnboardingPage page) {
     FocusScope.of(context).requestFocus(FocusNode()); // Dismiss Keyboard
-    _introKey.currentState?.animateScroll(page.index);
+    _introKey.currentState?.animateScroll(_path.indexOf(page));
   }
 
   /// Restores a backup into the profile being set up, then moves on to the
@@ -550,7 +620,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     switch (result.outcome) {
       case RestoreBackupOutcome.restored:
-        setState(() => _restoredFromBackup = _hasRestoredData = true);
+        setState(() {
+          _restoredFromBackup = _hasRestoredData = true;
+          _targets = null;
+        });
         say(l10n.onboardingRestoreSuccessSnack);
         _scrollToPage(_OnboardingPage.aboutYou);
       case RestoreBackupOutcome.cancelled:
@@ -748,8 +821,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Future<void> _onOverviewStartButtonPressed(BuildContext context) =>
       _saveAlone(() => _saveAndOpenApp(context));
 
-  Future<void> _saveAndOpenApp(BuildContext context) async {
-    final userEntity = _onboardingBloc.userSelection.toUserEntity();
+  Future<void> _onTargetsStartButtonPressed(BuildContext context) =>
+      _saveAlone(() => _saveAndOpenApp(context, targets: _targets));
+
+  /// Saves the answers, or only [targets] for someone who entered those: body
+  /// data they gave before they changed over is left out.
+  Future<void> _saveAndOpenApp(
+    BuildContext context, {
+    OnboardingTargetsEntity? targets,
+  }) async {
+    final userEntity = targets == null
+        ? _onboardingBloc.userSelection.toUserEntity()
+        : UserEntity.withoutBodyData();
     final hasAcceptedDataCollection =
         _onboardingBloc.userSelection.acceptDataCollection;
     final heightImperial = _onboardingBloc.userSelection.heightUsesImperial;
@@ -760,6 +843,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       final dailyReminderEnabled = await _requestDailyReminderPermission(
         context,
       );
+      if (targets == null && !_hasRestoredData) {
+        await _onboardingBloc.clearStoredTargets();
+      }
       await _onboardingBloc.saveOnboardingData(
         userEntity,
         hasAcceptedDataCollection,
@@ -772,6 +858,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         reminderLocale: reminderLocale,
         useMaterialYou: _onboardingBloc.userSelection.useMaterialYou,
         accentColor: _onboardingBloc.userSelection.accentColor,
+        targets: targets,
       );
       if (_hasRestoredData) {
         // The weekly pace and the taper go on the user just saved, and a

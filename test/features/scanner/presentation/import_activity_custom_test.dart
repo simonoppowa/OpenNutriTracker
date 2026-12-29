@@ -209,6 +209,37 @@ void main() {
     expectBothStored();
     expect(await messages(tester), [l10nEn.importActivitySuccessLabel]);
   });
+
+  group('without a weight (#1754)', () {
+    setUp(() {
+      (locator<GetUserUsecase>() as _FakeGetUser).user =
+          UserEntity.withoutBodyData();
+    });
+
+    testWidgets('Custom activities are imported as they are', (tester) async {
+      await pushImport(tester, initialCode: shared);
+      expect(find.text(l10nEn.activityNeedsWeightLabel), findsNothing);
+      await confirm(tester);
+      expectBothStored();
+    });
+
+    testWidgets('any other asks for it first, and Cancel stores nothing', (
+      tester,
+    ) async {
+      await pushImport(
+        tester,
+        initialCode: SharedActivityPayload.fromUserActivityList([
+          UserActivityEntity('run', 30, 300, DateTime(2026, 12, 28), _running),
+        ]).toJsonString(),
+      );
+      expect(find.text(l10nEn.activityNeedsWeightLabel), findsOneWidget);
+
+      await tester.tap(find.text(l10nEn.dialogCancelLabel));
+      await tester.pumpAndSettle();
+      expect(bloc.stored, isEmpty);
+      expect(find.byType(ImportActivityScannerScreen), findsOneWidget);
+    });
+  });
 }
 
 class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {
@@ -232,9 +263,11 @@ class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {
 }
 
 class _FakeGetUser extends Fake implements GetUserUsecase {
-  @override
-  Future<UserEntity> getUserData() async =>
+  UserEntity user =
       UserEntityFixtures.youngSedentaryMaleWantingToMaintainWeight;
+
+  @override
+  Future<UserEntity> getUserData() async => user;
 }
 
 class _FakeGetActivities extends Fake implements GetPhysicalActivityUsecase {

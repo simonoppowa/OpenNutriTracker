@@ -124,4 +124,28 @@ void main() {
     expect(find.text(l10nEn.kcalGoalInfoFixedExplanation), findsNothing);
     expect(find.text('3135 kcal'), findsOneWidget);
   });
+
+  testWidgets('without body data (#1754) only the own goal is explained', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      KcalGoalBreakdownEntity.compute(
+        user: UserEntity.withoutBodyData(),
+        fixedKcalGoal: 1900,
+        totalKcalActivities: 320,
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(
+      find.textContaining(l10nEn.kcalGoalInfoOwnGoalIntro),
+      findsOneWidget,
+    );
+    expect(find.textContaining('2220'), findsWidgets);
+    expect(find.text(l10nEn.kcalGoalInfoTdeeResultLabel), findsNothing);
+    expect(find.text(l10nEn.kcalGoalInfoSummaryMaintenanceRow), findsNothing);
+    expect(find.text(l10nEn.kcalGoalInfoSummaryEquationLink), findsNothing);
+    expect(find.text(l10nEn.kcalGoalInfoMacroSection), findsOneWidget);
+  });
 }

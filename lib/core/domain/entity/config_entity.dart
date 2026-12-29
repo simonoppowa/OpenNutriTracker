@@ -329,9 +329,10 @@ class ConfigEntity extends Equatable {
   /// derived from EFSA 2010 (see [defaultDailyWaterGoalMl] for the full
   /// reasoning and citations). Non-binary users fall back to the same
   /// `CaloriesProfileEntity` they pick for TDEE — averaged sits at the
-  /// midpoint of the female / male figures.
+  /// midpoint of the female / male figures, and so does the goal of a user
+  /// who hasn't given a gender (#1754).
   int effectiveDailyWaterGoalMl(
-    UserGenderEntity gender, {
+    UserGenderEntity? gender, {
     CaloriesProfileEntity? caloriesProfile,
   }) {
     final stored = dailyWaterGoalMl;
@@ -343,7 +344,7 @@ class ConfigEntity extends Equatable {
   /// dialog can show "reset to the gender-appropriate default" without
   /// having to recompute the rules itself.
   static int seedWaterGoalForGender(
-    UserGenderEntity gender, {
+    UserGenderEntity? gender, {
     CaloriesProfileEntity? caloriesProfile,
   }) {
     switch (gender) {
@@ -360,6 +361,8 @@ class ConfigEntity extends Equatable {
           case CaloriesProfileEntity.averaged:
             return waterGoalAveragedMl;
         }
+      case null:
+        return waterGoalAveragedMl;
     }
   }
 

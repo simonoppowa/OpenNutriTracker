@@ -6,12 +6,16 @@ import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart
 import 'package:opennutritracker/core/utils/bounds/validator.dart';
 
 class UserEntity {
-  DateTime birthday;
-  double heightCM;
-  double weightKG;
-  UserGenderEntity gender;
-  UserWeightGoalEntity goal;
-  UserPALEntity pal;
+  /// This and the five fields below are null until the user has entered them:
+  /// someone who gave only their own targets in onboarding has no body data
+  /// (#1754). A reader hides what it cannot work out, or asks for the value.
+  /// It never fills in one of its own.
+  DateTime? birthday;
+  double? heightCM;
+  double? weightKG;
+  UserGenderEntity? gender;
+  UserWeightGoalEntity? goal;
+  UserPALEntity? pal;
   double? weeklyWeightGoalKg;
 
   /// Optional calorie-reference profile. Only meaningful when [gender] is
@@ -46,14 +50,35 @@ class UserEntity {
     this.caloriesTaperEnabled = false,
   });
 
+  /// Someone who set their own targets and entered nothing about their body
+  /// (#1754).
+  UserEntity.withoutBodyData()
+    : this(
+        birthday: null,
+        heightCM: null,
+        weightKG: null,
+        gender: null,
+        goal: null,
+        pal: null,
+      );
+
   factory UserEntity.fromUserDBO(UserDBO userDBO) {
     return UserEntity(
       birthday: userDBO.birthday,
       heightCM: userDBO.heightCM,
       weightKG: userDBO.weightKG,
-      gender: UserGenderEntity.fromUserGenderDBO(userDBO.gender),
-      goal: UserWeightGoalEntity.fromUserWeightGoalDBO(userDBO.goal),
-      pal: UserPALEntity.fromUserPALDBO(userDBO.pal),
+      gender: switch (userDBO.gender) {
+        null => null,
+        final gender => UserGenderEntity.fromUserGenderDBO(gender),
+      },
+      goal: switch (userDBO.goal) {
+        null => null,
+        final goal => UserWeightGoalEntity.fromUserWeightGoalDBO(goal),
+      },
+      pal: switch (userDBO.pal) {
+        null => null,
+        final pal => UserPALEntity.fromUserPALDBO(pal),
+      },
       weeklyWeightGoalKg: userDBO.weeklyWeightGoalKg,
       caloriesProfile: userDBO.caloriesProfile == null
           ? null
@@ -63,5 +88,9 @@ class UserEntity {
     );
   }
 
-  int get age => ValueValidator.ageInYears(birthday);
+  /// Null without a birthday.
+  int? get age => switch (birthday) {
+    null => null,
+    final birthday => ValueValidator.ageInYears(birthday),
+  };
 }
