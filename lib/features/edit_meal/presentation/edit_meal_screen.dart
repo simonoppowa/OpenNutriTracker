@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/update_logged_meal_usecase.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/user_image_edit.dart';
@@ -27,6 +28,7 @@ import 'package:opennutritracker/core/utils/food_name_validator.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
+import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -34,6 +36,7 @@ import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_
 import 'package:opennutritracker/features/edit_meal/presentation/widgets/default_meal_image.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/widgets/salt_field.dart';
 import 'package:opennutritracker/features/edit_meal/util/nutrient_field_scaler.dart';
+import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -182,46 +185,46 @@ class _EditMealScreenState extends State<EditMealScreen> {
     final existingCode = _mealEntity.code;
     _barcodeTextController.text =
         (existingCode != null && isBarcodeFormatValid(existingCode))
-            ? existingCode
-            : "";
+        ? existingCode
+        : "";
     _mealQuantityTextController.text =
         _mealEntity.mealQuantity?.withDotDecimal() ?? "";
-    _servingQuantityTextController.text =
-        _mealEntity.isCountedInServings
-            ? ""
-            : _mealEntity.servingQuantity.toStringOrEmpty();
+    _servingQuantityTextController.text = _mealEntity.isCountedInServings
+        ? ""
+        : _mealEntity.servingQuantity.toStringOrEmpty();
     _servingHasNoWeight = _mealEntity.isCountedInServings;
     // Seed the energy field in the user's currently-selected unit (#177
     // follow-up). Storage stays kcal — we only translate at the edges.
-    final usesKjOnLoad =
-        Provider.of<EnergyUnitProvider>(context, listen: false).usesKilojoules;
+    final usesKjOnLoad = Provider.of<EnergyUnitProvider>(
+      context,
+      listen: false,
+    ).usesKilojoules;
     _showKcal(_mealEntity.nutriments.energyKcal100, usesKjOnLoad);
     _lastRenderedUsesKj = usesKjOnLoad;
-    _carbsTextController.text =
-        _mealEntity.nutriments.carbohydrates100.toStringOrEmpty();
+    _carbsTextController.text = _mealEntity.nutriments.carbohydrates100
+        .toStringOrEmpty();
     _fatTextController.text = _mealEntity.nutriments.fat100.toStringOrEmpty();
-    _proteinTextController.text =
-        _mealEntity.nutriments.proteins100.toStringOrEmpty();
-    _fiberTextController.text =
-        _mealEntity.nutriments.fiber100.toStringOrEmpty();
-    _saturatedFatTextController.text =
-        _mealEntity.nutriments.saturatedFat100.toStringOrEmpty();
-    _sugarsTextController.text =
-        _mealEntity.nutriments.sugars100.toStringOrEmpty();
-    _sodiumTextController.text =
-        _mealEntity.nutriments.sodium100.toStringOrEmpty();
-    _calciumTextController.text =
-        _mealEntity.nutriments.calcium100.toStringOrEmpty();
-    _ironTextController.text =
-        _mealEntity.nutriments.iron100.toStringOrEmpty();
-    _potassiumTextController.text =
-        _mealEntity.nutriments.potassium100.toStringOrEmpty();
-    _magnesiumTextController.text =
-        _mealEntity.nutriments.magnesium100.toStringOrEmpty();
-    _vitaminDTextController.text =
-        _mealEntity.nutriments.vitaminD100.toStringOrEmpty();
-    _vitaminB12TextController.text =
-        _mealEntity.nutriments.vitaminB12100.toStringOrEmpty();
+    _proteinTextController.text = _mealEntity.nutriments.proteins100
+        .toStringOrEmpty();
+    _fiberTextController.text = _mealEntity.nutriments.fiber100
+        .toStringOrEmpty();
+    _saturatedFatTextController.text = _mealEntity.nutriments.saturatedFat100
+        .toStringOrEmpty();
+    _sugarsTextController.text = _mealEntity.nutriments.sugars100
+        .toStringOrEmpty();
+    _sodiumTextController.text = _mealEntity.nutriments.sodium100
+        .toStringOrEmpty();
+    _calciumTextController.text = _mealEntity.nutriments.calcium100
+        .toStringOrEmpty();
+    _ironTextController.text = _mealEntity.nutriments.iron100.toStringOrEmpty();
+    _potassiumTextController.text = _mealEntity.nutriments.potassium100
+        .toStringOrEmpty();
+    _magnesiumTextController.text = _mealEntity.nutriments.magnesium100
+        .toStringOrEmpty();
+    _vitaminDTextController.text = _mealEntity.nutriments.vitaminD100
+        .toStringOrEmpty();
+    _vitaminB12TextController.text = _mealEntity.nutriments.vitaminB12100
+        .toStringOrEmpty();
     // For custom meals the entity's `code` is a stable UUID seeded at
     // MealEntity.empty() time; we use it as the photo's filename so a
     // re-edit of the same meal lands at the same on-disk slug. If the
@@ -311,17 +314,26 @@ class _EditMealScreenState extends State<EditMealScreen> {
           S.of(context).editMealLabel,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+          style: Theme.of(
+            context,
+          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(Dimens.spacing16, 0, Dimens.spacing16, 0),
+            padding: const EdgeInsets.fromLTRB(
+              Dimens.spacing16,
+              0,
+              Dimens.spacing16,
+              0,
+            ),
             child: Semantics(
               identifier: 'edit-meal-save',
               child: FilledButton(
                 onPressed: () => _onSavePressed(_usesImperialUnits),
                 style: FilledButton.styleFrom(
-                  shape: const RoundedRectangleBorder(borderRadius: Dimens.borderRadiusM),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: Dimens.borderRadiusM,
+                  ),
                 ),
                 child: Text(S.of(context).buttonSaveLabel),
               ),
@@ -383,8 +395,9 @@ class _EditMealScreenState extends State<EditMealScreen> {
     _kcalTextController.text = "";
     if (kcal == null) return;
     final display = usesKj ? UnitCalc.kcalToKj(kcal) : kcal;
-    _kcalTextController.text =
-        double.parse(display.toStringAsFixed(1)).toStringOrEmpty();
+    _kcalTextController.text = double.parse(
+      display.toStringAsFixed(1),
+    ).toStringOrEmpty();
     _nutrientScaler.hold(_kcalTextController, display);
   }
 
@@ -550,8 +563,8 @@ class _EditMealScreenState extends State<EditMealScreen> {
     );
   }
 
-  void _showServingWeightInvalid() => ScaffoldMessenger.of(context)
-      .showSnackBar(
+  void _showServingWeightInvalid() =>
+      ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(S.of(context).customMealServingWeightInvalid)),
       );
 
@@ -571,8 +584,9 @@ class _EditMealScreenState extends State<EditMealScreen> {
 
   Widget _getLoadedContent(bool usesImperialUnits, bool usesKj) {
     final isSimple = _formMode == CustomMealFormMode.simple;
-    final energyUnitSuffix =
-        usesKj ? S.of(context).kjLabel : S.of(context).kcalLabel;
+    final energyUnitSuffix = usesKj
+        ? S.of(context).kjLabel
+        : S.of(context).kcalLabel;
     // The mass unit every Advanced field is read in, following the unit
     // selector (now the first Advanced field) so the labels and the per-100
     // helper all track the user's choice (#495).
@@ -582,10 +596,12 @@ class _EditMealScreenState extends State<EditMealScreen> {
     final baseUnitSuffix = _massUnitSuffix(context, metric: true);
     final String perQtyLabel = _advancedCountsServings
         ? S.of(context).perServingLabel
-        : S.of(context).mealNutrientsPerQtyLabel(
-            _getDisplayQuantity(),
-            _sizeIsBase ? unitSuffix : baseUnitSuffix,
-          );
+        : S
+              .of(context)
+              .mealNutrientsPerQtyLabel(
+                _getDisplayQuantity(),
+                _sizeIsBase ? unitSuffix : baseUnitSuffix,
+              );
     final String advancedHelper = _isTotal
         ? S.of(context).mealNutrientsTotalLabel
         : perQtyLabel;
@@ -678,7 +694,9 @@ class _EditMealScreenState extends State<EditMealScreen> {
           controller: _nameTextController,
           decoration: InputDecoration(
             labelText: S.of(context).mealNameLabel,
-            border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM),
+            border: const OutlineInputBorder(
+              borderRadius: Dimens.borderRadiusM,
+            ),
           ),
           keyboardType: TextInputType.text,
         ),
@@ -687,7 +705,9 @@ class _EditMealScreenState extends State<EditMealScreen> {
           controller: _brandsTextController,
           decoration: InputDecoration(
             labelText: S.of(context).mealBrandsLabel,
-            border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM),
+            border: const OutlineInputBorder(
+              borderRadius: Dimens.borderRadiusM,
+            ),
           ),
           keyboardType: TextInputType.text,
         ),
@@ -702,7 +722,9 @@ class _EditMealScreenState extends State<EditMealScreen> {
             decoration: InputDecoration(
               labelText: S.of(context).customMealBarcodeLabel,
               hintText: S.of(context).customMealBarcodeHint,
-              border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM),
+              border: const OutlineInputBorder(
+                borderRadius: Dimens.borderRadiusM,
+              ),
               suffixIcon: Semantics(
                 identifier: 'edit-meal-barcode-scan',
                 child: IconButton(
@@ -776,7 +798,9 @@ class _EditMealScreenState extends State<EditMealScreen> {
                   ? S.of(context).bulkAddRowQuantityTooSmall
                   : null,
               errorMaxLines: 3,
-              border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM),
+              border: const OutlineInputBorder(
+                borderRadius: Dimens.borderRadiusM,
+              ),
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
           ),
@@ -786,8 +810,11 @@ class _EditMealScreenState extends State<EditMealScreen> {
             onChanged: _onSizeChanged,
             inputFormatters: CustomTextInputFormatter.doubleOnly(),
             decoration: InputDecoration(
-              labelText: '${S.of(context).servingSizeLabelMetric} ($unitSuffix)',
-              border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM),
+              labelText:
+                  '${S.of(context).servingSizeLabelMetric} ($unitSuffix)',
+              border: const OutlineInputBorder(
+                borderRadius: Dimens.borderRadiusM,
+              ),
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
           ),
@@ -797,13 +824,16 @@ class _EditMealScreenState extends State<EditMealScreen> {
             onChanged: _onSizeChanged,
             inputFormatters: CustomTextInputFormatter.doubleOnly(),
             decoration: InputDecoration(
-                labelText: '${S.of(context).baseQuantityLabel} ($baseUnitSuffix)',
-                // The values are stored per 100, so a new base reads every
-                // value below per that amount and rescales the ones left as
-                // they were. Kept, and said here (#1466).
-                helperText: S.of(context).baseQuantityRescaleHelper,
-                helperMaxLines: 3,
-                border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM)),
+              labelText: '${S.of(context).baseQuantityLabel} ($baseUnitSuffix)',
+              // The values are stored per 100, so a new base reads every
+              // value below per that amount and rescales the ones left as
+              // they were. Kept, and said here (#1466).
+              helperText: S.of(context).baseQuantityRescaleHelper,
+              helperMaxLines: 3,
+              border: const OutlineInputBorder(
+                borderRadius: Dimens.borderRadiusM,
+              ),
+            ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
           ),
           const SizedBox(height: 48),
@@ -811,10 +841,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
             identifier: 'edit-meal-nutrients-mode',
             child: SegmentedButton<bool>(
               segments: [
-                ButtonSegment(
-                  value: false,
-                  label: Text(perQtyLabel),
-                ),
+                ButtonSegment(value: false, label: Text(perQtyLabel)),
                 ButtonSegment(
                   value: true,
                   label: Text(S.of(context).mealNutrientsTotalLabel),
@@ -834,10 +861,12 @@ class _EditMealScreenState extends State<EditMealScreen> {
           controller: _kcalTextController,
           inputFormatters: CustomTextInputFormatter.doubleOnly(),
           decoration: InputDecoration(
-              labelText:
-                  '${S.of(context).mealEnergyLabel} ($energyUnitSuffix)',
-              helperText: energyHelper,
-              border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM)),
+            labelText: '${S.of(context).mealEnergyLabel} ($energyUnitSuffix)',
+            helperText: energyHelper,
+            border: const OutlineInputBorder(
+              borderRadius: Dimens.borderRadiusM,
+            ),
+          ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
         ),
         const SizedBox(height: 16),
@@ -845,9 +874,12 @@ class _EditMealScreenState extends State<EditMealScreen> {
           controller: _carbsTextController,
           inputFormatters: CustomTextInputFormatter.doubleOnly(),
           decoration: InputDecoration(
-              labelText: S.of(context).mealCarbsLabel,
-              helperText: macroHelper,
-              border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM)),
+            labelText: S.of(context).mealCarbsLabel,
+            helperText: macroHelper,
+            border: const OutlineInputBorder(
+              borderRadius: Dimens.borderRadiusM,
+            ),
+          ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
         ),
         const SizedBox(height: 16),
@@ -855,9 +887,12 @@ class _EditMealScreenState extends State<EditMealScreen> {
           controller: _fatTextController,
           inputFormatters: CustomTextInputFormatter.doubleOnly(),
           decoration: InputDecoration(
-              labelText: S.of(context).mealFatLabel,
-              helperText: macroHelper,
-              border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM)),
+            labelText: S.of(context).mealFatLabel,
+            helperText: macroHelper,
+            border: const OutlineInputBorder(
+              borderRadius: Dimens.borderRadiusM,
+            ),
+          ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
         ),
         const SizedBox(height: 16),
@@ -865,42 +900,101 @@ class _EditMealScreenState extends State<EditMealScreen> {
           controller: _proteinTextController,
           inputFormatters: CustomTextInputFormatter.doubleOnly(),
           decoration: InputDecoration(
-              labelText: S.of(context).mealProteinLabel,
-              helperText: macroHelper,
-              border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM)),
+            labelText: S.of(context).mealProteinLabel,
+            helperText: macroHelper,
+            border: const OutlineInputBorder(
+              borderRadius: Dimens.borderRadiusM,
+            ),
+          ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
         ),
         if (!isSimple) ...[
           const SizedBox(height: 32),
           Text(
             S.of(context).micronutrientsLabel,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
-          _buildMicroField(_fiberTextController, S.of(context).fiberLabel, 'g', perQtyHelper),
+          _buildMicroField(
+            _fiberTextController,
+            S.of(context).fiberLabel,
+            'g',
+            perQtyHelper,
+          ),
           const SizedBox(height: 16),
-          _buildMicroField(_saturatedFatTextController, S.of(context).saturatedFatLabel, 'g', perQtyHelper),
+          _buildMicroField(
+            _saturatedFatTextController,
+            S.of(context).saturatedFatLabel,
+            'g',
+            perQtyHelper,
+          ),
           const SizedBox(height: 16),
-          _buildMicroField(_sugarsTextController, S.of(context).sugarLabel, 'g', perQtyHelper),
+          _buildMicroField(
+            _sugarsTextController,
+            S.of(context).sugarLabel,
+            'g',
+            perQtyHelper,
+          ),
           const SizedBox(height: 16),
-          _buildMicroField(_sodiumTextController, S.of(context).sodiumLabel, 'mg', perQtyHelper),
+          _buildMicroField(
+            _sodiumTextController,
+            S.of(context).sodiumLabel,
+            'mg',
+            perQtyHelper,
+          ),
           const SizedBox(height: 16),
           SaltField(
             sodiumController: _sodiumTextController,
-            decoration: _microDecoration(S.of(context).saltLabel, 'g', perQtyHelper),
+            decoration: _microDecoration(
+              S.of(context).saltLabel,
+              'g',
+              perQtyHelper,
+            ),
           ),
           const SizedBox(height: 16),
-          _buildMicroField(_calciumTextController, S.of(context).calciumLabel, 'mg', perQtyHelper),
+          _buildMicroField(
+            _calciumTextController,
+            S.of(context).calciumLabel,
+            'mg',
+            perQtyHelper,
+          ),
           const SizedBox(height: 16),
-          _buildMicroField(_ironTextController, S.of(context).ironLabel, 'mg', perQtyHelper),
+          _buildMicroField(
+            _ironTextController,
+            S.of(context).ironLabel,
+            'mg',
+            perQtyHelper,
+          ),
           const SizedBox(height: 16),
-          _buildMicroField(_potassiumTextController, S.of(context).potassiumLabel, 'mg', perQtyHelper),
+          _buildMicroField(
+            _potassiumTextController,
+            S.of(context).potassiumLabel,
+            'mg',
+            perQtyHelper,
+          ),
           const SizedBox(height: 16),
-          _buildMicroField(_magnesiumTextController, S.of(context).magnesiumLabel, 'mg', perQtyHelper),
+          _buildMicroField(
+            _magnesiumTextController,
+            S.of(context).magnesiumLabel,
+            'mg',
+            perQtyHelper,
+          ),
           const SizedBox(height: 16),
-          _buildMicroField(_vitaminDTextController, S.of(context).vitaminDLabel, 'µg', perQtyHelper),
+          _buildMicroField(
+            _vitaminDTextController,
+            S.of(context).vitaminDLabel,
+            'µg',
+            perQtyHelper,
+          ),
           const SizedBox(height: 16),
-          _buildMicroField(_vitaminB12TextController, S.of(context).vitaminB12Label, 'µg', perQtyHelper),
+          _buildMicroField(
+            _vitaminB12TextController,
+            S.of(context).vitaminB12Label,
+            'µg',
+            perQtyHelper,
+          ),
         ],
         if (!_editOnly) ...[
           const SizedBox(height: 24),
@@ -1026,7 +1120,8 @@ class _EditMealScreenState extends State<EditMealScreen> {
       // Validate meal name: non-empty and contains at least one letter (#211, #214)
       if (!FoodNameValidator.isValid(_nameTextController.text)) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(S.of(context).mealNameValidationError)));
+          SnackBar(content: Text(S.of(context).mealNameValidationError)),
+        );
         return;
       }
 
@@ -1037,12 +1132,16 @@ class _EditMealScreenState extends State<EditMealScreen> {
       if (rawBarcode.isNotEmpty) {
         if (!isBarcodeFormatValid(rawBarcode)) {
           ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(S.of(context).customMealBarcodeInvalid)));
+            SnackBar(content: Text(S.of(context).customMealBarcodeInvalid)),
+          );
           return;
         }
         if (!isEan13CheckDigitValid(rawBarcode)) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(S.of(context).barcodeInvalidEan13CheckDigit)));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(S.of(context).barcodeInvalidEan13CheckDigit),
+            ),
+          );
           return;
         }
       }
@@ -1066,9 +1165,10 @@ class _EditMealScreenState extends State<EditMealScreen> {
         }
         final weight = _servingWeight;
         _writeServingWeightToSizes();
-        final usesKjOnSave =
-            Provider.of<EnergyUnitProvider>(context, listen: false)
-                .usesKilojoules;
+        final usesKjOnSave = Provider.of<EnergyUnitProvider>(
+          context,
+          listen: false,
+        ).usesKilojoules;
         final kcalTextForSimple =
             _enteredKcal(usesKjOnSave)?.toString() ?? _kcalTextController.text;
         // Treat empty Simple-mode macro fields as an explicit zero rather
@@ -1129,9 +1229,10 @@ class _EditMealScreenState extends State<EditMealScreen> {
         // follow-up). Parse it as that unit and immediately fold it back
         // to kcal — every downstream check, every persisted value, and
         // every comparison expects kcal.
-        final usesKjOnSave =
-            Provider.of<EnergyUnitProvider>(context, listen: false)
-                .usesKilojoules;
+        final usesKjOnSave = Provider.of<EnergyUnitProvider>(
+          context,
+          listen: false,
+        ).usesKilojoules;
         final enteredKcal = _enteredKcal(usesKjOnSave);
         // The exact values where switching from Simple rescaled the fields.
         String carbsText = _nutrientScaler.textOf(_carbsTextController);
@@ -1319,7 +1420,10 @@ class _EditMealScreenState extends State<EditMealScreen> {
           previous: _mealEntity,
         );
       }, keepStored: !shouldPersistTemplate);
-
+      if (shouldPersistTemplate) {
+        if (!mounted) return;
+        await _offerLoggedEntriesUpdate(newMealEntity);
+      }
       // Still mounted, but no longer current, right after Back.
       if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
       if (_editOnly) {
@@ -1343,8 +1447,9 @@ class _EditMealScreenState extends State<EditMealScreen> {
       Sentry.captureException(exception, stackTrace: stacktrace);
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.of(context).errorMealSave)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(S.of(context).errorMealSave)));
     }
   }
 
@@ -1365,7 +1470,9 @@ class _EditMealScreenState extends State<EditMealScreen> {
     setState(() {
       _barcodeTextController.text = result;
     });
-    log.fine('Barcode text controller after set: ${_barcodeTextController.text}');
+    log.fine(
+      'Barcode text controller after set: ${_barcodeTextController.text}',
+    );
   }
 
   Widget _buildRemoteMealImage() {
@@ -1446,6 +1553,81 @@ class _EditMealScreenState extends State<EditMealScreen> {
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: Text(
                 S.of(dialogContext).inconsistentNutritionWarningSaveAnyway,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Asks whether the diary entries already logged with [saved] take its new
+  /// values too, and updates them on a yes (#1467). Anything else, a tap
+  /// beside the dialog included, leaves them as logged.
+  ///
+  /// The meal is saved by now, so a failure here must not read as a failed
+  /// save, nor keep the editor open.
+  Future<void> _offerLoggedEntriesUpdate(MealEntity saved) async {
+    final LoggedMealUpdate? found;
+    try {
+      found = await _editMealBloc.findLoggedEntries(saved);
+    } catch (exception, stacktrace) {
+      log.warning('Could not look up the entries logged with a meal');
+      Sentry.captureException(exception, stackTrace: stacktrace);
+      return;
+    }
+    if (found == null || !mounted) return;
+    if (await _showUpdateEntriesDialog(found) != true) return;
+
+    var updated = false;
+    try {
+      updated = await _editMealBloc.updateLoggedEntries(saved, found);
+    } catch (exception, stacktrace) {
+      log.warning('Could not update the entries logged with a meal');
+      Sentry.captureException(exception, stackTrace: stacktrace);
+    }
+    if (updated) {
+      locator<HomeBloc>().add(const LoadItemsEvent());
+      reloadDiaryAndTrends();
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(S.of(context).editMealUpdateEntriesFailed)),
+      );
+    }
+  }
+
+  Future<bool?> _showUpdateEntriesDialog(LoggedMealUpdate found) {
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final s = S.of(dialogContext);
+        return AlertDialog(
+          title: Text(s.editMealUpdateEntriesTitle),
+          content: SingleChildScrollView(
+            child: Text(
+              [
+                s.editMealUpdateEntriesContent(found.count),
+                if (found.servingChanged) s.editMealUpdateEntriesServingNote,
+                if (found.otherUnitCount > 0)
+                  s.editMealUpdateEntriesOtherUnitNote(found.otherUnitCount),
+                if (found.hasOtherProfiles)
+                  s.editMealUpdateEntriesOtherProfilesNote,
+              ].join('\n\n'),
+            ),
+          ),
+          actions: [
+            Semantics(
+              identifier: 'edit-meal-entries-keep',
+              child: TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(s.editMealUpdateEntriesKeep),
+              ),
+            ),
+            Semantics(
+              identifier: 'edit-meal-entries-update',
+              child: TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(s.editMealUpdateEntriesAction),
               ),
             ),
           ],
@@ -1558,18 +1740,16 @@ class _SaveForLaterField extends StatelessWidget {
                 children: [
                   Text(
                     s.recipeSaveForLaterLabel,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodyLarge
-                        ?.copyWith(fontWeight: FontWeight.w700),
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: Dimens.spacing4),
                   Text(
                     s.recipeSaveForLaterDescription,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(color: palette.textMuted),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: palette.textMuted),
                   ),
                 ],
               ),
@@ -1633,9 +1813,11 @@ class _EditMealBarcodeScanPageState extends State<_EditMealBarcodeScanPage>
   }
 
   void _onDetect(BarcodeCapture capture) {
-    _log.fine('onDetect: ${capture.barcodes.length} barcodes; '
-        'types=${capture.barcodes.map((b) => b.type.name).toList()}; '
-        'rawValues=${capture.barcodes.map((b) => b.rawValue).toList()}');
+    _log.fine(
+      'onDetect: ${capture.barcodes.length} barcodes; '
+      'types=${capture.barcodes.map((b) => b.type.name).toList()}; '
+      'rawValues=${capture.barcodes.map((b) => b.rawValue).toList()}',
+    );
     if (_done || ModalRoute.of(context)?.isCurrent == false) return;
     for (final b in capture.barcodes) {
       // Accept any non-null raw value. ML Kit's type classifier is reliable
