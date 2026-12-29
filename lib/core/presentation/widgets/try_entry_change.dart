@@ -11,11 +11,12 @@ final _log = Logger('EntryChange');
 ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _failure;
 
 /// Runs [change], which edits or deletes a logged entry, and returns whether
-/// it went through. If it did not, the user is told here, so the caller only
-/// reports the success and reloads.
-Future<bool> tryEntryChange(
+/// it was stored: false when a profile switch overtook it, null when it failed.
+/// A failure is told to the user here, so the caller only reports the rest and
+/// reloads.
+Future<bool?> tryEntryChange(
   BuildContext context,
-  Future<void> Function() change,
+  Future<bool> Function() change,
 ) async {
   // Looked up first: a reload during the write can take [context] away.
   final messenger = ScaffoldMessenger.of(context);
@@ -23,8 +24,7 @@ Future<bool> tryEntryChange(
   // Tried again: the message about the last try is out of date.
   if (_failure != null) messenger.removeCurrentSnackBar();
   try {
-    await change();
-    return true;
+    return await change();
   } catch (error, stackTrace) {
     _log.severe('Changing a logged entry failed', error, stackTrace);
     // Caught here, it no longer reaches crash reports on its own.
@@ -39,6 +39,6 @@ Future<bool> tryEntryChange(
         if (identical(_failure, failure)) _failure = null;
       }),
     );
-    return false;
+    return null;
   }
 }

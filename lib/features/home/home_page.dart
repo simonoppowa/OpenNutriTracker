@@ -8,19 +8,21 @@ import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/presentation/widgets/low_kcal_warning_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/page_load_error.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
-import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/activity_vertial_list.dart';
 import 'package:opennutritracker/core/presentation/widgets/edit_activity_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/edit_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/entry_change_snack_bar.dart';
 import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/try_entry_change.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -32,6 +34,7 @@ import 'package:opennutritracker/features/home/presentation/widgets/quick_water_
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/quick_weight_widget.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -46,6 +49,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   late HomeBloc _homeBloc;
   bool _isIntakeDragging = false;
   bool _isActivityDragging = false;
+
+  /// Whether the disclaimer is open or about to be. Home is built again for
+  /// more than new data, for example on every frame of a theme change.
+  bool _disclaimerOpen = false;
   bool get _isDragging => _isIntakeDragging || _isActivityDragging;
 
   @override
@@ -75,6 +82,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           return _getLoadingContent();
         } else if (state is HomeLoadingState) {
           return _getLoadingContent();
+        } else if (state is HomeFailedState) {
+          return PageLoadError(
+            onRetry: () => _homeBloc.add(const LoadItemsEvent()),
+            retryIdentifier: 'home-retry',
+          );
         } else if (state is HomeLoadedState) {
           return _getLoadedContent(
             context,
@@ -386,6 +398,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     BuildContext context,
     UserActivityEntity activityEntity,
   ) async {
+    final startedOn = ProfileStamp.now();
     final deleteIntake = await showDialog<bool>(
       context: context,
       builder: (context) => const DeleteDialog(),
@@ -394,14 +407,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // A profile switch replaced the page while the question was open.
     if (!mounted) return;
     if (deleteIntake != null) {
-      final deleted = await tryEntryChange(
+      final stored = await tryEntryChange(
         this.context,
-        () => _homeBloc.deleteUserActivityItem(activityEntity),
+        () async =>
+            startedOn.isCurrent &&
+            await _homeBloc.deleteUserActivityItem(activityEntity),
       );
       _homeBloc.add(const LoadItemsEvent());
-      if (deleted && context.mounted) {
+      if (stored != null && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(S.of(context).itemDeletedSnackbar)),
+          entryChangeSnackBar(
+            S.of(context),
+            stored: stored,
+            startedOn: startedOn,
+            done: S.of(context).itemDeletedSnackbar,
+          ),
         );
       }
     }
@@ -411,6 +431,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     BuildContext context,
     IntakeEntity intakeEntity,
   ) async {
+    final startedOn = ProfileStamp.now();
     final deleteIntake = await showDialog<bool>(
       context: context,
       builder: (context) => const DeleteDialog(),
@@ -420,14 +441,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (deleteIntake != null) {
       // The write can wait for the tracked-day lock (#1317), and Home
       // reloads only once it is stored, so it does not show the old totals.
-      final deleted = await tryEntryChange(
+      final stored = await tryEntryChange(
         this.context,
-        () => _homeBloc.deleteIntakeItem(intakeEntity),
+        () async =>
+            startedOn.isCurrent &&
+            await _homeBloc.deleteIntakeItem(intakeEntity),
       );
       _homeBloc.add(const LoadItemsEvent());
-      if (deleted && context.mounted) {
+      if (stored != null && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(S.of(context).itemDeletedSnackbar)),
+          entryChangeSnackBar(
+            S.of(context),
+            stored: stored,
+            startedOn: startedOn,
+            done: S.of(context).itemDeletedSnackbar,
+          ),
         );
       }
     }
@@ -453,20 +481,28 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     BuildContext context,
     UserActivityEntity activityEntity,
   ) async {
+    final startedOn = ProfileStamp.now();
     final newDuration = await showDialog<double>(
       context: context,
       builder: (context) => EditActivityDialog(activityEntity: activityEntity),
     );
     if (!mounted) return;
     if (newDuration != null) {
-      final updated = await tryEntryChange(
+      final stored = await tryEntryChange(
         this.context,
-        () => _homeBloc.updateUserActivityItem(activityEntity, newDuration),
+        () async =>
+            startedOn.isCurrent &&
+            await _homeBloc.updateUserActivityItem(activityEntity, newDuration),
       );
       _homeBloc.add(const LoadItemsEvent());
-      if (updated && context.mounted) {
+      if (stored != null && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(S.of(context).itemUpdatedSnackbar)),
+          entryChangeSnackBar(
+            S.of(context),
+            stored: stored,
+            startedOn: startedOn,
+            done: S.of(context).itemUpdatedSnackbar,
+          ),
         );
       }
     }
@@ -477,6 +513,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     IntakeEntity intakeEntity,
     bool usesImperialUnits,
   ) async {
+    final startedOn = ProfileStamp.now();
     final changeIntakeAmount = await showDialog<double>(
       context: context,
       builder: (context) => EditDialog(
@@ -492,39 +529,107 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     if (!mounted) return;
     if (changeIntakeAmount != null) {
-      final updated = await tryEntryChange(
+      final stored = await tryEntryChange(
         this.context,
-        () => _homeBloc.updateIntakeItem(intakeEntity.id, {
-          'amount': changeIntakeAmount,
-        }),
+        () async =>
+            startedOn.isCurrent &&
+            await _homeBloc.updateIntakeItem(intakeEntity.id, {
+              'amount': changeIntakeAmount,
+            }),
       );
       _homeBloc.add(const LoadItemsEvent());
-      if (updated && context.mounted) {
+      if (stored != null && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(S.of(context).itemUpdatedSnackbar)),
+          entryChangeSnackBar(
+            S.of(context),
+            stored: stored,
+            startedOn: startedOn,
+            done: S.of(context).itemUpdatedSnackbar,
+          ),
         );
       }
     }
   }
 
-  Future<void> onDeleteIntake(
-    IntakeEntity intake,
-    TrackedDayEntity? trackedDayEntity,
+  /// A section's "delete all" deletes on the day it was listed under, so
+  /// the callback is bound to that day per build.
+  Function(List<IntakeEntity>, ProfileStamp) get onDeleteIntake {
+    final day = _homeBloc.currentDay;
+    return (intakes, startedOn) => _deleteSection(intakes, day, startedOn);
+  }
+
+  /// Deletes a whole meal section: all of its entries or none.
+  Future<void> _deleteSection(
+    List<IntakeEntity> intakes,
+    DateTime day,
+    ProfileStamp startedOn,
   ) async {
     // A profile switch replaced the page while the question was open.
     if (!mounted) return;
-    await tryEntryChange(context, () => _homeBloc.deleteIntakeItem(intake));
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    var stored = false;
+    try {
+      stored = await _homeBloc.deleteSection(
+        intakes,
+        day,
+        startedOn: startedOn,
+      );
+    } catch (error, stackTrace) {
+      log.severe('Deleting the meal section failed', error, stackTrace);
+      Sentry.captureException(error, stackTrace: stackTrace);
+    }
+    if (stored) {
+      _homeBloc.add(const LoadItemsEvent());
+    } else {
+      _showNotChanged(messenger, s, startedOn);
+    }
+  }
+
+  /// Says why a delete that has no message of its own changed nothing.
+  void _showNotChanged(
+    ScaffoldMessengerState messenger,
+    S s,
+    ProfileStamp startedOn,
+  ) {
+    messenger
+      ..removeCurrentSnackBar()
+      ..showSnackBar(
+        entryChangeSnackBar(
+          s,
+          stored: false,
+          startedOn: startedOn,
+          done: s.itemDeletedSnackbar,
+        ),
+      );
+  }
+
+  Future<void> _deleteDroppedIntake(
+    IntakeEntity intake,
+    ProfileStamp startedOn,
+  ) async {
+    // A profile switch replaced the page while the question was open.
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    final stored = await tryEntryChange(
+      context,
+      () async =>
+          startedOn.isCurrent && await _homeBloc.deleteIntakeItem(intake),
+    );
     _homeBloc.add(const LoadItemsEvent());
+    if (stored == false) _showNotChanged(messenger, s, startedOn);
   }
 
   void _confirmDelete(BuildContext context, IntakeEntity intake) async {
+    final startedOn = ProfileStamp.now();
     bool? delete = await showDialog<bool>(
       context: context,
       builder: (context) => const DeleteDialog(),
     );
 
     if (delete == true) {
-      onDeleteIntake(intake, null);
+      _deleteDroppedIntake(intake, startedOn);
     }
     if (!mounted) return;
     setState(() {
@@ -536,17 +641,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     BuildContext context,
     UserActivityEntity activity,
   ) async {
+    final startedOn = ProfileStamp.now();
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
     final delete = await showDialog<bool>(
       context: context,
       builder: (context) => const DeleteDialog(),
     );
     if (!mounted) return;
     if (delete == true) {
-      await tryEntryChange(
+      final stored = await tryEntryChange(
         this.context,
-        () => _homeBloc.deleteUserActivityItem(activity),
+        () async =>
+            startedOn.isCurrent &&
+            await _homeBloc.deleteUserActivityItem(activity),
       );
       _homeBloc.add(const LoadItemsEvent());
+      if (stored == false) _showNotChanged(messenger, s, startedOn);
     }
     if (!mounted) return;
     setState(() {
@@ -556,6 +667,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   /// Show disclaimer dialog after build method
   void _showDisclaimerDialog(BuildContext context) async {
+    if (_disclaimerOpen) return;
+    _disclaimerOpen = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final dialogConfirmed = await showDialog<bool>(
         context: context,
@@ -563,6 +676,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           return const DisclaimerDialog();
         },
       );
+      _disclaimerOpen = false;
       if (dialogConfirmed != null) {
         _homeBloc.saveConfigData(dialogConfirmed);
         _homeBloc.add(const LoadItemsEvent());

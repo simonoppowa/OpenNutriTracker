@@ -134,6 +134,8 @@ class _SetWeightDialogState extends State<SetWeightDialog> {
                 Semantics(
                   identifier: 'set-weight-dialog-picker',
                   child: HorizontalPicker(
+                    label: S.of(context).weightLabel,
+                    value: _pickerDisplayWeight,
                     height: 100,
                     minValue: minWeight,
                     maxValue: maxWeight,

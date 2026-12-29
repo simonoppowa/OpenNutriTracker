@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/features/fasting/domain/entity/fasting_session_entity.dart';
 import 'package:opennutritracker/features/fasting/domain/usecase/acknowledge_fasting_warning_usecase.dart';
@@ -24,7 +26,17 @@ sealed class FastingEvent extends Equatable {
 }
 
 class FastingLoadRequested extends FastingEvent {
-  const FastingLoadRequested();
+  /// Whether a fast that reaches its target is stored as completed.
+  ///
+  /// False for a view that only announces it, like Home's chip. The session
+  /// then stays open in the database until the fasting screen has shown it,
+  /// so a finished fast is not lost when the app closes in between.
+  final bool storesCompletion;
+
+  const FastingLoadRequested({this.storesCompletion = true});
+
+  @override
+  List<Object?> get props => [storesCompletion];
 }
 
 class FastingWarningAcknowledged extends FastingEvent {
@@ -104,12 +116,19 @@ class FastingCompleted extends FastingState {
 }
 
 class FastingBloc extends Bloc<FastingEvent, FastingState> {
+  final _log = Logger('FastingBloc');
+  bool _storesCompletion = true;
+
   final GetConfigUsecase _getConfig;
   final GetActiveFastingSessionUseCase _getActive;
   final StartFastingUseCase _start;
   final CancelFastingUseCase _cancel;
   final CompleteFastingUseCase _complete;
   final AcknowledgeFastingWarningUseCase _acknowledge;
+
+  /// Whether the user can see the app. The timer can run on for a while after
+  /// the phone is locked, and a fast finished then was shown to nobody.
+  final bool Function() _isOnScreen;
 
   Timer? _ticker;
 
@@ -119,14 +138,28 @@ class FastingBloc extends Bloc<FastingEvent, FastingState> {
     this._start,
     this._cancel,
     this._complete,
-    this._acknowledge,
-  ) : super(const FastingInitial()) {
+    this._acknowledge, {
+    bool Function() isOnScreen = _always,
+  }) : _isOnScreen = isOnScreen,
+       super(const FastingInitial()) {
     on<FastingLoadRequested>(_onLoad);
     on<FastingWarningAcknowledged>(_onAcknowledged);
     on<FastingStartRequested>(_onStart);
     on<FastingCancelRequested>(_onCancel);
     on<FastingTicked>(_onTick);
   }
+
+  static bool _always() => true;
+
+  /// False while the app is in the background or the phone is locked.
+  static bool appIsOnScreen() =>
+      switch (WidgetsBinding.instance.lifecycleState) {
+        AppLifecycleState.hidden ||
+        AppLifecycleState.paused ||
+        AppLifecycleState.detached => false,
+        // Null until the platform has said so for the first time.
+        AppLifecycleState.inactive || AppLifecycleState.resumed || null => true,
+      };
 
   Future<void> _onLoad(
     FastingLoadRequested event,
@@ -137,6 +170,7 @@ class FastingBloc extends Bloc<FastingEvent, FastingState> {
       emit(const FastingWarningRequired());
       return;
     }
+    _storesCompletion = event.storesCompletion;
     await _emitFromCurrentSession(emit);
   }
 
@@ -155,9 +189,30 @@ class FastingBloc extends Bloc<FastingEvent, FastingState> {
       emit(const FastingIdle());
       return;
     }
-    final now = DateTime.now();
-    emit(FastingActive(session: active, now: now));
+    final loaded = FastingActive(session: active, now: DateTime.now());
+    if (loaded.hasReachedTarget) {
+      await _finish(active, emit);
+      return;
+    }
+    emit(loaded);
     _startTicker();
+  }
+
+  /// Shows [session] as finished, and stores that unless this bloc only
+  /// announces it. If storing fails the session stays open, so it is shown,
+  /// and stored, the next time.
+  Future<void> _finish(
+    FastingSessionEntity session,
+    Emitter<FastingState> emit,
+  ) async {
+    _ticker?.cancel();
+    emit(FastingCompleted(session.copyWith(completedAt: session.targetEnd)));
+    if (!_storesCompletion) return;
+    try {
+      await _complete(session);
+    } catch (error, stackTrace) {
+      _log.warning('Could not store the finished fast', error, stackTrace);
+    }
   }
 
   Future<void> _onStart(
@@ -187,9 +242,9 @@ class FastingBloc extends Bloc<FastingEvent, FastingState> {
     if (current is! FastingActive) return;
     final updated = FastingActive(session: current.session, now: event.now);
     if (updated.hasReachedTarget) {
-      _ticker?.cancel();
-      final completed = await _complete(current.session, now: event.now);
-      emit(FastingCompleted(completed));
+      // Left to the first tick after the app is back.
+      if (!_isOnScreen()) return;
+      await _finish(current.session, emit);
     } else {
       emit(updated);
     }
