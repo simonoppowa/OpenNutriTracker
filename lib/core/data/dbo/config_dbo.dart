@@ -220,6 +220,13 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // #1250: whether this profile shares its recent foods with the device's
+  // other profiles that have this on too, and sees theirs. Per-profile, so
+  // no profile is opted in by a choice made in another one: it is part of
+  // the personal-field overlay in `ConfigDataSource._readMerged`, and the
+  // copy in the shared app box is never read. Null means off.
+  @HiveField(66)
+  bool? shareRecentFoods;
   // #531: the user's order of the charts on the Trends page, as `TrendsChart`
   // names. Null means the default order; `TrendsChart.resolveOrder` says how
   // unknown and missing names are read. The element type is open so that a
@@ -301,6 +308,7 @@ class ConfigDBO extends HiveObject {
     this.userFixedKcalGoal,
     this.reminderSkipsLoggedDays,
     this.userNutrientGoals,
+    this.shareRecentFoods,
   });
 
   factory ConfigDBO.empty() =>
