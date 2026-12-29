@@ -32,14 +32,17 @@ import '../../helpers/test_l10n.dart';
 
 class _FakeFastingRepository extends Fake implements FastingRepository {
   final sessions = <String, FastingSessionEntity>{};
+  bool failWrites = false;
 
   @override
   Future<void> addSession(FastingSessionEntity session) async =>
       sessions[session.id] = session;
 
   @override
-  Future<void> updateSession(FastingSessionEntity session) async =>
-      sessions[session.id] = session;
+  Future<void> updateSession(FastingSessionEntity session) async {
+    if (failWrites) throw StateError('disk full');
+    sessions[session.id] = session;
+  }
 
   @override
   Future<FastingSessionEntity?> getActiveSession() async =>
@@ -147,6 +150,8 @@ final _chip = find.byWidgetPredicate(
 void main() {
   late _FakeFastingRepository fasts;
   late _FakeHomeBloc homeBloc;
+  // Every bloc handed out, the chip's first.
+  final blocs = <FastingBloc>[];
   var sawSpinner = false;
 
   tearDown(() async => locator.reset());
@@ -162,8 +167,10 @@ void main() {
     WidgetTester tester, {
     required bool spinnerShows,
     FastingSessionEntity? active,
+    _FakeFastingRepository? stored,
   }) async {
-    fasts = _FakeFastingRepository();
+    fasts = stored ?? _FakeFastingRepository();
+    blocs.clear();
     if (active != null) await fasts.addSession(active);
     homeBloc = _FakeHomeBloc()..spinnerShows = spinnerShows;
     sawSpinner = false;
@@ -173,16 +180,18 @@ void main() {
       ..registerSingleton<ImportWorkoutsUsecase>(_FakeImportWorkouts())
       ..registerSingleton<MealDetailBloc>(_FakeMealDetailBloc())
       ..registerSingleton<NotificationService>(_FakeNotificationService())
-      ..registerFactory<FastingBloc>(
-        () => FastingBloc(
+      ..registerFactory<FastingBloc>(() {
+        final bloc = FastingBloc(
           GetConfigUsecase(config),
           GetActiveFastingSessionUseCase(fasts),
           StartFastingUseCase(fasts),
           CancelFastingUseCase(fasts),
           CompleteFastingUseCase(fasts),
           AcknowledgeFastingWarningUseCase(config),
-        ),
-      );
+        );
+        blocs.add(bloc);
+        return bloc;
+      });
     await tester.pumpWidget(
       ChangeNotifierProvider(
         create: (_) => EnergyUnitProvider(),
@@ -308,4 +317,240 @@ void main() {
       });
     });
   }
+
+  group('a finished fast', () {
+    final chipDone = find.descendant(
+      of: _chip,
+      matching: find.text(l10nEn.fastingNotificationCompleteTitle),
+      skipOffstage: false,
+    );
+    final screenDone = find.text(l10nEn.fastingComplete);
+    final startButton = find.byIcon(Icons.play_arrow_rounded);
+
+    FastingSessionEntity overdue() => fast(ago: const Duration(hours: 20));
+
+    DateTime targetOf(FastingSessionEntity session) =>
+        session.startedAt.add(const Duration(hours: 16));
+
+    /// Lets the target pass for every open bloc, as their own timers would.
+    Future<void> reachTarget(WidgetTester tester) async {
+      final later = DateTime.now().add(const Duration(hours: 17));
+      for (final bloc in blocs.where((b) => !b.isClosed)) {
+        bloc.add(FastingTicked(later));
+      }
+      await tester.pump();
+      await tester.pump();
+    }
+
+    Future<void> tapChip(WidgetTester tester) async {
+      await tester.tap(_chip);
+      await settle(tester);
+      expect(find.byType(FastingScreen), findsOneWidget);
+    }
+
+    Future<void> close(WidgetTester tester) async {
+      await tester.tap(find.text(l10nEn.dialogCloseLabel));
+      await settle(tester);
+      expect(find.byType(FastingScreen), findsNothing);
+    }
+
+    Future<void> restart(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await locator.reset();
+      await pumpHome(tester, spinnerShows: false, stored: fasts);
+      await settle(tester);
+    }
+
+    testWidgets('is still there when the app opens long after the target', (
+      tester,
+    ) async {
+      final session = overdue();
+      await pumpHome(tester, spinnerShows: false, active: session);
+      await settle(tester);
+      expect(chipDone, findsOneWidget);
+
+      await tapChip(tester);
+      expect(screenDone, findsOneWidget);
+      expect(fasts.sessions['fast']!.completedAt, targetOf(session));
+      expect(fasts.sessions['fast']!.cancelledAt, isNull);
+
+      await close(tester);
+      expect(_chip, findsNothing);
+
+      await openFasting(tester);
+      expect(screenDone, findsNothing);
+      expect(startButton, findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('shows on Home when the target passes there', (tester) async {
+      await pumpHome(tester, spinnerShows: false, active: fast());
+      expect(chipDone, findsNothing);
+
+      await reachTarget(tester);
+      await settle(tester);
+
+      expect(chipDone, findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('is stored once, with its target, when both are open', (
+      tester,
+    ) async {
+      final session = fast();
+      await pumpHome(tester, spinnerShows: false, active: session);
+      await openFasting(tester);
+
+      await reachTarget(tester);
+      expect(screenDone, findsOneWidget);
+      expect(fasts.sessions['fast']!.completedAt, targetOf(session));
+
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(_chip, findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('survives a restart until it was seen', (tester) async {
+      await pumpHome(tester, spinnerShows: false, active: overdue());
+      await settle(tester);
+
+      await restart(tester);
+      expect(chipDone, findsOneWidget);
+
+      await tapChip(tester);
+      expect(screenDone, findsOneWidget);
+
+      await restart(tester);
+      expect(_chip, findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('waits in its own profile', (tester) async {
+      final finished = overdue();
+      await pumpHome(tester, spinnerShows: false, active: finished);
+      await settle(tester);
+      expect(chipDone, findsOneWidget);
+
+      final running = FastingSessionEntity(
+        id: 'other',
+        startedAt: DateTime.now().subtract(const Duration(hours: 1)),
+        targetDurationMinutes: 16 * 60,
+      );
+      fasts.sessions
+        ..clear()
+        ..['other'] = running;
+      homeBloc.add(const LoadItemsEvent());
+      await settle(tester);
+      expect(_chip, findsOneWidget);
+      expect(chipDone, findsNothing);
+      expect(fasts.sessions, {'other': running});
+
+      fasts.sessions
+        ..clear()
+        ..['fast'] = finished;
+      homeBloc.add(const LoadItemsEvent());
+      await settle(tester);
+      expect(chipDone, findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('is not written into a profile just switched to', (
+      tester,
+    ) async {
+      await pumpHome(tester, spinnerShows: false, active: fast());
+
+      // The boxes have changed, Home has not reloaded yet.
+      fasts.sessions.clear();
+      await reachTarget(tester);
+
+      expect(fasts.sessions, isEmpty);
+      homeBloc.add(const LoadItemsEvent());
+      await settle(tester);
+      expect(_chip, findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('stays on Home when storing it fails, and is tried again', (
+      tester,
+    ) async {
+      final session = overdue();
+      await pumpHome(tester, spinnerShows: false, active: session);
+      await settle(tester);
+
+      fasts.failWrites = true;
+      await tapChip(tester);
+      expect(screenDone, findsOneWidget);
+      await close(tester);
+      expect(chipDone, findsOneWidget);
+
+      fasts.failWrites = false;
+      await tapChip(tester);
+      expect(screenDone, findsOneWidget);
+      expect(fasts.sessions['fast']!.completedAt, targetOf(session));
+      await close(tester);
+      expect(_chip, findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('runs on when the clock is set back before it was seen', (
+      tester,
+    ) async {
+      await pumpHome(tester, spinnerShows: false, active: fast());
+      await reachTarget(tester);
+      expect(chipDone, findsOneWidget);
+
+      // Back at the real time, 15 hours before the target.
+      homeBloc.add(const LoadItemsEvent());
+      await settle(tester);
+
+      expect(_chip, findsOneWidget);
+      expect(chipDone, findsNothing);
+      expect(fasts.sessions['fast']!.isActive, isTrue);
+      await unmount(tester);
+    });
+
+    testWidgets('one ended by hand is not turned into a finished one', (
+      tester,
+    ) async {
+      await pumpHome(tester, spinnerShows: false, active: fast());
+      await openFasting(tester);
+      await endFast(tester);
+      final ended = fasts.sessions['fast']!;
+      expect(ended.cancelledAt, isNotNull);
+
+      // The chip behind the screen still counts and passes the target.
+      await reachTarget(tester);
+      expect(fasts.sessions['fast'], ended);
+
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(_chip, findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('fits a small screen with large text', (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final session = overdue();
+      final overflows = <String>[];
+      final onError = FlutterError.onError;
+      FlutterError.onError = (details) =>
+          overflows.add(details.toString(minLevel: DiagnosticLevel.info));
+      await pumpHome(tester, spinnerShows: false, active: session);
+      await settle(tester);
+      FlutterError.onError = onError;
+
+      // Other parts of Home have overflows of their own at this size.
+      expect(
+        overflows.where((e) => e.contains('fasting_home_chip.dart')),
+        isEmpty,
+      );
+      expect(chipDone, findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
 }
