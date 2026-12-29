@@ -600,14 +600,14 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     // the dialog is open (#1360), and the row to adjust is this one.
     final day = _selectedDate;
     final startedOn = ProfileStamp.now();
-    final changeIntakeAmount = await showDialog<double>(
+    final edit = await showDialog<IntakeEdit>(
       context: context,
       builder: (context) => EditDialog(
         intakeEntity: intakeEntity,
         usesImperialUnits: usesImperialUnits,
       ),
     );
-    if (changeIntakeAmount == EditDialog.deleteResult) {
+    if (edit == EditDialog.deleteResult) {
       // Asked as a long-press delete asks, and deleted on the same day. From
       // the page, not the tapped card: a reload behind the dialog drops it.
       if (!mounted) return;
@@ -619,14 +619,14 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
       return;
     }
     if (!mounted) return;
-    if (changeIntakeAmount != null) {
+    if (edit != null) {
       final stored = await tryEntryChange(
         this.context,
         () async =>
             startedOn.isCurrent &&
             await _calendarDayBloc.updateIntakeItem(
               intakeEntity.id,
-              {'amount': changeIntakeAmount},
+              edit.fieldsFor(intakeEntity),
               day,
             ),
       );

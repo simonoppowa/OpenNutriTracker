@@ -35,6 +35,7 @@ class TrendsLoaded extends TrendsState {
   // The configured day start (#139), in minutes after midnight, so the
   // cards' windows end on the same logical today as the bloc's ranges.
   final int dayStartMinutes;
+  final List<TrendsChart> chartOrder; // #531
 
   const TrendsLoaded({
     required this.rangeDays,
@@ -50,6 +51,7 @@ class TrendsLoaded extends TrendsState {
     this.usesImperialFoodUnits = false,
     this.loggedDays,
     this.dayStartMinutes = 0,
+    this.chartOrder = TrendsChart.values,
   });
 
   /// The Diary's today, which every window on the page ends on.
@@ -83,6 +85,7 @@ class TrendsLoaded extends TrendsState {
         usesImperialFoodUnits,
         loggedDays,
         dayStartMinutes,
+        chartOrder,
       ];
 }
 

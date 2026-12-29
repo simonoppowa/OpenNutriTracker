@@ -89,13 +89,13 @@ Future<Future<double?>> _open(
             body: Center(
               child: TextButton(
                 onPressed: () {
-                  result = showDialog<double>(
+                  result = showDialog<IntakeEdit>(
                     context: context,
                     builder: (_) => EditDialog(
                       intakeEntity: intake,
                       usesImperialUnits: imperial,
                     ),
-                  );
+                  ).then((edit) => edit?.amount);
                 },
                 child: const Text('open'),
               ),
@@ -199,7 +199,7 @@ void main() {
     // The shared decimal formatter drops these as typed.
     for (final text in ['abc', '1.2.3', '-5', '1e999']) {
       await _type(tester, text);
-      expect(find.text('40.00'), findsOneWidget, reason: text);
+      expect(find.text('40'), findsOneWidget, reason: text);
       _expectValues('100 kcal', '20.0 g', '4.0 g', '3.2 g');
     }
     expect(tester.takeException(), isNull);
@@ -256,7 +256,7 @@ void main() {
     );
     await _open(tester, intake, imperial: true);
 
-    expect(find.text('1.00'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
     _expectValues('250 kcal', '50.0 g', '10.0 g', '8.0 g');
 
     await _type(tester, '2,5');

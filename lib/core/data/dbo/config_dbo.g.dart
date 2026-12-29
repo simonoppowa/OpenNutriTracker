@@ -57,6 +57,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         trackedDaysOffsetMinutes: (fields[40] as num?)?.toInt(),
         localeSyncSeeded: fields[41] as bool?,
         hasLeftTip: fields[42] as bool?,
+        trendsChartOrder: (fields[68] as List?)?.cast<dynamic>(),
         userFixedKcalGoal: (fields[43] as num?)?.toDouble(),
         userMacroGoalsInGrams: fields[44] as bool?,
         userCarbGoalGrams: (fields[45] as num?)?.toDouble(),
@@ -73,7 +74,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(50)
+      ..writeByte(51)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -173,7 +174,9 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..writeByte(48)
       ..write(obj.userNutrientGoals)
       ..writeByte(62)
-      ..write(obj.reminderSkipsLoggedDays);
+      ..write(obj.reminderSkipsLoggedDays)
+      ..writeByte(68)
+      ..write(obj.trendsChartOrder);
   }
 
   @override
@@ -252,6 +255,7 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
             ?.toInt(),
         localeSyncSeeded: json['localeSyncSeeded'] as bool?,
         hasLeftTip: json['hasLeftTip'] as bool?,
+        trendsChartOrder: json['trendsChartOrder'] as List<dynamic>?,
         userFixedKcalGoal: (json['userFixedKcalGoal'] as num?)?.toDouble(),
         userMacroGoalsInGrams: json['userMacroGoalsInGrams'] as bool?,
         userCarbGoalGrams: (json['userCarbGoalGrams'] as num?)?.toDouble(),
@@ -312,6 +316,7 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   'trackedDaysOffsetMinutes': instance.trackedDaysOffsetMinutes,
   'localeSyncSeeded': instance.localeSyncSeeded,
   'hasLeftTip': instance.hasLeftTip,
+  'trendsChartOrder': instance.trendsChartOrder,
   'userFixedKcalGoal': instance.userFixedKcalGoal,
   'userMacroGoalsInGrams': instance.userMacroGoalsInGrams,
   'userCarbGoalGrams': instance.userCarbGoalGrams,

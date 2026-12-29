@@ -73,10 +73,12 @@ class MealEntity extends Equatable {
   /// beats the imperial measure in front of it ("12 oz (355 ml)" is 355).
   /// A serving with no metric figure at all — "1 egg" — yields null, and
   /// the caller falls back to a weight the user can see.
-  double? get scalableServingQuantity {
-    final parsed = servingQuantity;
-    if (parsed != null) return parsed;
+  double? get scalableServingQuantity => servingQuantity ?? servingSizeFigure;
 
+  /// The grams or millilitres [servingSize] states in words, or null when it
+  /// states none. Not always [servingQuantity]: editing a food's serving
+  /// changes the number and leaves the text.
+  double? get servingSizeFigure {
     final weight = _servingSizeWeight;
     return weight != null && weight > 0 && weight.isFinite ? weight : null;
   }

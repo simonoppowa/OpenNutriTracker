@@ -21,6 +21,7 @@ import 'package:opennutritracker/features/profile/profile_page.dart';
 import 'package:opennutritracker/features/quick_snack/presentation/widgets/quick_snack_long_press.dart';
 import 'package:opennutritracker/features/settings/presentation/opened_file_dialogs.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
+import 'package:opennutritracker/features/trends/presentation/log_weight.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
@@ -271,6 +272,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       return;
     }
     if (!context.mounted) return;
+    final onTrends = _bodyPages[_selectedPageIndex] is TrendsPage;
     showAddItemBottomSheet(
       context,
       day: day,
@@ -280,6 +282,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         DateTime.now(),
         mealSharesPct: config.mealKcalSharesPct,
       ),
+      // #531: on Trends the weight leads the sheet, food stays below it.
+      onAddWeight: onTrends
+          ? () => logWeightFromTrends(context, config.bodyWeightUnit)
+          : null,
     );
   }
 }

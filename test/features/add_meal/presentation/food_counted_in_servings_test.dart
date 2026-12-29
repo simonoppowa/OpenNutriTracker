@@ -157,12 +157,12 @@ void main() {
     testWidgets('an entry is edited in servings (imperial: $imperial)', (
       tester,
     ) async {
-      double? result;
+      IntakeEdit? result;
       await pump(
         tester,
         Builder(
           builder: (context) => TextButton(
-            onPressed: () async => result = await showDialog<double>(
+            onPressed: () async => result = await showDialog<IntakeEdit>(
               context: context,
               builder: (_) => EditDialog(
                 intakeEntity: logged(2),
@@ -175,13 +175,15 @@ void main() {
       );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      expect(find.text('2.00'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
       expect(find.text(l10nEn.servingLabel), findsOneWidget);
+      expect(find.bySemanticsIdentifier('edit-item-unit'), findsNothing);
 
       await tester.enterText(find.byType(TextFormField), '1.5');
       await tester.tap(find.text(l10nEn.dialogOKLabel));
       await tester.pumpAndSettle();
-      expect(result, 150);
+      expect(result?.amount, 150);
+      expect(result?.unit, 'serving');
     });
 
     testWidgets('the nutrition table is per serving (imperial: $imperial)', (

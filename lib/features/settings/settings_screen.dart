@@ -56,6 +56,7 @@ import 'package:opennutritracker/features/settings/presentation/widgets/notifica
 import 'package:opennutritracker/features/settings/presentation/widgets/nutrient_goals_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/per_meal_kcal_share_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/settings_rows.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/trends_chart_order_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/support/support_screen.dart';
 
 /// What the settings route was opened *for*.
@@ -459,6 +460,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     title: S.of(context).settingsNutrientsLabel,
                     subtitle: S.of(context).settingsNutrientsSubtitle,
                     onTap: () => _openNutrientVisibilityScreen(context),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-trends-chart-order',
+                    palette: palette,
+                    icon: Icons.swap_vert_rounded,
+                    title: S.of(context).settingsTrendsChartOrderLabel,
+                    subtitle: S.of(context).settingsTrendsChartOrderSubtitle,
+                    onTap: () => _openTrendsChartOrderScreen(context),
                   ),
                 ],
               ),
@@ -1170,6 +1179,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _openNutrientVisibilityScreen(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const NutrientVisibilityScreen()),
+    );
+  }
+
+  void _openTrendsChartOrderScreen(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const TrendsChartOrderScreen()),
     );
   }
 
