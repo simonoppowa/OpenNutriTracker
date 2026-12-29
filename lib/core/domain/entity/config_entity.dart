@@ -5,7 +5,9 @@ import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
+import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
+import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 
 class ConfigEntity extends Equatable {
   // #150: keys for the per-meal kcal share map. Kept as plain strings rather
@@ -39,14 +41,23 @@ class ConfigEntity extends Equatable {
   final bool usesImperialHeightUnits;
   final BodyWeightUnit bodyWeightUnit;
   final double? userKcalAdjustment;
+  // #671: see [ConfigDBO.userFixedKcalGoal]. Stored as read; the calc layer
+  // ignores a value outside the allowed range.
+  final double? userFixedKcalGoal;
 
   /// #1311: the equation behind the TDEE, and so behind the calorie goal.
   final EnergyEquationEntity energyEquation;
   final double? userCarbGoalPct;
   final double? userProteinGoalPct;
   final double? userFatGoalPct;
+  // #642: absolute macro goals. See [macroGramGoals] for the ones in effect.
+  final bool userMacroGoalsInGrams;
+  final double? userCarbGoalGrams;
+  final double? userProteinGoalGrams;
+  final double? userFatGoalGrams;
   final bool showActivityTracking;
   final bool showMealMacros;
+  final bool showMealKcalTargets; // #1642
   final bool notificationsEnabled;
   final int notificationHour;
   final int notificationMinute;
@@ -65,6 +76,9 @@ class ConfigEntity extends Equatable {
   // falls back to the default, which is currently "visible" for every
   // nutrient — see [isNutrientVisible].
   final Map<String, bool> nutrientPanelVisibility;
+
+  /// #531: every chart on the Trends page once, in the order to show them.
+  final List<TrendsChart> trendsChartOrder;
   final int dayStartOffsetHours; // #139: 0-23, default 0 (wall-clock midnight)
   final int
   dayStartOffsetMinutes; // #139 follow-up: 0-59, composes additively with hours
@@ -185,6 +199,16 @@ class ConfigEntity extends Equatable {
   /// Settings → Meal Detail.
   final bool defaultToRawFoodUnits;
 
+  /// #1250: whether this profile shares its recent foods with the device's
+  /// other profiles that have this on too, and sees theirs under Recent.
+  final bool shareRecentFoods;
+  /// #1758: less spacing on Home and in the Diary. Device-wide, off unless
+  /// switched on.
+  final bool compactLayout;
+  /// #1304: whether the active profile's custom trackers are shown. Off until
+  /// the user switches them on; off again keeps what was logged.
+  final bool customTrackersEnabled;
+
   /// Which revision of the privacy policy the user has been shown a *notice*
   /// about. Zero for every install that predates the field, which is exactly
   /// who the notice is for.
@@ -254,12 +278,18 @@ class ConfigEntity extends Equatable {
     this.usesImperialHeightUnits = false,
     this.bodyWeightUnit = BodyWeightUnit.kg,
     this.userKcalAdjustment,
+    this.userFixedKcalGoal,
     this.energyEquation = EnergyEquationEntity.defaultEquation,
     this.userCarbGoalPct,
     this.userProteinGoalPct,
     this.userFatGoalPct,
+    this.userMacroGoalsInGrams = false,
+    this.userCarbGoalGrams,
+    this.userProteinGoalGrams,
+    this.userFatGoalGrams,
     this.showActivityTracking = true,
     this.showMealMacros = true,
+    this.showMealKcalTargets = true,
     this.notificationsEnabled = false,
     this.notificationHour = 8,
     this.notificationMinute = 0,
@@ -270,6 +300,7 @@ class ConfigEntity extends Equatable {
     this.mealKcalSharesPct = defaultMealKcalSharesPct,
     this.diarySortPreferences,
     this.nutrientPanelVisibility = const <String, bool>{},
+    this.trendsChartOrder = TrendsChart.values,
     this.dayStartOffsetHours = 0,
     this.dayStartOffsetMinutes = 0,
     this.dailyWaterGoalMl,
@@ -287,6 +318,9 @@ class ConfigEntity extends Equatable {
     this.legacyHealthDeletedExternalIds = const <String>{},
     this.policyNoticeRevisionSeen = 0,
     this.defaultToRawFoodUnits = false,
+    this.shareRecentFoods = false,
+    this.compactLayout = false,
+    this.customTrackersEnabled = false,
   });
 
   /// The multiplier the importer actually applies. Falls back to crediting
@@ -369,14 +403,20 @@ class ConfigEntity extends Equatable {
               ? BodyWeightUnit.lb
               : BodyWeightUnit.kg),
     userKcalAdjustment: dbo.userKcalAdjustment,
+    userFixedKcalGoal: dbo.userFixedKcalGoal,
     energyEquation:
         EnergyEquationEntity.fromKey(dbo.energyEquation) ??
         EnergyEquationEntity.defaultEquation,
     userCarbGoalPct: dbo.userCarbGoalPct,
     userProteinGoalPct: dbo.userProteinGoalPct,
     userFatGoalPct: dbo.userFatGoalPct,
+    userMacroGoalsInGrams: dbo.userMacroGoalsInGrams ?? false,
+    userCarbGoalGrams: dbo.userCarbGoalGrams,
+    userProteinGoalGrams: dbo.userProteinGoalGrams,
+    userFatGoalGrams: dbo.userFatGoalGrams,
     showActivityTracking: dbo.showActivityTracking ?? true,
     showMealMacros: dbo.showMealMacros ?? true,
+    showMealKcalTargets: dbo.showMealKcalTargets ?? true,
     notificationsEnabled: dbo.notificationsEnabled ?? false,
     notificationHour: dbo.notificationHour ?? 8,
     notificationMinute: dbo.notificationMinute ?? 0,
@@ -389,6 +429,7 @@ class ConfigEntity extends Equatable {
     diarySortPreferences: dbo.diarySortPreferences,
     nutrientPanelVisibility:
         dbo.nutrientPanelVisibility ?? const <String, bool>{},
+    trendsChartOrder: TrendsChart.resolveOrder(dbo.trendsChartOrder),
     dayStartOffsetHours: _normaliseOffsetHours(dbo.dayStartOffsetHours),
     dayStartOffsetMinutes: _normaliseOffsetMinutes(dbo.dayStartOffsetMinutes),
     dailyWaterGoalMl: _normaliseWaterGoal(dbo.dailyWaterGoalMl),
@@ -416,10 +457,26 @@ class ConfigEntity extends Equatable {
         ? Set<String>.from(dbo.healthDeletedExternalIds!)
         : const <String>{},
     defaultToRawFoodUnits: dbo.defaultToRawFoodUnits ?? false,
+    shareRecentFoods: dbo.shareRecentFoods ?? false,
+    compactLayout: dbo.compactLayout ?? false,
+    customTrackersEnabled: dbo.customTrackersEnabled ?? false,
+  );
+
+  /// The gram macro goals in effect (#642), or null when the percentage
+  /// split applies: gram mode is off, or a stored value is invalid.
+  MacroGrams? get macroGramGoals => MacroGramGoals.effective(
+    inGrams: userMacroGoalsInGrams,
+    carbs: userCarbGoalGrams,
+    protein: userProteinGoalGrams,
+    fat: userFatGoalGrams,
   );
 
   /// Returns the recommended kcal target for [mealKey] given a daily goal.
+  /// 0 means the meal has no target to show: its share is 0 %, or the user
+  /// turned the per-meal targets off (#1642). The shares themselves are
+  /// kept, so turning the targets back on restores them.
   double targetKcalForMeal(String mealKey, double dailyKcalGoal) {
+    if (!showMealKcalTargets) return 0;
     final pct = mealKcalSharesPct[mealKey] ?? 0;
     return (dailyKcalGoal * pct) / 100;
   }
@@ -491,12 +548,18 @@ class ConfigEntity extends Equatable {
     usesImperialHeightUnits,
     bodyWeightUnit,
     userKcalAdjustment,
+    userFixedKcalGoal,
     energyEquation,
     userCarbGoalPct,
     userProteinGoalPct,
     userFatGoalPct,
+    userMacroGoalsInGrams,
+    userCarbGoalGrams,
+    userProteinGoalGrams,
+    userFatGoalGrams,
     showActivityTracking,
     showMealMacros,
+    showMealKcalTargets,
     notificationsEnabled,
     notificationHour,
     notificationMinute,
@@ -507,6 +570,7 @@ class ConfigEntity extends Equatable {
     mealKcalSharesPct,
     diarySortPreferences,
     nutrientPanelVisibility,
+    trendsChartOrder,
     dayStartOffsetHours,
     dayStartOffsetMinutes,
     dailyWaterGoalMl,
@@ -524,5 +588,8 @@ class ConfigEntity extends Equatable {
     legacyHealthDeletedExternalIds,
     policyNoticeRevisionSeen,
     defaultToRawFoodUnits,
+    shareRecentFoods,
+    compactLayout,
+    customTrackersEnabled,
   ];
 }

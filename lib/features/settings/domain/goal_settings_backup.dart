@@ -2,6 +2,7 @@ import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
+import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 
@@ -9,13 +10,14 @@ import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 /// `goal_settings.json` (#1363).
 ///
 /// Only the goals the config keeps per profile (see `ConfigDataSource`):
-/// the kcal adjustment, the energy equation, the macro split, the per-meal
-/// kcal shares, the daily water goal and the nutrient goals new days start
-/// with (#1316).
-/// Device-wide preferences (theme, language, units, notifications,
-/// consents) and the health-import state are left out; see
-/// `docs/export-format.md` for why. The goals each past day was logged
-/// with stay on that day, in `user_tracked_day.json`.
+/// the kcal adjustment, the energy equation (#1311), the fixed daily kcal
+/// goal (#671), the macro split,
+/// the gram macro goals (#642), the per-meal kcal shares, the daily water
+/// goal and the nutrient goals new days start with (#1316). Device-wide
+/// preferences (theme, language, units, notifications, consents) and the
+/// health-import state are left out; see `docs/export-format.md` for why.
+/// The goals each past day was logged with stay on that day, in
+/// `user_tracked_day.json`.
 ///
 /// The weekly weight-goal pace and the calorie taper are stored on the
 /// user, not in the config, but they change the kcal goal and onboarding
@@ -52,6 +54,14 @@ class GoalSettingsBackup {
 
   final double? kcalAdjustment;
 
+  /// The fixed daily kcal goal (#671), or null for the calculated goal.
+  ///
+  /// Added without a [formatVersion] bump: an older reader ignores the
+  /// unknown key and restores the calculated goal with the offset, which
+  /// is a fallback, not a misreading. A bump would make that reader skip
+  /// every goal in the file.
+  final double? fixedKcalGoal;
+
   /// The equation behind the calculated goal (#1311), or null for the
   /// default. Added without a [formatVersion] bump: an older reader ignores
   /// the key and calculates with IOM 2005, the only equation it has. A bump
@@ -62,6 +72,14 @@ class GoalSettingsBackup {
   final double? fatGoalPct;
   final Map<String, int>? mealKcalSharesPct;
   final int? dailyWaterGoalMl;
+
+  /// #642: whether the gram goals below are in effect. Null or false means
+  /// the macro split applies. An older build ignores these four keys and
+  /// restores the split, which is why they came without a version bump.
+  final bool? macroGoalsInGrams;
+  final double? carbGoalGrams;
+  final double? proteinGoalGrams;
+  final double? fatGoalGrams;
 
   /// Wrapped in a record because "no pace" is itself a setting to restore:
   /// a null `kgPerWeek` clears the pace, a null record leaves it alone.
@@ -74,12 +92,17 @@ class GoalSettingsBackup {
 
   const GoalSettingsBackup({
     this.kcalAdjustment,
+    this.fixedKcalGoal,
     this.energyEquation,
     this.carbGoalPct,
     this.proteinGoalPct,
     this.fatGoalPct,
     this.mealKcalSharesPct,
     this.dailyWaterGoalMl,
+    this.macroGoalsInGrams,
+    this.carbGoalGrams,
+    this.proteinGoalGrams,
+    this.fatGoalGrams,
     this.weeklyWeightGoal,
     this.caloriesTaperEnabled,
     this.nutrientGoals,
@@ -101,11 +124,31 @@ class GoalSettingsBackup {
     final macrosValid = _macroSplitError(macros) == null;
     final shares = config.mealKcalSharesPct;
     final water = config.dailyWaterGoalMl;
+    final grams = [
+      config.userCarbGoalGrams,
+      config.userProteinGoalGrams,
+      config.userFatGoalGrams,
+    ];
+    final gramsValid =
+        grams.every((g) => g != null) && _macroGramsError(grams, false) == null;
+    // Gram mode only with grams the app would use: all at 0 g, it uses the
+    // split, and `fromJson` would reject the pair.
+    final inGrams =
+        MacroGramGoals.effective(
+          inGrams: config.userMacroGoalsInGrams,
+          carbs: grams[0],
+          protein: grams[1],
+          fat: grams[2],
+        ) !=
+        null;
     final pace = user?.weeklyWeightGoalKg;
     final nutrients = config.userNutrientGoals;
     return GoalSettingsBackup(
       kcalAdjustment: _kcalAdjustmentError(config.userKcalAdjustment) == null
           ? config.userKcalAdjustment
+          : null,
+      fixedKcalGoal: _fixedKcalGoalError(config.userFixedKcalGoal) == null
+          ? config.userFixedKcalGoal
           : null,
       energyEquation: EnergyEquationEntity.fromKey(config.energyEquation),
       carbGoalPct: macrosValid ? macros[0] : null,
@@ -115,6 +158,13 @@ class GoalSettingsBackup {
           ? {for (final k in _mealKeys) k: shares[k]!}
           : null,
       dailyWaterGoalMl: _waterGoalError(water) == null ? water : null,
+      // Kept while the split is in use, so switching back after a restore
+      // finds them, like on the device. Gram mode only travels with valid
+      // grams; without them the app uses the split already.
+      macroGoalsInGrams: inGrams ? true : null,
+      carbGoalGrams: gramsValid ? grams[0] : null,
+      proteinGoalGrams: gramsValid ? grams[1] : null,
+      fatGoalGrams: gramsValid ? grams[2] : null,
       weeklyWeightGoal: user == null
           ? null
           : (kgPerWeek: _weeklyWeightGoalError(pace) == null ? pace : null),
@@ -145,6 +195,7 @@ class GoalSettingsBackup {
     if (version > formatVersion) return null;
 
     final kcal = _optionalDouble(json, 'kcalAdjustment');
+    final fixed = _optionalDouble(json, 'fixedKcalGoal');
     final equation = _optionalEquation(json, 'energyEquation');
     final macros = [
       _optionalDouble(json, 'carbGoalPct'),
@@ -153,19 +204,28 @@ class GoalSettingsBackup {
     ];
     final shares = _optionalShares(json, 'mealKcalSharesPct');
     final water = _optionalInt(json, 'dailyWaterGoalMl');
+    final inGrams = _optionalBool(json, 'macroGoalsInGrams');
+    final grams = [
+      _optionalDouble(json, 'carbGoalGrams'),
+      _optionalDouble(json, 'proteinGoalGrams'),
+      _optionalDouble(json, 'fatGoalGrams'),
+    ];
     final pace = _optionalDouble(json, _weeklyWeightGoalKey);
     final nutrients = _optionalNutrientGoals(json, 'nutrientGoals');
 
     final error =
         _kcalAdjustmentError(kcal) ??
+        _fixedKcalGoalError(fixed) ??
         _macroSplitError(macros) ??
         (shares == null ? null : _mealSharesError(shares)) ??
         _waterGoalError(water) ??
+        _macroGramsError(grams, inGrams == true) ??
         _weeklyWeightGoalError(pace);
     if (error != null) throw FormatException(error);
 
     return GoalSettingsBackup(
       kcalAdjustment: kcal,
+      fixedKcalGoal: fixed,
       energyEquation: equation,
       carbGoalPct: macros[0],
       proteinGoalPct: macros[1],
@@ -174,6 +234,10 @@ class GoalSettingsBackup {
           ? null
           : {for (final k in _mealKeys) k: shares[k]!},
       dailyWaterGoalMl: water,
+      macroGoalsInGrams: inGrams,
+      carbGoalGrams: grams[0],
+      proteinGoalGrams: grams[1],
+      fatGoalGrams: grams[2],
       weeklyWeightGoal: json.containsKey(_weeklyWeightGoalKey)
           ? (kgPerWeek: pace)
           : null,
@@ -187,12 +251,17 @@ class GoalSettingsBackup {
   Map<String, dynamic> toJson() => {
     'version': formatVersion,
     'kcalAdjustment': kcalAdjustment,
+    'fixedKcalGoal': fixedKcalGoal,
     'energyEquation': energyEquation?.key,
     'carbGoalPct': carbGoalPct,
     'proteinGoalPct': proteinGoalPct,
     'fatGoalPct': fatGoalPct,
     'mealKcalSharesPct': mealKcalSharesPct,
     'dailyWaterGoalMl': dailyWaterGoalMl,
+    'macroGoalsInGrams': macroGoalsInGrams,
+    'carbGoalGrams': carbGoalGrams,
+    'proteinGoalGrams': proteinGoalGrams,
+    'fatGoalGrams': fatGoalGrams,
     if (weeklyWeightGoal case (:final kgPerWeek))
       _weeklyWeightGoalKey: kgPerWeek,
     _caloriesTaperKey: ?caloriesTaperEnabled,
@@ -215,6 +284,15 @@ class GoalSettingsBackup {
       throw FormatException('$key must be a number, got $value');
     }
     return value.toDouble();
+  }
+
+  static bool? _optionalBool(Map<String, dynamic> json, String key) {
+    final value = json[key];
+    if (value == null) return null;
+    if (value is! bool) {
+      throw FormatException('$key must be true or false, got $value');
+    }
+    return value;
   }
 
   static EnergyEquationEntity? _optionalEquation(
@@ -291,6 +369,18 @@ class GoalSettingsBackup {
     return null;
   }
 
+  static String? _fixedKcalGoalError(double? kcal) {
+    if (kcal == null) return null;
+    // NaN first, as for the adjustment.
+    if (!kcal.isFinite ||
+        kcal < Ranges.minFixedDailyKcalGoal ||
+        kcal > Ranges.maxFixedDailyKcalGoal) {
+      return 'fixedKcalGoal $kcal is outside '
+          '${Ranges.minFixedDailyKcalGoal}..${Ranges.maxFixedDailyKcalGoal}';
+    }
+    return null;
+  }
+
   /// The split is stored as three fractions that are set together, so it is
   /// all three or none.
   static String? _macroSplitError(List<double?> macros) {
@@ -304,6 +394,26 @@ class GoalSettingsBackup {
     final sum = macros.fold<double>(0, (a, m) => a + m!);
     if ((sum - 1).abs() > _macroSumTolerance) {
       return 'the macro split adds up to $sum, not 1';
+    }
+    return null;
+  }
+
+  /// The gram goals are set together, so it is all three or none, each
+  /// within what the Settings dialog accepts. [inGrams] needs them, and
+  /// not all zero, or the app would silently use the split instead.
+  static String? _macroGramsError(List<double?> grams, bool inGrams) {
+    if (grams.every((g) => g == null)) {
+      return inGrams ? 'macroGoalsInGrams needs the gram goals' : null;
+    }
+    if (grams.any((g) => g == null)) {
+      return 'the gram goals need carbs, protein and fat together';
+    }
+    if (grams.any((g) => !MacroGramGoals.isValidGrams(g))) {
+      return 'gram goals are between ${MacroGramGoals.minGrams} and '
+          '${MacroGramGoals.maxGrams}, got $grams';
+    }
+    if (inGrams && grams.fold<double>(0, (a, g) => a + g!) <= 0) {
+      return 'the gram goals are all zero';
     }
     return null;
   }

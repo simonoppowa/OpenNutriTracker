@@ -11,17 +11,24 @@ import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
+import 'package:opennutritracker/core/data/repository/body_fat_log_repository.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/custom_activity_template_repository.dart';
+import 'package:opennutritracker/core/data/repository/custom_tracker_repository.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
+import 'package:opennutritracker/core/data/repository/waist_log_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
+import 'package:opennutritracker/core/utils/day_range.dart';
 import 'package:opennutritracker/core/utils/export_write_verifier.dart';
+import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/settings/domain/custom_meal_backup.dart';
@@ -81,6 +88,15 @@ class ExportDataUsecase {
   /// Null only in tests that do not look at the user's goal settings.
   final UserRepository? _userRepository;
 
+  /// Null only in tests that do not look at the waist log.
+  final WaistLogRepository? _waistLogRepository;
+
+  /// Null only in tests that do not look at the body fat log.
+  final BodyFatLogRepository? _bodyFatLogRepository;
+
+  /// Null only in tests that do not look at the custom trackers.
+  final CustomTrackerRepository? _customTrackerRepository;
+
   /// Seam for tests: `FilePicker.saveFile` is static and needs a platform
   /// channel.
   final SaveExportFile _saveFile;
@@ -96,22 +112,31 @@ class ExportDataUsecase {
     this._configRepository,
     this._favouriteMealRepository, {
     UserRepository? userRepository,
+    WaistLogRepository? waistLogRepository,
+    CustomTrackerRepository? customTrackerRepository,
     SaveExportFile saveFile = _saveWithFilePicker,
+    BodyFatLogRepository? bodyFatLogRepository,
   }) : _userRepository = userRepository,
+       _waistLogRepository = waistLogRepository,
+       _bodyFatLogRepository = bodyFatLogRepository,
+       _customTrackerRepository = customTrackerRepository,
        _saveFile = saveFile;
 
   /// Exports user activity, intake, tracked day, recipe, custom meal,
-  /// weight-log, Custom activity template and favourites data, plus the
-  /// profile's goal settings, to a zip at a user-specified location, in the
-  /// [format] the user picked.
+  /// weight-log, body-fat-log, waist-log, Custom activity template,
+  /// favourites and custom tracker data, plus the profile's goal settings, to
+  /// a zip at a user-specified location, in the [format] the user picked.
   ///
   /// JSON export contains JSON files only and is what the app re-imports
   /// from. CSV export contains CSV files only and is intended for
   /// opening in a spreadsheet — recipes, custom meals, photos, the weight
-  /// log, Custom activity templates, goal settings and favourites are
-  /// omitted from CSV because their shape doesn't flatten cleanly. A user
-  /// who wants both can run the export twice. See `docs/export-format.md`
-  /// for the schema.
+  /// body fat and waist logs, Custom activity templates, goal settings,
+  /// favourites and custom trackers are omitted from CSV because their shape
+  /// doesn't flatten cleanly. A user who wants both can run the export twice.
+  /// See `docs/export-format.md` for the schema.
+  ///
+  /// With a [range], only what the Diary lists on those days goes in; see
+  /// [assembleArchive].
   ///
   /// Returns the [SavedExport] once the zip is written, or null when the
   /// user dismissed the save dialog. A save under another name than
@@ -131,9 +156,11 @@ class ExportDataUsecase {
     String userIntakeCsvFileName = 'user_intake.csv',
     String trackedDayCsvFileName = 'user_tracked_day.csv',
     String goalSettingsJsonFileName = 'goal_settings.json',
+    DayRange? range,
   }) async {
     final archive = await assembleArchive(
       format: format,
+      range: range,
       userActivityJsonFileName: userActivityJsonFileName,
       userIntakeJsonFileName: userIntakeJsonFileName,
       trackedDayJsonFileName: trackedDayJsonFileName,
@@ -229,6 +256,14 @@ class ExportDataUsecase {
   ///
   /// Extracted from @AzazelSensei's #1083, which had the seam and the test
   /// this exists for.
+  ///
+  /// With a [range] the bundle is a part of the diary to hand to someone,
+  /// not a backup (#694). It holds the intakes and activities listed on
+  /// those days, the rows of the days that have either, and the photos on
+  /// those intakes. Everything that belongs to the profile rather than to a
+  /// day (recipes, saved custom meals, favourites, weight log, templates,
+  /// goal settings, health deletions) stays out. A row without an entry is
+  /// left out because it would read as a day of 0 kcal.
   @visibleForTesting
   Future<Archive> assembleArchive({
     required ExportFormat format,
@@ -243,6 +278,7 @@ class ExportDataUsecase {
     String userActivityCsvFileName = 'user_activity.csv',
     String userIntakeCsvFileName = 'user_intake.csv',
     String trackedDayCsvFileName = 'user_tracked_day.csv',
+    DayRange? range,
   }) async {
     final archive = Archive();
     final imagePaths = <String>[];
@@ -250,9 +286,38 @@ class ExportDataUsecase {
     // Serialize the data and its boundary together before a boundary move
     // or profile switch can change either half of the backup.
     await withTrackedDayLock(() async {
+      final config = await _configRepository.getConfigDBO();
+      final offsetMinutes = ConfigEntity.fromConfigDBO(
+        config,
+      ).dayStartOffsetTotalMinutes;
+      // The days in [range] with an entry the export carries.
+      final exportedDays = <String>{};
+      // Also notes the day in [exportedDays], so the entries and activities
+      // have to be filtered before the tracked days.
+      bool takeIfInRange(DateTime moment, {bool clockReading = false}) {
+        if (range == null) return true;
+        final key = DayBoundaryCalc.dayKeyOf(
+          moment,
+          offsetMinutes,
+          clockReading: clockReading,
+        );
+        if (!range.containsKey(key)) return false;
+        exportedDays.add(key);
+        return true;
+      }
+
       // Activity dataset
-      final fullUserActivity = await _userActivityRepository
-          .getAllUserActivityDBO();
+      final fullUserActivity = [
+        for (final activity
+            in await _userActivityRepository.getAllUserActivityDBO())
+          // An imported workout's date is always a clock reading, as in
+          // UserActivityDataSource.
+          if (takeIfInRange(
+            activity.loggedWallClock,
+            clockReading: activity.externalId != null,
+          ))
+            activity,
+      ];
       if (format == ExportFormat.json) {
         final bytes = utf8.encode(
           jsonEncode(fullUserActivity.map((a) => a.toJson()).toList()),
@@ -270,7 +335,10 @@ class ExportDataUsecase {
       }
 
       // Intake dataset
-      final fullIntake = await _intakeRepository.getAllIntakesDBO();
+      final fullIntake = [
+        for (final intake in await _intakeRepository.getAllIntakesDBO())
+          if (takeIfInRange(intake.loggedWallClock)) intake,
+      ];
       if (format == ExportFormat.json) {
         final bytes = utf8.encode(
           jsonEncode(fullIntake.map((i) => i.toJson()).toList()),
@@ -286,7 +354,12 @@ class ExportDataUsecase {
       }
 
       // Tracked day dataset
-      final fullTrackedDay = await _trackedDayRepository.getAllTrackedDaysDBO();
+      final fullTrackedDay = [
+        for (final row in await _trackedDayRepository.getAllTrackedDaysDBO())
+          if (range == null ||
+              exportedDays.contains(row.calendarDay.toParsedDay()))
+            row,
+      ];
       if (format == ExportFormat.json) {
         final bytes = utf8.encode(
           jsonEncode(fullTrackedDay.map((d) => d.toJson()).toList()),
@@ -306,8 +379,7 @@ class ExportDataUsecase {
       // The boundary those rows are keyed by (#1317), so a restore under
       // another one can move them. Left out while this profile's rows have
       // none on record, which reads the same as a bundle from before it.
-      final keyedBy =
-          (await _configRepository.getConfigDBO()).trackedDaysOffsetMinutes;
+      final keyedBy = config.trackedDaysOffsetMinutes;
       if (keyedBy != null) {
         final bytes = utf8.encode(
           format == ExportFormat.json
@@ -318,6 +390,19 @@ class ExportDataUsecase {
             ? TrackedDayBoundaryRecord.jsonFileName
             : TrackedDayBoundaryRecord.csvFileName;
         archive.addFile(ArchiveFile(name, bytes.length, bytes));
+      }
+
+      if (range != null) {
+        if (format == ExportFormat.json) {
+          imagePaths.addAll(
+            userImagePaths(
+              recipes: const [],
+              customMeals: const [],
+              intakes: fullIntake,
+            ),
+          );
+        }
+        return;
       }
 
       // Recipes, photos, weight log and Custom activity templates — JSON
@@ -392,6 +477,38 @@ class ExportDataUsecase {
           ),
         );
 
+        // Waist-log dataset (#1629)
+        final waistLogRepository = _waistLogRepository;
+        if (waistLogRepository != null) {
+          final fullWaistLog = await waistLogRepository.getAllEntriesDBO();
+          final waistLogBytes = utf8.encode(
+            jsonEncode(fullWaistLog.map((entry) => entry.toJson()).toList()),
+          );
+          archive.addFile(
+            ArchiveFile(
+              WaistLogRepository.backupFileName,
+              waistLogBytes.length,
+              waistLogBytes,
+            ),
+          );
+        }
+
+        // Body-fat dataset (#1287)
+        final bodyFatLogRepository = _bodyFatLogRepository;
+        if (bodyFatLogRepository != null) {
+          final fullBodyFatLog = await bodyFatLogRepository.getAllEntriesDBO();
+          final bodyFatLogBytes = utf8.encode(
+            jsonEncode(fullBodyFatLog.map((entry) => entry.toJson()).toList()),
+          );
+          archive.addFile(
+            ArchiveFile(
+              BodyFatLogRepository.backupFileName,
+              bodyFatLogBytes.length,
+              bodyFatLogBytes,
+            ),
+          );
+        }
+
         // Custom activity templates (#70 follow-up)
         final fullTemplates = await _customActivityTemplateRepository
             .allTemplateDBOs();
@@ -408,10 +525,28 @@ class ExportDataUsecase {
           ),
         );
 
+        // The custom trackers and what was logged on them (#1304), whether
+        // or not they are switched on.
+        final customTrackers = _customTrackerRepository;
+        if (customTrackers != null) {
+          for (final (name, rows) in [
+            (
+              CustomTrackerRepository.trackersFileName,
+              customTrackers.getAllTrackersDBO().map((t) => t.toJson()),
+            ),
+            (
+              CustomTrackerRepository.eventsFileName,
+              customTrackers.getAllEventsDBO().map((e) => e.toJson()),
+            ),
+          ]) {
+            final bytes = utf8.encode(jsonEncode(rows.toList()));
+            archive.addFile(ArchiveFile(name, bytes.length, bytes));
+          }
+        }
+
         // The profile's goal settings (#1363), so a restore after a reset or
         // a reinstall brings back the goals and not just the diary. The
         // weekly pace and the taper come from the user (#1395).
-        final config = await _configRepository.getConfigDBO();
         final users = _userRepository;
         final goalSettings = GoalSettingsBackup.fromConfigDBO(
           config,

@@ -165,12 +165,17 @@ class _EmptyConfigRepository extends ConfigRepository {
   @override
   Future<void> setConfigGoalSettings({
     required double? kcalAdjustment,
+    required double? fixedKcalGoal,
     required EnergyEquationEntity? energyEquation,
     required double? carbGoalPct,
     required double? proteinGoalPct,
     required double? fatGoalPct,
     required Map<String, int>? mealKcalSharesPct,
     required int? dailyWaterGoalMl,
+    required bool? macroGoalsInGrams,
+    required double? carbGoalGrams,
+    required double? proteinGoalGrams,
+    required double? fatGoalGrams,
     required Map<String, double>? nutrientGoals,
   }) async {}
 }

@@ -4,17 +4,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/body_fat_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_event_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/fasting_session_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/kept_barcode_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/prepared_food_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/waist_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecase.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/prepared_food_data_source.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
@@ -26,6 +34,8 @@ import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
+import 'package:opennutritracker/core/utils/widget/streak_widget_snapshot.dart';
+import 'package:opennutritracker/core/utils/widget/water_widget_snapshot.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 import '../fixture/physical_activity_entity_fixtures.dart';
@@ -117,6 +127,20 @@ class _RecordingWidgetStore implements CalorieWidgetStore {
   }) async {}
 
   @override
+  Future<void> writeStreak(
+    StreakWidgetSnapshot streak,
+    S s, {
+    int? generation,
+  }) async {}
+
+  @override
+  Future<void> writeWater(
+    WaterWidgetSnapshot water,
+    S s, {
+    int? generation,
+  }) async {}
+
+  @override
   Future<void> clear() async {
     clears++;
     if (fails) throw MissingPluginException('home_widget');
@@ -146,9 +170,16 @@ class _TestHiveDBProvider extends HiveDBProvider {
   final Box<UserDBO> user;
   final Box<TrackedDayDBO> trackedDay;
   final Box<WeightLogDBO> weight;
+  final Box<WaistLogDBO> waist;
+  final Box<BodyFatLogDBO> bodyFat;
   final Box<WaterIntakeDBO> water;
   final Box<FastingSessionDBO> fasting;
   final Box<FavouriteMealDBO> favourites;
+  final Box<DateTime> hiddenRecent;
+  final Box<PreparedFoodDBO> prepared;
+  final Box<KeptBarcodeDBO> keptBarcodes;
+  final Box<CustomTrackerDBO> trackers;
+  final Box<CustomTrackerEventDBO> trackerEvents;
   final Box<ConfigDBO> sharedAppConfig;
 
   _TestHiveDBProvider({
@@ -158,9 +189,16 @@ class _TestHiveDBProvider extends HiveDBProvider {
     required this.user,
     required this.trackedDay,
     required this.weight,
+    required this.waist,
+    required this.bodyFat,
     required this.water,
     required this.fasting,
     required this.favourites,
+    required this.hiddenRecent,
+    required this.prepared,
+    required this.keptBarcodes,
+    required this.trackers,
+    required this.trackerEvents,
     required this.sharedAppConfig,
   });
 
@@ -177,11 +215,25 @@ class _TestHiveDBProvider extends HiveDBProvider {
   @override
   Box<WeightLogDBO> get weightLogBox => weight;
   @override
+  Box<WaistLogDBO> get waistLogBox => waist;
+  @override
+  Box<BodyFatLogDBO> get bodyFatLogBox => bodyFat;
+  @override
   Box<WaterIntakeDBO> get waterIntakeBox => water;
   @override
   Box<FastingSessionDBO> get fastingBox => fasting;
   @override
   Box<FavouriteMealDBO> get favouriteMealBox => favourites;
+  @override
+  Box<DateTime> get hiddenRecentBox => hiddenRecent;
+  @override
+  Box<PreparedFoodDBO> get preparedFoodBox => prepared;
+  @override
+  Box<KeptBarcodeDBO> get keptBarcodeBox => keptBarcodes;
+  @override
+  Box<CustomTrackerDBO> get customTrackerBox => trackers;
+  @override
+  Box<CustomTrackerEventDBO> get customTrackerEventBox => trackerEvents;
   @override
   Box<ConfigDBO> get appConfigBox => sharedAppConfig;
 }
@@ -196,6 +248,7 @@ void main() {
   late Box<ConfigDBO> configBox;
   late Box<ConfigDBO> appConfigBox;
   late Box<FavouriteMealDBO> favouriteBox;
+  late Box<DateTime> hiddenRecentBox;
   late _RecordingWidgetStore widgetStore;
 
   setUp(() async {
@@ -213,10 +266,21 @@ void main() {
       user: await Hive.openBox<UserDBO>('wipe_user_$tag'),
       trackedDay: await Hive.openBox<TrackedDayDBO>('wipe_tracked_$tag'),
       weight: await Hive.openBox<WeightLogDBO>('wipe_weight_$tag'),
+      waist: await Hive.openBox<WaistLogDBO>('wipe_waist_$tag'),
+      bodyFat: await Hive.openBox<BodyFatLogDBO>('wipe_body_fat_$tag'),
       water: await Hive.openBox<WaterIntakeDBO>('wipe_water_$tag'),
       fasting: await Hive.openBox<FastingSessionDBO>('wipe_fasting_$tag'),
       favourites: favouriteBox = await Hive.openBox<FavouriteMealDBO>(
         'wipe_favourites_$tag',
+      ),
+      hiddenRecent: hiddenRecentBox = await Hive.openBox<DateTime>(
+        'wipe_hidden_recent_$tag',
+      ),
+      prepared: await Hive.openBox<PreparedFoodDBO>('wipe_prepared_$tag'),
+      keptBarcodes: await Hive.openBox<KeptBarcodeDBO>('wipe_kept_$tag'),
+      trackers: await Hive.openBox<CustomTrackerDBO>('wipe_trackers_$tag'),
+      trackerEvents: await Hive.openBox<CustomTrackerEventDBO>(
+        'wipe_tracker_events_$tag',
       ),
       sharedAppConfig: appConfigBox,
     );
@@ -289,6 +353,58 @@ void main() {
     expect(await credentials.readModel(provider: AiProvider.ownServer), isNull);
   });
 
+  test('takes the custom trackers, their entries and their switch with it '
+      '(#1304)', () async {
+    final configs = ConfigDataSource(provider);
+    await configs.initializeConfig();
+    await configs.setConfigCustomTrackersEnabled(true);
+    await provider.trackers.put(
+      't',
+      CustomTrackerDBO(
+        id: 't',
+        name: 'Tea',
+        icon: 'cup',
+        createdAt: DateTime(2026, 10, 4),
+      ),
+    );
+    await provider.trackerEvents.put(
+      'e',
+      CustomTrackerEventDBO.at(
+        DateTime(2026, 10, 4, 8),
+        id: 'e',
+        trackerId: 't',
+      ),
+    );
+
+    await sut.deleteAll();
+
+    expect(provider.trackers.values, isEmpty);
+    expect(provider.trackerEvents.values, isEmpty);
+    expect(configs.getConfigNow().customTrackersEnabled, isNull);
+  });
+
+  test('takes the waist measurements with it (#1629)', () async {
+    await provider.waist.put(
+      '2026-10-04',
+      WaistLogDBO(day: '2026-10-04', waistCm: 82.5),
+    );
+
+    await sut.deleteAll();
+
+    expect(provider.waist.values, isEmpty);
+  });
+
+  test('takes the body fat readings with it (#1287)', () async {
+    await provider.bodyFat.put(
+      '2026-10-04',
+      BodyFatLogDBO(day: '2026-10-04', percent: 22.5),
+    );
+
+    await sut.deleteAll();
+
+    expect(provider.bodyFat.values, isEmpty);
+  });
+
   test('still clears the active profile boxes', () async {
     await configBox.put(
       'ConfigKey',
@@ -297,9 +413,27 @@ void main() {
         ..healthImportEnabled = true,
     );
     await provider.trackedDay.put('2026-10-04', _row(DateTime(2026, 10, 4)));
+    await PreparedFoodDataSource(provider).put(
+      PreparedFoodDBO(
+        id: 'chili',
+        meal: MealDBO.fromMealEntity(MealEntity.empty()),
+        portions: 4,
+        portionSize: 300,
+        preparedAt: DateTime(2026, 10, 4),
+      ),
+    );
+    await provider.keptBarcodes.add(
+      KeptBarcodeDBO(
+        barcode: '4006381333931',
+        day: DateTime(2026, 10, 4),
+        type: IntakeTypeDBO.lunch,
+      ),
+    );
 
     await sut.deleteAll();
 
+    expect(provider.prepared.isEmpty, isTrue);
+    expect(provider.keptBarcodes.isEmpty, isTrue);
     // All the profile config keeps is the boundary its rows are keyed by.
     final config = configBox.get('ConfigKey')!;
     expect(config.userKcalAdjustment, isNull);
@@ -358,6 +492,16 @@ void main() {
     await sut.deleteAll();
 
     expect(favouriteBox.isEmpty, isTrue);
+  });
+
+  test('clears the foods the profile removed from Recently', () async {
+    // #1198: which entries are hidden from Recently is per-profile, so a
+    // reset takes it with the entries themselves.
+    await hiddenRecentBox.put('intake-1', DateTime(2026, 11, 9));
+
+    await sut.deleteAll();
+
+    expect(hiddenRecentBox.isEmpty, isTrue);
   });
 
   test('clears the home-screen widget', () async {
@@ -436,6 +580,7 @@ void main() {
       'ConfigKey',
       ConfigDBO.empty()
         ..hasLeftTip = true
+        ..compactLayout = true
         ..selectedLocale = 'de',
     );
     await configBox.put('ConfigKey', ConfigDBO.empty());
@@ -447,5 +592,6 @@ void main() {
     expect(await configs.getHasLeftTip(), isFalse);
     expect(appConfigBox.get('ConfigKey')!.hasLeftTip, isNull);
     expect(appConfigBox.get('ConfigKey')!.selectedLocale, 'de');
+    expect(appConfigBox.get('ConfigKey')!.compactLayout, isTrue);
   });
 }

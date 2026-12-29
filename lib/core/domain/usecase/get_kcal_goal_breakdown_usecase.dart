@@ -39,11 +39,13 @@ class GetKcalGoalBreakdownUsecase {
     return KcalGoalBreakdownEntity.compute(
       user: user,
       userKcalAdjustment: config.userKcalAdjustment,
+      fixedKcalGoal: config.userFixedKcalGoal,
       energyEquation: config.energyEquation,
       totalKcalActivities: totalKcalActivities,
       userCarbsGoalPct: config.userCarbGoalPct,
       userFatsGoalPct: config.userFatGoalPct,
       userProteinsGoalPct: config.userProteinGoalPct,
+      macroGramGoals: config.macroGramGoals,
     );
   }
 }

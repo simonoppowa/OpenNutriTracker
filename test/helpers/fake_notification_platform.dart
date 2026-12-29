@@ -26,6 +26,13 @@ class FakeNotificationPlatform {
   /// How often the app asked for the notification permission.
   int permissionRequests = 0;
 
+  /// What the system answers when asked whether notifications are allowed;
+  /// [permissionGranted] unless set. Runs per question, so it can also fail.
+  bool? Function()? permissionCheck;
+
+  /// Whether iOS delivers quietly, which it can without being asked.
+  bool provisional = false;
+
   /// When set, the next `zonedSchedule` fails, as a platform error would.
   bool failNextSchedule = false;
 
@@ -43,6 +50,12 @@ class FakeNotificationPlatform {
 
   /// The zone the phone is in.
   String timeZone = 'Europe/Berlin';
+
+  /// When false, asking for the phone's zone fails.
+  bool timeZoneReadable = true;
+
+  /// How often the app asked for the phone's zone.
+  int timeZoneReads = 0;
 
   /// The times of day at which a daily reminder fires on [day], given only
   /// what is pending. Repeating ones follow the plugin's native code, which
@@ -66,6 +79,11 @@ class FakeNotificationPlatform {
     return at.year == day.year && at.month == day.month && at.day == day.day;
   }
 
+  bool? _checkPermission() {
+    final check = permissionCheck;
+    return check == null ? permissionGranted : check();
+  }
+
   TestDefaultBinaryMessenger get _messenger =>
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
@@ -74,10 +92,11 @@ class FakeNotificationPlatform {
     FlutterLocalNotificationsPlatform.instance = platform == TargetPlatform.iOS
         ? IOSFlutterLocalNotificationsPlugin()
         : AndroidFlutterLocalNotificationsPlugin();
-    _messenger.setMockMethodCallHandler(
-      _timezone,
-      (_) async => <String, Object>{'identifier': timeZone},
-    );
+    _messenger.setMockMethodCallHandler(_timezone, (_) async {
+      timeZoneReads++;
+      if (!timeZoneReadable) throw PlatformException(code: 'unavailable');
+      return <String, Object>{'identifier': timeZone};
+    });
     _messenger.setMockMethodCallHandler(_notifications, (call) async {
       if (call.method != 'initialize') {
         calls.add(call.method);
@@ -87,8 +106,15 @@ class FakeNotificationPlatform {
       }
       switch (call.method) {
         case 'requestNotificationsPermission':
+        case 'requestPermissions': // iOS
           permissionRequests++;
           return permissionGranted;
+        case 'areNotificationsEnabled':
+          return _checkPermission();
+        case 'checkPermissions': // iOS
+          final allowed = _checkPermission();
+          if (allowed == null) return null;
+          return {'isEnabled': allowed, 'isProvisionalEnabled': provisional};
         case 'zonedSchedule':
           if (failNextSchedule) {
             failNextSchedule = false;

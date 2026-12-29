@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
+import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 
 class ConfigRepository {
   final ConfigDataSource _configDataSource;
@@ -85,6 +86,10 @@ class ConfigRepository {
     await _configDataSource.setConfigKcalAdjustment(kcalAdjustment);
   }
 
+  Future<void> setConfigFixedKcalGoal(double? kcal) async {
+    await _configDataSource.setConfigFixedKcalGoal(kcal);
+  }
+
   Future<void> setConfigEnergyEquation(EnergyEquationEntity equation) async {
     await _configDataSource.setConfigEnergyEquation(equation.key);
   }
@@ -93,8 +98,16 @@ class ConfigRepository {
     await _configDataSource.setConfigShowActivityTracking(show);
   }
 
+  Future<void> setConfigShareRecentFoods(bool value) async {
+    await _configDataSource.setConfigShareRecentFoods(value);
+  }
+
   Future<void> setConfigShowMealMacros(bool show) async {
     await _configDataSource.setConfigShowMealMacros(show);
+  }
+
+  Future<void> setConfigShowMealKcalTargets(bool show) async {
+    await _configDataSource.setConfigShowMealKcalTargets(show);
   }
 
   Future<void> setUserMacroPct(double carbs, double protein, double fat) async {
@@ -103,24 +116,46 @@ class ConfigRepository {
     await _configDataSource.setConfigFatGoalPct(fat);
   }
 
+  Future<void> setUserMacroGrams(
+    double carbs,
+    double protein,
+    double fat,
+  ) async {
+    await _configDataSource.setConfigMacroGoalGrams(carbs, protein, fat);
+  }
+
+  Future<void> setUserMacroGoalsInGrams(bool inGrams) async {
+    await _configDataSource.setConfigMacroGoalsInGrams(inGrams);
+  }
+
   Future<void> setConfigGoalSettings({
     required double? kcalAdjustment,
+    required double? fixedKcalGoal,
     required EnergyEquationEntity? energyEquation,
     required double? carbGoalPct,
     required double? proteinGoalPct,
     required double? fatGoalPct,
     required Map<String, int>? mealKcalSharesPct,
     required int? dailyWaterGoalMl,
+    required bool? macroGoalsInGrams,
+    required double? carbGoalGrams,
+    required double? proteinGoalGrams,
+    required double? fatGoalGrams,
     required Map<String, double>? nutrientGoals,
   }) async {
     await _configDataSource.setConfigGoalSettings(
       kcalAdjustment: kcalAdjustment,
+      fixedKcalGoal: fixedKcalGoal,
       energyEquation: energyEquation?.key,
       carbGoalPct: carbGoalPct,
       proteinGoalPct: proteinGoalPct,
       fatGoalPct: fatGoalPct,
       mealKcalSharesPct: mealKcalSharesPct,
       dailyWaterGoalMl: dailyWaterGoalMl,
+      macroGoalsInGrams: macroGoalsInGrams,
+      carbGoalGrams: carbGoalGrams,
+      proteinGoalGrams: proteinGoalGrams,
+      fatGoalGrams: fatGoalGrams,
       nutrientGoals: nutrientGoals,
     );
   }
@@ -173,6 +208,10 @@ class ConfigRepository {
     await _configDataSource.setConfigDefaultToRawFoodUnits(value);
   }
 
+  Future<void> setConfigCompactLayout(bool value) async {
+    await _configDataSource.setConfigCompactLayout(value);
+  }
+
   Future<void> setConfigMealKcalSharesPct(Map<String, int> shares) async {
     await _configDataSource.setConfigMealKcalSharesPct(shares);
   }
@@ -197,6 +236,12 @@ class ConfigRepository {
     Map<String, bool> visibility,
   ) async {
     await _configDataSource.setConfigNutrientPanelVisibility(visibility);
+  }
+
+  Future<void> setConfigTrendsChartOrder(List<TrendsChart> order) async {
+    await _configDataSource.setConfigTrendsChartOrder([
+      for (final chart in order) chart.name,
+    ]);
   }
 
   Future<void> setConfigDailyWaterGoalMl(int goalMl) async {
@@ -229,6 +274,10 @@ class ConfigRepository {
 
   Future<void> setConfigFoodSourceToggles(Map<String, bool> toggles) async {
     await _configDataSource.setConfigFoodSourceToggles(toggles);
+  }
+
+  Future<void> setConfigCustomTrackersEnabled(bool enabled) async {
+    await _configDataSource.setConfigCustomTrackersEnabled(enabled);
   }
 
   Future<void> setConfigHealthImportEnabled(bool enabled) async {

@@ -34,3 +34,7 @@ class RefreshFoodEvent extends FoodEvent {
   @override
   List<Object?> get props => [];
 }
+
+class _OwnFoodsChangedEvent extends FoodEvent {
+  const _OwnFoodsChangedEvent();
+}
