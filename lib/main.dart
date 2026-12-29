@@ -183,6 +183,8 @@ Future<void> _startApp() async {
   // Not awaited: it queues on the scheduler at once, so Settings still runs
   // after it, but start-up never waits on (or fails with) the plugin.
   unawaited(_refreshDailyReminder(savedLocale));
+  // Again after travelling, once the app is back in the foreground.
+  locator<DailyReminderScheduler>().watchAppResumes();
   // #538: logging food can leave the next reminder out, and deleting it can
   // bring that reminder back.
   locator<IntakeRepository>().listen(
