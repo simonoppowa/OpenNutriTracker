@@ -13,6 +13,7 @@ import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:in_app_purchase_platform_interface/in_app_purchase_platform_interface.dart';
+import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/domain/usecase/create_profile_usecase.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -379,13 +380,25 @@ void main(List<String> args) {
   });
 
   testStart('a profile switch that leaves no profile open ends on the same '
-      'screen, and Retry opens the previous profile', (tester) async {
+      'screen, and Retry opens the previous profile and repairs its days', (
+    tester,
+  ) async {
     await bootstrap(tester);
     expectStarted();
     final database = locator<HiveDBProvider>();
     final previousId = database.activeProfileId;
     late File file;
     await tester.runAsync(() async {
+      // What a repair of the food log leaves behind: a day total without its
+      // entries.
+      await database.trackedDayBox.put(
+        '2026-01-05',
+        TrackedDayDBO(
+          day: DateTime(2026, 1, 5),
+          calorieGoal: 2000,
+          caloriesTracked: 500,
+        ),
+      );
       final next = await locator<CreateProfileUsecase>().createProfile(
         name: 'Next',
       );
@@ -426,6 +439,7 @@ void main(List<String> args) {
     expect(locator<HiveDBProvider>(), same(database));
     expect(database.activeProfileId, previousId);
     expect(database.intakeBox.isOpen, isTrue);
+    expect(database.trackedDayBox.get('2026-01-05')!.caloriesTracked, 0);
     expect(store.listeners, 1);
   });
 

@@ -85,8 +85,10 @@ Future<void> main() async {
 /// that one holds services which already run, so it is not filled again.
 /// [noProfileOpen] is why a failed profile switch left the running app without
 /// a profile: it goes straight to the screen, whose Retry opens one again.
+/// [profileReady] stays false until that one is open and repaired.
 Future<void> _bootstrapApp({
   bool locatorReady = false,
+  bool profileReady = true,
   AsyncError? noProfileOpen,
 }) async {
   final log = Logger('main');
@@ -103,14 +105,18 @@ Future<void> _bootstrapApp({
           (Object error, StackTrace stackTrace) => unawaited(
             _bootstrapApp(
               locatorReady: true,
+              profileReady: false,
               noProfileOpen: AsyncError(error, stackTrace),
             ),
           ),
         ),
       );
       locatorReady = true;
-    } else if (locator<HiveDBProvider>().activeProfileId.isEmpty) {
+    } else if (!profileReady) {
       await bootstrapActiveProfile(locator(), locator());
+      // The recovery screen may have dropped damaged entries.
+      await prepareActiveProfile();
+      profileReady = true;
       if (await locator<UserDataSource>().hasUserData()) {
         ProfileSwitchCoordinator.reloadTabBlocs();
       }
@@ -131,7 +137,10 @@ Future<void> _bootstrapApp({
       StorageRecoveryApp(
         errorCode: error.code,
         backupFolders: backupFolders,
-        onRetry: () => _bootstrapApp(locatorReady: locatorReady),
+        onRetry: () => _bootstrapApp(
+          locatorReady: locatorReady,
+          profileReady: profileReady,
+        ),
         onSaveFiles: DataFilesCopy(errorCode: error.code).save,
         damagedBoxes: error.damagedBoxes,
         onRecover: error.recover,
@@ -150,7 +159,10 @@ Future<void> _bootstrapApp({
       StorageRecoveryApp(
         errorCode: failure.code,
         startupFailure: failure,
-        onRetry: () => _bootstrapApp(locatorReady: locatorReady),
+        onRetry: () => _bootstrapApp(
+          locatorReady: locatorReady,
+          profileReady: profileReady,
+        ),
       ),
     );
   }
@@ -467,7 +479,8 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
         NavigationOptions.settingsRoute: (context) => const SettingsScreen(),
         NavigationOptions.accentColourRoute: (context) =>
             const AccentColourScreen(),
-        NavigationOptions.healthSyncRoute: (context) => const HealthSyncScreen(),
+        NavigationOptions.healthSyncRoute: (context) =>
+            const HealthSyncScreen(),
         NavigationOptions.addMealRoute: (context) => const AddMealScreen(),
         NavigationOptions.bulkAddRoute: (context) => const BulkAddScreen(),
         NavigationOptions.scannerRoute: (context) => const ScannerScreen(),
