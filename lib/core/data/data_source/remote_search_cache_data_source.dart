@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/utils/app_locale.dart';
+import 'package:opennutritracker/core/utils/barcode_validator.dart';
 import 'package:opennutritracker/core/utils/supported_language.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
@@ -257,12 +258,20 @@ class RemoteSearchCacheDataSource {
   /// full product record. A thin Search-a-licious search result cached under
   /// the same code is ignored so the caller fetches (and re-caches) the full
   /// product instead of serving up macros-only data on a scan or hydration.
+  ///
+  /// An entry under the other form of the same code ([barcodeKey]) counts
+  /// too, after one under [barcode] itself.
   MealDBO? getDetailedByBarcode(String barcode) {
     if (!_readable()) return null;
+    final key = barcodeKey(barcode);
+    MealDBO? sameProduct;
     for (final meal in _cacheBox.values) {
-      if (meal.code == barcode && (meal.detailed ?? false)) return meal;
+      final code = meal.code;
+      if (code == null || !(meal.detailed ?? false)) continue;
+      if (code == barcode) return meal;
+      if (barcodeKey(code) == key) sameProduct ??= meal;
     }
-    return null;
+    return sameProduct;
   }
 
   /// Refresh the "last touched" timestamp for [code] without changing
