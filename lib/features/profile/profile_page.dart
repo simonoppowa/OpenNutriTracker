@@ -34,6 +34,7 @@ import 'package:opennutritracker/features/profile/presentation/widgets/set_weekl
 import 'package:opennutritracker/features/profile/presentation/widgets/set_pal_category_dialog.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/set_target_weight_dialog.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/set_weight_dialog.dart';
+import 'package:opennutritracker/features/profile/presentation/widgets/waist_to_height_ratio_label.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
@@ -93,6 +94,7 @@ class _ProfilePageState extends State<ProfilePage> {
             state.usesImperialHeightUnits,
             state.effectiveWaterGoalMl,
             state.usesImperialFoodUnits,
+            state.waistToHeightRatio,
           );
         } else {
           return _getLoadingContent();
@@ -113,6 +115,7 @@ class _ProfilePageState extends State<ProfilePage> {
     bool usesImperialHeightUnits,
     int effectiveWaterGoalMl,
     bool usesImperialFoodUnits,
+    double? waistToHeightRatio,
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
@@ -130,6 +133,11 @@ class _ProfilePageState extends State<ProfilePage> {
           bmiValue: userBMIEntity.bmiValue,
           nutritionalStatus: userBMIEntity.nutritionalStatus,
         ),
+        // One slot whether shown or not, so the rows below keep their index
+        // and the inline Settings its state.
+        waistToHeightRatio == null
+            ? const SizedBox.shrink()
+            : WaistToHeightRatioLabel(ratio: waistToHeightRatio),
         const SizedBox(height: Dimens.spacing32),
         SectionHeader(label: S.of(context).goalLabel, palette: palette),
         const SizedBox(height: Dimens.spacing12),
@@ -251,6 +259,16 @@ class _ProfilePageState extends State<ProfilePage> {
               onTap: () => Navigator.of(
                 context,
               ).pushNamed(NavigationOptions.weightHistoryRoute),
+            ),
+            _ProfileTile(
+              identifier: 'profile-waist-history',
+              palette: palette,
+              icon: Icons.straighten_rounded,
+              title: S.of(context).waistHistoryTitle,
+              showChevron: true,
+              onTap: () => Navigator.of(
+                context,
+              ).pushNamed(NavigationOptions.waistHistoryRoute),
             ),
             _ProfileTile(
               identifier: 'profile-fasting-entry',

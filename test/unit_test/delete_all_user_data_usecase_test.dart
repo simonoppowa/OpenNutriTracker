@@ -11,6 +11,7 @@ import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/waist_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecase.dart';
@@ -154,6 +155,7 @@ class _TestHiveDBProvider extends HiveDBProvider {
   final Box<UserDBO> user;
   final Box<TrackedDayDBO> trackedDay;
   final Box<WeightLogDBO> weight;
+  final Box<WaistLogDBO> waist;
   final Box<WaterIntakeDBO> water;
   final Box<FastingSessionDBO> fasting;
   final Box<FavouriteMealDBO> favourites;
@@ -166,6 +168,7 @@ class _TestHiveDBProvider extends HiveDBProvider {
     required this.user,
     required this.trackedDay,
     required this.weight,
+    required this.waist,
     required this.water,
     required this.fasting,
     required this.favourites,
@@ -184,6 +187,8 @@ class _TestHiveDBProvider extends HiveDBProvider {
   Box<TrackedDayDBO> get trackedDayBox => trackedDay;
   @override
   Box<WeightLogDBO> get weightLogBox => weight;
+  @override
+  Box<WaistLogDBO> get waistLogBox => waist;
   @override
   Box<WaterIntakeDBO> get waterIntakeBox => water;
   @override
@@ -221,6 +226,7 @@ void main() {
       user: await Hive.openBox<UserDBO>('wipe_user_$tag'),
       trackedDay: await Hive.openBox<TrackedDayDBO>('wipe_tracked_$tag'),
       weight: await Hive.openBox<WeightLogDBO>('wipe_weight_$tag'),
+      waist: await Hive.openBox<WaistLogDBO>('wipe_waist_$tag'),
       water: await Hive.openBox<WaterIntakeDBO>('wipe_water_$tag'),
       fasting: await Hive.openBox<FastingSessionDBO>('wipe_fasting_$tag'),
       favourites: favouriteBox = await Hive.openBox<FavouriteMealDBO>(
@@ -295,6 +301,17 @@ void main() {
       isNull,
     );
     expect(await credentials.readModel(provider: AiProvider.ownServer), isNull);
+  });
+
+  test('takes the waist measurements with it (#1629)', () async {
+    await provider.waist.put(
+      '2026-10-04',
+      WaistLogDBO(day: '2026-10-04', waistCm: 82.5),
+    );
+
+    await sut.deleteAll();
+
+    expect(provider.waist.values, isEmpty);
   });
 
   test('still clears the active profile boxes', () async {
