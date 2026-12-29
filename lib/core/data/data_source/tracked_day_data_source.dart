@@ -183,8 +183,11 @@ class TrackedDayDataSource {
     }
   }
 
+  /// With a [calorieGoal], all goals are stored in one write, so a failure
+  /// cannot leave the calorie goal apart from the macros made from it.
   Future<void> updateDayMacroGoals(
     DateTime day, {
+    double? calorieGoal,
     double? carbsGoal,
     double? fatGoal,
     double? proteinGoal,
@@ -194,6 +197,11 @@ class TrackedDayDataSource {
     final updateDay = await getTrackedDay(day);
 
     if (updateDay != null) {
+      if (calorieGoal != null) {
+        updateDay
+          ..calorieGoal = calorieGoal
+          ..weightGoal = _currentWeightGoal ?? updateDay.weightGoal;
+      }
       if (carbsGoal != null) {
         updateDay.carbsGoal = carbsGoal;
       }
