@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -41,26 +42,34 @@ class ProfileSwitchCoordinator {
     // is the profile to fall back to if the user backs out before
     // finishing, so they're never stranded on an empty profile.
     final previousProfileId = locator<GetProfilesUsecase>().activeProfileId;
+    // Not [context] after the switch: the page it belongs to may be gone by
+    // then, and the tabs would go on showing the outgoing profile.
+    final navigator = context.mounted ? Navigator.of(context) : null;
 
     await _switchProfileUsecase.switchProfile(profile);
+    // When another switch overtakes this one, that one does the rest, for the
+    // profile the user ends up on.
+    final arrivedOn = ProfileStamp.now();
+    if (!arrivedOn.isCurrent) return;
     final hasUserData = await _userRepository.hasUserData();
     // The widget still shows the outgoing profile. For an empty profile
     // nothing republishes it, and for an onboarded one only the Home
-    // reload below does, which an unmounted context skips. Done before the
+    // reload below does, which an unmounted navigator skips. Done before the
     // mounted check: it is about the new active profile, not this screen.
     // A Home load already reading the outgoing profile is dropped by the
     // store's generation check.
     await _clearCalorieWidget();
-    if (!context.mounted) return;
+    if (!arrivedOn.isCurrent) return;
+    if (navigator == null || !navigator.mounted) return;
 
     if (hasUserData) {
       reloadTabBlocs();
-      Navigator.of(context).pushNamedAndRemoveUntil(
+      navigator.pushNamedAndRemoveUntil(
         NavigationOptions.mainRoute,
         (route) => false,
       );
     } else {
-      Navigator.of(context).pushNamedAndRemoveUntil(
+      navigator.pushNamedAndRemoveUntil(
         NavigationOptions.onboardingRoute,
         (route) => false,
         arguments: previousProfileId == profile.id ? null : previousProfileId,

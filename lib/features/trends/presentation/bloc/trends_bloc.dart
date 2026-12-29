@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.da
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 
 part 'trends_event.dart';
 part 'trends_state.dart';
@@ -26,6 +27,13 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
   // open pull requests, keep compiling. Without it the period total is not
   // shown; the app always passes it.
   final GetLoggedDaysUsecase? _getLoggedDaysUsecase;
+
+  /// The profile the last loaded state was read from.
+  ProfileStamp? _loadedOn;
+
+  /// Whether a loaded state is from before a profile switch. This bloc
+  /// outlives the switch, so it holds that state until the next load answers.
+  bool get isOfPreviousProfile => !(_loadedOn?.isCurrent ?? true);
 
   /// The range of the last [LoadTrendsEvent], so a [RefreshTrendsEvent]
   /// keeps the chip the user picked. Null until the page first loads.
@@ -49,6 +57,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
       _rangeDays = event.rangeDays;
       emit(const TrendsLoading());
       try {
+        final startedOn = ProfileStamp.now();
         // Every window ends on the Diary's logical today, not the wall
         // clock's date: after midnight but before the configured day start
         // (#139) the Diary is still on yesterday, and so is this page.
@@ -103,6 +112,11 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
                 DateTime(
                     today.year, today.month, today.day - fetchDays, 23, 59, 59),
               );
+
+        // The last read is done. A switch since the first one means these are
+        // the previous profile's days, or a mix of both profiles'.
+        if (!startedOn.isCurrent) return;
+        _loadedOn = startedOn;
 
         // For a fixed chip the window is the chip; for "All" it stretches back
         // to exactly the earliest data point (across days, weight, and water)

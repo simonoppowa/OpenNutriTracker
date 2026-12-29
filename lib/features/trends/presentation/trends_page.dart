@@ -68,6 +68,10 @@ class _TrendsView extends StatelessWidget {
         if (state is! TrendsLoaded) {
           return const Center(child: CircularProgressIndicator());
         }
+        // Never one profile's charts under another's name.
+        if (context.read<TrendsBloc>().isOfPreviousProfile) {
+          return const Center(child: CircularProgressIndicator());
+        }
         return ListView(
           padding: const EdgeInsets.fromLTRB(
               Dimens.spacing16, Dimens.spacing8, Dimens.spacing16, Dimens.spacing32),
