@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_bmi_entity.dart';
@@ -19,6 +22,7 @@ import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_display_format.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/bmi_overview.dart';
@@ -35,6 +39,7 @@ import 'package:opennutritracker/features/settings/presentation/bloc/settings_bl
 import 'package:opennutritracker/features/settings/settings_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/water_goal_dialog.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -50,7 +55,12 @@ class _ProfilePageState extends State<ProfilePage> {
   /// a tap meant for it could open the Add sheet instead (#1368).
   static const double _fabClearance = 56 / 2 + Dimens.spacing32;
 
+  static final _log = Logger('ProfilePage');
+
   late ProfileBloc _profileBloc;
+
+  /// The message about a change that failed, while it is shown.
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _failure;
 
   @override
   void initState() {
@@ -126,7 +136,7 @@ class _ProfilePageState extends State<ProfilePage> {
               icon: Icons.directions_walk_rounded,
               title: S.of(context).activityLabel,
               subtitle: user.pal.getName(context),
-              onTap: () => _showSetPALCategoryDialog(context, user),
+              onTap: () => _showSetPALCategoryDialog(context),
             ),
             _ProfileTile(
               identifier: 'profile-goal',
@@ -134,7 +144,7 @@ class _ProfilePageState extends State<ProfilePage> {
               icon: Icons.flag_rounded,
               title: S.of(context).goalLabel,
               subtitle: user.goal.getName(context),
-              onTap: () => _showSetGoalDialog(context, user),
+              onTap: () => _showSetGoalDialog(context),
             ),
             _ProfileTile(
               identifier: 'profile-weekly-goal',
@@ -223,7 +233,8 @@ class _ProfilePageState extends State<ProfilePage> {
                 title: S.of(context).settingsCaloriesTaperLabel,
                 subtitle: S.of(context).settingsCaloriesTaperDescription,
                 value: user.caloriesTaperEnabled,
-                onChanged: (v) => _profileBloc.setCaloriesTaperEnabled(v),
+                onChanged: (v) =>
+                    _save(() => _profileBloc.setCaloriesTaperEnabled(v)),
               ),
             _ProfileTile(
               identifier: 'profile-weight-history',
@@ -373,17 +384,72 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Future<void> _showSetPALCategoryDialog(
-    BuildContext context,
-    UserEntity userEntity,
-  ) async {
+  /// Runs [write], which saves one change. If any part of it fails, the
+  /// profile is put back as it was, today's goal with it, and one message
+  /// says so; trying again starts from what is stored.
+  ///
+  /// Nothing is saved once a profile switch has overtaken the change.
+  Future<void> _save(Future<void> Function() write) async {
+    if (!mounted) return;
+    // Looked up first: the user can leave the page during the write.
+    final messenger = ScaffoldMessenger.of(context);
+    final message = S.of(context).customMealsChangeFailedSnackbar;
+    // Tried again: the message about the last try is out of date.
+    if (_failure != null) messenger.removeCurrentSnackBar();
+    try {
+      // One lock for all of it, so a second change waits until this one is
+      // stored or put back.
+      await withTrackedDayLockOnProfile(() async {
+        final before = await _profileBloc.getUser();
+        try {
+          await write();
+        } catch (_) {
+          await _putBack(before);
+          rethrow;
+        }
+      });
+    } catch (error, stackTrace) {
+      _log.severe('Saving a profile change failed', error, stackTrace);
+      // Caught here, it no longer reaches crash reports on its own.
+      Sentry.captureException(error, stackTrace: stackTrace);
+      messenger.removeCurrentSnackBar();
+      final failure = messenger.showSnackBar(SnackBar(content: Text(message)));
+      _failure = failure;
+      unawaited(
+        failure.closed.whenComplete(() {
+          if (identical(_failure, failure)) _failure = null;
+        }),
+      );
+    }
+  }
+
+  /// Stores [before] again and works out today's goal from it. That can fail
+  /// too, on a full disk for example; the page then shows what is stored.
+  Future<void> _putBack(UserEntity before) async {
+    try {
+      await _profileBloc.updateUser(before);
+    } catch (error, stackTrace) {
+      _log.severe('Putting the profile back failed', error, stackTrace);
+      _profileBloc.add(LoadProfileEvent());
+    }
+  }
+
+  /// Saves [change], made to the stored user and not to the instance the
+  /// tiles show, which must keep the stored values if the write fails.
+  Future<void> _saveUser(void Function(UserEntity user) change) =>
+      _save(() async {
+        final user = await _profileBloc.getUser();
+        change(user);
+        await _profileBloc.updateUser(user);
+      });
+
+  Future<void> _showSetPALCategoryDialog(BuildContext context) async {
     final selectedPalCategory = await showDialog<UserPALEntity>(
       context: context,
       builder: (BuildContext context) => const SetPALCategoryDialog(),
     );
     if (selectedPalCategory != null) {
-      userEntity.pal = selectedPalCategory;
-      _profileBloc.updateUser(userEntity);
+      await _saveUser((user) => user.pal = selectedPalCategory);
     }
   }
 
@@ -430,24 +496,19 @@ class _ProfilePageState extends State<ProfilePage> {
       case WeeklyWeightGoalCancelled():
         return;
       case WeeklyWeightGoalCleared():
-        userEntity.weeklyWeightGoalKg = null;
+        await _saveUser((user) => user.weeklyWeightGoalKg = null);
       case WeeklyWeightGoalSet(:final kgPerWeek):
-        userEntity.weeklyWeightGoalKg = kgPerWeek;
+        await _saveUser((user) => user.weeklyWeightGoalKg = kgPerWeek);
     }
-    await _profileBloc.updateUser(userEntity);
   }
 
-  Future<void> _showSetGoalDialog(
-    BuildContext context,
-    UserEntity userEntity,
-  ) async {
+  Future<void> _showSetGoalDialog(BuildContext context) async {
     final selectedGoal = await showDialog<UserWeightGoalEntity>(
       context: context,
       builder: (BuildContext context) => const SetWeightGoalDialog(),
     );
     if (selectedGoal != null) {
-      userEntity.goal = selectedGoal;
-      _profileBloc.updateUser(userEntity);
+      await _saveUser((user) => user.goal = selectedGoal);
     }
   }
 
@@ -464,8 +525,7 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
     );
     if (selectedHeightCm != null) {
-      userEntity.heightCM = selectedHeightCm;
-      _profileBloc.updateUser(userEntity);
+      await _saveUser((user) => user.heightCM = selectedHeightCm);
     }
   }
 
@@ -483,19 +543,22 @@ class _ProfilePageState extends State<ProfilePage> {
     );
     if (newKg != null) {
       final now = DateTime.now();
-      await locator<AddWeightLogUsecase>().addEntry(
-        WeightLogEntity(
-          date: DateTime(now.year, now.month, now.day),
-          weightKg: newKg,
-        ),
-      );
+      final today = DateTime(now.year, now.month, now.day);
+      final addWeightLog = locator<AddWeightLogUsecase>();
+      await _save(
+        () => addWeightLog.putBackOnFailure(today, () async {
+          await addWeightLog.addEntry(
+            WeightLogEntity(date: today, weightKg: newKg),
+          );
 
-      // addEntry already persisted today's weight onto the user record, so
-      // reload it and route through ProfileBloc.updateUser purely so the
-      // profile screen, diary, and home all refresh in one go — mirrors
-      // QuickWeightWidget._showWeightDialog on the home screen.
-      final updatedUser = await locator<GetUserUsecase>().getUserData();
-      await _profileBloc.updateUser(updatedUser);
+          // addEntry already persisted today's weight onto the user record, so
+          // reload it and route through ProfileBloc.updateUser purely so the
+          // profile screen, diary, and home all refresh in one go — mirrors
+          // QuickWeightWidget._showWeightDialog on the home screen.
+          final updatedUser = await locator<GetUserUsecase>().getUserData();
+          await _profileBloc.updateUser(updatedUser);
+        }),
+      );
     }
   }
 
@@ -519,13 +582,14 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
     );
     if (result == null) return;
-    if (result.clear) {
-      userEntity.targetWeightKg = null;
-    } else if (result.value != null) {
-      // The dialog now returns kg directly.
-      userEntity.targetWeightKg = result.value;
-    }
-    _profileBloc.updateUser(userEntity);
+    await _saveUser((user) {
+      if (result.clear) {
+        user.targetWeightKg = null;
+      } else if (result.value != null) {
+        // The dialog now returns kg directly.
+        user.targetWeightKg = result.value;
+      }
+    });
   }
 
   Future<void> _showSetBirthdayDialog(
@@ -537,8 +601,7 @@ class _ProfilePageState extends State<ProfilePage> {
       birthday: userEntity.birthday,
     );
     if (birthday == null) return;
-    userEntity.birthday = birthday;
-    _profileBloc.updateUser(userEntity);
+    await _saveUser((user) => user.birthday = birthday);
   }
 
   Future<void> _showSetGenderDialog(
@@ -550,37 +613,38 @@ class _ProfilePageState extends State<ProfilePage> {
       builder: (BuildContext context) => const SetGenderDialog(),
     );
     if (selectedGender == null) return;
-    userEntity.gender = selectedGender;
 
     // Switching to non-binary: prompt for hormone profile and persist BOTH
     // fields in a single updateUser call. Issuing two saves (one for the
     // gender, one for the profile) used to race — by the time the home
     // recomputed kcal, only the gender write had landed and the profile
     // was still null, so every choice rendered as "averaged".
+    CaloriesProfileEntity? selected;
     if (selectedGender == UserGenderEntity.nonBinary) {
       if (context.mounted) {
-        final selected = await showDialog<CaloriesProfileEntity>(
+        selected = await showDialog<CaloriesProfileEntity>(
           context: context,
           builder: (BuildContext context) => CaloriesProfileInfoDialog(
             initialProfile:
                 userEntity.caloriesProfile ?? CaloriesProfileEntity.averaged,
           ),
         );
-        if (selected != null) {
-          userEntity.caloriesProfile = selected;
-        } else {
-          // User cancelled the picker but is now non-binary — store the
-          // implicit default explicitly so reads don't keep falling back.
-          userEntity.caloriesProfile ??= CaloriesProfileEntity.averaged;
-        }
       }
-    } else {
-      // Switching back to binary — drop any previously set hormone profile.
-      // The field is meaningless outside of nonBinary.
-      userEntity.caloriesProfile = null;
     }
 
-    await _profileBloc.updateUser(userEntity);
+    await _saveUser((user) {
+      user.gender = selectedGender;
+      if (selectedGender == UserGenderEntity.nonBinary) {
+        // If the user cancelled the picker but is now non-binary, store the
+        // implicit default explicitly so reads don't keep falling back.
+        user.caloriesProfile =
+            selected ?? user.caloriesProfile ?? CaloriesProfileEntity.averaged;
+      } else {
+        // Switching back to binary — drop any previously set hormone profile.
+        // The field is meaningless outside of nonBinary.
+        user.caloriesProfile = null;
+      }
+    });
   }
 
   void _showWaterGoalDialog(BuildContext context, bool usesImperialUnits) {
@@ -606,8 +670,7 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
     );
     if (selected == null) return;
-    userEntity.caloriesProfile = selected;
-    await _profileBloc.updateUser(userEntity);
+    await _saveUser((user) => user.caloriesProfile = selected);
   }
 
   String _targetWeightSubLabel(

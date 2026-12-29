@@ -50,6 +50,12 @@ class _FakeAddWeightLogUsecase extends Fake implements AddWeightLogUsecase {
   Future<void> addEntry(WeightLogEntity entry) async {
     entries.add(entry);
   }
+
+  @override
+  Future<void> putBackOnFailure(
+    DateTime day,
+    Future<void> Function() save,
+  ) => save();
 }
 
 class _FakeGetUserUsecase extends Fake implements GetUserUsecase {
