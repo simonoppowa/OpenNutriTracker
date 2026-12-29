@@ -160,33 +160,58 @@ test:
 # skipped-midnight file one whose clocks go forward at midnight.
 # The nutrient goals file (#1316) reads days stored as a UTC midnight, which
 # only land on another date away from UTC: one zone on either side of it.
+# Santiago's clocks change at midnight, for the day window (#1756).
 test_dst:
   TZ=Europe/Berlin flutter test \
     test/unit_test/calendar_day_calc_test.dart \
+    test/features/diary/diary_page_swipe_test.dart \
     test/unit_test/fasting_end_time_test.dart \
     test/features/profile/presentation/widgets/weight_trend_chart_test.dart \
     test/unit_test/period_balance_calc_test.dart \
     test/unit_test/time_zone_travel_day_keys_test.dart \
+    test/unit_test/json_import_day_test.dart \
     test/unit_test/time_zone_travel_water_weight_test.dart \
     test/features/settings/presentation/bloc/day_boundary_logical_day_goals_test.dart \
     test/unit_test/trends_calc_test.dart \
     test/unit_test/trends_bloc_test.dart \
+    test/unit_test/logical_day_window_test.dart \
     test/unit_test/demo_seeder_weight_log_test.dart \
     test/features/trends/trends_page_calendar_days_test.dart \
+    test/features/trends/trends_streak_count_test.dart \
     test/features/diary/presentation/widgets/daily_nutrient_panel_week_days_test.dart
   TZ=Africa/Cairo flutter test \
     test/unit_test/skipped_midnight_day_label_test.dart \
+    test/unit_test/json_meal_importer_test.dart \
     test/features/diary/presentation/widgets/daily_nutrient_panel_week_days_test.dart
   TZ=America/Los_Angeles flutter test \
+    test/unit_test/json_import_day_test.dart \
     test/unit_test/time_zone_travel_water_weight_test.dart \
     test/unit_test/tracked_day_range_time_zone_test.dart \
     test/features/settings/presentation/bloc/settings_bloc_nutrient_goals_persist_test.dart
   TZ=Pacific/Auckland flutter test \
     test/unit_test/tracked_day_range_time_zone_test.dart \
     test/features/settings/presentation/bloc/settings_bloc_nutrient_goals_persist_test.dart
+  TZ=America/Santiago flutter test \
+    test/unit_test/logical_day_window_test.dart
+
+# Check the scanner that the F-Droid build uses in place of mobile_scanner
+# (packages/mobile_scanner_zxing), then that the app compiles against it. The
+# second part runs in a copy, so the checkout keeps its own dependencies.
+# Needs `build` and `gen_l10n` first.
+check_fdroid_scanner:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  copy=$(mktemp -d)
+  trap 'rm -rf "$copy"' EXIT
+  cp -R lib packages pubspec.yaml pubspec.lock l10n.yaml analysis_options.yaml "$copy"
+  cp packages/mobile_scanner_zxing/fdroid_overrides.yaml "$copy/pubspec_overrides.yaml"
+  (cd packages/mobile_scanner_zxing && flutter pub get && flutter analyze && flutter test)
+  cd "$copy"
+  flutter pub get
+  flutter analyze lib
 
 # Run CI checks
-ci: check_agents_md install (format "--set-exit-if-changed") check_l10n build && test test_dst
+ci: check_agents_md install (format "--set-exit-if-changed") check_l10n build && test test_dst check_fdroid_scanner
   flutter analyze
 
 create_emulator:
