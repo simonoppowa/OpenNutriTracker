@@ -42,6 +42,16 @@ class Ranges {
 
   static bool isValidWaistCm(double cm) => cm >= minWaistCm && cm <= maxWaistCm;
 
+  /// Bounds for a typed body fat percentage (#1287). They catch typing
+  /// errors and say nothing about health: a forgotten decimal mark ("225"
+  /// for 22.5) lands above them, a misplaced one ("2.25") below. They sit at
+  /// the edge of what a body can have, so every real reading fits.
+  static const double minBodyFatPercent = 3;
+  static const double maxBodyFatPercent = 75;
+
+  static bool isValidBodyFatPercent(double percent) =>
+      percent >= minBodyFatPercent && percent <= maxBodyFatPercent;
+
   /// The weekly weight-goal pace in kg the Profile dialog offers. A backup
   /// with a pace outside it is rejected (#1395).
   static const double minWeeklyWeightGoalKg = -1.0;

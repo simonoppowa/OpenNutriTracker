@@ -1,5 +1,6 @@
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:get_it/get_it.dart';
+import 'package:opennutritracker/core/data/data_source/body_fat_log_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/favourite_meal_data_source.dart';
@@ -17,6 +18,7 @@ import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/waist_log_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/water_intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/weight_log_data_source.dart';
+import 'package:opennutritracker/core/data/repository/body_fat_log_repository.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/custom_activity_template_repository.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
@@ -41,7 +43,10 @@ import 'package:opennutritracker/core/domain/usecase/add_user_activity_usercase.
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_waist_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_water_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/add_body_fat_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/delete_body_fat_log_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_body_fat_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/compute_recipe_nutrition_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/create_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecase.dart';
@@ -354,6 +359,7 @@ Future<void> initLocator({
       locator(),
       locator(),
       locator(),
+      getBodyFatLogUsecase: locator(),
       getLoggedDaysUsecase: locator<GetLoggedDaysUsecase>(),
     ),
   );
@@ -694,6 +700,15 @@ Future<void> initLocator({
   locator.registerLazySingleton<DeleteWaistLogUsecase>(
     () => DeleteWaistLogUsecase(locator()),
   );
+  locator.registerLazySingleton<GetBodyFatLogUsecase>(
+    () => GetBodyFatLogUsecase(locator()),
+  );
+  locator.registerLazySingleton<AddBodyFatLogUsecase>(
+    () => AddBodyFatLogUsecase(locator()),
+  );
+  locator.registerLazySingleton<DeleteBodyFatLogUsecase>(
+    () => DeleteBodyFatLogUsecase(locator()),
+  );
   locator.registerLazySingleton<GetFavouriteMealsUsecase>(
     () => GetFavouriteMealsUsecase(locator()),
   );
@@ -732,6 +747,7 @@ Future<void> initLocator({
       locator(),
       userRepository: locator(),
       waistLogRepository: locator(),
+      bodyFatLogRepository: locator(),
     ),
   );
   // #1355: restoring a backup from the first onboarding page.
@@ -771,6 +787,7 @@ Future<void> initLocator({
             importedActivities: importedActivities,
             keyedByOffsetMinutes: keyedByOffsetMinutes,
           ),
+      bodyFatLogRepository: locator(),
     ),
   );
   locator.registerLazySingleton(() => ImportMealsCsvUsecase(locator()));
@@ -843,6 +860,9 @@ Future<void> initLocator({
   locator.registerLazySingleton<TrackedDayRepository>(
     () => TrackedDayRepository(locator()),
   );
+  locator.registerLazySingleton<BodyFatLogRepository>(
+    () => BodyFatLogRepository(locator()),
+  );
   locator.registerLazySingleton<WeightLogRepository>(
     () => WeightLogRepository(locator()),
   );
@@ -891,6 +911,9 @@ Future<void> initLocator({
   locator.registerLazySingleton<OFFDataSource>(() => OFFDataSource());
   locator.registerLazySingleton<SpFoodDataSource>(() => SpFoodDataSource());
   locator.registerLazySingleton(() => TrackedDayDataSource(hiveDBProvider));
+  locator.registerLazySingleton<BodyFatLogDataSource>(
+    () => BodyFatLogDataSource(hiveDBProvider),
+  );
   locator.registerLazySingleton<WeightLogDataSource>(
     () => WeightLogDataSource(hiveDBProvider),
   );

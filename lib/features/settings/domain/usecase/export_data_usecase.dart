@@ -11,6 +11,7 @@ import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
+import 'package:opennutritracker/core/data/repository/body_fat_log_repository.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/custom_activity_template_repository.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
@@ -89,6 +90,9 @@ class ExportDataUsecase {
   /// Null only in tests that do not look at the waist log.
   final WaistLogRepository? _waistLogRepository;
 
+  /// Null only in tests that do not look at the body fat log.
+  final BodyFatLogRepository? _bodyFatLogRepository;
+
   /// Seam for tests: `FilePicker.saveFile` is static and needs a platform
   /// channel.
   final SaveExportFile _saveFile;
@@ -106,22 +110,24 @@ class ExportDataUsecase {
     UserRepository? userRepository,
     WaistLogRepository? waistLogRepository,
     SaveExportFile saveFile = _saveWithFilePicker,
+    BodyFatLogRepository? bodyFatLogRepository,
   }) : _userRepository = userRepository,
        _waistLogRepository = waistLogRepository,
+       _bodyFatLogRepository = bodyFatLogRepository,
        _saveFile = saveFile;
 
   /// Exports user activity, intake, tracked day, recipe, custom meal,
-  /// weight-log, waist-log, Custom activity template and favourites data, plus
-  /// the profile's goal settings, to a zip at a user-specified location, in the
-  /// [format] the user picked.
+  /// weight-log, body-fat-log, waist-log, Custom activity template and
+  /// favourites data, plus the profile's goal settings, to a zip at a
+  /// user-specified location, in the [format] the user picked.
   ///
   /// JSON export contains JSON files only and is what the app re-imports
   /// from. CSV export contains CSV files only and is intended for
   /// opening in a spreadsheet — recipes, custom meals, photos, the weight
-  /// and waist logs, Custom activity templates, goal settings and favourites are
-  /// omitted from CSV because their shape doesn't flatten cleanly. A user
-  /// who wants both can run the export twice. See `docs/export-format.md`
-  /// for the schema.
+  /// body fat and waist logs, Custom activity templates, goal settings and
+  /// favourites are omitted from CSV because their shape doesn't flatten
+  /// cleanly. A user who wants both can run the export twice. See
+  /// `docs/export-format.md` for the schema.
   ///
   /// With a [range], only what the Diary lists on those days goes in; see
   /// [assembleArchive].
@@ -477,6 +483,22 @@ class ExportDataUsecase {
               WaistLogRepository.backupFileName,
               waistLogBytes.length,
               waistLogBytes,
+            ),
+          );
+        }
+
+        // Body-fat dataset (#1287)
+        final bodyFatLogRepository = _bodyFatLogRepository;
+        if (bodyFatLogRepository != null) {
+          final fullBodyFatLog = await bodyFatLogRepository.getAllEntriesDBO();
+          final bodyFatLogBytes = utf8.encode(
+            jsonEncode(fullBodyFatLog.map((entry) => entry.toJson()).toList()),
+          );
+          archive.addFile(
+            ArchiveFile(
+              BodyFatLogRepository.backupFileName,
+              bodyFatLogBytes.length,
+              bodyFatLogBytes,
             ),
           );
         }

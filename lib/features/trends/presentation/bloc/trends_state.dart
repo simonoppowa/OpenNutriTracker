@@ -24,6 +24,8 @@ class TrendsLoaded extends TrendsState {
   // Every tracked day before the window, for the streak card only: a streak
   // does not end where the picked range starts.
   final List<TrackedDayEntity> daysBeforeWindow;
+  // #1287: the full history; empty hides the card.
+  final List<BodyFatLogEntity> bodyFat;
   final BodyWeightUnit bodyWeightUnit;
   final double? targetWeightKg; // user's #119 target, for the chart reference
   final Map<DateTime, int> waterByDay; // ml logged per calendar day
@@ -44,6 +46,7 @@ class TrendsLoaded extends TrendsState {
     required this.priorWeek,
     required this.weight,
     this.daysBeforeWindow = const [],
+    this.bodyFat = const [],
     required this.bodyWeightUnit,
     required this.targetWeightKg,
     required this.waterByDay,
@@ -58,10 +61,10 @@ class TrendsLoaded extends TrendsState {
   DateTime get logicalToday =>
       DayBoundaryCalc.currentLogicalDayMinutes(dayStartMinutes);
 
-  /// The days the weight chart plots over. Weigh-ins are dated by the wall
-  /// clock, so that chart ends on its date, a day past [logicalToday] until
-  /// the day starts. "All" reaches back that much further, or it would drop
-  /// the first weigh-in.
+  /// The days the weight and body fat charts plot over. Their readings are
+  /// dated by the wall clock, so those charts end on its date, a day past
+  /// [logicalToday] until the day starts. "All" reaches back that much
+  /// further, or it would drop the first reading.
   int get weightWindowDays => rangeDays == 0
       ? windowDays +
             CalendarDayCalc.daysBetween(
@@ -78,6 +81,7 @@ class TrendsLoaded extends TrendsState {
         priorWeek,
         weight,
         daysBeforeWindow,
+        bodyFat,
         bodyWeightUnit,
         targetWeightKg,
         waterByDay,

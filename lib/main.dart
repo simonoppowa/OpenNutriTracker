@@ -48,6 +48,7 @@ import 'package:opennutritracker/features/onboarding/onboarding_screen.dart';
 import 'package:opennutritracker/features/fasting/presentation/fasting_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/screens/manage_profiles_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/waist_history_screen.dart';
+import 'package:opennutritracker/features/profile/presentation/body_fat_history_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/weight_history_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/import_recipe_scanner_screen.dart';
@@ -520,6 +521,8 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
             const WeightHistoryScreen(),
         NavigationOptions.waistHistoryRoute: (context) =>
             const WaistHistoryScreen(),
+        NavigationOptions.bodyFatHistoryRoute: (context) =>
+            const BodyFatHistoryScreen(),
         NavigationOptions.fastingRoute: (context) => const FastingScreen(),
         NavigationOptions.manageProfilesRoute: (context) =>
             const ManageProfilesScreen(),
