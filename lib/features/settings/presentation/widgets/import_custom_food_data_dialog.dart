@@ -2,6 +2,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/schema_org_recipe_parser.dart';
+import 'package:opennutritracker/features/recipes/presentation/screens/recipe_file_import_screen.dart';
 import 'package:opennutritracker/features/settings/domain/opened_import_file.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_error_text.dart';
@@ -45,49 +48,52 @@ class _ImportCustomFoodDataDialogState
   Widget build(BuildContext context) {
     final openedFile = widget.openedFile;
     return AlertDialog(
-      // An import can list a reason for every row of the file.
+      // A damaged file can list more problems than fit.
       scrollable: true,
       title: Text(
         S.of(context).importCustomFoodDataLabel,
         overflow: TextOverflow.ellipsis,
         maxLines: 2,
       ),
-      content: ListBody(
+      // Not in a Wrap: it asks the format toggle for its size before layout,
+      // which that widget cannot answer, and the dialog then stays blank.
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (openedFile == null)
-                Semantics(
-                  identifier: 'import-format-toggle',
-                  child: SegmentedButton<_ImportFormat>(
-                    segments: const [
-                      ButtonSegment(
-                        value: _ImportFormat.csv,
-                        label: Text('CSV'),
-                      ),
-                      ButtonSegment(
-                        value: _ImportFormat.json,
-                        label: Text('JSON'),
-                      ),
-                    ],
-                    selected: {_selectedFormat},
-                    onSelectionChanged: (next) {
-                      setState(() {
-                        _selectedFormat = next.first;
-                      });
-                      // Reset bloc chrome so a CSV success message doesn't
-                      // linger when the user flips to JSON, and vice versa.
-                      _exportImportBloc.add(ResetExportImportStateEvent());
-                    },
+          if (openedFile == null)
+            Semantics(
+              identifier: 'import-format-toggle',
+              child: SegmentedButton<_ImportFormat>(
+                segments: const [
+                  ButtonSegment(
+                    value: _ImportFormat.csv,
+                    label: Text('CSV'),
                   ),
-                ),
-              const SizedBox(height: 16),
-              BlocBuilder<ExportImportBloc, ExportImportState>(
-                bloc: _exportImportBloc,
-                builder: (context, state) {
-                  if (state is ExportImportInitial) {
-                    return Text(
+                  ButtonSegment(
+                    value: _ImportFormat.json,
+                    label: Text('JSON'),
+                  ),
+                ],
+                selected: {_selectedFormat},
+                onSelectionChanged: (next) {
+                  setState(() {
+                    _selectedFormat = next.first;
+                  });
+                  // Reset bloc chrome so a CSV success message doesn't
+                  // linger when the user flips to JSON, and vice versa.
+                  _exportImportBloc.add(ResetExportImportStateEvent());
+                },
+              ),
+            ),
+          const SizedBox(height: 16),
+          BlocBuilder<ExportImportBloc, ExportImportState>(
+            bloc: _exportImportBloc,
+            builder: (context, state) {
+              if (state is ExportImportInitial) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
                       openedFile == null
                           ? S.of(context).importCustomFoodDataDescription
                           : S
@@ -97,102 +103,115 @@ class _ImportCustomFoodDataDialogState
                               ),
                       overflow: TextOverflow.ellipsis,
                       maxLines: 15,
-                    );
-                  } else if (state is ExportImportLoadingState) {
-                    return const LinearProgressIndicator();
-                  } else if (state is ExportImportSuccess) {
-                    return Row(
-                      children: [
-                        Icon(
-                          Icons.check_circle,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(S.of(context).exportImportSuccessLabel),
-                        ),
-                      ],
-                    );
-                  } else if (state is ExportImportError) {
-                    return Row(
-                      children: [
-                        Icon(
-                          Icons.error,
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            exportImportErrorText(
-                              S.of(context),
-                              state.reason,
+                    ),
+                    if (openedFile == null &&
+                        _selectedFormat == _ImportFormat.json) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        S
+                            .of(context)
+                            .recipeFileImportHint(
+                              S.of(context).importRecipesJsonAction,
                             ),
-                          ),
+                      ),
+                    ],
+                  ],
+                );
+              } else if (state is ExportImportLoadingState) {
+                return const LinearProgressIndicator();
+              } else if (state is ExportImportSuccess) {
+                return Row(
+                  children: [
+                    Icon(
+                      Icons.check_circle,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(S.of(context).exportImportSuccessLabel),
+                    ),
+                  ],
+                );
+              } else if (state is ExportImportError) {
+                return Row(
+                  children: [
+                    Icon(
+                      Icons.error,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        exportImportErrorText(
+                          S.of(context),
+                          state.reason,
                         ),
-                      ],
-                    );
-                  } else if (state is CsvImportResultState) {
-                    return _buildCsvResult(context, state);
-                  } else if (state is RecipeCsvImportResultState) {
-                    final summary = state.skipped == 0
-                        ? S
-                            .of(context)
-                            .csvImportSuccessLabel(state.imported)
-                        : S
-                            .of(context)
-                            .csvImportPartialLabel(
-                              state.imported,
-                              state.skipped,
-                            );
-                    return _successColumnWithErrors(
-                      context,
-                      summary,
-                      state.errorMessages,
-                    );
-                  } else if (state is CsvImportErrorState) {
-                    return _errorColumnWithMessages(
-                      context,
-                      state.errorMessages,
-                    );
-                  } else if (state is JsonImportResultState) {
-                    final summary = state.errorMessages.isEmpty
-                        ? S.of(context).csvImportSuccessLabel(state.imported)
-                        : S.of(context).csvImportPartialLabel(
-                              state.imported,
-                              state.errorMessages.length,
-                            );
-                    return _successColumnWithErrors(
-                      context,
-                      summary,
-                      state.errorMessages,
-                    );
-                  } else if (state is JsonImportErrorState) {
-                    return _errorColumnWithMessages(
-                      context,
-                      state.errorMessages,
-                    );
-                  } else if (state is RecipeJsonImportResultState) {
-                    final summary = state.skipped == 0
-                        ? S.of(context).csvImportSuccessLabel(state.imported)
-                        : S.of(context).csvImportPartialLabel(
-                              state.imported,
-                              state.skipped,
-                            );
-                    return _successColumnWithErrors(
-                      context,
-                      summary,
-                      state.errorMessages,
-                    );
-                  } else if (state is RecipeJsonImportErrorState) {
-                    return _errorColumnWithMessages(
-                      context,
-                      state.errorMessages,
-                    );
-                  }
-                  return const SizedBox.shrink();
-                },
-              ),
-            ],
+                      ),
+                    ),
+                  ],
+                );
+              } else if (state is CsvImportResultState) {
+                return _buildCsvResult(context, state);
+              } else if (state is RecipeCsvImportResultState) {
+                final summary = state.skipped == 0
+                    ? S
+                        .of(context)
+                        .csvImportSuccessLabel(state.imported)
+                    : S
+                        .of(context)
+                        .csvImportPartialLabel(
+                          state.imported,
+                          state.skipped,
+                        );
+                return _successColumnWithErrors(
+                  context,
+                  summary,
+                  state.errorMessages,
+                );
+              } else if (state is CsvImportErrorState) {
+                return _errorColumnWithMessages(
+                  context,
+                  state.errorMessages,
+                );
+              } else if (state is JsonImportResultState) {
+                final summary = state.errorMessages.isEmpty
+                    ? S.of(context).csvImportSuccessLabel(state.imported)
+                    : S.of(context).csvImportPartialLabel(
+                          state.imported,
+                          state.errorMessages.length,
+                        );
+                return _successColumnWithErrors(
+                  context,
+                  summary,
+                  state.errorMessages,
+                );
+              } else if (state is JsonImportErrorState) {
+                return _errorColumnWithMessages(
+                  context,
+                  state.errorMessages,
+                );
+              } else if (state is RecipeJsonImportResultState) {
+                final summary = state.skipped == 0
+                    ? S.of(context).csvImportSuccessLabel(state.imported)
+                    : S.of(context).csvImportPartialLabel(
+                          state.imported,
+                          state.skipped,
+                        );
+                return _successColumnWithErrors(
+                  context,
+                  summary,
+                  state.errorMessages,
+                );
+              } else if (state is RecipeFileReviewState) {
+                return _buildRecipeFileReview(context, state.content);
+              } else if (state is RecipeJsonImportErrorState) {
+                return _errorColumnWithMessages(
+                  context,
+                  state.errorMessages,
+                );
+              }
+              return const SizedBox.shrink();
+            },
           ),
         ],
       ),
@@ -332,6 +351,71 @@ class _ImportCustomFoodDataDialogState
         ],
       ],
     );
+  }
+
+  Widget _buildRecipeFileReview(
+    BuildContext context,
+    RecipeFileContent content,
+  ) {
+    final s = S.of(context);
+    final problems = [
+      for (final problem in content.problems) _recipeFileProblem(s, problem),
+    ];
+    if (content.recipes.isEmpty) {
+      return _errorColumnWithMessages(context, problems);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(s.recipeFileImportFound(content.recipes.length)),
+        const SizedBox(height: 8),
+        Text(
+          s.recipeFileImportSearchNote,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        Semantics(
+          identifier: 'import-recipe-file-check',
+          child: FilledButton(
+            onPressed: () => Navigator.of(context).pushNamed(
+              NavigationOptions.recipeFileImportRoute,
+              arguments: RecipeFileImportArguments(content.recipes),
+            ),
+            child: Text(s.recipeFileImportCheckAction),
+          ),
+        ),
+        if (problems.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _errorColumnWithMessages(context, problems),
+        ],
+      ],
+    );
+  }
+
+  String _recipeFileProblem(S s, RecipeFileProblem problem) {
+    final name = problem.name ?? '';
+    return switch (problem.kind) {
+      RecipeFileProblemKind.fileTooLarge => s.recipeFileImportTooLarge(
+        SchemaOrgRecipeParser.maxFileBytes ~/ (1024 * 1024),
+      ),
+      RecipeFileProblemKind.tooManyRecipes => s.recipeFileImportTooManyRecipes(
+        SchemaOrgRecipeParser.maxRecipes,
+      ),
+      RecipeFileProblemKind.notARecipe => s.recipeFileImportNotARecipe(
+        problem.entry,
+      ),
+      RecipeFileProblemKind.missingName => s.recipeFileImportMissingName(
+        problem.entry,
+      ),
+      RecipeFileProblemKind.noIngredients => s.recipeFileImportNoIngredients(
+        name,
+      ),
+      RecipeFileProblemKind.tooManyIngredients =>
+        s.recipeFileImportTooManyIngredients(
+          name,
+          SchemaOrgRecipeParser.maxIngredients,
+        ),
+    };
   }
 
   Widget _errorRow(BuildContext context, String message) {

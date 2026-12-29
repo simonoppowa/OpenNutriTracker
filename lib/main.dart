@@ -48,9 +48,12 @@ import 'package:opennutritracker/features/onboarding/onboarding_screen.dart';
 import 'package:opennutritracker/features/fasting/presentation/fasting_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/screens/manage_profiles_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/waist_history_screen.dart';
+import 'package:opennutritracker/features/profile/presentation/body_fat_history_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/weight_history_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/import_recipe_scanner_screen.dart';
+import 'package:opennutritracker/features/recipes/presentation/screens/recipe_file_import_screen.dart';
+import 'package:opennutritracker/features/recipes/presentation/screens/recipe_import_review_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_builder_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_detail_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipes_page.dart';
@@ -510,10 +513,16 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
             const RecipeDetailScreen(),
         NavigationOptions.importRecipeScannerRoute: (context) =>
             const ImportRecipeScannerScreen(),
+        NavigationOptions.recipeFileImportRoute: (context) =>
+            const RecipeFileImportScreen(),
+        NavigationOptions.recipeImportReviewRoute: (context) =>
+            const RecipeImportReviewScreen(),
         NavigationOptions.weightHistoryRoute: (context) =>
             const WeightHistoryScreen(),
         NavigationOptions.waistHistoryRoute: (context) =>
             const WaistHistoryScreen(),
+        NavigationOptions.bodyFatHistoryRoute: (context) =>
+            const BodyFatHistoryScreen(),
         NavigationOptions.fastingRoute: (context) => const FastingScreen(),
         NavigationOptions.manageProfilesRoute: (context) =>
             const ManageProfilesScreen(),

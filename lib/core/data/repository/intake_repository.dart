@@ -86,12 +86,18 @@ class IntakeRepository {
         .toList();
   }
 
+  /// What makes [meal] one row in the Recently list.
+  static String recentKeyOf(MealEntity meal) =>
+      IntakeDataSource.recentKeyFor(meal.code, meal.name);
+
   /// The id of every entry behind [meal]'s row in the Recently list.
   Future<List<String>> getIntakeIdsInRecentRow(MealEntity meal) {
-    return _intakeDataSource.getIntakeIdsByRecentKey(
-      IntakeDataSource.recentKeyFor(meal.code, meal.name),
-    );
+    return _intakeDataSource.getIntakeIdsByRecentKey(recentKeyOf(meal));
   }
+
+  /// See [IntakeDataSource.getHiddenRecentKeys].
+  Set<String> getHiddenRecentKeys(bool Function(String intakeId) isHidden) =>
+      _intakeDataSource.getHiddenRecentKeys(isHidden);
 
   Future<IntakeEntity?> getIntakeById(String intakeId) async {
     final result = await _intakeDataSource.getIntakeById(intakeId);
@@ -116,12 +122,10 @@ class IntakeRepository {
       toMeal: toMeal,
     );
     return rewrites
-        .map(
-          (pair) => (
-            IntakeEntity.fromIntakeDBO(pair.$1),
-            IntakeEntity.fromIntakeDBO(pair.$2),
-          ),
-        )
+        .map((pair) => (
+              IntakeEntity.fromIntakeDBO(pair.$1),
+              IntakeEntity.fromIntakeDBO(pair.$2),
+            ))
         .toList();
   }
 

@@ -179,6 +179,7 @@ void main() {
       db().trackedDayBox,
       db().weightLogBox,
       db().waistLogBox,
+      db().bodyFatLogBox,
       db().waterIntakeBox,
       db().fastingBox,
       db().favouriteMealBox,

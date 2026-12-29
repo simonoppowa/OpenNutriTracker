@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_search_match.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/edit_meal_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -42,14 +43,11 @@ class _CustomMealsTabState extends State<CustomMealsTab> {
     super.dispose();
   }
 
-  /// Whether every word typed stands in the name or the brand of [meal].
-  bool _matchesSearch(MealEntity meal) {
-    final text = '${meal.name ?? ''} ${meal.brands ?? ''}'.toLowerCase();
-    return _searchController.text
-        .toLowerCase()
-        .split(RegExp(r'\s+'))
-        .every(text.contains);
-  }
+  /// The [meals] that fit what is typed: all of them while that is nothing.
+  List<MealEntity> _searched(List<MealEntity> meals) =>
+      _searchController.text.trim().isEmpty
+      ? meals
+      : mealsMatchingSearch(meals, _searchController.text);
 
   void _toggleSelected(MealEntity meal) => setState(() {
     final key = _keyFor(meal);
@@ -129,7 +127,7 @@ class _CustomMealsTabState extends State<CustomMealsTab> {
           final isDark = Theme.of(context).brightness == Brightness.dark;
           final palette = isDark ? AppPalette.dark : AppPalette.light;
           final textTheme = Theme.of(context).textTheme;
-          final filtered = state.meals.where(_matchesSearch).toList();
+          final filtered = _searched(state.meals);
           final list = ListView.builder(
             // The list draws under the navigation bar (edge-to-edge), so
             // its end clears the bar for the last meal to be reachable.

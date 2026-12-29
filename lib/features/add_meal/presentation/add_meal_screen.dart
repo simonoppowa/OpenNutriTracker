@@ -918,7 +918,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
                       return _mealCard(
                         meal,
                         state.usesImperialUnits,
-                        onLongPress: () => _onRecentMealLongPressed(meal),
+                        // Nothing of this profile's stands behind a shared
+                        // food, so there is nothing to remove (#1198).
+                        onLongPress: state.sharedMeals.contains(meal)
+                            ? null
+                            : () => _onRecentMealLongPressed(meal),
                       );
                     },
                   ),

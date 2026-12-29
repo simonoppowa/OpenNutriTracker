@@ -78,8 +78,16 @@ class AddConfigUsecase {
     await _configRepository.setConfigShowActivityTracking(show);
   }
 
+  Future<void> setConfigShareRecentFoods(bool value) async {
+    await _configRepository.setConfigShareRecentFoods(value);
+  }
+
   Future<void> setConfigShowMealMacros(bool show) async {
     await _configRepository.setConfigShowMealMacros(show);
+  }
+
+  Future<void> setConfigShowMealKcalTargets(bool show) async {
+    await _configRepository.setConfigShowMealKcalTargets(show);
   }
 
   Future<void> setSelectedLocale(String? locale) async {

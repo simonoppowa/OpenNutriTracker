@@ -114,6 +114,16 @@
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
             </intent-filter>
         </activity-alias>
+        <!-- Takes the taps on the widget buttons (#832). Not exported: only
+             this app's own widgets may start it. In a task of its own that
+             never shows up in Recents. -->
+        <activity
+            android:name=".QuickActionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
         <!-- "Open with" for exported .zip and .json files (#621). Receives the
              file and starts MainActivity like the launcher icon does; see
              OpenFileActivity for why MainActivity does not take it itself.
@@ -175,6 +185,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/calorie_widget_info"/>
+        </receiver>
+        <!-- Streak home-screen widget (#533), fed the same way. -->
+        <receiver
+            android:name=".StreakWidgetProvider"
+            android:exported="false"
+            android:label="@string/streak_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/streak_widget_info"/>
         </receiver>
         <!-- Water home-screen widget (#532), fed the same way. -->
         <receiver

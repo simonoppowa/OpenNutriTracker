@@ -24,6 +24,8 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   the same reason: the rows are per-profile too. So is `isDemoData`:
 ///   it says whether *this* profile holds sample data, and onboarding a
 ///   second profile must not take the demo-mode banner off the first.
+///   The choice to share recent foods is here too, which each profile makes
+///   for itself (#1250).
 ///
 /// Reads merge the two — shared fields from the app box, personal fields
 /// from the active profile's box. Writes store a detached copy of the merged
@@ -70,6 +72,7 @@ class ConfigDataSource {
       merged.trackedDaysOffsetMinutes = profile.trackedDaysOffsetMinutes;
       merged.isDemoData = profile.isDemoData;
       merged.userNutrientGoals = profile.userNutrientGoals;
+      merged.shareRecentFoods = profile.shareRecentFoods;
     } else {
       // Explicitly clear personal fields so they don't leak from the
       // app box after a profile reset. A fresh profile therefore reads as
@@ -90,6 +93,7 @@ class ConfigDataSource {
       merged.trackedDaysOffsetMinutes = null;
       merged.isDemoData = null;
       merged.userNutrientGoals = null;
+      merged.shareRecentFoods = null;
     }
     return merged;
   }
@@ -298,6 +302,10 @@ class ConfigDataSource {
     await _update((c) => c.showMealMacros = show);
   }
 
+  Future<void> setConfigShowMealKcalTargets(bool show) async {
+    await _update((c) => c.showMealKcalTargets = show);
+  }
+
   Future<void> setNotificationsEnabled(bool enabled) async {
     await _update((c) => c.notificationsEnabled = enabled);
   }
@@ -374,6 +382,15 @@ class ConfigDataSource {
   Future<void> setConfigDefaultToRawFoodUnits(bool value) async {
     await _update((c) => c.defaultToRawFoodUnits = value);
   }
+
+  Future<void> setConfigShareRecentFoods(bool value) async {
+    await _update((c) => c.shareRecentFoods = value);
+  }
+
+  /// Whether the profile that owns [profileBox], which need not be the
+  /// active one, shares its recent foods (#1250).
+  static bool sharesRecentFoods(Box<ConfigDBO> profileBox) =>
+      profileBox.get(_configKey)?.shareRecentFoods ?? false;
 
   Future<void> setConfigMealKcalSharesPct(Map<String, int> shares) async {
     // Copy into a fresh map so Hive sees a distinct object reference on save.

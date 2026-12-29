@@ -5,7 +5,6 @@ import 'dart:ui' show Locale;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:opennutritracker/core/utils/water_entry_request_service.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/core/utils/widget/water_widget_snapshot.dart';
@@ -229,36 +228,12 @@ void main() {
     });
   });
 
-  group('a tap on the widget', () {
-    const entry = MethodChannel('com.opennutritracker/water_entry');
-    void answer(Future<Object?> Function(MethodCall call)? handler) =>
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(entry, handler);
-    tearDown(() => answer(null));
-
-    test('is read from the platform', () async {
-      answer((call) async => call.method == 'consumePendingRequest');
-      expect(await WaterEntryRequestService.consumePendingRequest(), isTrue);
-    });
-
-    test('is a no when the platform fails or has no such channel', () async {
-      expect(await WaterEntryRequestService.consumePendingRequest(), isFalse);
-      answer((_) async => null);
-      expect(await WaterEntryRequestService.consumePendingRequest(), isFalse);
-      answer((_) async => throw PlatformException(code: 'x'));
-      expect(await WaterEntryRequestService.consumePendingRequest(), isFalse);
-    });
-  });
-
   test('the Android side reads the names the app writes', () {
     // A name that differs fails silently: the widget just stays empty.
     const main = 'android/app/src/main';
     const package = 'com/opennutritracker/ont/opennutritracker';
     final provider = File(
       '$main/kotlin/$package/WaterWidgetProvider.kt',
-    ).readAsStringSync();
-    final activity = File(
-      '$main/kotlin/$package/MainActivity.kt',
     ).readAsStringSync();
     final manifest = File('$main/AndroidManifest.xml').readAsStringSync();
 
@@ -275,7 +250,7 @@ void main() {
     ]) {
       expect(provider, contains('"$name"'));
     }
-    expect(activity, contains('"com.opennutritracker/water_entry"'));
+    expect(provider, contains('QuickAction.WATER.pendingIntent(context)'));
     expect(manifest, contains('android:name=".WaterWidgetProvider"'));
     expect(
       WaterWidgetSnapshot.androidWidgetQualifiedName,

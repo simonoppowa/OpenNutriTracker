@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/hide_recent_meal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/mix_in_shared_recent_foods_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/search_products_usecase.dart';
@@ -35,6 +36,10 @@ class _FakeGetIntakeUsecase implements GetIntakeUsecase {
 
   @override
   Future<List<IntakeEntity>> getRecentIntake() async => List.of(recent);
+
+  @override
+  Future<bool Function(MealEntity meal)> getRemovedFromRecent() async =>
+      (_) => false;
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
@@ -98,13 +103,33 @@ IntakeEntity _intake(String code, String name) => IntakeEntity(
   dateTime: DateTime(2026, 11, 1),
 );
 
+/// Adds [foods] after the profile's own, as another profile's shared foods.
+class _Share implements MixInSharedRecentFoodsUsecase {
+  final List<MealEntity> foods;
+
+  _Share(this.foods);
+
+  @override
+  Future<List<MealEntity>> call(List<MealEntity> ownFoods) async => [
+    ...ownFoods,
+    ...foods,
+  ];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('Unexpected call: ${invocation.memberName}');
+}
+
 final getIt = GetIt.instance;
 
 late _FakeGetIntakeUsecase _intakes;
 late _FakeHide _hide;
 FakeFavourites? _favourites;
 
-Future<void> _register(List<IntakeEntity> recent) async {
+Future<void> _register(
+  List<IntakeEntity> recent, {
+  List<MealEntity> shared = const [],
+}) async {
   await getIt.reset();
   _intakes = _FakeGetIntakeUsecase(recent);
   _hide = _FakeHide(_intakes);
@@ -113,7 +138,9 @@ Future<void> _register(List<IntakeEntity> recent) async {
   getIt.registerFactory<AddMealBloc>(() => AddMealBloc(config));
   getIt.registerFactory<ProductsBloc>(() => ProductsBloc(search, config));
   getIt.registerFactory<FoodBloc>(() => FoodBloc(search, config));
-  getIt.registerFactory<RecentMealBloc>(() => RecentMealBloc(_intakes, config));
+  getIt.registerFactory<RecentMealBloc>(
+    () => RecentMealBloc(_intakes, config, mixInSharedFoods: _Share(shared)),
+  );
   getIt.registerSingleton<HideRecentMealUsecase>(_hide);
   await _favourites?.dispose();
   final favourites = _favourites = FakeFavourites();
@@ -201,6 +228,26 @@ void main() {
 
     expect(_row('Apple'), findsNothing);
     expect(find.text(l10nEn.noMealsRecentlyAddedLabel), findsOneWidget);
+  });
+
+  testWidgets('a food another profile shares offers no removal', (
+    tester,
+  ) async {
+    await _register(
+      [_intake('a', 'Apple')],
+      shared: [_intake('b', 'Bread').meal],
+    );
+    await _openRecent(tester);
+    expect(_row('Bread'), findsOneWidget);
+
+    await tester.longPress(_row('Bread'));
+    await tester.pumpAndSettle();
+    expect(find.text(l10nEn.recentRemoveDialogTitle), findsNothing);
+
+    // The profile's own row still offers it.
+    await tester.longPress(_row('Apple'));
+    await tester.pumpAndSettle();
+    expect(find.text(l10nEn.recentRemoveDialogTitle), findsOneWidget);
   });
 
   testWidgets('a failed removal keeps the row and says so', (tester) async {

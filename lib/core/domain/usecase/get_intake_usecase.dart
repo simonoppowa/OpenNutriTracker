@@ -130,6 +130,17 @@ class GetIntakeUsecase {
     );
   }
 
+  /// Whether a food is one this profile removed from Recently (#1198), so
+  /// that a list which adds foods from elsewhere, such as the foods other
+  /// profiles share (#1250), leaves it out as well.
+  Future<bool Function(MealEntity meal)> getRemovedFromRecent() async {
+    final keys = _intakeRepository.getHiddenRecentKeys(
+      _hiddenRecent.hiddenIntakes(),
+    );
+    if (keys.isEmpty) return (_) => false;
+    return (meal) => keys.contains(IntakeRepository.recentKeyOf(meal));
+  }
+
   /// [getRecentIntake] with the foods removed from Recently kept in. Search
   /// draws on this: removing a food from Recently does not unfind it.
   Future<List<IntakeEntity>> getRecentIntakeIncludingHidden() async {

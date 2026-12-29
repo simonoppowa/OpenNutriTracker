@@ -1,10 +1,13 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:opennutritracker/core/domain/entity/body_fat_log_entity.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/logged_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/get_body_fat_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_logged_days_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
@@ -14,20 +17,32 @@ import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
+import 'package:opennutritracker/features/trends/domain/entity/nutrient_day_entity.dart';
+import 'package:opennutritracker/features/trends/domain/entity/trends_nutrient.dart';
+import 'package:opennutritracker/features/trends/domain/usecase/get_nutrient_days_usecase.dart';
 
 part 'trends_event.dart';
 part 'trends_state.dart';
 
 class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
+  static final _log = Logger('TrendsBloc');
+
   final GetTrackedDayUsecase _getTrackedDayUsecase;
   final GetWeightLogUsecase _getWeightLogUsecase;
   final GetUserUsecase _getUserUsecase;
   final GetConfigUsecase _getConfigUsecase;
   final GetWaterIntakeUsecase _getWaterIntakeUsecase;
   // Optional only so that tests which build the bloc without it, here and in
+  // open pull requests, keep compiling. Without it the nutrient chart is not
+  // shown; the app always passes it.
+  final GetNutrientDaysUsecase? _getNutrientDaysUsecase;
+  // Optional only so that tests which build the bloc without it, here and in
   // open pull requests, keep compiling. Without it the period total is not
   // shown; the app always passes it.
   final GetLoggedDaysUsecase? _getLoggedDaysUsecase;
+
+  /// Null only in tests that do not look at body fat.
+  final GetBodyFatLogUsecase? _getBodyFatLogUsecase;
 
   /// The profile the last loaded state was read from.
   ProfileStamp? _loadedOn;
@@ -50,8 +65,12 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
     this._getUserUsecase,
     this._getConfigUsecase,
     this._getWaterIntakeUsecase, {
+    GetBodyFatLogUsecase? getBodyFatLogUsecase,
+    GetNutrientDaysUsecase? getNutrientDaysUsecase,
     GetLoggedDaysUsecase? getLoggedDaysUsecase,
-  }) : _getLoggedDaysUsecase = getLoggedDaysUsecase,
+  }) : _getBodyFatLogUsecase = getBodyFatLogUsecase,
+       _getNutrientDaysUsecase = getNutrientDaysUsecase,
+       _getLoggedDaysUsecase = getLoggedDaysUsecase,
        super(const TrendsInitial()) {
     on<RefreshTrendsEvent>((event, emit) {
       final rangeDays = _rangeDays;
@@ -88,12 +107,16 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
         // still shows once the range is wide enough to include it.
         final weight = await _getWeightLogUsecase.getAllEntries();
         weight.sort((a, b) => a.date.compareTo(b.date));
+        final bodyFat =
+            await _getBodyFatLogUsecase?.getAllEntries() ??
+            const <BodyFatLogEntity>[];
         // The 7 days before this week, for a week-over-week consistency delta.
         final priorWeek = await _getTrackedDayUsecase.getTrackedDaysByRange(
           CalendarDayCalc.addDays(today, -13),
           DateTime(now.year, now.month, now.day - 7, 23, 59, 59),
         );
         final user = await _getUserUsecase.getUserData();
+        final nutrientDays = await _nutrientDays(dayStartMinutes);
 
         final loggedDays = await _getLoggedDaysUsecase?.getLoggedDays(
           dayStartMinutes,
@@ -124,7 +147,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
         _loadedOn = startedOn;
 
         // For a fixed chip the window is the chip; for "All" it stretches back
-        // to exactly the earliest data point (across days, weight, and water)
+        // to exactly the earliest data point (days, weight, body fat, water)
         // so the charts begin at the first entry rather than padding empty
         // days in front of it. A 2-day floor keeps a single entry renderable.
         int windowDays;
@@ -140,6 +163,9 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           }
           for (final w in weight) {
             consider(DateTime(w.date.year, w.date.month, w.date.day));
+          }
+          for (final b in bodyFat) {
+            consider(b.day);
           }
           for (final k in waterByDay.keys) {
             consider(k);
@@ -163,6 +189,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           priorWeek: priorWeek,
           weight: weight,
           daysBeforeWindow: daysBeforeWindow,
+          bodyFat: bodyFat,
           bodyWeightUnit: config.bodyWeightUnit,
           targetWeightKg: user.targetWeightKg,
           waterByDay: waterByDay,
@@ -174,11 +201,31 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           loggedDays: loggedDays,
           dayStartMinutes: dayStartMinutes,
           chartOrder: config.trendsChartOrder,
+          nutrientDays: nutrientDays,
+          nutrients: _getNutrientDaysUsecase == null
+              ? const []
+              : TrendsNutrient.visible(
+                  visibility: config.nutrientPanelVisibility,
+                  showMicronutrients: config.showMicronutrients,
+                ),
         ));
       } catch (e) {
         if (load != _latestLoad) return;
         emit(TrendsFailed(e.toString()));
       }
     });
+  }
+
+  /// Null when the entries cannot be read. Only the nutrient chart needs them,
+  /// so the other cards still load.
+  Future<Map<String, NutrientDayEntity>?> _nutrientDays(
+    int dayStartMinutes,
+  ) async {
+    try {
+      return await _getNutrientDaysUsecase?.getNutrientDays(dayStartMinutes);
+    } catch (e, stackTrace) {
+      _log.warning('Could not total the nutrients', e, stackTrace);
+      return null;
+    }
   }
 }

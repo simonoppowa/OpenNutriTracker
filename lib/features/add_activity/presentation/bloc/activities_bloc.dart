@@ -4,7 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_physical_activity_usecase.dart';
-import 'package:opennutritracker/features/add_activity/util/activity_matcher.dart';
+import 'package:opennutritracker/core/utils/search_text.dart';
 
 part 'activities_event.dart';
 
@@ -38,16 +38,17 @@ class ActivitiesBloc extends Bloc<ActivitiesEvent, ActivitiesState> {
         final query =
             event.searchString.trim().replaceAll(RegExp(r'\s+'), ' ');
         List<PhysicalActivityEntity> activitySuggestions = [];
-        if (query == "") {
+        final typed = SearchText(query);
+        if (typed.isEmpty) {
           activitySuggestions = physicalActivities;
         } else {
-          activitySuggestions = physicalActivities.where((activity) {
-            return activityMatchesSearch(
-              query,
-              activity.getName(event.context),
-              activity.getDescription(event.context),
-            );
-          }).toList();
+          activitySuggestions = exactFirst(
+            physicalActivities,
+            (activity) => SearchText(activity.getName(event.context))
+                .contains(typed)
+                .or(SearchText(activity.getDescription(event.context))
+                    .contains(typed)),
+          );
         }
         emit(ActivitiesLoadedState(activities: activitySuggestions));
       } catch (error) {

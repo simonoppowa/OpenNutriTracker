@@ -283,6 +283,20 @@ class IntakeDataSource {
   static String recentKeyFor(String? code, String? name) =>
       code != null ? barcodeKey(code) : name ?? "";
 
+  /// The [recentKeyOf] of every food all of whose entries [isHidden] hides
+  /// (#1198): the foods removed from the Recently list. One pass over the
+  /// box, without sorting or copying it.
+  Set<String> getHiddenRecentKeys(bool Function(String intakeId) isHidden) {
+    final logged = <String>{};
+    final shown = <String>{};
+    for (final intake in _intakeBox.values) {
+      final key = recentKeyOf(intake.meal);
+      logged.add(key);
+      if (!isHidden(intake.id)) shown.add(key);
+    }
+    return logged.difference(shown);
+  }
+
   /// The id of every entry behind the Recently row for [recentKey].
   Future<List<String>> getIntakeIdsByRecentKey(String recentKey) async {
     return _intakeBox.values
