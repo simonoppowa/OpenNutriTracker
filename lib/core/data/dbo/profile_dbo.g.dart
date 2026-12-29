@@ -22,13 +22,14 @@ class ProfileDBOAdapter extends TypeAdapter<ProfileDBO> {
       createdAt: fields[3] as DateTime,
       boxSuffix: fields[4] as String,
       imagePath: fields[2] as String?,
+      neverUsed: fields[5] as bool?,
     );
   }
 
   @override
   void write(BinaryWriter writer, ProfileDBO obj) {
     writer
-      ..writeByte(5)
+      ..writeByte(6)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -38,7 +39,9 @@ class ProfileDBOAdapter extends TypeAdapter<ProfileDBO> {
       ..writeByte(3)
       ..write(obj.createdAt)
       ..writeByte(4)
-      ..write(obj.boxSuffix);
+      ..write(obj.boxSuffix)
+      ..writeByte(5)
+      ..write(obj.neverUsed);
   }
 
   @override

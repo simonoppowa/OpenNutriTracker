@@ -22,6 +22,7 @@ class CreateProfileUsecase {
       // on every platform.
       boxSuffix: id.replaceAll('-', ''),
       imagePath: imagePath,
+      neverUsed: true,
     );
     await _profileRepository.saveProfile(profile);
     return profile;

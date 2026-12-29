@@ -8,12 +8,16 @@ class ProfileEntity extends Equatable {
   final DateTime createdAt;
   final String boxSuffix;
 
+  /// See [ProfileDBO.neverUsed].
+  final bool neverUsed;
+
   const ProfileEntity({
     required this.id,
     required this.name,
     required this.createdAt,
     required this.boxSuffix,
     this.imagePath,
+    this.neverUsed = false,
   });
 
   bool get isDefault => boxSuffix.isEmpty;
@@ -25,9 +29,17 @@ class ProfileEntity extends Equatable {
       createdAt: dbo.createdAt,
       boxSuffix: dbo.boxSuffix,
       imagePath: dbo.imagePath,
+      neverUsed: dbo.neverUsed ?? false,
     );
   }
 
   @override
-  List<Object?> get props => [id, name, imagePath, createdAt, boxSuffix];
+  List<Object?> get props => [
+    id,
+    name,
+    imagePath,
+    createdAt,
+    boxSuffix,
+    neverUsed,
+  ];
 }

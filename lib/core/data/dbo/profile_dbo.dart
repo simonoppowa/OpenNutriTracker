@@ -23,12 +23,19 @@ class ProfileDBO extends HiveObject {
   @HiveField(4)
   String boxSuffix;
 
+  /// True from "Add profile" until onboarding saves something to the profile.
+  /// Cancelling the setup deletes only such a profile. Null in a profile
+  /// stored before the field existed, which counts as used.
+  @HiveField(5)
+  bool? neverUsed;
+
   ProfileDBO({
     required this.id,
     required this.name,
     required this.createdAt,
     required this.boxSuffix,
     this.imagePath,
+    this.neverUsed,
   });
 
   factory ProfileDBO.fromProfileEntity(ProfileEntity entity) {
@@ -38,6 +45,7 @@ class ProfileDBO extends HiveObject {
       createdAt: entity.createdAt,
       boxSuffix: entity.boxSuffix,
       imagePath: entity.imagePath,
+      neverUsed: entity.neverUsed,
     );
   }
 }

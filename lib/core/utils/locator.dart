@@ -61,6 +61,7 @@ import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_breakdown_use
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_logged_days_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_other_finished_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_physical_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_recipe_by_id_usecase.dart';
@@ -456,6 +457,9 @@ Future<void> initLocator() async {
   // Profiles (#471)
   locator.registerLazySingleton<GetProfilesUsecase>(
     () => GetProfilesUsecase(locator(), locator()),
+  );
+  locator.registerLazySingleton<GetOtherFinishedProfileUsecase>(
+    () => GetOtherFinishedProfileUsecase(locator(), locator()),
   );
   locator.registerLazySingleton<CreateProfileUsecase>(
     () => CreateProfileUsecase(locator()),

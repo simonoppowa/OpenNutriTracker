@@ -976,9 +976,9 @@
   "onboardingBlockedPolicySnack": "Accept the privacy policy to continue",
   "onboardingBlockedAboutYouSnack": "Select your gender and year of birth to continue",
   "onboardingGenderQuestionSubtitle": "What's your gender?",
-  "onboardingCancelFailedSnack": "Couldn't cancel adding this profile. Use your device's Back to try again.",
+  "onboardingCancelFailedSnack": "Couldn't cancel setting up this profile. Tap Cancel on the first page to try again.",
   "@onboardingCancelFailedSnack": {
-    "description": "Snackbar in the onboarding of an added profile when leaving it with the system Back button or gesture failed, and again on Start or Try demo if that left another profile active. 'Back' is the Android system Back, not a button in the app."
+    "description": "Snackbar in the onboarding of a further profile when leaving it with the Cancel button on the first page or the system Back failed, and again on Start or Try demo if that left another profile active. 'Cancel' is the button labelled with dialogCancelLabel."
   },
   "onboardingGoalQuestionSubtitle": "What's your current weight goal?",
   "onboardingFoodSourcesEnabledCount": "{enabled} of {total} enabled",

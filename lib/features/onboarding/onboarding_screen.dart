@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:introduction_screen/introduction_screen.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_other_finished_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/update_profile_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/notification_service.dart';
@@ -50,6 +55,8 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
+  static final _log = Logger('OnboardingScreen');
+
   late OnboardingBloc _onboardingBloc;
   final _introKey = GlobalKey<IntroductionScreenState>();
 
@@ -91,15 +98,53 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
+  /// The finished profile that cancelling returns to. Null when there is none,
+  /// as on a first run: there is nothing to cancel then, and Back leaves the
+  /// app.
+  String? _cancelToProfileId;
+
+  /// Whether nothing had been saved to the profile being set up when this
+  /// screen opened. Only then does cancelling delete it: one that was emptied
+  /// (all data deleted, demo left) keeps its place among the profiles.
+  bool _draftIsNew = false;
+
+  bool _cancelPrepared = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_cancelPrepared) return;
+    _cancelPrepared = true;
+    // Switching to an unfinished profile passes the one it came from.
+    _cancelToProfileId = ModalRoute.of(context)?.settings.arguments as String?;
+    unawaited(_prepareCancel());
+  }
+
+  /// Looks for a profile to return to when the route names none, as after a
+  /// restart in the middle of the setup.
+  Future<void> _prepareCancel() async {
+    try {
+      _draftIsNew =
+          locator<GetProfilesUsecase>().getActiveProfile()?.neverUsed ?? false;
+      if (_cancelToProfileId != null) return;
+      final finished = await locator<GetOtherFinishedProfileUsecase>()
+          .getOtherFinishedProfile();
+      if (finished == null || !mounted) return;
+      setState(() => _cancelToProfileId = finished.id);
+    } catch (error, stackTrace) {
+      // Setting the profile up still works without a way to cancel.
+      _log.warning('Could not prepare cancelling', error, stackTrace);
+    }
+  }
+
+  void _cancel() {
+    final cancelToProfileId = _cancelToProfileId;
+    if (cancelToProfileId == null) return;
+    _runAlone(() => _onCancelAddProfile(cancelToProfileId));
+  }
+
   @override
   Widget build(BuildContext context) {
-    // When onboarding is reached by adding a new profile, the route carries
-    // the id of the profile to return to if the user backs out. First-run
-    // onboarding has no argument, so this stays null and back behaves as
-    // before (exits the app).
-    final cancelToProfileId =
-        ModalRoute.of(context)?.settings.arguments as String?;
-
     final scaffold = Scaffold(
       body: SafeArea(
         child: BlocBuilder<OnboardingBloc, OnboardingState>(
@@ -114,13 +159,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
     );
 
-    if (cancelToProfileId == null) return scaffold;
-
     return PopScope(
-      canPop: false,
+      canPop: _cancelToProfileId == null,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        _runAlone(() => _onCancelAddProfile(cancelToProfileId));
+        _cancel();
       },
       child: scaffold,
     );
@@ -135,9 +178,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// profile is a finished one.
   String? _draftId;
 
-  /// Backs out of onboarding for a freshly-added profile: deletes that
-  /// half-created profile and its boxes, then returns to the profile the
-  /// user came from. Keeps an abandoned add from stranding them on an
+  /// Backs out of onboarding: deletes the half-created profile and its boxes
+  /// if it is new (see [_draftIsNew]), then returns to the profile the user
+  /// came from. Keeps an abandoned add from stranding them on an
   /// empty profile on the next launch.
   Future<void> _onCancelAddProfile(String cancelToProfileId) async {
     if (_cancelling) return;
@@ -150,7 +193,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       for (final profile in getProfiles.getProfiles()) {
         if (profile.id == cancelToProfileId) {
           cancelTo = profile;
-        } else if (profile.id == draftId) {
+        } else if (profile.id == draftId && _draftIsNew) {
           draft = profile;
         }
       }
@@ -223,7 +266,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final selection = _onboardingBloc.userSelection;
     final pages = <PageViewModel>[
         PageViewModel(
-          title: S.of(context).onboardingWelcomeLabel,
+          title: _cancelToProfileId == null
+              ? S.of(context).onboardingWelcomeLabel
+              : null,
+          titleWidget: _cancelToProfileId == null ? null : _cancellableTitle(),
           decoration: _pageDecoration,
           image: _defaultImageWidget,
           bodyWidget: OnboardingIntroPageBody(
@@ -381,6 +427,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       'a page was added or removed without updating _OnboardingPage',
     );
     return pages;
+  }
+
+  /// The first page's title below a button that cancels the setup.
+  Widget _cancellableTitle() {
+    return Column(
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Semantics(
+            identifier: 'onboarding-cancel',
+            child: TextButton.icon(
+              onPressed: _cancel,
+              icon: const Icon(Icons.close_outlined),
+              label: Text(S.of(context).dialogCancelLabel),
+            ),
+          ),
+        ),
+        Text(
+          S.of(context).onboardingWelcomeLabel,
+          style: _pageDecoration.titleTextStyle,
+          textAlign: TextAlign.center,
+        ),
+      ],
+    );
   }
 
   void _scrollToPage(_OnboardingPage page) {
@@ -541,8 +611,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _showCancelFailed();
       return;
     }
+    if (_draftIsNew) await _markActiveProfileUsed();
     await save();
   });
+
+  /// Before the save, so that no profile with data in it, or emptied of it
+  /// later, still counts as new. Cancelling right here still deletes it.
+  Future<void> _markActiveProfileUsed() async {
+    final profile = locator<GetProfilesUsecase>().getActiveProfile();
+    if (profile == null || !profile.neverUsed) return;
+    await locator<UpdateProfileUsecase>().updateProfile(
+      ProfileEntity(
+        id: profile.id,
+        name: profile.name,
+        createdAt: profile.createdAt,
+        boxSuffix: profile.boxSuffix,
+        imagePath: profile.imagePath,
+      ),
+    );
+  }
 
   Future<void> _onOverviewStartButtonPressed(BuildContext context) =>
       _saveAlone(() => _saveAndOpenApp(context));
