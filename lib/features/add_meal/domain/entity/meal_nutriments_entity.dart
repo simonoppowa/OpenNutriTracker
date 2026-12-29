@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:equatable/equatable.dart';
 import 'package:opennutritracker/core/data/dbo/meal_nutriments_dbo.dart';
+import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/fdc/fdc_const.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/fdc/fdc_food_nutriment_dto.dart';
@@ -180,8 +181,7 @@ class MealNutrimentsEntity extends Equatable {
     // 2. Extension function asDoubleOrNull does not work on a dynamic data
     // type, so cast to it Object?
     return MealNutrimentsEntity(
-      energyKcal100:
-          (offNutriments.energy_kcal_100g as Object?).asDoubleOrNull(),
+      energyKcal100: _offEnergyKcal(offNutriments),
       carbohydrates100:
           (offNutriments.carbohydrates_100g as Object?).asDoubleOrNull(),
       fat100: (offNutriments.fat_100g as Object?).asDoubleOrNull(),
@@ -238,6 +238,29 @@ class MealNutrimentsEntity extends Equatable {
         (offNutriments.niacin_100g as Object?).asDoubleOrNull(),
       ),
     );
+  }
+
+  /// More kJ than this in 100 g is an error, not a food: the limit Open Food
+  /// Facts' own data quality check uses.
+  static const _maxOffEnergyKj100 = 3911;
+
+  /// The product's kcal value or, for a label that states only kJ, that one
+  /// converted: Open Food Facts derives kJ from kcal, but not kcal from kJ.
+  /// Not rounded, so that a user who reads kJ sees the label's number again.
+  static double? _offEnergyKcal(OFFProductNutrimentsDTO offNutriments) {
+    final kcal = (offNutriments.energy_kcal_100g as Object?).asDoubleOrNull();
+    if (kcal != null && kcal >= 0) return kcal;
+
+    for (final Object? value in [
+      offNutriments.energy_kj_100g,
+      offNutriments.energy_100g,
+    ]) {
+      final kj = value.asDoubleOrNull();
+      if (kj != null && kj >= 0 && kj <= _maxOffEnergyKj100) {
+        return UnitCalc.kjToKcal(kj);
+      }
+    }
+    return null;
   }
 
   /// Open Food Facts normalises every `<nutrient>_100g` field to grams, while

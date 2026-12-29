@@ -295,6 +295,11 @@ class RemoteSearchCacheDataSource {
   /// data left over from a build before the TTL feature existed) — those
   /// are treated as immediately stale.
   ///
+  /// So are Open Food Facts products without calories. They cannot be logged
+  /// as they are, and a scan or a search would keep answering with the cached
+  /// copy instead of asking again: one cached before the app read kJ values
+  /// would have stayed without calories until it reached [maxAge].
+  ///
   /// Returns the number of entries removed. Call once at app startup.
   Future<int> pruneStale(Duration maxAge) async {
     final cutoff = DateTime.now().subtract(maxAge).millisecondsSinceEpoch;
@@ -309,7 +314,9 @@ class RemoteSearchCacheDataSource {
         continue;
       }
       final lastTouched = _timestampsBox.get(tsKey);
-      if (lastTouched == null || lastTouched < cutoff) {
+      if (lastTouched == null ||
+          lastTouched < cutoff ||
+          _isOffWithoutEnergy(entry.value)) {
         keysToDelete.add(entry.key);
         timestampKeysToDelete.add(tsKey);
       }
@@ -323,6 +330,10 @@ class RemoteSearchCacheDataSource {
     }
     return keysToDelete.length;
   }
+
+  static bool _isOffWithoutEnergy(MealDBO meal) =>
+      meal.source == MealSourceDBO.off &&
+      !(meal.nutriments.energyKcal100?.isFinite ?? false);
 
   Future<void> clear() async {
     await _cacheBox.clear();
