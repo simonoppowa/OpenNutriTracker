@@ -70,13 +70,19 @@ Future<void> _fill(
     await tester.enterText(_field('quick-add-protein'), protein);
   }
   if (weight != null) {
+    await tester.ensureVisible(_field('quick-add-weight'));
+    await tester.pumpAndSettle();
     await tester.enterText(_field('quick-add-weight'), weight);
   }
   await tester.pumpAndSettle();
 }
 
 Future<void> _submit(WidgetTester tester) async {
-  await tester.tap(find.bySemanticsIdentifier('quick-add-submit'));
+  // The form is taller than the test screen since #818's extra section.
+  final submit = find.bySemanticsIdentifier('quick-add-submit');
+  await tester.ensureVisible(submit);
+  await tester.pumpAndSettle();
+  await tester.tap(submit);
   await tester.pumpAndSettle();
 }
 

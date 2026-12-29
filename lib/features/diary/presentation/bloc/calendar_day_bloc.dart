@@ -220,7 +220,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
   ) async {
     day = _dateLabel(day);
     // The entry and its row together (#1317).
-    final stored = await withTrackedDayLockOnProfile(() async {
+    final stored = await _changeEntry(intakeId: intakeEntity.id, day, () async {
       await _deleteIntakeUsecase.deleteIntake(intakeEntity);
       await _addTrackedDayUsecase.removeDayCaloriesTracked(
         day,
@@ -259,7 +259,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
   ) async {
     day = _dateLabel(day);
     // The entry and its row together (#1317).
-    final stored = await withTrackedDayLockOnProfile(() async {
+    final stored = await _changeEntry(intakeId: intakeId, day, () async {
       final oldIntake = await _getIntakeUsecase.getIntakeById(intakeId);
       assert(oldIntake != null);
       final newIntake = await _updateIntakeUsecase.updateIntake(
@@ -304,25 +304,34 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
   ) async {
     day = _dateLabel(day);
     // The entry and its goal together (#1317).
-    final stored = await withTrackedDayLockOnProfile(() async {
-      final deleted = await _deleteUserActivityUsecase.deleteUserActivity(
-        activityEntity,
-      );
-      if (deleted == null) return true;
-      await _addTrackedDayUsecase.reduceDayCalorieGoal(day, deleted.burnedKcal);
+    final stored = await _changeEntry(
+      activityId: activityEntity.id,
+      day,
+      () async {
+        final deleted = await _deleteUserActivityUsecase.deleteUserActivity(
+          activityEntity,
+        );
+        if (deleted == null) return true;
+        await _addTrackedDayUsecase.reduceDayCalorieGoal(
+          day,
+          deleted.burnedKcal,
+        );
 
-      final carbsAmount = MacroCalc.getTotalCarbsGoal(deleted.burnedKcal);
-      final fatAmount = MacroCalc.getTotalFatsGoal(deleted.burnedKcal);
-      final proteinAmount = MacroCalc.getTotalProteinsGoal(deleted.burnedKcal);
+        final carbsAmount = MacroCalc.getTotalCarbsGoal(deleted.burnedKcal);
+        final fatAmount = MacroCalc.getTotalFatsGoal(deleted.burnedKcal);
+        final proteinAmount = MacroCalc.getTotalProteinsGoal(
+          deleted.burnedKcal,
+        );
 
-      await _addTrackedDayUsecase.reduceDayMacroGoals(
-        day,
-        carbsAmount: carbsAmount,
-        fatAmount: fatAmount,
-        proteinAmount: proteinAmount,
-      );
-      return true;
-    });
+        await _addTrackedDayUsecase.reduceDayMacroGoals(
+          day,
+          carbsAmount: carbsAmount,
+          fatAmount: fatAmount,
+          proteinAmount: proteinAmount,
+        );
+        return true;
+      },
+    );
     _updateDiaryPage(day);
     return stored ?? false;
   }
@@ -334,37 +343,58 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
   ) async {
     day = _dateLabel(day);
     // The entry and its goal together (#1317).
-    final stored = await withTrackedDayLockOnProfile(() async {
-      final current = await _updateUserActivityUsecase.currentActivity(
-        activityEntity,
-      );
-      final newActivity = await _updateUserActivityUsecase.updateUserActivity(
-        current,
-        newDuration,
-      );
-      assert(newActivity != null);
-      final kcalDiff = newActivity!.burnedKcal - current.burnedKcal;
-      if (kcalDiff > 0) {
-        await _addTrackedDayUsecase.increaseDayCalorieGoal(day, kcalDiff);
-        await _addTrackedDayUsecase.increaseDayMacroGoals(
-          day,
-          carbsAmount: MacroCalc.getTotalCarbsGoal(kcalDiff),
-          fatAmount: MacroCalc.getTotalFatsGoal(kcalDiff),
-          proteinAmount: MacroCalc.getTotalProteinsGoal(kcalDiff),
+    final stored = await _changeEntry(
+      activityId: activityEntity.id,
+      day,
+      () async {
+        final current = await _updateUserActivityUsecase.currentActivity(
+          activityEntity,
         );
-      } else if (kcalDiff < 0) {
-        await _addTrackedDayUsecase.reduceDayCalorieGoal(day, kcalDiff.abs());
-        await _addTrackedDayUsecase.reduceDayMacroGoals(
-          day,
-          carbsAmount: MacroCalc.getTotalCarbsGoal(kcalDiff.abs()),
-          fatAmount: MacroCalc.getTotalFatsGoal(kcalDiff.abs()),
-          proteinAmount: MacroCalc.getTotalProteinsGoal(kcalDiff.abs()),
+        final newActivity = await _updateUserActivityUsecase.updateUserActivity(
+          current,
+          newDuration,
         );
-      }
-      return true;
-    });
+        assert(newActivity != null);
+        final kcalDiff = newActivity!.burnedKcal - current.burnedKcal;
+        if (kcalDiff > 0) {
+          await _addTrackedDayUsecase.increaseDayCalorieGoal(day, kcalDiff);
+          await _addTrackedDayUsecase.increaseDayMacroGoals(
+            day,
+            carbsAmount: MacroCalc.getTotalCarbsGoal(kcalDiff),
+            fatAmount: MacroCalc.getTotalFatsGoal(kcalDiff),
+            proteinAmount: MacroCalc.getTotalProteinsGoal(kcalDiff),
+          );
+        } else if (kcalDiff < 0) {
+          await _addTrackedDayUsecase.reduceDayCalorieGoal(day, kcalDiff.abs());
+          await _addTrackedDayUsecase.reduceDayMacroGoals(
+            day,
+            carbsAmount: MacroCalc.getTotalCarbsGoal(kcalDiff.abs()),
+            fatAmount: MacroCalc.getTotalFatsGoal(kcalDiff.abs()),
+            proteinAmount: MacroCalc.getTotalProteinsGoal(kcalDiff.abs()),
+          );
+        }
+        return true;
+      },
+    );
     return stored ?? false;
   }
+
+  /// Runs [change], which writes one entry and its share of [day], under the
+  /// tracked-day lock. When it fails, neither is left changed. Returns null
+  /// when a profile switch overtook it.
+  Future<T?> _changeEntry<T>(
+    DateTime day,
+    Future<T> Function() change, {
+    String? intakeId,
+    String? activityId,
+  }) => withTrackedDayLockOnProfile(
+    () => _addTrackedDayUsecase.changeEntryOnDay(
+      day,
+      change,
+      intakeId: intakeId,
+      activityId: activityId,
+    ),
+  );
 
   Future<void> _updateDiaryPage(DateTime day) async {
     locator<DiaryBloc>().add(const LoadDiaryYearEvent());

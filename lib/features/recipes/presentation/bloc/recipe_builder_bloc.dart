@@ -227,7 +227,8 @@ class RecipeBuilderBloc
     );
     emit(
       state.copyWith(
-        totalWeightG: result.totalWeightG,
+        // A typed weight stays: without ingredients the result is always 0.
+        totalWeightG: state.totalWeightOverridden ? null : result.totalWeightG,
         aggregatedNutrimentsPer100: result.perHundredG,
       ),
     );

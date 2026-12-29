@@ -1,4 +1,6 @@
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show toBeginningOfSentenceCase;
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
@@ -21,6 +23,7 @@ import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/edit_meal/util/extra_nutrient.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -87,6 +90,14 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   final _proteinController = TextEditingController();
   final _weightController = TextEditingController();
 
+  /// The optional fields under "More nutrients" (#818). Held here and not in
+  /// the section, so closing it keeps what was typed.
+  final _extraControllers = {
+    for (final nutrient in ExtraNutrient.values)
+      nutrient: TextEditingController(),
+  };
+  bool _showsExtras = false;
+
   /// Every field of the form. What is typed in any of them is worth asking
   /// about before the sheet closes (#1673).
   late final _controllers = [
@@ -97,6 +108,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     _proteinController,
     // A weight that is typed but not usable blocks the entry (#705).
     _weightController,
+    ..._extraControllers.values,
   ];
 
   bool _saving = false;
@@ -200,6 +212,13 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     if (_weightController.text.trim().isEmpty) return false;
     final weight = _parsed(_weightController);
     return weight == null || weight <= 0;
+  }
+
+  /// The total typed for [nutrient], or null when it is not known: left empty,
+  /// negative or not a finite number. Never 0 unless 0 was typed.
+  double? _extra(ExtraNutrient nutrient) {
+    final value = _parsed(_extraControllers[nutrient]!);
+    return value != null && value.isFinite ? value : null;
   }
 
   bool get _canSubmit {
@@ -339,9 +358,16 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       carbohydrates100: per100(carbs),
       fat100: per100(fat),
       proteins100: per100(protein),
-      sugars100: null,
-      saturatedFat100: null,
-      fiber100: null,
+      sugars100: per100(_extra(ExtraNutrient.sugars)),
+      saturatedFat100: per100(_extra(ExtraNutrient.saturatedFat)),
+      fiber100: per100(_extra(ExtraNutrient.fiber)),
+      sodium100: per100(_extra(ExtraNutrient.sodium)),
+      calcium100: per100(_extra(ExtraNutrient.calcium)),
+      iron100: per100(_extra(ExtraNutrient.iron)),
+      potassium100: per100(_extra(ExtraNutrient.potassium)),
+      magnesium100: per100(_extra(ExtraNutrient.magnesium)),
+      vitaminD100: per100(_extra(ExtraNutrient.vitaminD)),
+      vitaminB12100: per100(_extra(ExtraNutrient.vitaminB12)),
     );
     final unit = weight == null ? 'gml' : 'g';
     final meal = MealEntity(
@@ -567,6 +593,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
               helperText: s.quickAddWeightHelper,
               errorText: _weightInvalid ? s.quickAddWeightInvalid : null,
             ),
+            ..._moreNutrients(context, s),
             const SizedBox(height: 16),
             if (notAddedMessage != null)
               Padding(
@@ -612,6 +639,49 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
         ),
       ),
     );
+  }
+
+  /// Closed until asked for, so the sheet stays the short form it was.
+  ///
+  /// The fields follow the tile instead of being its children, so that the
+  /// identifier covers only the header. On the tile's title it would split
+  /// the label from the control a screen reader opens.
+  List<Widget> _moreNutrients(BuildContext context, S s) {
+    final locale = Localizations.localeOf(context).toString();
+    return [
+      Semantics(
+        identifier: 'quick-add-more-nutrients',
+        child: ExpansionTile(
+          shape: const Border(),
+          collapsedShape: const Border(),
+          tilePadding: EdgeInsets.zero,
+          onExpansionChanged: (open) => setState(() => _showsExtras = open),
+          title: AutoSizeText(
+            s.quickAddMoreNutrientsLabel,
+            maxLines: 1,
+            minFontSize: 12,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
+        ),
+      ),
+      if (_showsExtras) ...[
+        const SizedBox(height: 8),
+        for (final MapEntry(key: nutrient, value: controller)
+            in _extraControllers.entries)
+          _field(
+            controller: controller,
+            identifier: 'quick-add-${nutrient.identifier}',
+            // The names are lowercase in most languages; the sheet's other
+            // labels start with a capital.
+            label:
+                '${toBeginningOfSentenceCase(nutrient.label(s), locale)} '
+                '(${nutrient.unit(s)})',
+            isRequired: false,
+            numeric: true,
+          ),
+      ],
+    ];
   }
 
   Widget _field({

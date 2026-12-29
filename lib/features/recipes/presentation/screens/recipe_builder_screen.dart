@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
@@ -19,6 +20,7 @@ import 'package:opennutritracker/features/recipes/presentation/widgets/food_sear
 import 'package:opennutritracker/features/recipes/presentation/widgets/ingredient_list_item.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/ingredient_quantity_dialog.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/recipe_nutrition_summary.dart';
+import 'package:opennutritracker/features/recipes/util/missing_recipe_values.dart';
 import 'package:opennutritracker/features/scanner/scanner_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -46,6 +48,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
   late TextEditingController _servingsController;
   late TextEditingController _totalWeightController;
   late TextEditingController _tagsController;
+  final _totalWeightFocus = FocusNode();
 
   bool _initialized = false;
 
@@ -58,6 +61,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
     _servingsController = TextEditingController();
     _totalWeightController = TextEditingController();
     _tagsController = TextEditingController();
+    _totalWeightFocus.addListener(() => _showIngredientTotal(_bloc.state));
   }
 
   @override
@@ -78,7 +82,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
         _nameController.text = r.name;
         _descriptionController.text = r.description ?? '';
         _servingsController.text = r.servingsCount?.toString() ?? '';
-        _totalWeightController.text = r.totalWeightG.toStringAsFixed(0);
+        _totalWeightController.text = _weightText(r.totalWeightG);
         _tagsController.text = r.tags.join(', ');
       }
     }
@@ -90,8 +94,27 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
     _descriptionController.dispose();
     _servingsController.dispose();
     _totalWeightController.dispose();
+    _totalWeightFocus.dispose();
     _tagsController.dispose();
     super.dispose();
+  }
+
+  /// A weight as its field shows it, with the two decimals the field takes.
+  String _weightText(double grams) =>
+      NumberFormat('0.##', S.of(context).localeName).format(grams);
+
+  /// Writes the auto-computed total weight into its field, so the user sees the
+  /// running sum until they manually override it. A field they just emptied
+  /// stays empty until they leave it, so that another weight can be typed.
+  void _showIngredientTotal(RecipeBuilderState state) {
+    if (state.totalWeightOverridden) return;
+    if (_totalWeightFocus.hasFocus && _totalWeightController.text.isEmpty) {
+      return;
+    }
+    final newText = _weightText(state.totalWeightG);
+    if (_totalWeightController.text != newText) {
+      _totalWeightController.text = newText;
+    }
   }
 
   InputBorder _fieldBorder(AppPalette palette) {
@@ -121,14 +144,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
             ..pop();
           return;
         }
-        // Sync the auto-computed total weight into the controller so the
-        // user sees the running sum until they manually override it.
-        if (!state.totalWeightOverridden) {
-          final newText = state.totalWeightG.toStringAsFixed(0);
-          if (_totalWeightController.text != newText) {
-            _totalWeightController.text = newText;
-          }
-        }
+        _showIngredientTotal(state);
         if (state.saveError != null) {
           _showSaveError(context, state.saveError!);
         }
@@ -305,15 +321,21 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                       ? S.of(context).recipeTotalWeightUnknownHelper
                       : S.of(context).recipeTotalWeightCalculatedHelper,
                   helperMaxLines: 3,
+                  // What an emptied field counts as.
+                  hintText: _weightText(state.totalWeightG),
                   border: fieldBorder,
                   enabledBorder: fieldBorder,
                 ),
+                focusNode: _totalWeightFocus,
                 onChanged: (v) {
-                  final raw = v.replaceAll(',', '.');
-                  final parsed = double.tryParse(raw);
-                  if (parsed != null && parsed > 0) {
-                    _bloc.add(UpdateTotalWeightEvent(parsed));
+                  if (v.isEmpty) {
+                    _bloc.add(const ResetTotalWeightEvent());
+                    return;
                   }
+                  // Save refuses a 0. Skipping it here would save the weight
+                  // from before, which the field no longer shows.
+                  final parsed = double.tryParse(v.replaceAll(',', '.'));
+                  _bloc.add(UpdateTotalWeightEvent(parsed ?? 0));
                 },
               ),
               // The way back from a typed weight. Without it the only route
@@ -338,6 +360,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                 nutrimentsPer100: state.aggregatedNutrimentsPer100,
                 totalWeightG: state.totalWeightG,
                 weightUnknown: state.isWeightUnknown,
+                missing: missingRecipeValues(state.ingredients),
               ),
               const SizedBox(height: Dimens.spacing32),
             ],

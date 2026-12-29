@@ -102,6 +102,14 @@ class _TrackedDay extends Fake implements AddTrackedDayUsecase {
   _TrackedDay(this.store);
 
   @override
+  Future<T> changeEntryOnDay<T>(
+    DateTime day,
+    Future<T> Function() change, {
+    String? intakeId,
+    String? activityId,
+  }) => change();
+
+  @override
   Future<bool> hasTrackedDay(DateTime day) async => true;
 
   @override
