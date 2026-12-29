@@ -1,5 +1,6 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
@@ -41,7 +42,10 @@ class IntakeVerticalList extends StatefulWidget {
   final List<IntakeEntity> intakeList;
   final bool usesImperialUnits;
   final bool showMealMacros;
-  final Function(IntakeEntity intake, TrackedDayEntity? trackedDayEntity)
+
+  /// Deletes the whole section, as one step. The stamp is the profile the
+  /// entries belong to: a switch can land while the question is open.
+  final Function(List<IntakeEntity> intakes, ProfileStamp startedOn)
   onDeleteIntakeCallback;
   final Function(BuildContext, IntakeEntity)? onItemLongPressedCallback;
   final Function(bool)? onItemDragCallback;
@@ -262,10 +266,9 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                       // Diary can move on to another day while a dialog is
                       // open (#1360), rebuilding this list for that day.
                       final intakes = widget.intakeList;
-                      final onDeleteIntake = widget.onDeleteIntakeCallback;
+                      final onDeleteIntakes = widget.onDeleteIntakeCallback;
                       final onCopyIntakes = widget.onCopyIntakeCallback;
                       final startedOn = ProfileStamp.now();
-                      final trackedDay = widget.trackedDayEntity;
                       switch (selection) {
                         case VerticalListPopupMenuSelections.onCopy:
                           final copyDialog =
@@ -284,9 +287,7 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                               context: context,
                               builder: (context) => const DeleteAllDialog());
                           if (shouldDeleteIntakes != null) {
-                            for (IntakeEntity intake in intakes) {
-                              onDeleteIntake(intake, trackedDay);
-                            }
+                            onDeleteIntakes(intakes, startedOn);
                             break;
                           }
                         case VerticalListPopupMenuSelections.onShare:
@@ -465,6 +466,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
     final code = SharedMealPayload.fromIntakeList(
       intakes,
       recipeRepository: locator<RecipeRepository>(),
+      offProduct: (barcode) =>
+          locator<RemoteSearchCacheDataSource>().getByBarcode(barcode),
     ).toJsonString();
     final hasOtherProfiles =
         locator<GetProfilesUsecase>().getProfiles().length > 1;

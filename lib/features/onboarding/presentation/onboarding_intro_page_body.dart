@@ -75,53 +75,71 @@ class _OnboardingIntroPageBodyState extends State<OnboardingIntroPageBody> {
                 ),
                 const SizedBox(height: 16.0),
                 // Policy first: both Start (footer) and Try Demo require it.
-                ListTile(
-                  onTap: () => _togglePolicy(),
-                  title: Text.rich(
-                    textAlign: TextAlign.center,
-                    TextSpan(
-                      text: S.of(context).readLabel,
-                      style: Theme.of(context).textTheme.bodySmall,
-                      children: [
-                        TextSpan(
-                          text: ' ${S.of(context).privacyPolicyLabel}',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(context).colorScheme.primary,
-                                decoration: TextDecoration.underline,
-                              ),
-                          recognizer: TapGestureRecognizer()
-                            ..onTap = () {
-                              _launchUrl();
-                            },
-                        ),
-                      ],
+                // The row is one checkbox to a screen reader. The link stays an
+                // element of its own, so the row can't be merged like the next.
+                Semantics(
+                  container: true,
+                  checked: _acceptedPolicy,
+                  label: S.of(context).readLabel,
+                  child: ListTile(
+                    internalAddSemanticForOnTap: false,
+                    onTap: () => _togglePolicy(),
+                    title: Text.rich(
+                      textAlign: TextAlign.center,
+                      TextSpan(
+                        text: S.of(context).readLabel,
+                        // Said by the row.
+                        semanticsLabel: '',
+                        style: Theme.of(context).textTheme.bodySmall,
+                        children: [
+                          TextSpan(
+                            text: ' ${S.of(context).privacyPolicyLabel}',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  decoration: TextDecoration.underline,
+                                ),
+                            recognizer: TapGestureRecognizer()
+                              ..onTap = () {
+                                _launchUrl();
+                              },
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  leading: Semantics(
-                    identifier: 'onboarding-checkbox-privacy',
-                    child: Checkbox(
-                      value: _acceptedPolicy,
-                      onChanged: (value) {
-                        if (value != null) {
-                          _togglePolicy();
-                        }
-                      },
+                    // Only a handle for UI drivers, which tap its middle. The
+                    // middle of the row can be the link.
+                    leading: Semantics(
+                      identifier: 'onboarding-checkbox-privacy',
+                      container: true,
+                      child: ExcludeSemantics(
+                        child: Checkbox(
+                          value: _acceptedPolicy,
+                          onChanged: (value) {
+                            if (value != null) {
+                              _togglePolicy();
+                            }
+                          },
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                ListTile(
-                  onTap: () => _toggleDataCollection(),
-                  title: Text(
-                    S.of(context).dataCollectionLabel,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  leading: Semantics(
-                    identifier: 'onboarding-checkbox-data',
-                    child: Checkbox(
-                      value: _acceptedDataCollection,
-                      onChanged: (value) => _toggleDataCollection(),
+                MergeSemantics(
+                  child: ListTile(
+                    internalAddSemanticForOnTap: false,
+                    onTap: () => _toggleDataCollection(),
+                    title: Text(
+                      S.of(context).dataCollectionLabel,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    leading: Semantics(
+                      identifier: 'onboarding-checkbox-data',
+                      child: Checkbox(
+                        value: _acceptedDataCollection,
+                        onChanged: (value) => _toggleDataCollection(),
+                      ),
                     ),
                   ),
                 ),

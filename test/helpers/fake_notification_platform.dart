@@ -44,6 +44,12 @@ class FakeNotificationPlatform {
   /// The zone the phone is in.
   String timeZone = 'Europe/Berlin';
 
+  /// When false, asking for the phone's zone fails.
+  bool timeZoneReadable = true;
+
+  /// How often the app asked for the phone's zone.
+  int timeZoneReads = 0;
+
   /// The times of day at which a daily reminder fires on [day], given only
   /// what is pending. Repeating ones follow the plugin's native code, which
   /// ignores the date they were scheduled with.
@@ -74,10 +80,11 @@ class FakeNotificationPlatform {
     FlutterLocalNotificationsPlatform.instance = platform == TargetPlatform.iOS
         ? IOSFlutterLocalNotificationsPlugin()
         : AndroidFlutterLocalNotificationsPlugin();
-    _messenger.setMockMethodCallHandler(
-      _timezone,
-      (_) async => <String, Object>{'identifier': timeZone},
-    );
+    _messenger.setMockMethodCallHandler(_timezone, (_) async {
+      timeZoneReads++;
+      if (!timeZoneReadable) throw PlatformException(code: 'unavailable');
+      return <String, Object>{'identifier': timeZone};
+    });
     _messenger.setMockMethodCallHandler(_notifications, (call) async {
       if (call.method != 'initialize') {
         calls.add(call.method);
