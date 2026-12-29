@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dar
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/features/recipes/util/ingredient_amount_text.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class IngredientListItem extends StatelessWidget {
@@ -27,9 +28,11 @@ class IngredientListItem extends StatelessWidget {
     final meal = ingredient.snapshotMeal;
     final kcalPer100 = meal.nutriments.energyKcal100 ?? 0;
     final contributionKcal = kcalPer100 * ingredient.convertedAmountG / 100;
-    final amountStr = ingredient.amount % 1 == 0
-        ? ingredient.amount.toStringAsFixed(0)
-        : ingredient.amount.toStringAsFixed(1);
+    final amountText = ingredientAmountText(
+      S.of(context),
+      ingredient.amount,
+      ingredient.unit,
+    );
 
     return Material(
       color: Colors.transparent,
@@ -65,9 +68,9 @@ class IngredientListItem extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '$amountStr ${ingredient.unit} · '
+                      '$amountText · '
                       '${EnergyDisplay.formatWithUnit(context, contributionKcal)}',
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.bodySmall?.copyWith(color: palette.textMuted),
                     ),

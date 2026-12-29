@@ -99,22 +99,22 @@ class _SetWeeklyWeightGoalDialogState
   String get _minLabel {
     switch (widget.bodyWeightUnit) {
       case BodyWeightUnit.kg:
-        return '-1.0 kg';
+        return '-1.0 ${S.of(context).kgLabel}';
       case BodyWeightUnit.lb:
-        return '-2.2 lbs';
+        return '-2.2 ${S.of(context).lbsLabel}';
       case BodyWeightUnit.st:
-        return '-0.16 st';
+        return '-0.16 ${S.of(context).stLabel}';
     }
   }
 
   String get _maxLabel {
     switch (widget.bodyWeightUnit) {
       case BodyWeightUnit.kg:
-        return '+1.0 kg';
+        return '+1.0 ${S.of(context).kgLabel}';
       case BodyWeightUnit.lb:
-        return '+2.2 lbs';
+        return '+2.2 ${S.of(context).lbsLabel}';
       case BodyWeightUnit.st:
-        return '+0.16 st';
+        return '+0.16 ${S.of(context).stLabel}';
     }
   }
 

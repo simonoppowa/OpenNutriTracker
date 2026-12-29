@@ -11,6 +11,7 @@ import 'package:opennutritracker/core/presentation/widgets/page_load_error.dart'
 import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/edit_activity_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/edit_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/entry_change_snack_bar.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/met_calc.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
@@ -229,6 +230,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
                 dinnerIntake: state.dinnerIntakeList,
                 snackIntake: state.snackIntakeList,
                 onDeleteIntake: _onDeleteIntakeItem,
+                onDeleteIntakes: _onDeleteIntakeItems,
                 onDeleteActivity: _onDeleteActivityItem,
                 onCopyIntake: _onCopyIntakeItem,
                 onCopyIntakes: _onCopyIntakeItems,
@@ -266,16 +268,17 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     if (velocity == 0) return;
     final today =
         DateTime(_currentDate.year, _currentDate.month, _currentDate.day);
-    // Swipe left advances a day, swipe right goes back. Clamp to the calendar's
-    // range (no further back than 5 years, no further forward than today).
+    // Swipe left advances a day, swipe right goes back: one day, or none at
+    // all where that day is out of reach. Back ends at the calendar's first
+    // day, forward at today. A day further ahead is picked in the calendar;
+    // from there a swipe only leads back, day by day.
     final delta = velocity < 0 ? 1 : -1;
-    var next = DateUtils.addDaysToDate(_selectedDate, delta);
-    final first = today.subtract(_calendarDurationDays);
-    if (next.isBefore(first)) next = first;
-    if (next.isAfter(today)) next = today;
-    if (!DateUtils.isSameDay(next, _selectedDate)) {
-      _onDateSelected(next, trackedDaysMap);
-    }
+    final next = DateUtils.addDaysToDate(_selectedDate, delta);
+    // The date only: the hours can be off by a clock change in between.
+    final first = DateUtils.dateOnly(today.subtract(_calendarDurationDays));
+    final outOfReach =
+        delta > 0 ? next.isAfter(today) : next.isBefore(first);
+    if (!outOfReach) _onDateSelected(next, trackedDaysMap);
   }
 
   void _onDeleteIntakeItem(IntakeEntity intakeEntity, DateTime day) async {
@@ -285,15 +288,63 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     // another day (#1317). Not the current selection either, which moves
     // on with "today" if the boundary passes while the dialog is open
     // (#1360).
-    await _calendarDayBloc.deleteIntakeItem(context, intakeEntity, day);
+    final startedOn = ProfileStamp.now();
+    final stored = await _calendarDayBloc.deleteIntakeItem(
+      context,
+      intakeEntity,
+      day,
+    );
     _diaryBloc.add(const LoadDiaryYearEvent());
     _calendarDayBloc.add(LoadCalendarDayEvent(_selectedDate));
     _diaryBloc.updateHomePage();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(S.of(context).itemDeletedSnackbar)),
+        entryChangeSnackBar(
+          S.of(context),
+          stored: stored,
+          startedOn: startedOn,
+          done: S.of(context).itemDeletedSnackbar,
+        ),
       );
     }
+  }
+
+  /// Deletes a whole meal section: all of its entries or none, with one
+  /// message and one reload.
+  void _onDeleteIntakeItems(
+    List<IntakeEntity> intakes,
+    DateTime day,
+    ProfileStamp startedOn,
+  ) async {
+    // A profile switch replaced the page while the question was open.
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    var stored = false;
+    try {
+      stored = await _calendarDayBloc.deleteSection(
+        intakes,
+        day,
+        startedOn: startedOn,
+      );
+    } catch (error, stackTrace) {
+      log.severe('Deleting the meal section failed', error, stackTrace);
+      Sentry.captureException(error, stackTrace: stackTrace);
+    }
+    messenger
+      ..removeCurrentSnackBar()
+      ..showSnackBar(
+        entryChangeSnackBar(
+          s,
+          stored: stored,
+          startedOn: startedOn,
+          done: s.itemDeletedSnackbar,
+        ),
+      );
+    if (!stored) return;
+    _diaryBloc.add(const LoadDiaryYearEvent());
+    if (mounted) _calendarDayBloc.add(LoadCalendarDayEvent(_selectedDate));
+    _diaryBloc.updateHomePage();
   }
 
   void _onDeleteActivityItem(
@@ -302,7 +353,8 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
   ) async {
     // The entry's day, for the same reasons as _onDeleteIntakeItem: the
     // fallback lowered today's goal for a past day's activity (#1317).
-    await _calendarDayBloc.deleteUserActivityItem(
+    final startedOn = ProfileStamp.now();
+    final stored = await _calendarDayBloc.deleteUserActivityItem(
       context,
       userActivityEntity,
       day,
@@ -312,7 +364,12 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     _diaryBloc.updateHomePage();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(S.of(context).itemDeletedSnackbar)),
+        entryChangeSnackBar(
+          S.of(context),
+          stored: stored,
+          startedOn: startedOn,
+          done: S.of(context).itemDeletedSnackbar,
+        ),
       );
     }
   }
@@ -447,31 +504,30 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     String? message;
     var stored = true;
     try {
-      final String quantity;
-      final double burnedKcal;
+      final bool written;
       if (activity.isCustom) {
-        // Custom activities (#70) store the user-entered kcal directly — the
-        // MET formula would just return zero for them, so we pass the saved
-        // kcal figure through unchanged so a copied entry keeps its calories.
-        burnedKcal =
-            userActivityEntity.userKcal ?? userActivityEntity.burnedKcal;
-        quantity = burnedKcal.toString();
+        // Custom activities (#70) keep the kcal the user entered, and the
+        // minutes, which `persistActivity` has no place for.
+        written = await _activityDetailBloc.copyActivities([
+          userActivityEntity,
+        ], DateTime.now());
       } else {
         final user = await locator<GetUserUsecase>().getUserData();
-        burnedKcal = METCalc.getTotalBurnedKcal(
+        final burnedKcal = METCalc.getTotalBurnedKcal(
           user,
           activity,
           userActivityEntity.duration,
         );
-        quantity = userActivityEntity.duration.toString();
+        written =
+            startedOn.isCurrent &&
+            await _activityDetailBloc.persistActivity(
+              userActivityEntity.duration.toString(),
+              burnedKcal,
+              activity,
+              DateTime.now(),
+            );
       }
-      if (!startedOn.isCurrent ||
-          !await _activityDetailBloc.persistActivity(
-            quantity,
-            burnedKcal,
-            activity,
-            DateTime.now(),
-          )) {
+      if (!written) {
         stored = false;
         message = s.infoIntakeProfileChangedLabel;
       }
@@ -502,6 +558,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     // The day the entry is listed under now: "today" can move on while
     // the dialog is open (#1360), and the row to adjust is this one.
     final day = _selectedDate;
+    final startedOn = ProfileStamp.now();
     final changeIntakeAmount = await showDialog<double>(
       context: context,
       builder: (context) => EditDialog(
@@ -521,17 +578,24 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
       return;
     }
     if (changeIntakeAmount != null) {
-      await _calendarDayBloc.updateIntakeItem(
-        intakeEntity.id,
-        {'amount': changeIntakeAmount},
-        day,
-      );
+      final stored =
+          startedOn.isCurrent &&
+          await _calendarDayBloc.updateIntakeItem(
+            intakeEntity.id,
+            {'amount': changeIntakeAmount},
+            day,
+          );
       _diaryBloc.add(const LoadDiaryYearEvent());
       _calendarDayBloc.add(LoadCalendarDayEvent(_selectedDate));
       _diaryBloc.updateHomePage();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(S.of(context).itemUpdatedSnackbar)),
+          entryChangeSnackBar(
+            S.of(context),
+            stored: stored,
+            startedOn: startedOn,
+            done: S.of(context).itemUpdatedSnackbar,
+          ),
         );
       }
     }
@@ -543,23 +607,31 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
   ) async {
     // As in _onEditIntakeItem: the entry's day, captured before the dialog.
     final day = _selectedDate;
+    final startedOn = ProfileStamp.now();
     final newDuration = await showDialog<double>(
       context: context,
       builder: (context) =>
           EditActivityDialog(activityEntity: activityEntity),
     );
     if (newDuration != null) {
-      await _calendarDayBloc.updateUserActivityItem(
-        activityEntity,
-        newDuration,
-        day,
-      );
+      final stored =
+          startedOn.isCurrent &&
+          await _calendarDayBloc.updateUserActivityItem(
+            activityEntity,
+            newDuration,
+            day,
+          );
       _diaryBloc.add(const LoadDiaryYearEvent());
       _calendarDayBloc.add(LoadCalendarDayEvent(_selectedDate));
       _diaryBloc.updateHomePage();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(S.of(context).itemUpdatedSnackbar)),
+          entryChangeSnackBar(
+            S.of(context),
+            stored: stored,
+            startedOn: startedOn,
+            done: S.of(context).itemUpdatedSnackbar,
+          ),
         );
       }
     }
@@ -575,9 +647,12 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
       _calendarDayBloc.add(LoadCalendarDayEvent(_selectedDate));
     });
     if (newDate.isAfter(_currentDate) && !DateUtils.isSameDay(newDate, _currentDate)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(S.of(context).diaryFutureDateWarning)),
-      );
+      // In place of the last one: swiping over planned days shows one each.
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(S.of(context).diaryFutureDateWarning)),
+        );
     }
   }
 

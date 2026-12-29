@@ -17,6 +17,7 @@ import 'package:opennutritracker/core/domain/usecase/add_water_intake_usecase.da
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/delete_intakes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
@@ -35,6 +36,7 @@ import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart'
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -61,6 +63,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final AddWaterIntakeUsecase _addWaterIntakeUsecase;
   final DeleteWaterIntakeUsecase _deleteWaterIntakeUsecase;
   final CalorieWidgetStore _calorieWidgetStore;
+
+  /// Left out where a test deletes no section.
+  final DeleteIntakesUsecase? _deleteIntakesUsecase;
 
   DateTime currentDay = DateTime.now();
 
@@ -89,7 +94,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     this._addWaterIntakeUsecase,
     this._deleteWaterIntakeUsecase, {
     CalorieWidgetStore? calorieWidgetStore,
+    DeleteIntakesUsecase? deleteIntakes,
   }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore(),
+       _deleteIntakesUsecase = deleteIntakes,
        super(HomeInitial()) {
     Future<void> loadItems(int load, Emitter<HomeState> emit) async {
       // A profile switch or delete-all may clear the widget while this
@@ -378,7 +385,11 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     _addConfigUsecase.setConfigDisclaimer(acceptedDisclaimer);
   }
 
-  Future<void> updateIntakeItem(
+  // The writes below complete with false when nothing was changed, so the
+  // caller does not report them as done: a profile switch overtook them, or
+  // the entry to edit is gone.
+
+  Future<bool> updateIntakeItem(
     String intakeId,
     Map<String, dynamic> fields,
   ) async {
@@ -397,8 +408,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       await _updateIntakeTotals(dateTime, oldIntakeObject, newIntakeObject);
       return dateTime;
     });
-    if (dateTime == null) return;
+    if (dateTime == null) return false;
     _updateDiaryPage(dateTime);
+    return true;
   }
 
   Future<void> _updateIntakeTotals(
@@ -441,7 +453,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     }
   }
 
-  Future<void> deleteIntakeItem(IntakeEntity intakeEntity) async {
+  Future<bool> deleteIntakeItem(IntakeEntity intakeEntity) async {
     // Held across the day, the entry and its row (#1317).
     final dateTime = await withTrackedDayLockOnProfile(() async {
       final dateTime = await _currentLogicalDay();
@@ -459,11 +471,28 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       return dateTime;
     });
 
-    if (dateTime == null) return;
+    if (dateTime == null) return false;
     _updateDiaryPage(dateTime);
+    return true;
   }
 
-  Future<void> deleteUserActivityItem(UserActivityEntity activityEntity) async {
+  /// Deletes a meal section as one step: see [DeleteIntakesUsecase]. Its
+  /// [intakes] are all listed on [day], and [startedOn] is their profile.
+  Future<bool> deleteSection(
+    List<IntakeEntity> intakes,
+    DateTime day, {
+    required ProfileStamp startedOn,
+  }) async {
+    final stored = await withTrackedDayLockOnProfile(() async {
+      await _deleteIntakesUsecase!.deleteIntakes(intakes, day);
+      return true;
+    }, startedOn: startedOn);
+    if (stored == null) return false;
+    _updateDiaryPage(day);
+    return true;
+  }
+
+  Future<bool> deleteUserActivityItem(UserActivityEntity activityEntity) async {
     // Held across the day, the entry and its goal (#1317).
     final dateTime = await withTrackedDayLockOnProfile(() async {
       final dateTime = await _currentLogicalDay();
@@ -488,14 +517,15 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       );
       return dateTime;
     });
-    if (dateTime == null) return;
+    if (dateTime == null) return false;
     _updateDiaryPage(dateTime);
     add(
       const LoadItemsEvent(),
     ); // #208: Reload home page to remove activity indicator
+    return true;
   }
 
-  Future<void> updateUserActivityItem(
+  Future<bool> updateUserActivityItem(
     UserActivityEntity activityEntity,
     double newDuration,
   ) async {
@@ -533,8 +563,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       }
       return dateTime;
     });
-    if (dateTime == null) return;
+    if (dateTime == null) return false;
     _updateDiaryPage(dateTime);
+    return true;
   }
 
   Future<void> _updateDiaryPage(DateTime day) async {
@@ -543,8 +574,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   }
 
   /// Logs a single water intake entry and reloads the home view so the
-  /// chip updates immediately. The dialog itself only owns the slider
-  /// value; persistence and recomputation flow back through the bloc.
+  /// chip updates immediately, and Trends, which charts the water. The dialog
+  /// itself only owns the slider value; persistence and recomputation flow
+  /// back through the bloc. Stores nothing if a profile switch overtook it.
   Future<void> addWaterIntake(int amountMl) async {
     if (amountMl <= 0) return;
     final entry = WaterIntakeEntity(
@@ -552,23 +584,33 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       dateTime: DateTime.now(),
       amountMl: amountMl,
     );
-    await _addWaterIntakeUsecase.addEntry(entry);
+    final stored = await withTrackedDayLockOnProfile(() async {
+      await _addWaterIntakeUsecase.addEntry(entry);
+      return true;
+    });
+    if (stored != true) return;
     add(const LoadItemsEvent());
+    reloadDiaryAndTrends();
   }
 
   /// Rolls back the most recent water entry for the configured logical
   /// day. Returns whether anything was deleted, so the dialog can react
   /// without re-reading state.
   Future<bool> undoLastWaterIntake() async {
-    final config = await _getConfigUsecase.getConfig();
-    final entries = await _getWaterIntakeUsecase.getTodayEntries(
-      dayStartOffsetTotalMinutes: config.dayStartOffsetTotalMinutes,
-    );
-    if (entries.isEmpty) return false;
-    // In the order they were logged. Their clocks can disagree with it after
-    // a flight (#1309).
-    await _deleteWaterIntakeUsecase.deleteEntry(entries.last.id);
+    final deleted = await withTrackedDayLockOnProfile(() async {
+      final config = await _getConfigUsecase.getConfig();
+      final entries = await _getWaterIntakeUsecase.getTodayEntries(
+        dayStartOffsetTotalMinutes: config.dayStartOffsetTotalMinutes,
+      );
+      if (entries.isEmpty) return false;
+      // In the order they were logged. Their clocks can disagree with it after
+      // a flight (#1309).
+      await _deleteWaterIntakeUsecase.deleteEntry(entries.last.id);
+      return true;
+    });
+    if (deleted != true) return false;
     add(const LoadItemsEvent());
+    reloadDiaryAndTrends();
     return true;
   }
 

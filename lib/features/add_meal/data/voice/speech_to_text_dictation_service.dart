@@ -42,6 +42,9 @@ class SpeechToTextDictationService implements DictationService {
   /// when the user stops does not switch the mic on afterwards.
   int _segmentToken = 0;
 
+  /// The latest `initialize`, answered or not.
+  Future<bool>? _initializing;
+
   SpeechToTextDictationService([
     SpeechToText? speech,
     Future<bool> Function()? hasMicrophone,
@@ -75,7 +78,7 @@ class SpeechToTextDictationService implements DictationService {
     // fields, so they are (re)assigned per segment instead of here.
     final bool ready;
     try {
-      ready = await _speech.initialize(onError: _onError, onStatus: _onStatus);
+      ready = await (_initializing = _initialize(after: _initializing));
     } catch (e, stackTrace) {
       _log.warning('Speech recognizer failed to initialise', e, stackTrace);
       throw const DictationUnavailableException(
@@ -88,6 +91,18 @@ class SpeechToTextDictationService implements DictationService {
           ? DictationUnavailable.noRecognizer
           : DictationUnavailable.permission,
     );
+  }
+
+  /// Initialises the recognizer. While an [after] is unanswered, Android's
+  /// plugin refuses another with `multipleRequests`: that says nothing about
+  /// the recognizer, so this then waits for the same answer. iOS asks again.
+  Future<bool> _initialize({Future<bool>? after}) async {
+    try {
+      return await _speech.initialize(onError: _onError, onStatus: _onStatus);
+    } on PlatformException catch (e) {
+      if (after == null || e.code != 'multipleRequests') rethrow;
+      return after;
+    }
   }
 
   @override

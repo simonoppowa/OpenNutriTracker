@@ -106,6 +106,24 @@ void main() {
     await locator.reset();
   });
 
+  testWidgets('the age tile counts one year in the singular', (tester) async {
+    await openDialog(
+      tester,
+      birthday: DateTime.now().subtract(const Duration(days: 500)),
+    );
+    expect(find.text('1 year'), findsOneWidget);
+  });
+
+  testWidgets('the age tile counts several years in the plural', (
+    tester,
+  ) async {
+    await openDialog(
+      tester,
+      birthday: DateTime.now().subtract(const Duration(days: 21 * 365 + 100)),
+    );
+    expect(find.text('21 years'), findsOneWidget);
+  });
+
   testWidgets('OK without a change keeps the full date and the calorie goal', (
     tester,
   ) async {

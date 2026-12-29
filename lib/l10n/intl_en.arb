@@ -438,7 +438,7 @@
       }
     }
   },
-  "customMealsPartlyDeletedSnackbar": "Deleted {deleted} of {selected} custom meals. What is left is still selected. Please try again.",
+  "customMealsPartlyDeletedSnackbar": "{selected, plural, one{Deleted {deleted} of {selected} custom meal. What is left is still selected. Please try again.} other{Deleted {deleted} of {selected} custom meals. What is left is still selected. Please try again.}}",
   "@customMealsPartlyDeletedSnackbar": {
     "placeholders": {
       "deleted": {
@@ -514,6 +514,7 @@
   "energyUnitKcalLabel": "Kilocalories (kcal)",
   "energyUnitKjLabel": "Kilojoules (kJ)",
   "errorFetchingProductData": "Error while fetching product data",
+  "errorLoadingTrends": "Error while loading trends",
   "errorLoadingActivities": "Error while loading activities",
   "errorLoadingCustomMeals": "Error while loading custom meals",
   "errorLoadingData": "Error while loading data",
@@ -724,13 +725,15 @@
   },
   "importAction": "Import",
   "importActivityConfirmContent": "These activities will be added to today.",
-  "importActivityConfirmTitle": "Import {count} activities?",
+  "importActivityConfirmTitle": "{count, plural, one{Import {count} activity?} other{Import {count} activities?}}",
   "importActivityLabel": "Import shared workout",
+  "importActivitySkippedLabel": "{count, plural, one{1 activity could not be imported.} other{{count} activities could not be imported.}}",
+  "@importActivitySkippedLabel": { "placeholders": { "count": { "type": "int" } } },
   "importActivitySuccessLabel": "Workout imported",
   "importCustomFoodDataDescription": "Import your own meals from a CSV file or by pasting JSON. Download a sample to see the expected shape and required fields.",
   "importCustomFoodDataLabel": "Import Custom Meal Data",
   "importMealConfirmContent": "These items will be added to your {mealType}.",
-  "importMealConfirmTitle": "Import {count} items?",
+  "importMealConfirmTitle": "{count, plural, one{Import {count} item?} other{Import {count} items?}}",
   "importMealErrorLabel": "Invalid QR code",
   "importMealLabel": "Import shared meal",
   "sharedMealParseLabel": "Parse",
@@ -772,6 +775,14 @@
   "inconsistentNutritionWarningTitle": "Numbers don't quite line up",
   "infoAddedActivityLabel": "Added new activity",
   "infoAddedIntakeLabel": "Added new intake",
+  "infoEntryNotChangedLabel": "No change made: it couldn't be saved.",
+  "@infoEntryNotChangedLabel": {
+    "description": "Snackbar on Home and in the Diary when editing or deleting logged foods or activities failed. The entries are as they were, so the user can try again."
+  },
+  "infoEntryProfileChangedLabel": "No change made: the profile changed.",
+  "@infoEntryProfileChangedLabel": {
+    "description": "Snackbar on Home and in the Diary when the active profile was switched before an edit or a delete of logged foods or activities was stored, so neither profile changed."
+  },
   "infoIntakeNotSavedLabel": "Not added: it couldn't be saved.",
   "@infoIntakeNotSavedLabel": {
     "description": "Snackbar on the food page when tapping Add failed to save the food. The page stays open so the user can try again."
@@ -911,6 +922,10 @@
   "mealUnitLabel": "Meal unit",
   "micronutrientsLabel": "Micronutrients",
   "milliliterUnit": "ml",
+  "literUnit": "l",
+  "@literUnit": {
+    "description": "Symbol for litres, after an amount and in the unit menu of a recipe ingredient."
+  },
   "missingProductInfo": "Product missing required kcal or macronutrients information",
   "missingProductInfoFields": "Missing: {fields}",
   "@missingProductInfoFields": {
@@ -1427,7 +1442,7 @@
   "servingSizeLabelMetric": "One serving",
   "settingAboutLabel": "About",
   "settingFeedbackLabel": "Feedback",
-  "settingsCalciumGoalDescription": "Daily calcium target in milligrams. Default reference is 1000mg.",
+  "settingsCalciumGoalDescription": "Daily calcium target in milligrams. Default varies by age and gender (1000mg to 1200mg).",
   "settingsCalciumGoalLabel": "Calcium goal",
   "settingsCaloriesTaperDescription": "Reduces the daily deficit gradually so the last few kg don't feel like a wall.",
   "settingsCaloriesTaperLabel": "Adjust calorie goal as you approach target",
@@ -1447,7 +1462,7 @@
   "settingsKcalAdjustmentLabel": "Daily kcal adjustment",
   "settingsKjAdjustmentLabel": "Daily kJ adjustment",
   "settingsKcalGoalInfoLabel": "How your goal is calculated",
-  "settingsIronGoalDescription": "Daily iron target in milligrams. Default varies by gender (8mg male, 18mg female, 14mg otherwise).",
+  "settingsIronGoalDescription": "Daily iron target in milligrams. Default varies by age and gender (8mg to 18mg).",
   "settingsIronGoalLabel": "Iron goal",
   "settingsCategoryAbout": "About",
   "settingsCategoryAppearance": "Appearance",
@@ -1474,7 +1489,7 @@
   "settingsAccentHueReset": "Reset",
   "settingsMacroSplitLabel": "Macro split",
   "settingsLicensesLabel": "Licenses",
-  "settingsMagnesiumGoalDescription": "Daily magnesium target in milligrams. Default varies by gender (400mg male, 310mg female, 355mg otherwise).",
+  "settingsMagnesiumGoalDescription": "Daily magnesium target in milligrams. Default varies by age and gender (310mg to 420mg).",
   "settingsMagnesiumGoalLabel": "Magnesium goal",
   "settingsMassLabel": "Mass",
   "settingsMetricLabel": "Metric (kg, cm, ml)",
@@ -1493,7 +1508,7 @@
   "settingsPerMealKcalShareLabel": "Per-meal kcal share",
   "settingsPerMealKcalShareLunch": "Lunch",
   "settingsPerMealKcalShareSnack": "Snack",
-  "settingsPotassiumGoalDescription": "Daily potassium target in milligrams. Default reference is 3500mg.",
+  "settingsPotassiumGoalDescription": "Daily potassium target in milligrams. Default varies by gender (2600mg to 3400mg).",
   "settingsPotassiumGoalLabel": "Potassium goal",
   "settingsPrivacySettings": "Privacy Settings",
   "settingsDemoPrivacyNote": "Crash reporting is unavailable while you are viewing sample data. Set up your own profile first.",
@@ -1531,7 +1546,7 @@
   "settingsHeightUnitsImperial": "Imperial (ft, in)",
   "settingsVitaminB12GoalDescription": "Daily vitamin B12 target in micrograms. Default reference is 2.4µg.",
   "settingsVitaminB12GoalLabel": "Vitamin B12 goal",
-  "settingsVitaminDGoalDescription": "Daily vitamin D target in micrograms. Default reference is 15µg.",
+  "settingsVitaminDGoalDescription": "Daily vitamin D target in micrograms. Default varies by age (15µg to 20µg).",
   "settingsVitaminDGoalLabel": "Vitamin D goal",
   "settingsVolumeLabel": "Volume",
   "shareActivityLabel": "Share workout",
@@ -1587,7 +1602,7 @@
   "yearOfBirthLabel": "Year of birth",
   "yearOfBirthMinimumAgeHint": "The list ends at {year}: everyone born by then is at least {age}.",
   "@yearOfBirthMinimumAgeHint": {"placeholders": {"age": {"type": "int"}, "year": {"type": "String"}}},
-  "yearsLabel": "{age} years",
+  "yearsLabel": "{age, plural, one{{age} year} other{{age} years}}",
   "@yearsLabel": {"placeholders": {"age": {"type": "int"}}},
   "logWaterAmountLabel": "Add {amount} ml",
   "logWaterAmountLabelFlOz": "Add {amount} fl.oz",
@@ -1608,6 +1623,14 @@
   "fastingWarningDecline": "Not for me",
   "fastingWarningAccept": "I understand, enable timer",
   "fastingPresetCustom": "Custom",
+  "fastingCustomHoursInvalid": "Enter whole hours from {min} to {max}.",
+  "@fastingCustomHoursInvalid": {
+    "description": "Under the field for the length of a fast, after an entry such as 16.5 or 0. The field itself ends with the word hours.",
+    "placeholders": {
+      "min": { "type": "int" },
+      "max": { "type": "int" }
+    }
+  },
   "fastingEndTimeLabel": "End time",
   "fastingEndTimePassed": "This time has passed. Choose another one.",
   "fastingStart": "Start timer",
@@ -1675,6 +1698,10 @@
   "profileImageReplace": "Change photo",
   "profileImageRemove": "Remove photo",
   "switchProfileLabel": "Switch profile",
+  "switchProfileFailedSnackbar": "Couldn't switch profiles. You're still in the current one.",
+  "@switchProfileFailedSnackbar": {
+    "description": "Snackbar when another profile could not be opened, for example because its data is damaged. Also shown when deleting the active profile failed for that reason; nothing was deleted then."
+  },
   "startupFailedTitle": "The app could not start",
   "@startupFailedTitle": {
     "description": "Title of the screen shown when the app fails to start for a reason other than damaged data."
@@ -1838,6 +1865,10 @@
   "aiAssistProbeCutOffLabel": "Checked — the model reached the length limit for its reply before it answered, so nothing was learned about it. Checking again will probably end the same way. Try a model that thinks less before it answers.",
   "aiAssistProbeTextFailedLabel": "Checked — the request was refused, or this model answered with no items. Typed meals are still read by the offline parser, and you can still try it.",
   "aiAssistProbePhotoFailedLabel": "Checked — the sample photo was refused, or this model answered with no items for it. Some models only read text. Reading a photo is not offered with this one.",
+  "aiAssistLoadFailedLabel": "Couldn't read your AI settings. Close this and try again.",
+  "@aiAssistLoadFailedLabel": {
+    "description": "Shown in the AI assist dialog instead of the form when the device's secure storage could not be read. The only button is Cancel."
+  },
   "aiAssistLoadModelsLabel": "Load models",
   "aiAssistPickModelLabel": "Choose a model",
   "aiAssistModelsUnreachableLabel": "Could not reach {host}. It may be asleep, on another network, or behind a VPN — type the model name instead.",
