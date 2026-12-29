@@ -331,6 +331,15 @@
       }
     }
   },
+  "streakWidgetAccessibilityLabel": "Calorie goal streak: {count, plural, one{1 day} other{{count} days}}",
+  "@streakWidgetAccessibilityLabel": {
+    "description": "Spoken by TalkBack for the Android streak widget: the number of days in a row on track with the calorie goal.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "calorieWidgetOpenAppHint": "Open the app",
   "@calorieWidgetOpenAppHint": {
     "description": "Calorie widget placeholder, shown until the app has written today's figures."

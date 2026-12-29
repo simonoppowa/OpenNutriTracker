@@ -308,6 +308,7 @@ Future<void> initLocator({
       locator(),
       locator(),
       calorieWidgetStore: locator<CalorieWidgetStore>(),
+      getTrackedDayUsecase: locator<GetTrackedDayUsecase>(),
       deleteIntakes: locator(),
     ),
   );
