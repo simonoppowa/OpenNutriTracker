@@ -116,6 +116,7 @@ class FastingCompleted extends FastingState {
 
 class FastingBloc extends Bloc<FastingEvent, FastingState> {
   final _log = Logger('FastingBloc');
+  bool _storesCompletion = true;
 
   final GetConfigUsecase _getConfig;
   final GetActiveFastingSessionUseCase _getActive;
@@ -125,7 +126,6 @@ class FastingBloc extends Bloc<FastingEvent, FastingState> {
   final AcknowledgeFastingWarningUseCase _acknowledge;
 
   Timer? _ticker;
-  bool _storesCompletion = true;
 
   FastingBloc(
     this._getConfig,
@@ -146,12 +146,12 @@ class FastingBloc extends Bloc<FastingEvent, FastingState> {
     FastingLoadRequested event,
     Emitter<FastingState> emit,
   ) async {
-    _storesCompletion = event.storesCompletion;
     final config = await _getConfig.getConfig();
     if (!config.fastingWarningAcknowledged) {
       emit(const FastingWarningRequired());
       return;
     }
+    _storesCompletion = event.storesCompletion;
     await _emitFromCurrentSession(emit);
   }
 
