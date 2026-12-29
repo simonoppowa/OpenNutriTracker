@@ -163,6 +163,12 @@ class CsvRecipeImporter {
               ? row[_kRecipeDescription]
               : null;
       group.servingsCount ??= _parseIntOrNull(row[_kRecipeServings]);
+      if (group.servingsCount == null &&
+          !group.servingsRejected &&
+          CsvRowParser.firstNotFinite(row, const [_kRecipeServings]) != null) {
+        errors.add('Row $rowNum: recipe_servings is not a number');
+        group.servingsRejected = true;
+      }
       // Only the first non-empty `recipe_total_weight_g` per recipe wins,
       // matching the "first non-empty value wins" rule for every other
       // recipe-level field. A value that parses to 0, negative, NaN or
@@ -246,6 +252,21 @@ class CsvRecipeImporter {
         ),
         source: MealSourceEntity.custom,
       );
+      // Checked after the recipe-level fields, which later rows leave blank.
+      final notFinite = CsvRowParser.firstNotFinite(row, const [
+        _kIngredientAmount,
+        _kIngredientKcal,
+        _kIngredientCarbs,
+        _kIngredientFat,
+        _kIngredientProtein,
+        _kIngredientSugars,
+        _kIngredientSatFat,
+        _kIngredientFiber,
+      ]);
+      if (notFinite != null) {
+        errors.add('Row $rowNum: $notFinite is not a number');
+        continue;
+      }
 
       group.ingredients.add(RecipeIngredientEntity(
         snapshotMeal: ingredientMeal,
@@ -261,13 +282,30 @@ class CsvRecipeImporter {
     // tests and downstream callers see correct totals immediately).
     final recipes = <ImportedCsvRecipe>[];
     for (final group in groups.values) {
-      if (group.ingredients.isEmpty) continue;
+      if (group.ingredients.isEmpty || group.servingsRejected) continue;
       if (group.totalWeightRejected) continue;
 
       final result = compute.compute(
         group.ingredients,
         totalWeightOverride: group.totalWeightOverride,
       );
+      // Finite numbers can still overflow when multiplied and added up.
+      final per100 = result.perHundredG;
+      if (![
+        result.totalWeightG,
+        per100.energyKcal100 ?? 0,
+        per100.carbohydrates100 ?? 0,
+        per100.fat100 ?? 0,
+        per100.proteins100 ?? 0,
+        per100.sugars100 ?? 0,
+        per100.saturatedFat100 ?? 0,
+        per100.fiber100 ?? 0,
+      ].every((value) => value.isFinite)) {
+        errors.add(
+          'Recipe "${group.name}": the numbers are too large or too small',
+        );
+        continue;
+      }
 
       final now = DateTime.now();
       recipes.add(ImportedCsvRecipe(
@@ -318,6 +356,10 @@ class _RecipeGroup {
   final String name;
   String? description;
   int? servingsCount;
+
+  /// Set when `recipe_servings` is `NaN` or infinite, which drops the recipe
+  /// like [totalWeightRejected].
+  bool servingsRejected = false;
   double? totalWeightOverride;
   /// Sticky flag set the first time a row supplies a malformed
   /// `recipe_total_weight_g` for this recipe. Once set, later rows in the

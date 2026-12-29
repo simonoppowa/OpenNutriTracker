@@ -562,7 +562,11 @@ terminator, and the same minimal quoting rules as the existing CSV importer
 - Flags are written as `1` or `0`; `true` and `false` are read too.
 - Numeric cells accept `.` or `,` as the decimal mark; the exporter always
   writes `.`.
-- Date/time cells are ISO-8601 strings (`DateTime.toIso8601String()`).
+  `NaN`, or a number too large to store such as `1e999`, rejects the zip. The
+  exact words `Infinity` and `-Infinity` do not: builds up to 2.4.0 wrote them
+  for a value they had stored that way, so they are read as an empty cell.
+- Date/time cells are ISO-8601 strings (`DateTime.toIso8601String()`). A date
+  that does not exist, such as `2026-02-30`, rejects the zip.
 
 Column **order** in the exported CSV matches the table below, but the parser
 is **header-driven**, so external tooling can re-order columns freely.
