@@ -16,7 +16,7 @@ class UpdateUserActivityUsecase {
       await _userActivityRepository.getUserActivityById(shown.id) ?? shown;
 
   /// Updates a logged activity. For most activities [newValue] is the new
-  /// duration in minutes, and burned kcal is recomputed via MET. For the
+  /// duration in minutes, and burned kcal is scaled with it. For the
   /// Custom activity type (#70) [newValue] is the new kcal figure the user
   /// entered directly — the duration they may have logged with it is kept,
   /// and the kcal is stored on both [burnedKcal] (so daily aggregation keeps
@@ -60,6 +60,17 @@ class UpdateUserActivityUsecase {
         userKcal: newBurnedKcal,
       );
     }
+    // The stored kcal hold the weight and the MET value of the day it was
+    // logged. Working them out anew would put today's weight in their place.
+    final kcalPerMinute = activity.burnedKcal / activity.duration;
+    if (kcalPerMinute > 0 && kcalPerMinute.isFinite) {
+      return _userActivityRepository.updateUserActivity(
+        activity.id,
+        newValue,
+        activity.burnedKcal * (newValue / activity.duration),
+      );
+    }
+    // No duration or no kcal on file, so there is nothing to scale.
     final user = await _getUserUsecase.getUserData();
     final newBurnedKcal = METCalc.getTotalBurnedKcal(
       user,

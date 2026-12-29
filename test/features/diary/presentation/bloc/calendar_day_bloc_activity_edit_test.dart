@@ -45,8 +45,8 @@ import '../../../../helpers/hive_test_setup.dart';
 /// today's row or yesterday's food totals.
 class _FakeUpdateIntake extends Fake implements UpdateIntakeUsecase {}
 
-/// Only a MET recompute asks for the user, and the imported workout below
-/// scales its measured credit with the duration instead.
+/// Only a MET recompute asks for the user, and the activities below scale
+/// their stored kcal with the duration instead.
 class _FakeGetUser extends Fake implements GetUserUsecase {}
 
 class _FakeDiaryBloc extends Fake implements DiaryBloc {
@@ -72,6 +72,15 @@ final _ride = UserActivityEntity(
   DateTime(2026, 10, 4, 18),
   PhysicalActivityFixtures.moderateBicycling,
   externalId: 'record-1',
+);
+
+/// 30 minutes, 360 kcal, logged by hand at the weight the user had then.
+final _run = UserActivityEntity(
+  'run',
+  30,
+  360,
+  DateTime(2026, 10, 4, 7),
+  PhysicalActivityFixtures.vigorousRunning,
 );
 
 TrackedDayDBO _row(
@@ -181,6 +190,20 @@ void main() {
     expect(today.fatGoal, 70);
     expect(today.proteinGoal, 100);
     expect(today.caloriesTracked, 300);
+  }
+
+  for (final (minutes, kcalMoved) in [(32.0, 24.0), (20.0, -120.0)]) {
+    test('a run logged by hand and changed to $minutes min moves only '
+        'yesterday\'s goals by $kcalMoved kcal', () async {
+      await activityRepository.addUserActivity(_run);
+
+      await bloc.updateUserActivityItem(_run, minutes, _yesterday);
+
+      final row = await activityRepository.getUserActivityById('run');
+      expect(row!.duration, minutes);
+      expect(row.burnedKcal, closeTo(360 + kcalMoved, 1e-9));
+      expectOnlyYesterdaysGoalsMoved(kcalMoved);
+    });
   }
 
   test('a longer ride raises only yesterday\'s goals', () async {
