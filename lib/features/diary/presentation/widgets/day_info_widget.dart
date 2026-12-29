@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/presentation/widgets/day_rating_info_butto
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
+import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/custom_icons.dart';
@@ -20,6 +21,7 @@ import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
+import 'package:opennutritracker/features/custom_trackers/presentation/widgets/custom_tracker_day_section.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/daily_nutrient_panel.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/diary_sort_type.dart';
@@ -62,6 +64,8 @@ class DayInfoWidget extends StatefulWidget {
   // When the user disables Show Activity Tracking in Settings, the diary's
   // per-day Activity section is hidden alongside the home one.
   final bool showActivityTracking;
+  // #1304: off by default. While off, the section is not built at all.
+  final bool showCustomTrackers;
   // Persisted per-meal sort preference loaded by [CalendarDayBloc]. Keys are
   // meal-type strings (breakfast / lunch / dinner / snack) and values are
   // [DiarySortType] enum indices. Null when the user has never picked a
@@ -125,6 +129,7 @@ class DayInfoWidget extends StatefulWidget {
     required this.usesImperialUnits,
     this.showMealMacros = true,
     this.showActivityTracking = true,
+    this.showCustomTrackers = false,
     this.diarySortPreferences,
     required this.onDeleteIntake,
     required this.onDeleteIntakes,
@@ -220,6 +225,7 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
   Widget build(BuildContext context) {
     final trackedDay = widget.trackedDayEntity;
     final textTheme = Theme.of(context).textTheme;
+    final spacing = DaySpacing.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -251,11 +257,9 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 ? Padding(
                     padding: const EdgeInsets.symmetric(horizontal: Dimens.spacing16),
                     child: AppCard(
-                      padding: const EdgeInsets.fromLTRB(
-                        Dimens.spacing20,
-                        Dimens.spacing20,
-                        Dimens.spacing20,
-                        Dimens.spacing20,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: Dimens.spacing20,
+                        vertical: spacing.dayCardPadding,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -295,7 +299,17 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: Dimens.spacing16),
+                          if (!trackedDay.hasGoal)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: Dimens.spacing8,
+                              ),
+                              child: Text(
+                                S.of(context).diaryNoGoalForDayLabel,
+                                style: textTheme.bodySmall,
+                              ),
+                            ),
+                          SizedBox(height: spacing.cardGap),
                           MacroNutrientsView(
                             totalCarbsIntake: _allIntakes
                                 .fold(0.0, (sum, i) => sum + i.totalCarbsGram),
@@ -460,6 +474,12 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 onSortTypeChanged: (sort) =>
                     _setSortFor(IntakeTypeEntity.snack, sort),
               ),
+            // Below the meals, so switching it on moves nothing else.
+            if (widget.showCustomTrackers)
+              CustomTrackerDaySection(
+                day: widget.selectedDay,
+                isToday: _showsCurrentDay,
+              ),
             const SizedBox(height: Dimens.spacing16),
           ],
         ),
@@ -484,10 +504,11 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
     final displayActual = usesKilojoules
         ? UnitCalc.kcalToKj(clampedKcal).round()
         : clampedKcal.round();
+    final unit = usesKilojoules ? S.of(context).kjLabel : S.of(context).kcalLabel;
+    if (!trackedDay.hasGoal) return '$displayActual $unit';
     final displayGoal = usesKilojoules
         ? UnitCalc.kcalToKj(trackedDay.calorieGoal).round()
         : trackedDay.calorieGoal.round();
-    final unit = usesKilojoules ? S.of(context).kjLabel : S.of(context).kcalLabel;
     return '$displayActual/$displayGoal $unit';
   }
 

@@ -316,7 +316,6 @@ void main() {
 
     final undone = await app.undo.undoIntake(
       'toast',
-      today,
       loggedOn: loggedOn,
     );
 

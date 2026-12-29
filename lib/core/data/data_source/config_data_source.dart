@@ -21,9 +21,12 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   ([HiveDBProvider.perProfileBoxNames]): each profile opts in for itself,
 ///   imports its own copy of a workout, and tracks its own watermark.
 ///   The boundary the profile's tracked-day rows are keyed by is here for
-///   the same reason: the rows are per-profile too. So is `isDemoData`:
+///   the same reason: the rows are per-profile too, as are the custom
+///   trackers and the switch that shows them. So is `isDemoData`:
 ///   it says whether *this* profile holds sample data, and onboarding a
 ///   second profile must not take the demo-mode banner off the first.
+///   The choice to share recent foods is here too, which each profile makes
+///   for itself (#1250).
 ///
 /// Reads merge the two — shared fields from the app box, personal fields
 /// from the active profile's box. Writes store a detached copy of the merged
@@ -74,6 +77,8 @@ class ConfigDataSource {
       merged.userFatGoalGrams = profile.userFatGoalGrams;
       merged.isDemoData = profile.isDemoData;
       merged.userNutrientGoals = profile.userNutrientGoals;
+      merged.customTrackersEnabled = profile.customTrackersEnabled;
+      merged.shareRecentFoods = profile.shareRecentFoods;
     } else {
       // Explicitly clear personal fields so they don't leak from the
       // app box after a profile reset. A fresh profile therefore reads as
@@ -98,6 +103,8 @@ class ConfigDataSource {
       merged.userFatGoalGrams = null;
       merged.isDemoData = null;
       merged.userNutrientGoals = null;
+      merged.customTrackersEnabled = null;
+      merged.shareRecentFoods = null;
     }
     return merged;
   }
@@ -326,6 +333,10 @@ class ConfigDataSource {
     await _update((c) => c.showMealMacros = show);
   }
 
+  Future<void> setConfigShowMealKcalTargets(bool show) async {
+    await _update((c) => c.showMealKcalTargets = show);
+  }
+
   Future<void> setNotificationsEnabled(bool enabled) async {
     await _update((c) => c.notificationsEnabled = enabled);
   }
@@ -401,6 +412,19 @@ class ConfigDataSource {
 
   Future<void> setConfigDefaultToRawFoodUnits(bool value) async {
     await _update((c) => c.defaultToRawFoodUnits = value);
+  }
+
+  Future<void> setConfigShareRecentFoods(bool value) async {
+    await _update((c) => c.shareRecentFoods = value);
+  }
+
+  /// Whether the profile that owns [profileBox], which need not be the
+  /// active one, shares its recent foods (#1250).
+  static bool sharesRecentFoods(Box<ConfigDBO> profileBox) =>
+      profileBox.get(_configKey)?.shareRecentFoods ?? false;
+
+  Future<void> setConfigCompactLayout(bool value) async {
+    await _update((c) => c.compactLayout = value);
   }
 
   Future<void> setConfigMealKcalSharesPct(Map<String, int> shares) async {
@@ -524,6 +548,12 @@ class ConfigDataSource {
           ? null
           : Map<String, double>.from(nutrientGoals);
     });
+  }
+
+  /// Shows or hides the active profile's custom trackers (#1304). What was
+  /// logged on them stays stored either way.
+  Future<void> setConfigCustomTrackersEnabled(bool enabled) async {
+    await _update((c) => c.customTrackersEnabled = enabled);
   }
 
   Future<void> setFastingWarningAcknowledged(bool acknowledged) async {

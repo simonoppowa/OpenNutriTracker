@@ -130,7 +130,6 @@ Future<void> _undo(
   try {
     undone = await locator<UndoIntakeUsecase>().undoIntake(
       intake.id,
-      intake.dateTime,
       loggedOn: loggedOn,
     );
   } catch (error, stackTrace) {

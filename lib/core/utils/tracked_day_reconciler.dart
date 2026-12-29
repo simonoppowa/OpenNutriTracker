@@ -190,6 +190,9 @@ bool _differs(double? stored, double value) =>
 /// with no row at all does it fall back to [currentGoals], and without
 /// those it is not created.
 ///
+/// A row without a goal (`TrackedDayDBO.hasNoGoal`, #1641) keeps none:
+/// burned energy is not added to it, and a new row beside it gets none.
+///
 /// Whether activity energy moves a row's macro goals goes by the mode the
 /// row records (#642), so it does not matter what the setting is now. A new
 /// row takes that of the row its goals come from, or
@@ -275,7 +278,7 @@ Future<int> reconcileTrackedDays(
       changed = true;
     }
     final burnedMoved = day.burned - burnedOn(key);
-    if (movesCredit && burnedMoved.abs() > _epsilon) {
+    if (movesCredit && !row.hasNoGoal && burnedMoved.abs() > _epsilon) {
       row.calorieGoal += burnedMoved;
       final macros = _moveMacros(
         (
@@ -335,6 +338,18 @@ TrackedDayDBO? _newRow(
   }
 
   final nearest = nearestKey == null ? null : rows[nearestKey];
+  // Beside a day without a goal (#1641) the goal of that period is not
+  // known either, so the new row gets none.
+  if (nearest != null && nearest.hasNoGoal) {
+    return TrackedDayDBO(
+      day: date,
+      calorieGoal: 0,
+      caloriesTracked: day.kcal,
+      carbsTracked: day.carbs,
+      fatTracked: day.fat,
+      proteinTracked: day.protein,
+    );
+  }
   final inGrams = nearest == null
       ? currentMacroGoalsInGrams
       : nearest.macroGoalsInGrams ?? false;

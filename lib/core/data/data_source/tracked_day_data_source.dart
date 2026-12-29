@@ -204,11 +204,14 @@ class TrackedDayDataSource {
     }
   }
 
+  // The four increase/reduce methods add burned energy to a goal. A row
+  // without one (`hasNoGoal`) stays without one: the burned energy alone is
+  // not a goal.
   Future<void> increaseDayCalorieGoal(DateTime day, double amount) async {
     log.fine('Increasing tracked day total calories');
     final updateDay = await getTrackedDay(day);
 
-    if (updateDay != null) {
+    if (updateDay != null && !updateDay.hasNoGoal) {
       updateDay.calorieGoal += amount;
       await updateDay.save();
     }
@@ -218,7 +221,7 @@ class TrackedDayDataSource {
     log.fine('Reducing tracked day total calories');
     final updateDay = await getTrackedDay(day);
 
-    if (updateDay != null) {
+    if (updateDay != null && !updateDay.hasNoGoal) {
       updateDay.calorieGoal -= amount;
       await updateDay.save();
     }
@@ -314,7 +317,11 @@ class TrackedDayDataSource {
   Future<void> addDayActivityMacroGoals(DateTime day, double burnedKcal) async {
     log.fine('Moving tracked day macro goals with an activity');
     final updateDay = await getTrackedDay(day);
-    if (updateDay == null || updateDay.macroGoalsInGrams == true) return;
+    if (updateDay == null ||
+        updateDay.hasNoGoal ||
+        updateDay.macroGoalsInGrams == true) {
+      return;
+    }
     final goals = ActivityMacroCalc.move(
       (
         carbs: updateDay.carbsGoal ?? 0,

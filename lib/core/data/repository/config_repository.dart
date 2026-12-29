@@ -93,8 +93,16 @@ class ConfigRepository {
     await _configDataSource.setConfigShowActivityTracking(show);
   }
 
+  Future<void> setConfigShareRecentFoods(bool value) async {
+    await _configDataSource.setConfigShareRecentFoods(value);
+  }
+
   Future<void> setConfigShowMealMacros(bool show) async {
     await _configDataSource.setConfigShowMealMacros(show);
+  }
+
+  Future<void> setConfigShowMealKcalTargets(bool show) async {
+    await _configDataSource.setConfigShowMealKcalTargets(show);
   }
 
   Future<void> setUserMacroPct(double carbs, double protein, double fat) async {
@@ -193,6 +201,10 @@ class ConfigRepository {
     await _configDataSource.setConfigDefaultToRawFoodUnits(value);
   }
 
+  Future<void> setConfigCompactLayout(bool value) async {
+    await _configDataSource.setConfigCompactLayout(value);
+  }
+
   Future<void> setConfigMealKcalSharesPct(Map<String, int> shares) async {
     await _configDataSource.setConfigMealKcalSharesPct(shares);
   }
@@ -255,6 +267,10 @@ class ConfigRepository {
 
   Future<void> setConfigFoodSourceToggles(Map<String, bool> toggles) async {
     await _configDataSource.setConfigFoodSourceToggles(toggles);
+  }
+
+  Future<void> setConfigCustomTrackersEnabled(bool enabled) async {
+    await _configDataSource.setConfigCustomTrackersEnabled(enabled);
   }
 
   Future<void> setConfigHealthImportEnabled(bool enabled) async {

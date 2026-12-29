@@ -31,9 +31,12 @@ next to its CSV counterpart will not find one.
 | `user_custom_meals.json`         | The saved custom meals. See [below](#user_custom_mealsjson). |
 | `weight_log.json`                | Weight history. See [below](#weight_logjson).            |
 | `waist_log.json`                 | Waist history. See [below](#waist_logjson).              |
+| `body_fat_log.json`              | Body fat history. See [below](#body_fat_logjson).        |
 | `custom_activity_templates.json` | Saved custom activities — name and typical kcal.         |
 | `goal_settings.json`             | The profile's goal settings. See [below](#goal_settingsjson). |
 | `user_favourites.json`           | The starred foods and meals, each with a meal snapshot. See [below](#user_favouritesjson). |
+| `custom_trackers.json`           | The user's own trackers. See [below](#custom_trackersjson-and-custom_tracker_eventsjson). |
+| `custom_tracker_events.json`     | What was logged on them. See [below](#custom_trackersjson-and-custom_tracker_eventsjson). |
 | `health_deletions.json`          | The health-store records you deleted, so the health import does not bring them back. Only present when there are any. See [below](#health_deletionsjson). |
 | `tracked_day_boundary.json`      | The day boundary the tracked days are keyed by. See [below](#tracked_day_boundaryjson--tracked_day_boundarycsv). |
 
@@ -69,6 +72,17 @@ tracked day was logged under, as `weightGoal` in `user_tracked_day.json`
 ([#548](https://github.com/simonoppowa/OpenNutriTracker/issues/548)); the latest
 day usually has the profile's current one.
 
+Barcodes kept under **Look up later** are not included either: they are not
+diary entries until they are logged
+([#1692](https://github.com/simonoppowa/OpenNutriTracker/issues/1692)).
+
+**Prepared food** (Recipes → Prepared) is not included either. The portions
+already eaten are ordinary diary entries and are exported as such, but the list
+of what is left stays on the device
+([#745](https://github.com/simonoppowa/OpenNutriTracker/issues/745)). Importing a
+bundle leaves the list on the device in place; an imported entry that was logged
+from it counts as eaten again.
+
 The user can re-import the same zip via **Settings → Import**, in either format.
 On a fresh install the first onboarding page also offers **Restore from backup**
 ([#1355](https://github.com/simonoppowa/OpenNutriTracker/issues/1355)). It runs the
@@ -77,8 +91,11 @@ Import merges into what is on the device: an intake, activity or recipe whose
 `id` is already stored is replaced by the imported row, as is a Custom activity
 template with the same name, a saved custom meal with the same `code` (see
 [`user_custom_meals.json`](#user_custom_mealsjson)), a favourite for the same
-food (see [`user_favourites.json`](#user_favouritesjson)), and tracked days and
-weight-log and waist-log points replace by day. Entries the zip does not carry are kept, and importing the same zip twice
+food (see [`user_favourites.json`](#user_favouritesjson)), a custom tracker or
+one of its entries with the same `id` (see
+[`custom_trackers.json`](#custom_trackersjson-and-custom_tracker_eventsjson)),
+and tracked days and
+weight-log, body-fat and waist-log points replace by day. Entries the zip does not carry are kept, and importing the same zip twice
 changes nothing. Where the zip holds one `id` (or template name) more than
 once — an install hit by #1357 exports two copies — the copy edited before
 the fix wins: the first row for intakes, the last row for activities and
@@ -347,6 +364,10 @@ Such a row keeps the weight goal already stored for its day on the device, or
 else uses the limits of the other two goals. Importing never changes the goal
 in the profile.
 
+A `calorieGoal` of 0 with no macro goals means that no goal is known for the
+day. Past days that were [imported from MyFitnessPal](diary-import.md) are
+stored like this, and the app does not rate them.
+
 ### `weight_log.json`
 
 Array of weight readings, at most one per day:
@@ -455,8 +476,9 @@ Only goals that belong to a profile are in the file:
   puts the nutrient goals back to the defaults, as a `null` does. After an
   import, today's row takes the goals now stored, if any were ever saved.
 - **Device-wide preferences** — theme, accent colour, language, units, kJ /
-  kcal, reminders, the diary day boundary, view toggles, food sources — are
-  shared by every profile on the device, so a restore into one profile should
+  kcal, reminders, the diary day boundary, view toggles (including the one
+  that hides the per-meal calorie targets), food sources — are shared by
+  every profile on the device, so a restore into one profile should
   not change them for the others. Reminders also need the system's permission
   on the new device, and the privacy consents must be given there, not
   carried over in a file. They survive a profile reset; after a reinstall they
@@ -566,6 +588,29 @@ has none. An imported meal replaces the saved one it matches, so importing the
 same zip twice changes nothing; saved meals the zip does not carry stay. Like
 every other file, it is parsed in full before anything on the device changes.
 
+### `body_fat_log.json`
+
+Array of the active profile's body fat readings
+([#1287](https://github.com/simonoppowa/OpenNutriTracker/issues/1287)), one per
+day at most:
+
+```jsonc
+[
+  {
+    "day": "2026-05-13",  // calendar day, no time or zone
+    "percent": 22.5       // 0–100 scale, not a fraction
+  }
+]
+```
+
+The file is optional on import, so zips from before the log existed still
+restore, and an app version without the log ignores it. It goes into the
+profile that is active when you import. An imported reading replaces the one
+already stored for that day; readings on other days stay. A `day` that is not
+a real date, or a `percent` outside the 3 to 75 the app accepts by hand, makes
+the file unreadable, so the zip is rejected before anything on the device
+changes. The readings are a record only: no goal is worked out from them.
+
 ### `waist_log.json`
 
 Array of the active profile's waist measurements
@@ -620,6 +665,51 @@ importing the same zip twice leaves one entry per food; favourites the zip
 does not carry stay on the list. Where the file lists one food more than once
 (only a hand-edited file can), the last entry wins. Like every other file, it
 is parsed in full before anything on the device changes.
+
+### `custom_trackers.json` and `custom_tracker_events.json`
+
+The active profile's custom trackers and one row for every time one was tapped
+([#1304](https://github.com/simonoppowa/OpenNutriTracker/issues/1304)). Both are
+in the JSON bundle whether or not custom trackers are switched on, and the CSV
+bundle has neither. See `lib/core/data/dbo/custom_tracker_dbo.dart` and
+`lib/core/data/dbo/custom_tracker_event_dbo.dart`.
+
+```jsonc
+// custom_trackers.json
+[
+  {
+    "id": "5b0c…",                             // not blank
+    "name": "Tea",                             // not blank
+    "icon": "cup",                             // an unknown one shows as a star
+    "createdAt": "2026-06-01T08:00:00.000Z"    // orders the list
+  }
+]
+
+// custom_tracker_events.json
+[
+  {
+    "id": "c41e…",                             // not blank
+    "trackerId": "5b0c…",                      // a tracker in custom_trackers.json
+    "dateTime": "2026-06-10T22:30:15.000",     // no "Z" and no offset
+    "loggedUtcOffsetMinutes": -180
+  }
+]
+```
+
+`dateTime` and `loggedUtcOffsetMinutes` follow the rules of
+[`user_intake.json`](#user_intakejson): the time is the one the clock showed
+where the entry was logged.
+
+Both files are optional on import, so older zips still restore and leave the
+trackers on the device alone. A row replaces the stored one with its `id`. A
+tracker with a new `id` but a name already in use (ignoring case and spaces
+around it) is not added: its entries join the stored tracker. Nothing is
+removed, and importing the same zip twice changes nothing. The import does not
+change the switch in Settings, so restored trackers stay hidden until it is on.
+
+A blank `id` or name, a `dateTime` that is not a date with a time of day, or an
+entry whose tracker is not in `custom_trackers.json` rejects the whole zip
+before anything on the device changes.
 
 ## CSV schema
 
@@ -723,7 +813,7 @@ Header lookup is case-insensitive.
 | Column              | Type   | Required | Notes                                |
 | ------------------- | ------ | -------- | ------------------------------------ |
 | `day`               | string | yes      | ISO-8601 date (start of day).        |
-| `calorie_goal`      | number | yes      |                                      |
+| `calorie_goal`      | number | yes      | 0 = no goal is known for the day.    |
 | `calories_tracked`  | number | yes      |                                      |
 | `carbs_goal`        | number | no       | g.                                   |
 | `carbs_tracked`     | number | no       | g.                                   |

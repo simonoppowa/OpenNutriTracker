@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
+import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
@@ -68,6 +69,7 @@ import '../../fixture/physical_activity_entity_fixtures.dart';
 import '../../fixture/user_entity_fixtures.dart';
 import '../../helpers/fake_get_profiles.dart';
 import '../../helpers/fake_hive_db_provider.dart';
+import '../../helpers/fake_kept_barcodes.dart';
 import '../../helpers/hive_test_setup.dart';
 import '../../helpers/test_l10n.dart';
 
@@ -446,6 +448,7 @@ void main() {
         ),
       )
       ..registerSingleton<ImportWorkoutsUsecase>(_NoWorkouts())
+      ..registerSingleton<KeptBarcodeRepository>(FakeKeptBarcodeRepository())
       ..registerSingleton<MealDetailBloc>(_MealDetail())
       ..registerSingleton<ActivityDetailBloc>(_ActivityDetail())
       ..registerSingleton<GetProfilesUsecase>(FakeGetProfiles(1))

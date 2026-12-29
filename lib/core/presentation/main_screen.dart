@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/presentation/quick_action_opener.dart';
 import 'package:opennutritracker/core/presentation/widgets/add_item_bottom_sheet.dart';
 import 'package:opennutritracker/core/presentation/widgets/demo_mode_banner.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
@@ -16,7 +17,6 @@ import 'package:opennutritracker/features/diary/diary_page.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/core/presentation/widgets/home_appbar.dart';
 import 'package:opennutritracker/features/home/home_page.dart';
-import 'package:opennutritracker/features/home/presentation/water_entry_opener.dart';
 import 'package:opennutritracker/core/presentation/widgets/main_appbar.dart';
 import 'package:opennutritracker/features/profile/profile_page.dart';
 import 'package:opennutritracker/features/quick_snack/presentation/widgets/quick_snack_long_press.dart';
@@ -48,7 +48,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   /// screen twice — but it would spend two channel round trips finding out.
   bool _checkingHealthRationale = false;
 
-  final _waterEntryOpener = WaterEntryOpener();
+  final _quickActionOpener = QuickActionOpener();
 
   /// Files other apps open with this one (#621).
   late final _openedFileDialogs = OpenedFileDialogs(this);
@@ -91,7 +91,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     // that an intent arrived.
     if (state == AppLifecycleState.resumed) {
       _maybeOpenHealthRationale();
-      _maybeOpenWaterEntry();
+      _quickActionOpener.openIfRequested(context);
     }
   }
 
@@ -114,7 +114,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() => _isDemoData = config.isDemoData);
     await _maybeOpenHealthRationale();
-    await _maybeOpenWaterEntry();
+    if (mounted) await _quickActionOpener.openIfRequested(context);
   }
 
   /// Opens the health-sync screen when Health Connect asked the app to explain
@@ -145,14 +145,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     });
     if (alreadyOpen) return;
     await navigator.pushNamed(NavigationOptions.healthSyncRoute);
-  }
-
-  Future<void> _maybeOpenWaterEntry() async {
-    if (!mounted) return;
-    await _waterEntryOpener.openIfRequested(
-      context,
-      onOpen: () => setState(() => _selectedPageIndex = 0),
-    );
   }
 
   @override

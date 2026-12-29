@@ -120,6 +120,11 @@ class _DayRatingInfoDialog extends StatelessWidget {
 
   String _status(BuildContext context, TrackedDayEntity day) {
     final s = S.of(context);
+    // A day without a goal is not rated (#1641).
+    if (!day.hasGoal) {
+      return day.hasConsumed ? s.diaryNoGoalForDayLabel : s.nothingAddedLabel;
+    }
+
     // With a calorie goal under the lower limit a day without any calories is
     // within the limits, so the distance to the goal is not why it doesn't
     // count.

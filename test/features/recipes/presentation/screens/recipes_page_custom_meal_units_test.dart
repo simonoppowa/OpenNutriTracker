@@ -21,11 +21,13 @@ import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_bloc.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/edit_meal_screen.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipes_page.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
+import '../../../../helpers/fake_prepared_food_bloc.dart';
 
 import '../../../../helpers/test_l10n.dart';
 
@@ -39,6 +41,7 @@ void main() {
     locator
       ..registerSingleton<GetConfigUsecase>(fakes)
       ..registerLazySingleton(() => RecipesBloc(fakes))
+      ..registerSingleton<PreparedFoodBloc>(FakePreparedFoodBloc())
       ..registerLazySingleton(
         () => CustomMealsBloc(fakes, fakes, fakes, fakes, fakes, fakes, fakes),
       )

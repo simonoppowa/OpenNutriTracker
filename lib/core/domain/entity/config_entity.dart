@@ -53,6 +53,7 @@ class ConfigEntity extends Equatable {
   final double? userFatGoalGrams;
   final bool showActivityTracking;
   final bool showMealMacros;
+  final bool showMealKcalTargets; // #1642
   final bool notificationsEnabled;
   final int notificationHour;
   final int notificationMinute;
@@ -194,6 +195,16 @@ class ConfigEntity extends Equatable {
   /// Settings → Meal Detail.
   final bool defaultToRawFoodUnits;
 
+  /// #1250: whether this profile shares its recent foods with the device's
+  /// other profiles that have this on too, and sees theirs under Recent.
+  final bool shareRecentFoods;
+  /// #1758: less spacing on Home and in the Diary. Device-wide, off unless
+  /// switched on.
+  final bool compactLayout;
+  /// #1304: whether the active profile's custom trackers are shown. Off until
+  /// the user switches them on; off again keeps what was logged.
+  final bool customTrackersEnabled;
+
   /// Which revision of the privacy policy the user has been shown a *notice*
   /// about. Zero for every install that predates the field, which is exactly
   /// who the notice is for.
@@ -273,6 +284,7 @@ class ConfigEntity extends Equatable {
     this.userFatGoalGrams,
     this.showActivityTracking = true,
     this.showMealMacros = true,
+    this.showMealKcalTargets = true,
     this.notificationsEnabled = false,
     this.notificationHour = 8,
     this.notificationMinute = 0,
@@ -301,6 +313,9 @@ class ConfigEntity extends Equatable {
     this.legacyHealthDeletedExternalIds = const <String>{},
     this.policyNoticeRevisionSeen = 0,
     this.defaultToRawFoodUnits = false,
+    this.shareRecentFoods = false,
+    this.compactLayout = false,
+    this.customTrackersEnabled = false,
   });
 
   /// The multiplier the importer actually applies. Falls back to crediting
@@ -393,6 +408,7 @@ class ConfigEntity extends Equatable {
     userFatGoalGrams: dbo.userFatGoalGrams,
     showActivityTracking: dbo.showActivityTracking ?? true,
     showMealMacros: dbo.showMealMacros ?? true,
+    showMealKcalTargets: dbo.showMealKcalTargets ?? true,
     notificationsEnabled: dbo.notificationsEnabled ?? false,
     notificationHour: dbo.notificationHour ?? 8,
     notificationMinute: dbo.notificationMinute ?? 0,
@@ -433,6 +449,9 @@ class ConfigEntity extends Equatable {
         ? Set<String>.from(dbo.healthDeletedExternalIds!)
         : const <String>{},
     defaultToRawFoodUnits: dbo.defaultToRawFoodUnits ?? false,
+    shareRecentFoods: dbo.shareRecentFoods ?? false,
+    compactLayout: dbo.compactLayout ?? false,
+    customTrackersEnabled: dbo.customTrackersEnabled ?? false,
   );
 
   /// The gram macro goals in effect (#642), or null when the percentage
@@ -445,7 +464,11 @@ class ConfigEntity extends Equatable {
   );
 
   /// Returns the recommended kcal target for [mealKey] given a daily goal.
+  /// 0 means the meal has no target to show: its share is 0 %, or the user
+  /// turned the per-meal targets off (#1642). The shares themselves are
+  /// kept, so turning the targets back on restores them.
   double targetKcalForMeal(String mealKey, double dailyKcalGoal) {
+    if (!showMealKcalTargets) return 0;
     final pct = mealKcalSharesPct[mealKey] ?? 0;
     return (dailyKcalGoal * pct) / 100;
   }
@@ -527,6 +550,7 @@ class ConfigEntity extends Equatable {
     userFatGoalGrams,
     showActivityTracking,
     showMealMacros,
+    showMealKcalTargets,
     notificationsEnabled,
     notificationHour,
     notificationMinute,
@@ -555,5 +579,8 @@ class ConfigEntity extends Equatable {
     legacyHealthDeletedExternalIds,
     policyNoticeRevisionSeen,
     defaultToRawFoodUnits,
+    shareRecentFoods,
+    compactLayout,
+    customTrackersEnabled,
   ];
 }

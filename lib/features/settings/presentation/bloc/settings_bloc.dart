@@ -72,6 +72,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           bodyWeightUnit: userConfig.bodyWeightUnit,
           showActivityTracking: userConfig.showActivityTracking,
           showMealMacros: userConfig.showMealMacros,
+          showMealKcalTargets: userConfig.showMealKcalTargets,
           notificationsEnabled: userConfig.notificationsEnabled,
           notificationHour: userConfig.notificationHour,
           notificationMinute: userConfig.notificationMinute,
@@ -89,6 +90,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           healthImportEnabled: userConfig.healthImportEnabled,
           healthWorkoutKcalMultiplier: userConfig.healthWorkoutKcalMultiplier,
           defaultToRawFoodUnits: userConfig.defaultToRawFoodUnits,
+          customTrackersEnabled: userConfig.customTrackersEnabled,
         ),
       );
     }
@@ -144,6 +146,10 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     );
   }
 
+  Future<void> setCustomTrackersEnabled(bool enabled) {
+    return _addConfigUsecase.setConfigCustomTrackersEnabled(enabled);
+  }
+
   Future<void> setHealthImportEnabled(bool enabled) {
     return _addConfigUsecase.setConfigHealthImportEnabled(enabled);
   }
@@ -159,6 +165,10 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     return _addConfigUsecase.setConfigShowMealMacros(showMealMacros);
   }
 
+  Future<void> setShowMealKcalTargets(bool show) {
+    return _addConfigUsecase.setConfigShowMealKcalTargets(show);
+  }
+
   Future<void> setSelectedLocale(String? locale) =>
       _addConfigUsecase.setSelectedLocale(locale);
 
@@ -172,6 +182,10 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
 
   Future<void> setDefaultToRawFoodUnits(bool value) {
     return _addConfigUsecase.setConfigDefaultToRawFoodUnits(value);
+  }
+
+  Future<void> setCompactLayout(bool value) {
+    return _addConfigUsecase.setConfigCompactLayout(value);
   }
 
   Future<void> setUseMaterialYou(bool useMaterialYou) {

@@ -24,6 +24,7 @@ import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/refresh_today_goals_usecase.dart';
@@ -35,6 +36,7 @@ import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
+import 'package:opennutritracker/core/utils/widget/streak_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/water_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
@@ -64,6 +66,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final AddWaterIntakeUsecase _addWaterIntakeUsecase;
   final DeleteWaterIntakeUsecase _deleteWaterIntakeUsecase;
   final CalorieWidgetStore _calorieWidgetStore;
+  final GetTrackedDayUsecase? _getTrackedDayUsecase;
 
   /// Left out where a test deletes no section.
   final DeleteIntakesUsecase? _deleteIntakesUsecase;
@@ -103,8 +106,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     this._addWaterIntakeUsecase,
     this._deleteWaterIntakeUsecase, {
     CalorieWidgetStore? calorieWidgetStore,
+    GetTrackedDayUsecase? getTrackedDayUsecase,
     DeleteIntakesUsecase? deleteIntakes,
   }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore(),
+       _getTrackedDayUsecase = getTrackedDayUsecase,
        _deleteIntakesUsecase = deleteIntakes,
        super(HomeInitial()) {
     Future<void> loadItems(int load, Emitter<HomeState> emit) async {
@@ -292,6 +297,11 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       );
       // Not awaited: Home has what it shows, and the lock may be held.
       unawaited(_refreshGoalsOfStartedDay(loadDay));
+      await _publishStreakWidget(
+        logicalDay: loadDay,
+        offsetMinutes: configData.dayStartOffsetTotalMinutes,
+        generation: widgetGeneration,
+      );
       await _publishWaterWidget(
         WaterWidgetSnapshot.fromHome(
           intakeMl: totalWaterMl,
@@ -338,6 +348,33 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         }
       }
     });
+  }
+
+  /// The whole history, so the widget is not capped by the range chip that
+  /// happens to be picked on Trends.
+  Future<void> _publishStreakWidget({
+    required DateTime logicalDay,
+    required int offsetMinutes,
+    required int generation,
+  }) async {
+    try {
+      final trackedDays = await _getTrackedDayUsecase?.getTrackedDaysByRange(
+        DateTime(2000),
+        DateTime(logicalDay.year, logicalDay.month, logicalDay.day, 23, 59, 59),
+      );
+      if (trackedDays == null) return;
+      await _calorieWidgetStore.writeStreak(
+        StreakWidgetSnapshot.fromTrackedDays(
+          trackedDays,
+          logicalDay: logicalDay,
+          offsetMinutes: offsetMinutes,
+        ),
+        CalorieWidgetLabels.appStrings(),
+        generation: generation,
+      );
+    } catch (_) {
+      // A widget write must not block the home screen.
+    }
   }
 
   Future<void> _publishWaterWidget(

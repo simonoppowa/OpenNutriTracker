@@ -179,9 +179,14 @@ void main() {
       db().trackedDayBox,
       db().weightLogBox,
       db().waistLogBox,
+      db().bodyFatLogBox,
       db().waterIntakeBox,
       db().fastingBox,
       db().favouriteMealBox,
+      db().preparedFoodBox,
+      db().keptBarcodeBox,
+      db().customTrackerBox,
+      db().customTrackerEventBox,
     ];
     expect(boxes.map((box) => box.isOpen), everyElement(isTrue));
     expect(boxes.map((box) => box.name), [

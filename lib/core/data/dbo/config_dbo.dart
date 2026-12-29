@@ -220,6 +220,22 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // #1642: whether meal section headers show the meal's energy target next
+  // to what was eaten. Null means shown, as before the field existed.
+  // Device-wide like the other view toggles, so it is absent from the
+  // personal-field overlay in `ConfigDataSource._readMerged` and from the
+  // backup's `goal_settings.json`. Field 55 because open changes claim
+  // 43-54.
+  @HiveField(55)
+  bool? showMealKcalTargets;
+
+  // #1250: whether this profile shares its recent foods with the device's
+  // other profiles that have this on too, and sees theirs. Per-profile, so
+  // no profile is opted in by a choice made in another one: it is part of
+  // the personal-field overlay in `ConfigDataSource._readMerged`, and the
+  // copy in the shared app box is never read. Null means off.
+  @HiveField(66)
+  bool? shareRecentFoods;
   // #531: the user's order of the charts on the Trends page, as `TrendsChart`
   // names. Null means the default order; `TrendsChart.resolveOrder` says how
   // unknown and missing names are read. The element type is open so that a
@@ -237,6 +253,12 @@ class ConfigDBO extends HiveObject {
   // set, so switching back restores the offset the user had.
   @HiveField(43)
   double? userFixedKcalGoal;
+
+  // #1758: less spacing on Home and in the Diary. Device-wide like the other
+  // display settings, so it is absent from the personal-field overlay in
+  // `ConfigDataSource._readMerged`. Null means off.
+  @HiveField(69)
+  bool? compactLayout;
 
   // #642: macro goals as absolute grams instead of a split of the kcal goal.
   // Per profile, so all four are in the personal-field overlay in
@@ -268,6 +290,13 @@ class ConfigDBO extends HiveObject {
   // changes.
   @HiveField(48)
   Map<String, double>? userNutrientGoals;
+
+  // #1304: whether the custom trackers are switched on. Per profile
+  // (`ConfigDataSource._readMerged`), as the trackers are, so that a second
+  // person on the device does not get them by the first one's choice. Null
+  // means off. Field 76 because open changes claim the ones up to it.
+  @HiveField(76)
+  bool? customTrackersEnabled;
 
   ConfigDBO(
     this.hasAcceptedDisclaimer,
@@ -310,6 +339,7 @@ class ConfigDBO extends HiveObject {
     this.trackedDaysOffsetMinutes,
     this.localeSyncSeeded,
     this.hasLeftTip,
+    this.showMealKcalTargets,
     this.trendsChartOrder,
     this.userFixedKcalGoal,
     this.userMacroGoalsInGrams,
@@ -318,6 +348,9 @@ class ConfigDBO extends HiveObject {
     this.userFatGoalGrams,
     this.reminderSkipsLoggedDays,
     this.userNutrientGoals,
+    this.shareRecentFoods,
+    this.compactLayout,
+    this.customTrackersEnabled,
   });
 
   factory ConfigDBO.empty() =>

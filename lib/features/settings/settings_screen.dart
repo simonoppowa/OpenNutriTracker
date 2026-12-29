@@ -20,6 +20,7 @@ import 'package:opennutritracker/core/utils/app_locale_service.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/utils/app_locale_sync.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
@@ -30,6 +31,7 @@ import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:opennutritracker/features/diary_import/presentation/diary_import_screen.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
@@ -406,6 +408,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _diaryBloc.add(const LoadDiaryYearEvent());
                     },
                   ),
+                  // #1304: off by default. Off again hides the trackers and
+                  // keeps what was logged on them.
+                  _SettingsSwitchTile(
+                    identifier: 'settings-custom-trackers',
+                    palette: palette,
+                    icon: Icons.add_task_rounded,
+                    title: S.of(context).customTrackersLabel,
+                    subtitle: S.of(context).settingsCustomTrackersSubtitle,
+                    value: state.customTrackersEnabled,
+                    onChanged: (bool value) async {
+                      // Both reloads below read the flag back.
+                      await _settingsBloc.setCustomTrackersEnabled(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _diaryBloc.add(const LoadDiaryYearEvent());
+                    },
+                  ),
+                  if (state.customTrackersEnabled)
+                    SettingsTile(
+                      identifier: 'settings-manage-custom-trackers',
+                      palette: palette,
+                      icon: Icons.checklist_rounded,
+                      title: S.of(context).manageCustomTrackersLabel,
+                      showChevron: true,
+                      onTap: () async {
+                        await Navigator.of(context).pushNamed(
+                          NavigationOptions.manageCustomTrackersRoute,
+                        );
+                        _calendarDayBloc.add(const RefreshCalendarDayEvent());
+                      },
+                    ),
                   _SettingsSwitchTile(
                     palette: palette,
                     icon: Icons.bar_chart_rounded,
@@ -422,6 +454,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       reloadDiaryAndTrends();
                     },
                   ),
+                  // #1642: off, the meal headers show only what was eaten.
+                  // The shares under Goals stay as they are.
+                  _SettingsSwitchTile(
+                    identifier: 'settings-show-meal-kcal-targets',
+                    palette: palette,
+                    icon: Icons.track_changes_rounded,
+                    title: S.of(context).settingsShowMealKcalTargetsLabel,
+                    value: state.showMealKcalTargets,
+                    onChanged: (bool value) async {
+                      // Stored first: Home and the open Diary day read it
+                      // back when they reload.
+                      await _settingsBloc.setShowMealKcalTargets(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _homeBloc.add(LoadItemsEvent());
+                      reloadDiaryAndTrends();
+                    },
+                  ),
+                  // #1758: Home and the Diary follow the provider, so they
+                  // change without a reload.
+                  _SettingsSwitchTile(
+                    identifier: 'settings-compact-layout',
+                    palette: palette,
+                    icon: Icons.density_small_rounded,
+                    title: S.of(context).settingsCompactLayoutLabel,
+                    subtitle: S.of(context).settingsCompactLayoutSubtitle,
+                    value: isCompactLayout(context),
+                    onChanged: (bool value) async {
+                      final layout = context.read<CompactLayoutProvider>();
+                      await _settingsBloc.setCompactLayout(value);
+                      layout.updateIsCompact(value);
+                    },
+                  ),
                   _SettingsSwitchTile(
                     palette: palette,
                     icon: Icons.science_rounded,
@@ -430,6 +494,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onChanged: (bool value) async {
                       await _settingsBloc.setShowMicronutrients(value);
                       _settingsBloc.add(LoadSettingsEvent());
+                      // The Trends nutrient chart offers more with it (#1507).
+                      _trendsBloc.add(const RefreshTrendsEvent());
                     },
                   ),
                   // #1518: one switch for every AI surface — the Snap meal tile,
@@ -635,6 +701,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: Icons.import_export_rounded,
                     title: S.of(context).exportImportAppDataLabel,
                     onTap: () => _showExportImportDialog(context),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-diary-import',
+                    palette: palette,
+                    icon: Icons.history_rounded,
+                    title: S.of(context).diaryImportTitle,
+                    showChevron: true,
+                    onTap: () => _openDiaryImportScreen(context),
                   ),
                   SettingsTile(
                     palette: palette,
@@ -1231,6 +1305,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => const FoodSourcesScreen()));
+  }
+
+  void _openDiaryImportScreen(BuildContext context) {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const DiaryImportScreen()));
   }
 
   void _openHealthSyncScreen(BuildContext context) {

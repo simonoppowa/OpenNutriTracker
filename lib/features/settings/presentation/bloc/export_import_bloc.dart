@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/utils/day_range.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/core/utils/schema_org_recipe_parser.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
@@ -253,6 +254,8 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
             : await _importRecipesJsonUsecase.importFromFile(filePath);
         if (result == null) {
           emit(ExportImportInitial());
+        } else if (result.toReview case final content?) {
+          emit(RecipeFileReviewState(content));
         } else if (result.imported == 0) {
           emit(RecipeJsonImportErrorState(result.errorMessages));
         } else {

@@ -268,14 +268,14 @@ void main() {
 
       days.fail = true;
       await expectLater(
-        undo.undoIntake('toast', _day, loggedOn: loggedOn),
+        undo.undoIntake('toast', loggedOn: loggedOn),
         throwsDiskFull,
       );
       expect(db.intakeBox.values.single.amount, 100);
       expect(totals(), [500, 100, 10, 30]);
 
       days.fail = false;
-      expect(await undo.undoIntake('toast', _day, loggedOn: loggedOn), isTrue);
+      expect(await undo.undoIntake('toast', loggedOn: loggedOn), isTrue);
       expect(db.intakeBox.values, isEmpty);
       expect(totals(), [300, 60, 8, 24]);
     });

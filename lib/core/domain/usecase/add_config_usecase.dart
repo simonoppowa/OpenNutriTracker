@@ -95,8 +95,16 @@ class AddConfigUsecase {
     await _configRepository.setConfigShowActivityTracking(show);
   }
 
+  Future<void> setConfigShareRecentFoods(bool value) async {
+    await _configRepository.setConfigShareRecentFoods(value);
+  }
+
   Future<void> setConfigShowMealMacros(bool show) async {
     await _configRepository.setConfigShowMealMacros(show);
+  }
+
+  Future<void> setConfigShowMealKcalTargets(bool show) async {
+    await _configRepository.setConfigShowMealKcalTargets(show);
   }
 
   Future<void> setSelectedLocale(String? locale) async {
@@ -113,6 +121,10 @@ class AddConfigUsecase {
 
   Future<void> setConfigDefaultToRawFoodUnits(bool value) async {
     await _configRepository.setConfigDefaultToRawFoodUnits(value);
+  }
+
+  Future<void> setConfigCompactLayout(bool value) async {
+    await _configRepository.setConfigCompactLayout(value);
   }
 
   Future<void> setConfigMealKcalSharesPct(Map<String, int> shares) async {
@@ -155,6 +167,10 @@ class AddConfigUsecase {
 
   Future<void> setConfigIsDemoData(bool isDemoData) async {
     await _configRepository.setIsDemoData(isDemoData);
+  }
+
+  Future<void> setConfigCustomTrackersEnabled(bool enabled) async {
+    await _configRepository.setConfigCustomTrackersEnabled(enabled);
   }
 
   Future<void> setConfigHealthImportEnabled(bool enabled) async {

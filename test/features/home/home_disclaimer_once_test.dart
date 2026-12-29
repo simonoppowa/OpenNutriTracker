@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
@@ -15,6 +16,7 @@ import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_det
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
+import '../../helpers/fake_kept_barcodes.dart';
 import '../../helpers/test_l10n.dart';
 
 /// Loads the way the real one does, and asks for the disclaimer until it is
@@ -112,6 +114,7 @@ void main() {
     locator
       ..registerSingleton<HomeBloc>(homeBloc)
       ..registerSingleton<ImportWorkoutsUsecase>(_FakeImportWorkouts())
+      ..registerSingleton<KeptBarcodeRepository>(FakeKeptBarcodeRepository())
       ..registerSingleton<MealDetailBloc>(_FakeMealDetailBloc())
       ..registerFactory<FastingBloc>(_FakeFastingBloc.new);
   });
