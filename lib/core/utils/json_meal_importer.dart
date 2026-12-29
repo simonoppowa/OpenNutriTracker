@@ -286,7 +286,11 @@ class JsonMealImporter {
         meal: converted?.meal ?? meal,
         dateTime: date,
       );
-      if (!_isStorable(intake)) {
+      // A serving that overflowed must not be taken for one never given, should
+      // the food drop a value that is not a real number (#1932).
+      final lostServing =
+          servingQuantity != null && intake.meal.servingQuantity == null;
+      if (lostServing || !_isStorable(intake)) {
         errors.add('Entry $entryNum: the numbers are too large or too small');
         continue;
       }
