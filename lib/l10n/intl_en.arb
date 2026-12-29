@@ -1623,6 +1623,14 @@
   "fastingWarningDecline": "Not for me",
   "fastingWarningAccept": "I understand, enable timer",
   "fastingPresetCustom": "Custom",
+  "fastingCustomHoursInvalid": "Enter whole hours from {min} to {max}.",
+  "@fastingCustomHoursInvalid": {
+    "description": "Under the field for the length of a fast, after an entry such as 16.5 or 0. The field itself ends with the word hours.",
+    "placeholders": {
+      "min": { "type": "int" },
+      "max": { "type": "int" }
+    }
+  },
   "fastingEndTimeLabel": "End time",
   "fastingEndTimePassed": "This time has passed. Choose another one.",
   "fastingStart": "Start timer",
