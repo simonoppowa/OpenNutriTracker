@@ -6,7 +6,6 @@ import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
-import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
@@ -167,20 +166,31 @@ class ImportDiaryHistoryUsecase {
         ),
     };
 
+    final config = await _configRepository.getConfig();
+    final today = DayBoundaryCalc.currentLogicalDayMinutes(
+      config.dayStartOffsetTotalMinutes,
+    );
+    final newPastDays = {
+      for (final day in added.keys)
+        if (!rows.containsKey(day) && DateTime.parse(day).isBefore(today)) day,
+    };
+
     try {
       // The rows go first. Entries without a row would get one at the next
       // start of the app, with the goal of the nearest day.
       await _trackedDayRepository.addAllTrackedDays([
-        for (final MapEntry(key: day, value: totals) in added.entries)
-          if (!rows.containsKey(day))
-            await _newRow(DateTime.parse(day), totals),
+        for (final day in newPastDays)
+          _pastRow(DateTime.parse(day), added[day]!),
       ]);
+      for (final day in added.keys) {
+        if (rows.containsKey(day) || newPastDays.contains(day)) continue;
+        await _addCurrentRow(DateTime.parse(day));
+      }
       await _intakeRepository.upsertAllIntakeDBOs([
         for (final intake in intakes) IntakeDBO.fromIntakeEntity(intake),
       ]);
       for (final MapEntry(key: day, value: totals) in added.entries) {
-        final row = rows[day];
-        if (row == null) continue;
+        if (newPastDays.contains(day)) continue;
         final old = before[DateTime.parse(day)]!;
         await _trackedDayRepository.reconcileDayTracked(
           DateTime.parse(day),
@@ -222,45 +232,29 @@ class ImportDiaryHistoryUsecase {
     }
   }
 
-  /// A row for a day that has none. What the goal was on a past day is not
-  /// in the file, so such a day gets no goal rather than today's; today and
-  /// planned days get the current one, as when logging on them.
-  Future<TrackedDayDBO> _newRow(DateTime day, _Totals totals) async {
-    final config = await _configRepository.getConfig();
-    final today = DayBoundaryCalc.currentLogicalDayMinutes(
-      config.dayStartOffsetTotalMinutes,
+  /// A past day that has no row. What its goal was is not in the file, so it
+  /// gets none rather than today's.
+  TrackedDayDBO _pastRow(DateTime day, _Totals totals) => TrackedDayDBO(
+    day: day,
+    calorieGoal: 0,
+    caloriesTracked: totals.kcal,
+    carbsTracked: totals.carbs,
+    fatTracked: totals.fat,
+    proteinTracked: totals.protein,
+  );
+
+  /// Today or a planned day that has no row gets one as when logging on it,
+  /// with the current goals and nothing tracked yet.
+  Future<void> _addCurrentRow(DateTime day) async {
+    final kcalGoal = await _getKcalGoalUsecase.getKcalGoal(
+      totalKcalActivitiesParam: 0,
     );
-    final isPast = day.isBefore(today);
-    final kcalGoal = isPast
-        ? 0.0
-        : await _getKcalGoalUsecase.getKcalGoal(totalKcalActivitiesParam: 0);
-    final nutrientGoals = isPast
-        ? const <String, double>{}
-        : NutrientGoalKeys.sanitise(config.userNutrientGoals);
-    return TrackedDayDBO(
-      day: day,
-      calorieGoal: kcalGoal,
-      caloriesTracked: totals.kcal,
-      carbsGoal: isPast
-          ? null
-          : await _getMacroGoalUsecase.getCarbsGoal(kcalGoal),
-      carbsTracked: totals.carbs,
-      fatGoal: isPast ? null : await _getMacroGoalUsecase.getFatsGoal(kcalGoal),
-      fatTracked: totals.fat,
-      proteinGoal: isPast
-          ? null
-          : await _getMacroGoalUsecase.getProteinsGoal(kcalGoal),
-      proteinTracked: totals.protein,
-      fibreGoal: nutrientGoals[NutrientGoalKeys.fibre],
-      satFatGoal: nutrientGoals[NutrientGoalKeys.satFat],
-      sugarsGoal: nutrientGoals[NutrientGoalKeys.sugars],
-      sodiumGoal: nutrientGoals[NutrientGoalKeys.sodium],
-      calciumGoal: nutrientGoals[NutrientGoalKeys.calcium],
-      ironGoal: nutrientGoals[NutrientGoalKeys.iron],
-      potassiumGoal: nutrientGoals[NutrientGoalKeys.potassium],
-      vitaminDGoal: nutrientGoals[NutrientGoalKeys.vitaminD],
-      vitaminB12Goal: nutrientGoals[NutrientGoalKeys.vitaminB12],
-      magnesiumGoal: nutrientGoals[NutrientGoalKeys.magnesium],
+    await _trackedDayRepository.addNewTrackedDayIfAbsent(
+      day,
+      kcalGoal,
+      await _getMacroGoalUsecase.getCarbsGoal(kcalGoal),
+      await _getMacroGoalUsecase.getFatsGoal(kcalGoal),
+      await _getMacroGoalUsecase.getProteinsGoal(kcalGoal),
     );
   }
 

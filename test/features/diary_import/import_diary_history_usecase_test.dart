@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
@@ -23,6 +26,7 @@ import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
 import 'package:opennutritracker/features/diary_import/domain/mfp_nutrition_file.dart';
 import 'package:opennutritracker/features/diary_import/domain/usecase/import_diary_history_usecase.dart';
 
+import '../../fixture/user_entity_fixtures.dart';
 import '../../helpers/fake_hive_db_provider.dart';
 import '../../helpers/hive_test_setup.dart';
 import 'mfp_test_file.dart';
@@ -108,6 +112,7 @@ void main() {
   late Box<IntakeDBO> intakeBox;
   late Box<TrackedDayDBO> dayBox;
   late Box<UserActivityDBO> activityBox;
+  late Box<UserDBO> userBox;
   late FakeHiveDBProvider db;
   late ConfigDataSource config;
   late _FailingIntakes intakes;
@@ -125,7 +130,9 @@ void main() {
     intakeBox = await Hive.openBox('diary_import_intake_$tag');
     dayBox = await Hive.openBox('diary_import_day_$tag');
     activityBox = await Hive.openBox('diary_import_activity_$tag');
+    userBox = await Hive.openBox('diary_import_user_$tag');
     db = FakeHiveDBProvider(
+      userBox: userBox,
       configBox: configBox,
       intakeBox: intakeBox,
       trackedDayBox: dayBox,
@@ -147,7 +154,7 @@ void main() {
 
   tearDown(() async {
     DayBoundaryCalc.clock = DateTime.now;
-    for (final box in [configBox, intakeBox, dayBox, activityBox]) {
+    for (final box in [configBox, intakeBox, dayBox, activityBox, userBox]) {
       await box.deleteFromDisk();
     }
   });
@@ -326,6 +333,28 @@ void main() {
         expect(dayBox.get('2024-06-16')!.calorieGoal, 2000);
       },
     );
+
+    // The rating of a day goes by the weight goal it was tracked under (#548).
+    test('a new row for today records the weight goal, as when logging on '
+        'it', () async {
+      await UserDataSource(db).saveUserData(
+        UserDBO.fromUserEntity(
+          UserEntityFixtures.elderlyLowActiveMaleWantingToGainWeight,
+        ),
+      );
+      await run(
+        entriesOf([
+          mfpLine('2024-06-14', 'Lunch'),
+          mfpLine('2024-06-15', 'Lunch'),
+        ]),
+      );
+      expect(dayBox.get('2024-06-14')!.weightGoal, isNull);
+      expect(
+        dayBox.get('2024-06-15')!.weightGoal,
+        UserWeightGoalDBO.gainWeight,
+      );
+      expect(dayBox.get('2024-06-15')!.caloriesTracked, 500);
+    });
 
     test('a new row for today has the nutrient goals of the user, one for a '
         'past day has none (#1316)', () async {
