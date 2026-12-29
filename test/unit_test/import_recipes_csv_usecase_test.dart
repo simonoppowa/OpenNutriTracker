@@ -146,6 +146,23 @@ void main() {
       },
     );
 
+    test('a row with a number that is not real never reaches save', () async {
+      final file = _writeTempCsv(
+        '${_header}Bad,,,,,Flour,,NaN,g,360,,,,,,\n'
+        'Endless,,Infinity,,,Flour,,110,g,360,,,,,,\n'
+        'Good,,,,,Flour,,110,g,360,,,,,,\n'
+        'Good,,,,,Sugar,,50,g,387,1e999,,,,,\n',
+      );
+      final repo = _FakeRecipeRepository();
+
+      final result = await _buildUsecase(repo, file).importFromPickedFile();
+
+      expect(result!.imported, 1);
+      expect(result.skippedRows, 3);
+      expect(repo.saved.single.name, 'Good');
+      expect(repo.saved.single.totalWeightG, 110);
+    });
+
     test('returns null when the picker is cancelled', () async {
       final repo = _FakeRecipeRepository();
       final usecase = ImportRecipesCsvUsecase(

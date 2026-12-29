@@ -906,14 +906,32 @@ void main() {
         'user_intake.csv': 'id,date_time\nmeal-a,not-a-date\n',
         'user_tracked_day.csv': '',
       },
-      // `Infinity` and `NaN` parse as doubles. Activities are written
+      // `1e999` and `NaN` parse as doubles. Activities are written
       // before intakes, so this also checks nothing is written before the
       // whole archive has been read.
-      'CSV, an id-less intake whose amount is Infinity': {
+      'CSV, an id-less intake whose amount overflows to Infinity': {
         'user_activity.csv': validActivityCsv,
         'user_intake.csv':
-            'id,date_time,amount\n,2026-10-01T08:00:00.000,Infinity\n',
+            'id,date_time,amount\n,2026-10-01T08:00:00.000,1e999\n',
         'user_tracked_day.csv': '',
+      },
+      // `DateTime.parse` reads these as 2 March, 1 January and 1 March.
+      'CSV, the second of two intakes on 30 February': {
+        'user_activity.csv': validActivityCsv,
+        'user_intake.csv':
+            'id,date_time,amount\nmeal-a,2026-10-01T08:00:00.000,80\n'
+            'meal-b,2026-02-30T08:00:00.000,80\n',
+        'user_tracked_day.csv': '',
+      },
+      'CSV, an activity in month 13': {
+        'user_activity.csv': 'id,date,duration\nrun-a,2026-13-01,45\n',
+        'user_intake.csv': '',
+        'user_tracked_day.csv': '',
+      },
+      'CSV, a tracked day on 29 February of a common year': {
+        'user_activity.csv': validActivityCsv,
+        'user_intake.csv': '',
+        'user_tracked_day.csv': 'day,calorie_goal\n2026-02-29,2000\n',
       },
       'CSV, an activity whose duration is NaN': {
         'user_activity.csv': 'id,date,duration\n,2026-10-01T18:00:00.000,NaN\n',
@@ -939,5 +957,30 @@ void main() {
         expect(snapshot(), before);
       });
     });
+  });
+
+  // Builds up to 2.4.0 wrote an infinite value they had stored as the word.
+  test('a CSV backup with Infinity in it, as old builds wrote it, imports in '
+      'full', () async {
+    writeZip({
+      'user_activity.csv':
+          'id,date,duration\nrun-a,2026-10-01T18:00:00.000,45\n',
+      'user_intake.csv':
+          'id,date_time,amount,kcal_per_100g\n'
+          'meal-a,2026-10-01T08:00:00.000,80,Infinity\n'
+          'meal-b,2026-10-01T09:00:00.000,80,120\n',
+      'user_tracked_day.csv':
+          'day,calorie_goal,calories_tracked\n'
+          '2026-10-01T00:00:00.000,2000,Infinity\n',
+    });
+
+    expect(await usecase.importDataCsv(), isTrue);
+
+    expect(activityIds(), ['run-a']);
+    expect(intakeIds(), ['meal-a', 'meal-b']);
+    expect(trackedDayBox.values.single.calorieGoal, 2000);
+    // What was stored can be exported again.
+    jsonEncode([for (final i in intakeBox.values) i.toJson()]);
+    jsonEncode([for (final d in trackedDayBox.values) d.toJson()]);
   });
 }
