@@ -27,6 +27,7 @@ import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/core/utils/env.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/hive_storage_integrity_exception.dart';
+import 'package:opennutritracker/core/utils/profile_bootstrap.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/logger_config.dart';
@@ -45,6 +46,7 @@ import 'package:opennutritracker/features/onboarding/onboarding_screen.dart';
 import 'package:opennutritracker/features/fasting/presentation/fasting_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/screens/manage_profiles_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/weight_history_screen.dart';
+import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/import_recipe_scanner_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_builder_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_detail_screen.dart';
@@ -81,14 +83,37 @@ Future<void> main() async {
 /// Ends on the app or on a screen that says why not, never on neither.
 /// [locatorReady] is true for a retry after a start that got past the locator:
 /// that one holds services which already run, so it is not filled again.
-Future<void> _bootstrapApp({bool locatorReady = false}) async {
+/// [noProfileOpen] is why a failed profile switch left the running app without
+/// a profile: it goes straight to the screen, whose Retry opens one again.
+Future<void> _bootstrapApp({
+  bool locatorReady = false,
+  AsyncError? noProfileOpen,
+}) async {
   final log = Logger('main');
   try {
+    if (noProfileOpen != null) {
+      Error.throwWithStackTrace(noProfileOpen.error, noProfileOpen.stackTrace);
+    }
     if (!locatorReady) {
       // A start that stopped inside initLocator left registrations behind.
       await locator.reset();
-      await initLocator();
+      await initLocator(
+        // In this zone, not in that of the switch, which holds a lock.
+        onNoProfileOpen: Zone.current.bindBinaryCallbackGuarded(
+          (Object error, StackTrace stackTrace) => unawaited(
+            _bootstrapApp(
+              locatorReady: true,
+              noProfileOpen: AsyncError(error, stackTrace),
+            ),
+          ),
+        ),
+      );
       locatorReady = true;
+    } else if (locator<HiveDBProvider>().activeProfileId.isEmpty) {
+      await bootstrapActiveProfile(locator(), locator());
+      if (await locator<UserDataSource>().hasUserData()) {
+        ProfileSwitchCoordinator.reloadTabBlocs();
+      }
     }
     await _startApp();
   } on HiveStorageIntegrityException catch (error, stackTrace) {
@@ -106,7 +131,7 @@ Future<void> _bootstrapApp({bool locatorReady = false}) async {
       StorageRecoveryApp(
         errorCode: error.code,
         backupFolders: backupFolders,
-        onRetry: _bootstrapApp,
+        onRetry: () => _bootstrapApp(locatorReady: locatorReady),
         onSaveFiles: DataFilesCopy(errorCode: error.code).save,
         damagedBoxes: error.damagedBoxes,
         onRecover: error.recover,

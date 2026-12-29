@@ -73,7 +73,7 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
                       identifier: 'manage-profiles-delete',
                       child: IconButton(
                         icon: const Icon(Icons.delete_outline),
-                        onPressed: () => _onDelete(profile),
+                        onPressed: () => _deleteOrExplain(profile),
                       ),
                     ),
                 ],
@@ -91,6 +91,22 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
       ),
     );
     if (saved == true && mounted) setState(_reload);
+  }
+
+  /// Deleting the active profile first switches to another one. When that
+  /// fails, nothing was deleted, and the message says so.
+  Future<void> _deleteOrExplain(ProfileEntity profile) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final wasActive = profile.id == _activeId;
+    try {
+      await _onDelete(profile);
+    } catch (_) {
+      final activeId = locator<GetProfilesUsecase>().activeProfileId;
+      if (!wasActive || activeId != profile.id) rethrow;
+      if (messenger.mounted) {
+        ProfileSwitchCoordinator.showSwitchFailed(messenger);
+      }
+    }
   }
 
   Future<void> _onDelete(ProfileEntity profile) async {

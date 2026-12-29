@@ -159,7 +159,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 final locator = GetIt.instance;
 
-Future<void> initLocator() async {
+/// [onNoProfileOpen] is told when a failed profile switch could not go back
+/// either, see [SwitchProfileUsecase.switchProfile].
+Future<void> initLocator({
+  void Function(Object error, StackTrace stackTrace)? onNoProfileOpen,
+}) async {
   // Init secure storage and Hive database;
   final secureAppStorageProvider = SecureAppStorageProvider();
   final hiveDBProvider = HiveDBProvider();
@@ -467,6 +471,7 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       currentTrackedDayGoals: _currentTrackedDayGoals,
+      onNoProfileOpen: onNoProfileOpen,
       refreshTodayGoalsUsecase: RefreshTodayGoalsUsecase(
         locator(),
         locator(),
