@@ -434,6 +434,7 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      isOnScreen: FastingBloc.appIsOnScreen,
     ),
   );
 

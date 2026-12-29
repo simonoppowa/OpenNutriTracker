@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/data/dbo/app_theme_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
@@ -89,14 +90,34 @@ void main() {
   // ignore: unused_local_variable
   final _ = AppThemeDBO.system;
 
+  testWidgets('the app is off screen while hidden or paused', (tester) async {
+    final binding = tester.binding;
+    addTearDown(
+      () => binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed),
+    );
+    for (final (state, onScreen) in [
+      (AppLifecycleState.resumed, true),
+      (AppLifecycleState.inactive, true),
+      (AppLifecycleState.hidden, false),
+      (AppLifecycleState.paused, false),
+      (AppLifecycleState.hidden, false),
+      (AppLifecycleState.inactive, true),
+    ]) {
+      binding.handleAppLifecycleStateChanged(state);
+      expect(FastingBloc.appIsOnScreen(), onScreen, reason: '$state');
+    }
+  });
+
   group('FastingBloc', () {
     late _FakeFastingRepository fastingRepo;
     late _FakeConfigRepository configRepo;
     late FastingBloc bloc;
+    late bool onScreen;
 
     setUp(() {
       fastingRepo = _FakeFastingRepository();
       configRepo = _FakeConfigRepository(true);
+      onScreen = true;
       bloc = FastingBloc(
         GetConfigUsecase(configRepo),
         GetActiveFastingSessionUseCase(fastingRepo),
@@ -104,6 +125,7 @@ void main() {
         CancelFastingUseCase(fastingRepo),
         CompleteFastingUseCase(fastingRepo),
         AcknowledgeFastingWarningUseCase(configRepo),
+        isOnScreen: () => onScreen,
       );
     });
 
@@ -158,6 +180,27 @@ void main() {
         reason: 'the end is the target time, not the time of the tick',
       );
       expect(fastingRepo.lastUpdated!.cancelledAt, isNull);
+    });
+
+    test('a target reached in the background is stored once the app is back '
+        'on screen', () async {
+      bloc.add(const FastingStartRequested(0));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      Future<void> tick() async {
+        bloc.add(FastingTicked(DateTime.now().add(const Duration(seconds: 1))));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+
+      onScreen = false;
+      await tick();
+      expect(bloc.state, isA<FastingActive>());
+      expect(fastingRepo.updateCalls, 0);
+
+      onScreen = true;
+      await tick();
+      expect(bloc.state, isA<FastingCompleted>());
+      expect(fastingRepo.updateCalls, 1);
     });
 
     group('a 16 h fast opened after 20 h', () {

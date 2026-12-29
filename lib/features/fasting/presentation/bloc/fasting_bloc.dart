@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:logging/logging.dart';
@@ -125,6 +126,10 @@ class FastingBloc extends Bloc<FastingEvent, FastingState> {
   final CompleteFastingUseCase _complete;
   final AcknowledgeFastingWarningUseCase _acknowledge;
 
+  /// Whether the user can see the app. The timer can run on for a while after
+  /// the phone is locked, and a fast finished then was shown to nobody.
+  final bool Function() _isOnScreen;
+
   Timer? _ticker;
 
   FastingBloc(
@@ -133,14 +138,28 @@ class FastingBloc extends Bloc<FastingEvent, FastingState> {
     this._start,
     this._cancel,
     this._complete,
-    this._acknowledge,
-  ) : super(const FastingInitial()) {
+    this._acknowledge, {
+    bool Function() isOnScreen = _always,
+  }) : _isOnScreen = isOnScreen,
+       super(const FastingInitial()) {
     on<FastingLoadRequested>(_onLoad);
     on<FastingWarningAcknowledged>(_onAcknowledged);
     on<FastingStartRequested>(_onStart);
     on<FastingCancelRequested>(_onCancel);
     on<FastingTicked>(_onTick);
   }
+
+  static bool _always() => true;
+
+  /// False while the app is in the background or the phone is locked.
+  static bool appIsOnScreen() =>
+      switch (WidgetsBinding.instance.lifecycleState) {
+        AppLifecycleState.hidden ||
+        AppLifecycleState.paused ||
+        AppLifecycleState.detached => false,
+        // Null until the platform has said so for the first time.
+        AppLifecycleState.inactive || AppLifecycleState.resumed || null => true,
+      };
 
   Future<void> _onLoad(
     FastingLoadRequested event,
@@ -223,6 +242,8 @@ class FastingBloc extends Bloc<FastingEvent, FastingState> {
     if (current is! FastingActive) return;
     final updated = FastingActive(session: current.session, now: event.now);
     if (updated.hasReachedTarget) {
+      // Left to the first tick after the app is back.
+      if (!_isOnScreen()) return;
       await _finish(current.session, emit);
     } else {
       emit(updated);
