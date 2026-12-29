@@ -293,6 +293,10 @@ void main() {
     expect(profiles.profiles, hasLength(3));
     expect(find.text('Anna'), findsOneWidget);
     expect(find.text(l10nEn.profileActiveLabel), findsOneWidget);
+    // Until they reload, Home and the Diary drop every change, as they do
+    // after a switch that worked.
+    expect(home.loads, 1);
+    expect(trends.reloads, 1);
     expect(mainRoute, findsNothing);
     // What was loading during the attempt could not read the boxes.
     expect(home.loads, 1);

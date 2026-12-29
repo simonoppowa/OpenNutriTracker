@@ -537,6 +537,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     double dayKcalGoal,
     bool isHydrating,
   ) {
+    final double dayTotalHeight = dayKcalGoal > 0
+        ? DailyKcalOverview.heightOf(context)
+        : 0;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return CustomScrollView(
@@ -546,7 +549,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           pinned: true,
           backgroundColor: palette.surface,
           surfaceTintColor: Colors.transparent,
-          expandedHeight: dayKcalGoal > 0 ? 268 : 200,
+          expandedHeight: 200 + dayTotalHeight,
           // The real toolbar title slot, not FlexibleSpaceBar.title: that
           // widget bottom-anchors itself within the whole flexible-space
           // stack (which includes the `bottom` bar's height), so with the
@@ -565,7 +568,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
             ),
           ),
           bottom: PreferredSize(
-            preferredSize: Size.fromHeight(dayKcalGoal > 0 ? 68 : 0),
+            preferredSize: Size.fromHeight(dayTotalHeight),
             child: DailyKcalOverview(
               dayKcalConsumed: dayKcalConsumed,
               dayKcalGoal: dayKcalGoal,
@@ -574,9 +577,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           ),
           flexibleSpace: FlexibleSpaceBar(
             background: Padding(
-              padding: EdgeInsets.only(
-                bottom: dayKcalGoal > 0 ? 68 : 0,
-              ),
+              padding: EdgeInsets.only(bottom: dayTotalHeight),
               child: MealTitleExpanded(
                 meal: meal,
                 usesImperialUnits: _usesImperialUnits,
@@ -668,7 +669,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
               padding: const EdgeInsets.all(16.0),
               child: Column(
                 children: [
-                  Row(
+                  // One line where both fit, else the amount goes below.
+                  OverflowBar(
+                    alignment: MainAxisAlignment.start,
                     children: [
                       Text(
                         // A value the food lacks shows as missing, not as
@@ -695,8 +698,11 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                     ],
                   ),
                   const SizedBox(height: Dimens.spacing16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  // Side by side where they fit, else below each other.
+                  OverflowBar(
+                    alignment: MainAxisAlignment.spaceAround,
+                    overflowAlignment: OverflowBarAlignment.center,
+                    overflowSpacing: Dimens.spacing16,
                     children: [
                       MealDetailMacroNutrients(
                         typeString: S.of(context).carbsLabel,

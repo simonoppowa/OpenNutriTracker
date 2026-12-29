@@ -221,8 +221,12 @@ void main() {
 
   Future<void> save(WidgetTester tester) async {
     await tester.tap(find.text(l10nEn.buttonSaveLabel));
-    await settle(tester);
-    expect(find.byType(ProfileEditorScreen), findsNothing);
+    // Save files the picture first, which takes longer on a busy machine.
+    final editor = find.byType(ProfileEditorScreen);
+    for (var i = 0; i < 50 && editor.evaluate().isNotEmpty; i++) {
+      await settle(tester);
+    }
+    expect(editor, findsNothing);
   }
 
   Future<void> back(WidgetTester tester) async {

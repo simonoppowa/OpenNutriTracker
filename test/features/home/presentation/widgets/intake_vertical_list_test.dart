@@ -36,6 +36,9 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {}
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
   @override
+  bool get showsActiveProfile => true;
+
+  @override
   void add(HomeEvent event) {}
 }
 

@@ -13,6 +13,10 @@ import 'package:provider/provider.dart';
 /// Closes with the new amount, energy in kcal. Closes with null when there is
 /// nothing to store: on Cancel, and on OK with the amount it opened with.
 class EditActivityDialog extends StatefulWidget {
+  /// What the dialog returns when the user taps Delete. OK never returns
+  /// it: an amount of 0 or less is refused.
+  static const deleteResult = -1.0;
+
   final UserActivityEntity activityEntity;
 
   const EditActivityDialog({super.key, required this.activityEntity});
@@ -125,6 +129,18 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
         ],
       ),
       actions: [
+        // As in EditDialog: a way to delete that needs no long-press or drag.
+        Semantics(
+          identifier: 'edit-activity-delete',
+          child: TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () =>
+                Navigator.of(context).pop(EditActivityDialog.deleteResult),
+            child: Text(S.of(context).dialogDeleteLabel),
+          ),
+        ),
         TextButton(
           onPressed: () => _submit(usesKj: usesKj),
           child: Text(S.of(context).dialogOKLabel),
