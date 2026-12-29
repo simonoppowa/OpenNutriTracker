@@ -6,7 +6,7 @@ import 'package:opennutritracker/core/data/repository/prepared_food_repository.d
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/prepared_food_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
-import 'package:opennutritracker/core/domain/usecase/undo_logged_intake_usecase.dart';
+import 'package:opennutritracker/features/quick_snack/domain/usecase/undo_intake_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -100,7 +100,7 @@ class PreparedFoodTab extends StatelessWidget {
                 children: [
                   AutoSizeText(
                     food.meal.name ?? '',
-                    maxLines: 1,
+                    maxLines: 2,
                     minFontSize: 12,
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.titleMedium?.copyWith(
@@ -177,13 +177,13 @@ class PreparedFoodTab extends StatelessWidget {
       messenger,
       s.quickAddAddedSnack(mealName),
       action: SnackBarAction(
-        label: s.preparedFoodUndoLabel,
+        label: s.undoLabel,
         onPressed: () => _undo(
           messenger,
           s,
-          () => locator<UndoLoggedIntakeUsecase>().undo(
+          () => locator<UndoIntakeUsecase>().undoIntake(
             loggedId,
-            startedOn: startedOn,
+            loggedOn: startedOn,
           ),
         ),
       ),
@@ -206,7 +206,7 @@ class PreparedFoodTab extends StatelessWidget {
         messenger,
         s.preparedFoodRemovedLabel,
         action: SnackBarAction(
-          label: s.preparedFoodUndoLabel,
+          label: s.undoLabel,
           onPressed: () => _undo(messenger, s, () async {
             final restored = await withTrackedDayLockOnProfile(() async {
               await restore();

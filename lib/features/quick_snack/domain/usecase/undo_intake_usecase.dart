@@ -15,17 +15,15 @@ class UndoIntakeUsecase {
     this._addTrackedDayUsecase,
   );
 
-  /// Deletes the intake [intakeId] and takes it off the totals of [day], the
-  /// day it was logged with. Completes with false when there was nothing to
-  /// take back.
+  /// Deletes the intake [intakeId] and takes it off the totals of its day.
+  /// Completes with false when there was nothing to take back.
   ///
   /// The confirmation stays up while the user goes on, so the intake is read
   /// again here: one deleted in the meantime must not come off the day twice,
   /// and one whose amount was changed comes off with the new amount. After a
   /// profile switch since [loggedOn], the other profile is left alone.
   Future<bool> undoIntake(
-    String intakeId,
-    DateTime day, {
+    String intakeId, {
     required ProfileStamp loggedOn,
   }) async {
     final undone = await withTrackedDayLockOnProfile(() async {
@@ -33,11 +31,11 @@ class UndoIntakeUsecase {
       if (intake == null) return false;
       await _deleteIntakeUsecase.deleteIntake(intake);
       await _addTrackedDayUsecase.removeDayCaloriesTracked(
-        day,
+        intake.dateTime,
         intake.totalKcal,
       );
       await _addTrackedDayUsecase.removeDayMacrosTracked(
-        day,
+        intake.dateTime,
         carbsTracked: intake.totalCarbsGram,
         fatTracked: intake.totalFatsGram,
         proteinTracked: intake.totalProteinsGram,

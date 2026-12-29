@@ -34,7 +34,7 @@ import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
-import 'package:opennutritracker/core/domain/usecase/undo_logged_intake_usecase.dart';
+import 'package:opennutritracker/features/quick_snack/domain/usecase/undo_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
@@ -149,7 +149,7 @@ void main() {
   late _FailingTrackedDay trackedDay;
   late MealDetailBloc mealDetailBloc;
   late EatPreparedFoodUsecase eat;
-  late UndoLoggedIntakeUsecase undo;
+  late UndoIntakeUsecase undo;
 
   setUp(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -187,7 +187,11 @@ void main() {
       deleteIntake: DeleteIntakeUsecase(intakes),
     );
     eat = EatPreparedFoodUsecase(prepared, mealDetailBloc.storeIntake);
-    undo = UndoLoggedIntakeUsecase(intakes, trackedDay);
+    undo = UndoIntakeUsecase(
+      GetIntakeUsecase(intakes, RecipeRepository(RecipeDataSource(db))),
+      DeleteIntakeUsecase(intakes),
+      trackedDay,
+    );
   });
 
   tearDown(() async {
@@ -265,14 +269,14 @@ void main() {
     expect(await left(), isNull);
     expect(kcalToday(), 300);
 
-    expect(await undo.undo(id!, startedOn: startedOn), isTrue);
+    expect(await undo.undoIntake(id!, loggedOn: startedOn), isTrue);
 
     expect(await left(), 1);
     expect(intakeBox.isEmpty, isTrue);
     expect(kcalToday(), 0);
 
     // A second tap finds nothing and changes nothing.
-    expect(await undo.undo(id, startedOn: startedOn), isFalse);
+    expect(await undo.undoIntake(id, loggedOn: startedOn), isFalse);
     expect(await left(), 1);
     expect(kcalToday(), 0);
   });
@@ -511,7 +515,7 @@ void main() {
       final id = await eatPortions(food, 1);
       await withProfileSwitchLock(() async {});
 
-      expect(await undo.undo(id!, startedOn: startedOn), isFalse);
+      expect(await undo.undoIntake(id!, loggedOn: startedOn), isFalse);
       expect(intakeBox.length, 1);
       expect(kcalToday(), 300);
     });

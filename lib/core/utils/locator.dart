@@ -79,7 +79,6 @@ import 'package:opennutritracker/core/domain/usecase/send_intake_to_profiles_use
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/toggle_favourite_meal_usecase.dart';
-import 'package:opennutritracker/core/domain/usecase/undo_logged_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
@@ -544,9 +543,6 @@ Future<void> initLocator() async {
       locator(),
       (intake) => locator<MealDetailBloc>().storeIntake(intake),
     ),
-  );
-  locator.registerLazySingleton<UndoLoggedIntakeUsecase>(
-    () => UndoLoggedIntakeUsecase(locator(), locator()),
   );
   locator.registerLazySingleton<UndoIntakeUsecase>(
     () => UndoIntakeUsecase(locator(), locator(), locator()),

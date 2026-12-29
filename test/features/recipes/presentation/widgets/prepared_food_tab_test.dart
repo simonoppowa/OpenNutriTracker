@@ -7,7 +7,7 @@ import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/prepared_food_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
-import 'package:opennutritracker/core/domain/usecase/undo_logged_intake_usecase.dart';
+import 'package:opennutritracker/features/quick_snack/domain/usecase/undo_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -104,11 +104,14 @@ class _FakeConfigEntity extends Fake implements ConfigEntity {
   };
 }
 
-class _FakeUndo extends Fake implements UndoLoggedIntakeUsecase {
+class _FakeUndo extends Fake implements UndoIntakeUsecase {
   final undone = <String>[];
 
   @override
-  Future<bool> undo(String intakeId, {required ProfileStamp startedOn}) async {
+  Future<bool> undoIntake(
+    String intakeId, {
+    required ProfileStamp loggedOn,
+  }) async {
     undone.add(intakeId);
     return true;
   }
@@ -140,7 +143,7 @@ void main() {
         () => PreparedFoodBloc(repository),
       )
       ..registerSingleton<GetConfigUsecase>(_FakeConfig())
-      ..registerSingleton<UndoLoggedIntakeUsecase>(undo = _FakeUndo())
+      ..registerSingleton<UndoIntakeUsecase>(undo = _FakeUndo())
       ..registerSingleton<HomeBloc>(home = _FakeHome())
       ..registerSingleton<EatPreparedFoodUsecase>(
         EatPreparedFoodUsecase(repository, (intake) async {
@@ -329,7 +332,7 @@ void main() {
       repository.foods = [food(left: 1)];
       await pumpTab(tester);
       await eat(tester);
-      await tester.tap(find.text(l10nEn.preparedFoodUndoLabel));
+      await tester.tap(find.text(l10nEn.undoLabel));
       await tester.pumpAndSettle();
       expect(undo.undone, [logged.single.id]);
       expect(find.text(l10nEn.preparedFoodUndoErrorLabel), findsNothing);
@@ -341,7 +344,7 @@ void main() {
       await pumpTab(tester);
       await eat(tester);
       expect(find.text(l10nEn.preparedFoodSaveErrorLabel), findsOneWidget);
-      expect(find.text(l10nEn.preparedFoodUndoLabel), findsNothing);
+      expect(find.text(l10nEn.undoLabel), findsNothing);
     });
   });
 
@@ -424,7 +427,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Chili'), findsNothing);
 
-    await tester.tap(find.text(l10nEn.preparedFoodUndoLabel));
+    await tester.tap(find.text(l10nEn.undoLabel));
     await tester.pumpAndSettle();
     expect(find.text('Chili'), findsOneWidget);
   });

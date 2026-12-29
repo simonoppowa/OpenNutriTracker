@@ -2015,7 +2015,7 @@
   "@preparedFoodTabLabel": {
     "description": "Tab with food that was cooked ahead and is eaten over several days."
   },
-  "preparedFoodEmptyLabel": "Nothing prepared. Open a recipe, or the menu of a custom food, to keep portions for later.",
+  "preparedFoodEmptyLabel": "Nothing prepared. Open a recipe, or the menu of a custom meal, to keep portions for later.",
   "preparedFoodKeepLabel": "Keep portions for later",
   "preparedFoodPortionsLabel": "Portions",
   "preparedFoodPortionSizeLabel": "One portion ({unit})",
@@ -2037,7 +2037,6 @@
   "preparedFoodEatLabel": "Eat",
   "preparedFoodRemoveLabel": "Remove from prepared food",
   "preparedFoodRemovedLabel": "Removed from prepared food",
-  "preparedFoodUndoLabel": "Undo",
   "preparedFoodUndoErrorLabel": "Could not undo.",
   "preparedFoodSaveErrorLabel": "Could not save. Nothing was changed.",
   "preparedFoodLoadErrorLabel": "Could not load prepared food. Try again later.",
