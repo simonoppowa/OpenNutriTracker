@@ -57,6 +57,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         trackedDaysOffsetMinutes: (fields[40] as num?)?.toInt(),
         localeSyncSeeded: fields[41] as bool?,
         hasLeftTip: fields[42] as bool?,
+        showMealKcalTargets: fields[55] as bool?,
         trendsChartOrder: (fields[68] as List?)?.cast<dynamic>(),
         userFixedKcalGoal: (fields[43] as num?)?.toDouble(),
         reminderSkipsLoggedDays: fields[62] as bool?,
@@ -71,7 +72,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(48)
+      ..writeByte(49)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -162,6 +163,8 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..write(obj.userFixedKcalGoal)
       ..writeByte(48)
       ..write(obj.userNutrientGoals)
+      ..writeByte(55)
+      ..write(obj.showMealKcalTargets)
       ..writeByte(62)
       ..write(obj.reminderSkipsLoggedDays)
       ..writeByte(66)
@@ -246,6 +249,7 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
             ?.toInt(),
         localeSyncSeeded: json['localeSyncSeeded'] as bool?,
         hasLeftTip: json['hasLeftTip'] as bool?,
+        showMealKcalTargets: json['showMealKcalTargets'] as bool?,
         trendsChartOrder: json['trendsChartOrder'] as List<dynamic>?,
         userFixedKcalGoal: (json['userFixedKcalGoal'] as num?)?.toDouble(),
         reminderSkipsLoggedDays: json['reminderSkipsLoggedDays'] as bool?,
@@ -303,6 +307,7 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   'trackedDaysOffsetMinutes': instance.trackedDaysOffsetMinutes,
   'localeSyncSeeded': instance.localeSyncSeeded,
   'hasLeftTip': instance.hasLeftTip,
+  'showMealKcalTargets': instance.showMealKcalTargets,
   'shareRecentFoods': instance.shareRecentFoods,
   'trendsChartOrder': instance.trendsChartOrder,
   'userFixedKcalGoal': instance.userFixedKcalGoal,

@@ -118,5 +118,10 @@ class HomeLoadedState extends HomeState {
     waterGoalMl,
     waterIntakes,
     showActivityTracking,
+    // Without these, a load that differs only in its targets is dropped.
+    breakfastKcalTarget,
+    lunchKcalTarget,
+    dinnerKcalTarget,
+    snackKcalTarget,
   ];
 }

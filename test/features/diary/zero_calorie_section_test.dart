@@ -422,7 +422,7 @@ void main() {
   }
 
   for (final target in [null, 600.0]) {
-    testWidgets('the header of a section with 0 kcal stays as it was, '
+    testWidgets('the header of a section with 0 kcal shows them, '
         '${target == null ? 'without' : 'with'} a target', (tester) async {
       locator
         ..registerFactory<MealDetailBloc>(_MealDetail.new)
@@ -458,7 +458,9 @@ void main() {
       ];
       // The last one is the food's own row.
       expect(kcal, [
-        if (target != null) '0 / 600 ${l10nEn.kcalLabel}',
+        target != null
+            ? '0 / 600 ${l10nEn.kcalLabel}'
+            : '0 ${l10nEn.kcalLabel}',
         '0 ${l10nEn.kcalLabel}',
       ]);
     });
