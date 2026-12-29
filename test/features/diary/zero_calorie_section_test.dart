@@ -29,6 +29,7 @@ import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intakes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/delete_intakes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
@@ -266,6 +267,10 @@ void main() {
           _UpdateActivity(),
           getConfig,
           AddConfigUsecase(configRepository),
+          deleteIntakes: DeleteIntakesUsecase(
+            intakeRepository,
+            trackedDayRepository,
+          ),
         ),
       )
       ..registerFactory<MealDetailBloc>(
