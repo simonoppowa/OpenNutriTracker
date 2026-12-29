@@ -1,10 +1,10 @@
-import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_data_source.dart';
@@ -27,7 +27,6 @@ import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_breakdown_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
-import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
@@ -342,12 +341,11 @@ void main() {
       await openPage(tester, UserWeightGoalEntity.loseWeight, -0.5);
 
       addUser.fails = true;
-      final errors = <Object>[];
-      await runZonedGuarded(
-        () => pickGoal(tester, UserWeightGoalEntity.gainWeight),
-        (error, _) => errors.add(error),
+      await pickGoal(tester, UserWeightGoalEntity.gainWeight);
+      expect(
+        find.text(l10nEn.customMealsChangeFailedSnackbar),
+        findsOneWidget,
       );
-      expect(errors, [isStateError]);
       addUser.fails = false;
 
       expect((await userRepo.getUserData()).weeklyWeightGoalKg, -0.5);
