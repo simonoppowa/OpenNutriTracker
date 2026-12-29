@@ -38,6 +38,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
+import 'package:opennutritracker/features/onboarding/domain/usecase/restore_backup_usecase.dart';
 import 'package:opennutritracker/features/onboarding/onboarding_screen.dart';
 import 'package:opennutritracker/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
@@ -88,6 +89,11 @@ class _IdleTrendsBloc extends Cubit<TrendsState> implements TrendsBloc {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _NoRestore extends Fake implements RestoreBackupUsecase {
+  @override
+  Future<bool> hasUnfinishedRestore() async => false;
 }
 
 class _IdleOnboardingBloc extends Cubit<OnboardingState>
@@ -332,6 +338,7 @@ void main() {
       ..registerSingleton<TrendsBloc>(_IdleTrendsBloc())
       ..registerSingleton<ProfileBloc>(_IdleProfileBloc())
       ..registerSingleton<OnboardingBloc>(_IdleOnboardingBloc())
+      ..registerSingleton<RestoreBackupUsecase>(_NoRestore())
       ..registerSingleton<CalendarDayBloc>(_FakeCalendarDayBloc())
       ..registerSingleton<MealDetailBloc>(mealDetail)
       ..registerSingleton<ActivityDetailBloc>(_FakeActivityDetailBloc())
