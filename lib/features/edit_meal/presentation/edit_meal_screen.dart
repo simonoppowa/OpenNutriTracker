@@ -430,6 +430,13 @@ class _EditMealScreenState extends State<EditMealScreen> {
     return _convertToMetric(text, selectedUnit ?? _units[2]);
   }
 
+  /// The pack size in metric, which "Total amount" values are for. Null when
+  /// it is blank, 0 or no number.
+  double? get _packSize =>
+      _positive(_metricSizeText(_mealQuantityTextController));
+
+  bool get _totalHasNoPack => _isTotal && _packSize == null;
+
   static double? _positive(String text) {
     final value = text.toDoubleOrNull();
     return value != null && value > 0 ? value : null;
@@ -475,9 +482,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
   /// amount its values are for, which is what they stay true for.
   void _enterSimpleMode() {
     final hasNutrients = _nutrientControllers.any((c) => c.text.isNotEmpty);
-    final total = _isTotal
-        ? _positive(_metricSizeText(_mealQuantityTextController))
-        : null;
+    final total = _isTotal ? _packSize : null;
     final base = total ?? _positive(_advancedBaseText) ?? 100;
     final weight = _advancedCountsServings
         ? null
@@ -536,6 +541,16 @@ class _EditMealScreenState extends State<EditMealScreen> {
       .showSnackBar(
         SnackBar(content: Text(S.of(context).customMealServingWeightInvalid)),
       );
+
+  /// Names the field, which can be scrolled out of view.
+  void _showTotalHasNoPack() {
+    final s = S.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${s.mealSizeLabel}: ${s.bulkAddRowQuantityTooSmall}'),
+      ),
+    );
+  }
 
   Widget _getLoadingContent() {
     return const Center(child: CircularProgressIndicator());
@@ -621,6 +636,12 @@ class _EditMealScreenState extends State<EditMealScreen> {
                 // Without a readable weight the totals cannot be converted.
                 if (!toSimple && _servingWeightInvalid) {
                   _showServingWeightInvalid();
+                  return;
+                }
+                if (toSimple &&
+                    _totalHasNoPack &&
+                    _nutrientControllers.any((c) => c.text.isNotEmpty)) {
+                  _showTotalHasNoPack();
                   return;
                 }
                 setState(() {
@@ -738,6 +759,10 @@ class _EditMealScreenState extends State<EditMealScreen> {
             inputFormatters: CustomTextInputFormatter.doubleOnly(),
             decoration: InputDecoration(
               labelText: '${S.of(context).mealSizeLabel} ($unitSuffix)',
+              errorText: _totalHasNoPack
+                  ? S.of(context).bulkAddRowQuantityTooSmall
+                  : null,
+              errorMaxLines: 3,
               border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM),
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -1061,12 +1086,18 @@ class _EditMealScreenState extends State<EditMealScreen> {
         );
       } else {
         // Advanced mode: validate nutritional consistency (#213).
+        if (_totalHasNoPack) {
+          _showTotalHasNoPack();
+          return;
+        }
+        final packSize = _isTotal ? _packSize : null;
         final countsServings = _advancedCountsServings;
-        final baseText = _advancedBaseText;
+        // Totals are converted to per 100 below, whatever the base says.
+        final baseText = packSize != null ? '100' : _advancedBaseText;
         // Without a weight there is no amount to hold the values against.
         final baseQty = countsServings
             ? double.infinity
-            : double.tryParse(baseText) ?? 100.0;
+            : packSize ?? double.tryParse(baseText) ?? 100.0;
         // The energy field is rendered in the user's active unit (#177
         // follow-up). Parse it as that unit and immediately fold it back
         // to kcal — every downstream check, every persisted value, and
@@ -1115,7 +1146,8 @@ class _EditMealScreenState extends State<EditMealScreen> {
             enteredFat != null &&
             enteredProtein != null) {
           final totalMacros = enteredCarbs + enteredFat + enteredProtein;
-          if (totalMacros > baseQty * 1.05) {
+          // The same slack as above.
+          if (totalMacros > baseQty * 1.05 + 1e-6) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
@@ -1179,7 +1211,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
         final mealQuantity = _metricSizeText(_mealQuantityTextController);
         final servingQuantity = _metricSizeText(_servingQuantityTextController);
 
-        // Convert total → per-base-qty if in total input mode. kcalText
+        // Convert total → per 100 if in total input mode. kcalText
         // uses the already-kcal-folded value so kJ entries are persisted
         // in kcal regardless of the display unit.
         String kcalText = enteredKcal == null
@@ -1199,32 +1231,27 @@ class _EditMealScreenState extends State<EditMealScreen> {
         String vitaminB12Text = _nutrientScaler.textOf(
           _vitaminB12TextController,
         );
-        if (_isTotal) {
-          final mealQty = double.tryParse(mealQuantity) ?? 0.0;
-          final baseQtyForConversion =
-              double.tryParse(baseText) ?? 100.0;
-          if (mealQty > 0) {
-            String convertTotal(String text) {
-              final v = double.tryParse(text);
-              if (v == null) return text;
-              return ((v / mealQty) * baseQtyForConversion).toString();
-            }
-
-            kcalText = convertTotal(kcalText);
-            carbsText = convertTotal(carbsText);
-            fatText = convertTotal(fatText);
-            proteinText = convertTotal(proteinText);
-            fiberText = convertTotal(fiberText);
-            saturatedFatText = convertTotal(saturatedFatText);
-            sugarsText = convertTotal(sugarsText);
-            sodiumText = convertTotal(sodiumText);
-            calciumText = convertTotal(calciumText);
-            ironText = convertTotal(ironText);
-            potassiumText = convertTotal(potassiumText);
-            magnesiumText = convertTotal(magnesiumText);
-            vitaminDText = convertTotal(vitaminDText);
-            vitaminB12Text = convertTotal(vitaminB12Text);
+        if (packSize != null) {
+          String convertTotal(String text) {
+            final v = double.tryParse(text);
+            if (v == null) return text;
+            return ((v / packSize) * 100).toString();
           }
+
+          kcalText = convertTotal(kcalText);
+          carbsText = convertTotal(carbsText);
+          fatText = convertTotal(fatText);
+          proteinText = convertTotal(proteinText);
+          fiberText = convertTotal(fiberText);
+          saturatedFatText = convertTotal(saturatedFatText);
+          sugarsText = convertTotal(sugarsText);
+          sodiumText = convertTotal(sodiumText);
+          calciumText = convertTotal(calciumText);
+          ironText = convertTotal(ironText);
+          potassiumText = convertTotal(potassiumText);
+          magnesiumText = convertTotal(magnesiumText);
+          vitaminDText = convertTotal(vitaminDText);
+          vitaminB12Text = convertTotal(vitaminB12Text);
         }
 
         newMealEntity = _editMealBloc.createNewMealEntity(
