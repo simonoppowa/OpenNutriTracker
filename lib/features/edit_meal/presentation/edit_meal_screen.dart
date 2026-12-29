@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/update_logged_meal_usecase.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
@@ -16,6 +17,7 @@ import 'package:opennutritracker/core/presentation/widgets/user_image_picker_til
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/barcode_validator.dart';
+import 'package:opennutritracker/core/utils/try_camera.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
@@ -25,6 +27,7 @@ import 'package:opennutritracker/core/utils/food_name_validator.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
+import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -32,6 +35,7 @@ import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_
 import 'package:opennutritracker/features/edit_meal/presentation/widgets/default_meal_image.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/widgets/salt_field.dart';
 import 'package:opennutritracker/features/edit_meal/util/nutrient_field_scaler.dart';
+import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -430,6 +434,13 @@ class _EditMealScreenState extends State<EditMealScreen> {
     return _convertToMetric(text, selectedUnit ?? _units[2]);
   }
 
+  /// The pack size in metric, which "Total amount" values are for. Null when
+  /// it is blank, 0 or no number.
+  double? get _packSize =>
+      _positive(_metricSizeText(_mealQuantityTextController));
+
+  bool get _totalHasNoPack => _isTotal && _packSize == null;
+
   static double? _positive(String text) {
     final value = text.toDoubleOrNull();
     return value != null && value > 0 ? value : null;
@@ -475,9 +486,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
   /// amount its values are for, which is what they stay true for.
   void _enterSimpleMode() {
     final hasNutrients = _nutrientControllers.any((c) => c.text.isNotEmpty);
-    final total = _isTotal
-        ? _positive(_metricSizeText(_mealQuantityTextController))
-        : null;
+    final total = _isTotal ? _packSize : null;
     final base = total ?? _positive(_advancedBaseText) ?? 100;
     final weight = _advancedCountsServings
         ? null
@@ -536,6 +545,16 @@ class _EditMealScreenState extends State<EditMealScreen> {
       .showSnackBar(
         SnackBar(content: Text(S.of(context).customMealServingWeightInvalid)),
       );
+
+  /// Names the field, which can be scrolled out of view.
+  void _showTotalHasNoPack() {
+    final s = S.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${s.mealSizeLabel}: ${s.bulkAddRowQuantityTooSmall}'),
+      ),
+    );
+  }
 
   Widget _getLoadingContent() {
     return const Center(child: CircularProgressIndicator());
@@ -621,6 +640,12 @@ class _EditMealScreenState extends State<EditMealScreen> {
                 // Without a readable weight the totals cannot be converted.
                 if (!toSimple && _servingWeightInvalid) {
                   _showServingWeightInvalid();
+                  return;
+                }
+                if (toSimple &&
+                    _totalHasNoPack &&
+                    _nutrientControllers.any((c) => c.text.isNotEmpty)) {
+                  _showTotalHasNoPack();
                   return;
                 }
                 setState(() {
@@ -738,6 +763,10 @@ class _EditMealScreenState extends State<EditMealScreen> {
             inputFormatters: CustomTextInputFormatter.doubleOnly(),
             decoration: InputDecoration(
               labelText: '${S.of(context).mealSizeLabel} ($unitSuffix)',
+              errorText: _totalHasNoPack
+                  ? S.of(context).bulkAddRowQuantityTooSmall
+                  : null,
+              errorMaxLines: 3,
               border: const OutlineInputBorder(borderRadius: Dimens.borderRadiusM),
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -948,8 +977,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
           return s.ozUnit;
         case 'ml':
           return s.flOzUnit;
-        default:
-          return '${s.ozUnit}/${s.flOzUnit}';
+        // A size in g/ml is not converted, so it stays labelled that way.
       }
     }
     switch (unit) {
@@ -1061,12 +1089,18 @@ class _EditMealScreenState extends State<EditMealScreen> {
         );
       } else {
         // Advanced mode: validate nutritional consistency (#213).
+        if (_totalHasNoPack) {
+          _showTotalHasNoPack();
+          return;
+        }
+        final packSize = _isTotal ? _packSize : null;
         final countsServings = _advancedCountsServings;
-        final baseText = _advancedBaseText;
+        // Totals are converted to per 100 below, whatever the base says.
+        final baseText = packSize != null ? '100' : _advancedBaseText;
         // Without a weight there is no amount to hold the values against.
         final baseQty = countsServings
             ? double.infinity
-            : double.tryParse(baseText) ?? 100.0;
+            : packSize ?? double.tryParse(baseText) ?? 100.0;
         // The energy field is rendered in the user's active unit (#177
         // follow-up). Parse it as that unit and immediately fold it back
         // to kcal — every downstream check, every persisted value, and
@@ -1115,7 +1149,8 @@ class _EditMealScreenState extends State<EditMealScreen> {
             enteredFat != null &&
             enteredProtein != null) {
           final totalMacros = enteredCarbs + enteredFat + enteredProtein;
-          if (totalMacros > baseQty * 1.05) {
+          // The same slack as above.
+          if (totalMacros > baseQty * 1.05 + 1e-6) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
@@ -1179,7 +1214,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
         final mealQuantity = _metricSizeText(_mealQuantityTextController);
         final servingQuantity = _metricSizeText(_servingQuantityTextController);
 
-        // Convert total → per-base-qty if in total input mode. kcalText
+        // Convert total → per 100 if in total input mode. kcalText
         // uses the already-kcal-folded value so kJ entries are persisted
         // in kcal regardless of the display unit.
         String kcalText = enteredKcal == null
@@ -1199,32 +1234,27 @@ class _EditMealScreenState extends State<EditMealScreen> {
         String vitaminB12Text = _nutrientScaler.textOf(
           _vitaminB12TextController,
         );
-        if (_isTotal) {
-          final mealQty = double.tryParse(mealQuantity) ?? 0.0;
-          final baseQtyForConversion =
-              double.tryParse(baseText) ?? 100.0;
-          if (mealQty > 0) {
-            String convertTotal(String text) {
-              final v = double.tryParse(text);
-              if (v == null) return text;
-              return ((v / mealQty) * baseQtyForConversion).toString();
-            }
-
-            kcalText = convertTotal(kcalText);
-            carbsText = convertTotal(carbsText);
-            fatText = convertTotal(fatText);
-            proteinText = convertTotal(proteinText);
-            fiberText = convertTotal(fiberText);
-            saturatedFatText = convertTotal(saturatedFatText);
-            sugarsText = convertTotal(sugarsText);
-            sodiumText = convertTotal(sodiumText);
-            calciumText = convertTotal(calciumText);
-            ironText = convertTotal(ironText);
-            potassiumText = convertTotal(potassiumText);
-            magnesiumText = convertTotal(magnesiumText);
-            vitaminDText = convertTotal(vitaminDText);
-            vitaminB12Text = convertTotal(vitaminB12Text);
+        if (packSize != null) {
+          String convertTotal(String text) {
+            final v = double.tryParse(text);
+            if (v == null) return text;
+            return ((v / packSize) * 100).toString();
           }
+
+          kcalText = convertTotal(kcalText);
+          carbsText = convertTotal(carbsText);
+          fatText = convertTotal(fatText);
+          proteinText = convertTotal(proteinText);
+          fiberText = convertTotal(fiberText);
+          saturatedFatText = convertTotal(saturatedFatText);
+          sugarsText = convertTotal(sugarsText);
+          sodiumText = convertTotal(sodiumText);
+          calciumText = convertTotal(calciumText);
+          ironText = convertTotal(ironText);
+          potassiumText = convertTotal(potassiumText);
+          magnesiumText = convertTotal(magnesiumText);
+          vitaminDText = convertTotal(vitaminDText);
+          vitaminB12Text = convertTotal(vitaminB12Text);
         }
 
         newMealEntity = _editMealBloc.createNewMealEntity(
@@ -1266,6 +1296,8 @@ class _EditMealScreenState extends State<EditMealScreen> {
           newMealEntity,
           previous: _mealEntity,
         );
+        if (!mounted) return;
+        await _offerLoggedEntriesUpdate(newMealEntity);
       }
 
       // Still mounted, but no longer current, right after Back.
@@ -1275,7 +1307,7 @@ class _EditMealScreenState extends State<EditMealScreen> {
       } else {
         Navigator.of(context).pushNamedAndRemoveUntil(
           NavigationOptions.mealDetailRoute,
-          namedRouteOrFirst(NavigationOptions.addMealRoute),
+          bulkReviewOrNamedRoute(NavigationOptions.addMealRoute),
           arguments: MealDetailScreenArguments(
             newMealEntity,
             _intakeTypeEntity,
@@ -1417,6 +1449,81 @@ class _EditMealScreenState extends State<EditMealScreen> {
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: Text(
                 S.of(dialogContext).inconsistentNutritionWarningSaveAnyway,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Asks whether the diary entries already logged with [saved] take its new
+  /// values too, and updates them on a yes (#1467). Anything else, a tap
+  /// beside the dialog included, leaves them as logged.
+  ///
+  /// The meal is saved by now, so a failure here must not read as a failed
+  /// save, nor keep the editor open.
+  Future<void> _offerLoggedEntriesUpdate(MealEntity saved) async {
+    final LoggedMealUpdate? found;
+    try {
+      found = await _editMealBloc.findLoggedEntries(saved);
+    } catch (exception, stacktrace) {
+      log.warning('Could not look up the entries logged with a meal');
+      Sentry.captureException(exception, stackTrace: stacktrace);
+      return;
+    }
+    if (found == null || !mounted) return;
+    if (await _showUpdateEntriesDialog(found) != true) return;
+
+    var updated = false;
+    try {
+      updated = await _editMealBloc.updateLoggedEntries(saved, found);
+    } catch (exception, stacktrace) {
+      log.warning('Could not update the entries logged with a meal');
+      Sentry.captureException(exception, stackTrace: stacktrace);
+    }
+    if (updated) {
+      locator<HomeBloc>().add(const LoadItemsEvent());
+      reloadDiaryAndTrends();
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(S.of(context).editMealUpdateEntriesFailed)),
+      );
+    }
+  }
+
+  Future<bool?> _showUpdateEntriesDialog(LoggedMealUpdate found) {
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final s = S.of(dialogContext);
+        return AlertDialog(
+          title: Text(s.editMealUpdateEntriesTitle),
+          content: SingleChildScrollView(
+            child: Text(
+              [
+                s.editMealUpdateEntriesContent(found.count),
+                if (found.servingChanged) s.editMealUpdateEntriesServingNote,
+                if (found.otherUnitCount > 0)
+                  s.editMealUpdateEntriesOtherUnitNote(found.otherUnitCount),
+                if (found.hasOtherProfiles)
+                  s.editMealUpdateEntriesOtherProfilesNote,
+              ].join('\n\n'),
+            ),
+          ),
+          actions: [
+            Semantics(
+              identifier: 'edit-meal-entries-keep',
+              child: TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(s.editMealUpdateEntriesKeep),
+              ),
+            ),
+            Semantics(
+              identifier: 'edit-meal-entries-update',
+              child: TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(s.editMealUpdateEntriesAction),
               ),
             ),
           ],
@@ -1581,7 +1688,7 @@ class _EditMealBarcodeScanPageState extends State<_EditMealBarcodeScanPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _controller.dispose();
+    unawaited(tryCamera(_controller.dispose, _log));
     super.dispose();
   }
 
@@ -1592,9 +1699,12 @@ class _EditMealBarcodeScanPageState extends State<_EditMealBarcodeScanPage>
       case AppLifecycleState.detached:
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
-        unawaited(_controller.stop());
+        unawaited(tryCamera(_controller.stop, _log));
       case AppLifecycleState.resumed:
-        unawaited(_controller.start());
+        // Not a screen that is already closing, for example after a scan.
+        if (ModalRoute.of(context)?.isActive != false) {
+          unawaited(tryCamera(_controller.start, _log));
+        }
       case AppLifecycleState.inactive:
         break;
     }

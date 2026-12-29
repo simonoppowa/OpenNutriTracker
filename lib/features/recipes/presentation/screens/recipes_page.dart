@@ -174,7 +174,7 @@ class _RecipesPageState extends State<RecipesPage>
             DateTime.now(),
             MealEntity.empty(),
             IntakeTypeEntity.breakfast,
-            false,
+            _usesImperialUnits,
             editOnly: true,
           ),
         );
@@ -297,25 +297,21 @@ class _RecipesPageState extends State<RecipesPage>
                   ),
                 ),
               Expanded(
-                child: filtered.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(Dimens.spacing32),
-                          child: Text(
-                            S.of(context).recipesEmptyLabel,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyLarge
-                                ?.copyWith(color: palette.textMuted),
-                          ),
-                        ),
-                      )
-                    : Column(
-                        children: [
-                          if (_selectionMode)
-                            _buildSelectionBar(context, filtered),
-                          Expanded(
-                            child: ListView.builder(
+                child: Column(
+                  children: [
+                    // Stays while nothing matches, so the count always covers
+                    // what the delete button removes.
+                    if (_selectionMode) _buildSelectionBar(context, filtered),
+                    Expanded(
+                      child: filtered.isEmpty
+                          ? Center(
+                              child: Text(
+                                S.of(context).noResultsFound,
+                                style: Theme.of(context).textTheme.bodyLarge
+                                    ?.copyWith(color: palette.textMuted),
+                              ),
+                            )
+                          : ListView.builder(
                               // The list draws under the navigation bar
                               // (edge-to-edge), so its end clears the bar for
                               // the last recipe to be reachable.
@@ -361,9 +357,9 @@ class _RecipesPageState extends State<RecipesPage>
                                 );
                               },
                             ),
-                          ),
-                        ],
-                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           );

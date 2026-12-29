@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,7 +17,6 @@ import 'package:opennutritracker/features/diary/presentation/widgets/diary_sort_
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
-import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/core/utils/vertical_list_popup_menu_selections.dart';
@@ -35,38 +32,9 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 import '../../../../helpers/test_l10n.dart';
 
-/// What a drag between meals did, in order (#1317 review).
-final _dropLog = <String>[];
-
-/// Holds the add of a drag open, as a slow write would.
-Completer<void>? _addGate;
-
-/// Writes like the real blocs: each under the tracked-day lock.
-class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
-  @override
-  Future<bool> addIntake(
-    BuildContext context,
-    String unit,
-    String amountText,
-    IntakeTypeEntity type,
-    MealEntity meal,
-    DateTime day,
-  ) async {
-    final written = await withTrackedDayLockOnProfile(() async {
-      await _addGate?.future;
-      _dropLog.add('add');
-      return true;
-    });
-    if (written == null) _dropLog.add('add dropped');
-    return written ?? false;
-  }
-}
+class _FakeMealDetailBloc extends Fake implements MealDetailBloc {}
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
-  @override
-  Future<void> deleteIntakeItem(IntakeEntity intakeEntity) =>
-      withTrackedDayLock(() async => _dropLog.add('delete'));
-
   @override
   void add(HomeEvent event) {}
 }
@@ -680,85 +648,6 @@ void main() {
       expect(paragraph.size.height, lessThan(35));
     },
   );
-
-  testWidgets('a profile switch queued during a drag between meals waits '
-      'for the delete', (WidgetTester tester) async {
-    await tester.pumpWidget(
-      _wrapWithMaterial(
-        IntakeVerticalList(
-          day: DateTime(2026, 1, 1),
-          title: 'Lunch',
-          listIcon: Icons.lunch_dining_outlined,
-          addMealType: AddMealType.lunchType,
-          intakeList: const [],
-          usesImperialUnits: false,
-          onDeleteIntakeCallback: (_, _) {},
-        ),
-      ),
-    );
-    _dropLog.clear();
-    _addGate = Completer<void>();
-    addTearDown(() => _addGate = null);
-
-    final target = tester.widget<DragTarget<IntakeEntity>>(
-      find.byType(DragTarget<IntakeEntity>),
-    );
-    target.onAcceptWithDetails!(
-      DragTargetDetails(data: intakes.single, offset: Offset.zero),
-    );
-    await tester.pump();
-    // The switch takes the lock from the box swap on.
-    final switched = withProfileSwitchLock(
-      () async => _dropLog.add('switch'),
-    );
-    _addGate!.complete();
-    await tester.pump();
-    await switched;
-    await tester.pump();
-
-    expect(_dropLog, ['add', 'delete', 'switch']);
-  });
-
-  // The add inside the move cannot be dropped on its own, which would leave
-  // the delete to lose the entry: the move holds the lock a switch needs.
-  testWidgets('a drag between meals that a profile switch overtakes neither '
-      'adds nor deletes', (WidgetTester tester) async {
-    await tester.pumpWidget(
-      _wrapWithMaterial(
-        IntakeVerticalList(
-          day: DateTime(2026, 1, 1),
-          title: 'Lunch',
-          listIcon: Icons.lunch_dining_outlined,
-          addMealType: AddMealType.lunchType,
-          intakeList: const [],
-          usesImperialUnits: false,
-          onDeleteIntakeCallback: (_, _) {},
-        ),
-      ),
-    );
-    _dropLog.clear();
-    final target = tester.widget<DragTarget<IntakeEntity>>(
-      find.byType(DragTarget<IntakeEntity>),
-    );
-    void drop() => target.onAcceptWithDetails!(
-      DragTargetDetails(data: intakes.single, offset: Offset.zero),
-    );
-
-    final otherWrite = Completer<void>();
-    final writing = withTrackedDayLock(() => otherWrite.future);
-    final release = Completer<void>();
-    final switched = withProfileSwitchLock(() => release.future);
-    drop(); // Before the switch starts.
-    otherWrite.complete();
-    await writing;
-    await tester.pump();
-    drop(); // While it runs.
-    release.complete();
-    await switched;
-    await tester.pumpAndSettle();
-
-    expect(_dropLog, isEmpty);
-  });
 
   testWidgets('the section title is a heading and its menu names the section', (
     tester,

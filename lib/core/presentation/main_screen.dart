@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/add_item_bottom_sheet.dart';
 import 'package:opennutritracker/core/presentation/widgets/demo_mode_banner.dart';
@@ -16,9 +18,11 @@ import 'package:opennutritracker/features/home/home_page.dart';
 import 'package:opennutritracker/core/presentation/widgets/main_appbar.dart';
 import 'package:opennutritracker/features/profile/profile_page.dart';
 import 'package:opennutritracker/features/quick_snack/presentation/widgets/quick_snack_long_press.dart';
+import 'package:opennutritracker/features/settings/presentation/opened_file_dialogs.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -41,6 +45,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   /// screen twice — but it would spend two channel round trips finding out.
   bool _checkingHealthRationale = false;
 
+  /// Files other apps open with this one (#621).
+  late final _openedFileDialogs = OpenedFileDialogs(this);
+
   late List<Widget> _bodyPages;
   late List<PreferredSizeWidget> _appbarPages;
 
@@ -59,10 +66,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     });
     WidgetsBinding.instance.addObserver(this);
     _loadConfigDrivenUi();
+    _openedFileDialogs.start();
   }
 
   @override
   void dispose() {
+    _openedFileDialogs.stop();
     _diaryReloads.cancel();
     _diaryPickedDay.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -247,7 +256,19 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
   Future<void> _onFabPressed(BuildContext context) async {
     final day = _pickedDayInView ?? DateTime.now();
-    final config = await locator<GetConfigUsecase>().getConfig();
+    final ConfigEntity config;
+    try {
+      config = await locator<GetConfigUsecase>().getConfig();
+    } catch (error, stackTrace) {
+      Logger(
+        'MainScreen',
+      ).severe('Reading the settings for + failed', error, stackTrace);
+      Sentry.captureException(error, stackTrace: stackTrace);
+      // The sheet's own defaults: activities shown, metric, and no suggested
+      // meal, which could be one the user has switched off (#1305).
+      if (context.mounted) showAddItemBottomSheet(context, day: day);
+      return;
+    }
     if (!context.mounted) return;
     showAddItemBottomSheet(
       context,

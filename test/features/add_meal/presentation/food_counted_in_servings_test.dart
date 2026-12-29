@@ -394,7 +394,7 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('serving'), findsOneWidget);
+      expect(find.text(l10nEn.servingLabel), findsOneWidget);
     });
   });
 

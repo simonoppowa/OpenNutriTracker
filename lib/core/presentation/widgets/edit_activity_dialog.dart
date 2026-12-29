@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
+/// Asks for a new amount of a logged activity: its minutes, or the energy of
+/// a Custom one.
+///
+/// Closes with the new amount, energy in kcal. Closes with null when there is
+/// nothing to store: on Cancel, and on OK with the amount it opened with.
 class EditActivityDialog extends StatefulWidget {
   /// What the dialog returns when the user taps Delete. OK never returns
   /// it: an amount of 0 or less is refused.
@@ -22,6 +29,12 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
   late TextEditingController _quantityController;
   bool _didSeed = false;
 
+  /// The amount the field opened with, rounded as it is shown there.
+  double? _seeded;
+
+  /// Why OK did not close the dialog, until the amount is changed.
+  String? _error;
+
   bool get _isCustom => widget.activityEntity.physicalActivityEntity.isCustom;
 
   @override
@@ -34,6 +47,28 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
   void dispose() {
     _quantityController.dispose();
     super.dispose();
+  }
+
+  double? get _typed => _quantityController.text.toLenientDoubleOrNull();
+
+  void _submit({required bool usesKj}) {
+    final typed = _typed;
+    // Before the checks: a stored amount can be so small that it shows as 0.
+    if (typed == _seeded) {
+      Navigator.of(context).pop();
+      return;
+    }
+    if (typed == null || typed <= 0) {
+      setState(
+        () => _error = typed == null
+            ? S.of(context).bulkAddRowQuantityInvalid
+            : S.of(context).bulkAddRowQuantityTooSmall,
+      );
+      return;
+    }
+    Navigator.of(
+      context,
+    ).pop(_isCustom && usesKj ? UnitCalc.kjToKcal(typed) : typed);
   }
 
   @override
@@ -52,7 +87,8 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
       final displayValue = (_isCustom && usesKj)
           ? UnitCalc.kcalToKj(storedKcal)
           : storedKcal;
-      _quantityController.text = displayValue.toInt().toString();
+      _quantityController.text = displayValue.toQuantityText();
+      _seeded = _typed;
     }
 
     final suffix = _isCustom
@@ -61,7 +97,8 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
 
     return AlertDialog(
       title: Text(S.of(context).editItemDialogTitle),
-      // As in EditDialog: at a large font a small screen is shorter.
+      // As in EditDialog: with the error and a large font it can be taller
+      // than what a small screen leaves above the keyboard.
       scrollable: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -70,7 +107,13 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
             identifier: 'edit-activity-quantity-input',
             child: TextFormField(
               controller: _quantityController,
-              keyboardType: TextInputType.number,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: CustomTextInputFormatter.doubleOnly(),
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
               decoration: InputDecoration(
                 labelText: _isCustom
                     ? (usesKj
@@ -78,6 +121,8 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
                         : S.of(context).customActivityKcalLabel)
                     : S.of(context).quantityLabel,
                 suffixText: suffix,
+                errorText: _error,
+                errorMaxLines: 5,
               ),
             ),
           ),
@@ -97,15 +142,7 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
           ),
         ),
         TextButton(
-          onPressed: () {
-            final parsed = double.tryParse(_quantityController.text);
-            if (parsed != null && parsed > 0) {
-              final result = (_isCustom && usesKj)
-                  ? UnitCalc.kjToKcal(parsed)
-                  : parsed;
-              Navigator.of(context).pop(result);
-            }
-          },
+          onPressed: () => _submit(usesKj: usesKj),
           child: Text(S.of(context).dialogOKLabel),
         ),
         TextButton(
