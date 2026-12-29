@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/presentation/scanner_orientation_mixin.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/try_camera.dart';
 import 'package:opennutritracker/features/recipes/domain/entity/shared_recipe_payload.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -29,6 +31,8 @@ class ImportRecipeScannerScreen extends StatefulWidget {
 
 class _ImportRecipeScannerScreenState extends State<ImportRecipeScannerScreen>
     with WidgetsBindingObserver, ScannerOrientationMixin {
+  static final _log = Logger('ImportRecipeScannerScreen');
+
   bool _isProcessing = false;
   bool _handledInitialCode = false;
   late final MobileScannerController _cameraController;
@@ -45,7 +49,7 @@ class _ImportRecipeScannerScreenState extends State<ImportRecipeScannerScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    unawaited(_cameraController.dispose());
+    unawaited(tryCamera(_cameraController.dispose, _log));
     super.dispose();
   }
 
@@ -56,9 +60,12 @@ class _ImportRecipeScannerScreenState extends State<ImportRecipeScannerScreen>
       case AppLifecycleState.detached:
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
-        unawaited(_cameraController.stop());
+        unawaited(tryCamera(_cameraController.stop, _log));
       case AppLifecycleState.resumed:
-        unawaited(_cameraController.start());
+        // Not a screen that is already closing, for example after a scan.
+        if (ModalRoute.of(context)?.isActive != false) {
+          unawaited(tryCamera(_cameraController.start, _log));
+        }
       case AppLifecycleState.inactive:
         break;
     }

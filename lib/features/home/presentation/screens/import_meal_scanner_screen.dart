@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/presentation/scanner_orientation_mixin.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
+import 'package:opennutritracker/core/utils/try_camera.dart';
 import 'package:opennutritracker/features/home/domain/entity/shared_meal_payload.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/shared_meal_import_dialogs.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/shared_meal_importer.dart';
@@ -41,6 +43,8 @@ class ImportMealScannerScreen extends StatefulWidget {
 
 class _ImportMealScannerScreenState extends State<ImportMealScannerScreen>
     with WidgetsBindingObserver, ScannerOrientationMixin {
+  static final _log = Logger('ImportMealScannerScreen');
+
   late IntakeTypeEntity _intakeTypeEntity;
   late AddMealType _addMealType;
   late DateTime _day;
@@ -59,7 +63,7 @@ class _ImportMealScannerScreenState extends State<ImportMealScannerScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    unawaited(_cameraController.dispose());
+    unawaited(tryCamera(_cameraController.dispose, _log));
     super.dispose();
   }
 
@@ -70,9 +74,12 @@ class _ImportMealScannerScreenState extends State<ImportMealScannerScreen>
       case AppLifecycleState.detached:
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
-        unawaited(_cameraController.stop());
+        unawaited(tryCamera(_cameraController.stop, _log));
       case AppLifecycleState.resumed:
-        unawaited(_cameraController.start());
+        // Not a screen that is already closing, for example after a scan.
+        if (ModalRoute.of(context)?.isActive != false) {
+          unawaited(tryCamera(_cameraController.start, _log));
+        }
       case AppLifecycleState.inactive:
         break;
     }
