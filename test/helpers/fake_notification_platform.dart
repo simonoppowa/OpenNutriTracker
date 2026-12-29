@@ -26,6 +26,13 @@ class FakeNotificationPlatform {
   /// How often the app asked for the notification permission.
   int permissionRequests = 0;
 
+  /// What the system answers when asked whether notifications are allowed;
+  /// [permissionGranted] unless set. Runs per question, so it can also fail.
+  bool? Function()? permissionCheck;
+
+  /// Whether iOS delivers quietly, which it can without being asked.
+  bool provisional = false;
+
   /// When set, the next `zonedSchedule` fails, as a platform error would.
   bool failNextSchedule = false;
 
@@ -66,6 +73,11 @@ class FakeNotificationPlatform {
     return at.year == day.year && at.month == day.month && at.day == day.day;
   }
 
+  bool? _checkPermission() {
+    final check = permissionCheck;
+    return check == null ? permissionGranted : check();
+  }
+
   TestDefaultBinaryMessenger get _messenger =>
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
@@ -87,8 +99,15 @@ class FakeNotificationPlatform {
       }
       switch (call.method) {
         case 'requestNotificationsPermission':
+        case 'requestPermissions': // iOS
           permissionRequests++;
           return permissionGranted;
+        case 'areNotificationsEnabled':
+          return _checkPermission();
+        case 'checkPermissions': // iOS
+          final allowed = _checkPermission();
+          if (allowed == null) return null;
+          return {'isEnabled': allowed, 'isProvisionalEnabled': provisional};
         case 'zonedSchedule':
           if (failNextSchedule) {
             failNextSchedule = false;

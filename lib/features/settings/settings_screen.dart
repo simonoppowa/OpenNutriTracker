@@ -51,6 +51,7 @@ import 'package:opennutritracker/features/settings/presentation/widgets/diary_da
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_adjustment_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/macro_split_dialog.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/notifications_blocked_builder.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/nutrient_goals_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/per_meal_kcal_share_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/settings_rows.dart';
@@ -511,23 +512,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SettingsGroup(
                 palette: palette,
                 tiles: [
-                  _SettingsSwitchTile(
-                    palette: palette,
-                    icon: Icons.notifications_rounded,
-                    title: S.of(context).settingsNotificationsLabel,
-                    subtitle: state.notificationsEnabled
-                        ? S
-                              .of(context)
-                              .settingsNotificationsTimeLabel(
-                                _formatNotificationTime(
-                                  state.notificationHour,
-                                  state.notificationMinute,
-                                ),
-                              )
-                        : null,
-                    value: state.notificationsEnabled,
-                    onChanged: (bool value) =>
-                        _onNotificationToggled(context, value, state),
+                  // The saved setting stays on while the phone blocks the
+                  // reminder; the row below still shows its time.
+                  NotificationsBlockedBuilder(
+                    enabled: state.notificationsEnabled,
+                    builder: (context, blocked) => _SettingsSwitchTile(
+                      palette: palette,
+                      icon: Icons.notifications_rounded,
+                      title: S.of(context).settingsNotificationsLabel,
+                      subtitle: blocked
+                          ? S.of(context).notificationsPermissionDeniedSnack
+                          : state.notificationsEnabled
+                          ? S
+                                .of(context)
+                                .settingsNotificationsTimeLabel(
+                                  _formatNotificationTime(
+                                    state.notificationHour,
+                                    state.notificationMinute,
+                                  ),
+                                )
+                          : null,
+                      value: state.notificationsEnabled,
+                      onChanged: (bool value) =>
+                          _onNotificationToggled(context, value, state),
+                    ),
                   ),
                   if (state.notificationsEnabled)
                     SettingsTile(

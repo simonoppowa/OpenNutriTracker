@@ -41,6 +41,10 @@ class _FastingScreenState extends State<FastingScreen> {
   late final AppLifecycleListener _resumeListener;
   bool _warningHandled = false;
 
+  /// Set by the Start button, so that only a fast started here, and not one
+  /// already running when the screen opens, reports blocked notifications.
+  bool _justStarted = false;
+
   @override
   void initState() {
     super.initState();
@@ -254,6 +258,7 @@ class _FastingScreenState extends State<FastingScreen> {
     // Read the clock again: the view can be up to one refresh old.
     final minutes = _selectedMinutes(widget.now());
     if (minutes > 0) {
+      _justStarted = true;
       _bloc.add(FastingStartRequested(minutes));
     } else {
       setState(() {});
@@ -541,8 +546,21 @@ class _FastingScreenState extends State<FastingScreen> {
     FastingActive state,
   ) async {
     final notificationService = locator<NotificationService>();
+    final justStarted = _justStarted;
+    _justStarted = false;
     final permitted = await notificationService.requestPermission();
-    if (!permitted) return;
+    if (!permitted) {
+      if (justStarted &&
+          await notificationService.areNotificationsBlocked() &&
+          context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(S.of(context).notificationsPermissionDeniedSnack),
+          ),
+        );
+      }
+      return;
+    }
     final when = state.session.startedAt.add(state.session.targetDuration);
     if (!when.isAfter(DateTime.now())) return;
     if (!context.mounted) return;

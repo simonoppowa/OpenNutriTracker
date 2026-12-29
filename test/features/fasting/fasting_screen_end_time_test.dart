@@ -57,6 +57,9 @@ class _FakeNotificationService extends Fake implements NotificationService {
   Future<bool> requestPermission() async => false;
 
   @override
+  Future<bool> areNotificationsBlocked() async => false;
+
+  @override
   Future<void> cancelFastingComplete() async {}
 }
 

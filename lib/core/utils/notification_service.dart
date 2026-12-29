@@ -100,6 +100,36 @@ class NotificationService {
     return false;
   }
 
+  /// Whether the phone keeps this app's notifications from showing. Only
+  /// reads the permission, never asks for it. False as well when it cannot be
+  /// read.
+  Future<bool> areNotificationsBlocked() async {
+    try {
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      if (android != null) {
+        return await android.areNotificationsEnabled() == false;
+      }
+      final ios = _plugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >();
+      final permissions = await ios?.checkPermissions();
+      return permissions != null &&
+          !permissions.isEnabled &&
+          !permissions.isProvisionalEnabled;
+    } catch (error, stackTrace) {
+      _log.warning(
+        'Could not read the notification permission',
+        error,
+        stackTrace,
+      );
+      return false;
+    }
+  }
+
   /// Schedules [reminder] for every day, replacing the one already pending.
   ///
   /// Deliberately no cancel first (#1389): if `zonedSchedule` then failed,
