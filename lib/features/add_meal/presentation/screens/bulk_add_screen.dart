@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:logging/logging.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -13,6 +12,7 @@ import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
 import 'package:opennutritracker/core/utils/ai_model_catalogue.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -1307,9 +1307,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       // Same shape the manual-entry field enforces, so the two paths accept
       // exactly the same input.
-      inputFormatters: [
-        FilteringTextInputFormatter.allow(bulkAddQuantityPattern),
-      ],
+      inputFormatters: CustomTextInputFormatter.doubleAsTyped(),
       decoration: InputDecoration(
         labelText: S.of(context).quantityLabel,
         isDense: true,

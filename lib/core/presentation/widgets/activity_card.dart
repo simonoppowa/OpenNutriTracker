@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/duration_display.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -81,7 +82,15 @@ class ActivityCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${activityEntity.duration.toInt()} ${S.of(context).minuteShortLabel}',
+                        // Custom activities can have no duration. An empty
+                        // text still takes its line, so the row stays as
+                        // tall as its neighbours.
+                        activityEntity.duration > 0
+                            ? formatMinutes(
+                                S.of(context),
+                                activityEntity.duration,
+                              )
+                            : '',
                         style: textTheme.bodySmall?.copyWith(color: palette.textMuted),
                       ),
                     ],

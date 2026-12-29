@@ -215,7 +215,7 @@ class _StatedAmount {
 
   /// True for an amount at either end of its part of the line, where the
   /// parser looks for one, that is written in a way it does not read:
-  /// `½ l Milch`, `2 chili di patate`. [textStatesAUnit] cannot vouch for it.
+  /// `500 mg Salz`, `1/12 l Milch`. [textStatesAUnit] cannot vouch for it.
   final bool isPastTheParser;
 
   _StatedAmount(
@@ -236,15 +236,7 @@ class _StatedAmount {
   }) {
     final (perUnit, unit) = _measureNamed(match[3]!)!;
 
-    // `1,000 g` is a thousand, and `1.500 kg` is one and a half.
-    final isGrouped =
-        perUnit != null &&
-        perUnit <= 1 &&
-        (unit == 'g' || unit == 'ml') &&
-        RegExp(r'^[1-9]\d{0,2}[.,]\d{3}$').hasMatch(match[2]!);
-    final each = isGrouped
-        ? double.parse(match[2]!.replaceAll(RegExp('[.,]'), ''))
-        : _readNumber(match[2]!);
+    final each = _readNumberOf(match[3]!, match[2]!);
     final factors = [
       for (final factor in [match[1], match[5]])
         if (factor != null) _parseQuantity(factor),
@@ -422,10 +414,17 @@ const _unsigned = r'\d+(?:[.,]\d+)?';
 /// With the last one a Cyrillic letter, as a Russian keyboard has it.
 const _times = '[x×*х]';
 
-const _fractions = {'½': 1 / 2, '¼': 1 / 4, '¾': 3 / 4};
+/// Every sign [_fraction] matches.
+const _fractions = {
+  '½': 1 / 2, '¼': 1 / 4, '¾': 3 / 4, '⅓': 1 / 3, '⅔': 2 / 3, //
+  '⅕': 1 / 5, '⅖': 2 / 5, '⅗': 3 / 5, '⅘': 4 / 5, '⅙': 1 / 6, '⅚': 5 / 6,
+  '⅛': 1 / 8, '⅜': 3 / 8, '⅝': 5 / 8, '⅞': 7 / 8, //
+  '⅐': 1 / 7, '⅑': 1 / 9, '⅒': 1 / 10,
+};
 
 /// `1½`, `1 1/2` and `1/2` besides [_unsigned].
-const _anyNumber = '(?:\\d+\\s*)?[½¼¾]|(?:\\d+\\s+)?\\d+/[1-9]\\d*|$_unsigned';
+const _anyNumber =
+    '(?:\\d+\\s*)?$_fraction|(?:\\d+\\s+)?\\d+/[1-9]\\d*|$_unsigned';
 
 final _parserNumber = RegExp('^$_unsigned\$');
 final _parserUnit = RegExp(
@@ -436,13 +435,27 @@ final _parserUnit = RegExp(
 
 /// A number as [_anyNumber] matches it.
 double _readNumber(String raw) {
-  if (!raw.contains(RegExp('[½¼¾/]'))) return _parseQuantity(raw);
-  final mixed = RegExp(r'^(\d+)??\s*(?:([½¼¾])|(\d+)/(\d+))$').firstMatch(raw)!;
+  if (!raw.contains(RegExp('$_fraction|/'))) return _parseQuantity(raw);
+  final mixed = RegExp(
+    '^(\\d+)??\\s*(?:($_fraction)|(\\d+)/(\\d+))\$',
+  ).firstMatch(raw)!;
   // As doubles: a pasted line may hold more digits than an integer takes.
   final whole = mixed[1] == null ? 0 : double.parse(mixed[1]!);
   return whole +
       (_fractions[mixed[2]] ??
           double.parse(mixed[3]!) / double.parse(mixed[4]!));
+}
+
+/// [number] as it is meant before [unitWord]: `1,000 g` is a thousand, and
+/// `1.500 kg` is one and a half.
+double _readNumberOf(String? unitWord, String number) {
+  final isSmallUnit = switch (_measureNamed(unitWord ?? '')) {
+    (final perUnit?, 'g' || 'ml') => perUnit <= 1,
+    _ => false,
+  };
+  return isSmallUnit && RegExp(r'^[1-9]\d{0,2}[.,]\d{3}$').hasMatch(number)
+      ? double.parse(number.replaceAll(RegExp('[.,]'), ''))
+      : _readNumber(number);
 }
 
 /// `330 ml`, `3 x 330 ml` or `330 ml x 3`: factor, number, unit, and the `x 3`
