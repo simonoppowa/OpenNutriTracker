@@ -496,6 +496,39 @@ void main() {
     });
   });
 
+  test('a CSV backup brings back where a food comes from', () async {
+    IntakeDBO intake(String id, Map<String, dynamic> food) {
+      final json = _intakeJson(id);
+      (json['meal'] as Map<String, dynamic>).addAll(food);
+      return IntakeDBO.fromJson(json);
+    }
+
+    writeZip({
+      'user_activity.csv': '',
+      'user_intake.csv': CsvDataExporter.intakesToCsv([
+        intake('corrected', {'source': 'off', 'detailed': true}),
+        intake('bls', {
+          'source': 'fdc',
+          'backendSource': 'bls',
+          'machineTranslatedName': true,
+        }),
+      ]),
+      'user_tracked_day.csv': '',
+    });
+    expect(await usecase.importDataCsv(), isTrue);
+    // Importing the same file again changes nothing.
+    expect(await usecase.importDataCsv(), isTrue);
+
+    expect(intakeIds(), ['bls', 'corrected']);
+    final foods = {for (final i in intakeBox.values) i.id: i.meal};
+    final corrected = foods['corrected']!;
+    final bls = foods['bls']!;
+    expect(corrected.detailed, isTrue);
+    expect(corrected.backendSource, isNull);
+    expect(bls.backendSource, 'bls');
+    expect(bls.machineTranslatedName, isTrue);
+  });
+
   group('rows without an id', () {
     test('JSON: blank-id rows are kept apart, from each other and from '
         'stored rows', () async {

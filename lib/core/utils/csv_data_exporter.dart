@@ -77,6 +77,14 @@ class CsvDataExporter {
     // Mirrors `IntakeDBO.loggedUtcOffsetMinutes`: the zone `date_time` was
     // logged in. Absent from files of builds up to 2.7.0.
     'logged_utc_offset_minutes',
+    // Where the food comes from: `MealDBO.detailed`, without which a
+    // corrected Open Food Facts product is replaced by the original when
+    // opened, `backendSource`, without which every other database is
+    // credited to FoodData Central, and `machineTranslatedName`. Absent
+    // from files of builds up to 2.7.0.
+    'meal_detailed',
+    'meal_backend_source',
+    'meal_machine_translated_name',
   ];
 
   static const userActivityColumns = <String>[
@@ -169,6 +177,9 @@ class CsvDataExporter {
         _num(n.niacin100),
         _num(meal.dataVersion?.toDouble()),
         _offsetCell(intake.dateTime, intake.loggedUtcOffsetMinutes),
+        _flag(meal.detailed),
+        _cell(meal.backendSource),
+        _flag(meal.machineTranslatedName),
       ];
       buf.writeln(cells.join(','));
     }
@@ -277,6 +288,9 @@ class CsvDataExporter {
         servingUnit: _nullable(row['meal_serving_unit']),
         servingSize: _nullable(row['meal_serving_size']),
         source: _parseMealSource(row['meal_source']),
+        detailed: _parseFlag(row['meal_detailed']),
+        backendSource: _nullable(row['meal_backend_source']),
+        machineTranslatedName: _parseFlag(row['meal_machine_translated_name']),
         nutriments: nutriments,
         dataVersion: _double(row['meal_data_version'])?.toInt(),
       );
@@ -429,6 +443,25 @@ class CsvDataExporter {
     }
     return value;
   }
+
+  /// A nullable flag as `1` or `0`: a spreadsheet rewrites `true` in its own
+  /// language (`WAHR`), but leaves a number alone.
+  static String _flag(bool? value) => switch (value) {
+    null => '',
+    true => '1',
+    false => '0',
+  };
+
+  /// Reads [_flag] back, and `true` or `false` from other tools. Null when
+  /// the column or its value is missing.
+  static bool? _parseFlag(String? raw) => switch (raw?.trim().toLowerCase()) {
+    'true' => true,
+    'false' => false,
+    final value => switch (_double(value)) {
+      null => null,
+      final number => number != 0,
+    },
+  };
 
   static String? _nullable(String? cell) {
     if (cell == null) return null;
