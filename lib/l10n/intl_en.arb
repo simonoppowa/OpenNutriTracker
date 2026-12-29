@@ -1837,6 +1837,10 @@
   "aiAssistProbeCutOffLabel": "Checked — the model reached the length limit for its reply before it answered, so nothing was learned about it. Checking again will probably end the same way. Try a model that thinks less before it answers.",
   "aiAssistProbeTextFailedLabel": "Checked — the request was refused, or this model answered with no items. Typed meals are still read by the offline parser, and you can still try it.",
   "aiAssistProbePhotoFailedLabel": "Checked — the sample photo was refused, or this model answered with no items for it. Some models only read text. Reading a photo is not offered with this one.",
+  "aiAssistLoadFailedLabel": "Couldn't read your AI settings. Close this and try again.",
+  "@aiAssistLoadFailedLabel": {
+    "description": "Shown in the AI assist dialog instead of the form when the device's secure storage could not be read. The only button is Cancel."
+  },
   "aiAssistLoadModelsLabel": "Load models",
   "aiAssistPickModelLabel": "Choose a model",
   "aiAssistModelsUnreachableLabel": "Could not reach {host}. It may be asleep, on another network, or behind a VPN — type the model name instead.",

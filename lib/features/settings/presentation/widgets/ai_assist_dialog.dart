@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/presentation/ai_assist_summary.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/ai_model_catalogue.dart';
@@ -115,6 +116,8 @@ class AiAssistDialog extends StatefulWidget {
 }
 
 class _AiAssistDialogState extends State<AiAssistDialog> {
+  static final _log = Logger('AiAssistDialog');
+
   final _apiKeyController = TextEditingController();
   final _endpointController = TextEditingController();
   final _modelController = TextEditingController();
@@ -133,6 +136,10 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
   final _keyFieldKey = GlobalKey();
 
   bool _loading = true;
+
+  /// The keystore could not be read, so there is no form to show. [_loading]
+  /// stays set with it, which keeps OK away.
+  bool _loadFailed = false;
   bool _changed = false;
 
   AiProvider _provider = AiProvider.anthropic;
@@ -279,7 +286,7 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
     // the device *and when*. A fourth provider whose address is on the user's
     // own LAN does not get to quietly break that from a screen they may have
     // opened to change the theme. #738.
-    _load();
+    _loadOrSaySo();
     _endpointFocus.addListener(_onEndpointFocusChanged);
   }
 
@@ -345,6 +352,28 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
   /// are free to land in either order — and the loser used to win, repainting
   /// the dialog with the provider the user had already moved off.
   int _loadGeneration = 0;
+
+  /// [_load], or a message in place of the form when the keystore will not
+  /// answer. Without it the dialog showed its spinner for good.
+  Future<void> _loadOrSaySo() async {
+    var generation = _loadGeneration;
+    try {
+      // What Cancel puts back. A form without it could switch the provider
+      // with no way to undo that (#848).
+      await _providerOnOpen;
+      final load = _load();
+      generation = _loadGeneration;
+      await load;
+    } catch (e) {
+      _log.severe('Could not read the AI settings: ${e.runtimeType}');
+      // A newer read is out, and its answer is the one to show.
+      if (!mounted || generation != _loadGeneration) return;
+      setState(() {
+        _loading = true;
+        _loadFailed = true;
+      });
+    }
+  }
 
   /// Reads everything for whichever provider is active. Called again after a
   /// provider switch, because every field below the selector belongs to the
@@ -655,7 +684,7 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
     if (malformed) setState(() => _keyError = s.aiAssistKeyMalformedLabel);
     final apiKey = typedKey.isNotEmpty
         ? (malformed ? null : typedKey)
-        : await widget.storage.apiKeyForServer(typed, provider: provider);
+        : await _storedKeyFor(typed, provider);
     // Checked before sending as well as after: a lookup superseded while the
     // key was being read would otherwise still carry it to an address the
     // user has already moved on from.
@@ -682,6 +711,17 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
     });
   }
 
+  /// The stored key for [endpoint], or null when it cannot be read: the
+  /// server is then asked without one, as after a key that cannot be sent.
+  Future<String?> _storedKeyFor(String endpoint, AiProvider provider) async {
+    try {
+      return await widget.storage.apiKeyForServer(endpoint, provider: provider);
+    } catch (e) {
+      _log.severe('Could not read the stored key: ${e.runtimeType}');
+      return null;
+    }
+  }
+
   Future<void> _selectProvider(AiProvider provider) async {
     if (provider == _provider) return;
     // Written before the reload so the reload sees the new active provider.
@@ -690,7 +730,7 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
     await widget.storage.setActiveProvider(provider);
     _discardTypedKey();
     _changed = true;
-    await _load();
+    await _loadOrSaySo();
   }
 
   /// The write names the provider explicitly, so it always lands in the right
@@ -749,7 +789,13 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
   /// called, so a second back press arriving during the restore finds this
   /// already on its way out and does not pop the screen underneath as well.
   Future<void> _cancel() async {
-    await widget.storage.restoreActiveProviderTag(await _providerOnOpen);
+    try {
+      await widget.storage.restoreActiveProviderTag(await _providerOnOpen);
+    } catch (e) {
+      // Leaves anyway: this dialog has no other way out. An unread tag is
+      // never written back as null, which would delete the stored choice.
+      _log.severe('Could not put the AI provider back: ${e.runtimeType}');
+    }
     if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
     Navigator.of(context).pop(_changed);
   }
@@ -970,7 +1016,7 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
     if (!mounted) return;
     _discardTypedKey();
     _changed = true;
-    await _load();
+    await _loadOrSaySo();
   }
 
   /// The flag itself is not per provider, so the *write* is safe whoever is
@@ -1081,7 +1127,9 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
       // model-row test pins. Nothing is lost: the tile that opens this dialog
       // carries the badge, and the note below states what it means.
       title: Text(s.settingsAiAssistLabel),
-      content: _loading
+      content: _loadFailed
+          ? SingleChildScrollView(child: Text(s.aiAssistLoadFailedLabel))
+          : _loading
           ? const SizedBox(
               height: 64,
               child: Center(child: CircularProgressIndicator()),
