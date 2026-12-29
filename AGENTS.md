@@ -254,6 +254,7 @@ lib/
   features/       # One folder per screen/flow
     home/         # Dashboard with daily kcal/macro summary, water chip, fasting chip
     diary/        # Calendar-based food diary, micronutrient panel, sort controls
+    diary_import/ # Diary history from a MyFitnessPal export
     profile/      # User stats, BMI, goals, weight history chart
     add_meal/     # Food search (text + barcode) and meal logging
     meal_detail/  # Nutritional detail view for a food item, with daily kcal banner
@@ -345,6 +346,10 @@ Calculation utilities live in `lib/core/utils/calc/`:
 The Diary's Period summary exports the same formats limited to a range of days (#694); such a zip is not a backup.
 
 Settings screen exports to a `.zip` in one format, never both: JSON (canonical, re-importable) or CSV (flat, for spreadsheets; only intakes, activities, tracked days and the day boundary). User profile data (height, birthday, PAL, goal) and device-wide preferences are intentionally **not** included; each tracked day in the JSON does carry the weight goal it was tracked under, which decides how it is rated. Import rejects the whole zip before writing anything if a required file is missing or a file does not parse, and importing the same zip twice changes nothing. [`docs/export-format.md`](docs/export-format.md) lists every file and field, what is left out, and the merge rules. Settings → Import also supports a pasted JSON blob for ad-hoc meal imports.
+
+Settings → Import from MyFitnessPal (`lib/features/diary_import/`) adds the meals of another app's export to the diary. [`docs/diary-import.md`](docs/diary-import.md) holds the file format, the source of each fact about it and the rules.
+
+A tracked day with `calorieGoal` 0 has **no goal**: its past day was imported, or lies beside an imported one, and nobody knows what the goal was. Check `TrackedDayDBO.hasNoGoal` / `TrackedDayEntity.hasGoal` before you rate a day or change its goal.
 
 ## GitHub issue and PR templates
 

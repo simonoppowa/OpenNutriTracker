@@ -351,6 +351,10 @@ Such a row keeps the weight goal already stored for its day on the device, or
 else uses the limits of the other two goals. Importing never changes the goal
 in the profile.
 
+A `calorieGoal` of 0 with no macro goals means that no goal is known for the
+day. Past days that were [imported from MyFitnessPal](diary-import.md) are
+stored like this, and the app does not rate them.
+
 ### `weight_log.json`
 
 Array of weight readings, at most one per day:
@@ -741,7 +745,7 @@ Header lookup is case-insensitive.
 | Column              | Type   | Required | Notes                                |
 | ------------------- | ------ | -------- | ------------------------------------ |
 | `day`               | string | yes      | ISO-8601 date (start of day).        |
-| `calorie_goal`      | number | yes      |                                      |
+| `calorie_goal`      | number | yes      | 0 = no goal is known for the day.    |
 | `calories_tracked`  | number | yes      |                                      |
 | `carbs_goal`        | number | no       | g.                                   |
 | `carbs_tracked`     | number | no       | g.                                   |

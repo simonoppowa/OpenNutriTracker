@@ -295,6 +295,16 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                               ),
                             ],
                           ),
+                          if (!trackedDay.hasGoal)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: Dimens.spacing8,
+                              ),
+                              child: Text(
+                                S.of(context).diaryNoGoalForDayLabel,
+                                style: textTheme.bodySmall,
+                              ),
+                            ),
                           SizedBox(height: spacing.cardGap),
                           MacroNutrientsView(
                             totalCarbsIntake: _allIntakes
@@ -484,10 +494,11 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
     final displayActual = usesKilojoules
         ? UnitCalc.kcalToKj(clampedKcal).round()
         : clampedKcal.round();
+    final unit = usesKilojoules ? S.of(context).kjLabel : S.of(context).kcalLabel;
+    if (!trackedDay.hasGoal) return '$displayActual $unit';
     final displayGoal = usesKilojoules
         ? UnitCalc.kcalToKj(trackedDay.calorieGoal).round()
         : trackedDay.calorieGoal.round();
-    final unit = usesKilojoules ? S.of(context).kjLabel : S.of(context).kcalLabel;
     return '$displayActual/$displayGoal $unit';
   }
 

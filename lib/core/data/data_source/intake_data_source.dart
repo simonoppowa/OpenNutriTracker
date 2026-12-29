@@ -11,6 +11,7 @@ import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/utils/barcode_validator.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/logged_time.dart';
+import 'package:opennutritracker/core/utils/diary_import_meal_code.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 
@@ -246,7 +247,10 @@ class IntakeDataSource {
     // food corrected and logged again back uncorrected (#506).
     final byDay = [
       for (final intake in _intakeBox.values.toList().reversed)
-        (day: _dayNumberOf(intake), intake: intake),
+        // A meal's total from another app is a record of that day, not a food
+        // to log again, and an import brings thousands of them (#1641).
+        if (!isDiaryImportMealCode(intake.meal.code))
+          (day: _dayNumberOf(intake), intake: intake),
     ];
     // Unlike List.sort, this keeps the order of equal days.
     mergeSort(byDay, compare: (a, b) => b.day.compareTo(a.day));
