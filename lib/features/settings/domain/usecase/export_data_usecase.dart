@@ -255,7 +255,7 @@ class ExportDataUsecase {
   /// #1061 that matters to someone restoring a backup.
   ///
   /// Extracted from @AzazelSensei's #1083, which had the seam and the test
-  /// this exists for.
+  /// this exists for. The automatic export (#1356) uses it too.
   ///
   /// With a [range] the bundle is a part of the diary to hand to someone,
   /// not a backup (#694). It holds the intakes and activities listed on
@@ -264,7 +264,6 @@ class ExportDataUsecase {
   /// day (recipes, saved custom meals, favourites, weight log, templates,
   /// goal settings, health deletions) stays out. A row without an entry is
   /// left out because it would read as a day of 0 kcal.
-  @visibleForTesting
   Future<Archive> assembleArchive({
     required ExportFormat format,
     required String userActivityJsonFileName,
