@@ -197,8 +197,8 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   ) async {
     switch (action) {
       case _RecipeMenuAction.duplicate:
-        // Open the builder with a copy: drop the id (so save() assigns a new
-        // one) and append the localized "(copy)" suffix to the name. The
+        // Open the builder with a copy: drop the id (so the builder assigns a
+        // new one) and append the localized "(copy)" suffix to the name. The
         // user can rename before saving — common workflow is "tweak one
         // ingredient and save as new".
         final suffix = S.of(context).duplicateRecipeNameSuffix;
@@ -208,7 +208,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
         );
         // copyWith on RecipeEntity always carries the id forward; we want a
         // fresh one. The builder treats an empty id as a "create new"
-        // sentinel: it generates a UUID at save time.
+        // sentinel: it generates a UUID as it opens.
         final fresh = RecipeEntity(
           id: '',
           name: draft.name,

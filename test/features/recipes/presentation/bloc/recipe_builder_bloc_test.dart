@@ -141,7 +141,6 @@ void main() {
     });
 
     // Two taps on Save in one frame: the button only goes away with the next.
-    // A duplicate has no id before the save, so each save would make one.
     test('a second save of a duplicated recipe adds no second one', () async {
       bloc.add(InitializeBuilderEvent(
         existing: RecipeEntity(
@@ -227,8 +226,47 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(bloc.state.isExistingRecipe, isFalse);
-      expect(bloc.state.id, isNull);
+      expect(bloc.state.id, isNotEmpty);
       expect(bloc.state.name, 'Cake (copy)');
+      expect(bloc.loadedState!.savedContent, bloc.state.savedContent);
+    });
+
+    test('two copies get different ids, and each keeps its own', () async {
+      final duplicate = RecipeEntity(
+        id: '',
+        name: 'Cake (copy)',
+        description: null,
+        ingredients: [
+          RecipeIngredientEntity(
+            snapshotMeal: _meal('flour', kcal: 340),
+            amount: 100,
+            unit: 'g',
+            convertedAmountG: 100,
+          ),
+        ],
+        totalWeightG: 100,
+        aggregatedNutrimentsPer100: MealNutrimentsEntity.empty(),
+        createdAt: DateTime.utc(2024, 1, 1),
+        updatedAt: DateTime.utc(2024, 1, 1),
+        servingsCount: null,
+      );
+      final other = RecipeBuilderBloc(compute, save);
+      addTearDown(other.close);
+      bloc.add(InitializeBuilderEvent(existing: duplicate));
+      other.add(InitializeBuilderEvent(existing: duplicate));
+      await Future<void>.delayed(Duration.zero);
+      final id = bloc.state.id;
+      expect(other.state.id, isNot(id));
+
+      repo.failsOnce = true;
+      bloc.add(const SaveRecipeEvent());
+      await Future<void>.delayed(Duration.zero);
+      expect(bloc.state.saveError, SaveError.unknown);
+      expect(bloc.state.id, id);
+
+      bloc.add(const SaveRecipeEvent());
+      await Future<void>.delayed(Duration.zero);
+      expect(repo.saved.single.id, id);
     });
 
     // #1277: reopening a recipe whose total weight was entered by hand reset
