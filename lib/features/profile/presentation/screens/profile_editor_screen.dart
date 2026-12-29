@@ -1,11 +1,10 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/update_profile_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
+import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image_picker_tile.dart';
 import 'package:opennutritracker/core/utils/demo/unsplash_attribution.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -106,7 +105,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       ownerId: widget.profile.id,
       sourcePath: picked.path,
     );
-    FileImage(File(await UserImageStorage.absolutePath(relative))).evict();
+    await UserImage.photoChanged(relative);
     setState(() {
       _imagePath = relative;
       // importFrom deletes any stale credit sidecar, so re-read once.
@@ -118,6 +117,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
     final current = _imagePath;
     if (current == null) return;
     await UserImageStorage.delete(current);
+    await UserImage.photoChanged(current);
     setState(() {
       _imagePath = null;
       _imageCredit = null;
