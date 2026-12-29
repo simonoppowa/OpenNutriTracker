@@ -510,6 +510,16 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
       builder: (context) =>
           EditActivityDialog(activityEntity: activityEntity),
     );
+    if (newDuration == EditActivityDialog.deleteResult) {
+      // As in _onEditIntakeItem.
+      if (!mounted) return;
+      final delete = await showDialog<bool>(
+        context: this.context,
+        builder: (context) => const DeleteDialog(),
+      );
+      if (delete == true && mounted) _onDeleteActivityItem(activityEntity, day);
+      return;
+    }
     if (newDuration != null) {
       await _calendarDayBloc.updateUserActivityItem(
         activityEntity,

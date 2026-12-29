@@ -253,6 +253,7 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
             : dateLabel,
       ),
       trailing: IconButton(
+        tooltip: '${S.of(context).dialogDeleteLabel}: $displayStr, $dateLabel',
         icon: const Icon(Icons.delete_outline),
         onPressed: () => _onDelete(entry),
       ),

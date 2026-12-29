@@ -6,6 +6,10 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 class EditActivityDialog extends StatefulWidget {
+  /// What the dialog returns when the user taps Delete. OK never returns
+  /// it: an amount of 0 or less is refused.
+  static const deleteResult = -1.0;
+
   final UserActivityEntity activityEntity;
 
   const EditActivityDialog({super.key, required this.activityEntity});
@@ -57,6 +61,8 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
 
     return AlertDialog(
       title: Text(S.of(context).editItemDialogTitle),
+      // As in EditDialog: at a large font a small screen is shorter.
+      scrollable: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -78,6 +84,18 @@ class _EditActivityDialogState extends State<EditActivityDialog> {
         ],
       ),
       actions: [
+        // As in EditDialog: a way to delete that needs no long-press or drag.
+        Semantics(
+          identifier: 'edit-activity-delete',
+          child: TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () =>
+                Navigator.of(context).pop(EditActivityDialog.deleteResult),
+            child: Text(S.of(context).dialogDeleteLabel),
+          ),
+        ),
         TextButton(
           onPressed: () {
             final parsed = double.tryParse(_quantityController.text);
