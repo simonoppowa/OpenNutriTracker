@@ -11,6 +11,13 @@ class IntakeRepository {
 
   IntakeRepository(this._intakeDataSource);
 
+  /// See [IntakeDataSource.listen].
+  void listen(void Function() onChange) => _intakeDataSource.listen(onChange);
+
+  /// See [IntakeDataSource.hasIntakeOn].
+  Future<bool> hasIntakeOn(DateTime day, int dayStartMinutes) =>
+      _intakeDataSource.hasIntakeOn(day, dayStartMinutes);
+
   Future<void> addIntake(IntakeEntity intakeEntity) async {
     final intakeDBO = IntakeDBO.fromIntakeEntity(intakeEntity);
 
@@ -23,6 +30,10 @@ class IntakeRepository {
 
   Future<void> deleteIntake(IntakeEntity intakeEntity) async {
     await _intakeDataSource.deleteIntakeFromId(intakeEntity.id);
+  }
+
+  Future<void> deleteIntakes(Set<String> intakeIds) async {
+    await _intakeDataSource.deleteIntakes(intakeIds);
   }
 
   Future<IntakeEntity?> updateIntake(

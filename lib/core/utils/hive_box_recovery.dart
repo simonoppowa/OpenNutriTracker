@@ -95,6 +95,9 @@ class HiveBoxRecovery {
   /// Copies a box file to a path; tests replace it to fail or fall short.
   final Future<File> Function(File source, String path) copyFile;
 
+  /// How the names of the folders start that repairs put their copies in.
+  static const backupFolderPrefix = 'damaged-';
+
   static final _log = Logger('HiveBoxRecovery');
 
   static Future<File> _copy(File source, String path) => source.copy(path);
@@ -216,9 +219,9 @@ class HiveBoxRecovery {
         .split('.')
         .first
         .replaceAll(':', '-');
-    var backup = Directory('$directory/damaged-$stamp');
+    var backup = Directory('$directory/$backupFolderPrefix$stamp');
     for (var i = 2; await backup.exists(); i++) {
-      backup = Directory('$directory/damaged-$stamp-$i');
+      backup = Directory('$directory/$backupFolderPrefix$stamp-$i');
     }
     return backup.create();
   }
@@ -288,7 +291,8 @@ class HiveBoxRecovery {
       await for (final entity in Directory(directory).list(followLinks: false))
         if (entity is Directory) entity.path.split('/').last,
     ];
-    return names.where((name) => name.startsWith('damaged-')).toList()..sort();
+    return names.where((name) => name.startsWith(backupFolderPrefix)).toList()
+      ..sort();
   }
 
   File _hiveFile(String name) => File('$directory/$name.hive');
@@ -350,8 +354,8 @@ class HiveBoxRecovery {
       });
 
   /// Reads the frames of a box file up to the first one Hive would refuse,
-  /// then looks for the next intact one, and so on to the end.
-  @visibleForTesting
+  /// then looks for the next intact one, and so on to the end. Throws an
+  /// [Exception] when too much of it looks like frames to tell.
   static HiveBoxScan scan(Uint8List bytes, int keyCrc) {
     final keys = <Object>{};
     final intact = <(int, int)>[];

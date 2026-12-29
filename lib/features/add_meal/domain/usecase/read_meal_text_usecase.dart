@@ -105,7 +105,15 @@ class ReadMealTextUseCase {
   Future<MealTextReading> read(String input, {String? localeCode}) async {
     final parsed = parseMealText(input);
 
-    final selection = await _credentials.readSelection();
+    final AiSelection? selection;
+    try {
+      selection = await _credentials.readSelection();
+    } catch (e) {
+      // The type alone: what the platform puts in the error is not ours to
+      // vouch for, and this read carries the key.
+      _log.severe('Could not read the AI settings: ${e.runtimeType}');
+      return MealTextReading(parsed, usedModel: false);
+    }
     if (selection == null) {
       return MealTextReading(parsed, usedModel: false);
     }
