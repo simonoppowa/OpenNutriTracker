@@ -55,6 +55,9 @@ class _Profiles extends Fake
   String get activeProfileId => profiles.first.id;
 
   @override
+  ProfileEntity? getActiveProfile() => profiles.first;
+
+  @override
   Future<void> deleteProfile(ProfileEntity profile) async =>
       profiles.remove(profile);
 }
