@@ -6,6 +6,7 @@ import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_or_null.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
@@ -621,11 +622,15 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   /// from Home or the + button, and a day label when it was opened from a day
   /// in the Diary. The queries take a label, so both go through the rule the
   /// Diary files the entry by.
+  ///
+  /// When the settings cannot be read, the day starts at midnight, as it does
+  /// by default. That only decides whether to ask; the write reads the day
+  /// start itself.
   Future<({bool isToday})?> _checkForDuplicate() async {
     final getIntakeUsecase = locator<GetIntakeUsecase>();
-    final config = await locator<GetConfigUsecase>().getConfig();
-    final hours = config.dayStartOffsetHours;
-    final minutes = config.dayStartOffsetMinutes;
+    final config = await locator<GetConfigUsecase>().getConfigOrNull();
+    final hours = config?.dayStartOffsetHours ?? 0;
+    final minutes = config?.dayStartOffsetMinutes ?? 0;
     final day = DayBoundaryCalc.dayLabelOf(
       widget.day,
       DayBoundaryCalc.totalMinutesOf(hours, minutes),

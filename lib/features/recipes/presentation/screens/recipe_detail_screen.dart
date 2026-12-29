@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_or_null.dart';
 import 'package:opennutritracker/core/presentation/widgets/share_qr_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -257,7 +258,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   Future<void> _onLogPressed(BuildContext context, RecipeEntity recipe) async {
     final intakeType = await _pickIntakeType(context);
     if (intakeType == null || !context.mounted) return;
-    final config = await locator<GetConfigUsecase>().getConfig();
+    final config = await locator<GetConfigUsecase>().getConfigOrNull();
     if (!context.mounted) return;
     Navigator.of(context).pushNamed(
       NavigationOptions.mealDetailRoute,
@@ -265,7 +266,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
         recipe.toMealEntity(),
         intakeType,
         _day ?? DateTime.now(),
-        config.usesImperialFoodUnits,
+        config?.usesImperialFoodUnits ?? false,
       ),
     );
   }
