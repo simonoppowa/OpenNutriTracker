@@ -14,6 +14,12 @@ class HomeLoadingState extends HomeState {
   List<Object?> get props => [];
 }
 
+/// The data could not be read. Nothing from an earlier load is kept.
+class HomeFailedState extends HomeState {
+  @override
+  List<Object?> get props => [];
+}
+
 class HomeLoadedState extends HomeState {
   final bool showDisclaimerDialog;
   final double totalKcalDaily;

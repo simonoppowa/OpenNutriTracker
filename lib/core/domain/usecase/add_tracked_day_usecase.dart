@@ -1,4 +1,5 @@
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 
 class AddTrackedDayUsecase {
   final TrackedDayRepository _trackedDayRepository;
@@ -16,6 +17,22 @@ class AddTrackedDayUsecase {
   Future<void> reduceDayCalorieGoal(DateTime day, double amount) async {
     await _trackedDayRepository.reduceDayCalorieGoal(day, amount);
   }
+
+  /// Runs [change], which writes the food [intakeId] or the activity
+  /// [activityId] and its share of [day], as one step: when any of it fails,
+  /// both are put back as they were. Run it under the tracked-day lock, or it
+  /// can take another write back too.
+  Future<T> changeEntryOnDay<T>(
+    DateTime day,
+    Future<T> Function() change, {
+    String? intakeId,
+    String? activityId,
+  }) => _trackedDayRepository.changeEntryOnDay(
+    day,
+    change,
+    intakeId: intakeId,
+    activityId: activityId,
+  );
 
   Future<bool> hasTrackedDay(DateTime day) async {
     return await _trackedDayRepository.hasTrackedDay(day);
@@ -69,6 +86,23 @@ class AddTrackedDayUsecase {
     double caloriesTracked,
   ) async {
     await _trackedDayRepository.removeDayTrackedCalories(day, caloriesTracked);
+  }
+
+  /// Replaces the calorie goal and the macro goals of [day] in one write.
+  Future<void> updateDayGoals(
+    DateTime day, {
+    required double calorieGoal,
+    required double carbsGoal,
+    required double fatGoal,
+    required double proteinGoal,
+  }) async {
+    await _trackedDayRepository.updateDayMacroGoal(
+      day,
+      calorieGoal: calorieGoal,
+      carbGoal: carbsGoal,
+      fatGoal: fatGoal,
+      proteinGoal: proteinGoal,
+    );
   }
 
   Future<void> updateDayMacroGoals(
@@ -182,4 +216,16 @@ class AddTrackedDayUsecase {
       double calories, double carbs, double fat, double protein) async {
     await _trackedDayRepository.reconcileDayTracked(day, calories, carbs, fat, protein);
   }
+
+  /// Puts the totals of [day] back to what they were in [before], after a
+  /// write that failed half-way. Written back whole rather than subtracted: a
+  /// save that throws can leave its change in the cached row.
+  Future<void> restoreDayTracked(DateTime day, TrackedDayEntity before) =>
+      reconcileDayTracked(
+        day,
+        before.caloriesTracked,
+        before.carbsTracked ?? 0,
+        before.fatTracked ?? 0,
+        before.proteinTracked ?? 0,
+      );
 }

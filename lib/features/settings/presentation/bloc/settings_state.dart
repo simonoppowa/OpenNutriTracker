@@ -14,6 +14,12 @@ class SettingsLoadingState extends SettingsState {
   List<Object?> get props => [];
 }
 
+/// The settings could not be read. Nothing from an earlier load is kept.
+class SettingsFailedState extends SettingsState {
+  @override
+  List<Object?> get props => [];
+}
+
 class SettingsLoadedState extends SettingsState {
   final String versionNumber;
   final bool sendAnonymousData;

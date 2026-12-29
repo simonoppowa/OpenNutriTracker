@@ -25,6 +25,11 @@ class MainActivity : FlutterFragmentActivity() {
     private val healthRationaleChannelName = "com.opennutritracker/health_rationale"
     private val healthConnectChannelName = "com.opennutritracker/health_connect"
     private val deviceChannelName = "com.opennutritracker/device"
+    private val quickActionChannelName = "com.opennutritracker/quick_action"
+    private val openedFileChannelName = "com.opennutritracker/opened_file"
+
+    /** Tells Dart that a file is waiting in [OpenedFileInbox]. */
+    private var openedFileListener: (() -> Unit)? = null
 
     /**
      * Scope for the Health Connect reads, which are suspend functions.
@@ -176,6 +181,17 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             }
 
+        // Taps on the widget buttons (#832), which Dart pulls like the health
+        // rationale above and for the same reason.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, quickActionChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "consumePendingRequest" ->
+                        result.success(QuickActionActivity.takePending()?.id)
+                    else -> result.notImplemented()
+                }
+            }
+
         // Keeps the app's own language picker and Android's per-app language
         // picker (Settings -> Apps -> OpenNutriTracker -> Language) telling
         // the same story. Without this the OS picker is visible but inert for
@@ -199,6 +215,26 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        // Files other apps open with this one (#621), see [OpenFileActivity].
+        OpenedFileInbox.deleteLeftovers(applicationContext)
+        val openedFileChannel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, openedFileChannelName)
+        openedFileChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "takeOpenedFile" -> result.success(OpenedFileInbox.take())
+                else -> result.notImplemented()
+            }
+        }
+        val listener = { openedFileChannel.invokeMethod("openedFileArrived", null) }
+        openedFileListener = listener
+        OpenedFileInbox.listen(listener)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        openedFileListener?.let(OpenedFileInbox::stopListening)
+        openedFileListener = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     /**

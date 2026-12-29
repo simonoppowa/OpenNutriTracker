@@ -24,6 +24,8 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   the same reason: the rows are per-profile too. So is `isDemoData`:
 ///   it says whether *this* profile holds sample data, and onboarding a
 ///   second profile must not take the demo-mode banner off the first.
+///   The choice to share recent foods is here too, which each profile makes
+///   for itself (#1250).
 ///
 /// Reads merge the two — shared fields from the app box, personal fields
 /// from the active profile's box. Writes store a detached copy of the merged
@@ -56,6 +58,7 @@ class ConfigDataSource {
         : ConfigDBO.empty();
     if (profile != null) {
       merged.userKcalAdjustment = profile.userKcalAdjustment;
+      merged.userFixedKcalGoal = profile.userFixedKcalGoal;
       merged.userCarbGoalPct = profile.userCarbGoalPct;
       merged.userProteinGoalPct = profile.userProteinGoalPct;
       merged.userFatGoalPct = profile.userFatGoalPct;
@@ -69,12 +72,14 @@ class ConfigDataSource {
       merged.trackedDaysOffsetMinutes = profile.trackedDaysOffsetMinutes;
       merged.isDemoData = profile.isDemoData;
       merged.userNutrientGoals = profile.userNutrientGoals;
+      merged.shareRecentFoods = profile.shareRecentFoods;
     } else {
       // Explicitly clear personal fields so they don't leak from the
       // app box after a profile reset. A fresh profile therefore reads as
       // opted out of the health import with no watermark of its own, which
       // is what it is.
       merged.userKcalAdjustment = null;
+      merged.userFixedKcalGoal = null;
       merged.userCarbGoalPct = null;
       merged.userProteinGoalPct = null;
       merged.userFatGoalPct = null;
@@ -88,6 +93,7 @@ class ConfigDataSource {
       merged.trackedDaysOffsetMinutes = null;
       merged.isDemoData = null;
       merged.userNutrientGoals = null;
+      merged.shareRecentFoods = null;
     }
     return merged;
   }
@@ -270,6 +276,12 @@ class ConfigDataSource {
     await _update((c) => c.userKcalAdjustment = kcalAdjustment);
   }
 
+  /// Sets the fixed daily kcal goal (#671), or clears it with null so the
+  /// calculated goal applies again.
+  Future<void> setConfigFixedKcalGoal(double? kcal) async {
+    await _update((c) => c.userFixedKcalGoal = kcal);
+  }
+
   Future<void> setConfigCarbGoalPct(double carbGoalPct) async {
     await _update((c) => c.userCarbGoalPct = carbGoalPct);
   }
@@ -371,6 +383,15 @@ class ConfigDataSource {
     await _update((c) => c.defaultToRawFoodUnits = value);
   }
 
+  Future<void> setConfigShareRecentFoods(bool value) async {
+    await _update((c) => c.shareRecentFoods = value);
+  }
+
+  /// Whether the profile that owns [profileBox], which need not be the
+  /// active one, shares its recent foods (#1250).
+  static bool sharesRecentFoods(Box<ConfigDBO> profileBox) =>
+      profileBox.get(_configKey)?.shareRecentFoods ?? false;
+
   Future<void> setConfigMealKcalSharesPct(Map<String, int> shares) async {
     // Copy into a fresh map so Hive sees a distinct object reference on save.
     await _update((c) => c.mealKcalSharesPct = Map<String, int>.from(shares));
@@ -409,6 +430,10 @@ class ConfigDataSource {
     await _update(
       (c) => c.nutrientPanelVisibility = Map<String, bool>.from(visibility),
     );
+  }
+
+  Future<void> setConfigTrendsChartOrder(List<String> chartNames) async {
+    await _update((c) => c.trendsChartOrder = List.of(chartNames));
   }
 
   Future<void> setConfigDayStartOffsetHours(int hours) async {
@@ -457,6 +482,7 @@ class ConfigDataSource {
   /// null clears that override and the app falls back to its default.
   Future<void> setConfigGoalSettings({
     required double? kcalAdjustment,
+    required double? fixedKcalGoal,
     required double? carbGoalPct,
     required double? proteinGoalPct,
     required double? fatGoalPct,
@@ -466,6 +492,7 @@ class ConfigDataSource {
   }) async {
     await _update((c) {
       c.userKcalAdjustment = kcalAdjustment;
+      c.userFixedKcalGoal = fixedKcalGoal;
       c.userCarbGoalPct = carbGoalPct;
       c.userProteinGoalPct = proteinGoalPct;
       c.userFatGoalPct = fatGoalPct;

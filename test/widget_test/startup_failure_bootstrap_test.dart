@@ -13,8 +13,11 @@ import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:in_app_purchase_platform_interface/in_app_purchase_platform_interface.dart';
+import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/domain/usecase/create_profile_usecase.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:opennutritracker/main.dart' as app;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -374,6 +377,70 @@ void main(List<String> args) {
 
     await retry(tester);
     expectStarted();
+  });
+
+  testStart('a profile switch that leaves no profile open ends on the same '
+      'screen, and Retry opens the previous profile and repairs its days', (
+    tester,
+  ) async {
+    await bootstrap(tester);
+    expectStarted();
+    final database = locator<HiveDBProvider>();
+    final previousId = database.activeProfileId;
+    late File file;
+    await tester.runAsync(() async {
+      // What a repair of the food log leaves behind: a day total without its
+      // entries.
+      await database.trackedDayBox.put(
+        '2026-01-05',
+        TrackedDayDBO(
+          day: DateTime(2026, 1, 5),
+          calorieGoal: 2000,
+          caloriesTracked: 500,
+        ),
+      );
+      final next = await locator<CreateProfileUsecase>().createProfile(
+        name: 'Next',
+      );
+      // Neither the next profile nor, once closed, the previous one can be
+      // read any more.
+      boxFile(
+        HiveDBProvider.boxNameFor(HiveDBProvider.intakeBoxName, next.boxSuffix),
+      ).createSync();
+      for (final profile in ['', next.boxSuffix]) {
+        file = boxFile(
+          HiveDBProvider.boxNameFor(HiveDBProvider.intakeBoxName, profile),
+        );
+        Process.runSync('chmod', ['000', file.path]);
+      }
+      file = boxFile(HiveDBProvider.intakeBoxName);
+      Future<void> pumpUntil(Finder finder) async {
+        for (var i = 0; i < 400 && finder.evaluate().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await tester.pump();
+        }
+      }
+
+      await pumpUntil(find.byType(Navigator));
+      await locator<ProfileSwitchCoordinator>().switchTo(
+        tester.element(find.byType(Navigator)),
+        next,
+      );
+      await pumpUntil(find.textContaining('Error code'));
+    });
+    expectFailure('startup_file_access_denied');
+    expect(find.byType(app.OpenNutriTrackerApp), findsNothing);
+    await retry(tester);
+    expectFailure('startup_file_access_denied');
+
+    Process.runSync('chmod', ['600', file.path]);
+    await retry(tester);
+    expectStarted();
+    expect(locator<HiveDBProvider>(), same(database));
+    expect(database.activeProfileId, previousId);
+    expect(database.intakeBox.isOpen, isTrue);
+    expect(database.trackedDayBox.get('2026-01-05')!.caloriesTracked, 0);
+    expect(store.listeners, 1);
   });
 
   testStart('an error after the locator is ready keeps what it holds', (

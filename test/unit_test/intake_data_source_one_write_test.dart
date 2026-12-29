@@ -36,6 +36,21 @@ class _Unwritable extends IntakeDBO {
   String get unit => throw StateError('cannot be written');
 }
 
+/// A box that can only delete in one write: anything else throws.
+class _OneWriteBox extends Fake implements Box<IntakeDBO> {
+  final Map<int, IntakeDBO> rows;
+  final deletes = <List<dynamic>>[];
+
+  _OneWriteBox(this.rows);
+
+  @override
+  Map<dynamic, IntakeDBO> toMap() => rows;
+
+  @override
+  Future<void> deleteAll(Iterable<dynamic> keys) async =>
+      deletes.add(keys.toList());
+}
+
 /// Copying a meal section relies on this: its entries go to Hive in one
 /// write, so there is nothing to undo when that write fails.
 void main() {
@@ -64,5 +79,22 @@ void main() {
     box = await open();
     addTearDown(box.close);
     expect(box.values.map((dbo) => dbo.id), ['before'], reason: 'on disk');
+  });
+
+  test('deleting several is one write, with every copy of an id', () async {
+    final box = _OneWriteBox({
+      0: _dbo('one'),
+      1: _dbo('other'),
+      2: _dbo('two'),
+      3: _dbo('one'),
+    });
+
+    await IntakeDataSource(
+      FakeHiveDBProvider(intakeBox: box),
+    ).deleteIntakes({'one', 'two', 'gone'});
+
+    expect(box.deletes, [
+      [0, 2, 3],
+    ]);
   });
 }
