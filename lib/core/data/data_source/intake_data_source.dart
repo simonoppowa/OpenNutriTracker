@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/data/data_source/box_put_back.dart';
 import 'package:opennutritracker/core/data/data_source/box_upsert.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
@@ -144,6 +145,23 @@ class IntakeDataSource {
     return _intakeBox.get(copies.first.key);
   }
 
+  /// Runs [change] and puts every stored copy of [intakeId] back as it was
+  /// when that fails. See [BoxPutBack.putBackOnFailure].
+  Future<T> putBackOnFailure<T>(
+    String intakeId,
+    Future<T> Function() change,
+  ) => _intakeBox.putBackOnFailure(
+    change,
+    where: (dbo) => dbo.id == intakeId,
+    remember: (dbo) {
+      final IntakeDBO(:unit, :amount, :dateTime) = dbo;
+      return () => dbo
+        ..unit = unit
+        ..amount = amount
+        ..dateTime = dateTime;
+    },
+  );
+
   Future<IntakeDBO?> getIntakeById(String intakeId) async {
     return _intakeBox.values.firstWhereOrNull(
       (intake) => intake.id == intakeId,
@@ -152,6 +170,32 @@ class IntakeDataSource {
 
   Future<List<IntakeDBO>> getAllIntakes() async {
     return _intakeBox.values.toList();
+  }
+
+  /// Files every stored copy of [intakeId] under the meal [type], in one
+  /// write: all of them move or none. Returns false when there is none.
+  Future<bool> moveIntake(String intakeId, IntakeTypeDBO type) async {
+    final copies = {
+      for (final MapEntry(:key, :value) in _intakeBox.toMap().entries)
+        if (value.id == intakeId) key: value,
+    };
+    if (copies.isEmpty) return false;
+    final before = [for (final copy in copies.values) (copy, copy.type)];
+    // Changed in place: Hive detaches an object that another one replaces,
+    // and does not attach it again when the write fails. It could not be
+    // deleted after that.
+    for (final copy in copies.values) {
+      copy.type = type;
+    }
+    try {
+      await _intakeBox.putAll(copies);
+    } catch (_) {
+      for (final (copy, type) in before) {
+        copy.type = type;
+      }
+      rethrow;
+    }
+    return true;
   }
 
   /// Intakes of [intakeType] filed under the calendar day [day].

@@ -30,6 +30,19 @@ class TrackedDayRepository {
     }
   }
 
+  /// See [TrackedDayDataSource.changeEntryOnDay].
+  Future<T> changeEntryOnDay<T>(
+    DateTime day,
+    Future<T> Function() change, {
+    String? intakeId,
+    String? activityId,
+  }) => _trackedDayDataSource.changeEntryOnDay(
+    day,
+    change,
+    intakeId: intakeId,
+    activityId: activityId,
+  );
+
   Future<List<TrackedDayEntity>> getTrackedDayByRange(
     DateTime start,
     DateTime end,

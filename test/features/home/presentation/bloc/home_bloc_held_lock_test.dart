@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
@@ -185,6 +186,9 @@ void main() {
       configBox: await open<ConfigDBO>('config'),
       intakeBox: intakeBox,
       trackedDayBox: trackedDayBox,
+      // Empty: the activity fakes keep theirs in memory. An activity edit
+      // puts its stored copies back from here when it fails.
+      userActivityBox: await open<UserActivityDBO>('activity'),
     );
     final configDataSource = ConfigDataSource(db);
     await configDataSource.initializeConfig();

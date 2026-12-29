@@ -4,6 +4,8 @@ import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/features/recipes/util/ingredient_amount_text.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_nutriments_table.dart';
+import 'package:opennutritracker/features/recipes/util/missing_recipe_values.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class IngredientListItem extends StatelessWidget {
@@ -26,13 +28,19 @@ class IngredientListItem extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     final meal = ingredient.snapshotMeal;
-    final kcalPer100 = meal.nutriments.energyKcal100 ?? 0;
-    final contributionKcal = kcalPer100 * ingredient.convertedAmountG / 100;
     final amountText = ingredientAmountText(
       S.of(context),
       ingredient.amount,
       ingredient.unit,
     );
+    final missing = missingRecipeValues([ingredient]);
+    final kcalPer100 = meal.nutriments.energyKcal100;
+    final energyText = kcalPer100 == null
+        ? missingNutrientPlaceholder
+        : EnergyDisplay.formatWithUnit(
+            context,
+            kcalPer100 * ingredient.convertedAmountG / 100,
+          );
 
     return Material(
       color: Colors.transparent,
@@ -68,12 +76,18 @@ class IngredientListItem extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '$amountText · '
-                      '${EnergyDisplay.formatWithUnit(context, contributionKcal)}',
+                      '$amountText · $energyText',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.bodySmall?.copyWith(color: palette.textMuted),
                     ),
+                    if (missing.isNotEmpty)
+                      Text(
+                        missingRecipeValuesText(context, missing),
+                        style: textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.tertiary,
+                        ),
+                      ),
                   ],
                 ),
               ),

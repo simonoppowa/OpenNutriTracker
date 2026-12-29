@@ -15,6 +15,7 @@ import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_detai
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_builder_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/ingredient_list_item.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/recipe_nutrition_summary.dart';
+import 'package:opennutritracker/features/recipes/util/missing_recipe_values.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class RecipeDetailArguments {
@@ -162,6 +163,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
             nutrimentsPer100: recipe.aggregatedNutrimentsPer100,
             totalWeightG: recipe.totalWeightG,
             weightUnknown: recipe.isWeightUnknown,
+            missing: missingRecipeValues(recipe.ingredients),
           ),
           const SizedBox(height: Dimens.spacing24),
           Text(

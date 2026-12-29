@@ -36,7 +36,16 @@ class _FindsAnything implements SearchProductsUseCase {
         servingUnit: 'g',
         servingSize: '1 (50 g)',
         source: MealSourceEntity.off,
-        nutriments: MealNutrimentsEntity.empty(),
+        // A food without these is held back, not logged as 0.
+        nutriments: const MealNutrimentsEntity(
+          energyKcal100: 100,
+          carbohydrates100: 10,
+          fat100: 5,
+          proteins100: 5,
+          sugars100: null,
+          saturatedFat100: null,
+          fiber100: null,
+        ),
       ),
     ],
     remoteSourceEmpty: false,
