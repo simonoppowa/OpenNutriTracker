@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecase.dart';
 import 'package:opennutritracker/core/utils/app_const.dart';
 import 'package:opennutritracker/core/utils/app_locale_service.dart';
@@ -209,10 +210,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       buildWhen: (previous, current) =>
           !(previous is SettingsLoadedState && current is SettingsLoadingState),
       builder: (context, state) {
-        if (state is SettingsInitial) {
-          _settingsBloc.add(LoadSettingsEvent());
-        } else if (state is SettingsLoadingState) {
+        // Initial: initState has asked for the first load already.
+        if (state is SettingsInitial || state is SettingsLoadingState) {
           return const Center(child: CircularProgressIndicator());
+        } else if (state is SettingsFailedState) {
+          return _getFailedContent(context);
         } else if (state is SettingsLoadedState) {
           final isDark = Theme.of(context).brightness == Brightness.dark;
           final palette = isDark ? AppPalette.dark : AppPalette.light;
@@ -724,6 +726,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: AppBar(title: Text(S.of(context).settingsLabel)),
       body: body,
     );
+  }
+
+  Widget _getFailedContent(BuildContext context) {
+    final error = Padding(
+      padding: const EdgeInsets.all(Dimens.spacing16),
+      child: Center(
+        child: ErrorDialog(
+          errorText: S.of(context).errorLoadingData,
+          onRefreshPressed: () => _settingsBloc.add(LoadSettingsEvent()),
+          retryIdentifier: 'settings-retry',
+        ),
+      ),
+    );
+    // The You tab scrolls the embedded form.
+    return widget.embedded ? error : SingleChildScrollView(child: error);
   }
 
   String _formatNotificationTime(int hour, int minute) {
