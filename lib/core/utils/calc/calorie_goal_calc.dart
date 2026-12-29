@@ -44,7 +44,6 @@ class CalorieGoalCalc {
       baseAdjustment: baseAdjustment,
       currentWeightKg: userEntity.weightKG,
       targetWeightKg: userEntity.targetWeightKg,
-      goal: userEntity.goal,
       taperEnabled: caloriesTaperEnabled,
     );
     return getTdee(userEntity) +
@@ -74,11 +73,12 @@ class CalorieGoalCalc {
   /// instead of an ever-thinner slice.
   ///
   /// Returns the raw [baseAdjustment] when the taper is off, when no
-  /// [targetWeightKg] is set, or when the goal is maintenance. When the
-  /// taper is on:
+  /// [targetWeightKg] is set, or when there is no adjustment to scale.
+  /// When the taper is on:
   ///
   /// - Past the target (already reached or overshot, judged by the
-  ///   direction of [goal]): zero adjustment.
+  ///   direction of [baseAdjustment], which a weekly rate can set against
+  ///   the user's goal): zero adjustment.
   /// - Within [taperEndDistanceKg] of target: zero adjustment.
   /// - Beyond [taperStartDistanceKg]: full [baseAdjustment].
   /// - In between: linearly interpolated from full → zero.
@@ -86,20 +86,17 @@ class CalorieGoalCalc {
     required double baseAdjustment,
     required double currentWeightKg,
     required double? targetWeightKg,
-    required UserWeightGoalEntity goal,
     required bool taperEnabled,
   }) {
     if (!taperEnabled) return baseAdjustment;
     if (targetWeightKg == null) return baseAdjustment;
-    if (goal == UserWeightGoalEntity.maintainWeight) return baseAdjustment;
     if (baseAdjustment == 0) return baseAdjustment;
 
     final signedDistance = targetWeightKg - currentWeightKg;
-    // Direction-aware "past target" check: a user losing weight has
-    // reached the target once current ≤ target (signedDistance ≥ 0
-    // there means they still have weight to lose, ≤ 0 means done).
-    // For gainers it is the mirror image.
-    final reachedOrOvershot = goal == UserWeightGoalEntity.loseWeight
+    // Direction-aware "past target" check: a deficit has reached the
+    // target once current ≤ target (signedDistance ≥ 0). For a surplus
+    // it is the mirror image.
+    final reachedOrOvershot = baseAdjustment < 0
         ? signedDistance >= 0
         : signedDistance <= 0;
     if (reachedOrOvershot) return 0;

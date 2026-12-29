@@ -217,7 +217,6 @@ class KcalGoalBreakdownEntity extends Equatable {
       baseAdjustment: baseAdjustment,
       currentWeightKg: user.weightKG,
       targetWeightKg: user.targetWeightKg,
-      goal: user.goal,
       taperEnabled: user.caloriesTaperEnabled,
     );
 
