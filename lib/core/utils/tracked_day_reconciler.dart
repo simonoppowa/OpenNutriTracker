@@ -7,8 +7,8 @@ import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/utils/calc/activity_macro_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
-import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/tracked_day_total_repair.dart';
@@ -276,15 +276,21 @@ Future<int> reconcileTrackedDays(
     }
     final burnedMoved = day.burned - burnedOn(key);
     if (movesCredit && burnedMoved.abs() > _epsilon) {
-      final moved = MacroGramGoals.activityShare(
-        burnedMoved,
-        gramGoals: row.macroGoalsInGrams ?? false,
+      row.calorieGoal += burnedMoved;
+      final macros = _moveMacros(
+        (
+          carbs: row.carbsGoal ?? 0,
+          fat: row.fatGoal ?? 0,
+          protein: row.proteinGoal ?? 0,
+        ),
+        kcalAfter: row.calorieGoal,
+        burnedKcal: burnedMoved,
+        inGrams: row.macroGoalsInGrams ?? false,
       );
       row
-        ..calorieGoal += burnedMoved
-        ..carbsGoal = (row.carbsGoal ?? 0) + moved.carbs
-        ..fatGoal = (row.fatGoal ?? 0) + moved.fat
-        ..proteinGoal = (row.proteinGoal ?? 0) + moved.protein;
+        ..carbsGoal = macros.carbs
+        ..fatGoal = macros.fat
+        ..proteinGoal = macros.protein;
       changed = true;
     }
     if (changed) written[key] = row;
@@ -332,36 +338,46 @@ TrackedDayDBO? _newRow(
   final inGrams = nearest == null
       ? currentMacroGoalsInGrams
       : nearest.macroGoalsInGrams ?? false;
-  MacroGrams share(double burned) =>
-      MacroGramGoals.activityShare(burned, gramGoals: inGrams);
   TrackedDayGoals? base = currentGoals;
   if (nearest != null) {
     final burned = burnedOn(nearestKey!);
-    final credited = share(burned);
-    double? less(double? goal, double amount) =>
-        goal == null ? null : goal - amount;
+    final kcal = nearest.calorieGoal - burned;
+    final macros = _moveMacros(
+      (
+        carbs: nearest.carbsGoal,
+        fat: nearest.fatGoal,
+        protein: nearest.proteinGoal,
+      ),
+      kcalAfter: kcal,
+      burnedKcal: -burned,
+      inGrams: inGrams,
+    );
     base = (
-      kcal: nearest.calorieGoal - burned,
-      carbs: less(nearest.carbsGoal, credited.carbs),
-      fat: less(nearest.fatGoal, credited.fat),
-      protein: less(nearest.proteinGoal, credited.protein),
+      kcal: kcal,
+      carbs: macros.carbs,
+      fat: macros.fat,
+      protein: macros.protein,
       weightGoal: nearest.weightGoal,
     );
   }
   if (base == null) return null;
 
-  double? more(double? goal, double amount) =>
-      goal == null ? null : goal + amount;
-  final own = share(day.burned);
+  final kcalGoal = base.kcal + day.burned;
+  final macros = _moveMacros(
+    (carbs: base.carbs, fat: base.fat, protein: base.protein),
+    kcalAfter: kcalGoal,
+    burnedKcal: day.burned,
+    inGrams: inGrams,
+  );
   return TrackedDayDBO(
     day: date,
-    calorieGoal: base.kcal + day.burned,
+    calorieGoal: kcalGoal,
     caloriesTracked: day.kcal,
-    carbsGoal: more(base.carbs, own.carbs),
+    carbsGoal: macros.carbs,
     carbsTracked: day.carbs,
-    fatGoal: more(base.fat, own.fat),
+    fatGoal: macros.fat,
     fatTracked: day.fat,
-    proteinGoal: more(base.protein, own.protein),
+    proteinGoal: macros.protein,
     proteinTracked: day.protein,
     fibreGoal: nearest?.fibreGoal,
     satFatGoal: nearest?.satFatGoal,
@@ -609,3 +625,18 @@ Future<void> moveDayBoundary(
   final recorded = configDataSource.setConfigTrackedDaysOffsetMinutes(after);
   return Future.wait([configWritten, rowsWritten, recorded]);
 });
+
+/// [ActivityMacroCalc.move] for a day whose macro goals were set as a split;
+/// goals set in grams stay as they are when activities change (#642).
+DayMacroGoals _moveMacros(
+  DayMacroGoals goals, {
+  required double kcalAfter,
+  required double burnedKcal,
+  required bool inGrams,
+}) => inGrams
+    ? goals
+    : ActivityMacroCalc.move(
+        goals,
+        kcalAfter: kcalAfter,
+        burnedKcal: burnedKcal,
+      );

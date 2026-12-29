@@ -291,6 +291,23 @@ void main() {
       );
     });
 
+    testWidgets('counts one year in the singular', (tester) async {
+      final breakdown = KcalGoalBreakdownEntity.compute(
+        user: UserEntity(
+          birthday: DateTime.now().subtract(const Duration(days: 500)),
+          heightCM: 180,
+          weightKG: 80,
+          gender: UserGenderEntity.male,
+          goal: UserWeightGoalEntity.maintainWeight,
+          pal: UserPALEntity.active,
+        ),
+        totalKcalActivities: 0,
+      );
+      await _pump(tester, breakdown);
+
+      expect(find.text('1 year'), findsOneWidget);
+    });
+
     testWidgets('custom macro split is rendered with its own percentages', (
       tester,
     ) async {

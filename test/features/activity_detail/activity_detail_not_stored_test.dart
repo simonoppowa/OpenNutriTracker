@@ -256,6 +256,13 @@ void main() {
       // The page keeps its spinner, so this never settles.
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
+      await tester.enterText(
+        find.descendant(
+          of: find.bySemanticsIdentifier('activity-detail-quantity-input'),
+          matching: find.byType(EditableText),
+        ),
+        '30',
+      );
     }
 
     Future<void> tapAdd(WidgetTester tester) async {

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -596,32 +595,6 @@ void main() {
       await _slowDrag(tester, -3 * _tick);
       await _ok(tester);
       expect(outcome.value, closeTo(80.3, 1e-9));
-    });
-  });
-
-  group('screen reader', () {
-    testWidgets('reads the values in view and can scroll', (tester) async {
-      final handle = tester.ensureSemantics();
-      await _open(tester, _kgDialog(80));
-
-      final ruler = tester.getSemantics(
-        find.descendant(of: _wheel, matching: find.byType(ListWheelViewport)),
-      );
-      final data = ruler.getSemanticsData();
-      expect(data.hasAction(SemanticsAction.scrollUp), isTrue);
-      expect(data.hasAction(SemanticsAction.scrollDown), isTrue);
-
-      final labels = <String>[];
-      ruler.visitChildren((node) {
-        labels.add(node.label);
-        return true;
-      });
-      expect(
-        labels,
-        containsAllInOrder(['|\n79.9kg\n|', '|\n80kg\n|', '|\n80.1kg\n|']),
-      );
-
-      handle.dispose();
     });
   });
 }

@@ -100,6 +100,12 @@ class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {
     PhysicalActivityEntity activityEntity,
     DateTime day,
   ) async => await outcome?.call() ?? true;
+
+  @override
+  Future<bool> copyActivities(
+    List<UserActivityEntity> activities,
+    DateTime day,
+  ) async => await outcome?.call() ?? true;
 }
 
 /// Reads the profile's weight only once [_gate] opens.

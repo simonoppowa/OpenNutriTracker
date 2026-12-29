@@ -466,31 +466,30 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     String? message;
     var stored = true;
     try {
-      final String quantity;
-      final double burnedKcal;
+      final bool written;
       if (activity.isCustom) {
-        // Custom activities (#70) store the user-entered kcal directly — the
-        // MET formula would just return zero for them, so we pass the saved
-        // kcal figure through unchanged so a copied entry keeps its calories.
-        burnedKcal =
-            userActivityEntity.userKcal ?? userActivityEntity.burnedKcal;
-        quantity = burnedKcal.toString();
+        // Custom activities (#70) keep the kcal the user entered, and the
+        // minutes, which `persistActivity` has no place for.
+        written = await _activityDetailBloc.copyActivities([
+          userActivityEntity,
+        ], DateTime.now());
       } else {
         final user = await locator<GetUserUsecase>().getUserData();
-        burnedKcal = METCalc.getTotalBurnedKcal(
+        final burnedKcal = METCalc.getTotalBurnedKcal(
           user,
           activity,
           userActivityEntity.duration,
         );
-        quantity = userActivityEntity.duration.toString();
+        written =
+            startedOn.isCurrent &&
+            await _activityDetailBloc.persistActivity(
+              userActivityEntity.duration.toString(),
+              burnedKcal,
+              activity,
+              DateTime.now(),
+            );
       }
-      if (!startedOn.isCurrent ||
-          !await _activityDetailBloc.persistActivity(
-            quantity,
-            burnedKcal,
-            activity,
-            DateTime.now(),
-          )) {
+      if (!written) {
         stored = false;
         message = s.infoIntakeProfileChangedLabel;
       }

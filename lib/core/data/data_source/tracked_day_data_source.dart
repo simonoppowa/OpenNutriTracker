@@ -6,9 +6,9 @@ import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
+import 'package:opennutritracker/core/utils/calc/activity_macro_calc.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
-import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 
@@ -253,23 +253,32 @@ class TrackedDayDataSource {
     }
   }
 
-  /// Adds what an activity that burned [burnedKcal] is worth to the macro
-  /// goals of [day], or takes it off again when negative.
+  /// Moves the macro goals of [day] along with an activity that burned
+  /// [burnedKcal], down when negative. A day that holds a split keeps it, see
+  /// [ActivityMacroCalc.move]; call it after the calorie goal was moved.
   ///
   /// Goes by the mode the row's goals were set in, not the current setting
-  /// (#642): an activity that never raised a day's gram goals must not
-  /// lower them once the user is back on percentages.
+  /// (#642): gram goals do not move with activities, and an activity that
+  /// never raised a day's gram goals must not lower them once the user is
+  /// back on percentages.
   Future<void> addDayActivityMacroGoals(DateTime day, double burnedKcal) async {
     log.fine('Moving tracked day macro goals with an activity');
     final updateDay = await getTrackedDay(day);
-
-    if (updateDay != null && updateDay.macroGoalsInGrams != true) {
-      final share = MacroGramGoals.activityShare(burnedKcal, gramGoals: false);
-      updateDay.carbsGoal = (updateDay.carbsGoal ?? 0) + share.carbs;
-      updateDay.fatGoal = (updateDay.fatGoal ?? 0) + share.fat;
-      updateDay.proteinGoal = (updateDay.proteinGoal ?? 0) + share.protein;
-      await updateDay.save();
-    }
+    if (updateDay == null || updateDay.macroGoalsInGrams == true) return;
+    final goals = ActivityMacroCalc.move(
+      (
+        carbs: updateDay.carbsGoal ?? 0,
+        fat: updateDay.fatGoal ?? 0,
+        protein: updateDay.proteinGoal ?? 0,
+      ),
+      kcalAfter: updateDay.calorieGoal,
+      burnedKcal: burnedKcal,
+    );
+    updateDay
+      ..carbsGoal = goals.carbs
+      ..fatGoal = goals.fat
+      ..proteinGoal = goals.protein;
+    await updateDay.save();
   }
 
   Future<void> addDayMacroTracked(

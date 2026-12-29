@@ -21,6 +21,10 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// cares about target minutes, not which preset the minutes came from.
 const List<int> _presetHours = [13, 16, 18, 20, 36];
 
+/// The whole hours a custom fast can last.
+const int _minCustomHours = 1;
+const int _maxCustomHours = 96;
+
 class FastingScreen extends StatefulWidget {
   /// The clock the end time is worked out from; replaced in tests.
   final DateTime Function() now;
@@ -323,17 +327,36 @@ class _FastingScreenState extends State<FastingScreen> {
     final controller = TextEditingController(
       text: (_customHours ?? _selectedHours).toString(),
     );
+    final refused = ValueNotifier(false);
+    final fieldKey = GlobalKey();
     final result = await showDialog<int>(
       context: context,
       builder: (ctx) {
         return AlertDialog(
           shape: Dimens.shapeL,
+          scrollable: true,
           title: Text(S.of(ctx).fastingPresetCustom),
-          content: TextField(
-            controller: controller,
-            keyboardType: TextInputType.number,
-            autofocus: true,
-            decoration: InputDecoration(suffixText: S.of(ctx).hoursLabel),
+          content: ValueListenableBuilder(
+            valueListenable: refused,
+            builder: (ctx, isRefused, _) => TextField(
+              key: fieldKey,
+              controller: controller,
+              keyboardType: TextInputType.number,
+              autofocus: true,
+              onChanged: (_) => refused.value = false,
+              decoration: InputDecoration(
+                suffixText: S.of(ctx).hoursLabel,
+                errorText: isRefused
+                    ? S
+                          .of(ctx)
+                          .fastingCustomHoursInvalid(
+                            _minCustomHours,
+                            _maxCustomHours,
+                          )
+                    : null,
+                errorMaxLines: 5,
+              ),
+            ),
           ),
           actions: [
             TextButton(
@@ -345,8 +368,23 @@ class _FastingScreenState extends State<FastingScreen> {
               child: TextButton(
                 onPressed: () {
                   final v = int.tryParse(controller.text.trim());
-                  if (v != null && v > 0 && v <= 96) {
+                  if (v != null &&
+                      v >= _minCustomHours &&
+                      v <= _maxCustomHours) {
                     Navigator.of(ctx).pop(v);
+                  } else {
+                    refused.value = true;
+                    // On a small phone with a large font, the message can lie
+                    // below the visible part of the dialog.
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      final field = fieldKey.currentContext;
+                      if (field == null) return;
+                      Scrollable.ensureVisible(
+                        field,
+                        alignmentPolicy:
+                            ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+                      );
+                    });
                   }
                 },
                 child: Text(S.of(ctx).dialogOKLabel),

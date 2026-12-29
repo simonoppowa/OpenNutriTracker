@@ -243,7 +243,10 @@ void main() {
 
   /// Yesterday holds a ride, a dance and a custom rowing. Today has a row
   /// with the plain goals unless [todayHasRow] is false.
-  Future<void> setUpDiary({bool todayHasRow = true}) async {
+  Future<void> setUpDiary({
+    bool todayHasRow = true,
+    double rowingMinutes = 0,
+  }) async {
     db = _TwoProfilesDb(
       configBox: await openBox<ConfigDBO>('config'),
       intakeBox: await openBox<IntakeDBO>('intake'),
@@ -273,7 +276,7 @@ void main() {
       UserActivityEntity('dance', 30, _danceKcal, yesterday, _dance),
       UserActivityEntity(
         'rowing',
-        0,
+        rowingMinutes,
         _rowingKcal,
         yesterday,
         _rowing,
@@ -387,6 +390,14 @@ void main() {
     await settle(tester);
   }
 
+  /// Long press on the rowing, then "COPY".
+  Future<void> copyRowing(WidgetTester tester) async {
+    await tester.longPress(find.text('Rowing'));
+    await settle(tester);
+    await tester.tap(find.text(l10nEn.dialogCopyLabel.toUpperCase()));
+    await settle(tester);
+  }
+
   List<String> namesOn(Box<UserActivityDBO> box, DateTime day) => [
     for (final dbo in box.values)
       if (DateUtils.isSameDay(dbo.date, day))
@@ -473,6 +484,76 @@ void main() {
       expectGoalsRaisedBy(_allKcal);
     });
   }
+
+  // Quick Add can store a duration with a Custom activity.
+  for (final minutes in [45.0, 0.0]) {
+    testWidgets('a Custom activity of $minutes min keeps them in a copy of '
+        'the section', (tester) async {
+      await setUpDiary(rowingMinutes: minutes);
+      await openYesterday(tester);
+
+      await copySection(tester);
+
+      final copy = db.userActivityBox.values.last;
+      expect(copy.physicalActivityDBO.specificActivity, 'Rowing');
+      expect(copy.duration, minutes);
+      expect(copy.burnedKcal, _rowingKcal);
+      expectGoalsRaisedBy(_allKcal);
+    });
+
+    testWidgets('a Custom activity of $minutes min keeps them when copied on '
+        'its own', (tester) async {
+      await setUpDiary(rowingMinutes: minutes);
+      await openYesterday(tester);
+
+      await copyRowing(tester);
+
+      expect(namesOn(db.userActivityBox, today), ['Rowing']);
+      final copy = db.userActivityBox.values.last;
+      expect(copy.duration, minutes);
+      expect(copy.burnedKcal, _rowingKcal);
+      expect(copy.userKcal, _rowingKcal);
+      expectGoalsRaisedBy(_rowingKcal);
+      expect(home.reloads, 1);
+      expect(await messages(tester), isEmpty);
+    });
+  }
+
+  testWidgets('a Custom activity copied on its own is not stored when its '
+      'goals fail, and the next try keeps its minutes', (tester) async {
+    await setUpDiary(rowingMinutes: 45);
+    await openYesterday(tester);
+    days.failMacros = true;
+
+    await copyRowing(tester);
+
+    expect(namesOn(db.userActivityBox, today), isEmpty);
+    expectGoalsRaisedBy(0);
+    expect(home.reloads, 0);
+    expect(await messages(tester), [l10nEn.infoIntakeNotSavedLabel]);
+
+    await copyRowing(tester);
+
+    expect(namesOn(db.userActivityBox, today), ['Rowing']);
+    expect(db.userActivityBox.values.last.duration, 45);
+    expectGoalsRaisedBy(_rowingKcal);
+  });
+
+  testWidgets('a new Custom activity still has no duration', (tester) async {
+    await setUpDiary();
+
+    await locator<ActivityDetailBloc>().persistActivity(
+      '$_rowingKcal',
+      _rowingKcal,
+      _rowing,
+      today,
+    );
+
+    final added = db.userActivityBox.values.last;
+    expect(added.duration, 0);
+    expect(added.burnedKcal, _rowingKcal);
+    expect(added.userKcal, _rowingKcal);
+  });
 
   testWidgets('when the second activity cannot be written, none is copied, '
       'and copying again stores each one once', (tester) async {

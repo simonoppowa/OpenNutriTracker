@@ -18,6 +18,7 @@ import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
+import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
@@ -44,8 +45,8 @@ import '../../../../helpers/hive_test_setup.dart';
 /// today's row or yesterday's food totals.
 class _FakeUpdateIntake extends Fake implements UpdateIntakeUsecase {}
 
-/// Only a MET recompute asks for the user, and the imported workout below
-/// scales its measured credit with the duration instead.
+/// Only a MET recompute asks for the user, and the activities below scale
+/// their stored kcal with the duration instead.
 class _FakeGetUser extends Fake implements GetUserUsecase {}
 
 class _FakeDiaryBloc extends Fake implements DiaryBloc {
@@ -71,6 +72,15 @@ final _ride = UserActivityEntity(
   DateTime(2026, 10, 4, 18),
   PhysicalActivityFixtures.moderateBicycling,
   externalId: 'record-1',
+);
+
+/// 30 minutes, 360 kcal, logged by hand at the weight the user had then.
+final _run = UserActivityEntity(
+  'run',
+  30,
+  360,
+  DateTime(2026, 10, 4, 7),
+  PhysicalActivityFixtures.vigorousRunning,
 );
 
 TrackedDayDBO _row(
@@ -182,6 +192,20 @@ void main() {
     expect(today.caloriesTracked, 300);
   }
 
+  for (final (minutes, kcalMoved) in [(32.0, 24.0), (20.0, -120.0)]) {
+    test('a run logged by hand and changed to $minutes min moves only '
+        'yesterday\'s goals by $kcalMoved kcal', () async {
+      await activityRepository.addUserActivity(_run);
+
+      await bloc.updateUserActivityItem(_run, minutes, _yesterday);
+
+      final row = await activityRepository.getUserActivityById('run');
+      expect(row!.duration, minutes);
+      expect(row.burnedKcal, closeTo(360 + kcalMoved, 1e-9));
+      expectOnlyYesterdaysGoalsMoved(kcalMoved);
+    });
+  }
+
   test('a longer ride raises only yesterday\'s goals', () async {
     // 60 minutes credits 300 kcal: 150 more.
     await bloc.updateUserActivityItem(_ride, 60, _yesterday);
@@ -194,6 +218,28 @@ void main() {
     await bloc.updateUserActivityItem(_ride, 15, _yesterday);
 
     expectOnlyYesterdaysGoalsMoved(-75);
+  });
+
+  test('new energy for a Custom activity moves the goals by the difference and '
+      'keeps its duration', () async {
+    final gardening = UserActivityEntity(
+      'gardening',
+      45,
+      150,
+      DateTime(2026, 10, 4, 17),
+      PhysicalActivityEntity.customNamed('Gardening'),
+      userKcal: 150,
+    );
+    await activityRepository.addUserActivity(gardening);
+
+    await bloc.updateUserActivityItem(gardening, 250, _yesterday);
+    // As drawn before the first edit, which a second tap can still hold.
+    await bloc.updateUserActivityItem(gardening, 200, _yesterday);
+
+    final row = await activityRepository.getUserActivityById('gardening');
+    expect(row!.duration, 45);
+    expect(row.burnedKcal, 200);
+    expectOnlyYesterdaysGoalsMoved(50);
   });
 
   // The workout import can correct a row's calories, and its day's goals with
