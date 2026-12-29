@@ -14,6 +14,12 @@ class ProfileLoadingState extends ProfileState {
   List<Object?> get props => [];
 }
 
+/// The data could not be read. Nothing from an earlier load is kept.
+class ProfileFailedState extends ProfileState {
+  @override
+  List<Object?> get props => [];
+}
+
 class ProfileLoadedState extends ProfileState {
   final UserBMIEntity userBMI;
   final UserEntity userEntity;

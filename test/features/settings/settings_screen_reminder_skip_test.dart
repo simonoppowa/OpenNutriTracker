@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/notification_service.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/probe_ai_endpoint_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
@@ -101,6 +102,7 @@ void main() {
       ..registerSingleton<DiaryBloc>(_FakeDiaryBloc())
       ..registerSingleton<CalendarDayBloc>(_FakeCalendarDayBloc())
       ..registerSingleton<TrendsBloc>(_FakeTrendsBloc())
+      ..registerSingleton<NotificationService>(NotificationService())
       ..registerSingleton<AiCredentialStorage>(credentials)
       ..registerSingleton<AiEndpointProbeRunner>(
         AiEndpointProbeRunner(credentials, _FakeProber()),

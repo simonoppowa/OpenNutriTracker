@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
@@ -138,11 +139,20 @@ void main() {
 
   /// Opens the sheet on a page above Home, as the food page is, and taps
   /// Add.
-  Future<void> tapAdd(WidgetTester tester, MealDetailBloc bloc) async {
+  Future<void> tapAdd(
+    WidgetTester tester,
+    MealDetailBloc bloc, {
+    String amount = '100',
+    Locale locale = const Locale('en'),
+  }) async {
     addTearDown(bloc.close);
     await tester.pumpWidget(
       MaterialApp(
-        localizationsDelegates: const [S.delegate],
+        locale: locale,
+        localizationsDelegates: const [
+          S.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         supportedLocales: S.supportedLocales,
         onGenerateInitialRoutes: (_) => [
           MaterialPageRoute<void>(
@@ -154,7 +164,7 @@ void main() {
                 product: _toast,
                 day: DateTime(2026, 10, 5),
                 intakeTypeEntity: IntakeTypeEntity.breakfast,
-                quantityTextController: TextEditingController(text: '100'),
+                quantityTextController: TextEditingController(text: amount),
                 mealDetailBloc: bloc,
                 selectedUnit: 'g',
                 onQuantityOrUnitChanged: (_, _) {},
@@ -240,4 +250,60 @@ void main() {
     expect(find.byType(MealDetailBottomSheet), findsOneWidget);
     expect(homeRefreshes, 0);
   });
+
+  const tooSmallEn = 'Quantity must be greater than 0';
+  const tooSmallDe = 'Menge muss größer als 0 sein';
+  const tooLargeEn = 'Quantity must be 10000 or less';
+  const tooLargeDe = 'Menge darf höchstens 10000 betragen';
+
+  for (final (language, amount, message) in [
+    ('en', '0', tooSmallEn),
+    ('de', '0', tooSmallDe),
+    ('de', '-1', tooSmallDe),
+    ('de', '', tooSmallDe),
+    ('en', '10001', tooLargeEn),
+    ('de', '10001', tooLargeDe),
+    ('de', '10000,5', tooLargeDe),
+  ]) {
+    testWidgets('the amount "$amount" is refused in $language', (tester) async {
+      final semantics = tester.ensureSemantics();
+      var writes = 0;
+      await tapAdd(
+        tester,
+        _OutcomeMealDetailBloc(() async {
+          writes++;
+          return true;
+        }),
+        amount: amount,
+        locale: Locale(language),
+      );
+
+      expect(find.text(message), findsOneWidget);
+      // A live region is what screen readers read out on their own.
+      expect(
+        find.semantics.byPredicate(
+          (node) =>
+              node.label == message &&
+              node.getSemanticsData().flagsCollection.isLiveRegion,
+        ),
+        findsOne,
+      );
+      expect(writes, 0);
+      expect(find.byType(MealDetailBottomSheet), findsOneWidget);
+      semantics.dispose();
+    });
+  }
+
+  for (final amount in ['0,1', '10000']) {
+    testWidgets('the amount "$amount" is within the limits', (tester) async {
+      await tapAdd(
+        tester,
+        _OutcomeMealDetailBloc(() async => true),
+        amount: amount,
+      );
+
+      expect(find.text(added), findsOneWidget);
+      expect(find.text('home'), findsOneWidget);
+    });
+  }
 }

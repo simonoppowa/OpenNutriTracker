@@ -14,6 +14,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_waist_log_usecase.dart';
@@ -57,6 +58,8 @@ class _AddTrackedDay extends Fake implements AddTrackedDayUsecase {}
 
 class _KcalGoal extends Fake implements GetKcalGoalUsecase {}
 
+class _MacroGoal extends Fake implements GetMacroGoalUsecase {}
+
 class _Profiles extends Fake implements GetProfilesUsecase {
   static final _profile = ProfileEntity(
     id: 'p1',
@@ -96,6 +99,7 @@ void main() {
     _AddTrackedDay(),
     _Config(),
     _KcalGoal(),
+    _MacroGoal(),
     getWaistLogUsecase: GetWaistLogUsecase(waist),
   );
 
