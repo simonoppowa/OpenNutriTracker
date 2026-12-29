@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
@@ -25,6 +27,19 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   Future<void> setDailyWaterGoalMl(int goalMl) async {
     await Future<void>.delayed(Duration.zero);
     calls.add('setDailyWaterGoalMl');
+  }
+}
+
+/// Each save waits until the test ends it.
+class _SlowSettingsBloc extends _FakeSettingsBloc {
+  final List<Completer<void>> saves = [];
+
+  _SlowSettingsBloc() : super([]);
+
+  @override
+  Future<void> setDailyWaterGoalMl(int goalMl) {
+    saves.add(Completer<void>());
+    return saves.last.future;
   }
 }
 
@@ -88,4 +103,90 @@ void main() {
       expect(recorder.log.first, 'setDailyWaterGoalMl');
     },
   );
+
+  // Opened straight over the main screen, from Profile: one pop too many
+  // leaves the app without a screen.
+  group('while the goal is being saved', () {
+    late _SlowSettingsBloc settingsBloc;
+
+    Future<void> openDialog(WidgetTester tester) async {
+      settingsBloc = _SlowSettingsBloc();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [S.delegate],
+          supportedLocales: S.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => WaterGoalDialog(
+                    settingsBloc: settingsBloc,
+                    homeBloc: _FakeHomeBloc(),
+                  ),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+    }
+
+    void expectOnlyTheDialogClosed() {
+      expect(find.text('Open'), findsOneWidget);
+      expect(find.byType(WaterGoalDialog), findsNothing);
+    }
+
+    testWidgets('a second tap on OK does nothing', (tester) async {
+      await openDialog(tester);
+
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      expect(settingsBloc.saves, hasLength(1));
+      settingsBloc.saves.single.complete();
+      await tester.pumpAndSettle();
+
+      expectOnlyTheDialogClosed();
+    });
+
+    testWidgets('Back closes only the dialog', (tester) async {
+      await openDialog(tester);
+
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.binding.handlePopRoute();
+      // The save ends while the dialog is still fading out.
+      settingsBloc.saves.single.complete();
+      await tester.pumpAndSettle();
+
+      expectOnlyTheDialogClosed();
+    });
+
+    testWidgets('a failure keeps the dialog open and OK works again', (
+      tester,
+    ) async {
+      await openDialog(tester);
+
+      final errors = <Object>[];
+      await runZonedGuarded(
+        () => tester.tap(find.text(l10nEn.dialogOKLabel)),
+        (error, _) => errors.add(error),
+      );
+      settingsBloc.saves.single.completeError(StateError('box is closed'));
+      await tester.pumpAndSettle();
+
+      expect(errors, [isA<StateError>()]);
+      expect(find.byType(WaterGoalDialog), findsOneWidget);
+
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      expect(settingsBloc.saves, hasLength(2));
+      settingsBloc.saves.last.complete();
+      await tester.pumpAndSettle();
+
+      expectOnlyTheDialogClosed();
+    });
+  });
 }
