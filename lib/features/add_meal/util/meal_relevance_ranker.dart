@@ -59,8 +59,22 @@ double scoreMealRelevance(MealEntity meal, String query) {
 /// props are just `[code, name]`, so two distinct entries from different
 /// sources (e.g. a not-yet-deduplicated OFF/Supabase pair) can compare equal
 /// and would otherwise collide onto the same map key.
-List<MealEntity> rankMealsByRelevance(List<MealEntity> meals, String query) {
-  final decorated = [for (final meal in meals) (meal: meal, score: scoreMealRelevance(meal, query))];
+///
+/// [genericFirst] is [mergeAndRankMeals]'s.
+List<MealEntity> rankMealsByRelevance(
+  List<MealEntity> meals,
+  String query, {
+  bool genericFirst = false,
+}) {
+  final decorated = [
+    for (final meal in meals)
+      (
+        meal: meal,
+        score:
+            scoreMealRelevance(meal, query) +
+            (genericFirst && _isGenericFor(meal, query) ? _genericLift : 0),
+      ),
+  ];
   mergeSort(decorated, compare: (a, b) => b.score.compareTo(a.score));
   return [for (final entry in decorated) entry.meal];
 }
@@ -101,11 +115,17 @@ List<MealEntity> rankMealsByRelevance(List<MealEntity> meals, String query) {
 /// the same rule as the rest of the list.
 /// A key that matches nothing in [a] or [b] adds nothing. The resolver
 /// passes none: it picks its match automatically and stays relevance-only.
+///
+/// [genericFirst] puts a generic food above the Open Food Facts products
+/// that fit [query] about as well, in the last tier only ([_genericLift],
+/// #1326). The resolver leaves it off: its sort keeps this order where its
+/// own score ties, so it would change what is logged.
 List<MealEntity> mergeAndRankMeals(
   List<MealEntity> a,
   List<MealEntity> b,
   String query, {
   Set<String> recentlyLogged = const {},
+  bool genericFirst = false,
 }) {
   final own = <MealEntity>[];
   final logged = <MealEntity>[];
@@ -140,8 +160,34 @@ List<MealEntity> mergeAndRankMeals(
       query,
     ),
     ...rankMealsByRelevance(collapsedLogged, query),
-    ...rankMealsByRelevance(collapsedRest, query),
+    ...rankMealsByRelevance(collapsedRest, query, genericFirst: genericFirst),
   ];
+}
+
+/// What a generic food gains over a product when the list is ranked with
+/// `genericFirst` (#1326): just over the two tie-breakers of
+/// [scoreMealRelevance] together (0.06). So where the text fits a product
+/// called "Brot" and the machine-translated "Brot, weiß" alike, the food
+/// goes first, whatever else the two records carry.
+///
+/// Small enough that a product whose whole name was typed (1.0) stays above
+/// a generic food that only comes close (0.9 at most, see [_textScore]).
+const _genericLift = 0.07;
+
+/// SR Legacy files brand foods under the brand, in capitals: "KFC, Fried
+/// Chicken, …", "POPEYES, …".
+final _brandInCapitals = RegExp(r'\p{Lu}{2}', unicode: true);
+
+/// True for a backend record that names every word of [query] and is not
+/// itself a brand's. A word it lacks is taken for a brand or a kind, so
+/// "Milk chocolate" gains nothing on `milka milk chocolate`.
+bool _isGenericFor(MealEntity meal, String query) {
+  final title = meal.scoringName;
+  if (meal.source != MealSourceEntity.fdc || title == null) return false;
+  if (_brandInCapitals.hasMatch(title)) return false;
+  final queryTokens = _tokenize(_normalize(query));
+  return queryTokens.isNotEmpty &&
+      _tokenize(_normalize(meal.name)).containsAll(queryTokens);
 }
 
 /// The key a search result is known by across the search stack: its source

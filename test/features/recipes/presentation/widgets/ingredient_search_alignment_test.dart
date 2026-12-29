@@ -373,6 +373,7 @@ void main() {
           [..._repository.offResults],
           [..._repository.fdcResults],
           'apple',
+          genericFirst: true,
         ).map((meal) => meal.name),
       ]);
       expect(

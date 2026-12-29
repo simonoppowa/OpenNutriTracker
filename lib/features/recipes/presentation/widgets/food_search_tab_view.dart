@@ -445,6 +445,7 @@ class _FoodSearchTabViewState extends State<FoodSearchTabView> {
                 if (ps is ProductsLoadedState) ...ps.recentlyLoggedKeys,
                 if (fs is FoodLoadedState) ...fs.recentlyLoggedKeys,
               },
+              genericFirst: true,
             ),
           );
           final imperial = ps is ProductsLoadedState

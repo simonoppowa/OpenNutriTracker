@@ -7,7 +7,6 @@ import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart'
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
-import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 
 /// Writes the live kcal, macro and nutrient goals onto the logical today's row.
@@ -67,12 +66,9 @@ class RefreshTodayGoalsUsecase {
     await _addTrackedDayUsecase.updateDayCalorieGoal(today, row.calorieGoal);
   }
 
-  /// Whether today has no row, or one with the live goals the way logging
-  /// leaves them: the user's split of the goal without activities, plus the
-  /// default split of what the activities burned. [refreshTodayGoals] writes
-  /// the user's split of the sum instead, as a goal edit does. Rewriting the
-  /// row on every start would take the credit out of the form that deleting
-  /// an activity expects.
+  /// Whether today has no row, or one with the goals [refreshTodayGoals]
+  /// would write. A row on which an older build credited an activity by the
+  /// default split instead of the user's is not up to date.
   Future<bool> _isUpToDate(GetTrackedDayUsecase getTrackedDay) async {
     final config = await _getConfigUsecase.getConfig();
     final row = await getTrackedDay.getTrackedDay(
@@ -87,19 +83,15 @@ class RefreshTodayGoalsUsecase {
     }
 
     final kcal = await _getKcalGoalUsecase.getKcalGoal();
-    final base = await _getKcalGoalUsecase.getKcalGoal(
-      totalKcalActivitiesParam: 0,
-    );
-    final burned = kcal - base;
-    final carbs = await _getMacroGoalUsecase.getCarbsGoal(base);
-    final fat = await _getMacroGoalUsecase.getFatsGoal(base);
-    final protein = await _getMacroGoalUsecase.getProteinsGoal(base);
+    final carbs = await _getMacroGoalUsecase.getCarbsGoal(kcal);
+    final fat = await _getMacroGoalUsecase.getFatsGoal(kcal);
+    final protein = await _getMacroGoalUsecase.getProteinsGoal(kcal);
     bool same(double? stored, double live) =>
         stored != null && (stored - live).abs() < 1e-6;
     return same(row.calorieGoal, kcal) &&
-        same(row.carbsGoal, carbs + MacroCalc.getTotalCarbsGoal(burned)) &&
-        same(row.fatGoal, fat + MacroCalc.getTotalFatsGoal(burned)) &&
-        same(row.proteinGoal, protein + MacroCalc.getTotalProteinsGoal(burned));
+        same(row.carbsGoal, carbs) &&
+        same(row.fatGoal, fat) &&
+        same(row.proteinGoal, protein);
   }
 
   Future<void> refreshTodayGoals() async {

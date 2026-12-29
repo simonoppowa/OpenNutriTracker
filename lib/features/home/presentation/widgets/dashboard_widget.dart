@@ -2,12 +2,12 @@ import 'package:animated_flip_counter/animated_flip_counter.dart';
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/progress_ring.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
-import 'package:percent_indicator/circular_percent_indicator.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
@@ -143,37 +143,54 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: _openKcalGoalInfoScreen,
-                      child: CircularPercentIndicator(
+                      child: ProgressRing(
                         radius: 90,
                         lineWidth: 16,
                         percent: gaugeValue.clamp(0.0, 1.0),
-                        animation: true,
                         // The dashboard's first-ever build of a session (a
                         // cold start, or landing on Home right after
                         // seeding/onboarding) must show the real value
                         // immediately — animating up from 0% every time
                         // reads as the data being wrong for a beat, not as
-                        // a nice reveal. Later rebuilds (e.g. logging a
-                        // meal) still animate from the old percent, since
-                        // that's a real, visible change worth animating.
+                        // a nice reveal. A later change (e.g. logging a
+                        // meal) does fill the ring again from 0%.
                         animateToInitialPercent: false,
-                        animationDuration: 800,
+                        animationDuration: const Duration(milliseconds: 800),
                         curve: AppMotion.emphasized,
-                        circularStrokeCap: CircularStrokeCap.round,
                         backgroundColor: palette.surfaceMuted,
                         progressColor: progressColor,
-                        center: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            AnimatedFlipCounter(
-                              duration: const Duration(milliseconds: 800),
-                              curve: AppMotion.emphasized,
-                              value: displayValue.round(),
-                              textStyle: textTheme.displaySmall?.copyWith(height: 1),
+                        // The ring keeps its size while the text follows
+                        // the font setting, so a large font is scaled down
+                        // to stay clear of the ring. The padding is the
+                        // ring's 16 and a gap of 8; at normal text size
+                        // everything fits and nothing is scaled.
+                        center: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Dimens.spacing24,
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                AnimatedFlipCounter(
+                                  duration: const Duration(milliseconds: 800),
+                                  curve: AppMotion.emphasized,
+                                  value: displayValue.round(),
+                                  textStyle: textTheme.displaySmall?.copyWith(
+                                    height: 1,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  kcalLabelText,
+                                  style: textTheme.bodyMedium?.copyWith(
+                                    color: palette.textMuted,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 2),
-                            Text(kcalLabelText, style: textTheme.bodyMedium?.copyWith(color: palette.textMuted)),
-                          ],
+                          ),
                         ),
                       ),
                     ),
