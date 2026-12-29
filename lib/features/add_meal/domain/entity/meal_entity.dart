@@ -317,6 +317,30 @@ class MealEntity extends Equatable {
     detailed: detailed,
   );
 
+  /// The same meal under [newCode]; nothing else moves.
+  MealEntity withCode(String newCode) => MealEntity(
+    code: newCode,
+    name: name,
+    brands: brands,
+    thumbnailImageUrl: thumbnailImageUrl,
+    mainImageUrl: mainImageUrl,
+    url: url,
+    mealQuantity: mealQuantity,
+    mealUnit: mealUnit,
+    servingQuantity: servingQuantity,
+    servingUnit: servingUnit,
+    servingSize: servingSize,
+    nutriments: nutriments,
+    source: source,
+    backendSource: backendSource,
+    machineTranslatedName: machineTranslatedName,
+    servingSizeIsLocalized: servingSizeIsLocalized,
+    portions: portions,
+    portionsUnavailable: portionsUnavailable,
+    localImagePath: localImagePath,
+    detailed: detailed,
+  );
+
   /// The same meal knowing every portion it can be counted in.
   ///
   /// Separate from [withServingLabel] because the two arrive from different

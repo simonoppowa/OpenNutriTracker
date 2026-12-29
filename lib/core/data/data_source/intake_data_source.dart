@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/data/data_source/box_upsert.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/utils/barcode_validator.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
@@ -198,8 +199,10 @@ class IntakeDataSource {
     final filterCodes = <String>{};
     final uniqueIntake = intakeList
         .where(
-          (intake) =>
-              filterCodes.add(intake.meal.code ?? intake.meal.name ?? ""),
+          (intake) => filterCodes.add(switch (intake.meal.code) {
+            final code? => barcodeKey(code),
+            null => intake.meal.name ?? "",
+          }),
         )
         .toList();
 

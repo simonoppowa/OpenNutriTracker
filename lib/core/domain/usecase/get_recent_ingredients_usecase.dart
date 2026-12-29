@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.d
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/utils/barcode_validator.dart';
 import 'package:opennutritracker/core/utils/json_import_units.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 
@@ -52,7 +53,12 @@ class GetRecentIngredientsUsecase {
     final seen = <Object>{};
     final offered = <MealEntity>[];
     for (final entry in used) {
-      if (!seen.add(entry.meal.code ?? entry.meal.name ?? '')) continue;
+      final code = entry.meal.code;
+      if (!seen.add(
+        code != null ? barcodeKey(code) : entry.meal.name ?? '',
+      )) {
+        continue;
+      }
       final meal = _asItIsNow(entry.meal, library);
       final looks = switch (meal.source) {
         MealSourceEntity.custom => (meal.name, meal.brands, meal.nutriments),
