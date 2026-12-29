@@ -179,6 +179,7 @@ test_dst:
     test/features/diary/presentation/widgets/daily_nutrient_panel_week_days_test.dart
   TZ=Africa/Cairo flutter test \
     test/unit_test/skipped_midnight_day_label_test.dart \
+    test/unit_test/json_meal_importer_test.dart \
     test/features/diary/presentation/widgets/daily_nutrient_panel_week_days_test.dart
   TZ=America/Los_Angeles flutter test \
     test/unit_test/json_import_day_test.dart \

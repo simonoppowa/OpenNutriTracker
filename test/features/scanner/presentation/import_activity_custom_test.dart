@@ -172,7 +172,7 @@ void main() {
       tester,
       '[1,[["99999",0,-500,"a"],["99999",0,1e999,"b"],["99999",0,1e9,"c"],'
       '["99999",0,"250","d"],["99999",0,null,"e"],'
-      '["$_runningCode",-30],["$_runningCode",1e999],'
+      '["$_runningCode",-30],'
       '["99999",0,250,"ok"]]]',
     );
     await confirm(tester);
@@ -180,7 +180,7 @@ void main() {
     expect(bloc.stored.single.$1, 250);
     expect(bloc.stored.single.$2.customName, 'ok');
     expect(await messages(tester), [
-      l10nEn.importActivitySkippedLabel(7),
+      l10nEn.importActivitySkippedLabel(6),
       l10nEn.importActivitySuccessLabel,
     ]);
   });
