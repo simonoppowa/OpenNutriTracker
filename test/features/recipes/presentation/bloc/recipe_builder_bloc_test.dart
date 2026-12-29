@@ -26,7 +26,7 @@ class _FakeRecipeRepository implements RecipeRepository {
       throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }
 
-MealEntity _meal(String code, {double kcal = 100}) {
+MealEntity _meal(String code, {double kcal = 100, double? sodium}) {
   return MealEntity(
     code: code,
     name: code,
@@ -44,6 +44,7 @@ MealEntity _meal(String code, {double kcal = 100}) {
       sugars100: null,
       saturatedFat100: null,
       fiber100: null,
+      sodium100: sodium,
     ),
     source: MealSourceEntity.off,
   );
@@ -85,6 +86,24 @@ void main() {
       expect(bloc.state.totalWeightG, 100);
       expect(
           bloc.state.aggregatedNutrimentsPer100.energyKcal100, closeTo(340, 0.01));
+    });
+
+    // With the total weight typed in, salt changes none of the four values
+    // the comparison used to look at, so the new totals were dropped.
+    test('salt added under a typed total weight reaches the totals', () async {
+      bloc.add(
+        AddIngredientEvent(meal: _meal('stock'), amount: 500, unit: 'g'),
+      );
+      bloc.add(const UpdateTotalWeightEvent(500));
+      bloc.add(
+        AddIngredientEvent(
+          meal: _meal('salt', kcal: 0, sodium: 39000),
+          amount: 5,
+          unit: 'g',
+        ),
+      );
+      await pumpEventQueue();
+      expect(bloc.state.aggregatedNutrimentsPer100.sodium100, 390);
     });
 
     test('save with empty name emits nameRequired error', () async {
