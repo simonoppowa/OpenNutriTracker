@@ -144,7 +144,7 @@ class _KeptBarcodesScreenState extends State<KeptBarcodesScreen>
       leading: Icon(kept.intakeType.getIconData()),
       title: Text(
         name == null || name.isEmpty ? kept.barcode : name,
-        maxLines: 1,
+        maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text('$where\n${_statusText(l10n, lookUp.status)}'),

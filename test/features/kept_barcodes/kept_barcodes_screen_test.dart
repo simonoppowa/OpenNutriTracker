@@ -377,6 +377,9 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(ListTile), findsWidgets);
+    final name = tester.widget<Text>(find.textContaining('A very long').first);
+    expect(name.maxLines, 2);
+    expect(name.overflow, TextOverflow.ellipsis);
   });
 }
 
