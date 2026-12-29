@@ -69,6 +69,14 @@ class _SlowSettingsBloc extends Fake implements SettingsBloc {
   @override
   Future<void> setKcalAdjustment(double kcalAdjustment) => _saves.start();
 
+  // #671: the calorie dialog also reads and saves the fixed goal. The
+  // offset save above is the slow one these tests hold open.
+  @override
+  Future<double?> getFixedKcalGoal() async => null;
+
+  @override
+  Future<void> setFixedKcalGoal(double? kcal) async {}
+
   @override
   Future<double?> getUserCarbGoalPct() async => 0.6;
 

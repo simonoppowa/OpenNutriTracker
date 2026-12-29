@@ -35,6 +35,7 @@ import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_m
 import 'package:opennutritracker/features/add_meal/presentation/bloc/food_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/products_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/recent_meal_bloc.dart';
+import 'package:opennutritracker/features/add_meal/presentation/bloc/recipe_meal_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/screens/bulk_add_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/no_results_widget.dart';
 import 'package:opennutritracker/features/fasting/presentation/fasting_screen.dart';
@@ -120,6 +121,15 @@ class _FailedFavourites extends FavouriteMealBloc {
 
   @override
   void add(FavouriteMealEvent event) {}
+}
+
+class _FailedRecipes extends RecipeMealBloc {
+  _FailedRecipes() : super(locator(), locator()) {
+    emit(RecipeMealFailedState());
+  }
+
+  @override
+  void add(RecipeMealEvent event) {}
 }
 
 class _FailedProducts extends ProductsBloc {
@@ -464,7 +474,7 @@ void main() {
               AddMealScreenArguments(AddMealType.breakfastType, _today),
             );
             final sources = find.byType(ChoiceChip);
-            for (var i = 0; i < 5; i++) {
+            for (var i = 0; i < 6; i++) {
               tester.widget<ChoiceChip>(sources.at(i)).onSelected!(true);
               await _settle(tester, 4);
               await _scrollThrough(tester, AddMealScreen);
@@ -558,6 +568,7 @@ void main() {
               )
               ..registerFactory<RecentMealBloc>(_FailedRecentMeals.new)
               ..registerFactory<FavouriteMealBloc>(_FailedFavourites.new)
+              ..registerFactory<RecipeMealBloc>(_FailedRecipes.new)
               ..registerFactory<ProductsBloc>(_FailedProducts.new)
               ..registerFactory<FoodBloc>(_FailedFood.new);
             for (final recent in [false, true]) {
@@ -572,7 +583,7 @@ void main() {
               AddMealScreenArguments(AddMealType.breakfastType, _today),
             );
             final sources = find.byType(ChoiceChip);
-            for (var i = 0; i < 5; i++) {
+            for (var i = 0; i < 6; i++) {
               tester.widget<ChoiceChip>(sources.at(i)).onSelected!(true);
               await _settle(tester, 4);
               await expectRetry();
