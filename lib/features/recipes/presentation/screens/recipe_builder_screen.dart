@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image_picker_tile.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
@@ -50,9 +51,6 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
 
   bool _initialized = false;
 
-  /// Whether a new recipe opened with ingredients filled in (#843).
-  bool _isPrefilled = false;
-
   @override
   void initState() {
     super.initState();
@@ -73,9 +71,8 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
       final args = ModalRoute.of(context)?.settings.arguments
           as RecipeBuilderArguments?;
       final ingredients = args?.ingredients ?? const [];
-      _isPrefilled = ingredients.isNotEmpty;
       _bloc.add(
-        _isPrefilled
+        ingredients.isNotEmpty
             ? InitializeBuilderEvent.withIngredients(ingredients)
             : InitializeBuilderEvent(existing: args?.existing),
       );
@@ -311,18 +308,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                inputFormatters: [
-                  // Drops the one key that does not fit. A filter would empty
-                  // the field, and an empty field resets the weight.
-                  TextInputFormatter.withFunction(
-                    (oldValue, newValue) =>
-                        RegExp(
-                          r'^(\d+([.,]\d{0,2})?)?$',
-                        ).hasMatch(newValue.text)
-                        ? newValue
-                        : oldValue,
-                  ),
-                ],
+                inputFormatters: CustomTextInputFormatter.doubleAsTyped(),
                 decoration: InputDecoration(
                   labelText: S.of(context).recipeTotalWeightLabel,
                   // Says which of the two the number is, since nothing else
@@ -387,12 +373,12 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
     if (state.didSave || state.isSaving) return false;
     // An opened recipe is never empty, so the checks below would always
     // ask. Compare what Save would write with what was loaded instead
-    // (#1443). The same goes for one filled in from a meal (#843).
-    if (state.isExistingRecipe || _isPrefilled) {
-      final loaded = _bloc.loadedState;
-      return loaded == null ||
-          !const DeepCollectionEquality()
-              .equals(state.savedContent, loaded.savedContent);
+    // (#1443). The same goes for a copy of a recipe and for one filled in
+    // from a meal (#843).
+    final loaded = _bloc.loadedState;
+    if (loaded != null) {
+      return !const DeepCollectionEquality()
+          .equals(state.savedContent, loaded.savedContent);
     }
     return state.name.trim().isNotEmpty ||
         (state.description?.trim().isNotEmpty ?? false) ||
@@ -468,11 +454,16 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
 
   Future<void> _onEditIngredient(BuildContext context, int index) async {
     final ingredient = _bloc.state.ingredients[index];
+    // Stored in servings that nothing gives a weight for: asked anew, like a
+    // new ingredient. In servings, every amount of it would stay 0 g.
+    final isWeightless = ingredient.unit == 'serving' &&
+        ingredient.convertedAmountG <= 0 &&
+        !ingredientOffersServing(ingredient.snapshotMeal);
     final selection = await showIngredientQuantityDialog(
       context,
       meal: ingredient.snapshotMeal,
-      initialAmount: ingredient.amount,
-      initialUnit: ingredient.unit,
+      initialAmount: isWeightless ? null : ingredient.amount,
+      initialUnit: isWeightless ? null : ingredient.unit,
     );
     if (selection == null) return;
     _bloc.add(
@@ -530,9 +521,10 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
       SaveError.invalidTotalWeight => s.recipeInvalidTotalWeightLabel,
       SaveError.unknown => s.recipeSaveErrorLabel,
     };
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    // Replaces the last one: repeated taps on Save would line them up.
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
 }

@@ -16,10 +16,10 @@ class RecipeBuilderBloc
   final ComputeRecipeNutritionUseCase _computeUseCase;
   final SaveRecipeUseCase _saveUseCase;
 
-  /// The state an existing recipe, or a new one with ingredients filled in
-  /// (#843), opened with, after the first recompute. Neither is ever empty,
-  /// so Back compares against this to tell whether anything was edited
-  /// (#1443).
+  /// The state an existing recipe, a copy of one, or a new one with
+  /// ingredients filled in (#843) opened with, after the first recompute.
+  /// None of them is ever empty, so Back compares against this to tell
+  /// whether anything was edited (#1443). Null for a new, empty recipe.
   RecipeBuilderState? get loadedState => _loadedState;
   RecipeBuilderState? _loadedState;
 
@@ -66,8 +66,8 @@ class RecipeBuilderBloc
     } else {
       final r = event.existing!;
       // Empty id is the sentinel used by the duplicate-recipe action: keep
-      // the field values but treat the builder as a fresh create so save()
-      // assigns a new uuid.
+      // the field values but treat the builder as a fresh create. The copy
+      // gets its own id right away, like a new recipe above.
       final isDuplicate = r.id.isEmpty;
       // The override flag is not persisted, but an unedited total is always
       // the exact sum of the stored ingredient grams, so any difference means
@@ -78,7 +78,7 @@ class RecipeBuilderBloc
       );
       emit(
         state.copyWith(
-          id: isDuplicate ? null : r.id,
+          id: isDuplicate ? IdGenerator.getUniqueID() : r.id,
           name: r.name,
           description: r.description,
           servingsCount: r.servingsCount,
@@ -134,7 +134,7 @@ class RecipeBuilderBloc
     final convertedG = _computeUseCase.convertAmountToGrams(
           amount: event.amount,
           unit: event.unit,
-          servingQuantityG: event.meal.servingQuantity,
+          servingQuantityG: event.meal.scalableServingQuantity,
         ) ??
         0;
     final newIngredient = RecipeIngredientEntity(
@@ -157,13 +157,18 @@ class RecipeBuilderBloc
     final old = state.ingredients[event.index];
     // Confirmed as it was. The stored weight stays, since it can be one the
     // amount no longer gives: shares used to round amounts to one decimal.
-    if (event.amount == old.amount && event.unit == old.unit) return;
+    // A stored 0 g is no such weight; it is worked out again.
+    if (event.amount == old.amount &&
+        event.unit == old.unit &&
+        old.convertedAmountG > 0) {
+      return;
+    }
     final convertedG = _computeUseCase.convertAmountToGrams(
           amount: event.amount,
           unit: event.unit,
           // Recipes imported from a share were stored without it.
           servingQuantityG:
-              old.snapshotMeal.servingQuantity ??
+              old.snapshotMeal.scalableServingQuantity ??
               RecipeIngredientEntity.servingWeightOf(
                 amount: old.amount,
                 unit: old.unit,
@@ -234,10 +239,12 @@ class RecipeBuilderBloc
     Emitter<RecipeBuilderState> emit,
   ) async {
     // A second tap on Save can land before the rebuild that removes the
-    // button. A duplicated recipe has no id until it is saved, so it would
-    // be stored twice.
+    // button, and the recipe would be written twice.
     if (state.isSaving || state.didSave) return;
     final trimmedName = state.name.trim();
+    // Drops the last error. The same one twice in a row would be an equal
+    // state, which is not emitted, and the second Save would say nothing.
+    emit(state.copyWith());
     if (trimmedName.isEmpty) {
       emit(state.copyWith(saveError: SaveError.nameRequired));
       return;
@@ -251,7 +258,7 @@ class RecipeBuilderBloc
       return;
     }
 
-    emit(state.copyWith(isSaving: true, clearSaveError: true));
+    emit(state.copyWith(isSaving: true));
     try {
       final now = DateTime.now();
       final recipe = RecipeEntity(

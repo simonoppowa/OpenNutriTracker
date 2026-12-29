@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
@@ -8,6 +9,7 @@ import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/delete_intakes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
@@ -19,6 +21,7 @@ import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 part 'calendar_day_event.dart';
 
@@ -36,7 +39,13 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
   final GetConfigUsecase _getConfigUsecase;
   final AddConfigUsecase _addConfigUsecase;
 
+  /// Left out where a test deletes no section.
+  final DeleteIntakesUsecase? _deleteIntakesUsecase;
+
   DateTime? _currentDay;
+
+  /// Counts the loads, of any day: only the latest may show its result.
+  int _latestLoad = 0;
 
   CalendarDayBloc(
     this._getUserActivityUsecase,
@@ -48,19 +57,21 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     this._updateIntakeUsecase,
     this._updateUserActivityUsecase,
     this._getConfigUsecase,
-    this._addConfigUsecase,
-  ) : super(CalendarDayInitial()) {
+    this._addConfigUsecase, {
+    DeleteIntakesUsecase? deleteIntakes,
+  }) : _deleteIntakesUsecase = deleteIntakes,
+       super(CalendarDayInitial()) {
     on<LoadCalendarDayEvent>((event, emit) async {
       emit(CalendarDayLoading());
       final day = _dateLabel(event.day);
       _currentDay = day;
-      await _loadCalendarDay(day, emit);
+      await _tryLoadCalendarDay(day, emit);
     });
 
     on<RefreshCalendarDayEvent>((event, emit) async {
       if (_currentDay != null) {
         emit(CalendarDayLoading());
-        await _loadCalendarDay(_currentDay!, emit);
+        await _tryLoadCalendarDay(_currentDay!, emit);
       }
     });
   }
@@ -77,8 +88,26 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
   static DateTime _dateLabel(DateTime day) =>
       DateTime(day.year, day.month, day.day);
 
+  Future<void> _tryLoadCalendarDay(
+    DateTime day,
+    Emitter<CalendarDayState> emit,
+  ) async {
+    final load = ++_latestLoad;
+    try {
+      await _loadCalendarDay(day, load, emit);
+    } catch (error, stackTrace) {
+      Logger(
+        'CalendarDayBloc',
+      ).severe('Loading a Diary day failed', error, stackTrace);
+      // Caught here, it no longer reaches crash reports on its own.
+      Sentry.captureException(error, stackTrace: stackTrace);
+      if (load == _latestLoad) emit(CalendarDayFailed());
+    }
+  }
+
   Future<void> _loadCalendarDay(
     DateTime day,
+    int load,
     Emitter<CalendarDayState> emit,
   ) async {
     // #139: when the user has a configured day-start offset, the
@@ -147,8 +176,9 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     // Events run concurrently, so a load for a day the Diary has since
     // left can finish last: a Refresh of the old day racing the Load of
     // the new "today" after a day-boundary change (#1360), or two quick
-    // taps on the calendar. Only the day last asked for may be shown.
-    if (day != _currentDay) return;
+    // taps on the calendar. Only the day last asked for may be shown, and
+    // of two loads of one day only the later.
+    if (load != _latestLoad) return;
 
     emit(
       CalendarDayLoaded(
@@ -180,14 +210,17 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     await _addConfigUsecase.setDiarySortPreference(mealKey, sortIndex);
   }
 
-  Future<void> deleteIntakeItem(
+  // The writes below complete with false when a profile switch overtook them
+  // and nothing was changed, so the caller does not report them as done.
+
+  Future<bool> deleteIntakeItem(
     BuildContext context,
     IntakeEntity intakeEntity,
     DateTime day,
   ) async {
     day = _dateLabel(day);
     // The entry and its row together (#1317).
-    await withTrackedDayLockOnProfile(() async {
+    final stored = await withTrackedDayLockOnProfile(() async {
       await _deleteIntakeUsecase.deleteIntake(intakeEntity);
       await _addTrackedDayUsecase.removeDayCaloriesTracked(
         day,
@@ -199,17 +232,34 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
         fatTracked: intakeEntity.totalFatsGram,
         proteinTracked: intakeEntity.totalProteinsGram,
       );
+      return true;
     });
+    return stored ?? false;
   }
 
-  Future<void> updateIntakeItem(
+  /// Deletes a meal section as one step: see [DeleteIntakesUsecase]. Its
+  /// [intakes] are all listed on [day], and [startedOn] is their profile.
+  Future<bool> deleteSection(
+    List<IntakeEntity> intakes,
+    DateTime day, {
+    required ProfileStamp startedOn,
+  }) async {
+    day = _dateLabel(day);
+    final stored = await withTrackedDayLockOnProfile(() async {
+      await _deleteIntakesUsecase!.deleteIntakes(intakes, day);
+      return true;
+    }, startedOn: startedOn);
+    return stored ?? false;
+  }
+
+  Future<bool> updateIntakeItem(
     String intakeId,
     Map<String, dynamic> fields,
     DateTime day,
   ) async {
     day = _dateLabel(day);
     // The entry and its row together (#1317).
-    await withTrackedDayLockOnProfile(() async {
+    final stored = await withTrackedDayLockOnProfile(() async {
       final oldIntake = await _getIntakeUsecase.getIntakeById(intakeId);
       assert(oldIntake != null);
       final newIntake = await _updateIntakeUsecase.updateIntake(
@@ -242,21 +292,23 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
               newIntake.totalProteinsGram - oldIntake.totalProteinsGram,
         );
       }
+      return true;
     });
+    return stored ?? false;
   }
 
-  Future<void> deleteUserActivityItem(
+  Future<bool> deleteUserActivityItem(
     BuildContext context,
     UserActivityEntity activityEntity,
     DateTime day,
   ) async {
     day = _dateLabel(day);
     // The entry and its goal together (#1317).
-    await withTrackedDayLockOnProfile(() async {
+    final stored = await withTrackedDayLockOnProfile(() async {
       final deleted = await _deleteUserActivityUsecase.deleteUserActivity(
         activityEntity,
       );
-      if (deleted == null) return;
+      if (deleted == null) return true;
       await _addTrackedDayUsecase.reduceDayCalorieGoal(day, deleted.burnedKcal);
 
       final carbsAmount = MacroCalc.getTotalCarbsGoal(deleted.burnedKcal);
@@ -269,18 +321,20 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
         fatAmount: fatAmount,
         proteinAmount: proteinAmount,
       );
+      return true;
     });
     _updateDiaryPage(day);
+    return stored ?? false;
   }
 
-  Future<void> updateUserActivityItem(
+  Future<bool> updateUserActivityItem(
     UserActivityEntity activityEntity,
     double newDuration,
     DateTime day,
   ) async {
     day = _dateLabel(day);
     // The entry and its goal together (#1317).
-    await withTrackedDayLockOnProfile(() async {
+    final stored = await withTrackedDayLockOnProfile(() async {
       final current = await _updateUserActivityUsecase.currentActivity(
         activityEntity,
       );
@@ -307,7 +361,9 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
           proteinAmount: MacroCalc.getTotalProteinsGoal(kcalDiff.abs()),
         );
       }
+      return true;
     });
+    return stored ?? false;
   }
 
   Future<void> _updateDiaryPage(DateTime day) async {
