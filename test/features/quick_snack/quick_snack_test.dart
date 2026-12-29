@@ -148,6 +148,13 @@ class _GetTrackedDay extends Fake implements GetTrackedDayUsecase {
   Future<TrackedDayEntity?> getTrackedDay(DateTime day) async => null;
 }
 
+/// The settings as the flow finds them after a scan that could still read
+/// them.
+class _UnreadableConfig extends Fake implements GetConfigUsecase {
+  @override
+  Future<ConfigEntity> getConfig() async => throw StateError('box closed');
+}
+
 class _KcalGoal extends Fake implements GetKcalGoalUsecase {}
 
 class _MacroGoal extends Fake implements GetMacroGoalUsecase {}
@@ -444,6 +451,51 @@ void main() {
       expect(find.textContaining('0.74 oz'), findsOneWidget);
       expect(store.only.amount, 21);
       expect(store.only.unit, 'g');
+    });
+
+    group('with settings that fail right after the scan', () {
+      setUp(() {
+        locator
+          ..unregister<GetConfigUsecase>()
+          ..registerSingleton<GetConfigUsecase>(_UnreadableConfig());
+      });
+
+      testWidgets('logs the share once and shows it in g', (tester) async {
+        await pumpApp(tester);
+        await openScanner(tester);
+        await scan(tester);
+
+        expect(store.only.amount, 21);
+        expect(store.only.unit, 'g');
+        expectTotals([405, 42.6, 14.2, 13.05]);
+        expect(
+          find.text('Added to Snack: 21 g, Chocolate bar'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('opens the food screen without a package weight', (
+        tester,
+      ) async {
+        search.product = _bar(weight: null);
+        await pumpApp(tester);
+        await openScanner(tester);
+        await scan(tester);
+
+        expect(detailScreens.single.usesImperialUnits, isFalse);
+        expect(find.text(l10nEn.quickSnackEnterAmountSnackbar), findsOneWidget);
+        expectNothingLogged();
+      });
+
+      testWidgets('says so when the write fails too', (tester) async {
+        store.failWrite = true;
+        await pumpApp(tester);
+        await openScanner(tester);
+        await scan(tester);
+
+        expect(find.text(l10nEn.infoIntakeNotSavedLabel), findsOneWidget);
+        expectNothingLogged();
+      });
     });
   });
 
