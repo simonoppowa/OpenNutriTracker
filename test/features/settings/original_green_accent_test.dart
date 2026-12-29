@@ -49,10 +49,10 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   void add(SettingsEvent event) {}
 
   @override
-  void setAccentColor(int? value) => savedAccent = value;
+  Future<void> setAccentColor(int? value) async => savedAccent = value;
 
   @override
-  void setUseMaterialYou(bool value) => savedMaterialYou = value;
+  Future<void> setUseMaterialYou(bool value) async => savedMaterialYou = value;
 }
 
 Color _swatchColor(WidgetTester tester) {

@@ -14,7 +14,11 @@ import 'package:opennutritracker/generated/l10n.dart';
 class ProfileEditorScreen extends StatefulWidget {
   final ProfileEntity profile;
 
-  const ProfileEditorScreen({super.key, required this.profile});
+  /// Called once the profile is stored, even when Back has closed this screen
+  /// by then.
+  final VoidCallback? onSaved;
+
+  const ProfileEditorScreen({super.key, required this.profile, this.onSaved});
 
   @override
   State<ProfileEditorScreen> createState() => _ProfileEditorScreenState();
@@ -133,6 +137,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
   }
 
   Future<void> _saveAndClose() async {
+    final onSaved = widget.onSaved;
     // Read now: the save waits for a picture that is still imported, and Back
     // can close the screen meanwhile.
     final profile = widget.profile;
@@ -147,9 +152,10 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       );
       return locator<UpdateProfileUsecase>().updateProfile(toSave);
     });
+    onSaved?.call();
     // Back during the save has closed this screen already, and it stays
     // mounted while it leaves: another pop would close the screen below it.
     if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
-    Navigator.of(context).pop(true);
+    Navigator.of(context).pop();
   }
 }

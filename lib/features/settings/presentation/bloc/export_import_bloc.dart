@@ -126,10 +126,13 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
         if (result == null) {
           // User cancelled the file picker — go back to initial.
           emit(ExportImportInitial());
+        } else if (result.imported == 0) {
+          emit(CsvImportErrorState(result.errorMessages));
         } else {
           emit(CsvImportResultState(
             imported: result.imported,
             skipped: result.skipped,
+            errorMessages: result.errorMessages,
             anyHadBarcode: result.anyImportedHadBarcode,
           ));
           _reloadEntries();
@@ -139,7 +142,7 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
         _emitImportFailed(
           emit,
           e,
-          otherwise: CsvImportErrorState(e.toString()),
+          otherwise: const CsvImportErrorState([]),
         );
       }
     });
@@ -150,10 +153,13 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
         final result = await _importRecipesCsvUsecase.importFromPickedFile();
         if (result == null) {
           emit(ExportImportInitial());
+        } else if (result.imported == 0) {
+          emit(CsvImportErrorState(result.errorMessages));
         } else {
           emit(RecipeCsvImportResultState(
             imported: result.imported,
             skipped: result.skippedRows,
+            errorMessages: result.errorMessages,
           ));
           _reloadEntries();
         }
@@ -162,7 +168,7 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
         _emitImportFailed(
           emit,
           e,
-          otherwise: CsvImportErrorState(e.toString()),
+          otherwise: const CsvImportErrorState([]),
         );
       }
     });
