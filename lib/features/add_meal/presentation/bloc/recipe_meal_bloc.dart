@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/usecase/get_all_recipes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_search_match.dart';
 
 part 'recipe_meal_event.dart';
 
@@ -46,21 +47,24 @@ class RecipeMealBloc extends Bloc<RecipeMealEvent, RecipeMealState> {
   Future<void> _load(Emitter<RecipeMealState> emit) async {
     try {
       final config = await _getConfigUsecase.getConfig();
-      final query = _searchString.trim().toLowerCase();
       final recipes =
           _getAllRecipesUseCase
               .getAll()
+              .map((recipe) => recipe.toMealEntity())
               .where(
-                (recipe) =>
-                    query.isEmpty || recipe.name.toLowerCase().contains(query),
+                (meal) =>
+                    _searchString.trim().isEmpty ||
+                    mealMatchesSearch(meal, _searchString),
               )
               .toList()
             ..sort(
-              (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+              (a, b) => (a.name ?? '').toLowerCase().compareTo(
+                (b.name ?? '').toLowerCase(),
+              ),
             );
       emit(
         RecipeMealLoadedState(
-          recipes: recipes.map((recipe) => recipe.toMealEntity()).toList(),
+          recipes: recipes,
           usesImperialUnits: config.usesImperialFoodUnits,
         ),
       );

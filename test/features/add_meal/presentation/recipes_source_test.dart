@@ -319,6 +319,21 @@ void main() {
     expect(_row('Stew 30'), findsOneWidget);
   });
 
+  testWidgets('the last recipe scrolls clear of the keyboard', (tester) async {
+    recipes.recipes.addAll([
+      for (var i = 1; i <= 20; i++)
+        _recipe('$i', 'Stew ${i.toString().padLeft(2, '0')}'),
+    ]);
+    await openRecipes(tester, size: const Size(375, 667));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+    await tester.pumpAndSettle();
+
+    await tester.drag(_list(), const Offset(0, -4000));
+    await tester.pumpAndSettle();
+
+    expect(tester.getRect(_row('Stew 20')).bottom, lessThan(667 - 260));
+  });
+
   testWidgets('a recipe without a photo shows as a plain row', (tester) async {
     recipes.recipes.add(_recipe('1', 'Lentil soup'));
 

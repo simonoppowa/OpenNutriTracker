@@ -108,6 +108,19 @@ void main() {
     expect(_names(loaded), ['Lentil soup']);
   });
 
+  test('a query matches as in the other lists, in any word order', () async {
+    await repository.saveRecipe(_recipe('1', 'Nudeln mit Tomate'));
+    await repository.saveRecipe(_recipe('2', 'Nudeln mit Pesto'));
+
+    for (final query in ['Nudeln Tomate', 'tomate  nudeln']) {
+      bloc.add(LoadRecipeMealEvent(searchString: query));
+      final loaded = await bloc.stream.firstWhere(
+        (s) => s is RecipeMealLoadedState,
+      );
+      expect(_names(loaded), ['Nudeln mit Tomate'], reason: query);
+    }
+  });
+
   test('deleting a recipe reloads the list without it', () async {
     await repository.saveRecipe(_recipe('1', 'Lentil soup'));
     await repository.saveRecipe(_recipe('2', 'Pancakes'));

@@ -1017,6 +1017,12 @@ class _AddMealScreenState extends State<AddMealScreen> {
               identifier: 'add-meal-recipes-list',
               container: true,
               child: ListView.builder(
+                // Clear of the keyboard and the log button, as in Recently.
+                padding: EdgeInsets.only(
+                  bottom:
+                      MediaQuery.viewInsetsOf(context).bottom +
+                      _logButtonHeightAboveKeyboard(context),
+                ),
                 itemCount: state.recipes.length,
                 itemBuilder: (context, index) =>
                     _mealCard(state.recipes[index], state.usesImperialUnits),
