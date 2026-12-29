@@ -361,8 +361,10 @@ class _ServingStepper extends StatelessWidget {
     ),
   );
 
-  /// "2 servings". Empty for a sliver that would round to none.
+  /// "2 servings". Empty for a sliver that would round to none, and for a food
+  /// counted in servings, whose amount already says it.
   String _servings(BuildContext context) {
+    if (intake.meal.isCountedInServings) return '';
     final count = intake.amount / ServingStepCalc.stepOf(intake)!;
     if (count < 0.005) return '';
     final number = NumberFormat.decimalPattern(

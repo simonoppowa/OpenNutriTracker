@@ -196,6 +196,26 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('a food counted in servings shows the count once', (
+    tester,
+  ) async {
+    final bread = _intake(2 * MealEntity.countedServing);
+    await pumpCard(
+      tester,
+      IntakeEntity(
+        id: bread.id,
+        unit: bread.unit,
+        amount: bread.amount,
+        type: bread.type,
+        dateTime: bread.dateTime,
+        meal: bread.meal.asCountedInServings(),
+      ),
+    );
+
+    expect(find.text('2 servings'), findsOneWidget);
+    expect(add, findsOneWidget);
+  });
+
   testWidgets('the count is rounded, and left out when it rounds to none', (
     tester,
   ) async {
