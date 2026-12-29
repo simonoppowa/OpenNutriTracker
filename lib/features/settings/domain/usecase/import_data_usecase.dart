@@ -167,13 +167,14 @@ class ImportDataUsecase {
     // those rows on the way in, the same way the startup pass does for rows
     // already on disk (#1152). A bundle from a repaired build carries the
     // stamp and passes through unchanged.
-    final intakeDBOs = _decodeJsonList(
-      _requireEntry(archive, userIntakeJsonFileName),
-      IntakeDBO.fromJson,
-    )
-        .map(OffMicronutrientRepair.repairIntake)
-        .map(JsonImportUnitRepair.repairIntake)
-        .toList();
+    final intakeDBOs =
+        _decodeJsonList(
+              _requireEntry(archive, userIntakeJsonFileName),
+              IntakeDBO.fromJson,
+            )
+            .map(OffMicronutrientRepair.repairIntake)
+            .map(JsonImportUnitRepair.repairIntake)
+            .toList();
 
     final trackedDayDBOs = _decodeJsonList(
       _requireEntry(archive, trackedDayJsonFileName),
@@ -196,13 +197,10 @@ class ImportDataUsecase {
     final customMealFile = archive.findFile(CustomMealBackup.jsonFileName);
     final customMealDBOs = customMealFile == null
         ? null
-        : _decodeJsonList(
-            customMealFile,
-            MealDBO.fromJson,
-          )
-            .map(OffMicronutrientRepair.repairMeal)
-            .map(JsonImportUnitRepair.repairMeal)
-            .toList();
+        : _decodeJsonList(customMealFile, MealDBO.fromJson)
+              .map(OffMicronutrientRepair.repairMeal)
+              .map(JsonImportUnitRepair.repairMeal)
+              .toList();
     final customMealDataSource = _customMealDataSource;
     if (customMealDataSource == null && (customMealDBOs ?? []).isNotEmpty) {
       throw StateError('No library to import the saved custom meals into');
@@ -321,6 +319,7 @@ class ImportDataUsecase {
         intakeDBOs,
         trackedDayDBOs,
         keyedBy,
+        goalSettings: goalSettings,
       );
       if (recipeDBOs != null) {
         await _recipeRepository.addAllRecipeDBOs(recipeDBOs);
@@ -350,24 +349,6 @@ class ImportDataUsecase {
         trackerDBOs,
         trackerEventDBOs,
       );
-      if (goalSettings != null) {
-        await _configRepository.setConfigGoalSettings(
-          kcalAdjustment: goalSettings.kcalAdjustment,
-          fixedKcalGoal:
-              goalSettings.fixedKcalGoal ?? await _fixedKcalGoalToKeep(),
-          carbGoalPct: goalSettings.carbGoalPct,
-          proteinGoalPct: goalSettings.proteinGoalPct,
-          fatGoalPct: goalSettings.fatGoalPct,
-          mealKcalSharesPct: goalSettings.mealKcalSharesPct,
-          dailyWaterGoalMl: goalSettings.dailyWaterGoalMl,
-          macroGoalsInGrams: goalSettings.macroGoalsInGrams,
-          carbGoalGrams: goalSettings.carbGoalGrams,
-          proteinGoalGrams: goalSettings.proteinGoalGrams,
-          fatGoalGrams: goalSettings.fatGoalGrams,
-          nutrientGoals: goalSettings.nutrientGoals,
-        );
-        await _restoreUserGoalSettings(goalSettings);
-      }
 
       final recipeDir = await UserImageStorage.ensureDirectory(
         UserImageKind.recipe,
@@ -418,13 +399,14 @@ class ImportDataUsecase {
     );
     // Same pre-#775 scaling as the JSON leg: a CSV without the
     // `meal_data_version` column came from a build that wrote raw grams.
-    final intakeDBOs = _decodeCsv(
-      _requireEntry(archive, userIntakeCsvFileName),
-      CsvDataExporter.parseIntakesFromCsv,
-    )
-        .map(OffMicronutrientRepair.repairIntake)
-        .map(JsonImportUnitRepair.repairIntake)
-        .toList();
+    final intakeDBOs =
+        _decodeCsv(
+              _requireEntry(archive, userIntakeCsvFileName),
+              CsvDataExporter.parseIntakesFromCsv,
+            )
+            .map(OffMicronutrientRepair.repairIntake)
+            .map(JsonImportUnitRepair.repairIntake)
+            .toList();
     final trackedDayDBOs = _decodeCsv(
       _requireEntry(archive, trackedDayCsvFileName),
       CsvDataExporter.parseTrackedDaysFromCsv,
@@ -517,15 +499,41 @@ class ImportDataUsecase {
   /// boundary the archive recorded, [keyedBy], onto the configured one
   /// (#1317). Under the tracked-day lock, so no writer adds an entry to a
   /// row between the import writing it and the move.
+  ///
+  /// The [goalSettings] go in before the move: a row it has to create starts
+  /// from one with the same weekday target (#749), and the archive's rows
+  /// were stored under the archive's targets.
   Future<void> _writeEntriesAndRows(
     List<UserActivityDBO> activities,
     List<IntakeDBO> intakes,
     List<TrackedDayDBO> trackedDays,
-    int? keyedBy,
-  ) => withTrackedDayLock(() async {
+    int? keyedBy, {
+    GoalSettingsBackup? goalSettings,
+  }) => withTrackedDayLock(() async {
     Future<void> write() async {
       await _userActivityRepository.upsertAllUserActivityDBOs(activities);
       await _intakeRepository.upsertAllIntakeDBOs(intakes);
+      if (goalSettings != null) {
+        await _configRepository.setConfigGoalSettings(
+          kcalAdjustment: goalSettings.kcalAdjustment,
+          fixedKcalGoal:
+              goalSettings.fixedKcalGoal ?? await _fixedKcalGoalToKeep(),
+          energyEquation: goalSettings.energyEquation,
+          carbGoalPct: goalSettings.carbGoalPct,
+          proteinGoalPct: goalSettings.proteinGoalPct,
+          fatGoalPct: goalSettings.fatGoalPct,
+          mealKcalSharesPct: goalSettings.mealKcalSharesPct,
+          dailyWaterGoalMl: goalSettings.dailyWaterGoalMl,
+          macroGoalsInGrams: goalSettings.macroGoalsInGrams,
+          carbGoalGrams: goalSettings.carbGoalGrams,
+          proteinGoalGrams: goalSettings.proteinGoalGrams,
+          fatGoalGrams: goalSettings.fatGoalGrams,
+          nutrientGoals: goalSettings.nutrientGoals,
+          weekdayKcalTargets: goalSettings.weekdayKcalTargets,
+        );
+        await _restoreUserGoalSettings(goalSettings);
+      }
+      // Last: a restore that fails takes the archive's rows for not stored.
       await _trackedDayRepository.addAllTrackedDays(trackedDays);
     }
 

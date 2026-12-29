@@ -141,6 +141,7 @@ Future<void> seedDemoData(DemoSeedOptions options) async {
     kcalUserAdjustment: config.userKcalAdjustment,
     caloriesTaperEnabled: user.caloriesTaperEnabled,
     fixedKcalGoal: config.userFixedKcalGoal,
+    energyEquation: config.energyEquation,
   );
   final baseCarbsGoal = MacroCalc.getTotalCarbsGoal(
     baseKcalGoal,

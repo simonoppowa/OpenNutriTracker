@@ -38,6 +38,7 @@ import 'package:opennutritracker/core/data/repository/tracked_day_repository.dar
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
@@ -129,6 +130,12 @@ class _SettingsBloc extends Fake implements SettingsBloc {
 
   @override
   Future<void> applyUserNutrientGoals(DateTime day) async {}
+
+  @override
+  Future<Map<int, int>> getWeekdayKcalTargets() async => const {};
+
+  @override
+  Future<void> updateDaysWithWeekdayTargets(Map<int, int> previous) async {}
 }
 
 /// The profile as onboarding saves it. It asks for the goal and the target
@@ -537,6 +544,7 @@ void main() {
       final archive = await export();
       expect(goalSettingsIn(archive).keys, {
         ..._oldGoals.keys,
+        'energyEquation',
         // The gram macro goals (#642), written as null without gram goals.
         'macroGoalsInGrams',
         'carbGoalGrams',
@@ -546,6 +554,7 @@ void main() {
         'weeklyWeightGoalKg',
         'caloriesTaperEnabled',
         'nutrientGoals',
+        'weekdayKcalTargets',
       });
       writeArchive(archive);
       await resetAndOnboard();
@@ -882,6 +891,55 @@ void main() {
       expect(user.heightCM, 175);
       expect(user.birthday, DateTime(1990, 6, 15));
     });
+
+    // 2026-10-05 is a Monday.
+    final monday = DateTime.utc(2026, 10, 5);
+    final tuesday = DateTime.utc(2026, 10, 6);
+
+    for (final equation in EnergyEquationEntity.values) {
+      test('its backup brings back the fixed goal, the weekday targets and '
+          '${equation.name}, and no body data', () async {
+        await users.saveUserData(withoutBodyData());
+        await config.setConfigFixedKcalGoal(1900);
+        await config.setConfigEnergyEquation(equation.key);
+        await config.setConfigWeekdayKcalTargets({1: 2400});
+        writeArchive(await export());
+
+        await config.setConfigFixedKcalGoal(2000);
+        await config.setConfigEnergyEquation(null);
+        await config.setConfigWeekdayKcalTargets({2: 1700});
+        expect(await importJson(), isTrue);
+
+        final stored = await config.getConfig();
+        expect(stored.userFixedKcalGoal, 1900);
+        expect(stored.energyEquation, equation.key);
+        expect(stored.weekdayKcalTargets, {1: 2400});
+        expect(await kcalGoal.getKcalGoal(day: monday), 2400);
+        expect(await kcalGoal.getKcalGoal(day: tuesday), 1900);
+        await expectNoBodyData();
+      });
+
+      test('a complete profile\'s backup with ${equation.name} and weekday '
+          'targets leaves the fixed goal on the other days', () async {
+        await users.saveUserData(_onboardedUser());
+        await config.setConfigEnergyEquation(equation.key);
+        await config.setConfigWeekdayKcalTargets({1: 2400});
+        writeArchive(await export());
+
+        await userBox.clear();
+        await users.saveUserData(withoutBodyData());
+        await config.setConfigFixedKcalGoal(1900);
+        await config.setConfigEnergyEquation(null);
+        await config.setConfigWeekdayKcalTargets({});
+        expect(await importJson(), isTrue);
+
+        expect((await config.getConfig()).energyEquation, equation.key);
+        expect(await kcalGoal.getKcalGoal(day: monday), 2400);
+        expect(await kcalGoal.getKcalGoal(day: tuesday), 1900);
+        final user = UserEntity.fromUserDBO(await users.getUserData());
+        expect(CalorieGoalCalc.canCalculateGoal(user), isFalse);
+      });
+    }
   });
 }
 

@@ -220,6 +220,13 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // #1311: the equation the TDEE is estimated with, as an
+  // `EnergyEquationEntity.key`. Personal, like the kcal adjustment, so it is
+  // overlaid per profile in `ConfigDataSource._readMerged`. Null means the
+  // user never chose and reads as IOM 2005, which every older config used; a
+  // name this build does not know reads the same way.
+  @HiveField(63)
+  String? energyEquation;
   // #1642: whether meal section headers show the meal's energy target next
   // to what was eaten. Null means shown, as before the field existed.
   // Device-wide like the other view toggles, so it is absent from the
@@ -273,6 +280,12 @@ class ConfigDBO extends HiveObject {
   double? userProteinGoalGrams;
   @HiveField(47)
   double? userFatGoalGrams;
+  // #749: the calorie target of chosen weekdays, in kcal, keyed by ISO
+  // weekday (1 = Monday). A weekday that is not in the map uses the normal
+  // goal, and null or an empty map means no schedule. Per profile, like the
+  // other goals.
+  @HiveField(70)
+  Map<int, int>? weekdayKcalTargets;
   // #538: whether the daily reminder is left out on a day that already has
   // food logged. Device-wide, like the reminder itself. Null means no, so an
   // existing install keeps its reminder every day. Fields 43 to 61 are used
@@ -339,6 +352,7 @@ class ConfigDBO extends HiveObject {
     this.trackedDaysOffsetMinutes,
     this.localeSyncSeeded,
     this.hasLeftTip,
+    this.energyEquation,
     this.showMealKcalTargets,
     this.trendsChartOrder,
     this.userFixedKcalGoal,
@@ -346,6 +360,7 @@ class ConfigDBO extends HiveObject {
     this.userCarbGoalGrams,
     this.userProteinGoalGrams,
     this.userFatGoalGrams,
+    this.weekdayKcalTargets,
     this.reminderSkipsLoggedDays,
     this.userNutrientGoals,
     this.shareRecentFoods,

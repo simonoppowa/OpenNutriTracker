@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_goal_breakdown_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
@@ -148,4 +149,34 @@ void main() {
     expect(find.text(l10nEn.kcalGoalInfoSummaryEquationLink), findsNothing);
     expect(find.text(l10nEn.kcalGoalInfoMacroSection), findsOneWidget);
   });
+
+  for (final equation in EnergyEquationEntity.values) {
+    testWidgets('without body data (#1754) a weekday target is named, and no '
+        'steps are referred to, with ${equation.name}', (tester) async {
+      await pump(
+        tester,
+        KcalGoalBreakdownEntity.compute(
+          user: UserEntity.withoutBodyData(),
+          fixedKcalGoal: 1900,
+          energyEquation: equation,
+          scheduledKcalTarget: 2400,
+          scheduledWeekday: DateTime.saturday,
+          totalKcalActivities: 320,
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Target for Saturday'), findsOneWidget);
+      expect(find.text('2400 kcal'), findsOneWidget);
+      expect(find.text('2720 kcal'), findsOneWidget);
+      expect(find.textContaining('1900'), findsNothing);
+      expect(
+        find.text(l10nEn.kcalGoalInfoWeekdayTargetExplanation),
+        findsNothing,
+      );
+      expect(find.text(l10nEn.kcalGoalInfoTdeeResultLabel), findsNothing);
+      expect(find.text(l10nEn.calculationsTDEEMifflinLabel), findsNothing);
+      expect(find.text(l10nEn.kcalGoalInfoSummaryEquationLink), findsNothing);
+    });
+  }
 }

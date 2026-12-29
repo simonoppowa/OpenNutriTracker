@@ -22,6 +22,7 @@ import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:opennutritracker/features/meal_detail/util/hydrate_off_meal.dart';
 import 'package:opennutritracker/features/meal_detail/util/meal_quantity_converter.dart';
 import 'package:opennutritracker/features/scanner/data/product_not_found_exception.dart';
@@ -151,6 +152,7 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
           // A day with no row has no activity: logging one creates the row.
           final goal = await _getKcalGoalUsecase.getKcalGoal(
             totalKcalActivitiesParam: 0,
+            day: event.day,
           );
           emit(
             state.copyWith(
@@ -254,7 +256,7 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
     return storeIntake(
       IntakeEntity(
         id: IdGenerator.getUniqueID(),
-        unit: unit,
+        unit: storedUnit(unit),
         amount: quantity,
         type: type,
         meal: meal,
@@ -507,6 +509,7 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
       // A day with no row has no activity: logging one creates the row.
       final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal(
         totalKcalActivitiesParam: 0,
+        day: day,
       );
       final totalCarbsGoal = await _getMacroGoalUsecase.getCarbsGoal(
         totalKcalGoal,

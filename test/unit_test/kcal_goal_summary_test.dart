@@ -332,4 +332,53 @@ void main() {
       expect(termsOf(summary).first, KcalGoalSummaryTerm.maintenance);
     });
   });
+
+  group('a day with its own weekday target (#749)', () {
+    KcalGoalBreakdownEntity scheduled({double activities = 0}) =>
+        KcalGoalBreakdownEntity.compute(
+          user: buildUser(),
+          userKcalAdjustment: 150,
+          totalKcalActivities: activities,
+          scheduledKcalTarget: 2401,
+          scheduledWeekday: DateTime.saturday,
+        );
+
+    test('starts from the target, not from maintenance', () {
+      final breakdown = scheduled(activities: 320.4);
+
+      expect(breakdown.summary().rows, const [
+        KcalGoalSummaryRow(
+          term: KcalGoalSummaryTerm.weekdayTarget,
+          value: 2401,
+        ),
+        KcalGoalSummaryRow(term: KcalGoalSummaryTerm.activities, value: 320),
+      ]);
+      expectRowsAddUp(breakdown);
+    });
+
+    test('is one row without an activity', () {
+      expect(termsOf(scheduled().summary()), [
+        KcalGoalSummaryTerm.weekdayTarget,
+      ]);
+      expectRowsAddUp(scheduled());
+    });
+
+    test('wins over a fixed daily goal, which stays for the other days', () {
+      KcalGoalBreakdownEntity both(int? target) =>
+          KcalGoalBreakdownEntity.compute(
+            user: buildUser(),
+            fixedKcalGoal: 2000,
+            scheduledKcalTarget: target,
+            scheduledWeekday: DateTime.saturday,
+            totalKcalActivities: 100,
+          );
+
+      expect(both(2401).totalKcalGoal, 2501);
+      expect(both(2401).usesFixedGoal, isFalse);
+      expectRowsAddUp(both(2401));
+      expect(both(null).totalKcalGoal, 2100);
+      expect(both(null).usesFixedGoal, isTrue);
+      expectRowsAddUp(both(null));
+    });
+  });
 }

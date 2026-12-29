@@ -96,6 +96,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             context,
             state.showDisclaimerDialog,
             state.totalKcalDaily,
+            state.kcalTargetWeekday,
             state.userGender,
             state.userCaloriesProfile,
             state.totalKcalLeft,
@@ -153,6 +154,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     BuildContext context,
     bool showDisclaimerDialog,
     double totalKcalDaily,
+    int? kcalTargetWeekday,
     UserGenderEntity? userGender,
     CaloriesProfileEntity? userCaloriesProfile,
     double totalKcalLeft,
@@ -196,6 +198,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               fasting: const FastingHomeChip(),
               dashboard: DashboardWidget(
                 totalKcalDaily: totalKcalDaily,
+                kcalTargetWeekday: kcalTargetWeekday,
                 totalKcalLeft: totalKcalLeft,
                 totalKcalSupplied: totalKcalSupplied,
                 totalKcalBurned: totalKcalBurned,

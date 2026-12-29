@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_goal_breakdown_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/utils/calc/active_energy_goal_calc.dart';
@@ -33,7 +34,9 @@ void main() {
     final user = UserEntity.withoutBodyData();
     expect(user.age, isNull);
     expect(BMICalc.getBMI(user), isNull);
-    expect(TDEECalc.getTDEEKcalIOM2005(user), isNull);
+    for (final equation in EnergyEquationEntity.values) {
+      expect(TDEECalc.getTDEEKcal(user, equation: equation), isNull);
+    }
     expect(ActiveEnergyGoalCalc.getRestingKcal(user), isNull);
     expect(METCalc.getTotalBurnedKcal(user, running, 30), isNull);
     expect(CalorieGoalCalc.canCalculateGoal(user), isFalse);
@@ -50,6 +53,22 @@ void main() {
     );
   });
 
+  test('a weekday target replaces the fixed goal, whatever the equation, and '
+      'an unknown gender has the lower minimum', () {
+    double goal(int target, EnergyEquationEntity equation) =>
+        CalorieGoalCalc.getTotalKcalGoal(
+          UserEntity.withoutBodyData(),
+          250,
+          fixedKcalGoal: 1900,
+          energyEquation: equation,
+          scheduledKcalTarget: target,
+        );
+    for (final equation in EnergyEquationEntity.values) {
+      expect(goal(2400, equation), 2650);
+      expect(goal(600, equation), 1450);
+    }
+  });
+
   for (final value in [
     'birthday',
     'height',
@@ -61,19 +80,27 @@ void main() {
     test('one missing value ($value) is enough to calculate no goal', () {
       final user = without(value);
       expect(CalorieGoalCalc.canCalculateGoal(user), isFalse);
-      expect(
-        KcalGoalBreakdownEntity.compute(
+      for (final equation in EnergyEquationEntity.values) {
+        final breakdown = KcalGoalBreakdownEntity.compute(
           user: user,
           fixedKcalGoal: 1900,
+          energyEquation: equation,
           totalKcalActivities: 0,
-        ).isCalculable,
-        isFalse,
-      );
+        );
+        expect(breakdown.isCalculable, isFalse, reason: equation.name);
+        expect(breakdown.totalKcalGoal, 1900);
+        // The weight goal is no input of the equations.
+        final tdee = TDEECalc.getTDEEKcal(user, equation: equation);
+        expect(tdee, value == 'goal' ? isNotNull : isNull);
+      }
     });
   }
 
   test('with all of them the goal is calculated', () {
     expect(CalorieGoalCalc.canCalculateGoal(complete), isTrue);
     expect(BMICalc.getBMI(complete), isNotNull);
+    for (final equation in EnergyEquationEntity.values) {
+      expect(TDEECalc.getTDEEKcal(complete, equation: equation), isNotNull);
+    }
   });
 }

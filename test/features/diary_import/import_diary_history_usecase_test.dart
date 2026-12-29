@@ -37,7 +37,15 @@ class _FakeKcalGoal extends Fake implements GetKcalGoalUsecase {
     dynamic userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
-  }) async => 2000;
+    DateTime? day,
+    bool applySchedule = true,
+  }) async {
+    askedFor.add(day);
+    return 2000;
+  }
+
+  /// The day of each goal that was asked for, null where none was named.
+  final askedFor = <DateTime?>[];
 }
 
 class _FakeMacroGoal extends Fake implements GetMacroGoalUsecase {
@@ -117,6 +125,7 @@ void main() {
   late ConfigDataSource config;
   late _FailingIntakes intakes;
   late _FailingDays days;
+  late _FakeKcalGoal kcalGoal;
   late ImportDiaryHistoryUsecase usecase;
 
   setUpAll(() {
@@ -142,11 +151,12 @@ void main() {
     await config.initializeConfig();
     intakes = _FailingIntakes(IntakeDataSource(db), intakeBox);
     days = _FailingDays(TrackedDayDataSource(db));
+    kcalGoal = _FakeKcalGoal();
     usecase = ImportDiaryHistoryUsecase(
       intakes,
       days,
       ConfigRepository(config),
-      _FakeKcalGoal(),
+      kcalGoal,
       _FakeMacroGoal(),
     );
     DayBoundaryCalc.clock = () => DateTime(2024, 6, 15, 12);
@@ -333,6 +343,17 @@ void main() {
         expect(dayBox.get('2024-06-16')!.calorieGoal, 2000);
       },
     );
+
+    // A weekday can have a calorie target of its own (#749).
+    test('each new row asks for the goal of its own day', () async {
+      await run(
+        entriesOf([
+          mfpLine('2024-06-15', 'Lunch'),
+          mfpLine('2024-06-16', 'Lunch'),
+        ]),
+      );
+      expect(kcalGoal.askedFor, [DateTime(2024, 6, 15), DateTime(2024, 6, 16)]);
+    });
 
     // The rating of a day goes by the weight goal it was tracked under (#548).
     test('a new row for today records the weight goal, as when logging on '

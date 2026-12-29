@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
@@ -91,6 +92,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           healthWorkoutKcalMultiplier: userConfig.healthWorkoutKcalMultiplier,
           defaultToRawFoodUnits: userConfig.defaultToRawFoodUnits,
           customTrackersEnabled: userConfig.customTrackersEnabled,
+          energyEquation: userConfig.energyEquation,
         ),
       );
     }
@@ -272,6 +274,10 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     await _addConfigUsecase.setConfigFixedKcalGoal(kcal);
   }
 
+  Future<void> setEnergyEquation(EnergyEquationEntity equation) async {
+    await _addConfigUsecase.setConfigEnergyEquation(equation);
+  }
+
   Future<int?> getDailyWaterGoalMl() async {
     final config = await _getConfigUsecase.getConfig();
     return config.dailyWaterGoalMl;
@@ -349,6 +355,65 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   Future<void> setMealKcalSharesPct(Map<String, int> shares) async {
     await _addConfigUsecase.setConfigMealKcalSharesPct(shares);
   }
+
+  // #749: calorie targets of chosen weekdays
+  Future<Map<int, int>> getWeekdayKcalTargets() async {
+    final config = await _getConfigUsecase.getConfig();
+    return config.weekdayKcalTargets;
+  }
+
+  /// Stores the calorie targets of chosen weekdays and brings the days that
+  /// already have a row in line with them, from today on.
+  ///
+  /// When a row cannot be written, the previous targets come back before the
+  /// error is passed on. The caller reports a failed save, and a retry then
+  /// still sees which weekdays had a target.
+  Future<void> setWeekdayKcalTargets(Map<int, int> targets) =>
+      withTrackedDayLockOnProfile(() async {
+        final previous = await getWeekdayKcalTargets();
+        try {
+          await _addConfigUsecase.setConfigWeekdayKcalTargets(targets);
+          await updateDaysWithWeekdayTargets(previous);
+        } catch (_) {
+          try {
+            await _addConfigUsecase.setConfigWeekdayKcalTargets(previous);
+            await updateDaysWithWeekdayTargets(targets);
+          } catch (e, stackTrace) {
+            log.warning('Could not undo the weekday targets', e, stackTrace);
+          }
+          rethrow;
+        }
+      });
+
+  /// Rewrites the stored goals of today and of every later day whose
+  /// weekday has a target now or had one in [previous] (#749).
+  ///
+  /// A later day has a row once something is logged on it ahead of time,
+  /// with the goal it had then. Past days keep theirs, and so do weekdays
+  /// that use the normal goal before and after. No row is created.
+  Future<void> updateDaysWithWeekdayTargets(Map<int, int> previous) =>
+      withTrackedDayLockOnProfile(() async {
+        final current = await getWeekdayKcalTargets();
+        if (previous.isEmpty && current.isEmpty) return;
+        // Rows are labelled in UTC or in local time, depending on what logged
+        // them first, so only the calendar date can be compared.
+        DateTime dateOf(DateTime day) =>
+            DateTime.utc(day.year, day.month, day.day);
+        final today = dateOf(await getCurrentLogicalDay());
+        final rows = await _getTrackedDayUsecase.getTrackedDaysByRange(
+          today.subtract(const Duration(days: 2)),
+          DateTime.utc(9999),
+        );
+        for (final row in rows) {
+          final day = dateOf(row.day);
+          if (day.isBefore(today) ||
+              !(previous.containsKey(day.weekday) ||
+                  current.containsKey(day.weekday))) {
+            continue;
+          }
+          await updateTrackedDay(day);
+        }
+      });
 
   /// The day a goal edit means by "today": the logical day under the
   /// configured "Day starts at" boundary (#139), the one Home and the
@@ -497,7 +562,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       // The goal counts the day's activities, so it is read and written
       // with no boundary move between (#1317).
       withTrackedDayLockOnProfile(() async {
-        final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal();
+        final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal(day: day);
         final totalCarbsGoal = await _getMacroGoalUsecase.getCarbsGoal(
           totalKcalGoal,
         );
