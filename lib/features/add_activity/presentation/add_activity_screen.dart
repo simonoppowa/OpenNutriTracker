@@ -9,7 +9,9 @@ import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/activity_detail/activity_detail_screen.dart';
 import 'package:opennutritracker/features/add_activity/presentation/bloc/activities_bloc.dart';
 import 'package:opennutritracker/features/add_activity/presentation/bloc/recent_activities_bloc.dart';
+import 'package:opennutritracker/features/add_activity/presentation/describe_activity_screen.dart';
 import 'package:opennutritracker/features/add_activity/presentation/widgets/activity_item_card.dart';
+import 'package:opennutritracker/features/add_activity/presentation/widgets/describe_activity_field.dart';
 import 'package:opennutritracker/features/add_activity/presentation/widgets/quick_add_activity_bottom_sheet.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/no_results_widget.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/quick_add_action.dart';
@@ -119,6 +121,8 @@ class _AddActivityScreenState extends State<AddActivityScreen>
                 );
               },
             ),
+            const SizedBox(height: Dimens.spacing12),
+            DescribeActivityField(onSubmitted: _onDescribed),
             const SizedBox(height: Dimens.spacing16),
             TabBar(
               tabs: [
@@ -153,6 +157,11 @@ class _AddActivityScreenState extends State<AddActivityScreen>
                           }
                           if (state is ActivitiesLoadedState) {
                             final physicalActivities = state.activities;
+                            if (physicalActivities.isEmpty) {
+                              // Flexible, so that it scrolls above an open
+                              // keyboard instead of overflowing.
+                              return const Flexible(child: NoResultsWidget());
+                            }
                             return Flexible(
                               child: ListView.builder(
                                 itemCount: physicalActivities.length,
@@ -167,10 +176,12 @@ class _AddActivityScreenState extends State<AddActivityScreen>
                             );
                           }
                           if (state is ActivitiesFailedState) {
-                            return ErrorDialog(
-                              errorText: S.of(context).errorLoadingActivities,
-                              onRefreshPressed:
-                                  _onActivitiesRefreshButtonPressed,
+                            return Flexible(
+                              child: ErrorDialog(
+                                errorText: S.of(context).errorLoadingActivities,
+                                onRefreshPressed:
+                                    _onActivitiesRefreshButtonPressed,
+                              ),
                             );
                           }
                           return const SizedBox();
@@ -210,13 +221,17 @@ class _AddActivityScreenState extends State<AddActivityScreen>
                                       },
                                     ),
                                   )
-                                : const NoResultsWidget();
+                                // Bounded, so it scrolls where it does not
+                                // fit instead of overflowing.
+                                : const Flexible(child: NoResultsWidget());
                           }
                           if (state is RecentActivitiesFailedState) {
-                            return ErrorDialog(
-                              errorText: S.of(context).errorLoadingActivities,
-                              onRefreshPressed:
-                                  _onRecentActivitiesRefreshButtonPressed,
+                            return Flexible(
+                              child: ErrorDialog(
+                                errorText: S.of(context).errorLoadingActivities,
+                                onRefreshPressed:
+                                    _onRecentActivitiesRefreshButtonPressed,
+                              ),
                             );
                           }
                           return const SizedBox();
@@ -231,6 +246,16 @@ class _AddActivityScreenState extends State<AddActivityScreen>
         ),
       ),
     );
+  }
+
+  Future<bool> _onDescribed(String text) async {
+    final isLogged = await Navigator.of(context).pushNamed(
+      NavigationOptions.describeActivityRoute,
+      arguments: DescribeActivityScreenArguments(text: text, day: _day),
+    );
+    if (isLogged != true) return false;
+    if (mounted) _onRecentActivitiesRefreshButtonPressed();
+    return true;
   }
 
   void _onQuickAddPressed() {

@@ -32,6 +32,10 @@ class IntakeRepository {
     await _intakeDataSource.deleteIntakeFromId(intakeEntity.id);
   }
 
+  Future<void> deleteIntakes(Set<String> intakeIds) async {
+    await _intakeDataSource.deleteIntakes(intakeIds);
+  }
+
   Future<IntakeEntity?> updateIntake(
     String intakeId,
     Map<String, dynamic> fields,
@@ -43,6 +47,13 @@ class IntakeRepository {
   Future<List<IntakeDBO>> getAllIntakesDBO() async {
     return await _intakeDataSource.getAllIntakes();
   }
+
+  /// See [IntakeDataSource.moveIntake].
+  Future<bool> moveIntake(String intakeId, IntakeTypeEntity type) =>
+      _intakeDataSource.moveIntake(
+        intakeId,
+        IntakeTypeDBO.fromIntakeTypeEntity(type),
+      );
 
   Future<List<IntakeEntity>> getIntakeByDateAndType(
     IntakeTypeEntity intakeType,
@@ -120,4 +131,17 @@ class IntakeRepository {
     );
     return dbo == null ? null : IntakeEntity.fromIntakeDBO(dbo);
   }
+
+  /// Gives the active profile's entries logged with a custom meal the meal
+  /// as it is now (#1467). See [IntakeDataSource.replaceCustomMealOnIntakes].
+  Future<({int count, Future<void> Function() undo})>
+  replaceCustomMealOnIntakes({
+    required String mealKey,
+    required MealDBO toMeal,
+    required bool Function(IntakeDBO intake) where,
+  }) => _intakeDataSource.replaceCustomMealOnIntakes(
+    mealKey: mealKey,
+    toMeal: toMeal,
+    where: where,
+  );
 }

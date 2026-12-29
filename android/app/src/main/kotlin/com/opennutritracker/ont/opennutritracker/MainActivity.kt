@@ -4,6 +4,7 @@ import android.app.LocaleManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import android.os.LocaleList
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -25,6 +26,10 @@ class MainActivity : FlutterFragmentActivity() {
     private val healthRationaleChannelName = "com.opennutritracker/health_rationale"
     private val healthConnectChannelName = "com.opennutritracker/health_connect"
     private val deviceChannelName = "com.opennutritracker/device"
+    private val openedFileChannelName = "com.opennutritracker/opened_file"
+
+    /** Tells Dart that a file is waiting in [OpenedFileInbox]. */
+    private var openedFileListener: (() -> Unit)? = null
 
     /**
      * Scope for the Health Connect reads, which are suspend functions.
@@ -48,6 +53,26 @@ class MainActivity : FlutterFragmentActivity() {
      */
     private var healthRationalePending = false
 
+    private val waterEntryChannelName = "com.opennutritracker/water_entry"
+
+    /** Whether the water widget was tapped and Dart has not picked it up yet.
+     * A flag that Dart pulls, for the reason given at [healthRationalePending]. */
+    private var waterEntryPending = false
+
+    /**
+     * Only a fresh start counts as a tap. Android hands a recreated activity
+     * the intent it was first started with, both when it restores a killed
+     * process and when the user returns from Recents, and neither asks for
+     * the water entry again.
+     */
+    override fun onCreate(savedInstanceState: Bundle?) {
+        val fromRecents =
+            (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        waterEntryPending =
+            savedInstanceState == null && !fromRecents && isWaterEntryIntent(intent)
+        super.onCreate(savedInstanceState)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
@@ -65,6 +90,17 @@ class MainActivity : FlutterFragmentActivity() {
                     "consumePendingRequest" -> {
                         result.success(healthRationalePending)
                         healthRationalePending = false
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, waterEntryChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "consumePendingRequest" -> {
+                        result.success(waterEntryPending)
+                        waterEntryPending = false
                     }
                     else -> result.notImplemented()
                 }
@@ -199,6 +235,26 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        // Files other apps open with this one (#621), see [OpenFileActivity].
+        OpenedFileInbox.deleteLeftovers(applicationContext)
+        val openedFileChannel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, openedFileChannelName)
+        openedFileChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "takeOpenedFile" -> result.success(OpenedFileInbox.take())
+                else -> result.notImplemented()
+            }
+        }
+        val listener = { openedFileChannel.invokeMethod("openedFileArrived", null) }
+        openedFileListener = listener
+        OpenedFileInbox.listen(listener)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        openedFileListener?.let(OpenedFileInbox::stopListening)
+        openedFileListener = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     /**
@@ -262,6 +318,9 @@ class MainActivity : FlutterFragmentActivity() {
         if (isHealthRationaleIntent(intent)) {
             healthRationalePending = true
         }
+        if (isWaterEntryIntent(intent)) {
+            waterEntryPending = true
+        }
     }
 
     /**
@@ -311,6 +370,9 @@ class MainActivity : FlutterFragmentActivity() {
             ACTION_SHOW_PERMISSIONS_RATIONALE, ACTION_VIEW_PERMISSION_USAGE -> true
             else -> false
         }
+
+    private fun isWaterEntryIntent(intent: Intent?): Boolean =
+        intent?.getBooleanExtra(WaterWidgetProvider.EXTRA_LOG_WATER, false) == true
 
     /**
      * The language the user picked in Android's settings, or null when they
