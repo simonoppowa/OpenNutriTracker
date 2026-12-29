@@ -1,10 +1,13 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:opennutritracker/core/domain/entity/body_fat_log_entity.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/logged_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
+import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/get_body_fat_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_logged_days_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
@@ -13,6 +16,7 @@ import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.da
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/trends/domain/entity/nutrient_day_entity.dart';
 import 'package:opennutritracker/features/trends/domain/entity/trends_nutrient.dart';
 import 'package:opennutritracker/features/trends/domain/usecase/get_nutrient_days_usecase.dart';
@@ -37,6 +41,16 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
   // shown; the app always passes it.
   final GetLoggedDaysUsecase? _getLoggedDaysUsecase;
 
+  /// Null only in tests that do not look at body fat.
+  final GetBodyFatLogUsecase? _getBodyFatLogUsecase;
+
+  /// The profile the last loaded state was read from.
+  ProfileStamp? _loadedOn;
+
+  /// Whether a loaded state is from before a profile switch. This bloc
+  /// outlives the switch, so it holds that state until the next load answers.
+  bool get isOfPreviousProfile => !(_loadedOn?.isCurrent ?? true);
+
   /// The range of the last [LoadTrendsEvent], so a [RefreshTrendsEvent]
   /// keeps the chip the user picked. Null until the page first loads.
   int? _rangeDays;
@@ -51,9 +65,11 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
     this._getUserUsecase,
     this._getConfigUsecase,
     this._getWaterIntakeUsecase, {
+    GetBodyFatLogUsecase? getBodyFatLogUsecase,
     GetNutrientDaysUsecase? getNutrientDaysUsecase,
     GetLoggedDaysUsecase? getLoggedDaysUsecase,
-  }) : _getNutrientDaysUsecase = getNutrientDaysUsecase,
+  }) : _getBodyFatLogUsecase = getBodyFatLogUsecase,
+       _getNutrientDaysUsecase = getNutrientDaysUsecase,
        _getLoggedDaysUsecase = getLoggedDaysUsecase,
        super(const TrendsInitial()) {
     on<RefreshTrendsEvent>((event, emit) {
@@ -66,6 +82,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
       final load = ++_latestLoad;
       emit(const TrendsLoading());
       try {
+        final startedOn = ProfileStamp.now();
         // Every window ends on the Diary's logical today, not the wall
         // clock's date: after midnight but before the configured day start
         // (#139) the Diary is still on yesterday, and so is this page.
@@ -90,6 +107,9 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
         // still shows once the range is wide enough to include it.
         final weight = await _getWeightLogUsecase.getAllEntries();
         weight.sort((a, b) => a.date.compareTo(b.date));
+        final bodyFat =
+            await _getBodyFatLogUsecase?.getAllEntries() ??
+            const <BodyFatLogEntity>[];
         // The 7 days before this week, for a week-over-week consistency delta.
         final priorWeek = await _getTrackedDayUsecase.getTrackedDaysByRange(
           CalendarDayCalc.addDays(today, -13),
@@ -114,16 +134,20 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           waterByDay[d] = (waterByDay[d] ?? 0) + e.amountMl;
         }
 
-        final dayBeforeWindow = isAll
-            ? const <TrackedDayEntity>[]
-            : await _getTrackedDayUsecase.getTrackedDaysByRange(
-                DateTime(today.year, today.month, today.day - fetchDays),
-                DateTime(
-                    today.year, today.month, today.day - fetchDays, 23, 59, 59),
-              );
+        // The streak counts on past the start of the window.
+        final daysBeforeWindow =
+            await _getTrackedDayUsecase.getTrackedDaysByRange(
+          DateTime(1),
+          DateTime(today.year, today.month, today.day - fetchDays, 23, 59, 59),
+        );
+
+        // The last read is done. A switch since the first one means these are
+        // the previous profile's days, or a mix of both profiles'.
+        if (!startedOn.isCurrent) return;
+        _loadedOn = startedOn;
 
         // For a fixed chip the window is the chip; for "All" it stretches back
-        // to exactly the earliest data point (across days, weight, and water)
+        // to exactly the earliest data point (days, weight, body fat, water)
         // so the charts begin at the first entry rather than padding empty
         // days in front of it. A 2-day floor keeps a single entry renderable.
         int windowDays;
@@ -139,6 +163,9 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           }
           for (final w in weight) {
             consider(DateTime(w.date.year, w.date.month, w.date.day));
+          }
+          for (final b in bodyFat) {
+            consider(b.day);
           }
           for (final k in waterByDay.keys) {
             consider(k);
@@ -161,7 +188,8 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           days: days,
           priorWeek: priorWeek,
           weight: weight,
-          dayBeforeWindow: dayBeforeWindow.firstOrNull,
+          daysBeforeWindow: daysBeforeWindow,
+          bodyFat: bodyFat,
           bodyWeightUnit: config.bodyWeightUnit,
           targetWeightKg: user.targetWeightKg,
           waterByDay: waterByDay,
@@ -172,6 +200,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           usesImperialFoodUnits: config.usesImperialFoodUnits,
           loggedDays: loggedDays,
           dayStartMinutes: dayStartMinutes,
+          chartOrder: config.trendsChartOrder,
           nutrientDays: nutrientDays,
           nutrients: _getNutrientDaysUsecase == null
               ? const []

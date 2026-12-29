@@ -37,6 +37,10 @@
 /// allowed to differ from itself.
 library;
 
+import 'dart:math' as math;
+
+import 'package:opennutritracker/core/utils/search_text.dart';
+
 /// Shortest prefix agreement that counts as a partial match at all, unless
 /// one of the tokens is shorter than this — `Ei`/`Eier` must still match,
 /// while `apple`/`apricot` (which agree on `ap`) must not.
@@ -62,9 +66,36 @@ Set<String> _bigrams(String text) {
   return {for (var i = 0; i < text.length - 1; i++) text.substring(i, i + 2)};
 }
 
+/// What is left of an agreement that only holds without accents (#576).
+///
+/// Under the 0.85 that an exact name without a portion scores
+/// (`noPortionsPenalty`), so a portion does not put "Crème" ahead of "Creme"
+/// on `creme`.
+const _foldedShare = 0.8;
+
 /// How far [a] and [b] agree, 0.0-1.0. 1.0 only for an exact match; a
-/// suffix difference costs a little rather than everything.
+/// suffix difference costs a little rather than everything, and so do
+/// accents that differ.
 double tokenSimilarity(String a, String b) {
+  if (a == b) return 1.0;
+  final written = _formSimilarity(a, b);
+  final (textA, textB) = (SearchText(a), SearchText(b));
+  if (!textA.hasAccents && !textB.hasAccents) return written;
+  final folded = math.max(
+    _foldedSimilarity(textA.folded, textB.folded),
+    _foldedSimilarity(textA.spelledOut, textB.spelledOut),
+  );
+  return math.max(written, folded * _foldedShare);
+}
+
+/// Short words have to be the same one here: "Öl" is "Ol", but not the start
+/// of "Oliven".
+double _foldedSimilarity(String a, String b) =>
+    a == b || a.length >= _minPrefix && b.length >= _minPrefix
+    ? _formSimilarity(a, b)
+    : 0.0;
+
+double _formSimilarity(String a, String b) {
   if (a == b) return 1.0;
 
   // Chinese, Japanese and Korean write without spaces, so [tokenize]
@@ -131,8 +162,7 @@ double _softDice(Set<String> textTokens, Set<String> queryTokens) {
 /// The tokens of [text]: lower-cased, split on anything that is not a
 /// letter or a digit, in the order they appear. Empty for null or blank.
 Set<String> tokenize(String? text) {
-  final normalized =
-      text?.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ') ?? '';
+  final normalized = SearchText(text).written;
   if (normalized.isEmpty) return const {};
   return normalized
       .split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
