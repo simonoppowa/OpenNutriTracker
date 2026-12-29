@@ -14,9 +14,15 @@ class ScannerBloc extends Bloc<ScannerEvent, ScannerState> {
   final SearchProductByBarcodeUseCase _searchProductUseCase;
   final GetConfigUsecase _getConfigUsecase;
 
+  /// How many lookups were asked for. They run side by side, since a code can
+  /// be typed while the camera's lookup is still running, and only the answer
+  /// to the last one counts.
+  int _lookups = 0;
+
   ScannerBloc(this._searchProductUseCase, this._getConfigUsecase)
       : super(ScannerInitial()) {
     on<ScannerLoadProductEvent>((event, emit) async {
+      final lookup = ++_lookups;
       emit(ScannerLoadingState());
 
       try {
@@ -24,6 +30,7 @@ class ScannerBloc extends Bloc<ScannerEvent, ScannerState> {
           event.barcode,
         );
         final config = await _getConfigUsecase.getConfig();
+        if (lookup != _lookups) return;
         emit(
           ScannerLoadedState(
             product: meal,
@@ -31,6 +38,7 @@ class ScannerBloc extends Bloc<ScannerEvent, ScannerState> {
           ),
         );
       } catch (exception) {
+        if (lookup != _lookups) return;
         if (exception is ProductNotFoundException) {
           emit(
             const ScannerFailedState(ScannerFailedStateType.productNotFound),

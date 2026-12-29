@@ -49,26 +49,21 @@ class CsvMealImporter {
 
   static const requiredColumns = <String>{_kName, _kKcal};
 
-  /// Parse [csvContent]. Lines are split on `\r?\n`; blank lines are ignored.
-  /// Fields are split on commas — quoted fields with embedded commas are
-  /// supported via the same minimal handling used elsewhere in the project.
+  /// Parse [csvContent]. Rows are split on `\r?\n`; blank lines are ignored.
+  /// Fields are split on commas — quoted fields with embedded commas or line
+  /// breaks are supported, see [CsvRowParser.splitRows].
   /// Whitespace around field values is trimmed.
   static CsvImportResult parse(String csvContent) {
-    final lines = csvContent
-        .split(RegExp(r'\r?\n'))
-        .where((l) => l.trim().isNotEmpty)
-        .toList();
+    final rows = CsvRowParser.splitRows(csvContent);
 
-    if (lines.isEmpty) {
+    if (rows.isEmpty) {
       return const CsvImportResult(
         meals: [],
         errors: ['CSV file is empty'],
       );
     }
 
-    // Headers never contain decimal-comma payloads, so split with the
-    // strict comma-only mode for the header line.
-    final headerCells = CsvRowParser.splitRow(lines.first)
+    final headerCells = (rows.first ?? const <String>[])
         .map((c) => c.trim().toLowerCase())
         .toList();
     final missingRequired = requiredColumns
@@ -84,9 +79,15 @@ class CsvMealImporter {
     final meals = <MealEntity>[];
     final errors = <String>[];
 
-    for (var i = 1; i < lines.length; i++) {
+    for (var i = 1; i < rows.length; i++) {
       final rowNum = i + 1; // 1-based, including the header
-      final cells = CsvRowParser.splitRow(lines[i]);
+      final cells = rows[i];
+      if (cells == null) {
+        errors.add(
+            'Row $rowNum: a double quote is missing or not needed. A cell '
+            'that starts with one has to end with one.');
+        continue;
+      }
       if (cells.length < headerCells.length) {
         errors.add('Row $rowNum: too few columns');
         continue;
@@ -114,6 +115,19 @@ class CsvMealImporter {
         errors.add('Row $rowNum: kcal_per_100g is not a number');
         continue;
       }
+      final notFinite = CsvRowParser.firstNotFinite(row, const [
+        _kKcal,
+        _kCarbs,
+        _kFat,
+        _kProtein,
+        _kSugars,
+        _kSatFat,
+        _kFiber,
+      ]);
+      if (notFinite != null) {
+        errors.add('Row $rowNum: $notFinite is not a number');
+        continue;
+      }
 
       // Optional `serving_size` (issues #420 / #421): when present, becomes
       // the meal's per-serving quantity in grams, which `meal_detail_screen`
@@ -123,7 +137,7 @@ class CsvMealImporter {
       double? servingQuantity;
       if (servingRaw != null && servingRaw.isNotEmpty) {
         final parsed = CsvRowParser.parseDoubleOrNull(servingRaw);
-        if (parsed == null || parsed <= 0) {
+        if (parsed == null || !parsed.isFinite || parsed <= 0) {
           errors.add('Row $rowNum: serving_size must be a positive number');
           continue;
         }

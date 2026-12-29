@@ -228,11 +228,25 @@ class HiveDBProvider extends ChangeNotifier {
   }
 
   /// Opens the per-profile box-set for [profileId] / [boxSuffix] and
-  /// marks it active. Used once at startup for the active profile.
+  /// marks it active. Used at startup for the active profile.
+  ///
+  /// When a box cannot be opened, no profile is active afterwards and
+  /// [activeProfileId] is empty: every per-profile getter throws rather than
+  /// handing out the boxes that did open.
   Future<void> openProfileBoxes(String profileId, String boxSuffix) async {
     _activeProfileId = profileId;
     _activeBoxSuffix = boxSuffix;
-    await _openActiveProfileBoxes();
+    try {
+      await _openActiveProfileBoxes();
+    } catch (_) {
+      _activeProfileId = '';
+      try {
+        await _closeActiveProfileBoxes();
+      } catch (_) {
+        // What kept the profile from opening is the error to report.
+      }
+      rethrow;
+    }
   }
 
   /// Closes the current profile's box-set and opens [profileId]'s. The
@@ -240,15 +254,19 @@ class HiveDBProvider extends ChangeNotifier {
   /// hitting a half-open box. A second call while the first is still
   /// in-flight is silently ignored to avoid interleaving close/open
   /// cycles.
+  ///
+  /// A failure leaves no profile active, as in [openProfileBoxes]. Going back
+  /// to the previous one is up to the caller, `SwitchProfileUsecase`.
   Future<void> switchProfile(String profileId, String boxSuffix) async {
     if (profileId == _activeProfileId) return;
     if (_switching) return;
     _switching = true;
     try {
       await _closeActiveProfileBoxes();
-      _activeProfileId = profileId;
-      _activeBoxSuffix = boxSuffix;
-      await _openActiveProfileBoxes();
+      await openProfileBoxes(profileId, boxSuffix);
+    } catch (_) {
+      _activeProfileId = '';
+      rethrow;
     } finally {
       _switching = false;
     }
