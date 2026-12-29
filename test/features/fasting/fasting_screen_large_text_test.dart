@@ -37,6 +37,9 @@ class _FixedFastingBloc extends Fake implements FastingBloc {
 
 class _FakeNotificationService extends Fake implements NotificationService {
   @override
+  Future<bool> areNotificationsBlocked() async => false;
+
+  @override
   Future<bool> requestPermission() async => false;
 }
 
