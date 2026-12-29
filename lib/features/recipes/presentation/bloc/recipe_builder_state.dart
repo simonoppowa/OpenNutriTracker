@@ -118,6 +118,9 @@ class RecipeBuilderState extends Equatable {
         (description?.trim().isEmpty ?? true) ? null : description!.trim(),
         servingsCount,
         ingredients,
+        // Meals compare equal by code and name alone, but Save writes these
+        // too: a food swapped for its corrected copy is a change.
+        for (final i in ingredients) i.snapshotMeal.nutriments,
         totalWeightG,
         totalWeightOverridden,
         tags,
