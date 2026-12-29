@@ -38,6 +38,7 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 part 'home_event.dart';
 
@@ -67,6 +68,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   /// first load. The app start and a profile switch see to that day's.
   DateTime? _goalsDay;
 
+  /// Counts the loads, which run side by side: only the latest may show its
+  /// result, or a slow one would bring back older numbers.
+  int _latestLoad = 0;
+
   HomeBloc(
     this._getConfigUsecase,
     this._addConfigUsecase,
@@ -86,8 +91,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     CalorieWidgetStore? calorieWidgetStore,
   }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore(),
        super(HomeInitial()) {
-    on<LoadItemsEvent>((event, emit) async {
-      emit(HomeLoadingState());
+    Future<void> loadItems(int load, Emitter<HomeState> emit) async {
       // A profile switch or delete-all may clear the widget while this
       // load is still reading; the store then drops what it read.
       final widgetGeneration = _calorieWidgetStore.generation;
@@ -220,6 +224,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         totalKcalGoal,
       );
 
+      if (load != _latestLoad) return;
       emit(
         HomeLoadedState(
           showDisclaimerDialog: showDisclaimerDialog,
@@ -286,6 +291,22 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           fatsGoalG: totalFatsGoal.round(),
         ),
       );
+    }
+
+    on<LoadItemsEvent>((event, emit) async {
+      final load = ++_latestLoad;
+      emit(HomeLoadingState());
+      try {
+        await loadItems(load, emit);
+      } catch (error, stackTrace) {
+        Logger('HomeBloc').severe('Loading Home failed', error, stackTrace);
+        // Caught here, it no longer reaches crash reports on its own.
+        Sentry.captureException(error, stackTrace: stackTrace);
+        // Not when Home is shown already and only its widget write failed.
+        if (load == _latestLoad && state is HomeLoadingState) {
+          emit(HomeFailedState());
+        }
+      }
     });
   }
 

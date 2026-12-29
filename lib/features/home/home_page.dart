@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/presentation/widgets/low_kcal_warning_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/page_load_error.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
@@ -74,6 +75,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           return _getLoadingContent();
         } else if (state is HomeLoadingState) {
           return _getLoadingContent();
+        } else if (state is HomeFailedState) {
+          return PageLoadError(
+            onRetry: () => _homeBloc.add(const LoadItemsEvent()),
+            retryIdentifier: 'home-retry',
+          );
         } else if (state is HomeLoadedState) {
           return _getLoadedContent(
             context,

@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_bmi_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
@@ -15,12 +16,17 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 part 'profile_event.dart';
 
 part 'profile_state.dart';
 
 class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
+  /// Counts the loads, which run side by side: only the latest may show its
+  /// result, or a slow one would bring back older values.
+  int _latestLoad = 0;
+
   final GetUserUsecase _getUserUsecase;
   final AddUserUsecase _addUserUsecase;
   final AddTrackedDayUsecase _addTrackedDayUsecase;
@@ -34,9 +40,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     this._getConfigUsecase,
     this._getKcalGoalUsecase,
   ) : super(ProfileInitial()) {
-    on<LoadProfileEvent>((event, emit) async {
-      emit(ProfileLoadingState());
-
+    Future<void> loadProfile(int load, Emitter<ProfileState> emit) async {
       final user = await _getUserUsecase.getUserData();
       final userBMIValue = BMICalc.getBMI(user);
       final userBMIEntity = UserBMIEntity(
@@ -45,6 +49,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       );
       final userConfig = await _getConfigUsecase.getConfig();
 
+      if (load != _latestLoad) return;
       emit(
         ProfileLoadedState(
           userBMI: userBMIEntity,
@@ -58,6 +63,21 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
           ),
         ),
       );
+    }
+
+    on<LoadProfileEvent>((event, emit) async {
+      final load = ++_latestLoad;
+      emit(ProfileLoadingState());
+      try {
+        await loadProfile(load, emit);
+      } catch (error, stackTrace) {
+        Logger(
+          'ProfileBloc',
+        ).severe('Loading the profile failed', error, stackTrace);
+        // Caught here, it no longer reaches crash reports on its own.
+        Sentry.captureException(error, stackTrace: stackTrace);
+        if (load == _latestLoad) emit(ProfileFailedState());
+      }
     });
   }
 

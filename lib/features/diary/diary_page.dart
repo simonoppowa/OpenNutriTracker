@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/page_load_error.dart';
 import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/edit_activity_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/edit_dialog.dart';
@@ -109,6 +112,8 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
           _diaryBloc.add(const LoadDiaryYearEvent());
         } else if (state is DiaryLoadingState) {
           return _getLoadingContent();
+        } else if (state is DiaryFailedState) {
+          return _getFailedContent(context);
         } else if (state is DiaryLoadedState) {
           return _getLoadedContent(
             context,
@@ -135,6 +140,22 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
 
   Widget _getLoadingContent() =>
       const Center(child: CircularProgressIndicator());
+
+  Widget _getFailedContent(BuildContext context) {
+    // The + button still logs to a picked day, and without the calendar
+    // nothing else says which one that is.
+    final pickedDay = _pickedDay.value;
+    return PageLoadError(
+      title: pickedDay == null
+          ? null
+          : DateFormat.yMMMMEEEEd(
+              Localizations.localeOf(context).toLanguageTag(),
+            ).format(pickedDay),
+      // The day view too: what broke the calendar's load often broke its.
+      onRetry: _refreshPageOnDayChange,
+      retryIdentifier: 'diary-retry',
+    );
+  }
 
   Widget _getLoadedContent(
     BuildContext context,
@@ -180,6 +201,23 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
                 _calendarDayBloc.add(LoadCalendarDayEvent(_selectedDate));
               } else if (state is CalendarDayLoading) {
                 return _getLoadingContent();
+              } else if (state is CalendarDayFailed) {
+                return Padding(
+                  // The bottom keeps Retry clear of the + button.
+                  padding: const EdgeInsets.fromLTRB(
+                    Dimens.spacing16,
+                    0,
+                    Dimens.spacing16,
+                    Dimens.spacing32,
+                  ),
+                  child: ErrorDialog(
+                    errorText: S.of(context).errorLoadingData,
+                    onRefreshPressed: () => _calendarDayBloc.add(
+                      LoadCalendarDayEvent(_selectedDate),
+                    ),
+                    retryIdentifier: 'diary-day-retry',
+                  ),
+                );
               } else if (state is CalendarDayLoaded) {
                 return DayInfoWidget(
                 trackedDayEntity: state.trackedDayEntity,
@@ -561,6 +599,9 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
   }
 
   void _refreshPageOnDayChange() {
+    // Null in a Diary that never loaded: [_followToday] has to move the day
+    // view loaded here if the calendar's load finds another today.
+    _loadedToday ??= _currentDate;
     // #139: refresh unconditionally on resume so any day-boundary
     // setting change while the app was backgrounded is picked up.
     // The cost is one extra LoadDiaryYearEvent (already cheap) plus a

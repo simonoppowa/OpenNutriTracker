@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
@@ -19,6 +20,7 @@ import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 part 'calendar_day_event.dart';
 
@@ -38,6 +40,9 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
 
   DateTime? _currentDay;
 
+  /// Counts the loads, of any day: only the latest may show its result.
+  int _latestLoad = 0;
+
   CalendarDayBloc(
     this._getUserActivityUsecase,
     this._getIntakeUsecase,
@@ -54,13 +59,13 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
       emit(CalendarDayLoading());
       final day = _dateLabel(event.day);
       _currentDay = day;
-      await _loadCalendarDay(day, emit);
+      await _tryLoadCalendarDay(day, emit);
     });
 
     on<RefreshCalendarDayEvent>((event, emit) async {
       if (_currentDay != null) {
         emit(CalendarDayLoading());
-        await _loadCalendarDay(_currentDay!, emit);
+        await _tryLoadCalendarDay(_currentDay!, emit);
       }
     });
   }
@@ -77,8 +82,26 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
   static DateTime _dateLabel(DateTime day) =>
       DateTime(day.year, day.month, day.day);
 
+  Future<void> _tryLoadCalendarDay(
+    DateTime day,
+    Emitter<CalendarDayState> emit,
+  ) async {
+    final load = ++_latestLoad;
+    try {
+      await _loadCalendarDay(day, load, emit);
+    } catch (error, stackTrace) {
+      Logger(
+        'CalendarDayBloc',
+      ).severe('Loading a Diary day failed', error, stackTrace);
+      // Caught here, it no longer reaches crash reports on its own.
+      Sentry.captureException(error, stackTrace: stackTrace);
+      if (load == _latestLoad) emit(CalendarDayFailed());
+    }
+  }
+
   Future<void> _loadCalendarDay(
     DateTime day,
+    int load,
     Emitter<CalendarDayState> emit,
   ) async {
     // #139: when the user has a configured day-start offset, the
@@ -147,8 +170,9 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     // Events run concurrently, so a load for a day the Diary has since
     // left can finish last: a Refresh of the old day racing the Load of
     // the new "today" after a day-boundary change (#1360), or two quick
-    // taps on the calendar. Only the day last asked for may be shown.
-    if (day != _currentDay) return;
+    // taps on the calendar. Only the day last asked for may be shown, and
+    // of two loads of one day only the later.
+    if (load != _latestLoad) return;
 
     emit(
       CalendarDayLoaded(
