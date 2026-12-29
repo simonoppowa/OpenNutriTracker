@@ -752,11 +752,9 @@ class _WeightCard extends StatelessWidget {
     // The dialog now always returns kg in the weight slot.
     final kg = entered.weight;
     final d = entered.date;
-    await locator<AddWeightLogUsecase>().addEntry(
-      WeightLogEntity(
-        date: DateTime(d.year, d.month, d.day),
-        weightKg: kg,
-      ),
+    await locator<AddWeightLogUsecase>().changeWeight(
+      DateTime(d.year, d.month, d.day),
+      kg,
     );
     final updated = await locator<GetUserUsecase>().getUserData();
     await locator<ProfileBloc>().updateUser(updated);
