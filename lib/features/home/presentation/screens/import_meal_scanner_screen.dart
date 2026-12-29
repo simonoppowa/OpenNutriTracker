@@ -130,6 +130,9 @@ class _ImportMealScannerScreenState extends State<ImportMealScannerScreen>
 
   void _onDetect(BarcodeCapture capture) async {
     if (_isProcessing) return;
+    // Back has left this screen, but the camera runs until it has slid out:
+    // a dialog would open over the screen below.
+    if (ModalRoute.of(context)?.isActive == false) return;
     final raw = capture.barcodes.firstOrNull?.rawValue;
     if (raw == null) return;
     // Flip the flag synchronously, before any await, so a second

@@ -109,6 +109,9 @@ class _ImportRecipeScannerScreenState extends State<ImportRecipeScannerScreen>
 
   void _onDetect(BarcodeCapture capture) async {
     if (_isProcessing) return;
+    // Back has left this screen, but the camera runs until it has slid out:
+    // a dialog would open over the screen below.
+    if (ModalRoute.of(context)?.isActive == false) return;
     final raw = capture.barcodes.firstOrNull?.rawValue;
     if (raw == null) return;
     // Flip the flag synchronously, before any await, so a second
@@ -120,6 +123,10 @@ class _ImportRecipeScannerScreenState extends State<ImportRecipeScannerScreen>
   }
 
   Future<void> _showPasteCodeDialog() async {
+    if (_isProcessing) return;
+    // The camera keeps running behind the dialog, so what it sees there must
+    // not open a second one on top.
+    setState(() => _isProcessing = true);
     final controller = TextEditingController();
     final code = await showDialog<String>(
       context: context,
@@ -146,17 +153,15 @@ class _ImportRecipeScannerScreenState extends State<ImportRecipeScannerScreen>
         ],
       ),
     );
-    if (code != null && code.isNotEmpty) {
-      await _processCode(code);
+    if (!mounted) return;
+    if (code == null || code.isEmpty) {
+      setState(() => _isProcessing = false);
+      return;
     }
+    await _processCode(code);
   }
 
   Future<void> _processCode(String raw) async {
-    // Idempotent set — _onDetect flips the flag synchronously before
-    // calling here, but the paste-code dialog path doesn't, so this
-    // still needs to set it.
-    setState(() => _isProcessing = true);
-
     var didPop = false;
     try {
       final payload = SharedRecipePayload.fromJsonString(raw);
