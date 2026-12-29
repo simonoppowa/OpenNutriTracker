@@ -56,7 +56,6 @@ void main() {
   );
   final add = find.descendant(of: sheet, matching: find.byType(FilledButton));
   final tooSmall = find.text(l10nEn.bulkAddRowQuantityTooSmall);
-  final tooLarge = find.text(l10nEn.bulkAddRowQuantityTooLarge(10000));
 
   /// The ingredients the recipe shows, as "name amount unit".
   List<String> ingredients(WidgetTester tester) => [
@@ -134,26 +133,19 @@ void main() {
 
   for (final flow in flows) {
     group(flow.name, () {
-      final refused = {
-        '': tooSmall,
-        '0': tooSmall,
-        '0,00': tooSmall,
-        '-5': tooSmall,
-        'abc': tooSmall,
-        '.': tooSmall,
-        ',': tooSmall,
-        '10001': tooLarge,
+      final refused = [
+        '', '0', '0,00', '-5', 'abc', '.', ',',
         // More than a double holds: parses as infinity.
-        '9' * 400: tooLarge,
-      };
-      for (final MapEntry(key: text, value: error) in refused.entries) {
+        '9' * 400,
+      ];
+      for (final text in refused) {
         final label = text.length > 9 ? '${text.length} digits' : '"$text"';
         testWidgets('$label keeps the sheet open and says why', (tester) async {
           await flow.open(tester);
           await confirm(tester, text);
 
           expect(sheet, findsOneWidget);
-          expect(error, findsOneWidget);
+          expect(tooSmall, findsOneWidget);
           expect(ingredients(tester), ['Milk 150.0 g']);
         });
       }
@@ -179,7 +171,8 @@ void main() {
         ('12.5', '12.5'),
         ('12,5', '12.5'),
         ('5,', '5.0'),
-        ('10000', '10000.0'),
+        // A big batch: there is no upper limit.
+        ('12000', '12000.0'),
       ]) {
         testWidgets('takes "$text"', (tester) async {
           await flow.open(tester);
@@ -244,35 +237,31 @@ void main() {
     });
   }
 
-  // Older recipes and imports can hold amounts that cannot be typed. Looking
-  // at such an ingredient and confirming it must not be an error.
-  for (final amount in [0.0, 12000.0]) {
-    testWidgets('a stored amount of $amount can be confirmed as it is', (
-      tester,
-    ) async {
-      await editMilk(tester, amount: amount);
-      await tester.tap(add);
-      await tester.pumpAndSettle();
+  // Old shares stored 0 for a small amount. Looking at such an ingredient and
+  // confirming it must not be an error.
+  testWidgets('a stored amount of 0 can be confirmed as it is', (tester) async {
+    await editMilk(tester, amount: 0);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
 
-      expect(sheet, findsNothing);
-      expect(ingredients(tester), ['Milk $amount g']);
-    });
+    expect(sheet, findsNothing);
+    expect(ingredients(tester), ['Milk 0.0 g']);
+  });
 
-    testWidgets('a stored amount of $amount is not taken in another unit', (
-      tester,
-    ) async {
-      await editMilk(tester, amount: amount);
-      await tester.tap(find.byType(DropdownButton<String>));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('kg').last);
-      await tester.pumpAndSettle();
-      await tester.tap(add);
-      await tester.pumpAndSettle();
+  testWidgets('a stored amount of 0 is not taken in another unit', (
+    tester,
+  ) async {
+    await editMilk(tester, amount: 0);
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('kg').last);
+    await tester.pumpAndSettle();
+    await tester.tap(add);
+    await tester.pumpAndSettle();
 
-      expect(amount == 0 ? tooSmall : tooLarge, findsOneWidget);
-      expect(ingredients(tester), ['Milk $amount g']);
-    });
-  }
+    expect(tooSmall, findsOneWidget);
+    expect(ingredients(tester), ['Milk 0.0 g']);
+  });
 }
 
 MealEntity _meal(String name) => MealEntity(
