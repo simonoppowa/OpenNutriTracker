@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import 'package:opennutritracker/core/presentation/widgets/accent_preset_tooltip.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
 import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -59,6 +60,19 @@ class _AccentColourScreenState extends State<AccentColourScreen> {
       body: BlocBuilder<SettingsBloc, SettingsState>(
         bloc: _settingsBloc,
         builder: (context, state) {
+          if (state is SettingsFailedState) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(Dimens.spacing16),
+              child: Center(
+                child: ErrorDialog(
+                  errorText: S.of(context).errorLoadingData,
+                  onRefreshPressed: () =>
+                      _settingsBloc.add(LoadSettingsEvent()),
+                  retryIdentifier: 'accent-retry',
+                ),
+              ),
+            );
+          }
           if (state is! SettingsLoadedState) {
             return const Center(child: CircularProgressIndicator());
           }

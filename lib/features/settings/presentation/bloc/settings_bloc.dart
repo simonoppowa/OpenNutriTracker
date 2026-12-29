@@ -16,6 +16,7 @@ import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.da
 import 'package:opennutritracker/core/utils/app_const.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 part 'settings_event.dart';
 
@@ -23,6 +24,10 @@ part 'settings_state.dart';
 
 class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   final log = Logger('SettingsBloc');
+
+  /// Counts the loads, which run side by side: only the latest may show its
+  /// result, or a slow one would bring back older settings.
+  int _latestLoad = 0;
 
   final GetConfigUsecase _getConfigUsecase;
   final AddConfigUsecase _addConfigUsecase;
@@ -46,9 +51,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     this._getTrackedDayUsecase,
     this._setDayBoundaryUsecase,
   ) : super(SettingsInitial()) {
-    on<LoadSettingsEvent>((event, emit) async {
-      emit(SettingsLoadingState());
-
+    Future<void> loadSettings(int load, Emitter<SettingsState> emit) async {
       final userConfig = await _getConfigUsecase.getConfig();
       final appVersion = await AppConst.getVersionNumber();
       final usesImperialUnits = userConfig.usesImperialUnits;
@@ -56,6 +59,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       final offCacheSizeBytes = await _cachedOffMealDataSource
           .getStorageSizeBytes();
 
+      if (load != _latestLoad) return;
       emit(
         SettingsLoadedState(
           appVersion,
@@ -86,6 +90,19 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           defaultToRawFoodUnits: userConfig.defaultToRawFoodUnits,
         ),
       );
+    }
+
+    on<LoadSettingsEvent>((event, emit) async {
+      final load = ++_latestLoad;
+      emit(SettingsLoadingState());
+      try {
+        await loadSettings(load, emit);
+      } catch (error, stackTrace) {
+        log.severe('Loading the settings failed', error, stackTrace);
+        // Caught here, it no longer reaches crash reports on its own.
+        Sentry.captureException(error, stackTrace: stackTrace);
+        if (load == _latestLoad) emit(SettingsFailedState());
+      }
     });
   }
 

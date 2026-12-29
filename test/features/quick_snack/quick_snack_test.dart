@@ -168,15 +168,19 @@ class _Cache extends Fake implements RemoteSearchCacheDataSource {
 
 class _Config extends Fake implements GetConfigUsecase {
   bool imperial = false;
+  bool fails = false;
 
   @override
-  Future<ConfigEntity> getConfig() async => ConfigEntity(
-    true,
-    true,
-    false,
-    AppThemeEntity.system,
-    usesImperialFoodUnits: imperial,
-  );
+  Future<ConfigEntity> getConfig() async {
+    if (fails) throw StateError('box closed');
+    return ConfigEntity(
+      true,
+      true,
+      false,
+      AppThemeEntity.system,
+      usesImperialFoodUnits: imperial,
+    );
+  }
 }
 
 class _Search extends Fake implements SearchProductByBarcodeUseCase {
@@ -632,6 +636,22 @@ void main() {
       await tester.tap(find.text(l10nEn.retryLabel));
       await tester.pumpAndSettle();
       expect(store.only.amount, 10.5);
+    });
+
+    testWidgets('while the settings cannot be read; the scanner says so, and '
+        'Retry keeps the share', (tester) async {
+      config.fails = true;
+      await pumpApp(tester);
+      await openScanner(tester);
+      await scan(tester);
+      expect(find.byType(ScannerScreen), findsOneWidget);
+      expect(find.text(l10nEn.errorFetchingProductData), findsOneWidget);
+      expectNothingLogged();
+
+      config.fails = false;
+      await tester.tap(find.text(l10nEn.retryLabel));
+      await tester.pumpAndSettle();
+      expect(store.only.amount, 21);
     });
 
     testWidgets('when the camera is refused', (tester) async {
