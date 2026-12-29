@@ -9,7 +9,9 @@ import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/activity_detail/activity_detail_screen.dart';
 import 'package:opennutritracker/features/add_activity/presentation/bloc/activities_bloc.dart';
 import 'package:opennutritracker/features/add_activity/presentation/bloc/recent_activities_bloc.dart';
+import 'package:opennutritracker/features/add_activity/presentation/describe_activity_screen.dart';
 import 'package:opennutritracker/features/add_activity/presentation/widgets/activity_item_card.dart';
+import 'package:opennutritracker/features/add_activity/presentation/widgets/describe_activity_field.dart';
 import 'package:opennutritracker/features/add_activity/presentation/widgets/quick_add_activity_bottom_sheet.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/no_results_widget.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/quick_add_action.dart';
@@ -119,6 +121,8 @@ class _AddActivityScreenState extends State<AddActivityScreen>
                 );
               },
             ),
+            const SizedBox(height: Dimens.spacing12),
+            DescribeActivityField(onSubmitted: _onDescribed),
             const SizedBox(height: Dimens.spacing16),
             TabBar(
               tabs: [
@@ -242,6 +246,16 @@ class _AddActivityScreenState extends State<AddActivityScreen>
         ),
       ),
     );
+  }
+
+  Future<bool> _onDescribed(String text) async {
+    final isLogged = await Navigator.of(context).pushNamed(
+      NavigationOptions.describeActivityRoute,
+      arguments: DescribeActivityScreenArguments(text: text, day: _day),
+    );
+    if (isLogged != true) return false;
+    if (mounted) _onRecentActivitiesRefreshButtonPressed();
+    return true;
   }
 
   void _onQuickAddPressed() {

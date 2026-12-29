@@ -107,7 +107,9 @@ import 'package:opennutritracker/core/utils/secure_app_storage_provider.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
+import 'package:opennutritracker/features/add_activity/domain/usecase/log_described_activities_usecase.dart';
 import 'package:opennutritracker/features/add_activity/presentation/bloc/activities_bloc.dart';
+import 'package:opennutritracker/features/add_activity/presentation/bloc/describe_activity_bloc.dart';
 import 'package:opennutritracker/features/add_activity/presentation/bloc/recent_activities_bloc.dart';
 import 'package:opennutritracker/features/add_meal/data/data_sources/off_data_source.dart';
 import 'package:opennutritracker/features/add_meal/data/data_sources/sp_food_data_source.dart';
@@ -394,6 +396,9 @@ Future<void> initLocator({
   );
 
   locator.registerFactory<ActivitiesBloc>(() => ActivitiesBloc(locator()));
+  locator.registerFactory<DescribeActivityBloc>(
+    () => DescribeActivityBloc(locator(), locator(), locator()),
+  );
   locator.registerFactory<RecentActivitiesBloc>(
     () => RecentActivitiesBloc(locator()),
   );
@@ -614,6 +619,9 @@ Future<void> initLocator({
       locator(),
       getTrackedDay: locator<GetTrackedDayUsecase>(),
     ),
+  );
+  locator.registerLazySingleton<LogDescribedActivitiesUsecase>(
+    () => LogDescribedActivitiesUsecase(locator(), locator()),
   );
   locator.registerLazySingleton<ImportWorkoutsUsecase>(
     () => ImportWorkoutsUsecase(

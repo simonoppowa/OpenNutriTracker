@@ -9,6 +9,7 @@ class NavigationOptions {
   static const mealDetailRoute = "mealDetail";
   static const editMealRoute = "editMeal";
   static const addActivityRoute = "addActivity";
+  static const describeActivityRoute = "describeActivity";
   static const activityDetailRoute = "activityDetail";
   static const imageFullScreenRoute = "imageFullScreen";
   static const importMealScannerRoute = "importMealScanner";
