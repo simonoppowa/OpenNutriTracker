@@ -313,6 +313,48 @@ void main() {
       expect(saved.mealUnit, 'g/ml');
     });
 
+    for (final view in CustomMealFormMode.values) {
+      for (final useImperial in [false, true]) {
+        testWidgets('a serving of 0 is a blank field, and none is saved '
+            '(${view.name}, imperial: $useImperial)', (tester) async {
+          mode = view;
+          imperial = useImperial;
+          await pumpEditor(
+            tester,
+            food(
+              mealUnit: 'g',
+              servingUnit: 'g',
+              servingQuantity: 0,
+              servingSize: '0 g',
+            ),
+          );
+          if (view == CustomMealFormMode.advanced) {
+            final serving = find.byWidgetPredicate(
+              (w) =>
+                  w is TextField &&
+                  (w.decoration?.labelText ?? '').startsWith(
+                    l10nEn.servingSizeLabelMetric,
+                  ),
+            );
+            expect(tester.widget<TextField>(serving).controller!.text, isEmpty);
+            await tester.enterText(serving, '0');
+          }
+
+          await save(tester);
+          final saved = MealEntity.fromMealDBO(saves.single);
+          expect(saved.hasServingValues, isFalse);
+          expect(saved.isCountedInServings, isFalse);
+          expectNutrients(
+            saves.single,
+            kcal: 370,
+            carbs: 60,
+            fat: 7,
+            protein: 13,
+          );
+        });
+      }
+    }
+
     for (final useImperial in [false, true]) {
       testWidgets('keeps the serving, package and unit of a food '
           '(imperial: $useImperial)', (tester) async {
