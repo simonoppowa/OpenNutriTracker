@@ -210,8 +210,10 @@ class SplitRecipeIntakeUsecase {
       value != null && value.isFinite && value > 0;
 
   /// Entries store grams or millilitres whatever unit they were typed in, so
-  /// the new ones name that unit.
+  /// the new ones name that unit. A food counted in servings has no weight, so
+  /// its entries name the serving.
   static String _baseUnitOf(MealEntity meal) {
+    if (meal.isCountedInServings) return MealEntity.countedServingUnit;
     if (meal.isLiquid) return 'ml';
     return meal.isSolid ? 'g' : 'g/ml';
   }

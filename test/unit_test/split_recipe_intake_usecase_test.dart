@@ -384,6 +384,25 @@ void main() {
       expectSameTotals(split.entries, logged);
     });
 
+    test('logs a food counted in servings as servings', () async {
+      final bar = _food('Bar', kcal: 210).asCountedInServings();
+      final logged = await log(
+        await saveRecipe([
+          _ingredient(_oats, 100),
+          _ingredient(bar, 200),
+        ], cookedWeight: 300),
+        300,
+      );
+
+      final split = usecase.preview(logged)!;
+
+      expect(split.entries.map((e) => (e.unit, e.amount)), [
+        ('g', 100),
+        (MealEntity.countedServingUnit, 200),
+      ]);
+      expect(split.totalKcal, closeTo(790, 1e-9));
+    });
+
     test('keeps a food used twice as two entries', () async {
       final logged = await log(
         await saveRecipe([_ingredient(_oats, 100), _ingredient(_oats, 50)]),
