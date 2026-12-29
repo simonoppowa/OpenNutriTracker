@@ -111,7 +111,7 @@ class _MacroGoal extends Fake implements GetMacroGoalUsecase {
   Future<double> getProteinsGoal(double totalCalorieGoal) async => 90;
 }
 
-class _WidgetStore implements CalorieWidgetStore {
+class _WidgetStore extends Fake implements CalorieWidgetStore {
   final goals = <double>[];
 
   @override

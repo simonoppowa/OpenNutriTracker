@@ -532,6 +532,7 @@ Future<void> initLocator({
       locator(),
       locator(),
       locator(),
+      calorieWidgetStore: locator<CalorieWidgetStore>(),
       notificationService: locator(),
     ),
   );

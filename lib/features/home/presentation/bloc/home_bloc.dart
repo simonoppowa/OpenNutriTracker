@@ -35,6 +35,7 @@ import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
+import 'package:opennutritracker/core/utils/widget/water_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
@@ -218,6 +219,11 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         totalKcalGoal,
       );
 
+      final waterGoalMl = configData.effectiveDailyWaterGoalMl(
+        user.gender,
+        caloriesProfile: user.caloriesProfile,
+      );
+
       final totalKcalLeft = CalorieGoalCalc.getDailyKcalLeft(
         totalKcalGoal,
         totalKcalIntake,
@@ -281,15 +287,22 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           userGender: user.gender,
           userCaloriesProfile: user.caloriesProfile,
           waterMlToday: totalWaterMl,
-          waterGoalMl: configData.effectiveDailyWaterGoalMl(
-            user.gender,
-            caloriesProfile: user.caloriesProfile,
-          ),
+          waterGoalMl: waterGoalMl,
           waterIntakes: waterIntakes,
         ),
       );
       // Not awaited: Home has what it shows, and the lock may be held.
       unawaited(_refreshGoalsOfStartedDay(loadDay));
+      await _publishWaterWidget(
+        WaterWidgetSnapshot.fromHome(
+          intakeMl: totalWaterMl,
+          goalMl: waterGoalMl,
+          offsetMinutes: configData.dayStartOffsetTotalMinutes,
+          logicalDay: loadDay,
+          usesFluidOunces: usesImperialUnits,
+        ),
+        generation: widgetGeneration,
+      );
       await _publishCalorieWidget(
         consumedKcal: totalKcalIntake,
         goalKcal: totalKcalGoal,
@@ -326,6 +339,21 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         }
       }
     });
+  }
+
+  Future<void> _publishWaterWidget(
+    WaterWidgetSnapshot water, {
+    required int generation,
+  }) async {
+    try {
+      await _calorieWidgetStore.writeWater(
+        water,
+        CalorieWidgetLabels.appStrings(),
+        generation: generation,
+      );
+    } catch (_) {
+      // A widget write must not block the home screen.
+    }
   }
 
   /// Brings the row of [today] up to the live goals when the day started

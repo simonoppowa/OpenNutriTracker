@@ -27,11 +27,16 @@ class LogWaterDialog extends StatefulWidget {
 
   const LogWaterDialog({super.key, this.usesImperialUnits = false});
 
+  /// Whether one is on screen, whichever way it was opened.
+  static bool get isOpen => _LogWaterDialogState._mountedCount > 0;
+
   @override
   State<LogWaterDialog> createState() => _LogWaterDialogState();
 }
 
 class _LogWaterDialogState extends State<LogWaterDialog> {
+  static int _mountedCount = 0;
+
   // The slider value, in ml or in fl oz depending on the unit setting.
   late double _selected = widget.usesImperialUnits
       ? LogWaterDialog.sliderDefaultFlOz.toDouble()
@@ -40,6 +45,18 @@ class _LogWaterDialogState extends State<LogWaterDialog> {
   int get _selectedMl => widget.usesImperialUnits
       ? UnitCalc.flOzToMl(_selected).round()
       : _selected.round();
+
+  @override
+  void initState() {
+    super.initState();
+    _mountedCount++;
+  }
+
+  @override
+  void dispose() {
+    _mountedCount--;
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

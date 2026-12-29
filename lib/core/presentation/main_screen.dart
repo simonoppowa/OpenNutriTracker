@@ -16,6 +16,7 @@ import 'package:opennutritracker/features/diary/diary_page.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/core/presentation/widgets/home_appbar.dart';
 import 'package:opennutritracker/features/home/home_page.dart';
+import 'package:opennutritracker/features/home/presentation/water_entry_opener.dart';
 import 'package:opennutritracker/core/presentation/widgets/main_appbar.dart';
 import 'package:opennutritracker/features/profile/profile_page.dart';
 import 'package:opennutritracker/features/quick_snack/presentation/widgets/quick_snack_long_press.dart';
@@ -46,6 +47,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   /// platform side clears the flag on read, so a race would not open the
   /// screen twice — but it would spend two channel round trips finding out.
   bool _checkingHealthRationale = false;
+
+  final _waterEntryOpener = WaterEntryOpener();
 
   /// Files other apps open with this one (#621).
   late final _openedFileDialogs = OpenedFileDialogs(this);
@@ -88,6 +91,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     // that an intent arrived.
     if (state == AppLifecycleState.resumed) {
       _maybeOpenHealthRationale();
+      _maybeOpenWaterEntry();
     }
   }
 
@@ -110,6 +114,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() => _isDemoData = config.isDemoData);
     await _maybeOpenHealthRationale();
+    await _maybeOpenWaterEntry();
   }
 
   /// Opens the health-sync screen when Health Connect asked the app to explain
@@ -140,6 +145,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     });
     if (alreadyOpen) return;
     await navigator.pushNamed(NavigationOptions.healthSyncRoute);
+  }
+
+  Future<void> _maybeOpenWaterEntry() async {
+    if (!mounted) return;
+    await _waterEntryOpener.openIfRequested(
+      context,
+      onOpen: () => setState(() => _selectedPageIndex = 0),
+    );
   }
 
   @override

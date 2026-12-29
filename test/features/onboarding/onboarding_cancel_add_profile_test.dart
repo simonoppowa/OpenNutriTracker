@@ -28,6 +28,7 @@ import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
+import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_activity_selection_entity.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_gender_selection_entity.dart';
@@ -158,6 +159,12 @@ class _FakeSwitchProfile extends Fake implements SwitchProfileUsecase {
     }
     _profiles.activeId = profile.id;
   }
+}
+
+/// Switching away from the draft clears the home-screen widgets.
+class _FakeWidgetStore extends Fake implements CalorieWidgetStore {
+  @override
+  Future<void> clear() async {}
 }
 
 class _FakeCoordinator extends Fake implements ProfileSwitchCoordinator {
@@ -308,7 +315,12 @@ void main() {
       ..registerSingleton(UpdateProfileUsecase(repository))
       ..registerSingleton<ProfileSwitchCoordinator>(coordinator)
       ..registerSingleton(
-        DeleteProfileUsecase(repository, hive, _FakeSwitchProfile(profiles)),
+        DeleteProfileUsecase(
+          repository,
+          hive,
+          _FakeSwitchProfile(profiles),
+          calorieWidgetStore: _FakeWidgetStore(),
+        ),
       )
       ..registerSingleton<HiveDBProvider>(hive)
       ..registerSingleton<DeleteAllUserDataUsecase>(_FakeDeleteAll(profiles))
