@@ -80,6 +80,7 @@ import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.da
 import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/toggle_favourite_meal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/update_logged_meal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/update_user_activity_usecase.dart';
 import 'package:opennutritracker/core/utils/config_initializer.dart';
@@ -426,7 +427,14 @@ Future<void> initLocator({
   );
   locator.registerFactory<ScannerBloc>(() => ScannerBloc(locator(), locator()));
   locator.registerFactory<EditMealBloc>(
-    () => EditMealBloc(locator(), locator(), locator(), locator(), locator()),
+    () => EditMealBloc(
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      updateLoggedMeal: locator(),
+    ),
   );
   locator.registerFactory<AddMealBloc>(() => AddMealBloc(locator()));
   locator.registerFactory<BulkAddBloc>(
@@ -768,6 +776,9 @@ Future<void> initLocator({
   );
   locator.registerLazySingleton<OtherProfileDiariesUsecase>(
     () => OtherProfileDiariesUsecase(locator()),
+  );
+  locator.registerLazySingleton(
+    () => UpdateLoggedMealUsecase(locator(), locator(), locator()),
   );
 
   // Repositories
