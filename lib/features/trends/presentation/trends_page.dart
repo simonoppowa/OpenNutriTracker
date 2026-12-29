@@ -4,9 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
+import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
-import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
-import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/day_rating_info_button.dart';
 import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
@@ -17,10 +16,9 @@ import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
-import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
-import 'package:opennutritracker/features/profile/presentation/widgets/set_weight_dialog.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/weight_trend_chart.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
+import 'package:opennutritracker/features/trends/presentation/log_weight.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_calc.dart';
 import 'package:opennutritracker/features/trends/presentation/widgets/period_balance_card.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -102,48 +100,56 @@ class _TrendsView extends StatelessWidget {
             ),
             const SizedBox(height: Dimens.spacing16),
             _RangeSelector(rangeDays: state.rangeDays),
-            const SizedBox(height: Dimens.spacing16),
-            if (state.loggedDays case final loggedDays?) ...[
-              PeriodBalanceCard(
-                days: state.days,
-                loggedDays: loggedDays,
-                windowDays: state.windowDays,
-                today: state.logicalToday,
-                palette: palette,
-              ),
+            for (final chart in state.chartOrder) ...[
               const SizedBox(height: Dimens.spacing16),
+              // The period's sums (#1507) have no place of their own in the
+              // order: they lead the calories chart and move with it.
+              if (chart == TrendsChart.calories)
+                if (state.loggedDays case final loggedDays?) ...[
+                  PeriodBalanceCard(
+                    days: state.days,
+                    loggedDays: loggedDays,
+                    windowDays: state.windowDays,
+                    today: state.logicalToday,
+                    palette: palette,
+                  ),
+                  const SizedBox(height: Dimens.spacing16),
+                ],
+              switch (chart) {
+                TrendsChart.calories => _CaloriesTrendCard(
+                  days: state.days,
+                  today: state.logicalToday,
+                  rangeDays: state.windowDays,
+                  palette: palette,
+                ),
+                TrendsChart.macros => _MacrosTrendCard(
+                  days: state.days,
+                  rangeDays: state.windowDays,
+                  palette: palette,
+                ),
+                TrendsChart.water => _WaterTrendCard(
+                  waterByDay: state.waterByDay,
+                  today: state.logicalToday,
+                  goalMl: state.waterGoalMl,
+                  rangeDays: state.windowDays,
+                  palette: palette,
+                  usesImperialUnits: state.usesImperialFoodUnits,
+                ),
+                TrendsChart.weight => _WeightCard(
+                  entries: state.weight,
+                  bodyWeightUnit: state.bodyWeightUnit,
+                  targetWeightKg: state.targetWeightKg,
+                  rangeDays: state.weightWindowDays,
+                  palette: palette,
+                  // 0 is the "All" chip, already the longest range.
+                  onShowAll: state.rangeDays == 0
+                      ? null
+                      : () => context.read<TrendsBloc>().add(
+                          const LoadTrendsEvent(rangeDays: 0),
+                        ),
+                ),
+              },
             ],
-            _CaloriesTrendCard(
-                days: state.days,
-                today: state.logicalToday,
-                rangeDays: state.windowDays,
-                palette: palette),
-            const SizedBox(height: Dimens.spacing16),
-            _MacrosTrendCard(
-                days: state.days, rangeDays: state.windowDays, palette: palette),
-            const SizedBox(height: Dimens.spacing16),
-            _WaterTrendCard(
-              waterByDay: state.waterByDay,
-              today: state.logicalToday,
-              goalMl: state.waterGoalMl,
-              rangeDays: state.windowDays,
-              palette: palette,
-              usesImperialUnits: state.usesImperialFoodUnits,
-            ),
-            const SizedBox(height: Dimens.spacing16),
-            _WeightCard(
-              entries: state.weight,
-              bodyWeightUnit: state.bodyWeightUnit,
-              targetWeightKg: state.targetWeightKg,
-              rangeDays: state.weightWindowDays,
-              palette: palette,
-              // 0 is the "All" chip, already the longest range.
-              onShowAll: state.rangeDays == 0
-                  ? null
-                  : () => context.read<TrendsBloc>().add(
-                      const LoadTrendsEvent(rangeDays: 0),
-                    ),
-            ),
           ],
         );
       },
@@ -685,7 +691,8 @@ class _WeightCard extends StatelessWidget {
                 child: IconButton(
                   tooltip: S.of(context).weightHistoryAddEntry,
                   icon: const Icon(Icons.add_rounded),
-                  onPressed: () => _logWeight(context),
+                  onPressed: () =>
+                      logWeightFromTrends(context, bodyWeightUnit),
                 ),
               ),
             ],
@@ -737,39 +744,5 @@ class _WeightCard extends StatelessWidget {
           '${S.of(context).trendsWeeksToGoalLabel}';
     }
     return label;
-  }
-
-  /// Logs a weight entry from the trends view, reusing the same dialog and
-  /// persistence path as the home weight chip, then reloads the trend so the
-  /// chart reflects the new point. Keeping weight editable here means it no
-  /// longer lives only behind the home widget.
-  Future<void> _logWeight(BuildContext context) async {
-    final trendsBloc = context.read<TrendsBloc>();
-    final rangeDays = trendsBloc.state is TrendsLoaded
-        ? (trendsBloc.state as TrendsLoaded).rangeDays
-        : 7;
-    final user = await locator<GetUserUsecase>().getUserData();
-    if (!context.mounted) return;
-    final entered = await showDialog<({double weight, DateTime date})>(
-      context: context,
-      builder: (_) => SetWeightDialog(
-        initialKg: user.weightKG,
-        unit: bodyWeightUnit,
-        allowDateSelection: true,
-      ),
-    );
-    if (entered == null) return;
-    // The dialog now always returns kg in the weight slot.
-    final kg = entered.weight;
-    final d = entered.date;
-    await locator<AddWeightLogUsecase>().changeWeight(
-      DateTime(d.year, d.month, d.day),
-      kg,
-    );
-    final updated = await locator<GetUserUsecase>().getUserData();
-    await locator<ProfileBloc>().updateUser(updated);
-    if (context.mounted) {
-      trendsBloc.add(LoadTrendsEvent(rangeDays: rangeDays));
-    }
   }
 }
