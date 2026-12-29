@@ -18,6 +18,7 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_data_mask_entity.dart';
+import 'package:opennutritracker/features/onboarding/domain/usecase/restore_backup_usecase.dart';
 import 'package:opennutritracker/features/onboarding/onboarding_screen.dart';
 import 'package:opennutritracker/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/highlight_button.dart';
@@ -45,6 +46,11 @@ class _FakeAddUser extends Fake implements AddUserUsecase {}
 class _FakeReminderScheduler extends Fake implements DailyReminderScheduler {}
 
 class _FakeProbeRunner extends Fake implements AiEndpointProbeRunner {}
+
+class _NoRestore extends Fake implements RestoreBackupUsecase {
+  @override
+  Future<bool> hasUnfinishedRestore() async => false;
+}
 
 const _kg = BodyWeightUnit.kg;
 const _lb = BodyWeightUnit.lb;
@@ -141,6 +147,7 @@ void main() {
   Future<void> openPage(WidgetTester tester, BodyWeightUnit unit) async {
     final config = _EmptyConfig();
     locator
+      ..registerSingleton<RestoreBackupUsecase>(_NoRestore())
       ..registerSingleton(
         OnboardingBloc(
           _FakeAddUser(),
