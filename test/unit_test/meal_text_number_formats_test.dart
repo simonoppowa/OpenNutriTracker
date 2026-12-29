@@ -308,4 +308,24 @@ void main() {
     }
     expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
   });
+
+  group('a long gap', () {
+    final gap = ' ' * 20000;
+    for (final (text, food, amount) in [
+      ('200 g${gap}rice', 'rice', 200),
+      ('rice${gap}200 g', 'rice', 200),
+      ('brown${gap}rice 200 g', 'brown rice', 200),
+      ('1$gap% milk', '1 % milk', null),
+      ('rice${gap}1x9z', 'rice 1x9z', null),
+    ]) {
+      test('is read at once: "$food", $amount', () {
+        final watch = Stopwatch()..start();
+        final item = parseMealText(text).items.single;
+        expect(item.query, food);
+        expect(item.quantity, amount);
+        // Seconds to minutes when each space is rescanned.
+        expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+      });
+    }
+  });
 }

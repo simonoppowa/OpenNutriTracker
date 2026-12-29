@@ -493,7 +493,10 @@ class _Extracted {
 /// breasts` keeps its quantity, and `100xyz toast` (letters glued to the
 /// number, more often a product code than anything else) is left whole for
 /// the search rather than silently losing the `100xyz`.
-_Extracted _extractQuantityAndUnit(String segment) {
+_Extracted _extractQuantityAndUnit(String text) {
+  // Both patterns rescan a run of spaces from each of its characters, so a
+  // long gap in pasted text would block the screen for seconds.
+  final segment = text.replaceAll(RegExp(r'\s+'), ' ');
   final halfWidth = _halfWidth(segment);
   final leading = _leadingQuantity.firstMatch(halfWidth);
   final match = leading ?? _trailingQuantity.firstMatch(halfWidth);
