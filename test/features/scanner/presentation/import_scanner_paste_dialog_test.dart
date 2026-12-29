@@ -41,7 +41,8 @@ import '../../../helpers/test_l10n.dart';
 
 /// The camera keeps running behind the "paste code" dialog of the import
 /// screens. A code it sees there must not open a second dialog on top, and
-/// scanning has to work again once the dialog is closed.
+/// scanning has to work again once the dialog is closed. After Back it runs
+/// until the screen has slid out, and must not open one over the screen below.
 void main() {
   late _FakeCamera camera;
   late List<String> stored;
@@ -351,7 +352,73 @@ void main() {
         await expectScanningWorks(tester);
       });
 
-      testWidgets('nor does a screen replaced behind the open dialog', (
+      Future<void> goBack(WidgetTester tester) async {
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+
+      testWidgets('a code seen after Back opens nothing', (tester) async {
+        await open(tester);
+        await goBack(tester);
+        // Still sliding out, so still mounted.
+        expect(find.byWidget(screen.widget), findsOneWidget);
+        await see(tester);
+
+        expect(dialog, findsNothing);
+        expect(find.text('screen below'), findsOneWidget);
+        expect(find.byWidget(screen.widget), findsNothing);
+        expect(stored, isEmpty);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('nor does one seen after Back from the paste dialog', (
+        tester,
+      ) async {
+        await openPasteDialog(tester);
+        // The first Back closes the dialog only, the second the screen.
+        await goBack(tester);
+        expect(find.byWidget(screen.widget), findsOneWidget);
+        await goBack(tester);
+        expect(find.byWidget(screen.widget), findsOneWidget);
+        await see(tester);
+
+        expect(dialog, findsNothing);
+        expect(find.text('screen below'), findsOneWidget);
+        expect(find.byWidget(screen.widget), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('Back right after a scan closes only its question', (
+        tester,
+      ) async {
+        await open(tester);
+        camera.see(screen.code);
+        await tester.idle();
+        await tester.pump();
+        expect(dialog, findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(dialog, findsNothing);
+        expect(find.byWidget(screen.widget), findsOneWidget);
+        await expectScanningWorks(tester);
+      });
+
+      testWidgets('a scan that arrives together with Back opens nothing', (
+        tester,
+      ) async {
+        await open(tester);
+        // Delivered only after the screen was popped, with no frame between.
+        camera.see(screen.code);
+        Navigator.of(tester.element(pasteButton)).pop();
+        await tester.pumpAndSettle();
+        expect(dialog, findsNothing);
+        expect(find.text('screen below'), findsOneWidget);
+        expect(find.byWidget(screen.widget), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('a screen replaced behind the open dialog closes quietly', (
         tester,
       ) async {
         await openPasteDialog(tester);
