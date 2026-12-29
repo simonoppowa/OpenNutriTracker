@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/features/fasting/domain/entity/fasting_session_entity.dart';
 import 'package:opennutritracker/features/fasting/domain/usecase/acknowledge_fasting_warning_usecase.dart';
@@ -24,7 +25,17 @@ sealed class FastingEvent extends Equatable {
 }
 
 class FastingLoadRequested extends FastingEvent {
-  const FastingLoadRequested();
+  /// Whether a fast that reaches its target is stored as completed.
+  ///
+  /// False for a view that only announces it, like Home's chip. The session
+  /// then stays open in the database until the fasting screen has shown it,
+  /// so a finished fast is not lost when the app closes in between.
+  final bool storesCompletion;
+
+  const FastingLoadRequested({this.storesCompletion = true});
+
+  @override
+  List<Object?> get props => [storesCompletion];
 }
 
 class FastingWarningAcknowledged extends FastingEvent {
@@ -104,6 +115,8 @@ class FastingCompleted extends FastingState {
 }
 
 class FastingBloc extends Bloc<FastingEvent, FastingState> {
+  final _log = Logger('FastingBloc');
+
   final GetConfigUsecase _getConfig;
   final GetActiveFastingSessionUseCase _getActive;
   final StartFastingUseCase _start;
@@ -112,6 +125,7 @@ class FastingBloc extends Bloc<FastingEvent, FastingState> {
   final AcknowledgeFastingWarningUseCase _acknowledge;
 
   Timer? _ticker;
+  bool _storesCompletion = true;
 
   FastingBloc(
     this._getConfig,
@@ -132,6 +146,7 @@ class FastingBloc extends Bloc<FastingEvent, FastingState> {
     FastingLoadRequested event,
     Emitter<FastingState> emit,
   ) async {
+    _storesCompletion = event.storesCompletion;
     final config = await _getConfig.getConfig();
     if (!config.fastingWarningAcknowledged) {
       emit(const FastingWarningRequired());
@@ -155,9 +170,30 @@ class FastingBloc extends Bloc<FastingEvent, FastingState> {
       emit(const FastingIdle());
       return;
     }
-    final now = DateTime.now();
-    emit(FastingActive(session: active, now: now));
+    final loaded = FastingActive(session: active, now: DateTime.now());
+    if (loaded.hasReachedTarget) {
+      await _finish(active, emit);
+      return;
+    }
+    emit(loaded);
     _startTicker();
+  }
+
+  /// Shows [session] as finished, and stores that unless this bloc only
+  /// announces it. If storing fails the session stays open, so it is shown,
+  /// and stored, the next time.
+  Future<void> _finish(
+    FastingSessionEntity session,
+    Emitter<FastingState> emit,
+  ) async {
+    _ticker?.cancel();
+    emit(FastingCompleted(session.copyWith(completedAt: session.targetEnd)));
+    if (!_storesCompletion) return;
+    try {
+      await _complete(session);
+    } catch (error, stackTrace) {
+      _log.warning('Could not store the finished fast', error, stackTrace);
+    }
   }
 
   Future<void> _onStart(
@@ -187,9 +223,7 @@ class FastingBloc extends Bloc<FastingEvent, FastingState> {
     if (current is! FastingActive) return;
     final updated = FastingActive(session: current.session, now: event.now);
     if (updated.hasReachedTarget) {
-      _ticker?.cancel();
-      final completed = await _complete(current.session, now: event.now);
-      emit(FastingCompleted(completed));
+      await _finish(current.session, emit);
     } else {
       emit(updated);
     }
