@@ -390,8 +390,8 @@ void main() {
         await saveRecipe([
           _ingredient(_oats, 100),
           _ingredient(bar, 200),
-        ], cookedWeight: 300),
-        300,
+        ], cookedWeight: 270),
+        270,
       );
 
       final split = usecase.preview(logged)!;
