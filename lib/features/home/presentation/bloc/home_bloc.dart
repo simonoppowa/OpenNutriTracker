@@ -375,10 +375,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     // The day, the entry and its row under one lock, so no boundary move
     // or reconciliation lands between them (#1317).
     final dateTime = await withTrackedDayLockOnProfile(() async {
-      final dateTime = await _currentLogicalDay();
       // Get old intake values
       final oldIntakeObject = await _getIntakeUsecase.getIntakeById(intakeId);
       if (oldIntakeObject == null) return null;
+      final dateTime = await _dayOfEntry(oldIntakeObject.dateTime);
       final newIntakeObject = await _updateIntakeUsecase.updateIntake(
         intakeId,
         fields,
@@ -435,7 +435,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     if (!showsActiveProfile) return;
     // Held across the day, the entry and its row (#1317).
     final dateTime = await withTrackedDayLockOnProfile(() async {
-      final dateTime = await _currentLogicalDay();
+      final dateTime = await _dayOfEntry(intakeEntity.dateTime);
       await _deleteIntakeUsecase.deleteIntake(intakeEntity);
       await _addTrackedDayUseCase.removeDayCaloriesTracked(
         dateTime,
@@ -458,7 +458,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     if (!showsActiveProfile) return;
     // Held across the day, the entry and its goal (#1317).
     final dateTime = await withTrackedDayLockOnProfile(() async {
-      final dateTime = await _currentLogicalDay();
+      final dateTime = await _dayOfActivity(activityEntity);
       final deleted = await _deleteUserActivityUsecase.deleteUserActivity(
         activityEntity,
       );
@@ -494,7 +494,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     if (!showsActiveProfile) return;
     // Held across the day, the entry and its goal (#1317).
     final dateTime = await withTrackedDayLockOnProfile(() async {
-      final dateTime = await _currentLogicalDay();
+      final dateTime = await _dayOfActivity(activityEntity);
       final current = await _updateUserActivityUsecase.currentActivity(
         activityEntity,
       );
@@ -570,16 +570,26 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     return true;
   }
 
-  /// #139: tracked-day deltas (calories, macros) must land on the
-  /// user's logical "today" — for someone on a 04:30 boundary, a 02:00
-  /// edit still updates yesterday's totals. We resolve the offset on
-  /// each call so the most recent setting wins without needing the
-  /// bloc to cache it explicitly. The follow-up to #139 reads the
-  /// total-minutes value so the minute component (0-59) is honoured.
-  Future<DateTime> _currentLogicalDay() async {
+  /// The day an entry logged at [moment] is listed under, whose row its
+  /// calories and macros are on. Not "today": Home can still show the entries
+  /// of yesterday when the day changed while it was open. #139: before the
+  /// time a day starts at, an entry counts for the day before.
+  ///
+  /// [clockReading] as in [DayBoundaryCalc.dayLabelOf].
+  Future<DateTime> _dayOfEntry(
+    DateTime moment, {
+    bool clockReading = false,
+  }) async {
     final config = await _getConfigUsecase.getConfig();
-    return DayBoundaryCalc.currentLogicalDayMinutes(
+    return DayBoundaryCalc.dayLabelOf(
+      moment,
       config.dayStartOffsetTotalMinutes,
+      clockReading: clockReading,
     );
   }
+
+  /// [_dayOfEntry] of [activity]. An imported workout has a real start time,
+  /// also when that is midnight.
+  Future<DateTime> _dayOfActivity(UserActivityEntity activity) =>
+      _dayOfEntry(activity.date, clockReading: activity.externalId != null);
 }
