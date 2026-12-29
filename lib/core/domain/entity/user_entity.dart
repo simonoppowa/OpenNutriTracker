@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_pal_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart';
+import 'package:opennutritracker/core/utils/bounds/validator.dart';
 
 class UserEntity {
   DateTime birthday;
@@ -62,5 +63,5 @@ class UserEntity {
     );
   }
 
-  int get age => DateTime.now().difference(birthday).inDays ~/ 365;
+  int get age => ValueValidator.ageInYears(birthday);
 }
