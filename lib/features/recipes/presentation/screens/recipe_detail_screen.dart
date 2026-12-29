@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_or_null.dart';
 import 'package:opennutritracker/core/presentation/widgets/share_qr_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -15,6 +16,7 @@ import 'package:opennutritracker/features/recipes/presentation/screens/recipe_bu
 import 'package:opennutritracker/features/recipes/presentation/widgets/ingredient_list_item.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/keep_portions.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/recipe_nutrition_summary.dart';
+import 'package:opennutritracker/features/recipes/util/missing_recipe_values.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class RecipeDetailArguments {
@@ -162,6 +164,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
             nutrimentsPer100: recipe.aggregatedNutrimentsPer100,
             totalWeightG: recipe.totalWeightG,
             weightUnknown: recipe.isWeightUnknown,
+            missing: missingRecipeValues(recipe.ingredients),
           ),
           const SizedBox(height: Dimens.spacing24),
           Text(
@@ -220,8 +223,8 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   ) async {
     switch (action) {
       case _RecipeMenuAction.duplicate:
-        // Open the builder with a copy: drop the id (so save() assigns a new
-        // one) and append the localized "(copy)" suffix to the name. The
+        // Open the builder with a copy: drop the id (so the builder assigns a
+        // new one) and append the localized "(copy)" suffix to the name. The
         // user can rename before saving — common workflow is "tweak one
         // ingredient and save as new".
         final suffix = S.of(context).duplicateRecipeNameSuffix;
@@ -231,7 +234,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
         );
         // copyWith on RecipeEntity always carries the id forward; we want a
         // fresh one. The builder treats an empty id as a "create new"
-        // sentinel: it generates a UUID at save time.
+        // sentinel: it generates a UUID as it opens.
         final fresh = RecipeEntity(
           id: '',
           name: draft.name,
@@ -280,7 +283,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   Future<void> _onLogPressed(BuildContext context, RecipeEntity recipe) async {
     final intakeType = await _pickIntakeType(context);
     if (intakeType == null || !context.mounted) return;
-    final config = await locator<GetConfigUsecase>().getConfig();
+    final config = await locator<GetConfigUsecase>().getConfigOrNull();
     if (!context.mounted) return;
     Navigator.of(context).pushNamed(
       NavigationOptions.mealDetailRoute,
@@ -288,7 +291,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
         recipe.toMealEntity(),
         intakeType,
         _day ?? DateTime.now(),
-        config.usesImperialFoodUnits,
+        config?.usesImperialFoodUnits ?? false,
       ),
     );
   }

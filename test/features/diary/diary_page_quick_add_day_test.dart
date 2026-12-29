@@ -253,6 +253,7 @@ void main() {
       )
       ..registerSingleton<AddIntakeUsecase>(AddIntakeUsecase(intakeRepository))
       ..registerSingleton<AddTrackedDayUsecase>(addTrackedDay)
+      ..registerSingleton<GetTrackedDayUsecase>(getTrackedDay)
       ..registerSingleton<GetKcalGoalUsecase>(_KcalGoal())
       ..registerSingleton<GetMacroGoalUsecase>(_MacroGoals())
       ..registerSingleton<LogUserActivityUsecase>(

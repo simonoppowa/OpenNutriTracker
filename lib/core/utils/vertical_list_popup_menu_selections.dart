@@ -5,4 +5,5 @@ enum VerticalListPopupMenuSelections {
   onCreateRecipe,
   onImport,
   onImportCode,
+  onSelect,
 }

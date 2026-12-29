@@ -34,6 +34,7 @@ import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/split_recipe_intake_usecase.dart';
 import 'package:opennutritracker/features/quick_snack/domain/usecase/undo_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -298,31 +299,58 @@ void main() {
   test('moving the entry to another meal keeps the portion eaten', () async {
     final food = await cook();
     final id = await eatPortions(food, 1);
-    final entry = (await intakes.getIntakeById(id!))!;
 
-    // What a drag on Home does: store it anew, then delete the old one.
-    await prepared.followMovedIntake(id, 'moved');
-    expect(await left(), 3);
-    await intakes.addIntake(
-      IntakeEntity(
-        id: 'moved',
-        unit: entry.unit,
-        amount: entry.amount,
-        type: IntakeTypeEntity.dinner,
-        meal: entry.meal,
-        dateTime: entry.dateTime,
-      ),
-    );
-    await intakes.deleteIntake(entry);
+    // What a drag on Home does: it changes the meal of the same entry.
+    await intakes.moveIntake(id!, IntakeTypeEntity.dinner);
+    expect(intakeBox.values.single.type.name, 'dinner');
     expect(await left(), 3);
 
-    // Deleting the moved entry puts the portion back, as before the move.
-    await intakes.deleteIntake((await intakes.getIntakeById('moved'))!);
+    await intakes.deleteIntake((await intakes.getIntakeById(id))!);
     expect(await left(), 4);
+  });
 
-    // An entry that has nothing to do with prepared food changes nothing.
-    await prepared.followMovedIntake('other', 'elsewhere');
-    expect(preparedBox.get(food.id)!.intakeIds, [id, 'moved']);
+  // Its ingredients take the entry's place, so the portion stays eaten.
+  test('splitting the entry of a recipe keeps the portion eaten', () async {
+    final food = await cook(meal: _recipe().toMealEntity());
+    final id = await eatPortions(food, 1);
+    final entry = (await intakes.getIntakeById(id!))!;
+    expect(await left(), 3);
+
+    final split = SplitRecipeIntakeUsecase(
+      intakes,
+      RecipeRepository(RecipeDataSource(db)),
+      trackedDay,
+      GetTrackedDayUsecase(TrackedDayRepository(TrackedDayDataSource(db))),
+      preparedFood: prepared,
+    );
+    RecipeSplit into({required bool keepsNutrition}) => RecipeSplit(
+      original: entry,
+      entries: [
+        IntakeEntity(
+          id: 'beans',
+          unit: 'g',
+          amount: 250,
+          type: entry.type,
+          meal: _customMeal(code: 'beans'),
+          dateTime: entry.dateTime,
+        ),
+      ],
+      keepsNutrition: keepsNutrition,
+    );
+
+    // One that fails puts the entry back, and counts the portion once.
+    trackedDay.fail = true;
+    await expectLater(
+      split.split(into(keepsNutrition: false)),
+      throwsStateError,
+    );
+    trackedDay.fail = false;
+    expect(intakeBox.values.single.id, id);
+    expect(await left(), 3);
+
+    expect(await split.split(into(keepsNutrition: true)), isTrue);
+    expect(intakeBox.values.single.id, 'beans');
+    expect(await left(), 3);
   });
 
   group('a failure in between', () {

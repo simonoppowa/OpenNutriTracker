@@ -3,6 +3,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_or_null.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
@@ -48,10 +49,11 @@ Future<void> startQuickSnack(
     arguments: ScannerScreenArguments.pick(),
   );
   if (meal is! MealEntity) return;
-  final config = await locator<GetConfigUsecase>().getConfig();
+  final config = await locator<GetConfigUsecase>().getConfigOrNull();
   if (!context.mounted) return;
 
-  final usesImperialUnits = config.usesImperialFoodUnits;
+  // Only for how the amount reads; what is logged does not depend on it.
+  final usesImperialUnits = config?.usesImperialFoodUnits ?? false;
   final day = pickedDay ?? DateTime.now();
   final amount = snackAmountOf(meal, eighths);
   if (amount == null) {

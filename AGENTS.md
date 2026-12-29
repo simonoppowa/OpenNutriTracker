@@ -258,7 +258,8 @@ lib/
     add_meal/     # Food search (text + barcode) and meal logging
     meal_detail/  # Nutritional detail view for a food item, with daily kcal banner
     edit_meal/    # Edit a logged intake entry, custom meal create / template
-    scanner/      # Barcode camera scanner (with manual entry fallback)
+    scanner/      # Barcode camera scanner (with manual entry fallback); the F-Droid
+                  # build swaps mobile_scanner for packages/mobile_scanner_zxing
     add_activity/ # Log physical activity, including custom kcal templates
     activity_detail/ # View logged activity
     fasting/      # Intermittent-fasting timer with content-warning gate
@@ -289,7 +290,7 @@ Named routes are defined in `NavigationOptions` and registered in `main.dart`. T
 **GetIt** is the service locator. All registrations happen in `lib/core/utils/locator.dart` (`initLocator()`), called once at startup. Registration order matters — data sources first, then repositories, then use cases, then BLoCs.
 
 - **`registerLazySingleton`** — screen-persistent BLoCs (Home, Diary, CalendarDay, Profile, Settings, Onboarding). `HomeBloc` and `DiaryBloc` cross-reference each other via the locator at runtime.
-- **`registerFactory`** — per-navigation BLoCs (MealDetail, Scanner, EditMeal, AddMeal, Products, Food, Activities, ActivityDetail, ExportImport). A fresh instance is created each navigation.
+- **`registerFactory`** — per-navigation BLoCs (MealDetail, Scanner, EditMeal, AddMeal, Products, Food, Activities, ActivityDetail, ExportImport, PeriodSummary). A fresh instance is created each navigation.
 
 ### Local database
 
@@ -308,6 +309,8 @@ Named routes are defined in `NavigationOptions` and registered in `main.dart`. T
 | `CachedOffMealTimestampsBox`   | `int`                       | Cache freshness timestamps for the OFF cache                         |
 | `CustomActivityTemplateBox`    | `CustomActivityTemplateDBO` | Reusable templates for custom-kcal activities                        |
 | `WeightLogBox`                 | `WeightLogDBO`              | Weight history points for the profile trend chart                    |
+| `BodyFatLogBox`                | `BodyFatLogDBO`             | Optional body fat readings, one per day                              |
+| `WaistLogBox`                  | `WaistLogDBO`               | Optional waist measurements, one per day                             |
 | `WaterIntakeBox`               | `WaterIntakeDBO`            | Water log entries powering the home chip                             |
 | `FastingBox`                   | `FastingSessionDBO`         | Fasting sessions (current and historical) for the timer              |
 | `FavouriteMealBox`             | `FavouriteMealDBO`          | Starred foods and meals for the add-food Favourites tab              |
@@ -331,13 +334,15 @@ The app makes no requests to USDA. `SearchProductsUseCase.searchFDCFoodByString`
 Calculation utilities live in `lib/core/utils/calc/`:
 
 - **TDEE** — `TDEECalc.getTDEEKcalIOM2005()` (IOM 2005 gender-specific equation). A WHO 2001 formula exists but is unused.
-- **Calorie goal** — TDEE + weight-goal adjustment (±500 kcal) + optional user kcal offset + today's burned activity kcal.
+- **Calorie goal** — TDEE + weight-goal adjustment (±500 kcal) + optional user kcal offset + today's burned activity kcal. A fixed goal set in Settings (`ConfigDBO.userFixedKcalGoal`, 500–10000 kcal) replaces the first three terms; activity kcal is still added.
 - **Macro defaults** — 60% carbs / 25% fat / 15% protein of total kcal goal. Per-macro overrides stored in `ConfigEntity`.
 - **MET** — `MetCalc` converts MET × weight × hours to burned kcal for activities.
 
 ### Data export / import
 
-Settings screen exports to a `.zip` in one format, never both. The JSON bundle (canonical, re-importable) holds intakes, activities, tracked days, recipes, saved custom meals, favourites, the weight log, custom activity templates, `goal_settings.json`, `health_deletions.json` (health-store records the user deleted), the day boundary and user-attached photos. The CSV bundle (flat, for spreadsheets) holds only intakes, activities, tracked days and the day boundary. User profile data (height, birthday, PAL, goal), prepared food and device-wide preferences are intentionally **not** included; in the JSON bundle each tracked day does carry the weight goal it was tracked under, which decides how it is rated. Import accepts the same zip: it rejects the whole zip before writing anything if a required file is missing or a file does not parse, then upserts intakes, activities and recipes by `id`, custom activity templates by name, saved custom meals by `code` (or `name`) and favourites by food (`source` plus `code`, or `name`), replaces by day for tracked days and the weight log, and merges the health deletions, so importing the same zip twice changes nothing. See [`docs/export-format.md`](docs/export-format.md) for the full schema and merge rules. Settings → Import also supports a pasted JSON blob for ad-hoc meal imports.
+The Diary's Period summary exports the same formats limited to a range of days (#694); such a zip is not a backup.
+
+Settings screen exports to a `.zip` in one format, never both. The JSON bundle (canonical, re-importable) holds intakes, activities, tracked days, recipes, saved custom meals, favourites, the weight log, the body fat log, the waist log, custom activity templates, `goal_settings.json`, `health_deletions.json` (health-store records the user deleted), the day boundary and user-attached photos. The CSV bundle (flat, for spreadsheets) holds only intakes, activities, tracked days and the day boundary. User profile data (height, birthday, PAL, goal), prepared food and device-wide preferences are intentionally **not** included; in the JSON bundle each tracked day does carry the weight goal it was tracked under, which decides how it is rated. Import accepts the same zip: it rejects the whole zip before writing anything if a required file is missing or a file does not parse, then upserts intakes, activities and recipes by `id`, custom activity templates by name, saved custom meals by `code` (or `name`) and favourites by food (`source` plus `code`, or `name`), replaces by day for tracked days, the weight log, the body fat log and the waist log, and merges the health deletions, so importing the same zip twice changes nothing. See [`docs/export-format.md`](docs/export-format.md) for the full schema and merge rules. Settings → Import also supports a pasted JSON blob for ad-hoc meal imports.
 
 ## GitHub issue and PR templates
 

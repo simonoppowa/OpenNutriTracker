@@ -28,6 +28,52 @@ void main() {
     test('handles a 29 February birthday in a non-leap year', () {
       expect(ValueValidator.ageInYears(DateTime(2000, 2, 29), now: now), 26);
     });
+
+    test('a 29 February birthday counts from 1 March in a common year', () {
+      final leapling = DateTime(2000, 2, 29);
+      int ageOn(DateTime now) => ValueValidator.ageInYears(leapling, now: now);
+
+      expect(ageOn(DateTime(2027, 2, 28)), 26);
+      expect(ageOn(DateTime(2027, 3, 1)), 27);
+      expect(ageOn(DateTime(2028, 2, 28)), 27);
+      expect(ageOn(DateTime(2028, 2, 29)), 28);
+      expect(ageOn(DateTime(2028, 3, 1)), 28);
+    });
+
+    test('changes at midnight and not during the day', () {
+      final birthday = DateTime(1996, 8, 1);
+      int ageOn(DateTime now) => ValueValidator.ageInYears(birthday, now: now);
+
+      expect(ageOn(DateTime(2026, 7, 31, 23, 59, 59)), 29);
+      expect(ageOn(DateTime(2026, 8, 1)), 30);
+      expect(ageOn(DateTime(2026, 8, 1, 23, 59, 59)), 30);
+    });
+
+    test('a birthday stored in another time zone keeps its day', () {
+      // Midnight on 1 August where it was entered, as the clock reads it six
+      // hours further west and six hours further east.
+      for (final stored in [
+        DateTime(1996, 7, 31, 18),
+        DateTime(1996, 8, 1, 6),
+      ]) {
+        int ageOn(DateTime now) => ValueValidator.ageInYears(stored, now: now);
+        expect(ageOn(DateTime(2026, 7, 31)), 29, reason: '$stored');
+        expect(ageOn(DateTime(2026, 8, 1)), 30, reason: '$stored');
+      }
+    });
+
+    test('a year-only birthday counts from 1 July', () {
+      final birthday = ValueValidator.birthdayFromYear(1990);
+      int ageOn(DateTime now) => ValueValidator.ageInYears(birthday, now: now);
+
+      expect(ageOn(DateTime(2026, 6, 30)), 35);
+      expect(ageOn(DateTime(2026, 7, 1)), 36);
+    });
+
+    test('is never negative for a birthday in the future', () {
+      expect(ValueValidator.ageInYears(DateTime(2026, 8, 2), now: now), 0);
+      expect(ValueValidator.ageInYears(DateTime(2099, 1, 1), now: now), 0);
+    });
   });
 
   group('getLastDate', () {
