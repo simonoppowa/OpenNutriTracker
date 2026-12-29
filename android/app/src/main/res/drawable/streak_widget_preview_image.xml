@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The picker image below Android 12, which cannot show previewLayout. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="110dp"
+    android:height="110dp"
+    android:viewportWidth="110"
+    android:viewportHeight="110">
+    <path
+        android:fillColor="@color/widget_surface"
+        android:strokeColor="@color/widget_border"
+        android:strokeWidth="1"
+        android:pathData="M20,0.5h70a19.5,19.5 0,0 1,19.5 19.5v70a19.5,19.5 0,0 1,-19.5 19.5h-70a19.5,19.5 0,0 1,-19.5 -19.5v-70a19.5,19.5 0,0 1,19.5 -19.5z" />
+    <group
+        android:scaleX="2.75"
+        android:scaleY="2.75"
+        android:translateX="22"
+        android:translateY="22">
+        <path
+            android:fillColor="@color/widget_accent"
+            android:pathData="M12,12.89L9.98,14.91C9.52,15.38 9.14,15.94 9.05,16.55C8.72,18.42 10.17,20.02 12,20.02C13.83,20.02 15.28,18.42 14.95,16.59C14.86,15.94 14.48,15.38 14.02,14.91ZM15.56,6.56C14.39,8.02 12,7.17 12,5.3L12,3.75C12,2.95 11.11,2.48 10.45,2.95C8.11,4.5 3.98,7.97 3.98,12.98C3.98,15.94 5.58,18.47 7.88,19.88C7.17,18.84 6.84,17.53 7.08,16.17C7.27,15.14 7.83,14.2 8.58,13.45L11.3,10.78C11.67,10.41 12.33,10.41 12.7,10.78L15.42,13.5C16.17,14.2 16.73,15.14 16.92,16.17C17.16,17.53 16.83,18.8 16.12,19.83C18.05,18.66 19.45,16.78 19.83,14.53C20.44,11.25 19.03,8.16 16.64,6.42C16.31,6.19 15.84,6.23 15.56,6.56Z" />
+    </group>
+</vector>

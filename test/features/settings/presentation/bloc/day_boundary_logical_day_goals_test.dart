@@ -53,6 +53,8 @@ import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
+import 'package:opennutritracker/core/utils/widget/streak_widget_snapshot.dart';
+import 'package:opennutritracker/core/utils/widget/water_widget_snapshot.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
@@ -668,6 +670,20 @@ class _NoWidget implements CalorieWidgetStore {
   Future<void> write(
     CalorieWidgetSnapshot snapshot,
     CalorieWidgetLabels labels, {
+    int? generation,
+  }) async {}
+
+  @override
+  Future<void> writeStreak(
+    StreakWidgetSnapshot streak,
+    S s, {
+    int? generation,
+  }) async {}
+
+  @override
+  Future<void> writeWater(
+    WaterWidgetSnapshot water,
+    S s, {
     int? generation,
   }) async {}
 

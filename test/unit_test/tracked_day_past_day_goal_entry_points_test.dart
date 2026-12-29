@@ -49,6 +49,7 @@ import 'package:provider/provider.dart';
 
 import '../fixture/physical_activity_entity_fixtures.dart';
 import '../helpers/fake_hive_db_provider.dart';
+import '../helpers/fake_reload_blocs.dart';
 import '../helpers/hive_test_setup.dart';
 
 // tracked_day_past_day_goal_test.dart covers the food page. These are the
@@ -68,6 +69,8 @@ class _GoalWithWorkoutToday extends Fake implements GetKcalGoalUsecase {
     UserEntity? userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
+    DateTime? day,
+    bool applySchedule = true,
   }) async => _baseGoal + (totalKcalActivitiesParam ?? _burnedToday);
 }
 
@@ -289,8 +292,12 @@ void main() {
     locator
       ..registerSingleton<AddIntakeUsecase>(_NoopAddIntake())
       ..registerSingleton<AddTrackedDayUsecase>(trackedDays)
+      ..registerSingleton<GetTrackedDayUsecase>(_NoTrackedDay())
       ..registerSingleton<GetKcalGoalUsecase>(_GoalWithWorkoutToday())
       ..registerSingleton<GetMacroGoalUsecase>(_MacroGoals());
+    ReloadRecorder()
+      ..register()
+      ..registerHome();
     await tester.pumpWidget(
       ChangeNotifierProvider(
         create: (_) => EnergyUnitProvider(),
@@ -317,8 +324,6 @@ void main() {
     final submit = find.bySemanticsIdentifier('quick-add-submit');
     await tester.ensureVisible(submit);
 
-    // The screens it refreshes afterwards are not registered here, so the
-    // save stops there; the row is written before that.
     await tester.tap(submit);
     await tester.pump();
 

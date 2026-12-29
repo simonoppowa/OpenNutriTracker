@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/json_meal_importer.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
@@ -41,9 +42,8 @@ class ImportMealsJsonResult {
 /// the user can log it again later from their saved-meals list without
 /// re-typing the nutriments.
 ///
-/// Custom-meal writes dedupe by case-insensitive name (matching the
-/// existing CSV-import flow via [CustomMealDataSource.saveCustomMeal],
-/// which already dedupes by name when the meal has no barcode). Re-pasting
+/// Custom-meal writes dedupe by case-insensitive name: an entry whose name
+/// is already in the library is not saved to it again. Re-pasting
 /// the same entry creates a second intake but does not bloat the saved
 /// list with a duplicate.
 class ImportMealsJsonUsecase {
@@ -76,8 +76,18 @@ class ImportMealsJsonUsecase {
     if (picked == null || picked.path == null) {
       return null;
     }
-    final file = File(picked.path!);
-    final content = await file.readAsString(encoding: utf8);
+    return _importFromFile(picked.path!, startedOn);
+  }
+
+  /// [importFromPickedFile] for a file that is already chosen (#621).
+  Future<ImportMealsJsonResult> importFromFile(String path) =>
+      _importFromFile(path, ProfileStamp.now());
+
+  Future<ImportMealsJsonResult> _importFromFile(
+    String path,
+    ProfileStamp startedOn,
+  ) async {
+    final content = await File(path).readAsString(encoding: utf8);
     return _importFromJsonString(content, startedOn);
   }
 
@@ -94,6 +104,9 @@ class ImportMealsJsonUsecase {
     final config = await _getConfigUsecase.getConfig();
     final parsed = JsonMealImporter.parse(
       jsonContent,
+      now: DayBoundaryCalc.currentLogicalDayMinutes(
+        config.dayStartOffsetTotalMinutes,
+      ),
       extraMeals: config.extraMeals,
     );
 
@@ -157,6 +170,7 @@ class ImportMealsJsonUsecase {
     // A day with no row has no activity: logging one creates the row.
     final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal(
       totalKcalActivitiesParam: 0,
+      day: day,
     );
     final totalCarbsGoal = await _getMacroGoalUsecase.getCarbsGoal(
       totalKcalGoal,

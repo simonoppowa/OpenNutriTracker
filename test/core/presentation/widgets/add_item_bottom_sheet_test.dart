@@ -7,8 +7,8 @@ import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/add_item_bottom_sheet.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
-import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_toggle_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
+import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_toggle_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/meal_item_card.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import '../../../helpers/fake_favourites.dart';
@@ -280,7 +280,7 @@ void main() {
         final card = tester.widget<MealItemCard>(
           find.byType(MealItemCard, skipOffstage: false).first,
         );
-        expect(card.addMealType.getIntakeType(), expected);
+        expect(card.addMealType?.getIntakeType(), expected);
       });
     }
   });

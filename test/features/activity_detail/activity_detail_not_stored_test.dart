@@ -49,6 +49,7 @@ void main() {
     late Box<TrackedDayDBO> days;
     late _FailingAddTrackedDay addTrackedDay;
     late _FailingDelete deleteActivity;
+    late ConfigDataSource config;
     late ActivityDetailBloc bloc;
 
     setUpAll(registerHiveAdaptersOnce);
@@ -79,9 +80,10 @@ void main() {
       );
       final dayRepository = TrackedDayRepository(TrackedDayDataSource(db));
       addTrackedDay = _FailingAddTrackedDay(dayRepository);
+      config = ConfigDataSource(db);
       deleteActivity = _FailingDelete(
         activityRepository,
-        ConfigRepository(ConfigDataSource(db)),
+        ConfigRepository(config),
       );
       bloc = ActivityDetailBloc(
         _FakeGetUser(),
@@ -172,6 +174,35 @@ void main() {
       });
     }
 
+    // The day keeps the mode its goals were set in, or a later delete would
+    // take off the wrong share (#642).
+    test('a percentage day stays one after a failed save under gram '
+        'goals', () async {
+      await config.setConfigMacroGoalGrams(20, 120, 140);
+      addTrackedDay.failCalories = true;
+
+      await expectLater(persist(), throwsStateError);
+
+      expect(days.values.single.macroGoalsInGrams, isNot(true));
+      expect(days.values.single.carbsGoal, 200);
+    });
+
+    test('macro goals the day never had stay unset after a failed '
+        'save', () async {
+      final row = days.values.single
+        ..carbsGoal = null
+        ..fatGoal = null
+        ..proteinGoal = null;
+      await row.save();
+      addTrackedDay.failMacros = true;
+
+      await expectLater(persist(), throwsStateError);
+
+      expect(days.values.single.carbsGoal, isNull);
+      expect(days.values.single.fatGoal, isNull);
+      expect(days.values.single.proteinGoal, isNull);
+    });
+
     test('the macro goals go back even if the calorie goal cannot', () async {
       addTrackedDay
         ..failMacros = true
@@ -225,6 +256,13 @@ void main() {
       // The page keeps its spinner, so this never settles.
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
+      await tester.enterText(
+        find.descendant(
+          of: find.bySemanticsIdentifier('activity-detail-quantity-input'),
+          matching: find.byType(EditableText),
+        ),
+        '30',
+      );
     }
 
     Future<void> tapAdd(WidgetTester tester) async {
@@ -330,18 +368,8 @@ class _FailingAddTrackedDay extends AddTrackedDayUsecase {
   }
 
   @override
-  Future<void> increaseDayMacroGoals(
-    DateTime day, {
-    double? carbsAmount,
-    double? fatAmount,
-    double? proteinAmount,
-  }) async {
-    await super.increaseDayMacroGoals(
-      day,
-      carbsAmount: carbsAmount,
-      fatAmount: fatAmount,
-      proteinAmount: proteinAmount,
-    );
+  Future<void> addDayActivityMacroGoals(DateTime day, double burnedKcal) async {
+    await super.addDayActivityMacroGoals(day, burnedKcal);
     if (failMacros) {
       failMacros = false;
       throw StateError('disk full');

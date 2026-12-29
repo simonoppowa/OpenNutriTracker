@@ -26,27 +26,35 @@ class MealTitleExpanded extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            AutoSizeText.rich(
-              minFontSize: 6,
-              maxFontSize: 16,
-              TextSpan(
-                text: meal.name ?? '',
-                style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                      color: palette.textStrong,
-                      fontWeight: FontWeight.w800,
+            // The app bar gives this a fixed height that fits the name at normal
+            // size. That is far larger than body text at any font setting, so the
+            // name does not grow with it: it would be cut off instead.
+            Flexible(
+              child: AutoSizeText.rich(
+                textScaleFactor: MediaQuery.textScalerOf(context)
+                    .clamp(maxScaleFactor: 1)
+                    .scale(1),
+                minFontSize: 6,
+                maxFontSize: 16,
+                TextSpan(
+                  text: meal.name ?? '',
+                  style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                        color: palette.textStrong,
+                        fontWeight: FontWeight.w800,
+                      ),
+                  children: [
+                    TextSpan(
+                      text: ' ${meal.brands ?? ''}',
+                      style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                            color: palette.textMuted,
+                          ),
                     ),
-                children: [
-                  TextSpan(
-                    text: ' ${meal.brands ?? ''}',
-                    style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                          color: palette.textMuted,
-                        ),
-                  ),
-                ],
+                  ],
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
             ),
             // Disclosure for unreviewed machine-translated food names from
             // the backend's translation table. The column is bottom-aligned

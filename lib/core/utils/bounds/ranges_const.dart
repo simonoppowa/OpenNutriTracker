@@ -33,6 +33,25 @@ class Ranges {
   static const double plausibleMinWeight = 30;
   static const double plausibleMaxWeight = 300;
 
+  /// Bounds for a typed waist circumference (#1629). They catch typing errors
+  /// and say nothing about health: a forgotten decimal mark ("825" for 82.5)
+  /// lands above them, a misplaced one ("8.25") or most waists typed in
+  /// inches while the app shows cm below.
+  static const double minWaistCm = 40;
+  static const double maxWaistCm = 300;
+
+  static bool isValidWaistCm(double cm) => cm >= minWaistCm && cm <= maxWaistCm;
+
+  /// Bounds for a typed body fat percentage (#1287). They catch typing
+  /// errors and say nothing about health: a forgotten decimal mark ("225"
+  /// for 22.5) lands above them, a misplaced one ("2.25") below. They sit at
+  /// the edge of what a body can have, so every real reading fits.
+  static const double minBodyFatPercent = 3;
+  static const double maxBodyFatPercent = 75;
+
+  static bool isValidBodyFatPercent(double percent) =>
+      percent >= minBodyFatPercent && percent <= maxBodyFatPercent;
+
   /// The weekly weight-goal pace in kg the Profile dialog offers. A backup
   /// with a pace outside it is rejected (#1395).
   static const double minWeeklyWeightGoalKg = -1.0;
@@ -51,6 +70,21 @@ class Ranges {
   /// beside it.
   static const double minRecommendedDailyKcalMale = 1500;
   static const double minRecommendedDailyKcalFemale = 1200;
+
+  /// The range a fixed daily kcal goal (#671) can be set to. Wide on
+  /// purpose: the goal is the user's call, and a value below
+  /// [minRecommendedDailyKcalMale] / [minRecommendedDailyKcalFemale] still
+  /// gets the soft low-kcal warning on Home. The ends only keep out typos
+  /// such as a missing or doubled digit.
+  static const double minFixedDailyKcalGoal = 500;
+  static const double maxFixedDailyKcalGoal = 10000;
+
+  /// The calorie targets a weekday schedule can hold (#749). A stored value
+  /// outside them is treated as damaged and ignored. They are wider than
+  /// what can be entered: the recommended minimum above also applies to a
+  /// scheduled day, see `CalorieGoalCalc.effectiveScheduledKcalTarget`.
+  static const int minStoredWeekdayKcalTarget = 500;
+  static const int maxWeekdayKcalTarget = 10000;
 
   static const bool cmAllowDecimalPlaces = false;
   static const bool feetAllowDecimalPlaces = true;

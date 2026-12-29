@@ -1,0 +1,85 @@
+# Importing recipes from a recipe manager
+
+**Settings → Import Custom Food Data → JSON → Import recipes (json)** reads two
+kinds of file: the app's own recipe JSON, which carries nutrition per
+ingredient and is saved straight away, and files other recipe managers write,
+which this page describes. The app tells them apart by their content.
+
+It reads a file. It does not connect to a server, open a web page, or keep
+recipes in sync.
+
+## Which files work
+
+The shared format is a schema.org [`Recipe`](https://schema.org/Recipe) in
+JSON (JSON-LD). The file has to end in `.json`.
+
+| Source | Shape | Checked against |
+| --- | --- | --- |
+| Nextcloud Cookbook | One `Recipe` object per `recipe.json` | Its [API schema](https://github.com/nextcloud/cookbook/blob/master/docs/dev/api/0.1.3/objects.yaml) |
+| RecipeSage | *Export → JSON-LD*: `{"recipes": [Recipe, …]}` | Its [exporter](https://github.com/julianpoy/RecipeSage/blob/master/packages/util/server/src/general/queue/export/handlers/jsonldExportJobHandler.ts) |
+| Mealie | A recipe's JSON export. Same field names, but no `@type`, and ingredients as objects with `quantity`, `unit`, `food` and `note` | Its [recipe schema](https://github.com/mealie-recipes/mealie/tree/mealie-next/mealie/schema/recipe) |
+| Anything else | One `Recipe`, a list of them, or an `@graph` that holds some | schema.org |
+
+These were checked against the tools' documentation and source, not with files
+exported from a running installation. Zip archives have to be unpacked first.
+
+## What is read
+
+| Field | Use |
+| --- | --- |
+| `name` | Required. |
+| `recipeIngredient` | Required. A list of texts or objects, or one text with a line per ingredient or commas between them. A line that ends in a colon ("For the dough:") is a heading and is skipped. |
+| `description` | Kept. |
+| `recipeYield`, Mealie's `recipeServings` | Fills in the servings when it holds exactly one whole number, or a plain number next to a text. The original text is shown next to the field. |
+| `nutrition` | `calories` (kcal or kJ), carbohydrate, fat, protein, sugar, saturated fat and fibre. Offered as an alternative, see below. Figures per 100 g and unclear ones (`1.200 kcal` is 1200 in German and 1.2 in English) are not used. |
+
+Everything else is ignored: images, links, instructions, times, ratings.
+Nothing in the file is downloaded or run.
+
+Limits: 10 MB per file, 2,000 recipes per file, 100 ingredients per recipe.
+Longer texts are cut and end in "…". An entry without a name or ingredients is
+listed as a problem, and the rest of the file stays usable.
+
+## Checking a recipe
+
+Nothing is saved until you press **Save Recipe** on a recipe you opened.
+
+Opening a recipe searches each ingredient's name in your food databases, like
+typing it into the food search would. Only the name is sent ("Olivenöl"), not
+the amount, the recipe's name or its description. Recipes you do not open are
+not searched for.
+
+Each ingredient then shows the text from the file, the food and the amount. It
+is settled without your help only when the food is a good match, has every word
+of the ingredient in its name, and the amount is certain:
+
+- a stated weight (`200 g`, `8 oz`),
+- a stated volume of a food that is measured in ml,
+- a teaspoon, tablespoon or cup, if the food database knows what one weighs for
+  that food.
+
+Everything else waits for you: weak matches, pieces (`2 eggs`), a volume of
+something solid, ranges (`2-3`), amounts in two parts (`1 lb 8 oz`), `about 200
+g`, a line with a second number in it, `1.000 g` (one gram or a thousand), foods
+without a calorie value, and amounts nobody knows the weight of. You can
+confirm the row, set an amount, choose another food, or leave it out.
+
+A food's state is only as exact as its name: `200 g rice` can match cooked rice.
+Each row shows the food's name and calories, so look for that.
+
+What you leave out does not count in the nutrition. It is listed in the saved
+recipe's description under "Not counted in the nutrition".
+
+## Using the figures from the file
+
+If the file states calories, you can use its figures instead of matching foods.
+They are the source's own and are labelled that way. The app stores nutrition
+per 100 g, so it asks for the weight of one serving unless the file states it.
+The recipe is saved with a single ingredient that carries the figures, and the
+ingredient list goes into the description.
+
+## Importing a file again
+
+A recipe that was imported from the same name and ingredients, or has the name
+of one of your recipes, is marked in the list. Saving it asks first and creates
+a second copy only if you say so. Existing recipes are never changed.

@@ -14,6 +14,12 @@ class CalendarDayLoading extends CalendarDayState {
   List<Object?> get props => [];
 }
 
+/// The day could not be read. Nothing from an earlier load is kept.
+class CalendarDayFailed extends CalendarDayState {
+  @override
+  List<Object?> get props => [];
+}
+
 class CalendarDayLoaded extends CalendarDayState {
   final TrackedDayEntity? trackedDayEntity;
   final List<UserActivityEntity> userActivityList;
