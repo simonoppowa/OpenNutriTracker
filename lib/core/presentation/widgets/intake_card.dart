@@ -35,6 +35,10 @@ class IntakeCard extends StatelessWidget {
   final Function(BuildContext, IntakeEntity)? onItemLongPressed;
   final Function(BuildContext, IntakeEntity, bool)? onItemTapped;
   final VoidCallback? onShare;
+
+  /// Replaces a logged recipe by its ingredients (#1264). Null where that is
+  /// not possible, which leaves the action out of the menu.
+  final VoidCallback? onSplitRecipe;
   final bool firstListElement;
   final bool usesImperialUnits;
   final DiarySortType? sortType;
@@ -45,6 +49,7 @@ class IntakeCard extends StatelessWidget {
     this.onItemLongPressed,
     this.onItemTapped,
     this.onShare,
+    this.onSplitRecipe,
     required this.firstListElement,
     required this.usesImperialUnits,
     this.sortType,
@@ -201,6 +206,14 @@ class IntakeCard extends StatelessWidget {
                               child: Text(s.shareFoodLabel),
                             ),
                           ),
+                          if (onSplitRecipe != null)
+                            PopupMenuItem<void>(
+                              onTap: onSplitRecipe,
+                              child: Semantics(
+                                identifier: 'intake-split-recipe',
+                                child: Text(s.splitRecipeLabel),
+                              ),
+                            ),
                         ];
                       },
                     ),
