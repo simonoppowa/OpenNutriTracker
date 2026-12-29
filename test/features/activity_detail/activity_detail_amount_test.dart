@@ -465,7 +465,8 @@ class _Templates extends Fake implements AddCustomActivityTemplateUsecase {
 class _SavedTemplates extends Fake
     implements GetCustomActivityTemplatesUsecase {}
 
-class _TrackedDays extends Fake implements AddTrackedDayUsecase {
+/// Only the calorie goal matters here; any other write does nothing.
+class _TrackedDays implements AddTrackedDayUsecase {
   bool fail = false;
 
   @override
@@ -477,12 +478,7 @@ class _TrackedDays extends Fake implements AddTrackedDayUsecase {
   }
 
   @override
-  Future<void> increaseDayMacroGoals(
-    DateTime day, {
-    double? carbsAmount,
-    double? fatAmount,
-    double? proteinAmount,
-  }) async {}
+  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }
 
 class _TrackedDay extends Fake implements GetTrackedDayUsecase {
