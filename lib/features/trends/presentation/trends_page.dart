@@ -233,6 +233,20 @@ class _StreakCard extends StatelessWidget {
         ? thisWeek - priorOnTrack.length
         : 0;
 
+    final comparison = [
+      if (delta != 0) ...[
+        _WeekDeltaChip(delta: delta, palette: palette),
+        const SizedBox(height: 6),
+      ],
+      Text(
+        '${S.of(context).trendsBestStreakLabel} ${stats.longest}',
+        style: text.bodySmall?.copyWith(color: palette.textMuted),
+      ),
+    ];
+    // At a large font a second column leaves the streak no room, so the
+    // comparison goes below it.
+    final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
+
     return AppCard(
       padding: const EdgeInsets.all(Dimens.spacing20),
       child: Row(
@@ -260,23 +274,19 @@ class _StreakCard extends StatelessWidget {
                             '${S.of(context).trendsStreakTodayOpenLabel}'
                         : null,
                     style: text.bodyMedium?.copyWith(color: palette.textMuted)),
+                if (stacked) ...[
+                  const SizedBox(height: Dimens.spacing8),
+                  ...comparison,
+                ],
               ],
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (delta != 0) ...[
-                _WeekDeltaChip(delta: delta, palette: palette),
-                const SizedBox(height: 6),
-              ],
-              Text(
-                '${S.of(context).trendsBestStreakLabel} ${stats.longest}',
-                style: text.bodySmall?.copyWith(color: palette.textMuted),
-              ),
-            ],
-          ),
+          if (!stacked)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: comparison,
+            ),
           DayRatingInfoButton(
             identifier: 'trends-streak-info',
             trackedDay: days
@@ -474,15 +484,15 @@ class _WaterTrendCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          // One line where both fit, else the amount goes below the title.
+          OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
-                child: AutoSizeText(S.of(context).trendsWaterLabel,
-                    style: text.titleMedium,
-                    maxLines: 1,
-                    minFontSize: 12,
-                    overflow: TextOverflow.ellipsis),
-              ),
+              AutoSizeText(S.of(context).trendsWaterLabel,
+                  style: text.titleMedium,
+                  maxLines: 1,
+                  minFontSize: 12,
+                  overflow: TextOverflow.ellipsis),
               Text(
                 usesImperialUnits
                     ? S.of(context).waterChipLabelFlOz(
