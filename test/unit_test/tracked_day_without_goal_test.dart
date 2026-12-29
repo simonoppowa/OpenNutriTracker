@@ -82,20 +82,10 @@ void main() {
   test('burned energy does not become a goal', () async {
     await days.saveTrackedDay(rowWithoutGoal());
     await days.increaseDayCalorieGoal(day, 150);
-    await days.increaseDayMacroGoal(
-      day,
-      carbsAmount: 20,
-      fatAmount: 5,
-      proteinAmount: 5,
-    );
+    await days.addDayActivityMacroGoals(day, 150);
     expectNoGoal('2024-03-04');
     await days.reduceDayCalorieGoal(day, 150);
-    await days.reduceDayMacroGoal(
-      day,
-      carbsAmount: 20,
-      fatAmount: 5,
-      proteinAmount: 5,
-    );
+    await days.addDayActivityMacroGoals(day, -150);
     expectNoGoal('2024-03-04');
   });
 

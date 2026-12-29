@@ -157,18 +157,8 @@ class _FailingDays extends TrackedDayDataSource {
   }
 
   @override
-  Future<void> increaseDayMacroGoal(
-    DateTime day, {
-    double? carbsAmount,
-    double? fatAmount,
-    double? proteinAmount,
-  }) async {
-    await super.increaseDayMacroGoal(
-      day,
-      carbsAmount: carbsAmount,
-      fatAmount: fatAmount,
-      proteinAmount: proteinAmount,
-    );
+  Future<void> addDayActivityMacroGoals(DateTime day, double burnedKcal) async {
+    await super.addDayActivityMacroGoals(day, burnedKcal);
     if (failMacros) {
       failMacros = false;
       throw StateError('disk full');

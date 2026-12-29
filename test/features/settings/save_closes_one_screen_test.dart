@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/update_profile_usecase.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
@@ -92,6 +93,25 @@ class _SlowSettingsBloc extends Fake implements SettingsBloc {
     double proteinGoalPct,
     double fatGoalPct,
   ) => _saves.start();
+
+  /// Whether the macro dialog opens with gram goals (#642) or the split.
+  bool macroInGrams = false;
+
+  @override
+  Future<({bool inGrams, MacroGrams? grams})> getMacroGramGoals() async =>
+      macroInGrams
+      ? (inGrams: true, grams: (carbs: 20.0, protein: 120.0, fat: 140.0))
+      : (inGrams: false, grams: null);
+
+  @override
+  Future<void> setMacroGramGoals(
+    double carbGrams,
+    double proteinGrams,
+    double fatGrams,
+  ) => _saves.start();
+
+  @override
+  Future<double> getKcalGoalWithoutActivities() async => 2000;
 
   @override
   Future<Map<String, int>> getMealKcalSharesPct() async =>
@@ -266,6 +286,21 @@ void main() {
         homeBloc: locator<HomeBloc>(),
       ),
       MacroSplitDialog,
+    ),
+    'macro goals in grams': (
+      isDialog: true,
+      finder: find.byType(MacroSplitDialog),
+      save: l10nEn.dialogOKLabel,
+      open: (tester) async {
+        (locator<SettingsBloc>() as _SlowSettingsBloc).macroInGrams = true;
+        await dialog(
+          () => MacroSplitDialog(
+            settingsBloc: locator<SettingsBloc>(),
+            homeBloc: locator<HomeBloc>(),
+          ),
+          MacroSplitDialog,
+        ).open(tester);
+      },
     ),
     'meal shares': dialog(
       () => PerMealKcalShareDialog(

@@ -208,34 +208,8 @@ class _Days extends TrackedDayDataSource {
   }
 
   @override
-  Future<void> increaseDayMacroGoal(
-    DateTime day, {
-    double? carbsAmount,
-    double? fatAmount,
-    double? proteinAmount,
-  }) async {
-    await super.increaseDayMacroGoal(
-      day,
-      carbsAmount: carbsAmount,
-      fatAmount: fatAmount,
-      proteinAmount: proteinAmount,
-    );
-    await faults.hit(_Fails.day);
-  }
-
-  @override
-  Future<void> reduceDayMacroGoal(
-    DateTime day, {
-    double? carbsAmount,
-    double? fatAmount,
-    double? proteinAmount,
-  }) async {
-    await super.reduceDayMacroGoal(
-      day,
-      carbsAmount: carbsAmount,
-      fatAmount: fatAmount,
-      proteinAmount: proteinAmount,
-    );
+  Future<void> addDayActivityMacroGoals(DateTime day, double burnedKcal) async {
+    await super.addDayActivityMacroGoals(day, burnedKcal);
     await faults.hit(_Fails.day);
   }
 }

@@ -55,6 +55,9 @@ class TrackedDayEntity extends Equatable {
   final double? vitaminB12Goal;
   final double? magnesiumGoal;
 
+  /// Whether the macro goals were set in grams (#642); see [TrackedDayDBO].
+  final bool? macroGoalsInGrams;
+
   /// The weight goal the day was tracked under. Null on days from before it
   /// was stored; those keep the limits they were always rated by.
   final UserWeightGoalEntity? weightGoal;
@@ -79,6 +82,7 @@ class TrackedDayEntity extends Equatable {
     this.vitaminDGoal,
     this.vitaminB12Goal,
     this.magnesiumGoal,
+    this.macroGoalsInGrams,
     this.weightGoal,
   });
 
@@ -110,6 +114,7 @@ class TrackedDayEntity extends Equatable {
       vitaminDGoal: trackedDayDBO.vitaminDGoal,
       vitaminB12Goal: trackedDayDBO.vitaminB12Goal,
       magnesiumGoal: trackedDayDBO.magnesiumGoal,
+      macroGoalsInGrams: trackedDayDBO.macroGoalsInGrams,
       weightGoal: trackedDayDBO.weightGoal == null
           ? null
           : UserWeightGoalEntity.fromUserWeightGoalDBO(
@@ -210,25 +215,26 @@ class TrackedDayEntity extends Equatable {
 
   @override
   List<Object?> get props => [
-        day,
-        calorieGoal,
-        caloriesTracked,
-        carbsGoal,
-        carbsTracked,
-        fatGoal,
-        fatTracked,
-        proteinGoal,
-        proteinTracked,
-        fibreGoal,
-        satFatGoal,
-        sugarsGoal,
-        sodiumGoal,
-        calciumGoal,
-        ironGoal,
-        potassiumGoal,
-        vitaminDGoal,
-        vitaminB12Goal,
-        magnesiumGoal,
-        weightGoal,
-      ];
+    day,
+    calorieGoal,
+    caloriesTracked,
+    carbsGoal,
+    carbsTracked,
+    fatGoal,
+    fatTracked,
+    proteinGoal,
+    proteinTracked,
+    fibreGoal,
+    satFatGoal,
+    sugarsGoal,
+    sodiumGoal,
+    calciumGoal,
+    ironGoal,
+    potassiumGoal,
+    vitaminDGoal,
+    vitaminB12Goal,
+    magnesiumGoal,
+    macroGoalsInGrams,
+    weightGoal,
+  ];
 }

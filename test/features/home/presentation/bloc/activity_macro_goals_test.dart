@@ -665,19 +665,9 @@ class _FailableTrackedDays extends AddTrackedDayUsecase {
   _FailableTrackedDays(super.trackedDayRepository);
 
   @override
-  Future<void> increaseDayMacroGoals(
-    DateTime day, {
-    double? carbsAmount,
-    double? fatAmount,
-    double? proteinAmount,
-  }) async {
+  Future<void> addDayActivityMacroGoals(DateTime day, double burnedKcal) async {
     if (failMacroGoals) throw StateError('disk full');
-    await super.increaseDayMacroGoals(
-      day,
-      carbsAmount: carbsAmount,
-      fatAmount: fatAmount,
-      proteinAmount: proteinAmount,
-    );
+    await super.addDayActivityMacroGoals(day, burnedKcal);
   }
 }
 

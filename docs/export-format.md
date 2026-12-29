@@ -342,10 +342,18 @@ Array of per-day calorie/macro totals:
     "fatTracked": 55.0,
     "proteinGoal": 110.0,
     "proteinTracked": 95.0,
+    "macroGoalsInGrams": false,
     "weightGoal": "gainWeight"
   }
 ]
 ```
+
+`macroGoalsInGrams`
+([#642](https://github.com/simonoppowa/OpenNutriTracker/issues/642)) says
+whether the day's three macro goals were set in grams. An activity raises
+`calorieGoal` either way, but raises the macro goals only when this is not
+`true`, so the importer needs it to move an activity to another day. `null` or
+a missing key, as in older exports, means the percentage split.
 
 `weightGoal` is the weight goal the day was tracked under: `loseWeight`,
 `maintainWeight` or `gainWeight`. It decides how far over or under the calorie
@@ -405,6 +413,10 @@ keeps its own goals. Those older builds ignore the file when they meet it.
     "snack": 10
   },
   "dailyWaterGoalMl": 2600,         // 100..10000
+  "macroGoalsInGrams": true,        // the gram goals below replace the split
+  "carbGoalGrams": 20.0,            // macro goals in grams, 0..1000 each:
+  "proteinGoalGrams": 120.0,        //   all three set or all three null, and
+  "fatGoalGrams": 140.0,            //   not all 0 when macroGoalsInGrams is true
   "weeklyWeightGoalKg": -0.5,       // weekly weight goal in kg, -1..1; null = none
   "caloriesTaperEnabled": true,     // ease the calorie change near the target weight
   "nutrientGoals": {                // the Nutrient goals new days start with:
@@ -414,13 +426,19 @@ keeps its own goals. Those older builds ignore the file when they meet it.
 }
 ```
 
+The gram goals ([#642](https://github.com/simonoppowa/OpenNutriTracker/issues/642))
+came without a version bump: an older build ignores the four keys and restores
+the split. The grams are exported while the split is in use too
+(`macroGoalsInGrams` null), so a switch back to grams after a restore finds
+them, as on the device.
+
 `null`, or a missing key, means the app default — no kcal adjustment, the
 calculated daily goal rather than a fixed one, the 60 / 15 / 25 carbs /
-protein / fat split, the 30 / 40 / 20 / 10 meal shares, the water goal seeded
-from the profile, the reference value for each nutrient — and importing it
-puts that goal back to the default. A file with a value outside the ranges
-above, or a number that is not finite, is rejected, and the whole zip with
-it, before anything on the device changes.
+protein / fat split, no gram goals, the 30 / 40 / 20 / 10 meal shares, the
+water goal seeded from the profile, the reference value for each nutrient —
+and importing it puts that goal back to the default. A file with a value
+outside the ranges above, or a number that is not finite, is rejected, and
+the whole zip with it, before anything on the device changes.
 The tolerances
 allow for rounding in older builds. `version` goes up only for a change an
 older build would misread; a build that meets a newer version skips this file
@@ -803,6 +821,7 @@ Header lookup is case-insensitive.
 | `fat_tracked`       | number | no       | g.                                   |
 | `protein_goal`      | number | no       | g.                                   |
 | `protein_tracked`   | number | no       | g.                                   |
+| `macro_goals_in_grams` | number | no    | `1` when the day's macro goals were set in grams, `0` for the percentage split. `true` / `false` are read too. Empty or missing, as in older exports, means the split. |
 
 ## Opening a file from another app (Android)
 
@@ -831,8 +850,8 @@ food's `localImagePath`: the CSV bundle has no photos to point to. The unit test
 `test/unit_test/csv_data_exporter_test.dart` and
 `test/unit_test/csv_food_source_round_trip_test.dart` pin this behaviour.
 
-**Tracked days do not round-trip.** `trackedDayColumns` carries nine columns
-while `TrackedDayDBO` has twenty fields: the ten per-nutrient goals — fibre,
+**Tracked days do not round-trip.** `trackedDayColumns` carries ten columns
+while `TrackedDayDBO` has twenty-one fields: the ten per-nutrient goals — fibre,
 saturated fat, sugars, sodium, calcium, iron, potassium, magnesium, vitamin B12
 and vitamin D — and `weightGoal` have no column and are lost on a CSV export.
 The JSON bundle keeps them. Use JSON if you intend to restore from the bundle

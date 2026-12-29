@@ -144,6 +144,22 @@ void main() {
     await log();
     expect(activities.values, hasLength(1));
   });
+
+  // #642: putting the goals back keeps the mode the day had, whatever the
+  // setting is now.
+  for (final inGrams in [true, false]) {
+    test('a failed save leaves a ${inGrams ? 'gram' : 'percentage'} day '
+        'as it was', () async {
+      await addRow();
+      final row = days.values.single..macroGoalsInGrams = inGrams;
+      await row.save();
+      addTrackedDay.failCalories = true;
+
+      await expectLater(log(), failsWith('calories'));
+      expect(days.values.single.macroGoalsInGrams, inGrams);
+      expectGoals(burned: 0);
+    });
+  }
 }
 
 class _FailingAddActivity extends AddUserActivityUsecase {
@@ -186,18 +202,8 @@ class _FailingAddTrackedDay extends AddTrackedDayUsecase {
   }
 
   @override
-  Future<void> increaseDayMacroGoals(
-    DateTime day, {
-    double? carbsAmount,
-    double? fatAmount,
-    double? proteinAmount,
-  }) async {
-    await super.increaseDayMacroGoals(
-      day,
-      carbsAmount: carbsAmount,
-      fatAmount: fatAmount,
-      proteinAmount: proteinAmount,
-    );
+  Future<void> addDayActivityMacroGoals(DateTime day, double burnedKcal) async {
+    await super.addDayActivityMacroGoals(day, burnedKcal);
     if (failMacros) {
       failMacros = false;
       throw StateError('macros');
