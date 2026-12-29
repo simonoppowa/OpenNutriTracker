@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/core/utils/widget/streak_widget_snapshot.dart';
+import 'package:opennutritracker/core/utils/widget/water_widget_snapshot.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -307,6 +308,9 @@ void main() {
         snapshotKey: snapshot.encode(german),
         StreakWidgetSnapshot.labelsStorageKey:
             StreakWidgetSnapshot.encodeLabels(lookupS(const Locale('de'))),
+        WaterWidgetSnapshot.labelsStorageKey: WaterWidgetSnapshot.encodeLabels(
+          lookupS(const Locale('de')),
+        ),
       });
       expect(calls.last, 'updateWidget');
     });
@@ -322,6 +326,9 @@ void main() {
         labelsKey: german.encodeLanguage(),
         StreakWidgetSnapshot.labelsStorageKey:
             StreakWidgetSnapshot.encodeLabels(lookupS(const Locale('de'))),
+        WaterWidgetSnapshot.labelsStorageKey: WaterWidgetSnapshot.encodeLabels(
+          lookupS(const Locale('de')),
+        ),
       });
     });
 
@@ -406,6 +413,13 @@ class _RecordingStore implements CalorieWidgetStore {
   @override
   Future<void> writeStreak(
     StreakWidgetSnapshot streak,
+    S s, {
+    int? generation,
+  }) async {}
+
+  @override
+  Future<void> writeWater(
+    WaterWidgetSnapshot water,
     S s, {
     int? generation,
   }) async {}

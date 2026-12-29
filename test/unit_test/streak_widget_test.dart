@@ -217,7 +217,10 @@ void main() {
       await store.clear();
 
       expect(stored, {labelsKey: StreakWidgetSnapshot.encodeLabels(german)});
-      expect(updated.last, StreakWidgetSnapshot.androidWidgetQualifiedName);
+      expect(
+        updated,
+        contains(StreakWidgetSnapshot.androidWidgetQualifiedName),
+      );
     });
 
     test('a calorie clear that fails still removes the streak', () async {

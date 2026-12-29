@@ -48,3 +48,16 @@ bool isEan13CheckDigitValid(String value) {
   final check = (10 - ((sumOdd + 3 * sumEven) % 10)) % 10;
   return int.parse(value[12]) == check;
 }
+
+/// What two codes of one product have in common: a UPC-A as the 13-digit
+/// EAN-13 it also is, with a leading 0, and any other code unchanged.
+///
+/// Android's camera and the digits on the pack give a UPC-A 12 digits, the
+/// iPhone's camera and Open Food Facts 13. For comparing only: stored codes
+/// stay as they are, since favourites and logged entries refer to them. Only
+/// 12 digits with a valid check digit are taken for a UPC-A.
+String barcodeKey(String code) {
+  if (code.length != 12 || !isBarcodeFormatValid(code)) return code;
+  final ean13 = '0$code';
+  return isEan13CheckDigitValid(ean13) ? ean13 : code;
+}

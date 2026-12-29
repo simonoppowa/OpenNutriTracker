@@ -140,6 +140,7 @@ void main() {
     LogTray? logTray,
     LogTrayItem? editingTrayItem,
     RecipeEntity? shown,
+    List<String> below = const [],
   }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
@@ -166,6 +167,7 @@ void main() {
           initialRoute: NavigationOptions.mainRoute,
           onGenerateInitialRoutes: (_) => [
             routeFor(const RouteSettings(name: NavigationOptions.mainRoute)),
+            for (final name in below) routeFor(RouteSettings(name: name)),
             // What `recipe_detail_screen.dart` `_onLogPressed` pushes.
             routeFor(
               RouteSettings(
@@ -233,6 +235,50 @@ void main() {
       );
     },
   );
+
+  // The rows reviewed there are not logged yet; leaving the screen loses
+  // them. A food without a value it needs is opened from it.
+  for (final (:toList, :edit) in [
+    (toList: false, edit: false),
+    (toList: false, edit: true),
+    (toList: true, edit: false),
+    (toList: true, edit: true),
+  ]) {
+    testWidgets('a food opened from the bulk-add review goes back to it '
+        '(to the list: $toList, edited: $edit)', (tester) async {
+      final tray = LogTray();
+      addTearDown(tray.dispose);
+      await pumpRecipeLogStack(
+        tester,
+        logTray: tray,
+        below: const [
+          NavigationOptions.addMealRoute,
+          NavigationOptions.bulkAddRoute,
+        ],
+      );
+      if (edit) {
+        await tester.tap(find.byIcon(Icons.edit_rounded));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.widgetWithText(FilledButton, l10nEn.buttonSaveLabel),
+        );
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(
+        toList
+            ? find.text(l10nEn.addToListLabel)
+            : find.widgetWithText(FilledButton, l10nEn.addLabel),
+      );
+      await tester.pumpAndSettle();
+
+      expect(loggedIntakes, hasLength(toList ? 0 : 1));
+      expect(tray.length, toList ? 1 : 0);
+      expect(
+        find.text('${NavigationOptions.bulkAddRoute}-stub'),
+        findsOneWidget,
+      );
+    });
+  }
 
   // #675: a recipe's photo showed in the Recipes list only. Through the
   // whole log path — meal detail, its edit pencil, the save and Add — the

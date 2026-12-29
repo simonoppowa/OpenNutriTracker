@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/data/data_source/box_put_back.dart';
 import 'package:opennutritracker/core/data/data_source/box_upsert.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/utils/barcode_validator.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
@@ -17,6 +21,35 @@ class IntakeDataSource {
   IntakeDataSource(this._db);
 
   Box<IntakeDBO> get _intakeBox => _db.intakeBox;
+
+  /// Calls [onChange] after every change to the active profile's log, however
+  /// it was made, and when another profile becomes the active one. Runs for
+  /// as long as the app does.
+  void listen(void Function() onChange) {
+    StreamSubscription<BoxEvent>? changes;
+    void follow() {
+      unawaited(changes?.cancel());
+      changes = _intakeBox.watch().listen((_) => onChange());
+    }
+
+    follow();
+    _db.addListener(() {
+      // A switch closed the box this was following and opened another.
+      follow();
+      onChange();
+    });
+  }
+
+  /// Whether anything is logged on the day labelled [day], given the day
+  /// start in minutes after midnight (#139).
+  Future<bool> hasIntakeOn(DateTime day, int dayStartMinutes) async =>
+      _intakeBox.values.any(
+        (intake) => DayBoundaryCalc.isMomentInLogicalDayMinutes(
+          day,
+          intake.loggedWallClock,
+          dayStartMinutes,
+        ),
+      );
 
   Future<void> addIntake(IntakeDBO intakeDBO) async {
     log.fine('Adding new intake item to db');
@@ -70,11 +103,22 @@ class IntakeDataSource {
 
   Future<void> deleteIntakeFromId(String intakeId) async {
     log.fine('Deleting intake item from db');
-    final toDelete =
-        _intakeBox.values.where((dbo) => dbo.id == intakeId).toList();
-    for (final element in toDelete) {
-      await element.delete();
-    }
+    // By key, not through the entry: one that Hive put back after a failed
+    // write no longer knows its box, and its own delete throws.
+    await _intakeBox.deleteAll([
+      for (final MapEntry(:key, :value) in _intakeBox.toMap().entries)
+        if (value.id == intakeId) key,
+    ]);
+  }
+
+  /// Deletes every stored copy of [intakeIds] in one write: a write that
+  /// fails deletes none of them.
+  Future<void> deleteIntakes(Set<String> intakeIds) async {
+    log.fine('Deleting ${intakeIds.length} intake items from db');
+    await _intakeBox.deleteAll([
+      for (final entry in _intakeBox.toMap().entries)
+        if (intakeIds.contains(entry.value.id)) entry.key,
+    ]);
   }
 
   /// Applies [fields] to every stored copy of [intakeId], so an install
@@ -97,10 +141,28 @@ class IntakeDataSource {
     }
     for (final copy in copies) {
       copy.value.amount = fields['amount'] ?? copy.value.amount;
+      copy.value.unit = fields['unit'] ?? copy.value.unit;
     }
     await _intakeBox.putAll({for (final copy in copies) copy.key: copy.value});
     return _intakeBox.get(copies.first.key);
   }
+
+  /// Runs [change] and puts every stored copy of [intakeId] back as it was
+  /// when that fails. See [BoxPutBack.putBackOnFailure].
+  Future<T> putBackOnFailure<T>(
+    String intakeId,
+    Future<T> Function() change,
+  ) => _intakeBox.putBackOnFailure(
+    change,
+    where: (dbo) => dbo.id == intakeId,
+    remember: (dbo) {
+      final IntakeDBO(:unit, :amount, :dateTime) = dbo;
+      return () => dbo
+        ..unit = unit
+        ..amount = amount
+        ..dateTime = dateTime;
+    },
+  );
 
   Future<IntakeDBO?> getIntakeById(String intakeId) async {
     return _intakeBox.values.firstWhereOrNull(
@@ -110,6 +172,32 @@ class IntakeDataSource {
 
   Future<List<IntakeDBO>> getAllIntakes() async {
     return _intakeBox.values.toList();
+  }
+
+  /// Files every stored copy of [intakeId] under the meal [type], in one
+  /// write: all of them move or none. Returns false when there is none.
+  Future<bool> moveIntake(String intakeId, IntakeTypeDBO type) async {
+    final copies = {
+      for (final MapEntry(:key, :value) in _intakeBox.toMap().entries)
+        if (value.id == intakeId) key: value,
+    };
+    if (copies.isEmpty) return false;
+    final before = [for (final copy in copies.values) (copy, copy.type)];
+    // Changed in place: Hive detaches an object that another one replaces,
+    // and does not attach it again when the write fails. It could not be
+    // deleted after that.
+    for (final copy in copies.values) {
+      copy.type = type;
+    }
+    try {
+      await _intakeBox.putAll(copies);
+    } catch (_) {
+      for (final (copy, type) in before) {
+        copy.type = type;
+      }
+      rethrow;
+    }
+    return true;
   }
 
   /// Intakes of [intakeType] filed under the calendar day [day].
@@ -167,8 +255,10 @@ class IntakeDataSource {
     final filterCodes = <String>{};
     final uniqueIntake = intakeList
         .where(
-          (intake) =>
-              filterCodes.add(intake.meal.code ?? intake.meal.name ?? ""),
+          (intake) => filterCodes.add(switch (intake.meal.code) {
+            final code? => barcodeKey(code),
+            null => intake.meal.name ?? "",
+          }),
         )
         .toList();
 
@@ -319,6 +409,59 @@ class IntakeDataSource {
         );
       }
     }
+  }
+
+  /// Gives the active profile's intakes logged with the custom meal known as
+  /// [mealKey], those that [where] picks, [toMeal] in place of the meal they
+  /// were logged with (#1467). Only the meal is replaced, on the stored
+  /// intake itself, so no other field can get lost on the way.
+  ///
+  /// Written in one batch: either all of them change or, when the write
+  /// fails, none. The `undo` it returns puts the meals back, for a caller
+  /// whose next step fails.
+  Future<({int count, Future<void> Function() undo})>
+  replaceCustomMealOnIntakes({
+    required String mealKey,
+    required MealDBO toMeal,
+    required bool Function(IntakeDBO intake) where,
+  }) async {
+    final box = _intakeBox;
+    final intakes = {
+      for (final MapEntry(:key, :value) in box.toMap().entries)
+        if (value.meal.source == MealSourceDBO.custom &&
+            (value.meal.code ?? value.meal.name) == mealKey &&
+            where(value))
+          key: value,
+    };
+    final loggedMeals = {
+      for (final MapEntry(:key, :value) in intakes.entries) key: value.meal,
+    };
+    void restoreMeals() => intakes.forEach(
+      (key, intake) => intake.meal = loggedMeals[key]!,
+    );
+    Future<void> undo() {
+      restoreMeals();
+      return box.putAll(intakes);
+    }
+
+    if (intakes.isEmpty) return (count: 0, undo: undo);
+    for (final intake in intakes.values) {
+      intake.meal = toMeal;
+    }
+    try {
+      await box.putAll(intakes);
+    } catch (_) {
+      // Most often nothing reached the disk, but Hive also compacts its file
+      // after a write, and when that fails the new meals are stored already.
+      // So the old ones are written back, and not only restored in memory.
+      try {
+        await undo();
+      } catch (e, st) {
+        log.severe('Could not write back intakes after a failure', e, st);
+      }
+      rethrow;
+    }
+    return (count: intakes.length, undo: undo);
   }
 
   /// Gives every custom-meal intake in [box] logged as [fromMealKey] the

@@ -11,6 +11,7 @@ import 'package:opennutritracker/core/data/dbo/profile_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/waist_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
@@ -32,6 +33,7 @@ class FakeHiveDBProvider extends HiveDBProvider {
   final Box<RecipeDBO>? _recipeBox;
   final Box<CustomActivityTemplateDBO>? _customActivityTemplateBox;
   final Box<WeightLogDBO>? _weightLogBox;
+  final Box<WaistLogDBO>? _waistLogBox;
   final Box<WaterIntakeDBO>? _waterIntakeBox;
   final Box<FastingSessionDBO>? _fastingBox;
   final Box<FavouriteMealDBO>? _favouriteMealBox;
@@ -59,6 +61,7 @@ class FakeHiveDBProvider extends HiveDBProvider {
     Box<RecipeDBO>? recipeBox,
     Box<CustomActivityTemplateDBO>? customActivityTemplateBox,
     Box<WeightLogDBO>? weightLogBox,
+    Box<WaistLogDBO>? waistLogBox,
     Box<WaterIntakeDBO>? waterIntakeBox,
     Box<FastingSessionDBO>? fastingBox,
     Box<FavouriteMealDBO>? favouriteMealBox,
@@ -74,6 +77,7 @@ class FakeHiveDBProvider extends HiveDBProvider {
         _recipeBox = recipeBox,
         _customActivityTemplateBox = customActivityTemplateBox,
         _weightLogBox = weightLogBox,
+        _waistLogBox = waistLogBox,
         _waterIntakeBox = waterIntakeBox,
         _fastingBox = fastingBox,
         _favouriteMealBox = favouriteMealBox,
@@ -109,6 +113,8 @@ class FakeHiveDBProvider extends HiveDBProvider {
       _require(_customActivityTemplateBox);
   @override
   Box<WeightLogDBO> get weightLogBox => _require(_weightLogBox);
+  @override
+  Box<WaistLogDBO> get waistLogBox => _require(_waistLogBox);
   @override
   Box<WaterIntakeDBO> get waterIntakeBox => _require(_waterIntakeBox);
   @override

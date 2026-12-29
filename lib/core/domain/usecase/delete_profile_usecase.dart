@@ -1,22 +1,31 @@
+import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/data/dbo/fasting_session_dbo.dart';
 import 'package:opennutritracker/core/data/repository/profile_repository.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
+import 'package:opennutritracker/core/utils/notification_service.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 
 class DeleteProfileUsecase {
+  static final _log = Logger('DeleteProfileUsecase');
+
   final ProfileRepository _profileRepository;
   final HiveDBProvider _hiveDBProvider;
   final SwitchProfileUsecase _switchProfileUsecase;
   final CalorieWidgetStore _calorieWidgetStore;
+  final NotificationService _notificationService;
 
   DeleteProfileUsecase(
     this._profileRepository,
     this._hiveDBProvider,
     this._switchProfileUsecase, {
     CalorieWidgetStore? calorieWidgetStore,
-  }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore();
+    NotificationService? notificationService,
+  }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore(),
+       _notificationService = notificationService ?? NotificationService();
 
   /// Removes [profile] and its entire box-set from disk.
   ///
@@ -41,11 +50,39 @@ class DeleteProfileUsecase {
       }
     }
 
+    await _cancelFastingAlarm(profile.boxSuffix);
     await _hiveDBProvider.deleteProfileBoxes(profile.boxSuffix);
     final imagePath = profile.imagePath;
     if (imagePath != null) {
       await UserImageStorage.delete(imagePath);
     }
     await _profileRepository.deleteProfile(profile.id);
+  }
+
+  /// Cancels the alarm for a fast of the profile being deleted. The app has a
+  /// single fasting alarm, so one set for another profile's fast is left
+  /// alone. Runs while the box that says whose it is still exists; the profile
+  /// is not active by then, so that box is closed. A failure must not stop the
+  /// deletion.
+  Future<void> _cancelFastingAlarm(String boxSuffix) async {
+    try {
+      final sessionIds = await withTrackedDayLock(() async {
+        final box = await _hiveDBProvider.openScopedBox<FastingSessionDBO>(
+          HiveDBProvider.fastingBoxName,
+          boxSuffix,
+        );
+        try {
+          return {for (final session in box.values) session.id};
+        } finally {
+          await _hiveDBProvider.closeScopedBox<FastingSessionDBO>(
+            HiveDBProvider.fastingBoxName,
+            boxSuffix,
+          );
+        }
+      });
+      await _notificationService.cancelFastingCompleteOf(sessionIds);
+    } catch (error, stackTrace) {
+      _log.warning('Could not cancel the fasting alarm', error, stackTrace);
+    }
   }
 }
