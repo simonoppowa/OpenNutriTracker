@@ -107,9 +107,12 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
                         listContext,
                         listen: false,
                       ).usesKilojoules;
-                      final tileValue = tileUsesKj
-                          ? UnitCalc.kcalToKj(template.typicalKcal)
-                          : template.typicalKcal;
+                      // Rounded: 400 kJ comes back from kcal a hair low.
+                      final tileValue =
+                          (tileUsesKj
+                                  ? UnitCalc.kcalToKj(template.typicalKcal)
+                                  : template.typicalKcal)
+                              .roundToDouble();
                       final tileUnit = tileUsesKj
                           ? S.of(listContext).kjLabel
                           : S.of(listContext).kcalLabel;
@@ -135,7 +138,7 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
           usesKj ? UnitCalc.kcalToKj(picked.typicalKcal) : picked.typicalKcal;
       setState(() {
         _nameController.text = picked.name;
-        widget.quantityTextController.text = displayValue.toInt().toString();
+        widget.quantityTextController.text = displayValue.round().toString();
       });
     }
   }

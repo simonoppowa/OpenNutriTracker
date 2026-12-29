@@ -57,6 +57,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         trackedDaysOffsetMinutes: (fields[40] as num?)?.toInt(),
         localeSyncSeeded: fields[41] as bool?,
         hasLeftTip: fields[42] as bool?,
+        userFixedKcalGoal: (fields[43] as num?)?.toDouble(),
         userMacroGoalsInGrams: fields[44] as bool?,
         userCarbGoalGrams: (fields[45] as num?)?.toDouble(),
         userProteinGoalGrams: (fields[46] as num?)?.toDouble(),
@@ -72,7 +73,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(49)
+      ..writeByte(50)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -159,6 +160,8 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..write(obj.localeSyncSeeded)
       ..writeByte(42)
       ..write(obj.hasLeftTip)
+      ..writeByte(43)
+      ..write(obj.userFixedKcalGoal)
       ..writeByte(44)
       ..write(obj.userMacroGoalsInGrams)
       ..writeByte(45)
@@ -249,6 +252,7 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
             ?.toInt(),
         localeSyncSeeded: json['localeSyncSeeded'] as bool?,
         hasLeftTip: json['hasLeftTip'] as bool?,
+        userFixedKcalGoal: (json['userFixedKcalGoal'] as num?)?.toDouble(),
         userMacroGoalsInGrams: json['userMacroGoalsInGrams'] as bool?,
         userCarbGoalGrams: (json['userCarbGoalGrams'] as num?)?.toDouble(),
         userProteinGoalGrams: (json['userProteinGoalGrams'] as num?)
@@ -308,6 +312,7 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   'trackedDaysOffsetMinutes': instance.trackedDaysOffsetMinutes,
   'localeSyncSeeded': instance.localeSyncSeeded,
   'hasLeftTip': instance.hasLeftTip,
+  'userFixedKcalGoal': instance.userFixedKcalGoal,
   'userMacroGoalsInGrams': instance.userMacroGoalsInGrams,
   'userCarbGoalGrams': instance.userCarbGoalGrams,
   'userProteinGoalGrams': instance.userProteinGoalGrams,

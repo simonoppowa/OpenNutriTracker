@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/page_load_error.dart';
 import 'package:opennutritracker/core/presentation/widgets/section_group.dart';
 import 'package:opennutritracker/core/presentation/widgets/calories_profile_info_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/year_of_birth_dialog.dart';
@@ -67,6 +68,11 @@ class _ProfilePageState extends State<ProfilePage> {
           return _getLoadingContent();
         } else if (state is ProfileLoadingState) {
           return _getLoadingContent();
+        } else if (state is ProfileFailedState) {
+          return PageLoadError(
+            onRetry: () => _profileBloc.add(LoadProfileEvent()),
+            retryIdentifier: 'profile-retry',
+          );
         } else if (state is ProfileLoadedState) {
           return _getLoadedContent(
             context,
@@ -133,7 +139,7 @@ class _ProfilePageState extends State<ProfilePage> {
               icon: Icons.flag_rounded,
               title: S.of(context).goalLabel,
               subtitle: user.goal.getName(context),
-              onTap: () => _showSetGoalDialog(context, user),
+              onTap: () => _showSetGoalDialog(context),
             ),
             _ProfileTile(
               identifier: 'profile-weekly-goal',
@@ -436,19 +442,31 @@ class _ProfilePageState extends State<ProfilePage> {
     await _profileBloc.updateUser(userEntity);
   }
 
-  Future<void> _showSetGoalDialog(
-    BuildContext context,
-    UserEntity userEntity,
-  ) async {
+  Future<void> _showSetGoalDialog(BuildContext context) async {
     final selectedGoal = await showDialog<UserWeightGoalEntity>(
       context: context,
       builder: (BuildContext context) => const SetWeightGoalDialog(),
     );
-    if (selectedGoal != null) {
-      userEntity.goal = selectedGoal;
-      _profileBloc.updateUser(userEntity);
+    if (selectedGoal == null) return;
+    // Not the instance the page is showing: if the write fails, the tiles and
+    // the next edit must still have the stored goal and rate.
+    final user = await _profileBloc.getUser();
+    user.goal = selectedGoal;
+    // A weekly rate decides the calories over the goal, so one that goes
+    // another way would leave the new goal without any effect.
+    final rate = user.weeklyWeightGoalKg;
+    if (rate != null && !_rateFitsGoal(rate, selectedGoal)) {
+      user.weeklyWeightGoalKg = null;
     }
+    await _profileBloc.updateUser(user);
   }
+
+  bool _rateFitsGoal(double kgPerWeek, UserWeightGoalEntity goal) =>
+      switch (goal) {
+        UserWeightGoalEntity.loseWeight => kgPerWeek < 0,
+        UserWeightGoalEntity.maintainWeight => kgPerWeek == 0,
+        UserWeightGoalEntity.gainWeight => kgPerWeek > 0,
+      };
 
   Future<void> _showSetHeightDialog(
     BuildContext context,

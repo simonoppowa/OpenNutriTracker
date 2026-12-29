@@ -31,10 +31,15 @@ Future<IngredientQuantitySelection?> showIngredientQuantityDialog(
   return showModalBottomSheet<IngredientQuantitySelection>(
     context: context,
     isScrollControlled: true,
-    builder: (ctx) => _IngredientQuantitySheet(
-      meal: meal,
-      initialAmount: initialAmount,
-      initialUnit: initialUnit,
+    // For a small screen with a large font and the keyboard open.
+    builder: (ctx) => SingleChildScrollView(
+      // Leaves a swipe down to the sheet while everything fits.
+      primary: false,
+      child: _IngredientQuantitySheet(
+        meal: meal,
+        initialAmount: initialAmount,
+        initialUnit: initialUnit,
+      ),
     ),
   );
 }
@@ -58,6 +63,9 @@ class _IngredientQuantitySheet extends StatefulWidget {
 class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
   late TextEditingController _amountController;
   late String _unit;
+
+  /// Whether the amount was refused, until it is changed.
+  bool _amountRefused = false;
 
   @override
   void initState() {
@@ -183,6 +191,11 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
                       border: fieldBorder,
                       enabledBorder: fieldBorder,
                     ),
+                    onChanged: (_) {
+                      if (_amountRefused) {
+                        setState(() => _amountRefused = false);
+                      }
+                    },
                   ),
                 ),
                 const SizedBox(width: Dimens.spacing12),
@@ -208,6 +221,21 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
                 ),
               ],
             ),
+            // Here and not in a snackbar, which this sheet would cover. The
+            // whole width, since the field is too narrow for the sentence.
+            if (_amountRefused)
+              Padding(
+                padding: const EdgeInsets.only(top: Dimens.spacing4),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    S.of(context).bulkAddRowQuantityTooSmall,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              ),
             const SizedBox(height: Dimens.spacing24),
             SizedBox(
               width: double.infinity,
@@ -230,8 +258,12 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
   void _onConfirm() {
     final raw = _amountController.text.replaceAll(',', '.');
     final amount = double.tryParse(raw);
-    if (amount == null || amount <= 0) {
-      Navigator.of(context).pop();
+    // Shares used to store 0 for a small amount. Such an ingredient is
+    // confirmed as it was.
+    final isUnchanged =
+        amount == widget.initialAmount && _unit == widget.initialUnit;
+    if (amount == null || !amount.isFinite || (amount <= 0 && !isUnchanged)) {
+      setState(() => _amountRefused = true);
       return;
     }
     Navigator.of(context).pop(

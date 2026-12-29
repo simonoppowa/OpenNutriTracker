@@ -248,7 +248,8 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                     textAlign: TextAlign.end,
                   ),
                 ),
-              if (widget.onSortTypeChanged != null && totalKcal > 0)
+              if (widget.onSortTypeChanged != null &&
+                  widget.intakeList.isNotEmpty)
                 _buildSortMenu(context),
               Semantics(
                   identifier: 'intake-section-menu',
@@ -346,15 +347,15 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                     itemBuilder: (BuildContext context) =>
                         <PopupMenuEntry<VerticalListPopupMenuSelections>>[
                           if (widget.onCopyIntakeCallback != null &&
-                              totalKcal > 0)
+                              widget.intakeList.isNotEmpty)
                             PopupMenuItem<VerticalListPopupMenuSelections>(
                                 value: VerticalListPopupMenuSelections.onCopy,
                                 child: Text(S.of(context).dialogCopyLabel)),
-                          if (totalKcal > 0)
+                          if (widget.intakeList.isNotEmpty)
                             PopupMenuItem<VerticalListPopupMenuSelections>(
                                 value: VerticalListPopupMenuSelections.onDelete,
                                 child: Text(S.of(context).deleteAllLabel)),
-                          if (totalKcal > 0)
+                          if (widget.intakeList.isNotEmpty)
                             PopupMenuItem<VerticalListPopupMenuSelections>(
                                 value: VerticalListPopupMenuSelections.onShare,
                                 child: Text(S.of(context).shareMealLabel)),

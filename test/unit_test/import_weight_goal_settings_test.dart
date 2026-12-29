@@ -540,6 +540,7 @@ void main() {
         'carbGoalGrams',
         'proteinGoalGrams',
         'fatGoalGrams',
+        'fixedKcalGoal',
         'weeklyWeightGoalKg',
         'caloriesTaperEnabled',
         'nutrientGoals',
