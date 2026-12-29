@@ -38,12 +38,14 @@ class _ImportCustomFoodDataDialogState
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      // An import can list a reason for every row of the file.
+      scrollable: true,
       title: Text(
         S.of(context).importCustomFoodDataLabel,
         overflow: TextOverflow.ellipsis,
         maxLines: 2,
       ),
-      content: Wrap(
+      content: ListBody(
         children: [
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -128,19 +130,16 @@ class _ImportCustomFoodDataDialogState
                               state.imported,
                               state.skipped,
                             );
-                    return Row(
-                      children: [
-                        Icon(
-                          Icons.check_circle,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(summary)),
-                      ],
+                    return _successColumnWithErrors(
+                      context,
+                      summary,
+                      state.errorMessages,
                     );
                   } else if (state is CsvImportErrorState) {
-                    return _errorRow(
-                        context, S.of(context).csvImportErrorLabel);
+                    return _errorColumnWithMessages(
+                      context,
+                      state.errorMessages,
+                    );
                   } else if (state is JsonImportResultState) {
                     final summary = state.errorMessages.isEmpty
                         ? S.of(context).csvImportSuccessLabel(state.imported)
@@ -190,7 +189,7 @@ class _ImportCustomFoodDataDialogState
   }
 
   List<Widget> _buildCsvActions(BuildContext context) {
-    return <Widget>[
+    return _scrollableActions(context, <Widget>[
       TextButton(
         onPressed: () => _exportImportBloc.add(DownloadSampleCsvEvent()),
         child: Text(S.of(context).downloadSampleCsvAction),
@@ -208,11 +207,11 @@ class _ImportCustomFoodDataDialogState
         onPressed: () => _exportImportBloc.add(ImportRecipesCsvEvent()),
         child: Text(S.of(context).importRecipesCsvAction),
       ),
-    ];
+    ]);
   }
 
   List<Widget> _buildJsonActions(BuildContext context) {
-    return <Widget>[
+    return _scrollableActions(context, <Widget>[
       TextButton(
         onPressed: () => _exportImportBloc.add(DownloadSampleJsonEvent()),
         child: Text(S.of(context).downloadSampleJsonAction),
@@ -230,6 +229,27 @@ class _ImportCustomFoodDataDialogState
         onPressed: () => _exportImportBloc.add(ImportRecipesJsonEvent()),
         child: Text(S.of(context).importRecipesJsonAction),
       ),
+    ]);
+  }
+
+  /// Lays [buttons] out as [AlertDialog.actions] does, but lets them scroll
+  /// once they take too much of the screen. With large text on a small one
+  /// they would otherwise leave no room for the result of the import.
+  List<Widget> _scrollableActions(BuildContext context, List<Widget> buttons) {
+    return [
+      ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.4,
+        ),
+        child: SingleChildScrollView(
+          child: OverflowBar(
+            alignment: MainAxisAlignment.end,
+            overflowAlignment: OverflowBarAlignment.end,
+            spacing: 8,
+            children: buttons,
+          ),
+        ),
+      ),
     ];
   }
 
@@ -242,16 +262,7 @@ class _ImportCustomFoodDataDialogState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Icon(
-              Icons.check_circle,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(width: 8),
-            Expanded(child: Text(summary)),
-          ],
-        ),
+        _successColumnWithErrors(context, summary, state.errorMessages),
         if (state.anyHadBarcode) ...[
           const SizedBox(height: 12),
           Text.rich(
@@ -299,8 +310,8 @@ class _ImportCustomFoodDataDialogState
     );
   }
 
-  /// Result-with-errors layout used by JSON imports. The top row is the
-  /// success summary (X imported), and beneath it any per-entry parse
+  /// Result-with-errors layout used by CSV and JSON imports. The top row is
+  /// the success summary (X imported), and beneath it any per-entry parse
   /// errors are listed so the user can see exactly which inputs were
   /// rejected. [errors] may be empty, in which case only the summary
   /// row renders.
@@ -341,7 +352,7 @@ class _ImportCustomFoodDataDialogState
 
   /// All entries failed — show the parse errors as a list rather than a
   /// single message, so the user can fix each one without guessing which
-  /// row in the JSON tripped the importer.
+  /// row of the file tripped the importer.
   Widget _errorColumnWithMessages(
     BuildContext context,
     List<String> errors,

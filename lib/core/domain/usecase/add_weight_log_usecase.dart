@@ -19,6 +19,16 @@ class AddWeightLogUsecase {
 
   AddWeightLogUsecase(this._weightLogRepository, this._userRepository);
 
+  /// Changes only the weight of [day]: a note its entry has stays. For the
+  /// places that ask for a weight and don't show the note. [addEntry] replaces
+  /// the whole entry, which is how the weight history clears a note.
+  Future<void> changeWeight(DateTime day, double weightKg) async {
+    final before = await _weightLogRepository.getEntry(day);
+    await addEntry(
+      WeightLogEntity(date: day, weightKg: weightKg, note: before?.note),
+    );
+  }
+
   Future<void> addEntry(WeightLogEntity entry) async {
     await _weightLogRepository.addEntry(entry);
 

@@ -10,10 +10,10 @@ import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_pal_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart';
-import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/page_load_error.dart';
 import 'package:opennutritracker/core/presentation/widgets/section_group.dart';
 import 'package:opennutritracker/core/presentation/widgets/calories_profile_info_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/year_of_birth_dialog.dart';
@@ -78,6 +78,11 @@ class _ProfilePageState extends State<ProfilePage> {
           return _getLoadingContent();
         } else if (state is ProfileLoadingState) {
           return _getLoadingContent();
+        } else if (state is ProfileFailedState) {
+          return PageLoadError(
+            onRetry: () => _profileBloc.add(LoadProfileEvent()),
+            retryIdentifier: 'profile-retry',
+          );
         } else if (state is ProfileLoadedState) {
           return _getLoadedContent(
             context,
@@ -507,10 +512,24 @@ class _ProfilePageState extends State<ProfilePage> {
       context: context,
       builder: (BuildContext context) => const SetWeightGoalDialog(),
     );
-    if (selectedGoal != null) {
-      await _saveUser((user) => user.goal = selectedGoal);
-    }
+    if (selectedGoal == null) return;
+    await _saveUser((user) {
+      user.goal = selectedGoal;
+      // A weekly rate decides the calories over the goal, so one that goes
+      // another way would leave the new goal without any effect.
+      final rate = user.weeklyWeightGoalKg;
+      if (rate != null && !_rateFitsGoal(rate, selectedGoal)) {
+        user.weeklyWeightGoalKg = null;
+      }
+    });
   }
+
+  bool _rateFitsGoal(double kgPerWeek, UserWeightGoalEntity goal) =>
+      switch (goal) {
+        UserWeightGoalEntity.loseWeight => kgPerWeek < 0,
+        UserWeightGoalEntity.maintainWeight => kgPerWeek == 0,
+        UserWeightGoalEntity.gainWeight => kgPerWeek > 0,
+      };
 
   Future<void> _showSetHeightDialog(
     BuildContext context,
@@ -547,11 +566,9 @@ class _ProfilePageState extends State<ProfilePage> {
       final addWeightLog = locator<AddWeightLogUsecase>();
       await _save(
         () => addWeightLog.putBackOnFailure(today, () async {
-          await addWeightLog.addEntry(
-            WeightLogEntity(date: today, weightKg: newKg),
-          );
+          await addWeightLog.changeWeight(today, newKg);
 
-          // addEntry already persisted today's weight onto the user record, so
+          // changeWeight already persisted today's weight onto the user record, so
           // reload it and route through ProfileBloc.updateUser purely so the
           // profile screen, diary, and home all refresh in one go — mirrors
           // QuickWeightWidget._showWeightDialog on the home screen.

@@ -164,6 +164,11 @@ class _Config extends Fake implements GetConfigUsecase {
           usesImperialFoodUnits: imperial);
 }
 
+class _UnreadableConfig extends Fake implements GetConfigUsecase {
+  @override
+  Future<ConfigEntity> getConfig() async => throw StateError('box closed');
+}
+
 class _Recipes extends Fake implements SaveRecipeUseCase {
   final saved = <RecipeEntity>[];
   final overridden = <bool>[];
@@ -383,6 +388,22 @@ void main() {
           const SharedMealOffRef(barcode: 'ok', amount: 113.398, unit: 'oz')
         ]));
     expect(find.text('4 oz'), findsOneWidget);
+  });
+
+  testWidgets('Unreadable settings do not stop an import; it reads in metric',
+      (tester) async {
+    locator.unregister<GetConfigUsecase>();
+    locator.registerSingleton<GetConfigUsecase>(_UnreadableConfig());
+    await start(
+        tester,
+        payload(refs: [
+          const SharedMealOffRef(barcode: 'ok', amount: 113.398, unit: 'oz')
+        ]));
+    expect(find.text('113.4 g'), findsOneWidget);
+    await tester.tap(find.text(l10nEn.importAction));
+    await tester.pumpAndSettle();
+    expect(intakes.amounts, ['90.0', '90.0', '113.4']);
+    expect(imported, true);
   });
 
   for (final imperial in [false, true]) {

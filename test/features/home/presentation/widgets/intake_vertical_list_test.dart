@@ -64,8 +64,11 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
   @override
-  Future<void> deleteIntakeItem(IntakeEntity intakeEntity) =>
-      withTrackedDayLock(() async => _dropLog.add('delete'));
+  Future<bool> deleteIntakeItem(IntakeEntity intakeEntity) =>
+      withTrackedDayLock(() async {
+        _dropLog.add('delete');
+        return true;
+      });
 
   @override
   void add(HomeEvent event) {}

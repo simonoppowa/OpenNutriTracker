@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
@@ -87,6 +90,18 @@ class _StubGetMacroGoalUsecase extends GetMacroGoalUsecase {
   Future<double> getProteinsGoal(double totalCalorieGoal) async => 100;
 }
 
+class _StubGetConfigUsecase extends GetConfigUsecase {
+  _StubGetConfigUsecase(super.configRepo);
+
+  @override
+  Future<ConfigEntity> getConfig() async => const ConfigEntity(
+    true,
+    true,
+    false,
+    AppThemeEntity.system,
+  );
+}
+
 void main() {
   group('ImportMealsJsonUsecase', () {
     late Box<MealDBO> customMealBox;
@@ -125,6 +140,7 @@ void main() {
         _StubGetKcalGoalUsecase(dummyUserRepo, dummyConfigRepo, dummyActivityRepo),
         _StubGetMacroGoalUsecase(dummyConfigRepo),
         customMealDataSource,
+        _StubGetConfigUsecase(dummyConfigRepo),
       );
     });
 
@@ -208,6 +224,26 @@ void main() {
           reason: 'two Oats intakes but only one Oats custom meal');
       expect(addIntake.writtenIntakes, hasLength(3));
       expect(customMealDataSource.getAllCustomMeals(), hasLength(2));
+    });
+
+    test('an entry with a value that is not real leaves nothing behind',
+        () async {
+      const json = '['
+          '{"name":"NaN","kcal":95,"protein":0.5,"carbs":"NaN","fat":0.3},'
+          '{"name":"No day","kcal":95,"protein":0.5,"carbs":25,"fat":0.3,'
+          '"date":"2026-02-30"},'
+          '{"name":"Huge","kcal":95,"protein":0.5,"carbs":25,"fat":0.3,'
+          '"serving_size":1e400},'
+          '{"name":"Apple","kcal":95,"protein":0.5,"carbs":25,"fat":0.3}'
+          ']';
+
+      final result = await sut.importFromJsonString(json);
+
+      expect(result.imported, 1);
+      expect(result.savedAsCustomMeals, 1);
+      expect(result.errorMessages, hasLength(3));
+      expect(addIntake.writtenIntakes.single.meal.name, 'Apple');
+      expect(customMealDataSource.getAllCustomMeals().single.name, 'Apple');
     });
   });
 }

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_data_source.dart';
@@ -104,10 +105,28 @@ class _Days extends TrackedDayDataSource with _Flaky {
   /// Like a row whose own Hive write fails: Hive then still hands out the
   /// object that was edited in place.
   @override
-  Future<void> updateDayCalorieGoal(DateTime day, double calorieGoal) async {
-    if (failures > 0) (await getTrackedDay(day))?.calorieGoal = calorieGoal;
+  Future<void> updateDayMacroGoals(
+    DateTime day, {
+    double? calorieGoal,
+    double? carbsGoal,
+    double? fatGoal,
+    double? proteinGoal,
+  }) async {
+    if (failures > 0) {
+      final row = await getTrackedDay(day);
+      row?.calorieGoal = calorieGoal ?? row.calorieGoal;
+      row?.carbsGoal = carbsGoal ?? row.carbsGoal;
+      row?.fatGoal = fatGoal ?? row.fatGoal;
+      row?.proteinGoal = proteinGoal ?? row.proteinGoal;
+    }
     await check();
-    await super.updateDayCalorieGoal(day, calorieGoal);
+    await super.updateDayMacroGoals(
+      day,
+      calorieGoal: calorieGoal,
+      carbsGoal: carbsGoal,
+      fatGoal: fatGoal,
+      proteinGoal: proteinGoal,
+    );
   }
 }
 
@@ -382,6 +401,7 @@ void main() {
         addTrackedDay,
         GetConfigUsecase(configRepo),
         kcalGoal,
+        GetMacroGoalUsecase(configRepo),
       ),
     );
     tester.view.physicalSize = const Size(1000, 4500);
