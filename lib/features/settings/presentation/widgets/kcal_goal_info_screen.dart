@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_goal_breakdown_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_breakdown_usecase.dart';
@@ -7,6 +8,7 @@ import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
+import 'package:opennutritracker/core/utils/calc/tdee_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -91,6 +93,10 @@ class _KcalGoalInfoScreenState extends State<KcalGoalInfoScreen> {
               ],
               _InputsCard(breakdown: breakdown),
               const SizedBox(height: Dimens.spacing12),
+              if (breakdown.usesFixedGoal) ...[
+                _FixedGoalCard(breakdown: breakdown),
+                const SizedBox(height: Dimens.spacing12),
+              ],
               _TdeeCard(breakdown: breakdown),
               const SizedBox(height: Dimens.spacing12),
               _AdjustmentCard(breakdown: breakdown),
@@ -245,7 +251,8 @@ class _InputsCard extends StatelessWidget {
   }
 }
 
-/// Step 1 — the IOM 2005 TDEE with the user's numbers substituted in.
+/// Step 1 — the TDEE by the chosen equation (IOM 2005 unless the user picked
+/// Mifflin-St Jeor, #1311) with the user's numbers substituted in.
 class _TdeeCard extends StatelessWidget {
   final KcalGoalBreakdownEntity breakdown;
 
@@ -254,13 +261,28 @@ class _TdeeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = S.of(context);
+    final (
+      explanation,
+      maleFormula,
+      femaleFormula,
+    ) = switch (breakdown.energyEquation) {
+      EnergyEquationEntity.iom2005 => (
+        l10n.kcalGoalInfoTdeeExplanation,
+        _maleFormulaText,
+        _femaleFormulaText,
+      ),
+      EnergyEquationEntity.mifflinStJeor => (
+        l10n.kcalGoalInfoTdeeExplanationMifflin,
+        (KcalGoalBreakdownEntity b) =>
+            _mifflinText(b, TDEECalc.mifflinMaleConstant),
+        (KcalGoalBreakdownEntity b) =>
+            _mifflinText(b, TDEECalc.mifflinFemaleConstant),
+      ),
+    };
     return _SectionCard(
       title: l10n.kcalGoalInfoTdeeSection,
       children: [
-        Text(
-          l10n.kcalGoalInfoTdeeExplanation,
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
+        Text(explanation, style: Theme.of(context).textTheme.bodyMedium),
         const SizedBox(height: Dimens.spacing12),
         _ValueRow(
           label: l10n.kcalGoalInfoPalRowLabel,
@@ -285,7 +307,7 @@ class _TdeeCard extends StatelessWidget {
           if (breakdown.usesAveragedReference)
             _FormulaSideLabel(text: l10n.kcalGoalInfoMaleReferenceLabel),
           _FormulaText(
-            formula: _maleFormulaText(breakdown),
+            formula: maleFormula(breakdown),
             resultKcal: breakdown.tdeeMaleReferenceKcal!,
           ),
         ],
@@ -294,7 +316,7 @@ class _TdeeCard extends StatelessWidget {
           if (breakdown.usesAveragedReference)
             _FormulaSideLabel(text: l10n.kcalGoalInfoFemaleReferenceLabel),
           _FormulaText(
-            formula: _femaleFormulaText(breakdown),
+            formula: femaleFormula(breakdown),
             resultKcal: breakdown.tdeeFemaleReferenceKcal!,
           ),
         ],
@@ -329,6 +351,14 @@ class _TdeeCard extends StatelessWidget {
       '+ ${b.paFemaleFormula!.toStringAsFixed(2)} × '
       '(10.9 × ${b.weightKG.toStringAsFixed(1)} '
       '+ 660.7 × ${(b.heightCM / 100).toStringAsFixed(2)})';
+
+  // Resting energy in the brackets, then the activity level.
+  String _mifflinText(KcalGoalBreakdownEntity b, int constant) =>
+      '(10 × ${b.weightKG.toStringAsFixed(1)} '
+      '+ 6.25 × ${b.heightCM.toStringAsFixed(1)} '
+      '− 5 × ${b.age} '
+      '${constant < 0 ? '−' : '+'} ${constant.abs()}) '
+      '× ${b.palValue.toStringAsFixed(2)}';
 }
 
 /// Step 2 — deficit / surplus for the weight goal, including the taper.
@@ -393,6 +423,37 @@ class _ManualAdjustmentCard extends StatelessWidget {
         _ValueRow(
           label: l10n.settingsKcalAdjustmentLabel,
           value: _signedEnergy(context, breakdown.manualKcalAdjustment),
+          emphasized: true,
+        ),
+      ],
+    );
+  }
+}
+
+/// The fixed daily goal (#671), which replaces steps 1–3. Only shown when
+/// one is set.
+class _FixedGoalCard extends StatelessWidget {
+  final KcalGoalBreakdownEntity breakdown;
+
+  const _FixedGoalCard({required this.breakdown});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = S.of(context);
+    return _SectionCard(
+      title: l10n.kcalGoalInfoFixedSection,
+      children: [
+        Text(
+          l10n.kcalGoalInfoFixedExplanation,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        const Divider(height: Dimens.spacing20),
+        _ValueRow(
+          label: l10n.fixedKcalGoalLabel,
+          value: EnergyDisplay.formatWithUnit(
+            context,
+            breakdown.fixedKcalGoal!,
+          ),
           emphasized: true,
         ),
       ],
@@ -516,7 +577,12 @@ class _SummaryCard extends StatelessWidget {
               ),
               onPressed: () => _launchEquationSource(context),
               icon: const Icon(Icons.open_in_new_rounded, size: 18),
-              label: Text(l10n.kcalGoalInfoSummaryEquationLink),
+              label: Text(switch (breakdown.energyEquation) {
+                EnergyEquationEntity.iom2005 =>
+                  l10n.kcalGoalInfoSummaryEquationLink,
+                EnergyEquationEntity.mifflinStJeor =>
+                  l10n.calculationsTDEEMifflinLabel,
+              }),
             ),
           ),
         ],
@@ -541,16 +607,23 @@ class _SummaryCard extends StatelessWidget {
             : l10n.kcalGoalInfoSummaryGoalRow(breakdown.goal.getName(context));
       case KcalGoalSummaryTerm.manualAdjustment:
         return l10n.settingsKcalAdjustmentLabel;
+      case KcalGoalSummaryTerm.fixedGoal:
+        return l10n.fixedKcalGoalLabel;
       case KcalGoalSummaryTerm.activities:
         return l10n.kcalGoalInfoSummaryActivitiesRow;
     }
   }
 
-  /// Opens the IOM 2005 report the Sources screen cites for the TDEE.
+  /// Opens the source the Sources screen cites for the chosen equation.
   Future<void> _launchEquationSource(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
     final errorText = S.of(context).errorOpeningBrowser;
-    if (await tryLaunchExternalUrl(URLConst.sourceEnergyIomDriURL)) return;
+    final url = switch (breakdown.energyEquation) {
+      EnergyEquationEntity.iom2005 => URLConst.sourceEnergyIomDriURL,
+      EnergyEquationEntity.mifflinStJeor =>
+        URLConst.sourceEnergyMifflin1990URL,
+    };
+    if (await tryLaunchExternalUrl(url)) return;
     messenger.showSnackBar(SnackBar(content: Text(errorText)));
   }
 }
@@ -569,18 +642,24 @@ class _MacroCard extends StatelessWidget {
       title: l10n.kcalGoalInfoMacroSection,
       children: [
         Text(
-          l10n.kcalGoalInfoMacroExplanation,
+          // #642: gram goals are the user's own, so there is no formula.
+          breakdown.macroGoalsInGrams
+              ? l10n.kcalGoalInfoMacroGramsExplanation
+              : l10n.kcalGoalInfoMacroExplanation,
           style: Theme.of(context).textTheme.bodyMedium,
         ),
-        const SizedBox(height: Dimens.spacing12),
-        _FormulaText.raw(
-          text: '${l10n.carbsLabel}: '
-              '${_macroLine(goalKcal, breakdown.carbsFractionGoal, MacroCalc.carbsKcalPerGram, breakdown.carbsGoalGrams)}\n'
-              '${l10n.fatLabel}: '
-              '${_macroLine(goalKcal, breakdown.fatsFractionGoal, MacroCalc.fatKcalPerGram, breakdown.fatsGoalGrams)}\n'
-              '${l10n.proteinLabel}: '
-              '${_macroLine(goalKcal, breakdown.proteinsFractionGoal, MacroCalc.proteinKcalPerGram, breakdown.proteinsGoalGrams)}',
-        ),
+        if (!breakdown.macroGoalsInGrams) ...[
+          const SizedBox(height: Dimens.spacing12),
+          _FormulaText.raw(
+            text:
+                '${l10n.carbsLabel}: '
+                '${_macroLine(goalKcal, breakdown.carbsFractionGoal, MacroCalc.carbsKcalPerGram, breakdown.carbsGoalGrams)}\n'
+                '${l10n.fatLabel}: '
+                '${_macroLine(goalKcal, breakdown.fatsFractionGoal, MacroCalc.fatKcalPerGram, breakdown.fatsGoalGrams)}\n'
+                '${l10n.proteinLabel}: '
+                '${_macroLine(goalKcal, breakdown.proteinsFractionGoal, MacroCalc.proteinKcalPerGram, breakdown.proteinsGoalGrams)}',
+          ),
+        ],
         const Divider(height: Dimens.spacing20),
         _ValueRow(
           label: l10n.carbsLabel,
@@ -726,7 +805,7 @@ class _FormulaSideLabel extends StatelessWidget {
 }
 
 /// The substituted equation, rendered monospace. Formula constants are
-/// defined in kcal by the IOM source, so the equation line always reads
+/// defined in kcal by their sources, so the equation line always reads
 /// kcal even when the display unit is kJ — the converted result appears in
 /// the summary rows instead.
 class _FormulaText extends StatelessWidget {

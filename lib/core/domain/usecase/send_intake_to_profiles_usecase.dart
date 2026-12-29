@@ -56,10 +56,10 @@ class SendIntakeToProfilesUsecase {
     final suffix = target.boxSuffix;
 
     // The boxes are opened, used and closed under the tracked-day lock, like
-    // every other scoped use of a profile's boxes. openScopedBox hands back
+    // every other scoped write to a profile's boxes. openScopedBox hands back
     // the box that is already open, so a custom-meal delete or merge working
-    // on the same profile would otherwise close it under this copy, or this
-    // copy close it under them.
+    // on the same profile would otherwise change it in the middle of this
+    // copy.
     return withTrackedDayLock(() async {
       // Guard against copying into the active profile — its boxes are live
       // and open. Closing them in the finally-block would tear down the

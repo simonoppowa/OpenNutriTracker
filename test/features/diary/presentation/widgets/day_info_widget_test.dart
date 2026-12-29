@@ -108,6 +108,7 @@ Future<void> _pumpOmadDay(
             usesImperialUnits: false,
             showActivityTracking: false,
             onDeleteIntake: onDeleteIntake ?? (_, _) {},
+            onDeleteIntakes: (_, _, _) {},
             onDeleteActivity: (_, _) {},
             onCopyIntake: (intake, _, _) => onCopyIntake?.call(intake),
             onCopyIntakes: (_, _, _) {},
@@ -176,6 +177,34 @@ void main() {
     expect(find.text(l10nEn.dinnerLabel), findsOneWidget);
     expect(find.text(l10nEn.lunchLabel), findsNothing);
     expect(find.text(l10nEn.snackLabel), findsNothing);
+  });
+
+  // #1641: a day imported from another app has no goal: it is neither
+  // compared with one nor coloured as if it had missed it.
+  testWidgets('a day without a goal shows what was eaten, unrated',
+      (WidgetTester tester) async {
+    await _pumpOmadDay(
+      tester,
+      breakfastIntake: const [],
+      trackedDay: TrackedDayEntity(
+        day: DateTime(2026, 6, 15),
+        calorieGoal: 0,
+        caloriesTracked: 200,
+        carbsTracked: 20,
+        fatTracked: 10,
+        proteinTracked: 5,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+
+    final kcal = tester.widget<Text>(find.text('200 kcal').first);
+    final context = tester.element(find.text('200 kcal').first);
+    final colors = Theme.of(context).colorScheme;
+    expect(kcal.style!.color, isNot(colors.onErrorContainer));
+    expect(kcal.style!.color, isNot(colors.onSecondaryContainer));
+    expect(find.text(l10nEn.diaryNoGoalForDayLabel), findsOneWidget);
+    expect(find.text('20 g'), findsOneWidget);
+    expect(find.textContaining('/0'), findsNothing);
   });
 
   // #1305: showing the entry is half the fix; it must also be deletable

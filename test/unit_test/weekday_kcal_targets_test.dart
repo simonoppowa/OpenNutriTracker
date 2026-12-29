@@ -231,6 +231,7 @@ void main() {
       addTrackedDay,
       GetConfigUsecase(configRepository),
       kcalGoal,
+      macroGoal,
     );
     locator.registerSingleton<SettingsBloc>(settingsBloc);
     locator.registerSingleton<HomeBloc>(_FakeHomeBloc());

@@ -79,6 +79,50 @@ class DayBoundaryCalc {
   static DateTime currentLogicalDayMinutes(int? offsetTotalMinutes) =>
       logicalDayOfMinutes(clock(), offsetTotalMinutes);
 
+  /// When the logical day labelled [dayLabel] begins and ends, in the time
+  /// zone the device is in now, for a query that takes moments (#1756).
+  ///
+  /// A day begins at the first moment the clock shows the boundary or a later
+  /// time, and ends where the next one begins, so no moment falls in two days
+  /// or in none. This names the same day as [logicalDayOfMinutes], also when
+  /// the clocks skip the boundary: at 02:30 in Berlin that day begins at
+  /// 03:00.
+  ///
+  /// Known limit: when the clocks repeat the boundary (02:30 in Berlin), the
+  /// day begins the first time. [logicalDayOfMinutes] puts the repeated
+  /// 02:00 to 02:29 on the day before again (see [_shiftedClock]); here they
+  /// stay in the day that has begun, because one window cannot leave them
+  /// out.
+  static ({DateTime start, DateTime end}) logicalDayWindow(
+    DateTime dayLabel,
+    int? offsetTotalMinutes,
+  ) {
+    final minutes = _sanitiseTotalMinutes(offsetTotalMinutes);
+    DateTime startOf(int day) => _firstMomentShowing(
+      DateTime.utc(dayLabel.year, dayLabel.month, day, 0, minutes),
+    );
+    return (start: startOf(dayLabel.day), end: startOf(dayLabel.day + 1));
+  }
+
+  /// The first local moment whose clock reading is [reading], given as UTC
+  /// fields, or later.
+  ///
+  /// `DateTime(y, m, d, h, min)` cannot say: it moves a time the clocks skip
+  /// past the change by as much as they skip, and does not promise which of
+  /// two repeated times it gives.
+  static DateTime _firstMomentShowing(DateTime reading) {
+    // The two offsets that can apply: a day either side is past any change.
+    const day = Duration(days: 1);
+    final before = reading.subtract(day).toLocal().timeZoneOffset;
+    final after = reading.add(day).toLocal().timeZoneOffset;
+    var moment = reading.subtract(before > after ? before : after).toLocal();
+    // Runs only near a clock change, for as many minutes as the clocks move.
+    while (_shiftedClock(moment, 0).isBefore(reading)) {
+      moment = moment.add(const Duration(minutes: 1));
+    }
+    return moment;
+  }
+
   /// Composes the hours + minutes pair the data layer passes around into
   /// the single total-minutes value the calculations below expect. A
   /// stored minute value outside 0-59 cannot inflate the total.
@@ -212,8 +256,9 @@ class DayBoundaryCalc {
   ///    DayInfoWidget passes through AddMealScreenArguments into
   ///    MealDetailBloc.addIntake as the intake's `dateTime`;
   ///  * JsonMealImporter dates an entry `DateTime(y, m, d)` — *local*
-  ///    midnight — from the optional `date` field (or today's date when
-  ///    it is omitted), and CSV import can round-trip the same shape.
+  ///    midnight — from the optional `date` field (or the current diary
+  ///    day when it is omitted), and CSV import can round-trip the same
+  ///    shape.
   ///
   /// Hence midnight, not the UTC flag, is the marker: keying off
   /// `isUtc` alone moved every date-only import back a day as soon as a

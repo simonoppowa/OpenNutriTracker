@@ -93,6 +93,11 @@ class JsonImportUnits {
     return serving > 0 && meal.servingSize == '${_plain(serving)} $unit';
   }
 
+  /// What one [pasted] unit is in g or ml, or null when it has no weight or is
+  /// unknown.
+  static ({String unit, double size})? measureOf(String pasted) =>
+      _measureOf(_spellingOf(pasted));
+
   static String _spellingOf(String pasted) =>
       pasted.toLowerCase().replaceAll(RegExp(r'[\s.]'), '');
 
@@ -190,7 +195,8 @@ class JsonImportUnits {
   static String _short(double value) =>
       _plain(double.parse(value.toStringAsPrecision(8)));
 
-  static String _plain(double value) => value == value.truncateToDouble()
+  static String _plain(double value) =>
+      value.isFinite && value == value.truncateToDouble()
       ? value.toInt().toString()
       : value.toString();
 }

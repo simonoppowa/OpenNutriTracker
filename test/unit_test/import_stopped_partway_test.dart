@@ -41,6 +41,7 @@ import 'package:opennutritracker/core/data/repository/tracked_day_repository.dar
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
@@ -135,6 +136,12 @@ class _CustomMeals extends CustomMealDataSource {
     disk.write('customMeal');
     return super.saveCustomMeal(mealDBO, previous: previous);
   }
+
+  @override
+  Future<void> restoreCustomMeal(MealDBO mealDBO) {
+    disk.write('customMeal');
+    return super.restoreCustomMeal(mealDBO);
+  }
 }
 
 class _Recipes extends RecipeDataSource {
@@ -177,22 +184,34 @@ class _Config extends ConfigRepository {
   @override
   Future<void> setConfigGoalSettings({
     required double? kcalAdjustment,
+    required double? fixedKcalGoal,
+    required EnergyEquationEntity? energyEquation,
     required double? carbGoalPct,
     required double? proteinGoalPct,
     required double? fatGoalPct,
     required Map<String, int>? mealKcalSharesPct,
     required int? dailyWaterGoalMl,
+    required bool? macroGoalsInGrams,
+    required double? carbGoalGrams,
+    required double? proteinGoalGrams,
+    required double? fatGoalGrams,
     required Map<String, double>? nutrientGoals,
     required Map<int, int>? weekdayKcalTargets,
   }) async {
     disk.write('goalSettings');
     await super.setConfigGoalSettings(
       kcalAdjustment: kcalAdjustment,
+      fixedKcalGoal: fixedKcalGoal,
+      energyEquation: energyEquation,
       carbGoalPct: carbGoalPct,
       proteinGoalPct: proteinGoalPct,
       fatGoalPct: fatGoalPct,
       mealKcalSharesPct: mealKcalSharesPct,
       dailyWaterGoalMl: dailyWaterGoalMl,
+      macroGoalsInGrams: macroGoalsInGrams,
+      carbGoalGrams: carbGoalGrams,
+      proteinGoalGrams: proteinGoalGrams,
+      fatGoalGrams: fatGoalGrams,
       nutrientGoals: nutrientGoals,
       weekdayKcalTargets: weekdayKcalTargets,
     );
@@ -457,6 +476,7 @@ void main() {
         kcalGoal,
         macroGoal,
         customMeals,
+        GetConfigUsecase(configRepository),
       ),
       ImportRecipesJsonUsecase(saveRecipe),
       settings,

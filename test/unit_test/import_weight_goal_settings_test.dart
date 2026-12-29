@@ -42,6 +42,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
@@ -276,6 +277,7 @@ void main() {
       _UnusedAddTrackedDay(),
       GetConfigUsecase(configRepository),
       kcalGoal,
+      GetMacroGoalUsecase(configRepository),
     );
     locator.registerSingleton<ProfileBloc>(profileBloc);
     exportImportBloc = ExportImportBloc(
@@ -539,6 +541,13 @@ void main() {
       final archive = await export();
       expect(goalSettingsIn(archive).keys, {
         ..._oldGoals.keys,
+        'energyEquation',
+        // The gram macro goals (#642), written as null without gram goals.
+        'macroGoalsInGrams',
+        'carbGoalGrams',
+        'proteinGoalGrams',
+        'fatGoalGrams',
+        'fixedKcalGoal',
         'weeklyWeightGoalKg',
         'caloriesTaperEnabled',
         'nutrientGoals',

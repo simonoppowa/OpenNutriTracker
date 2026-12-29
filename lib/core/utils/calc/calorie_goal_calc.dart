@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart';
@@ -26,8 +27,11 @@ class CalorieGoalCalc {
   ) =>
       totalKcalGoal - totalKcalIntake;
 
-  static double getTdee(UserEntity userEntity) =>
-      TDEECalc.getTDEEKcalIOM2005(userEntity);
+  static double getTdee(
+    UserEntity userEntity, {
+    EnergyEquationEntity energyEquation = EnergyEquationEntity.defaultEquation,
+  }) =>
+      TDEECalc.getTDEEKcal(userEntity, equation: energyEquation);
 
   // 1 kg of body fat ≈ 7700 kcal; spread over 7 days → ~1100 kcal/day per kg/week
   static const double _kcalPerKgPerWeekDaily = 1100.0;
@@ -38,11 +42,18 @@ class CalorieGoalCalc {
   /// A scheduled target is the figure itself, not an offset. It replaces the
   /// TDEE, the weight-goal adjustment and the manual one, so that a change
   /// to the weight or the profile does not move it.
+  ///
+  /// [fixedKcalGoal] is the user's own daily goal (#671). When it is set it
+  /// replaces the TDEE, the weight-goal adjustment and [kcalUserAdjustment];
+  /// [totalKcalActivities] is still added, as it is to the calculated goal.
+  /// A value outside the allowed range is ignored (see [validFixedKcalGoal]).
   static double getTotalKcalGoal(
     UserEntity userEntity,
     double totalKcalActivities, {
     double? kcalUserAdjustment,
     bool caloriesTaperEnabled = false,
+    double? fixedKcalGoal,
+    EnergyEquationEntity energyEquation = EnergyEquationEntity.defaultEquation,
     int? scheduledKcalTarget,
   }) {
     if (scheduledKcalTarget != null) {
@@ -53,6 +64,8 @@ class CalorieGoalCalc {
           ) +
           totalKcalActivities;
     }
+    final fixed = validFixedKcalGoal(fixedKcalGoal);
+    if (fixed != null) return fixed + totalKcalActivities;
     final baseAdjustment = getKcalGoalAdjustment(
       userEntity.goal,
       weeklyWeightGoalKg: userEntity.weeklyWeightGoalKg,
@@ -61,13 +74,28 @@ class CalorieGoalCalc {
       baseAdjustment: baseAdjustment,
       currentWeightKg: userEntity.weightKG,
       targetWeightKg: userEntity.targetWeightKg,
-      goal: userEntity.goal,
       taperEnabled: caloriesTaperEnabled,
     );
-    return getTdee(userEntity) +
+    return getTdee(userEntity, energyEquation: energyEquation) +
         adjustment +
         (kcalUserAdjustment ?? 0) +
         totalKcalActivities;
+  }
+
+  /// [kcal] when it is a usable fixed daily goal, otherwise null.
+  ///
+  /// The Settings dialog only stores values inside
+  /// [Ranges.minFixedDailyKcalGoal]..[Ranges.maxFixedDailyKcalGoal], and an
+  /// import rejects anything else, so a value outside it is corruption.
+  /// Reading it as "no fixed goal" falls back to the calculated goal rather
+  /// than showing a goal of 0, a negative one or NaN.
+  static double? validFixedKcalGoal(double? kcal) {
+    if (kcal == null || !kcal.isFinite) return null;
+    if (kcal < Ranges.minFixedDailyKcalGoal ||
+        kcal > Ranges.maxFixedDailyKcalGoal) {
+      return null;
+    }
+    return kcal;
   }
 
   /// [scheduledKcalTarget], raised to the recommended daily minimum of the
@@ -104,11 +132,12 @@ class CalorieGoalCalc {
   /// instead of an ever-thinner slice.
   ///
   /// Returns the raw [baseAdjustment] when the taper is off, when no
-  /// [targetWeightKg] is set, or when the goal is maintenance. When the
-  /// taper is on:
+  /// [targetWeightKg] is set, or when there is no adjustment to scale.
+  /// When the taper is on:
   ///
   /// - Past the target (already reached or overshot, judged by the
-  ///   direction of [goal]): zero adjustment.
+  ///   direction of [baseAdjustment], which a weekly rate can set against
+  ///   the user's goal): zero adjustment.
   /// - Within [taperEndDistanceKg] of target: zero adjustment.
   /// - Beyond [taperStartDistanceKg]: full [baseAdjustment].
   /// - In between: linearly interpolated from full → zero.
@@ -116,20 +145,17 @@ class CalorieGoalCalc {
     required double baseAdjustment,
     required double currentWeightKg,
     required double? targetWeightKg,
-    required UserWeightGoalEntity goal,
     required bool taperEnabled,
   }) {
     if (!taperEnabled) return baseAdjustment;
     if (targetWeightKg == null) return baseAdjustment;
-    if (goal == UserWeightGoalEntity.maintainWeight) return baseAdjustment;
     if (baseAdjustment == 0) return baseAdjustment;
 
     final signedDistance = targetWeightKg - currentWeightKg;
-    // Direction-aware "past target" check: a user losing weight has
-    // reached the target once current ≤ target (signedDistance ≥ 0
-    // there means they still have weight to lose, ≤ 0 means done).
-    // For gainers it is the mirror image.
-    final reachedOrOvershot = goal == UserWeightGoalEntity.loseWeight
+    // Direction-aware "past target" check: a deficit has reached the
+    // target once current ≤ target (signedDistance ≥ 0). For a surplus
+    // it is the mirror image.
+    final reachedOrOvershot = baseAdjustment < 0
         ? signedDistance >= 0
         : signedDistance <= 0;
     if (reachedOrOvershot) return 0;

@@ -57,6 +57,8 @@ class GetKcalGoalUsecase {
       totalKcalActivities,
       kcalUserAdjustment: config.userKcalAdjustment,
       caloriesTaperEnabled: user.caloriesTaperEnabled,
+      fixedKcalGoal: config.userFixedKcalGoal,
+      energyEquation: config.energyEquation,
       scheduledKcalTarget: applySchedule
           ? config.weekdayKcalTargets[dayLabel.weekday]
           : null,
