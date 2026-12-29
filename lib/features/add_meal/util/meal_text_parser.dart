@@ -1,5 +1,8 @@
+import 'dart:math' show max, min;
+
 import 'package:opennutritracker/core/utils/food_name_validator.dart';
 
+part 'meal_text_sentences.dart';
 part 'stated_amounts.dart';
 
 /// Upper bound for a parsed quantity, matching the manual-entry check in
@@ -555,7 +558,8 @@ _Extracted _extractQuantityAndUnit(String text) {
 /// //    ]
 /// ```
 ///
-/// Each `,` / `;` / newline / `+`-separated segment becomes one
+/// Each `,` / `;` / newline / `+`-separated segment, and each sentence in one
+/// (see [_sentences]), becomes one
 /// [ParsedMealItem], resolved independently against the existing food
 /// search downstream (this parser never invents nutrient estimates — see
 /// #599 for why that constraint matters to the project's privacy/citation
@@ -571,7 +575,7 @@ _Extracted _extractQuantityAndUnit(String text) {
 /// the segmentation and unit-normalization rules, and the class docs on
 /// [ParsedMealItem] and [MealTextParseResult] for the result shape.
 MealTextParseResult parseMealText(String input) {
-  final segments = _segment(input.trim());
+  final segments = _sentences(input);
 
   final items = <ParsedMealItem>[];
   final errors = <MealTextParseError>[];
@@ -583,7 +587,7 @@ MealTextParseResult parseMealText(String input) {
   for (final segment in segments) {
     itemNum++;
     final extracted = _extractQuantityAndUnit(segment);
-    final query = extracted.query.trim();
+    final query = _withoutStopBeforeAmount(extracted.query.trim());
 
     if (!FoodNameValidator.isValid(query)) {
       errors.add(InvalidFoodNameError(itemNum));
