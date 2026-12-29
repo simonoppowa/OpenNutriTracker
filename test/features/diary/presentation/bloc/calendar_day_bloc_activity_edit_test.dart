@@ -18,6 +18,7 @@ import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
+import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
@@ -194,6 +195,28 @@ void main() {
     await bloc.updateUserActivityItem(_ride, 15, _yesterday);
 
     expectOnlyYesterdaysGoalsMoved(-75);
+  });
+
+  test('new energy for a Custom activity moves the goals by the difference and '
+      'keeps its duration', () async {
+    final gardening = UserActivityEntity(
+      'gardening',
+      45,
+      150,
+      DateTime(2026, 10, 4, 17),
+      PhysicalActivityEntity.customNamed('Gardening'),
+      userKcal: 150,
+    );
+    await activityRepository.addUserActivity(gardening);
+
+    await bloc.updateUserActivityItem(gardening, 250, _yesterday);
+    // As drawn before the first edit, which a second tap can still hold.
+    await bloc.updateUserActivityItem(gardening, 200, _yesterday);
+
+    final row = await activityRepository.getUserActivityById('gardening');
+    expect(row!.duration, 45);
+    expect(row.burnedKcal, 200);
+    expectOnlyYesterdaysGoalsMoved(50);
   });
 
   // The workout import can correct a row's calories, and its day's goals with

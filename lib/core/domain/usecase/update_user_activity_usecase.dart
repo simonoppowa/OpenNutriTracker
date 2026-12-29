@@ -18,9 +18,10 @@ class UpdateUserActivityUsecase {
   /// Updates a logged activity. For most activities [newValue] is the new
   /// duration in minutes, and burned kcal is recomputed via MET. For the
   /// Custom activity type (#70) [newValue] is the new kcal figure the user
-  /// entered directly — duration stays at 0 and the kcal is stored on both
-  /// [burnedKcal] (so daily aggregation keeps working unchanged) and
-  /// [userKcal] (so the next edit prefills the exact value they typed).
+  /// entered directly — the duration they may have logged with it is kept,
+  /// and the kcal is stored on both [burnedKcal] (so daily aggregation keeps
+  /// working unchanged) and [userKcal] (so the next edit prefills the exact
+  /// value they typed).
   ///
   /// An imported workout ([UserActivityEntity.externalId] set) is the third
   /// case: its kcal is what the device measured, scaled by the user's credit
@@ -33,7 +34,9 @@ class UpdateUserActivityUsecase {
     if (activity.physicalActivityEntity.isCustom) {
       return _userActivityRepository.updateUserActivity(
         activity.id,
-        0.0,
+        // An imported workout gives its duration up: 0 is how
+        // `ImportWorkoutsUsecase` sees that the user edited it.
+        activity.externalId == null ? activity.duration : 0.0,
         newValue,
         userKcal: newValue,
       );
