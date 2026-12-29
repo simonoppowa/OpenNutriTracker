@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
-import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -18,9 +17,8 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// slider, persisted to today's TrackedDayDBO row so the diary panel
 /// can read it back as a reference value.
 ///
-/// Iron and magnesium open at gender-aware defaults — 8 / 18 / 14 mg
-/// and 400 / 310 / 355 mg for male / female / non-binary — matching
-/// the panel's own reference choices so the dialog and panel agree.
+/// A nutrient without a goal opens at the reference the panel uses for
+/// the user's age and gender, see [DailyNutrientPanel.defaultReferenceFor].
 class NutrientGoalsScreen extends StatefulWidget {
   final SettingsBloc settingsBloc;
   final ProfileBloc profileBloc;
@@ -99,7 +97,7 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
 
   /// Fields the user has typed into since they were last filled in. Only
   /// these are applied: an untouched field shows a rounded value, or a
-  /// static default for a null goal, and re-parsing it would overwrite
+  /// default reference for a null goal, and re-parsing it would overwrite
   /// the goal (#1371).
   final Set<TextEditingController> _editedControllers = {};
 
@@ -134,42 +132,44 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
     super.dispose();
   }
 
-  /// The fibre reference the Diary panel uses when no goal is set: the
-  /// IOM value for the user's age and gender, 30 g without a profile.
-  double _fibreDefaultForUser() => DailyNutrientPanel.defaultReferenceFor(
+  /// The references the Diary panel uses when no goal is set, for the
+  /// user's age and gender. Read them here only, so that the field, the
+  /// slider and the Diary agree.
+  double _defaultFor(String nutrientKey, double fallback) =>
+      DailyNutrientPanel.defaultReferenceFor(nutrientKey, _user, fallback);
+
+  double get _fibreDefault => _defaultFor(
         NutrientPanelKeys.fiber,
-        _user,
         DailyNutrientPanel.defaultFibreRefG,
       );
-
-  /// Iron RDA splits female 18 / male 8 (mg). 14 mg is the
-  /// gender-neutral midpoint we pick for non-binary / unknown,
-  /// matching the panel's existing fallback.
-  double _ironDefaultForGender() {
-    switch (_user?.gender) {
-      case UserGenderEntity.female:
-        return 18.0;
-      case UserGenderEntity.male:
-        return 8.0;
-      case UserGenderEntity.nonBinary:
-      case null:
-        return 14.0;
-    }
-  }
-
-  /// Magnesium DRI: 400 mg adult male, 310 mg adult female; 355 mg
-  /// for non-binary / unknown so neither extreme is misled.
-  double _magnesiumDefaultForGender() {
-    switch (_user?.gender) {
-      case UserGenderEntity.female:
-        return 310.0;
-      case UserGenderEntity.male:
-        return 400.0;
-      case UserGenderEntity.nonBinary:
-      case null:
-        return 355.0;
-    }
-  }
+  double get _sodiumDefault => _defaultFor(
+        NutrientPanelKeys.sodium,
+        DailyNutrientPanel.defaultSodiumRefMg,
+      );
+  double get _calciumDefault => _defaultFor(
+        NutrientPanelKeys.calcium,
+        DailyNutrientPanel.defaultCalciumRefMg,
+      );
+  double get _ironDefault => _defaultFor(
+        NutrientPanelKeys.iron,
+        DailyNutrientPanel.defaultIronRefMg,
+      );
+  double get _potassiumDefault => _defaultFor(
+        NutrientPanelKeys.potassium,
+        DailyNutrientPanel.defaultPotassiumRefMg,
+      );
+  double get _magnesiumDefault => _defaultFor(
+        NutrientPanelKeys.magnesium,
+        DailyNutrientPanel.defaultMagnesiumRefMg,
+      );
+  double get _vitaminDDefault => _defaultFor(
+        NutrientPanelKeys.vitaminD,
+        DailyNutrientPanel.defaultVitaminDRefUg,
+      );
+  double get _vitaminB12Default => _defaultFor(
+        NutrientPanelKeys.vitaminB12,
+        DailyNutrientPanel.defaultVitaminB12RefUg,
+      );
 
   /// Shows a whole number when the value is one, otherwise one decimal.
   ///
@@ -210,7 +210,7 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
   void _syncControllers() {
     _editedControllers.clear();
     _fibreController.text =
-        _formatGoal(_fibre ?? _fibreDefaultForUser());
+        _formatGoal(_fibre ?? _fibreDefault);
     _satFatController.text =
         (_satFat ?? DailyNutrientPanel.defaultSaturatedFatRefG)
             .round()
@@ -218,24 +218,18 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
     _sugarsController.text =
         (_sugars ?? DailyNutrientPanel.defaultSugarRefG).round().toString();
     _sodiumController.text =
-        (_sodium ?? DailyNutrientPanel.defaultSodiumRefMg).round().toString();
+        (_sodium ?? _sodiumDefault).round().toString();
     _calciumController.text =
-        (_calcium ?? DailyNutrientPanel.defaultCalciumRefMg)
-            .round()
-            .toString();
+        (_calcium ?? _calciumDefault).round().toString();
     _ironController.text =
-        _formatGoal(_iron ?? _ironDefaultForGender());
+        _formatGoal(_iron ?? _ironDefault);
     _potassiumController.text =
-        (_potassium ?? DailyNutrientPanel.defaultPotassiumRefMg)
-            .round()
-            .toString();
+        (_potassium ?? _potassiumDefault).round().toString();
     _magnesiumController.text =
-        _formatGoal(_magnesium ?? _magnesiumDefaultForGender());
+        _formatGoal(_magnesium ?? _magnesiumDefault);
     _vitaminDController.text =
-        _formatGoal(_vitaminD ?? DailyNutrientPanel.defaultVitaminDRefUg);
-    _vitaminB12Controller.text = _formatGoal(
-      _vitaminB12 ?? DailyNutrientPanel.defaultVitaminB12RefUg,
-    );
+        _formatGoal(_vitaminD ?? _vitaminDDefault);
+    _vitaminB12Controller.text = _formatGoal(_vitaminB12 ?? _vitaminB12Default);
   }
 
   void _resetAll() {
@@ -385,7 +379,7 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
                 _NutrientRow(
                   label: s.settingsFibreGoalLabel,
                   description: s.settingsFibreGoalDescription,
-                  value: _fibre ?? _fibreDefaultForUser(),
+                  value: _fibre ?? _fibreDefault,
                   min: _fibreMin,
                   max: _fibreMax,
                   divisions: _fibreDivisions,
@@ -430,7 +424,7 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
                 _NutrientRow(
                   label: s.settingsSodiumGoalLabel,
                   description: s.settingsSodiumGoalDescription,
-                  value: _sodium ?? DailyNutrientPanel.defaultSodiumRefMg,
+                  value: _sodium ?? _sodiumDefault,
                   min: _sodiumMin,
                   max: _sodiumMax,
                   divisions: _sodiumDivisions,
@@ -445,7 +439,7 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
                 _NutrientRow(
                   label: s.settingsCalciumGoalLabel,
                   description: s.settingsCalciumGoalDescription,
-                  value: _calcium ?? DailyNutrientPanel.defaultCalciumRefMg,
+                  value: _calcium ?? _calciumDefault,
                   min: _calciumMin,
                   max: _calciumMax,
                   divisions: _calciumDivisions,
@@ -460,7 +454,7 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
                 _NutrientRow(
                   label: s.settingsIronGoalLabel,
                   description: s.settingsIronGoalDescription,
-                  value: _iron ?? _ironDefaultForGender(),
+                  value: _iron ?? _ironDefault,
                   min: _ironMin,
                   max: _ironMax,
                   divisions: _ironDivisions,
@@ -481,8 +475,7 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
                 _NutrientRow(
                   label: s.settingsPotassiumGoalLabel,
                   description: s.settingsPotassiumGoalDescription,
-                  value:
-                      _potassium ?? DailyNutrientPanel.defaultPotassiumRefMg,
+                  value: _potassium ?? _potassiumDefault,
                   min: _potassiumMin,
                   max: _potassiumMax,
                   divisions: _potassiumDivisions,
@@ -497,7 +490,7 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
                 _NutrientRow(
                   label: s.settingsMagnesiumGoalLabel,
                   description: s.settingsMagnesiumGoalDescription,
-                  value: _magnesium ?? _magnesiumDefaultForGender(),
+                  value: _magnesium ?? _magnesiumDefault,
                   min: _magnesiumMin,
                   max: _magnesiumMax,
                   divisions: _magnesiumDivisions,
@@ -512,7 +505,7 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
                 _NutrientRow(
                   label: s.settingsVitaminDGoalLabel,
                   description: s.settingsVitaminDGoalDescription,
-                  value: _vitaminD ?? DailyNutrientPanel.defaultVitaminDRefUg,
+                  value: _vitaminD ?? _vitaminDDefault,
                   min: _vitaminDMin,
                   max: _vitaminDMax,
                   divisions: _vitaminDDivisions,
@@ -533,8 +526,7 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
                 _NutrientRow(
                   label: s.settingsVitaminB12GoalLabel,
                   description: s.settingsVitaminB12GoalDescription,
-                  value:
-                      _vitaminB12 ?? DailyNutrientPanel.defaultVitaminB12RefUg,
+                  value: _vitaminB12 ?? _vitaminB12Default,
                   min: _vitaminB12Min,
                   max: _vitaminB12Max,
                   divisions: _vitaminB12Divisions,

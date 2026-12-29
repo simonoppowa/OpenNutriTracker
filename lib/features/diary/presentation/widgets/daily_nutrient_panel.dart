@@ -73,6 +73,7 @@ class DailyNutrientPanel extends StatefulWidget {
   static const double defaultSugarRefG = 50.0;
   static const double defaultSodiumRefMg = 2300.0;
   static const double defaultCalciumRefMg = 1000.0;
+  static const double defaultIronRefMg = 14.0; // no profile
   static const double defaultPotassiumRefMg = 3500.0;
   static const double defaultVitaminDRefUg = 15.0;
   static const double defaultVitaminB12RefUg = 2.4;
@@ -612,7 +613,7 @@ class _DailyNutrientPanelState extends State<DailyNutrientPanel> {
   static double _ironRefForUser(UserEntity? user) {
     const female = 18.0;
     const male = 8.0;
-    const averaged = 14.0;
+    const averaged = DailyNutrientPanel.defaultIronRefMg;
     return _dispatchGenderReference(
       user,
       female: female,
