@@ -100,11 +100,15 @@ class SharedMealPreviewDialog extends StatelessWidget {
   final String mealType;
   final bool usesImperialUnits;
 
+  /// Why [items] are offered again: the last try did not store them.
+  final String? notice;
+
   const SharedMealPreviewDialog({
     super.key,
     required this.items,
     required this.mealType,
     this.usesImperialUnits = false,
+    this.notice,
   });
 
   @override
@@ -127,6 +131,13 @@ class SharedMealPreviewDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (notice != null) ...[
+                Text(
+                  notice!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+                const SizedBox(height: Dimens.spacing8),
+              ],
               Text(S.of(context).importMealConfirmContent(mealType)),
               const SizedBox(height: Dimens.spacing16),
               Text(mealType, style: Theme.of(context).textTheme.titleMedium),

@@ -242,14 +242,13 @@ void main() {
     });
 
     test('403 is NOT the same answer as 401 on this client', () async {
-      // The trap this test exists for. On the direct OpenAI client 403 is
+      // The trap this test exists for. On the direct Anthropic client 403 is
       // `permission_error` and pairs with 401 as auth — but a server the
-      // user runs goes through `OpenAiCompatibleMealItemsApi`, where 403 is
-      // documented as a guardrail block or moderation flag. Treating it as a
-      // credential problem would send someone whose photo tripped a filter
-      // off to check a key that works fine.
+      // user runs goes through `OpenAiCompatibleMealItemsApi`, where 403 can
+      // be a flagged input or a region block. Treating it as a credential
+      // problem would send someone off to check a key that works fine.
       //
-      // So it is `rejected`, which is a real verdict: the request was
+      // So it is `forbidden`, which is a real verdict: the request was
       // refused and will be refused again tomorrow.
       expect(await textVerdictFor(403), AiCapability.failed);
     });
