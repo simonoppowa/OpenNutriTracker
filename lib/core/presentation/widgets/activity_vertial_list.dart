@@ -19,7 +19,9 @@ class ActivityVerticalList extends StatefulWidget {
   final Function(BuildContext, UserActivityEntity) onItemLongPressedCallback;
   final Function(BuildContext, UserActivityEntity)? onItemTappedCallback;
   final Function(bool isDragging)? onItemDragCallback;
-  final Function(UserActivityEntity)? onCopyActivityCallback;
+
+  /// Copies the whole section: one call, so that it can be one step.
+  final Function(List<UserActivityEntity>)? onCopyActivitiesCallback;
 
   const ActivityVerticalList({
     super.key,
@@ -29,7 +31,7 @@ class ActivityVerticalList extends StatefulWidget {
     required this.onItemLongPressedCallback,
     this.onItemTappedCallback,
     this.onItemDragCallback,
-    this.onCopyActivityCallback,
+    this.onCopyActivitiesCallback,
   });
 
   @override
@@ -72,9 +74,7 @@ class _ActivityVerticalListState extends State<ActivityVerticalList> {
                 onSelected: (_ActivityPopupMenuSelection selection) async {
                   switch (selection) {
                     case _ActivityPopupMenuSelection.onCopy:
-                      for (final activity in widget.userActivityList) {
-                        widget.onCopyActivityCallback!(activity);
-                      }
+                      widget.onCopyActivitiesCallback!(widget.userActivityList);
                     case _ActivityPopupMenuSelection.onShare:
                       if (context.mounted) {
                         final code = SharedActivityPayload
@@ -99,7 +99,7 @@ class _ActivityVerticalListState extends State<ActivityVerticalList> {
                 },
                 itemBuilder: (BuildContext context) =>
                     <PopupMenuEntry<_ActivityPopupMenuSelection>>[
-                  if (widget.onCopyActivityCallback != null &&
+                  if (widget.onCopyActivitiesCallback != null &&
                       widget.userActivityList.isNotEmpty)
                     PopupMenuItem<_ActivityPopupMenuSelection>(
                       value: _ActivityPopupMenuSelection.onCopy,

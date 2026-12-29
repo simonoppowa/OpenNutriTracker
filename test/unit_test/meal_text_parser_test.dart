@@ -959,6 +959,187 @@ void main() {
     });
   });
 
+  group('a Japanese food that ends in a long vowel', () {
+    // `ー` belongs to no single script, so it was no letter of an unspaced
+    // one: `トースト100g` lost nothing and `バター10g` lost its amount.
+    void reads(String line, String query, double quantity, String? unit) =>
+        test('$line is $quantity ${unit ?? 'of'} $query', () {
+          final result = parseMealText(line);
+
+          expect(result.errors, isEmpty);
+          expect(result.items.single.query, query);
+          expect(result.items.single.quantity, quantity);
+          expect(result.items.single.unit, unit);
+        });
+
+    reads('バター10g', 'バター', 10, 'g');
+    reads('コーヒー200ml', 'コーヒー', 200, 'ml');
+    reads('コーヒー1.5l', 'コーヒー', 1500, 'ml');
+    reads('手作りくっきー3', '手作りくっきー', 3, null);
+    reads('10gバター', 'バター', 10, 'g');
+    reads('200mlコーヒー', 'コーヒー', 200, 'ml');
+    reads('コーヒー2', 'コーヒー', 2, null);
+    reads('2コーヒー', 'コーヒー', 2, null);
+    // Half-width, where the voicing marks are characters of their own.
+    reads('ﾊﾞﾀｰ10g', 'ﾊﾞﾀｰ', 10, 'g');
+    reads('ｺｰﾋｰ200ml', 'ｺｰﾋｰ', 200, 'ml');
+    reads('ﾋﾞｰﾙﾊﾞｰ2', 'ﾋﾞｰﾙﾊﾞｰ', 2, null);
+    reads('ﾀﾏｺﾞ2', 'ﾀﾏｺﾞ', 2, null);
+    reads('ｽｰﾌﾟ200ml', 'ｽｰﾌﾟ', 200, 'ml');
+
+    test('each item of a line keeps its own amount', () {
+      final result = parseMealText('バター10g、コーヒー200ml');
+
+      expect(result.items.map((i) => (i.query, i.quantity, i.unit)), [
+        ('バター', 10, 'g'),
+        ('コーヒー', 200, 'ml'),
+      ]);
+    });
+
+    test('an amount out of bounds is refused, not left in the name', () {
+      expect(
+        parseMealText('バター0g').errors.single,
+        const QuantityTooSmallError(1),
+      );
+      expect(
+        parseMealText('バター11kg').errors.single,
+        const QuantityTooLargeError(1, 10000),
+      );
+    });
+
+    test('the amount is stated, for a model that reports it', () {
+      expect(textStatesAUnit('コーヒー200ml'), isTrue);
+
+      final item = validateParsedMealItems(const [
+        ParsedMealItem(query: 'コーヒー', quantity: 200, unit: 'ml'),
+      ], statedIn: 'コーヒー200mlとパン').items.single;
+      expect(item.unit, 'ml');
+      expect(item.unitUnconfirmed, isFalse);
+    });
+
+    // The whole line is the name, and no amount is read out of it.
+    for (final line in [
+      // A dash or a minus sign after the food is no long vowel.
+      'バター-10g',
+      'バター–10g',
+      'バター—10g',
+      'バター−10g',
+      'バター－10g',
+      'トースト–100g',
+      'トースト−100g',
+      // Ranges, also with the long vowel mark typed as the dash.
+      '100-200gバター',
+      'バター100-200g',
+      'バター100–200g',
+      'バター100〜200g',
+      '100ー200g',
+      'バター100ー200g',
+      '10gー20gバター',
+      // Names with a number in them.
+      'セブン7アップ',
+      'C1000レモン',
+      'コーヒーB12',
+      'オレンジジュース100%',
+      'ー10g',
+      // Thai is written without spaces too, but was never read as such.
+      'ข้าว200g',
+    ]) {
+      test('$line is a name', () {
+        final result = parseMealText(line);
+
+        expect(result.errors, isEmpty);
+        expect(result.items.single.query, line);
+        expect(result.items.single.quantity, isNull);
+        expect(result.items.single.unit, isNull);
+      });
+    }
+
+    test('a minus sign after any other food is still refused', () {
+      expect(
+        parseMealText('トースト-100g').errors.single,
+        const QuantityTooSmallError(1),
+      );
+    });
+
+    reads('鸡蛋2', '鸡蛋', 2, null);
+    reads('100克吐司', '吐司', 100, 'g');
+    reads('ข้าว 200g', 'ข้าว', 200, 'g');
+  });
+
+  group('full-width digits and units', () {
+    // What a Japanese keyboard types unless told otherwise.
+    void reads(String line, String query, double quantity, String? unit) =>
+        test('$line is $quantity ${unit ?? 'of'} $query', () {
+          final result = parseMealText(line);
+
+          expect(result.errors, isEmpty);
+          expect(result.items.single.query, query);
+          expect(result.items.single.quantity, quantity);
+          expect(result.items.single.unit, unit);
+        });
+
+    reads('バター１０ｇ', 'バター', 10, 'g');
+    reads('トースト１００ｇ', 'トースト', 100, 'g');
+    reads('１０ｇバター', 'バター', 10, 'g');
+    reads('コーヒー２００ＭＬ', 'コーヒー', 200, 'ml');
+    reads('１．５ｌコーヒー', 'コーヒー', 1500, 'ml');
+    reads('コーヒー２', 'コーヒー', 2, null);
+    reads('コーヒー　２', 'コーヒー', 2, null);
+    reads('バター１0g', 'バター', 10, 'g');
+    // The name stays as it was typed.
+    reads('ＢＩＧチョコ１００ｇ', 'ＢＩＧチョコ', 100, 'g');
+    reads('２ＢＩＧチョコ用バター２ｇ', '２ＢＩＧチョコ用バター', 2, 'g');
+
+    for (final line in [
+      'ビタミンＢ１２',
+      'オレンジジュース１００％',
+      '牛乳１／２',
+      'バター１００－２００ｇ',
+      'バター１００〜２００ｇ',
+      'トースト－１００ｇ',
+    ]) {
+      test('$line is a name', () {
+        final result = parseMealText(line);
+
+        expect(result.errors, isEmpty);
+        expect(result.items.single.query, line);
+        expect(result.items.single.quantity, isNull);
+      });
+    }
+
+    test('a full-width comma still separates', () {
+      final result = parseMealText('バター１０ｇ，コーヒー２');
+
+      expect(result.items.map((i) => i.quantity), [10, 2]);
+    });
+
+    test('zero is refused', () {
+      expect(
+        parseMealText('バター０ｇ').errors.single,
+        const QuantityTooSmallError(1),
+      );
+    });
+
+    test('a model that reports the amount keeps its unit', () {
+      List<ParsedMealItem> reply(double quantity, String line) =>
+          validateParsedMealItems([
+            ParsedMealItem(query: 'food', quantity: quantity, unit: 'g'),
+          ], statedIn: line).items;
+
+      expect(reply(10, 'パンとバター１０ｇ').single.unit, 'g');
+      expect(reply(20, 'パンとバター１０ｇ').single.unit, isNull);
+      expect(reply(20, 'パンとバター１０ｇ').single.unitUnconfirmed, isTrue);
+    });
+
+    test('a share is no count, whatever its width', () {
+      final item = validateParsedMealItems(const [
+        ParsedMealItem(query: 'food', quantity: 100),
+      ], statedIn: '果汁１００％ジュース２００ｍｌ').items.single;
+
+      expect(item.unitUnconfirmed, isTrue);
+    });
+  });
+
   group('a weight or volume is held against the line it came from (#1759)', () {
     ParsedMealItem check(
       String line,

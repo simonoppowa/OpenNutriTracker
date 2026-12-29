@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/data/data_sources/sp_food_data_source.dart';
+import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_const.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -140,5 +141,55 @@ void main() {
       isTrue,
       reason: 'no request body carried the term: $bodies',
     );
+  });
+
+  group('the sources a search asks for', () {
+    Future<Set<Object?>> requestedSources() async {
+      http_.sent.clear();
+      await SpFoodDataSource().fetchSearchWordResults(term);
+      return {
+        for (final request in http_.sent)
+          if ((jsonDecode(request.body) as Map).containsKey('sources'))
+            jsonEncode((jsonDecode(request.body) as Map)['sources']),
+      };
+    }
+
+    final allOn = {
+      for (final source in SPConst.settingsSelectableFoodSources) source: true,
+    };
+
+    test('no list when the user never chose', () async {
+      expect(await requestedSources(), {'null'});
+    });
+
+    test('no list when every selectable source is on', () async {
+      await locator<ConfigDataSource>().setConfigFoodSourceToggles(allOn);
+
+      expect(await requestedSources(), {'null'});
+    });
+
+    test('naming TFDA did not add it to the list', () async {
+      // The list as it was before the app knew the source (#637).
+      await locator<ConfigDataSource>().setConfigFoodSourceToggles({
+        ...allOn,
+        'bls': false,
+      });
+
+      expect(await requestedSources(), {
+        jsonEncode([
+          'fdc_foundation',
+          'fdc_sr_legacy',
+          'fdc_survey',
+          'fdc_branded',
+          'indb',
+          'tbca',
+          'ciqual',
+          'fineli',
+          'frida',
+          'mvt',
+          'slv',
+        ]),
+      });
+    });
   });
 }

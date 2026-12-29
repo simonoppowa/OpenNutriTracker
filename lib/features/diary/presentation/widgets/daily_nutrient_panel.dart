@@ -12,6 +12,8 @@ import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/dri_reference.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -45,7 +47,8 @@ class DailyNutrientPanel extends StatefulWidget {
   final List<IntakeEntity> intakes;
 
   /// The day the panel is summarising. Used as the anchor for the weekly
-  /// rolling average (today + the previous 6 days). Defaults to "today".
+  /// rolling average (today + the previous 6 days). Defaults to the day the
+  /// configured day start makes "today".
   final DateTime? selectedDay;
 
   /// Forwarded from the diary day view so the panel can prefer the user's
@@ -184,17 +187,31 @@ class _DailyNutrientPanelState extends State<DailyNutrientPanel> {
     }
 
     Map<String, bool> visibility = const <String, bool>{};
+    var dayStartHours = 0;
+    var dayStartMinutes = 0;
     try {
       final config = await locator<GetConfigUsecase>().getConfig();
       visibility = config.nutrientPanelVisibility;
+      dayStartHours = config.dayStartOffsetHours;
+      dayStartMinutes = config.dayStartOffsetMinutes;
     } catch (_) {
-      // Tests without the locator wired up — default to "all visible".
+      // Tests without the locator wired up — default to "all visible" and a
+      // day that starts at midnight.
     }
 
     List<IntakeEntity> weekIntakes = widget.intakes;
     try {
-      final anchor = widget.selectedDay ?? DateTime.now();
-      weekIntakes = await _fetchLastSevenDaysIntakes(anchor);
+      final anchor =
+          widget.selectedDay ??
+          DayBoundaryCalc.currentLogicalDayLabel(
+            dayStartHours,
+            dayStartMinutes,
+          );
+      weekIntakes = await _fetchLastSevenDaysIntakes(
+        anchor,
+        dayStartHours,
+        dayStartMinutes,
+      );
     } catch (_) {
       // If the intake use case isn't registered (tests), the daily view
       // still works fine — fall back to whatever the parent gave us.
@@ -208,17 +225,31 @@ class _DailyNutrientPanelState extends State<DailyNutrientPanel> {
     );
   }
 
-  Future<List<IntakeEntity>> _fetchLastSevenDaysIntakes(DateTime anchor) async {
+  /// The entries the Diary lists on [anchor] and the six days before it. The
+  /// day start decides which day an entry belongs to there, so it has to be
+  /// passed on here as well (#139).
+  Future<List<IntakeEntity>> _fetchLastSevenDaysIntakes(
+    DateTime anchor,
+    int dayStartHours,
+    int dayStartMinutes,
+  ) async {
     final getIntakeUsecase = locator<GetIntakeUsecase>();
     final all = <IntakeEntity>[];
-    for (int dayOffset = 0; dayOffset < 7; dayOffset++) {
-      final day = DateTime(anchor.year, anchor.month, anchor.day)
-          .subtract(Duration(days: dayOffset));
-      all
-        ..addAll(await getIntakeUsecase.getBreakfastIntakeByDay(day))
-        ..addAll(await getIntakeUsecase.getLunchIntakeByDay(day))
-        ..addAll(await getIntakeUsecase.getDinnerIntakeByDay(day))
-        ..addAll(await getIntakeUsecase.getSnackIntakeByDay(day));
+    for (final day in CalendarDayCalc.daysEnding(anchor, 7)) {
+      for (final getIntakeByDay in [
+        getIntakeUsecase.getBreakfastIntakeByDay,
+        getIntakeUsecase.getLunchIntakeByDay,
+        getIntakeUsecase.getDinnerIntakeByDay,
+        getIntakeUsecase.getSnackIntakeByDay,
+      ]) {
+        all.addAll(
+          await getIntakeByDay(
+            day,
+            dayStartOffsetHours: dayStartHours,
+            dayStartOffsetMinutes: dayStartMinutes,
+          ),
+        );
+      }
     }
     return all;
   }

@@ -63,7 +63,15 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       bloc: _bloc,
       listener: (context, state) {
         if (state is RecipeDetailDeleted || state is RecipeDetailMissing) {
-          Navigator.of(context).pop();
+          // Back during the delete has left this screen already, and it stays
+          // mounted while it slides out: another pop would close the screen
+          // below it. Not isCurrent: a dialog opened during the delete is on
+          // top then, and has to close along with this screen.
+          final route = ModalRoute.of(context);
+          if (route == null || !route.isActive) return;
+          Navigator.of(context)
+            ..popUntil((r) => r == route)
+            ..pop();
         }
       },
       builder: (context, state) {

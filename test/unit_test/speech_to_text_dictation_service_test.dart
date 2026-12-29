@@ -5,12 +5,22 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/features/add_meal/data/voice/speech_to_text_dictation_service.dart';
 import 'package:opennutritracker/features/add_meal/domain/voice/dictation_service.dart';
+import 'package:opennutritracker/features/add_meal/presentation/voice/dictation_session.dart';
+import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 /// The plugin, with its locale list held back and `listen` counted.
 class _FakeSpeech extends Fake implements SpeechToText {
-  final localesReply = Completer<List<LocaleName>>();
-  int listens = 0;
+  var localesReply = Completer<List<LocaleName>>();
+
+  /// Holds back the system locale as well when set.
+  Completer<LocaleName?>? systemLocaleReply;
+  int localeLookups = 0;
+
+  /// The recognizer locale of every `listen`.
+  final listenedIn = <String?>[];
+  int get listens => listenedIn.length;
+  SpeechResultListener? resultListener;
   int initializations = 0;
   bool ready = true;
 
@@ -21,10 +31,13 @@ class _FakeSpeech extends Fake implements SpeechToText {
   SpeechStatusListener? statusListener;
 
   @override
-  Future<List<LocaleName>> locales() => localesReply.future;
+  Future<List<LocaleName>> locales() {
+    localeLookups++;
+    return localesReply.future;
+  }
 
   @override
-  Future<LocaleName?> systemLocale() async => null;
+  Future<LocaleName?> systemLocale() async => systemLocaleReply?.future;
 
   @override
   Future<bool> initialize({
@@ -47,12 +60,16 @@ class _FakeSpeech extends Fake implements SpeechToText {
   @override
   Future<void> cancel() async {}
 
-  // `listen` has a long signature of deprecated parameters; counting the
-  // call is all this needs.
+  // `listen` has a long signature of deprecated parameters; the locale and
+  // the result listener are all this needs.
   @override
   dynamic noSuchMethod(Invocation invocation) {
     if (invocation.memberName == #listen) {
-      listens++;
+      final options =
+          invocation.namedArguments[#listenOptions] as SpeechListenOptions;
+      listenedIn.add(options.localeId);
+      resultListener =
+          invocation.namedArguments[#onResult] as SpeechResultListener?;
       return Future<void>.value();
     }
     return super.noSuchMethod(invocation);
@@ -94,6 +111,138 @@ void main() {
     await starting;
 
     expect(speech.listens, 1);
+  });
+
+  // Android 13+ never answers the locale list when it has no on-device
+  // recognition, or when asking for its languages fails.
+  group('a language lookup that is not answered', () {
+    const german = DictationLanguage('de');
+    const limit = SpeechToTextDictationService.localeLookupLimit;
+    const almost = Duration(milliseconds: 1);
+
+    Future<void> start(SpeechToTextDictationService service) => service
+        .startSegment(language: german, onResult: (_) {}, onSegmentEnd: () {});
+
+    testWidgets('starts in the fallback locale after the limit', (
+      tester,
+    ) async {
+      final speech = _FakeSpeech();
+      unawaited(start(SpeechToTextDictationService(speech)));
+
+      await tester.pump(limit - almost);
+      expect(speech.listenedIn, isEmpty);
+
+      await tester.pump(almost);
+      expect(speech.listenedIn, ['de_DE']);
+    });
+
+    testWidgets('has one limit for the list and the system locale', (
+      tester,
+    ) async {
+      final speech = _FakeSpeech()..systemLocaleReply = Completer();
+      unawaited(start(SpeechToTextDictationService(speech)));
+
+      await tester.pump(limit * 0.75);
+      speech.localesReply.complete([LocaleName('de_AT', 'German')]);
+      await tester.pump(limit * 0.25);
+
+      expect(speech.listenedIn, ['de_DE']);
+    });
+
+    testWidgets('is asked again by the next segment', (tester) async {
+      final speech = _FakeSpeech();
+      final service = SpeechToTextDictationService(speech);
+      unawaited(start(service));
+      await tester.pump(limit);
+
+      speech.localesReply = Completer()
+        ..complete([LocaleName('de_AT', 'German')]);
+      unawaited(start(service));
+      await tester.pump();
+
+      expect(speech.localeLookups, 2);
+      expect(speech.listenedIn, ['de_DE', 'de_AT']);
+    });
+
+    for (final (name, reply) in <(String, void Function(_FakeSpeech))>[
+      (
+        'a late answer',
+        (s) => s.localesReply.complete([LocaleName('de_AT', 'German')]),
+      ),
+      (
+        'a late error',
+        (s) => s.localesReply.completeError(PlatformException(code: 'late')),
+      ),
+    ]) {
+      testWidgets('$name neither starts nor changes anything', (tester) async {
+        final speech = _FakeSpeech();
+        final service = SpeechToTextDictationService(speech);
+        unawaited(start(service));
+        await tester.pump(limit);
+
+        reply(speech);
+        await tester.pump();
+        expect(speech.listenedIn, ['de_DE']);
+
+        speech.localesReply = Completer();
+        unawaited(start(service));
+        await tester.pump();
+        expect(speech.localeLookups, 2, reason: 'nothing was remembered');
+        await tester.pump(limit);
+        expect(speech.listenedIn, ['de_DE', 'de_DE']);
+      });
+    }
+
+    for (final (name, end) in [
+      ('stop', (SpeechToTextDictationService s) => s.stop()),
+      ('cancel', (SpeechToTextDictationService s) => s.cancel()),
+    ]) {
+      testWidgets('keeps the mic off after a $name', (tester) async {
+        final speech = _FakeSpeech();
+        final service = SpeechToTextDictationService(speech);
+        var started = false;
+        unawaited(start(service).then((_) => started = true));
+        await tester.pump(limit - almost);
+        await end(service);
+
+        await tester.pump(almost);
+        expect(started, isTrue, reason: 'the wait is over');
+        speech.localesReply.complete([LocaleName('de_AT', 'German')]);
+        await tester.pump();
+
+        expect(speech.listenedIn, isEmpty);
+      });
+    }
+
+    // The session stops itself when it hears nothing for a while, and that
+    // clock runs during the lookup.
+    testWidgets('leaves a session time to listen, also after a pause', (
+      tester,
+    ) async {
+      final speech = _FakeSpeech();
+      final session = DictationSession(
+        SpeechToTextDictationService(speech, () async => true),
+      );
+      addTearDown(session.dispose);
+      unawaited(
+        session.start(language: german, existingText: '', onComplete: (_) {}),
+      );
+      await tester.pump(limit);
+      expect(speech.listens, 1);
+
+      speech.resultListener!(
+        SpeechRecognitionResult([
+          SpeechRecognitionWords('zwei Eier', null, 0.9),
+        ], ResultType.finalResult.value),
+      );
+      speech.statusListener!(SpeechToText.doneStatus);
+      await tester.pump(session.restartDelay);
+      await tester.pump(limit);
+
+      expect(speech.listens, 2);
+      expect(session.isListening, isTrue);
+      await session.cancel();
+    });
   });
 
   group('ensureReady', () {

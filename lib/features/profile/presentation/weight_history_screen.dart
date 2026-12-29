@@ -305,8 +305,18 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
   }
 
   Future<void> _onDelete(WeightLogEntity entry) async {
+    final weightBefore = _profileWeightKg;
     await _deleteUsecase.deleteEntry(entry);
     await _load();
+    final user = await _getUserUsecase?.getUserData();
+    if (user != null && user.weightKG != weightBefore) {
+      // Deleting today's reading set the current weight back. As after a
+      // weight edit on Home, updateUser recalculates today's goal and
+      // reloads Profile and Home too. Profile must not keep the old user:
+      // its next edit would save the deleted weight again.
+      await locator<ProfileBloc>().updateUser(user);
+      return;
+    }
     reloadDiaryAndTrends();
   }
 }

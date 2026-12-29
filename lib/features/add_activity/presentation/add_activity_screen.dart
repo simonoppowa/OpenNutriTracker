@@ -12,6 +12,7 @@ import 'package:opennutritracker/features/add_activity/presentation/bloc/recent_
 import 'package:opennutritracker/features/add_activity/presentation/widgets/activity_item_card.dart';
 import 'package:opennutritracker/features/add_activity/presentation/widgets/quick_add_activity_bottom_sheet.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/no_results_widget.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/quick_add_action.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class AddActivityScreen extends StatefulWidget {
@@ -68,12 +69,13 @@ class _AddActivityScreenState extends State<AddActivityScreen>
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
-          Semantics(
+          QuickAddAction(
             identifier: 'add-activity-quick-add',
-            child: TextButton(
-              onPressed: _onQuickAddPressed,
-              child: Text(S.of(context).quickAddCardLabel),
-            ),
+            title: S.of(context).activityLabel,
+            barWidth:
+                MediaQuery.sizeOf(context).width -
+                MediaQuery.paddingOf(context).horizontal,
+            onPressed: _onQuickAddPressed,
           ),
           Semantics(
             identifier: 'add-activity-custom',

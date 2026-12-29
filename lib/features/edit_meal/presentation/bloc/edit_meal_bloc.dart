@@ -218,6 +218,13 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
           : null,
       nutriments: newMealNutriments,
       source: oldMealEntity.source,
+      // An edited copy still comes from that database, whose licence asks
+      // for the credit; without it the page names FoodData Central.
+      backendSource: oldMealEntity.backendSource,
+      // A name the user typed is not a machine's.
+      machineTranslatedName:
+          oldMealEntity.machineTranslatedName &&
+          nameText.trim() == oldMealEntity.name?.trim(),
       // What the user typed replaces the OFF record, so meal detail must not
       // hydrate over it (#1597).
       detailed: oldMealEntity.source == MealSourceEntity.off,

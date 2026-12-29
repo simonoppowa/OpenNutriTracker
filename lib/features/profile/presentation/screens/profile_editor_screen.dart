@@ -124,7 +124,21 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
     });
   }
 
+  /// Set while a save runs, so a second tap on Save does nothing. A save that
+  /// fails lets the user try again.
+  bool _saving = false;
+
   Future<void> _onSave() async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      await _saveAndClose();
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _saveAndClose() async {
     final toSave = ProfileEntity(
       id: widget.profile.id,
       name: _nameController.text.trim(),
@@ -133,7 +147,9 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       imagePath: _imagePath,
     );
     await locator<UpdateProfileUsecase>().updateProfile(toSave);
-    if (!mounted) return;
+    // Back during the save has closed this screen already, and it stays
+    // mounted while it leaves: another pop would close the screen below it.
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
     Navigator.of(context).pop(true);
   }
 }

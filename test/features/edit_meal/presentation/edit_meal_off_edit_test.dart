@@ -25,6 +25,7 @@ import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dar
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/off/off_product_dto.dart';
+import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_const.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/sp/sp_food_dto.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -241,6 +242,23 @@ void main() {
       expect(products.fetches, fetchesBefore);
     });
   }
+
+  testWidgets('a backend food still credits its database after an edit', (
+    tester,
+  ) async {
+    await pumpDetail(tester, _backendFood());
+    await correctAndSave(tester);
+
+    expect(
+      find.text(
+        l10nEn.additionalInfoLabelSource(
+          SPConst.foodSourceDisplayNames['bls']!,
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(l10nEn.additionalInfoLabelFDC), findsNothing);
+  });
 
   testWidgets('a value cleared on a second edit stays cleared', (tester) async {
     await pumpDetail(tester, _scanned());

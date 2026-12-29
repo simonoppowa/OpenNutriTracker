@@ -507,6 +507,7 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
     on<ChangeRowAmountEvent>(_onChangeAmount);
     on<ChangeRowUnitEvent>(_onChangeUnit);
     on<ToggleRowSkippedEvent>(_onToggleSkipped);
+    on<RemoveLoggedRowsEvent>(_onRemoveLogged);
   }
 
   Future<void> _onParse(
@@ -831,6 +832,25 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
       event.rowIndex,
       emit,
       (row) => row.copyWith(skipped: !row.skipped),
+    );
+  }
+
+  void _onRemoveLogged(
+    RemoveLoggedRowsEvent event,
+    Emitter<BulkAddState> emit,
+  ) {
+    final current = state;
+    if (current is! BulkAddLoadedState) return;
+    emit(
+      current.copyWith(
+        rows: [
+          for (final row in current.rows)
+            if (!event.logged.any(
+              (gone) => identical(gone.resolved, row.resolved),
+            ))
+              row,
+        ],
+      ),
     );
   }
 

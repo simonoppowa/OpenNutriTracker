@@ -4,10 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
+import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
@@ -45,6 +48,12 @@ class _NothingLoggedGetIntakeUsecase extends Fake implements GetIntakeUsecase {
     int dayStartOffsetHours = 0,
     int dayStartOffsetMinutes = 0,
   }) async => [];
+}
+
+class _DefaultConfig extends Fake implements GetConfigUsecase {
+  @override
+  Future<ConfigEntity> getConfig() async =>
+      const ConfigEntity(true, true, false, AppThemeEntity.system);
 }
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
@@ -120,6 +129,7 @@ final _toast = MealEntity(
 void main() {
   setUp(() {
     GetIt.instance
+      ..registerFactory<GetConfigUsecase>(_DefaultConfig.new)
       ..registerFactory<GetIntakeUsecase>(_NothingLoggedGetIntakeUsecase.new)
       ..registerFactory<HomeBloc>(_FakeHomeBloc.new)
       ..registerFactory<DiaryBloc>(_FakeDiaryBloc.new)
@@ -168,5 +178,37 @@ void main() {
     bloc.save.complete();
     await tester.pumpAndSettle();
     expect(bloc.saves, 1);
+  });
+
+  // A large font can squeeze the meal off the add screen's title, so the
+  // snackbar names it.
+  testWidgets('the snackbar after Add names the meal', (tester) async {
+    final bloc = _GatedMealDetailBloc();
+    addTearDown(bloc.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [S.delegate],
+        supportedLocales: S.supportedLocales,
+        home: Scaffold(
+          body: MealDetailBottomSheet(
+            product: _toast,
+            day: DateTime(2026, 10, 5),
+            intakeTypeEntity: IntakeTypeEntity.breakfast,
+            quantityTextController: TextEditingController(text: '100'),
+            mealDetailBloc: bloc,
+            selectedUnit: 'g',
+            onQuantityOrUnitChanged: (_, _) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.pump();
+    bloc.save.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Added to Breakfast'), findsOneWidget);
   });
 }

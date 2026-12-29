@@ -14,6 +14,7 @@ import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/sheet_bottom_inset.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -85,6 +86,8 @@ class _QuickAddActivityBottomSheetState
     final kcal = usesKj ? UnitCalc.kjToKcal(enteredEnergy) : enteredEnergy;
     final duration = _parsed(_durationController) ?? 0;
     final name = _nameController.text.trim();
+    final messenger = ScaffoldMessenger.of(context);
+    final profileChanged = S.of(context).infoIntakeProfileChangedLabel;
 
     try {
       final activity = UserActivityEntity(
@@ -97,10 +100,22 @@ class _QuickAddActivityBottomSheetState
             : PhysicalActivityEntity.customNamed(name),
         userKcal: kcal,
       );
-      await locator<LogUserActivityUsecase>().logActivity(
-        activity,
-        day: widget.day,
-      );
+      // `logActivity` alone would store it in the profile a switch opened
+      // while it waited for the lock.
+      final saved = await withTrackedDayLockOnProfile(() async {
+        await locator<LogUserActivityUsecase>().logActivity(
+          activity,
+          day: widget.day,
+        );
+        return true;
+      });
+      if (saved != true) {
+        messenger
+          ..removeCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(profileChanged)));
+        if (mounted) setState(() => _saving = false);
+        return;
+      }
 
       locator<HomeBloc>().add(const LoadItemsEvent());
       reloadDiaryAndTrends();

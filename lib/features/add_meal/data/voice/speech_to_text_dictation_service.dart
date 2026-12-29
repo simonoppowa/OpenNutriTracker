@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/services.dart';
@@ -16,6 +17,11 @@ import 'package:speech_to_text/speech_to_text.dart';
 class SpeechToTextDictationService implements DictationService {
   static final _log = Logger('SpeechToTextDictationService');
   static const _deviceChannel = MethodChannel('com.opennutritracker/device');
+
+  /// How long a segment waits for the recognizer's locales. Android 13+ never
+  /// answers when it has no on-device recognition. Shorter than the silence
+  /// after which `DictationSession` stops, as that clock is already running.
+  static const localeLookupLimit = Duration(seconds: 1);
 
   final SpeechToText _speech;
 
@@ -145,13 +151,26 @@ class SpeechToTextDictationService implements DictationService {
     end?.call();
   }
 
-  /// The recognizer locale for [language], preferring the region the device
-  /// lists for that language ("es_AR" on an Argentine phone) over a
-  /// generic one.
+  /// The recognizer locale for [language], or its fallback when the
+  /// recognizer does not answer within [localeLookupLimit]. That fallback is
+  /// not remembered, so the next segment asks again.
   Future<String> _localeIdFor(DictationLanguage language) async {
     final cached = _localeIds[language];
     if (cached != null) return cached;
+    try {
+      return _localeIds[language] = await _lookUpLocaleId(
+        language,
+      ).timeout(localeLookupLimit);
+    } on TimeoutException {
+      _log.fine('The recognizer did not answer which locales it has');
+      return language.fallbackLocaleId;
+    }
+  }
 
+  /// Asks the recognizer for its locales, preferring the region the device
+  /// lists for that language ("es_AR" on an Argentine phone) over a
+  /// generic one.
+  Future<String> _lookUpLocaleId(DictationLanguage language) async {
     var resolved = language.fallbackLocaleId;
     try {
       final available = (await _speech.locales())
@@ -189,6 +208,6 @@ class SpeechToTextDictationService implements DictationService {
     } catch (e) {
       _log.fine('Could not list recognizer locales: $e');
     }
-    return _localeIds[language] = resolved;
+    return resolved;
   }
 }

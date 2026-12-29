@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
+import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
@@ -52,6 +55,12 @@ class _NothingLoggedGetIntakeUsecase extends Fake implements GetIntakeUsecase {
 /// Throws if asked: editing a row on the list is not a second helping, so
 /// the duplicate check must not run.
 class _ThrowingGetIntakeUsecase extends Fake implements GetIntakeUsecase {}
+
+class _DefaultConfig extends Fake implements GetConfigUsecase {
+  @override
+  Future<ConfigEntity> getConfig() async =>
+      const ConfigEntity(true, true, false, AppThemeEntity.system);
+}
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
   @override
@@ -145,6 +154,7 @@ const _otherMeal = MealEntity(
 void main() {
   setUp(() {
     GetIt.instance
+      ..registerFactory<GetConfigUsecase>(_DefaultConfig.new)
       ..registerFactory<GetIntakeUsecase>(_NothingLoggedGetIntakeUsecase.new)
       ..registerFactory<HomeBloc>(_FakeHomeBloc.new)
       ..registerFactory<DiaryBloc>(_FakeDiaryBloc.new)
@@ -497,7 +507,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
-    expect(find.textContaining(l10nEn.missingProductInfo), findsOneWidget);
+    expect(
+      find.textContaining(l10nEn.missingProductInfoPer100g),
+      findsOneWidget,
+    );
     await tester.tap(find.bySemanticsIdentifier('meal-detail-add'));
     await tester.pumpAndSettle();
 

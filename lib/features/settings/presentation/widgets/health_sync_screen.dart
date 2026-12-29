@@ -83,6 +83,11 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
 
   bool _importEnabled = false;
 
+  /// Whether to offer the active calories grant: the import is on, and the
+  /// user has not allowed them. Everyone who opted in before the app asked
+  /// for them is in that position, and nothing else would tell them.
+  bool _activeCaloriesMissing = false;
+
   /// The stored credit, null until the user opts in. Kept apart from
   /// [_multiplier] so the enable flow knows whether to seed a suggestion.
   double? _storedMultiplier;
@@ -118,7 +123,49 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
     });
     // Only meaningful once the user has opted in: the body fat reading the
     // suggestion prefers is itself behind the permission the switch asks for.
-    if (_importEnabled) await _loadSuggestion();
+    if (_importEnabled) {
+      await _loadSuggestion();
+      await _loadActiveCaloriesGrant();
+    }
+  }
+
+  Future<void> _loadActiveCaloriesGrant() async {
+    var missing = false;
+    try {
+      missing = await locator<HealthImportRepository>()
+          .isActiveCaloriesGrantMissing();
+    } catch (error, stackTrace) {
+      // The grant is optional, so a store that will not answer only costs the
+      // offer.
+      _log.warning('Could not check active calories', error, stackTrace);
+    }
+    if (!mounted) return;
+    setState(() => _activeCaloriesMissing = missing);
+  }
+
+  /// Asks for the grants again, which on Health Connect lists only what is
+  /// still missing, and imports once more so recent workouts pick up their
+  /// active calories.
+  Future<void> _onAllowActiveCaloriesPressed() async {
+    setState(() => _busy = true);
+    try {
+      await locator<HealthImportRepository>().requestPermissions();
+      await _loadActiveCaloriesGrant();
+      if (!mounted) return;
+      if (_activeCaloriesMissing) {
+        _showMessage(
+          S.of(context).healthSyncActiveCaloriesDeniedLabel(healthPlatformName),
+        );
+        return;
+      }
+      await _runImport(reportCount: false);
+    } catch (error, stackTrace) {
+      _log.warning('Asking for active calories failed', error, stackTrace);
+      if (!mounted) return;
+      _showMessage(_failureMessage(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   /// Computes the credit this user's body composition suggests, or leaves it
@@ -195,6 +242,7 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
         if (suggested != null) await _applyMultiplier(suggested);
       }
       await _runImport(reportCount: false);
+      await _loadActiveCaloriesGrant();
     } catch (error, stackTrace) {
       _log.warning('Enabling workout import failed', error, stackTrace);
       if (!mounted) return;
@@ -372,6 +420,30 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
                         : null,
                   ),
                 ),
+                // Not the switch's subtitle: it would be squeezed between the
+                // icon and the switch at large text sizes, and read out with
+                // the switch every time.
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Dimens.spacing16,
+                    vertical: Dimens.spacing8,
+                  ),
+                  child: Text(
+                    s.healthSyncEverydayMovementNote(healthPlatformName),
+                    style: textTheme.bodySmall,
+                  ),
+                ),
+                if (_importEnabled && _activeCaloriesMissing)
+                  Semantics(
+                    identifier: 'health-sync-allow-active-calories',
+                    child: ListTile(
+                      leading: const Icon(Icons.local_fire_department_outlined),
+                      title: Text(s.healthSyncActiveCaloriesLabel),
+                      subtitle: Text(s.healthSyncActiveCaloriesSubtitle),
+                      enabled: canEdit,
+                      onTap: _onAllowActiveCaloriesPressed,
+                    ),
+                  ),
                 _buildMultiplierSection(context, s, textTheme, canEdit),
                 Semantics(
                   identifier: 'health-sync-import-now',

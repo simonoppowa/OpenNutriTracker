@@ -25,7 +25,7 @@ part of 'meal_text_parser.dart';
 List<ParsedMealItem> _heldToLine(List<ParsedMealItem> candidates, String line) {
   // The patterns try every space of a run anew: 20,000 of them, in a pasted
   // text, took seconds. A line break still separates.
-  line = line.replaceAllMapped(
+  line = _halfWidth(line).replaceAllMapped(
     RegExp(r'\s{2,}'),
     (run) => run[0]!.contains('\n') ? '\n' : ' ',
   );

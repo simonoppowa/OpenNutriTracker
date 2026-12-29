@@ -425,6 +425,7 @@ void main() {
       final rendered = {
         ExportImportFailureReason.unreadableOrWrongFormat,
         ExportImportFailureReason.writeFailed,
+        ExportImportFailureReason.importIncomplete,
         ExportImportFailureReason.unexpected,
       }.map((reason) => exportImportErrorText(l10nEn, reason)).toList();
 

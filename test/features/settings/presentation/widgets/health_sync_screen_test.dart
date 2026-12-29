@@ -67,7 +67,19 @@ class _FakeHealthImportRepository extends Fake
     requestPermissionsCalls++;
     final error = requestError;
     if (error != null) throw error;
+    if (grantsActiveCalories) activeCaloriesMissing = false;
     return granted;
+  }
+
+  bool activeCaloriesMissing = false;
+  bool grantsActiveCalories = false;
+  Object? activeCaloriesError;
+
+  @override
+  Future<bool> isActiveCaloriesGrantMissing() async {
+    final error = activeCaloriesError;
+    if (error != null) throw error;
+    return activeCaloriesMissing;
   }
 
   @override
@@ -419,6 +431,90 @@ void main() {
     );
   });
 
+  group('the active calories offer', () {
+    const offer = 'health-sync-allow-active-calories';
+
+    testWidgets('is shown only to an opted-in user without the grant', (
+      tester,
+    ) async {
+      healthImportRepository.activeCaloriesMissing = true;
+      storeConfig(healthImportEnabled: false);
+      await pumpScreen(tester);
+      expect(_byIdentifier(offer), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      storeConfig(healthImportEnabled: true);
+      await pumpScreen(tester);
+      expect(_byIdentifier(offer), findsOneWidget);
+    });
+
+    testWidgets('comes up right after opting in without the grant', (
+      tester,
+    ) async {
+      storeConfig(healthImportEnabled: false);
+      healthImportRepository.activeCaloriesMissing = true;
+      await pumpScreen(tester);
+      expect(_byIdentifier(offer), findsNothing);
+
+      await optIn(tester);
+
+      expect(settingsBloc.importEnabledCalls, [true]);
+      expect(importWorkoutsUsecase.importNowCalls, 1);
+      expect(_byIdentifier(offer), findsOneWidget);
+    });
+
+    testWidgets('is not shown to someone who holds the grant', (tester) async {
+      storeConfig(healthImportEnabled: true);
+      await pumpScreen(tester);
+      expect(_byIdentifier(offer), findsNothing);
+    });
+
+    testWidgets('goes away once granted, and imports again', (tester) async {
+      healthImportRepository
+        ..activeCaloriesMissing = true
+        ..grantsActiveCalories = true;
+      storeConfig(healthImportEnabled: true);
+      await pumpScreen(tester);
+
+      await tester.tap(_byIdentifier(offer));
+      await tester.pumpAndSettle();
+
+      expect(healthImportRepository.requestPermissionsCalls, 1);
+      expect(importWorkoutsUsecase.importNowCalls, 1);
+      expect(_byIdentifier(offer), findsNothing);
+    });
+
+    testWidgets('stays and says where to go when refused', (tester) async {
+      healthImportRepository.activeCaloriesMissing = true;
+      storeConfig(healthImportEnabled: true);
+      await pumpScreen(tester);
+
+      await tester.tap(_byIdentifier(offer));
+      await tester.pump();
+      await tester.pump();
+
+      expect(importWorkoutsUsecase.importNowCalls, 0);
+      expect(_byIdentifier(offer), findsOneWidget);
+      expect(
+        find.text(
+          l10nEn.healthSyncActiveCaloriesDeniedLabel(healthPlatformName),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('is left out when the store will not say', (tester) async {
+      healthImportRepository.activeCaloriesError = PlatformException(
+        code: 'health_connect_unavailable',
+      );
+      storeConfig(healthImportEnabled: true);
+      await pumpScreen(tester);
+
+      expect(_byIdentifier(offer), findsNothing);
+      expect(_byIdentifier('health-sync-import-now'), findsOneWidget);
+    });
+  });
+
   testWidgets('every interactive widget carries an accessibility identifier', (
     tester,
   ) async {
@@ -434,6 +530,57 @@ void main() {
     expect(_byIdentifier('health-sync-kcal-multiplier'), findsOneWidget);
     expect(_byIdentifier('health-sync-sources'), findsOneWidget);
     expect(_byIdentifier('health-sync-apply-suggestion'), findsOneWidget);
+  });
+
+  // #1756: people expect the movement collected over the day to count, and
+  // the activity level that already covers it is on another screen.
+  for (final available in [true, false]) {
+    testWidgets('says that everyday movement is part of the activity level '
+        '(available: $available)', (tester) async {
+      storeConfig(healthImportEnabled: false);
+      healthImportRepository.available = available;
+
+      await pumpScreen(tester);
+
+      final note = find.text(
+        l10nEn.healthSyncEverydayMovementNote(healthPlatformName),
+      );
+      expect(note, findsOneWidget);
+      expect(
+        tester.getTopLeft(note).dy,
+        greaterThanOrEqualTo(
+          tester.getBottomLeft(_byIdentifier('health-sync-auto-import')).dy,
+        ),
+        reason: 'the question comes up at the import switch',
+      );
+      expect(
+        tester.getBottomLeft(note).dy,
+        lessThan(
+          tester.getTopLeft(find.text(l10nEn.healthSyncKcalMultiplierLabel)).dy,
+        ),
+      );
+    });
+  }
+
+  testWidgets('the everyday movement note is readable on a small screen at '
+      '200 % text and by a screen reader', (tester) async {
+    final semantics = tester.ensureSemantics();
+    storeConfig(healthImportEnabled: true);
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await tester.pumpWidget(_wrap(const HealthSyncScreen()));
+    await tester.pumpAndSettle();
+    final text = l10nEn.healthSyncEverydayMovementNote(healthPlatformName);
+    await tester.scrollUntilVisible(find.text(text), 100);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    // Its own node, so the switch above keeps a short announcement.
+    expect(find.bySemanticsLabel(text), findsOneWidget);
+    semantics.dispose();
   });
 
   testWidgets('the credit section title cannot overflow its row', (

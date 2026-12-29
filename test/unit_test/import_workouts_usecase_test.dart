@@ -128,6 +128,19 @@ class _FakeWorkoutReader extends Fake implements HealthConnectWorkoutReader {
     if (error != null) throw error;
     return calorieRecords;
   }
+
+  List<CalorieRecord> activeCalorieRecords = const [];
+  Object? activeCalorieError;
+
+  @override
+  Future<List<CalorieRecord>> readActiveCaloriesBurned({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final error = activeCalorieError;
+    if (error != null) throw error;
+    return activeCalorieRecords;
+  }
 }
 
 /// Editing an imported workout never needs the user's metrics.
@@ -1314,6 +1327,45 @@ void main() {
       ImportWorkoutsUsecase.clock = () =>
           now.add(ImportWorkoutsUsecase.rateLimitBackoff);
       expect(await androidUsecase.importIfDue(), equals(1));
+    });
+
+    test('a rate-limited active calorie read is not taken for a workout '
+        'without active calories', () async {
+      // Falling back to the total here would file 41 kcal instead of 332.
+      reader.calorieRecords = [
+        CalorieRecord(
+          start: sessionStart.add(const Duration(minutes: 25)),
+          end: sessionStart.add(const Duration(minutes: 30)),
+          kcal: 41,
+          sourceName: 'com.fitbit.FitbitMobile',
+        ),
+      ];
+      reader.activeCalorieError = PlatformException(
+        code: HealthConnectWorkoutReader.rateLimitedCode,
+      );
+
+      expect(await androidUsecase.importIfDue(), equals(0));
+      expect(await userActivityRepository.getAllUserActivityDBO(), isEmpty);
+      expect((await configRepository.getConfig()).healthLastImportAt, isNull);
+
+      reader.activeCalorieError = null;
+      reader.activeCalorieRecords = [
+        CalorieRecord(
+          start: sessionStart,
+          end: sessionStart.add(const Duration(hours: 1)),
+          kcal: 332,
+          sourceName: 'com.fitbit.FitbitMobile',
+        ),
+      ];
+      ImportWorkoutsUsecase.clock = () =>
+          now.add(ImportWorkoutsUsecase.rateLimitBackoff);
+      expect(await androidUsecase.importIfDue(), equals(1));
+      expect(
+        (await userActivityRepository.getAllUserActivityDBO())
+            .single
+            .sourceReportedKcal,
+        closeTo(332, 0.001),
+      );
     });
 
     test('a failed calorie read reaches the user-initiated path', () async {

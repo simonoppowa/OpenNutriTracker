@@ -279,7 +279,21 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
         decimalStep: true);
   }
 
+  /// Set while a save runs, so a second tap on Save does nothing. A save that
+  /// fails lets the user try again.
+  bool _saving = false;
+
   Future<void> _save() async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      await _saveAndClose();
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _saveAndClose() async {
     _applyPendingTextInputs();
     // Make sure today's tracked-day row exists before we write per-
     // nutrient values onto it. updateTrackedDay creates the row from
@@ -312,7 +326,9 @@ class _NutrientGoalsScreenState extends State<NutrientGoalsScreen> {
     widget.homeBloc.add(const LoadItemsEvent());
     widget.diaryBloc.add(const LoadDiaryYearEvent());
     widget.calendarDayBloc.add(RefreshCalendarDayEvent());
-    if (!mounted) return;
+    // Back during the save has closed this screen already, and it stays
+    // mounted while it leaves: another pop would close the screen below it.
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
     Navigator.of(context).pop();
   }
 
