@@ -41,6 +41,26 @@ class CustomTextInputFormatter {
         ),
       ];
 
+  /// Like [doubleOnly], but shows a comma as the comma it was typed as, so
+  /// the reader of the field has to take both. The number starts with a digit:
+  /// a separator typed first is dropped, and none stays behind on its own.
+  static List<TextInputFormatter> doubleAsTyped({int maxDecimals = 2}) {
+    // The first formatter picks the keys, the second replaces the comma.
+    final numberOnly = doubleOnly(maxDecimals: maxDecimals).first;
+    final separatorFirst = RegExp(r'^[.,]');
+    return [
+      TextInputFormatter.withFunction((oldValue, newValue) {
+        final value = numberOnly.formatEditUpdate(oldValue, newValue);
+        if (!separatorFirst.hasMatch(value.text)) return value;
+        if (_onlyRemoves(oldValue.text, value.text)) {
+          return value.text.length == 1 ? TextEditingValue.empty : value;
+        }
+        // Left by deleting the digits before it: "2" makes "2.5" of ".5".
+        return separatorFirst.hasMatch(oldValue.text) ? value : oldValue;
+      }),
+    ];
+  }
+
   /// How many digits follow the first separator in [text].
   static int _decimals(String text) =>
       RegExp(r'[.,](\d*)').firstMatch(text)?.group(1)?.length ?? 0;

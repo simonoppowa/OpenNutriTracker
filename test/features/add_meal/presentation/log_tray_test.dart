@@ -13,11 +13,14 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/quick_action/quick_action_base_route.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -264,6 +267,12 @@ class _ExistingDayAddTrackedDayUsecase extends Fake
     double? fatTracked,
     double? proteinTracked,
   }) async {}
+}
+
+/// Quick add reads the totals only to put them back after a failed write.
+class _NoTotals extends Fake implements GetTrackedDayUsecase {
+  @override
+  Future<TrackedDayEntity?> getTrackedDay(DateTime day) async => null;
 }
 
 final getIt = GetIt.instance;
@@ -966,7 +975,8 @@ void main() {
         ..registerSingleton<AddIntakeUsecase>(addIntake)
         ..registerSingleton<AddTrackedDayUsecase>(
           _ExistingDayAddTrackedDayUsecase(),
-        );
+        )
+        ..registerSingleton<GetTrackedDayUsecase>(_NoTotals());
       await _openAddMeal(tester, []);
 
       await fillQuickAdd(tester);
@@ -977,6 +987,40 @@ void main() {
       expect(addIntake.stored.single.meal.name, 'Cake');
       expect(find.byKey(const Key('main')), findsOneWidget);
       expect(_mealDetailBloc.writes, isEmpty);
+    });
+
+    testWidgets('opened from the widget over a form, Quick add\'s Add returns '
+        'to that form (#832)', (tester) async {
+      await _register([]);
+      getIt
+        ..registerSingleton<AddIntakeUsecase>(_RecordingAddIntakeUsecase())
+        ..registerSingleton<AddTrackedDayUsecase>(
+          _ExistingDayAddTrackedDayUsecase(),
+        )
+        ..registerSingleton<GetTrackedDayUsecase>(_NoTotals());
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_app([]));
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: TextField()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'half a soup');
+      navigator.push(QuickActionBaseRoute());
+      navigator.pushNamed(NavigationOptions.addMealRoute);
+      await tester.pumpAndSettle();
+
+      await fillQuickAdd(tester);
+      await tester.tap(find.bySemanticsIdentifier('quick-add-submit'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AddMealScreen), findsNothing);
+      expect(find.text('half a soup'), findsOneWidget);
+      expect(QuickActionBaseRoute.isOpen, isFalse);
     });
 
     testWidgets('once the list has items, Quick add\'s Add joins it', (
@@ -1007,7 +1051,8 @@ void main() {
           ..registerSingleton<AddIntakeUsecase>(addIntake)
           ..registerSingleton<AddTrackedDayUsecase>(
             _ExistingDayAddTrackedDayUsecase(),
-          );
+          )
+          ..registerSingleton<GetTrackedDayUsecase>(_NoTotals());
         _products.full = _meal(
           'Granola',
           source: MealSourceEntity.off,

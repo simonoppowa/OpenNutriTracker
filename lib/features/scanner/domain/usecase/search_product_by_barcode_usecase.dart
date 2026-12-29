@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/domain/usecase/toggle_favourite_meal_usecase.dart';
+import 'package:opennutritracker/core/utils/barcode_validator.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 
@@ -22,6 +23,9 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dar
 ///      product whose data changed upstream is not logged offline or
 ///      exported with the old figures. Only this fresh record is written:
 ///      the cached and custom matches are what is stored already.
+///
+/// The local steps find a UPC-A in both its forms ([barcodeKey]), the exact
+/// code first; Open Food Facts does so itself.
 ///
 /// Recipes do not participate in this lookup. Recipes are compositions
 /// of meals, not single scannable products, so attaching a barcode to a
@@ -45,20 +49,11 @@ class SearchProductByBarcodeUseCase {
 
   /// The first two steps alone: what the device already has for [barcode],
   /// or null when only a request could answer.
-  ///
-  /// Open Food Facts stores a 12-digit UPC-A code in its 13-digit form, with
-  /// a zero in front, and the food is kept here under that one.
   MealEntity? findStored(String barcode) {
-    final stored = _findStoredAs(barcode);
-    if (stored != null || barcode.length != 12) return stored;
-    return _findStoredAs('0$barcode');
-  }
-
-  MealEntity? _findStoredAs(String barcode) {
-    final customMatch = _customMealDataSource
-        .getAllCustomMeals()
-        .where((dbo) => dbo.code != null && dbo.code == barcode)
-        .firstOrNull;
+    final customMeals = _customMealDataSource.getAllCustomMeals();
+    final customMatch =
+        customMeals.where((dbo) => dbo.code == barcode).firstOrNull ??
+        customMeals.where((dbo) => _isSameProduct(dbo, barcode)).firstOrNull;
     if (customMatch != null) {
       return MealEntity.fromMealDBO(customMatch);
     }
@@ -89,5 +84,10 @@ class SearchProductByBarcodeUseCase {
       );
     }
     return remote;
+  }
+
+  static bool _isSameProduct(MealDBO dbo, String barcode) {
+    final code = dbo.code;
+    return code != null && barcodeKey(code) == barcodeKey(barcode);
   }
 }

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
 import 'package:opennutritracker/core/presentation/widgets/bottom_sheet_safe_area.dart';
@@ -8,15 +7,17 @@ import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/kept_barcode_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_or_null.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
-import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/serving_label_localizer.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
+import 'package:opennutritracker/features/add_meal/util/missing_nutrients_text.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
@@ -221,15 +222,12 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final productMissingRequiredInfo = _hasRequiredProductInfoMissing();
-    // A row already on the list (the review screen accepts a food with a
-    // value missing) keeps the warning but can still change its amount.
+    // A row already on the list keeps the warning but can still change its
+    // amount.
     final amountLocked = productMissingRequiredInfo && _editing == null;
     final logTray = widget.logTray;
     final addsToList = _addsToList;
     final canSubmit = !amountLocked && !_submitting;
-    final missingFieldsText = S.of(
-      context,
-    ).missingProductInfoFields(_missingRequiredProductInfo().join(', '));
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return BottomSheet(
@@ -276,11 +274,8 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                               keyboardType: TextInputType.numberWithOptions(
                                 decimal: true,
                               ),
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                  RegExp(r'^\d+([.,]\d{0,2})?$'),
-                                ),
-                              ],
+                              inputFormatters:
+                                  CustomTextInputFormatter.doubleAsTyped(),
                               decoration: InputDecoration(
                                 border: const OutlineInputBorder(
                                   borderRadius: Dimens.borderRadiusM,
@@ -423,8 +418,10 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                         ),
                       productMissingRequiredInfo
                           ? Text(
-                              '${S.of(context).missingProductInfoPer100g}\n'
-                              '$missingFieldsText',
+                              missingNutrientsText(
+                                context,
+                                widget.product.missingRequiredNutrients,
+                              ),
                               style: Theme.of(context).textTheme.bodyMedium
                                   ?.copyWith(
                                     color: Theme.of(context).colorScheme.error,
@@ -444,24 +441,6 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
 
   bool _hasRequiredProductInfoMissing() =>
       widget.product.missingRequiredNutrients.isNotEmpty;
-
-  /// The labels of the required values the product lacks, so the warning
-  /// can say which one is missing (#1474). Energy is named in the unit the
-  /// user reads it in.
-  List<String> _missingRequiredProductInfo() {
-    final s = S.of(context);
-    return [
-      for (final nutrient in widget.product.missingRequiredNutrients)
-        switch (nutrient) {
-          RequiredNutrient.energy => s.energyInUnitLabel(
-            EnergyDisplay.unitLabel(context),
-          ),
-          RequiredNutrient.carbohydrates => s.carbohydrateLabel,
-          RequiredNutrient.fat => s.fatLabel,
-          RequiredNutrient.protein => s.proteinLabel,
-        },
-    ];
-  }
 
   /// Logs the food, or with [toList] puts it on the add-food screen's list.
   Future<void> onAddButtonPressed(
@@ -491,11 +470,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
 
     if (quantity == null || quantity <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${S.of(context).quantityLabel} must be greater than 0',
-          ),
-        ),
+        SnackBar(content: Text(S.of(context).bulkAddRowQuantityTooSmall)),
       );
       return;
     }
@@ -503,9 +478,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
     if (quantity > MealDetailBottomSheet.maxAmount) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            '${S.of(context).quantityLabel} seems unrealistically high',
-          ),
+          content: Text(S.of(context).bulkAddRowQuantityTooLarge(10000)),
         ),
       );
       return;
@@ -561,7 +534,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       // came: it replaced itself with this screen.
       Navigator.of(
         context,
-      ).popUntil(namedRouteOrFirst(NavigationOptions.addMealRoute));
+      ).popUntil(bulkReviewOrNamedRoute(NavigationOptions.addMealRoute));
       return;
     }
 
@@ -613,7 +586,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       SnackBar(content: Text(S.of(context).quickAddAddedSnack(mealName))),
     );
     Navigator.of(context).popUntil(
-      namedRouteOrFirst(
+      bulkReviewOrNamedRoute(
         widget.keptBarcode == null
             ? NavigationOptions.mainRoute
             : NavigationOptions.keptBarcodesRoute,
@@ -648,11 +621,15 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   /// from Home or the + button, and a day label when it was opened from a day
   /// in the Diary. The queries take a label, so both go through the rule the
   /// Diary files the entry by.
+  ///
+  /// When the settings cannot be read, the day starts at midnight, as it does
+  /// by default. That only decides whether to ask; the write reads the day
+  /// start itself.
   Future<({bool isToday})?> _checkForDuplicate() async {
     final getIntakeUsecase = locator<GetIntakeUsecase>();
-    final config = await locator<GetConfigUsecase>().getConfig();
-    final hours = config.dayStartOffsetHours;
-    final minutes = config.dayStartOffsetMinutes;
+    final config = await locator<GetConfigUsecase>().getConfigOrNull();
+    final hours = config?.dayStartOffsetHours ?? 0;
+    final minutes = config?.dayStartOffsetMinutes ?? 0;
     final day = DayBoundaryCalc.dayLabelOf(
       widget.day,
       DayBoundaryCalc.totalMinutesOf(hours, minutes),

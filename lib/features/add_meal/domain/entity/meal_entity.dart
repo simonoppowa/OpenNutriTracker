@@ -38,6 +38,11 @@ class MealEntity extends Equatable {
 
   final String? mealQuantity;
   final String? mealUnit;
+
+  /// What one serving weighs, or null. Never 0, negative, NaN or infinite:
+  /// Open Food Facts has 0 on some products, and "1 serving" of those was
+  /// logged as 0 g and 0 kcal. The constructor drops such a value, so that
+  /// one in a stored row counts as no serving too.
   final double? servingQuantity;
   final String? servingUnit;
   final String? servingSize;
@@ -48,7 +53,11 @@ class MealEntity extends Equatable {
   // scan. Treat a product as having serving values when either side of the
   // OFF data is present — the dropdown text in `_getServingDropdownItem`
   // already falls back to `servingSize` when `servingUnit` is missing.
-  bool get hasServingValues => servingQuantity != null || servingSize != null;
+  //
+  // A text that weighs nothing ("0 g") is no serving either.
+  bool get hasServingValues =>
+      servingQuantity != null ||
+      servingSize != null && (_servingSizeWeight ?? 1) > 0;
 
   /// A number of grams or millilitres per serving, or null when the record
   /// carries none that can be scaled.
@@ -64,10 +73,18 @@ class MealEntity extends Equatable {
   /// beats the imperial measure in front of it ("12 oz (355 ml)" is 355).
   /// A serving with no metric figure at all — "1 egg" — yields null, and
   /// the caller falls back to a weight the user can see.
-  double? get scalableServingQuantity {
-    final parsed = servingQuantity;
-    if (parsed != null) return parsed;
+  double? get scalableServingQuantity => servingQuantity ?? servingSizeFigure;
 
+  /// The grams or millilitres [servingSize] states in words, or null when it
+  /// states none. Not always [servingQuantity]: editing a food's serving
+  /// changes the number and leaves the text.
+  double? get servingSizeFigure {
+    final weight = _servingSizeWeight;
+    return weight != null && weight > 0 && weight.isFinite ? weight : null;
+  }
+
+  /// The weight written in [servingSize], 0 included.
+  double? get _servingSizeWeight {
     final text = servingSize;
     if (text == null) return null;
     final matches = _servingSizeMetric.allMatches(text);
@@ -153,6 +170,11 @@ class MealEntity extends Equatable {
   /// and FDC/custom meals are always full. See [hasServingValues] and the
   /// hydration step in MealDetailBloc.
   final bool detailed;
+
+  /// Whether Open Food Facts can be asked for this meal again: it came from
+  /// there and has a barcode.
+  bool get hasOffBarcode =>
+      source == MealSourceEntity.off && (code ?? '').isNotEmpty;
 
   bool get isLiquid => liquidUnits.contains(mealUnit);
 
@@ -272,7 +294,7 @@ class MealEntity extends Equatable {
     required this.url,
     required this.mealQuantity,
     required this.mealUnit,
-    required this.servingQuantity,
+    required double? servingQuantity,
     required this.servingUnit,
     required this.servingSize,
     required this.nutriments,
@@ -284,7 +306,12 @@ class MealEntity extends Equatable {
     this.portionsUnavailable = false,
     this.localImagePath,
     this.detailed = false,
-  });
+  }) : servingQuantity =
+           servingQuantity != null &&
+               servingQuantity > 0 &&
+               servingQuantity < double.infinity
+           ? servingQuantity
+           : null;
 
   /// The same meal with a verified translation in place of the English
   /// serving label.
@@ -311,6 +338,30 @@ class MealEntity extends Equatable {
     backendSource: backendSource,
     machineTranslatedName: machineTranslatedName,
     servingSizeIsLocalized: true,
+    portions: portions,
+    portionsUnavailable: portionsUnavailable,
+    localImagePath: localImagePath,
+    detailed: detailed,
+  );
+
+  /// The same meal under [newCode]; nothing else moves.
+  MealEntity withCode(String newCode) => MealEntity(
+    code: newCode,
+    name: name,
+    brands: brands,
+    thumbnailImageUrl: thumbnailImageUrl,
+    mainImageUrl: mainImageUrl,
+    url: url,
+    mealQuantity: mealQuantity,
+    mealUnit: mealUnit,
+    servingQuantity: servingQuantity,
+    servingUnit: servingUnit,
+    servingSize: servingSize,
+    nutriments: nutriments,
+    source: source,
+    backendSource: backendSource,
+    machineTranslatedName: machineTranslatedName,
+    servingSizeIsLocalized: servingSizeIsLocalized,
     portions: portions,
     portionsUnavailable: portionsUnavailable,
     localImagePath: localImagePath,

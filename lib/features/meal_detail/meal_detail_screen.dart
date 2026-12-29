@@ -31,6 +31,7 @@ import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/food_source_attribution.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_info_button.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_placeholder.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_refresh_button.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_title_expanded.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/off_disclaimer.dart';
 import 'package:opennutritracker/features/meal_detail/util/last_portion.dart';
@@ -104,6 +105,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   // dayKcalGoal.
   static const double _collapseScrollThreshold = 144.0;
   bool _showAppBarTitle = false;
+
+  /// How a refresh ended, until the user has been told.
+  MealRefreshResult? _unreportedRefresh;
 
   @override
   void initState() {
@@ -190,6 +194,13 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     _mealDetailBloc.add(LoadDailyTotalsEvent(_day));
 
     _applyInitialSelection();
+
+    if (_unreportedRefresh != null) {
+      // A snackbar cannot be shown while the tree is being built.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _reportRefresh();
+      });
+    }
 
     super.didChangeDependencies();
   }
@@ -377,10 +388,11 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     }
   }
 
-  /// Apply the hydrated full product to the screen. If the user hasn't touched
-  /// the quantity/unit yet, re-pick the defaults (so serving becomes the
-  /// default now that serving data exists); otherwise just recompute totals
-  /// against the fuller nutriments while keeping the user's selection.
+  /// Apply the full product, hydrated or refreshed, to the screen. If the
+  /// user hasn't touched the quantity/unit yet, re-pick the defaults (so
+  /// serving becomes the default now that serving data exists); otherwise
+  /// just recompute totals against the fuller nutriments while keeping the
+  /// user's selection.
   void _onMealHydrated(MealEntity full) {
     final previous = _mealDetailBloc.state;
     setState(() => meal = full);
@@ -421,8 +433,50 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     }
   }
 
+  /// Shows the record a refresh fetched (#677), keeping an amount the user
+  /// picked, and says how the refresh ended. A failed one changes nothing.
+  void _onRefreshEnded(MealRefreshResult result) {
+    if (result is MealRefreshed) _onMealHydrated(result.meal);
+    _unreportedRefresh = result;
+    _reportRefresh();
+  }
+
+  /// Waits while something is open over the page: over the edit form, which
+  /// still holds the old figures, "updated" would be about the wrong page.
+  /// [didChangeDependencies] runs again when the page is back on top.
+  void _reportRefresh() {
+    final result = _unreportedRefresh;
+    if (result == null || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    _unreportedRefresh = null;
+
+    final s = S.of(context);
+    // It covers Add, which is what comes next after a correction, so success
+    // is said for a shorter time than usual.
+    final (message, seconds) = switch (result) {
+      MealRefreshed() => (s.mealDetailRefreshedSnackbar, 2),
+      MealRefreshNotFound() => (s.errorProductNotFound, 4),
+      MealRefreshFailed() => (s.errorFetchingProductData, 4),
+    };
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(duration: Duration(seconds: seconds), content: Text(message)),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
+    return BlocListener<MealDetailBloc, MealDetailState>(
+      bloc: _mealDetailBloc,
+      listenWhen: (prev, curr) =>
+          curr.refreshResult != null &&
+          !identical(curr.refreshResult, prev.refreshResult),
+      listener: (context, state) => _onRefreshEnded(state.refreshResult!),
+      child: _buildPage(context),
+    );
+  }
+
+  Widget _buildPage(BuildContext context) {
     // Built here rather than inside the Builder below, so the frames of the
     // keyboard animation reuse them instead of rebuilding the whole page.
     final body = SafeArea(
@@ -512,6 +566,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     double dayKcalGoal,
     bool isHydrating,
   ) {
+    final double dayTotalHeight = dayKcalGoal > 0
+        ? DailyKcalOverview.heightOf(context)
+        : 0;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return CustomScrollView(
@@ -521,7 +578,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           pinned: true,
           backgroundColor: palette.surface,
           surfaceTintColor: Colors.transparent,
-          expandedHeight: dayKcalGoal > 0 ? 268 : 200,
+          expandedHeight: 200 + dayTotalHeight,
           // The real toolbar title slot, not FlexibleSpaceBar.title: that
           // widget bottom-anchors itself within the whole flexible-space
           // stack (which includes the `bottom` bar's height), so with the
@@ -540,7 +597,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
             ),
           ),
           bottom: PreferredSize(
-            preferredSize: Size.fromHeight(dayKcalGoal > 0 ? 68 : 0),
+            preferredSize: Size.fromHeight(dayTotalHeight),
             child: DailyKcalOverview(
               dayKcalConsumed: dayKcalConsumed,
               dayKcalGoal: dayKcalGoal,
@@ -549,9 +606,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           ),
           flexibleSpace: FlexibleSpaceBar(
             background: Padding(
-              padding: EdgeInsets.only(
-                bottom: dayKcalGoal > 0 ? 68 : 0,
-              ),
+              padding: EdgeInsets.only(bottom: dayTotalHeight),
               child: MealTitleExpanded(
                 meal: meal,
                 usesImperialUnits: _usesImperialUnits,
@@ -644,7 +699,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
               padding: const EdgeInsets.all(16.0),
               child: Column(
                 children: [
-                  Row(
+                  // One line where both fit, else the amount goes below.
+                  OverflowBar(
+                    alignment: MainAxisAlignment.start,
                     children: [
                       Text(
                         // A value the food lacks shows as missing, not as
@@ -671,8 +728,11 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                     ],
                   ),
                   const SizedBox(height: Dimens.spacing16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  // Side by side where they fit, else below each other.
+                  OverflowBar(
+                    alignment: MainAxisAlignment.spaceAround,
+                    overflowAlignment: OverflowBarAlignment.center,
+                    overflowSpacing: Dimens.spacing16,
                     children: [
                       MealDetailMacroNutrients(
                         typeString: S.of(context).carbsLabel,
@@ -719,6 +779,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                     backendSource: meal.backendSource,
                   ),
                   FoodSourceAttribution(backendSource: meal.backendSource),
+                  MealRefreshButton(meal: meal, bloc: _mealDetailBloc),
                   meal.source == MealSourceEntity.off
                       ? const Column(
                           children: [SizedBox(height: 32), OffDisclaimer()],
