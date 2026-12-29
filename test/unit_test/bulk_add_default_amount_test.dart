@@ -281,6 +281,17 @@ void main() {
       expect(shownOn(row), ('8', 'g/ml'));
     });
 
+    test('an ounce picked over the unit in the text', () async {
+      final row = await typedThenSwitched(
+        '150g soup',
+        'g',
+        'ml',
+        pickUnit: 'oz',
+      );
+      expect(shownOn(row), ('8', 'fl.oz'));
+      expect(row.willBeLogged, isTrue);
+    });
+
     test('an ounce the user stated is still held back', () async {
       final row = await typedThenSwitched('4oz soup', 'g', 'ml');
       expect(row.unit, 'oz');

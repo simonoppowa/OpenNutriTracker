@@ -811,12 +811,14 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
       if (!moved.isPristine && !weightWithoutOne) {
         // An amount typed next to our `oz` stays an ounce on a drink, and the
         // other way round. Left alone, 8 oz would be logged as 8 g/ml. An
-        // ounce the user stated is held back by `amountNeedsCheck` instead.
+        // ounce that only the text stated is held back by `amountNeedsCheck`
+        // instead.
         final lostOunce =
             moved.effectiveUnit != moved.unit &&
             (moved.unit == UnitDropdownItem.oz.toString() ||
                 moved.unit == UnitDropdownItem.flOz.toString());
-        return lostOunce && row.resolved.parsed.unit == null
+        return lostOunce &&
+                (moved.unitChosenByUser || row.resolved.parsed.unit == null)
             ? moved.copyWith(unit: _flatUnit(moved.meal, true))
             : moved;
       }
