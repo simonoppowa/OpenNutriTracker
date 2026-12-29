@@ -486,6 +486,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       context: context,
       builder: (context) => EditActivityDialog(activityEntity: activityEntity),
     );
+    if (newDuration == EditActivityDialog.deleteResult) {
+      // As in onIntakeItemTapped.
+      if (mounted) onActivityItemLongPressed(this.context, activityEntity);
+      return;
+    }
     if (!mounted) return;
     if (newDuration != null) {
       final stored = await tryEntryChange(

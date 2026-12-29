@@ -64,6 +64,9 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
                   Semantics(
                     identifier: 'manage-profiles-edit',
                     child: IconButton(
+                      tooltip:
+                          '${s.editProfileTitle}: '
+                          '${profileDisplayName(context, profile)}',
                       icon: const Icon(Icons.edit_outlined),
                       onPressed: () => _onEdit(profile),
                     ),
@@ -72,6 +75,9 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
                     Semantics(
                       identifier: 'manage-profiles-delete',
                       child: IconButton(
+                        tooltip:
+                            '${s.dialogDeleteLabel}: '
+                            '${profileDisplayName(context, profile)}',
                         icon: const Icon(Icons.delete_outline),
                         onPressed: () => _deleteOrExplain(profile),
                       ),
@@ -123,7 +129,12 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(s.deleteProfileConfirmTitle),
-        content: Text(s.deleteProfileConfirmContent),
+        // Its text would be cut off at a large font on a small screen.
+        scrollable: true,
+        content: Text(
+          '${profileDisplayName(context, profile)}\n\n'
+          '${s.deleteProfileConfirmContent}',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
