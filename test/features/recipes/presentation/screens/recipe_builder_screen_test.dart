@@ -260,8 +260,8 @@ void main() {
     expect(find.byType(RecipeBuilderScreen), findsOneWidget);
   });
 
-  // Back compares what Save would write, not the whole state: a failed save
-  // leaves `saveError` behind, and the content is back to what was loaded.
+  // Back compares what Save would write: after a failed save the content is
+  // back to what was loaded.
   testWidgets('Back leaves without asking once a failed save is undone',
       (tester) async {
     await pumpPushedBuilder(tester, _soup(totalWeightG: 800));
