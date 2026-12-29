@@ -486,6 +486,7 @@ void main() {
       'ConfigKey',
       ConfigDBO.empty()
         ..hasLeftTip = true
+        ..compactLayout = true
         ..selectedLocale = 'de',
     );
     await configBox.put('ConfigKey', ConfigDBO.empty());
@@ -497,5 +498,6 @@ void main() {
     expect(await configs.getHasLeftTip(), isFalse);
     expect(appConfigBox.get('ConfigKey')!.hasLeftTip, isNull);
     expect(appConfigBox.get('ConfigKey')!.selectedLocale, 'de');
+    expect(appConfigBox.get('ConfigKey')!.compactLayout, isTrue);
   });
 }

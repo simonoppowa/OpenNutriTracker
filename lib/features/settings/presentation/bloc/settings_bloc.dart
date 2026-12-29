@@ -178,6 +178,10 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     return _addConfigUsecase.setConfigDefaultToRawFoodUnits(value);
   }
 
+  Future<void> setCompactLayout(bool value) {
+    return _addConfigUsecase.setConfigCompactLayout(value);
+  }
+
   Future<void> setUseMaterialYou(bool useMaterialYou) {
     return _addConfigUsecase.setConfigUseMaterialYou(useMaterialYou);
   }

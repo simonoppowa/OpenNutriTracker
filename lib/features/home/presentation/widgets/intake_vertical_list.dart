@@ -16,6 +16,7 @@ import 'package:opennutritracker/core/presentation/widgets/placeholder_card.dart
 import 'package:opennutritracker/core/presentation/widgets/share_qr_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/split_recipe_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
@@ -242,14 +243,15 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final accent = Theme.of(context).colorScheme.primary;
     final textTheme = Theme.of(context).textTheme;
+    final spacing = DaySpacing.of(context);
     return Column(
       children: [
         Container(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             Dimens.spacing16,
-            Dimens.spacing20,
+            spacing.mealHeaderTop,
             Dimens.spacing12,
-            Dimens.spacing8,
+            spacing.headerBottom,
           ),
           alignment: Alignment.centerLeft,
           child: Row(
@@ -480,14 +482,13 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                       ),
                     ),
                     childWhenDragging: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: Dimens.spacing16,
-                        vertical: Dimens.spacing4,
-                      ),
+                      padding: spacing.rowMargin,
                       child: Container(
-                        height: IntakeCard.showsServingStepper(intakeEntity)
-                            ? 76 + IntakeCard.servingStepperExtent
-                            : 76,
+                        height:
+                            spacing.draggedRow +
+                            (IntakeCard.showsServingStepper(intakeEntity)
+                                ? IntakeCard.servingStepperExtent
+                                : 0),
                         decoration: BoxDecoration(
                           color: palette.surfaceMuted,
                           borderRadius: Dimens.borderRadiusM,
