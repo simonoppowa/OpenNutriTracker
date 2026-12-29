@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/utils/ai_model_list_api.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/probe_ai_endpoint_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/ai_assist_dialog.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/ai_consent_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 import '../../../helpers/test_l10n.dart';
@@ -466,6 +467,55 @@ void main() {
     );
   });
 
+  // An in-field label stays on one line, and at twice the font size
+  // "OpenRouter API key" was cut off. Drawn above the field, it wraps; the
+  // field still carries the name, and a screen reader reads it once.
+  final providerRows = <String, Future<void> Function(WidgetTester)>{
+    'Anthropic': (_) async {},
+    'OpenRouter': (tester) => tester.tap(find.text('OpenRouter')),
+    'OpenAI': (tester) => tester.tap(find.text('OpenAI')),
+    l10nEn.aiAssistProviderOwnServerLabel: (tester) =>
+        tester.tap(find.text(l10nEn.aiAssistProviderOwnServerLabel)),
+  };
+  for (final MapEntry(key: provider, value: choose) in providerRows.entries) {
+    testWidgets('at 2x text the $provider key field is named whole, once', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      // A 411 dp wide phone.
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+          child: _app(storage),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await choose(tester);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final name = l10nEn.aiAssistKeyFieldLabel(provider);
+      final drawn = find.text(name);
+      expect(drawn, findsOneWidget);
+      expect(
+        tester.renderObject<RenderParagraph>(drawn).didExceedMaxLines,
+        isFalse,
+      );
+
+      final named = find.semantics.byLabel(RegExp(RegExp.escape(name)));
+      expect(named, findsOne);
+      final data = named.evaluate().single.getSemanticsData();
+      expect(data.label, name);
+      expect(data.flagsCollection.isTextField, isTrue);
+      expect(data.identifier, 'ai-assist-key-field');
+      semantics.dispose();
+    });
+  }
+
   testWidgets('a key saved for one provider is not offered for the other', (
     tester,
   ) async {
@@ -762,7 +812,7 @@ void main() {
       // "stays on your own network" claim from this very sentence.
       expect(
         find.textContaining(
-          l10nEn.aiAssistDisclosureOwnServerPlaintext('192.168.1.5:11434'),
+          l10nEn.aiAssistDisclosureServerAddressPlaintext('192.168.1.5:11434'),
         ),
         findsOneWidget,
         reason: 'the dialog is the only place a user learns this',
@@ -775,13 +825,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.textContaining(
-          l10nEn.aiAssistDisclosureOwnServerSecure('ollama.example.com'),
+          l10nEn.aiAssistDisclosureServerAddressSecure('ollama.example.com'),
         ),
         findsOneWidget,
       );
       expect(
         find.textContaining(
-          l10nEn.aiAssistDisclosureOwnServerPlaintext('ollama.example.com'),
+          l10nEn.aiAssistDisclosureServerAddressPlaintext('ollama.example.com'),
         ),
         findsNothing,
       );
@@ -2840,6 +2890,36 @@ void main() {
         expect(stored.photo, AiCapability.unknown);
       });
 
+      testWidgets('a cut-off reply does not ask for a server that is awake '
+          '(#1723)', (tester) async {
+        await configure();
+        prober.result = const AiEndpointProbe(
+          text: AiCapability.passed,
+          photo: AiCapability.cutOff,
+          checked: true,
+        );
+
+        await tester.pumpWidget(_app(storage, probeRunner: runner));
+        await tester.pumpAndSettle();
+        await tapRetry(tester);
+
+        void saysCutOff() {
+          expect(find.text(l10nEn.aiAssistProbeCutOffLabel), findsOneWidget);
+          expect(find.text(l10nEn.aiAssistProbeNoAnswerLabel), findsNothing);
+          expect(find.text(l10nEn.aiAssistProbePhotoFailedLabel), findsNothing);
+          expect(find.byIcon(Icons.error_outline_rounded), findsNothing);
+        }
+
+        saysCutOff();
+
+        // Read back from the store, like the state above.
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(_app(storage, probeRunner: runner));
+        await tester.pumpAndSettle();
+        saysCutOff();
+      });
+
       testWidgets('the two inconclusive rows do not share an icon (#850)', (
         tester,
       ) async {
@@ -3302,6 +3382,90 @@ void main() {
 
     expect(await storage.readApiKey(), 'sk-test');
     expect(await storage.isEnabled(), isTrue);
+  });
+
+  // Opened over Settings: one pop too many closes that as well.
+  group('while the key is being saved', () {
+    late Completer<void> gate;
+
+    /// Types a key and taps OK, on a real dialog route. The save waits at its
+    /// first read, of the agreement, until the test ends it.
+    Future<void> openAndSave(WidgetTester tester) async {
+      await tester.pumpWidget(_routeApp(storage));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'sk-test');
+      gate = backing.readGates['AiTermsAcceptedTag'] = Completer<void>();
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    void expectOnlyTheDialogClosed() {
+      expect(find.byType(AiAssistDialog), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+    }
+
+    testWidgets('a second tap on OK does nothing', (tester) async {
+      await openAndSave(tester);
+
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expectOnlyTheDialogClosed();
+      expect(await storage.readApiKey(), 'sk-test');
+    });
+
+    testWidgets('a second tap on OK does not ask for the agreement twice', (
+      tester,
+    ) async {
+      await storage.setTermsAccepted(false);
+      await openAndSave(tester);
+
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(AiConsentScreen, skipOffstage: false), findsOneWidget);
+
+      await tester.tap(find.bySemanticsIdentifier('ai-consent-agree'));
+      await tester.pumpAndSettle();
+
+      expectOnlyTheDialogClosed();
+    });
+
+    testWidgets('Back closes only the dialog', (tester) async {
+      await openAndSave(tester);
+
+      await tester.binding.handlePopRoute();
+      // The save ends while the dialog is still fading out.
+      await tester.pump(const Duration(milliseconds: 50));
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expectOnlyTheDialogClosed();
+    });
+
+    testWidgets('a failure keeps the dialog open and OK works again', (
+      tester,
+    ) async {
+      final errors = <Object>[];
+      await runZonedGuarded(
+        () => openAndSave(tester),
+        (error, _) => errors.add(error),
+      );
+      gate.completeError(StateError('keystore is locked'));
+      await tester.pumpAndSettle();
+
+      expect(errors, [isA<StateError>()]);
+      expect(find.byType(AiAssistDialog), findsOneWidget);
+
+      backing.readGates.clear();
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+
+      expectOnlyTheDialogClosed();
+      expect(await storage.readApiKey(), 'sk-test');
+    });
   });
 
   testWidgets('a saved key is never shown back, only masked', (tester) async {
@@ -4025,6 +4189,211 @@ void main() {
         greaterThan(smallest!),
         reason: 'the terms are set in the same small type they were meant to '
             'escape',
+      );
+    });
+  });
+
+  group('a pasted key (#1253)', () {
+    // Every key here is an obviously fake string, never a real credential.
+    const gemini = 'https://generativelanguage.googleapis.com/v1beta/openai/';
+    Finder keyField() => find.bySemanticsIdentifier('ai-assist-key-field');
+
+    TextField keyTextField(WidgetTester tester) => tester.widget<TextField>(
+      find.descendant(of: keyField(), matching: find.byType(TextField)),
+    );
+
+    Future<void> tapOk(WidgetTester tester) async {
+      final ok = find.text(l10nEn.dialogOKLabel);
+      await tester.ensureVisible(ok);
+      await tester.pumpAndSettle();
+      await tester.tap(ok);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('an AQ. key is saved without what the paste added', (
+      tester,
+    ) async {
+      // U+2060 WORD JOINER is what the #1253 report has around every
+      // "AQ...". Kept, it made every request fail on the phone, which the
+      // app could only call a connection problem.
+      await storage.setTermsAccepted(true, endpoint: gemini);
+      await tester.pumpWidget(_app(storage));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.aiAssistProviderOwnServerLabel));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.bySemanticsIdentifier('ai-assist-endpoint-field'),
+        gemini,
+      );
+      await tester.enterText(
+        find.bySemanticsIdentifier('ai-assist-model-field'),
+        'gemini-fake-model',
+      );
+      await tester.enterText(keyField(), '\u2060AQ.FAKE-fake_key\u2060\n');
+      await tester.pump();
+      await tapOk(tester);
+
+      expect(
+        await storage.readApiKey(provider: AiProvider.ownServer),
+        'AQ.FAKE-fake_key',
+      );
+    });
+
+    testWidgets('a legacy AIza key is saved as it was typed', (tester) async {
+      await tester.pumpWidget(_app(storage));
+      await tester.pumpAndSettle();
+      await tester.enterText(keyField(), 'AIzaFAKE-fake_key');
+      await tapOk(tester);
+
+      expect(
+        await storage.readApiKey(provider: AiProvider.anthropic),
+        'AIzaFAKE-fake_key',
+      );
+    });
+
+    testWidgets('a key that cannot be sent is refused without being echoed', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(storage));
+      await tester.pumpAndSettle();
+      // Two halves of a key with a space between, as a note that wrapped
+      // it gives it back. (A single-line field already drops a line break.)
+      await tester.enterText(keyField(), 'sk-FAKE-first second-half');
+      await tapOk(tester);
+
+      expect(await storage.readApiKey(provider: AiProvider.anthropic), isNull);
+      expect(find.byType(AiAssistDialog), findsOneWidget, reason: 'not closed');
+      final error = keyTextField(tester).decoration!.errorText;
+      expect(error, l10nEn.aiAssistKeyMalformedLabel);
+      expect(error, isNot(contains('FAKE')));
+      expect(error, isNot(contains('second-half')));
+
+      // Typing again takes the refusal away, and a clean key saves.
+      await tester.enterText(keyField(), 'sk-FAKE-whole');
+      await tester.pump();
+      expect(keyTextField(tester).decoration!.errorText, isNull);
+      await tapOk(tester);
+      expect(
+        await storage.readApiKey(provider: AiProvider.anthropic),
+        'sk-FAKE-whole',
+      );
+    });
+
+    testWidgets('a refusal goes with the key when switching provider', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(storage));
+      await tester.pumpAndSettle();
+      await tester.enterText(keyField(), 'sk-FAKE first');
+      await tapOk(tester);
+      expect(
+        keyTextField(tester).decoration!.errorText,
+        l10nEn.aiAssistKeyMalformedLabel,
+      );
+
+      await tester.ensureVisible(find.text('OpenRouter'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OpenRouter'));
+      await tester.pumpAndSettle();
+
+      expect(keyTextField(tester).controller!.text, isEmpty);
+      expect(keyTextField(tester).decoration!.errorText, isNull);
+    });
+
+    testWidgets('a refusal goes with the key when the address moves to '
+        'another server', (tester) async {
+      await tester.pumpWidget(_app(storage));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.aiAssistProviderOwnServerLabel));
+      await tester.pumpAndSettle();
+      final endpointField = find.bySemanticsIdentifier(
+        'ai-assist-endpoint-field',
+      );
+      await tester.enterText(endpointField, 'http://192.168.1.5:11434');
+      await tester.enterText(
+        find.bySemanticsIdentifier('ai-assist-model-field'),
+        'fake-model',
+      );
+      await tester.enterText(keyField(), 'sk-FAKE first');
+      await tester.pump();
+      await tapOk(tester);
+      expect(
+        keyTextField(tester).decoration!.errorText,
+        l10nEn.aiAssistKeyMalformedLabel,
+      );
+
+      // The typed key belonged to the first server, so the field empties.
+      await tester.enterText(endpointField, 'http://192.168.1.9:11434');
+      await tester.pumpAndSettle();
+
+      expect(keyTextField(tester).controller!.text, isEmpty);
+      expect(keyTextField(tester).decoration!.errorText, isNull);
+    });
+
+    testWidgets('an empty key field saves nothing and refuses nothing', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(storage));
+      await tester.pumpAndSettle();
+      await tester.enterText(keyField(), '  \u2060 ');
+      await tapOk(tester);
+
+      expect(find.byType(AiAssistDialog), findsNothing);
+      expect(await storage.readApiKey(provider: AiProvider.anthropic), isNull);
+    });
+
+    testWidgets('the model list gets the cleaned key, and never a malformed '
+        'one', (tester) async {
+      final server = _Server.listing(const ['gemini-fake-model']);
+      await tester.pumpWidget(_app(storage, modelList: server.api));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.aiAssistProviderOwnServerLabel));
+      await tester.pumpAndSettle();
+
+      Future<void> commit(String endpoint) async {
+        await tester.enterText(
+          find.bySemanticsIdentifier('ai-assist-endpoint-field'),
+          endpoint,
+        );
+        await tester.pump();
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.enterText(keyField(), '\u2060AQ.FAKE-fake_key\u2060\n');
+      await commit(gemini);
+      await tester.enterText(keyField(), 'AQ.FAKE broken');
+      await commit('https://other.example.org/v1');
+
+      expect(server.authorizations, ['Bearer AQ.FAKE-fake_key', null]);
+    });
+
+    testWidgets('loading models with a malformed key says so on the key', (
+      tester,
+    ) async {
+      // A server that wants a key refuses the request made without one, and
+      // the sentence for that alone blames the address.
+      final server = _Server((url) => http.Response('', 401));
+      await tester.pumpWidget(_app(storage, modelList: server.api));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nEn.aiAssistProviderOwnServerLabel));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.bySemanticsIdentifier('ai-assist-endpoint-field'),
+        gemini,
+      );
+      await tester.enterText(keyField(), 'AQ.FAKE broken');
+      await tester.pumpAndSettle();
+      server.authorizations.clear();
+      await tester.ensureVisible(find.text(l10nEn.aiAssistLoadModelsLabel));
+      await tester.tap(find.text(l10nEn.aiAssistLoadModelsLabel));
+      await tester.pumpAndSettle();
+
+      expect(keyTextField(tester).controller!.text, 'AQ.FAKE broken');
+      expect(server.authorizations, [null]);
+      expect(
+        keyTextField(tester).decoration!.errorText,
+        l10nEn.aiAssistKeyMalformedLabel,
       );
     });
   });

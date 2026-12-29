@@ -4,17 +4,20 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
-import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
+import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/refresh_today_goals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
 import 'package:opennutritracker/core/utils/app_const.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 part 'settings_event.dart';
 
@@ -22,6 +25,10 @@ part 'settings_state.dart';
 
 class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   final log = Logger('SettingsBloc');
+
+  /// Counts the loads, which run side by side: only the latest may show its
+  /// result, or a slow one would bring back older settings.
+  int _latestLoad = 0;
 
   final GetConfigUsecase _getConfigUsecase;
   final AddConfigUsecase _addConfigUsecase;
@@ -45,9 +52,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     this._getTrackedDayUsecase,
     this._setDayBoundaryUsecase,
   ) : super(SettingsInitial()) {
-    on<LoadSettingsEvent>((event, emit) async {
-      emit(SettingsLoadingState());
-
+    Future<void> loadSettings(int load, Emitter<SettingsState> emit) async {
       final userConfig = await _getConfigUsecase.getConfig();
       final appVersion = await AppConst.getVersionNumber();
       final usesImperialUnits = userConfig.usesImperialUnits;
@@ -55,6 +60,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       final offCacheSizeBytes = await _cachedOffMealDataSource
           .getStorageSizeBytes();
 
+      if (load != _latestLoad) return;
       emit(
         SettingsLoadedState(
           appVersion,
@@ -66,9 +72,11 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           bodyWeightUnit: userConfig.bodyWeightUnit,
           showActivityTracking: userConfig.showActivityTracking,
           showMealMacros: userConfig.showMealMacros,
+          showMealKcalTargets: userConfig.showMealKcalTargets,
           notificationsEnabled: userConfig.notificationsEnabled,
           notificationHour: userConfig.notificationHour,
           notificationMinute: userConfig.notificationMinute,
+          reminderSkipsLoggedDays: userConfig.reminderSkipsLoggedDays,
           selectedLocale: userConfig.selectedLocale,
           offCacheCount: offCacheCount,
           offCacheSizeBytes: offCacheSizeBytes,
@@ -82,8 +90,22 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           healthImportEnabled: userConfig.healthImportEnabled,
           healthWorkoutKcalMultiplier: userConfig.healthWorkoutKcalMultiplier,
           defaultToRawFoodUnits: userConfig.defaultToRawFoodUnits,
+          customTrackersEnabled: userConfig.customTrackersEnabled,
         ),
       );
+    }
+
+    on<LoadSettingsEvent>((event, emit) async {
+      final load = ++_latestLoad;
+      emit(SettingsLoadingState());
+      try {
+        await loadSettings(load, emit);
+      } catch (error, stackTrace) {
+        log.severe('Loading the settings failed', error, stackTrace);
+        // Caught here, it no longer reaches crash reports on its own.
+        Sentry.captureException(error, stackTrace: stackTrace);
+        if (load == _latestLoad) emit(SettingsFailedState());
+      }
     });
   }
 
@@ -98,28 +120,34 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     );
   }
 
-  void setAppTheme(AppThemeEntity appTheme) async {
-    await _addConfigUsecase.setConfigAppTheme(appTheme);
+  Future<void> setAppTheme(AppThemeEntity appTheme) {
+    return _addConfigUsecase.setConfigAppTheme(appTheme);
   }
 
-  void setUsesImperialUnits(bool usesImperialUnits) {
-    _addConfigUsecase.setConfigUsesImperialUnits(usesImperialUnits);
+  Future<void> setUsesImperialUnits(bool usesImperialUnits) {
+    return _addConfigUsecase.setConfigUsesImperialUnits(usesImperialUnits);
   }
 
-  void setUsesImperialFoodUnits(bool usesImperial) {
-    _addConfigUsecase.setConfigUsesImperialFoodUnits(usesImperial);
+  Future<void> setUsesImperialFoodUnits(bool usesImperial) {
+    return _addConfigUsecase.setConfigUsesImperialFoodUnits(usesImperial);
   }
 
-  void setUsesImperialHeightUnits(bool usesImperial) {
-    _addConfigUsecase.setConfigUsesImperialHeightUnits(usesImperial);
+  Future<void> setUsesImperialHeightUnits(bool usesImperial) {
+    return _addConfigUsecase.setConfigUsesImperialHeightUnits(usesImperial);
   }
 
-  void setBodyWeightUnit(BodyWeightUnit unit) {
-    _addConfigUsecase.setConfigBodyWeightUnit(unit);
+  Future<void> setBodyWeightUnit(BodyWeightUnit unit) {
+    return _addConfigUsecase.setConfigBodyWeightUnit(unit);
   }
 
-  void setShowActivityTracking(bool showActivityTracking) {
-    _addConfigUsecase.setConfigShowActivityTracking(showActivityTracking);
+  Future<void> setShowActivityTracking(bool showActivityTracking) {
+    return _addConfigUsecase.setConfigShowActivityTracking(
+      showActivityTracking,
+    );
+  }
+
+  Future<void> setCustomTrackersEnabled(bool enabled) {
+    return _addConfigUsecase.setConfigCustomTrackersEnabled(enabled);
   }
 
   Future<void> setHealthImportEnabled(bool enabled) {
@@ -137,27 +165,35 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     return _addConfigUsecase.setConfigShowMealMacros(showMealMacros);
   }
 
+  Future<void> setShowMealKcalTargets(bool show) {
+    return _addConfigUsecase.setConfigShowMealKcalTargets(show);
+  }
+
   Future<void> setSelectedLocale(String? locale) =>
       _addConfigUsecase.setSelectedLocale(locale);
 
-  void setShowMicronutrients(bool show) {
-    _addConfigUsecase.setConfigShowMicronutrients(show);
+  Future<void> setShowMicronutrients(bool show) {
+    return _addConfigUsecase.setConfigShowMicronutrients(show);
   }
 
-  void setUsesKilojoules(bool usesKilojoules) {
-    _addConfigUsecase.setConfigUsesKilojoules(usesKilojoules);
+  Future<void> setUsesKilojoules(bool usesKilojoules) {
+    return _addConfigUsecase.setConfigUsesKilojoules(usesKilojoules);
   }
 
-  void setDefaultToRawFoodUnits(bool value) {
-    _addConfigUsecase.setConfigDefaultToRawFoodUnits(value);
+  Future<void> setDefaultToRawFoodUnits(bool value) {
+    return _addConfigUsecase.setConfigDefaultToRawFoodUnits(value);
   }
 
-  void setUseMaterialYou(bool useMaterialYou) {
-    _addConfigUsecase.setConfigUseMaterialYou(useMaterialYou);
+  Future<void> setCompactLayout(bool value) {
+    return _addConfigUsecase.setConfigCompactLayout(value);
   }
 
-  void setAccentColor(int? value) {
-    _addConfigUsecase.setConfigAccentColor(value);
+  Future<void> setUseMaterialYou(bool useMaterialYou) {
+    return _addConfigUsecase.setConfigUseMaterialYou(useMaterialYou);
+  }
+
+  Future<void> setAccentColor(int? value) {
+    return _addConfigUsecase.setConfigAccentColor(value);
   }
 
   Future<Map<String, int>?> getDiarySortPreferences() async {
@@ -173,8 +209,22 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   // since the follow-up, minutes 0-59 so shift workers on 04:30 (or
   // 03:45) can be exact. One write that also moves the tracked-day rows
   // onto the days their entries are now listed under (#1317).
+  //
+  // The move can make another date the logical today, so that day's row
+  // gets the live goals (#1441). Profiles that are not active are caught
+  // up by SwitchProfileUsecase when they are opened.
   Future<void> setDayStartOffset(int hours, int minutes) async {
+    final startedOn = ProfileStamp.now();
     await _setDayBoundaryUsecase.setDayBoundary(hours, minutes);
+    await withTrackedDayLockOnProfile(
+      RefreshTodayGoalsUsecase(
+        _getConfigUsecase,
+        _addTrackedDayUsecase,
+        _getKcalGoalUsecase,
+        _getMacroGoalUsecase,
+      ).refreshTodayGoals,
+      startedOn: startedOn,
+    );
   }
 
   Future<int> getDayStartOffsetHours() async {
@@ -211,6 +261,17 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     await _addConfigUsecase.setConfigKcalAdjustment(kcalAdjustment);
   }
 
+  /// The fixed daily kcal goal (#671), or null when the goal is calculated.
+  Future<double?> getFixedKcalGoal() async {
+    final config = await _getConfigUsecase.getConfig();
+    return config.userFixedKcalGoal;
+  }
+
+  /// Null clears the fixed goal, so the calculated goal applies again.
+  Future<void> setFixedKcalGoal(double? kcal) async {
+    await _addConfigUsecase.setConfigFixedKcalGoal(kcal);
+  }
+
   Future<int?> getDailyWaterGoalMl() async {
     final config = await _getConfigUsecase.getConfig();
     return config.dailyWaterGoalMl;
@@ -220,17 +281,64 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     await _addConfigUsecase.setConfigDailyWaterGoalMl(goalMl);
   }
 
+  /// Under the tracked-day lock, like [setMacroGramGoals]: a writer reads
+  /// the goals for a new row and records their mode in separate steps, and a
+  /// change in between would file percentage goals as grams or the reverse
+  /// (#642).
   Future<void> setMacroGoals(
     double carbGoalPct,
     double proteinGoalPct,
     double fatGoalPct,
   ) async {
-    await _addConfigUsecase.setConfigMacroGoalPct(
-      carbGoalPct.toInt() / 100,
-      proteinGoalPct.toInt() / 100,
-      fatGoalPct.toInt() / 100,
+    await withTrackedDayLockOnProfile(() async {
+      await _addConfigUsecase.setConfigMacroGoalPct(
+        carbGoalPct.toInt() / 100,
+        proteinGoalPct.toInt() / 100,
+        fatGoalPct.toInt() / 100,
+      );
+      // Saving a split switches gram goals off (#642). The grams are kept,
+      // so switching to grams again restores them.
+      await _addConfigUsecase.setConfigMacroGoalsInGrams(false);
+    });
+  }
+
+  /// #642: whether gram macro goals are in effect, and the stored grams
+  /// (kept while the split is in use). Stored grams that are not valid read
+  /// as null, so the dialog starts from the split instead.
+  Future<({bool inGrams, MacroGrams? grams})> getMacroGramGoals() async {
+    final config = await _getConfigUsecase.getConfig();
+    final carbs = config.userCarbGoalGrams;
+    final protein = config.userProteinGoalGrams;
+    final fat = config.userFatGoalGrams;
+    final stored =
+        MacroGramGoals.isValidGrams(carbs) &&
+            MacroGramGoals.isValidGrams(protein) &&
+            MacroGramGoals.isValidGrams(fat)
+        ? (carbs: carbs!, protein: protein!, fat: fat!)
+        : null;
+    return (inGrams: config.macroGramGoals != null, grams: stored);
+  }
+
+  /// #642: stores absolute macro goals in grams and switches to them. Under
+  /// the lock for the reason given at [setMacroGoals].
+  Future<void> setMacroGramGoals(
+    double carbGrams,
+    double proteinGrams,
+    double fatGrams,
+  ) async {
+    await withTrackedDayLockOnProfile(
+      () => _addConfigUsecase.setConfigMacroGoalGrams(
+        carbGrams,
+        proteinGrams,
+        fatGrams,
+      ),
     );
   }
+
+  /// Today's calorie goal before activities: what gram goals are compared
+  /// against, and what they start from on the first switch (#642).
+  Future<double> getKcalGoalWithoutActivities() =>
+      _getKcalGoalUsecase.getKcalGoal(totalKcalActivitiesParam: 0);
 
   // #150: per-meal kcal share configuration
   Future<Map<String, int>> getMealKcalSharesPct() async {
@@ -258,19 +366,80 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     );
   }
 
-  /// #173: read today's per-nutrient goal overrides from the stored
-  /// TrackedDayDBO row. The dialog uses these to pre-fill the sliders
-  /// so users see their previously-saved targets rather than defaults.
-  /// Returns nulls (and a null entity) when nothing has been logged
-  /// for the day yet.
-  Future<TrackedDayEntity?> getTodayTrackedDay(DateTime day) async {
-    return await _getTrackedDayUsecase.getTrackedDay(day);
+  /// The nutrient goals the user has saved, keyed by [NutrientGoalKeys]
+  /// (#1316). Null when they never saved any on this profile; empty when
+  /// they cleared them.
+  Future<Map<String, double>?> getUserNutrientGoals() async {
+    final config = await _getConfigUsecase.getConfig();
+    return config.userNutrientGoals;
   }
+
+  /// The goals the Nutrient goals screen opens at on [day], and saves back
+  /// where the user leaves them alone (#1316).
+  ///
+  /// Once goals have been saved these are the stored ones only. [day]'s own
+  /// row may have been created earlier, with goals the user has changed or
+  /// cleared since, and saving those would bring them back.
+  ///
+  /// Builds before #1316 kept goals only on the day they were set on. A
+  /// profile that has not saved any since gets those of the latest day, up
+  /// to [day], that has one, so a single Save carries them over.
+  Future<Map<String, double>> getNutrientGoalsToEdit(DateTime day) async {
+    final stored = await getUserNutrientGoals();
+    if (stored != null) return stored;
+
+    // Compared as calendar dates, not moments: a day created from the Diary
+    // holds a UTC midnight, which west of UTC falls on the evening before,
+    // so tomorrow's would count as today.
+    DateTime dateOf(DateTime d) => DateTime.utc(d.year, d.month, d.day);
+    final days = await _getTrackedDayUsecase.getTrackedDaysByRange(
+      DateTime(0),
+      DateTime(day.year, day.month, day.day, 23, 59, 59, 999),
+    );
+    days
+      ..removeWhere((d) => dateOf(d.day).isAfter(dateOf(day)))
+      ..sort((a, b) => dateOf(b.day).compareTo(dateOf(a.day)));
+    for (final trackedDay in days) {
+      final goals = trackedDay.nutrientGoals;
+      if (goals.isNotEmpty) return goals;
+    }
+    return const {};
+  }
+
+  /// Puts the stored nutrient goals on [day]'s row, as [updateTrackedDay]
+  /// does with the kcal and macro goals (#1316). For after an import, which
+  /// can restore goals that a row already on the device does not have.
+  /// Leaves the row alone when no goals were ever saved.
+  Future<void> applyUserNutrientGoals(DateTime day) =>
+      withTrackedDayLockOnProfile(() async {
+        final goals = await getUserNutrientGoals();
+        if (goals == null) return;
+        await _addTrackedDayUsecase.updateDayNutrientGoals(
+          day,
+          fibreGoal: goals[NutrientGoalKeys.fibre],
+          satFatGoal: goals[NutrientGoalKeys.satFat],
+          sugarsGoal: goals[NutrientGoalKeys.sugars],
+          sodiumGoal: goals[NutrientGoalKeys.sodium],
+          calciumGoal: goals[NutrientGoalKeys.calcium],
+          ironGoal: goals[NutrientGoalKeys.iron],
+          potassiumGoal: goals[NutrientGoalKeys.potassium],
+          vitaminDGoal: goals[NutrientGoalKeys.vitaminD],
+          vitaminB12Goal: goals[NutrientGoalKeys.vitaminB12],
+          magnesiumGoal: goals[NutrientGoalKeys.magnesium],
+          clearAll: true,
+        );
+      });
 
   /// #173 (+follow-up): persist user-set per-nutrient goals to today's
   /// tracked-day row. Must be called after ensuring the row exists (the
   /// macro updateTrackedDay flow takes care of creating it). Accepts
   /// the original three nutrients plus the seven from the follow-up.
+  ///
+  /// #1316: also stores them as the profile's nutrient goals, which every
+  /// tracked day created afterwards starts with. With [clearAll] they
+  /// replace the stored goals, so a nutrient left null goes back to its
+  /// default; without it, only the non-null ones are changed. Days that
+  /// already exist, other than [day], keep the goals they have.
   Future<void> setTodayNutrientGoals(
     DateTime day, {
     double? fibreGoal,
@@ -285,8 +454,29 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     double? magnesiumGoal,
     bool clearAll = false,
   }) async {
-    await withTrackedDayLockOnProfile(
-      () => _addTrackedDayUsecase.updateDayNutrientGoals(
+    final entered = {
+      NutrientGoalKeys.fibre: fibreGoal,
+      NutrientGoalKeys.satFat: satFatGoal,
+      NutrientGoalKeys.sugars: sugarsGoal,
+      NutrientGoalKeys.sodium: sodiumGoal,
+      NutrientGoalKeys.calcium: calciumGoal,
+      NutrientGoalKeys.iron: ironGoal,
+      NutrientGoalKeys.potassium: potassiumGoal,
+      NutrientGoalKeys.vitaminD: vitaminDGoal,
+      NutrientGoalKeys.vitaminB12: vitaminB12Goal,
+      NutrientGoalKeys.magnesium: magnesiumGoal,
+    };
+    // Under the same lock and profile check as the row, so a profile
+    // switch cannot put the goals on one profile and the row on another.
+    await withTrackedDayLockOnProfile(() async {
+      final goals = {
+        if (!clearAll) ...?await getUserNutrientGoals(),
+        for (final MapEntry(:key, :value) in entered.entries) key: ?value,
+      };
+      await _addConfigUsecase.setConfigUserNutrientGoals(
+        NutrientGoalKeys.sanitise(goals),
+      );
+      await _addTrackedDayUsecase.updateDayNutrientGoals(
         day,
         fibreGoal: fibreGoal,
         satFatGoal: satFatGoal,
@@ -299,8 +489,8 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         vitaminB12Goal: vitaminB12Goal,
         magnesiumGoal: magnesiumGoal,
         clearAll: clearAll,
-      ),
-    );
+      );
+    });
   }
 
   Future<void> updateTrackedDay(DateTime day) =>

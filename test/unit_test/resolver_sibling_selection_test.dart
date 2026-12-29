@@ -49,8 +49,8 @@ import '../fixture/backend_sibling_fixtures.dart';
 /// groups on them pin the tie-break; the last groups pin the app's answer
 /// on `BackendPoolFixtures`' real pools, through the data source's cut
 /// and then the resolver — and that the survivors and the resolver apply
-/// one rule, so the resolver's pick from the whole pool is inside the
-/// twenty, up to what the cut does not read. The portions are fetched
+/// one rule, so the resolver's pick from the whole pool is on the page,
+/// up to what the cut does not read. The portions are fetched
 /// after it, and until the backend's `2026-09-13_food_summary_has_portion`
 /// migration that was the whole of them: `muffins` was lost at the cut,
 /// twenty portionless rows titled exactly "Muffins" ahead of the survey's
@@ -58,12 +58,12 @@ import '../fixture/backend_sibling_fixtures.dart';
 /// boolean shadow of the count, and for the resolver's page
 /// (`forResolution`, which is every cut in this file) the cut takes the
 /// resolver's penalty off a row without and reads a row with one first
-/// among equals; what it still cannot rank is the count among rows that
-/// carry one, and the translation row's source (see
-/// `rankAndTruncateFoodsByName`). Every pool is pinned with the flag as
-/// the backend will send it and without it as the backend sends it
-/// today; the last groups pin the miss without the flag, its closure with
-/// it, and what is left. The Food tab's page is cut with the flag unread
+/// among equals; where the count decides who leads it keeps every row in
+/// question (#1231), and what it still does not read is the translation
+/// row's source (see `rankAndTruncateFoodsByName`). Every pool is pinned
+/// with the flag as the backend will send it and without it as the backend
+/// sends it today; the last groups pin the miss without the flag, its
+/// closure with it, and what is left. The Food tab's page is cut with the flag unread
 /// (#1164); `sp_food_data_source_ranking_test` pins that.
 List<MealEntity> resolve(
   String query, {
@@ -223,8 +223,8 @@ void main() {
 
   group('auto-select among equal text scores', () {
     // Each family's siblings tie on the text score for the one-word query,
-    // so the winner is the tie-break's: the shortest description, then
-    // the most labelled portions.
+    // so the winner is the tie-break's: the shortest description, give or
+    // take two characters (#1231), then the most labelled portions.
     test('apple resolves to Apple, raw', () {
       // 10 characters against 12 for dried and for baked.
       expect(
@@ -241,17 +241,15 @@ void main() {
       );
     });
 
-    test('rye over white: the shorter description beats more portions', () {
+    test('white over rye: two letters are no reason, the portions are', () {
       // "Bread, white" carries 7 deliverable portions to rye's 5 and is
-      // the everyday form; "Bread, rye" is two characters shorter. The
-      // only family in these fixtures where the two keys disagree, so the
-      // real-row proof that the length is consulted before the portions:
-      // the pool is listed rye first, but reversing it changes nothing.
-      // On the pool the app is handed rye leads the hundred and is the
-      // app's answer too; see the real-pool group below.
+      // the everyday form; "Bread, rye" is two characters shorter, which
+      // the resolver reads as equally short since #1231. Until then rye
+      // won here. The pool is listed rye first; reversing it changes
+      // nothing.
       expect(
         names(resolve('bread', backend: BackendSiblingFixtures.bread)).first,
-        'Bread, rye',
+        'Bread, white',
       );
       expect(
         names(
@@ -260,7 +258,7 @@ void main() {
             backend: BackendSiblingFixtures.bread.reversed.toList(),
           ),
         ).first,
-        'Bread, rye',
+        'Bread, white',
       );
       expect(
         scoreMealForResolution(BackendSiblingFixtures.breadRye, 'bread'),
@@ -800,20 +798,18 @@ void main() {
       );
     });
 
-    test('bread resolves to Bread, rye', () {
-      // The miss c78b5a38 pinned on two rows is the app's answer: the
-      // hundred are all titled "Bread", rye leads them at ten characters,
-      // and white, the everyday form, is twelve. Rye, soy and nut are ten
-      // each; rye carries 5 portions to nut's 2 and ties soy's 5, so the
-      // last key — the backend's order, which is id order — is what puts
-      // rye ahead of soy. Before Backend#10 rye was rank 157 and never
-      // arrived, and the app landed on "Bread, pita".
+    test('bread resolves to Bread, white', () {
+      // The hundred are all titled "Bread" and rye, soy and nut lead them
+      // at ten characters. White, the everyday form, is twelve, which
+      // counts as equally short (#1231), and has the most portions of the
+      // records that do: 7, to 6 for onion and 5 for rye and soy. Until
+      // #1231 rye won on its two letters.
       expectPick(
         'bread',
         BackendPoolFixtures.bread,
         BackendPoolFixtures.breadPortions,
-        name: 'Bread, rye',
-        id: BackendPoolFixtures.breadRye,
+        name: 'Bread, white',
+        id: BackendPoolFixtures.breadWhite,
       );
       final ranked = resolve(
         'bread',
@@ -827,14 +823,15 @@ void main() {
         ),
       );
       expect(names(ranked).take(4), [
+        'Bread, white',
+        'Bread, onion',
         'Bread, rye',
         'Bread, soy',
-        'Bread, nut',
-        'Bread, pita',
       ]);
-      expect(ranked[0].portions, hasLength(5));
-      expect(ranked[1].portions, hasLength(5));
-      expect(ranked[2].portions, hasLength(2));
+      expect(ranked[0].portions, hasLength(7));
+      expect(ranked[1].portions, hasLength(6));
+      expect(ranked[2].portions, hasLength(5));
+      expect(ranked[3].portions, hasLength(5));
     });
 
     test(
@@ -1183,8 +1180,8 @@ void main() {
     test('what the translation cut does not read: the source', () {
       // `rankAndTruncateTranslationRows` is handed each row's source and
       // scores the description alone; the resolver takes 0.03 off a
-      // machine translation. Twenty machine rows of seventeen characters
-      // and one native row of nineteen, all titled "Milch", all with a
+      // machine translation. Twenty machine rows of eighteen characters
+      // and one native row of twenty-one, all titled "Milch", all with a
       // portion: over the whole pool the native row is alone at 1.0, the
       // cut ties the twenty-one on the title, keeps the twenty shorter
       // ones, and the resolver logs a machine row at 0.97. On the live
@@ -1208,7 +1205,7 @@ void main() {
             'Milch, Variante ${i.toString().padLeft(2, '0')}',
             SPConst.translationSourceMachine,
           ),
-        row(99, 'Milch, Vollmilch xy', 'native'),
+        row(99, 'Milch, Vollmilch wxyz', 'native'),
       ];
       final portions = {
         for (final r in rows) r[SPConst.translationFoodId] as int: 1,
@@ -1230,7 +1227,7 @@ void main() {
         backend: [for (final r in survivors) entity(r)],
       ).first;
 
-      expect(fromPool.name, 'Milch, Vollmilch xy');
+      expect(fromPool.name, 'Milch, Vollmilch wxyz');
       expect(fromPool.machineTranslatedName, isFalse);
       expect(scoreMealForResolution(fromPool, query), 1.0);
       expect(
@@ -1260,9 +1257,8 @@ void main() {
     // the cut reads that column where it is sent, takes the resolver's
     // penalty off a row without a portion and puts a row with one first
     // among equals, and the same tests pin the closure with the flag.
-    // What the flag cannot carry is the count, so a portion-bearing pick
-    // can still trail twenty rows that tie it on score, length and the
-    // flag with fewer portions each; the last test but one pins that.
+    // What the flag cannot carry is the count, so where the count decides
+    // who leads, the page holds every row in question (#1231).
     // (The translation cut's blindness to the row's source is pinned in
     // the German group.)
     test('a qualifier named by inflection: cheesy potato', () {
@@ -1420,20 +1416,14 @@ void main() {
       expect(scoreMealForResolution(fromFlaggedPage, query), 1.0);
     });
 
-    test('what the flag cannot carry: the count among rows that have one', () {
+    test('what the flag cannot carry, the page does: the count', () {
       // Twenty-one survey-style rows titled "Chicken breast", every one
       // the same length, every one with a portion — the last sent with
       // nine, the rest with one. The resolver's second key is the count,
       // so over the whole pool it picks the last; the cut's key is the
       // flag, which the twenty-one tie on, so the backend's order decides
-      // and the last is twenty-first. This is what #1190 leaves open,
-      // stated exactly: twenty rows tying the pick on score, length and
-      // the flag with fewer portions each. No pinned pool has it — the
-      // group above asserts the flagged pick inside the twenty on every
-      // one — and it needs twenty same-length, same-scoring siblings that
-      // all carry a portion, where the largest such group on the fetched
-      // pools is eleven ("Rice, …" at 36 characters). Closing it would
-      // need the count on the row, not the flag.
+      // and the last is twenty-first. #1190 left that open. Since #1231
+      // the cut does not go through such a tie: all twenty-one stay.
       const query = 'chicken breast';
       SpFoodDTO row(int id, String name) => SpFoodDTO.fromJson({
         SPConst.foodId: id,
@@ -1467,9 +1457,9 @@ void main() {
 
       expect(fromPool.code, '20');
       expect(fromPool.portions, hasLength(9));
-      expect(survivors.map((r) => r.foodId), isNot(contains(20)));
-      expect(fromPage.code, '0');
-      expect(fromPage.portions, hasLength(1));
+      expect(survivors.map((r) => r.foodId), contains(20));
+      expect(fromPage.code, '20');
+      expect(fromPage.portions, hasLength(9));
       expect(scoreMealForResolution(fromPage, query), 1.0);
     });
 

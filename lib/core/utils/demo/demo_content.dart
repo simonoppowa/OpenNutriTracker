@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_custom_activity_template_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_custom_activity_templates_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/utils/demo/unsplash_attribution.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
@@ -152,10 +153,10 @@ Future<MealEntity> _meal(
   double? vitaminB6100,
   double? vitaminB12100,
   double? niacin100,
-  // A curated Unsplash photo id (see unsplash_attribution.dart) — every
-  // demo food gets one, so this isn't optional the way a real OFF/FDC
-  // search result's photo would be.
-  required String photoId,
+  // A curated Unsplash photo id (see unsplash_attribution.dart), or null
+  // for a food with no fitting photo: it shows the plain food icon rather
+  // than a photo of another food.
+  required String? photoId,
 }) async {
   final code = IdGenerator.getUniqueID();
   return MealEntity(
@@ -167,7 +168,9 @@ Future<MealEntity> _meal(
     // render time. MealEntity prefers localImagePath when it is set.
     thumbnailImageUrl: null,
     mainImageUrl: null,
-    localImagePath: await _importMealPhoto(photoId, code),
+    localImagePath: photoId == null
+        ? null
+        : await _importMealPhoto(photoId, code),
     mealQuantity: null,
     mealUnit: 'g',
     servingQuantity: null,
@@ -229,7 +232,7 @@ Future<DemoFoods> buildDemoFoods() async {
   );
   final brownRice = await _meal(
     'Brown rice',
-    photoId: '1593357849627-cbbc9fda6b05',
+    photoId: null,
     kcal100: 123,
     carbs100: 26,
     fat100: 1,
@@ -252,7 +255,7 @@ Future<DemoFoods> buildDemoFoods() async {
   // unrealistically large gram amount (900g+ was showing up in testing).
   final wholegrainBread = await _meal(
     'Wholegrain bread',
-    photoId: '1552056413-b8b5eed0170b',
+    photoId: null,
     kcal100: 265,
     carbs100: 49,
     fat100: 3.5,
@@ -347,7 +350,7 @@ Future<DemoFoods> buildDemoFoods() async {
   );
   final almonds = await _meal(
     'Almonds',
-    photoId: '1627820752174-acae1b399128',
+    photoId: null,
     kcal100: 579,
     carbs100: 22,
     fat100: 50,
@@ -404,7 +407,7 @@ Future<DemoFoods> buildDemoFoods() async {
   );
   final broccoli = await _meal(
     'Broccoli',
-    photoId: '1646161762904-043f71f256f1',
+    photoId: null,
     kcal100: 35,
     carbs100: 7,
     fat100: 0.4,
@@ -730,10 +733,16 @@ Future<void> seedRecipes(DateTime now, DemoFoods foods) async {
   }
 }
 
+/// Skipped when a template of that name exists: templates are saved by name
+/// in a library every profile shares, so this would overwrite a user's own.
 Future<void> seedCustomActivityTemplate() async {
+  const name = 'Gym session';
+  final saved = await locator<GetCustomActivityTemplatesUsecase>()
+      .getAllTemplates();
+  if (saved.any((template) => template.name == name)) return;
   await locator<AddCustomActivityTemplateUsecase>().addTemplate(
     const CustomActivityTemplateEntity(
-      name: 'Gym session',
+      name: name,
       typicalKcal: 400,
       notes: 'Full-body strength training',
     ),

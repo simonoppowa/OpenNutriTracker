@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/activity_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/placeholder_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/share_qr_dialog.dart';
+import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_activity/presentation/add_activity_screen.dart';
@@ -19,7 +20,9 @@ class ActivityVerticalList extends StatefulWidget {
   final Function(BuildContext, UserActivityEntity) onItemLongPressedCallback;
   final Function(BuildContext, UserActivityEntity)? onItemTappedCallback;
   final Function(bool isDragging)? onItemDragCallback;
-  final Function(UserActivityEntity)? onCopyActivityCallback;
+
+  /// Copies the whole section: one call, so that it can be one step.
+  final Function(List<UserActivityEntity>)? onCopyActivitiesCallback;
 
   const ActivityVerticalList({
     super.key,
@@ -29,7 +32,7 @@ class ActivityVerticalList extends StatefulWidget {
     required this.onItemLongPressedCallback,
     this.onItemTappedCallback,
     this.onItemDragCallback,
-    this.onCopyActivityCallback,
+    this.onCopyActivitiesCallback,
   });
 
   @override
@@ -39,11 +42,16 @@ class ActivityVerticalList extends StatefulWidget {
 class _ActivityVerticalListState extends State<ActivityVerticalList> {
   @override
   Widget build(BuildContext context) {
+    final spacing = DaySpacing.of(context);
     return Column(
       children: [
         Container(
-          padding: const EdgeInsets.fromLTRB(
-              Dimens.spacing16, Dimens.spacing16, Dimens.spacing16, Dimens.spacing8),
+          padding: EdgeInsets.fromLTRB(
+            Dimens.spacing16,
+            spacing.activityHeaderTop,
+            Dimens.spacing16,
+            spacing.headerBottom,
+          ),
           alignment: Alignment.centerLeft,
           child: Row(
             children: [
@@ -54,22 +62,25 @@ class _ActivityVerticalListState extends State<ActivityVerticalList> {
               ),
               const SizedBox(width: Dimens.spacing8),
               Expanded(
-                child: AutoSizeText(
-                  widget.title,
-                  maxLines: 1,
-                  minFontSize: 14,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleLarge,
+                // A heading screen readers can jump between.
+                child: Semantics(
+                  header: true,
+                  child: AutoSizeText(
+                    widget.title,
+                    maxLines: 1,
+                    minFontSize: 14,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                 ),
               ),
               const SizedBox(width: Dimens.spacing8),
               PopupMenuButton<_ActivityPopupMenuSelection>(
+                tooltip: S.of(context).sectionOptionsLabel(widget.title),
                 onSelected: (_ActivityPopupMenuSelection selection) async {
                   switch (selection) {
                     case _ActivityPopupMenuSelection.onCopy:
-                      for (final activity in widget.userActivityList) {
-                        widget.onCopyActivityCallback!(activity);
-                      }
+                      widget.onCopyActivitiesCallback!(widget.userActivityList);
                     case _ActivityPopupMenuSelection.onShare:
                       if (context.mounted) {
                         final code = SharedActivityPayload
@@ -94,7 +105,7 @@ class _ActivityVerticalListState extends State<ActivityVerticalList> {
                 },
                 itemBuilder: (BuildContext context) =>
                     <PopupMenuEntry<_ActivityPopupMenuSelection>>[
-                  if (widget.onCopyActivityCallback != null &&
+                  if (widget.onCopyActivitiesCallback != null &&
                       widget.userActivityList.isNotEmpty)
                     PopupMenuItem<_ActivityPopupMenuSelection>(
                       value: _ActivityPopupMenuSelection.onCopy,

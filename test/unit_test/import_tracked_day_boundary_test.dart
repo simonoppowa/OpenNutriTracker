@@ -37,6 +37,7 @@ import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
+import 'package:opennutritracker/core/utils/day_range.dart';
 import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -315,16 +316,18 @@ void main() {
     '${tempDir.path}/backup.zip',
   ).writeAsBytesSync(ZipEncoder().encode(archive));
 
-  Future<Archive> export(ExportFormat format) => exporter.assembleArchive(
-    format: format,
-    userActivityJsonFileName: ExportImportBloc.userActivityJsonFileName,
-    userIntakeJsonFileName: ExportImportBloc.userIntakeJsonFileName,
-    trackedDayJsonFileName: ExportImportBloc.trackedDayJsonFileName,
-    recipeJsonFileName: ExportImportBloc.recipeJsonFileName,
-    weightLogJsonFileName: ExportImportBloc.weightLogJsonFileName,
-    customActivityTemplateJsonFileName:
-        ExportImportBloc.customActivityTemplateJsonFileName,
-  );
+  Future<Archive> export(ExportFormat format, {DayRange? range}) =>
+      exporter.assembleArchive(
+        format: format,
+        range: range,
+        userActivityJsonFileName: ExportImportBloc.userActivityJsonFileName,
+        userIntakeJsonFileName: ExportImportBloc.userIntakeJsonFileName,
+        trackedDayJsonFileName: ExportImportBloc.trackedDayJsonFileName,
+        recipeJsonFileName: ExportImportBloc.recipeJsonFileName,
+        weightLogJsonFileName: ExportImportBloc.weightLogJsonFileName,
+        customActivityTemplateJsonFileName:
+            ExportImportBloc.customActivityTemplateJsonFileName,
+      );
 
   Future<bool> import(ExportFormat format) => format == ExportFormat.json
       ? importer.importData(
@@ -412,6 +415,117 @@ void main() {
 
     expectRideMovedOff('2026-10-05');
     expect(trackedDayBox.get('2026-10-04')?.calorieGoal, 2150);
+  });
+
+  for (final format in ExportFormat.values) {
+    test('a ${format.name} gram-goal backup made under 00:00 restored onto a '
+        'percentage profile under 04:00 moves the ride\'s kcal but leaves its '
+        'gram goals alone (#642)', () async {
+      await boundary(0);
+      await config.setConfigMacroGoalGrams(20, 120, 140);
+      await activities.addUserActivity(rideAt(DateTime(2026, 10, 5, 2)));
+      // Gram goals don't follow the ride: only the kcal goal holds its 150.
+      await trackedDayBox.put(
+        '2026-10-05',
+        rideRow(DateTime(2026, 10, 5))
+          ..carbsGoal = 20
+          ..proteinGoal = 120
+          ..fatGoal = 140
+          ..macroGoalsInGrams = true,
+      );
+      writeArchive(await export(format));
+
+      await trackedDayBox.clear();
+      await activityBox.clear();
+      await config.setConfigMacroGoalsInGrams(false);
+      await boundary(4);
+
+      expect(await import(format), isTrue);
+
+      // At 04:00 the ride is listed on the 4th.
+      final left = trackedDayBox.get('2026-10-05')!;
+      final moved = trackedDayBox.get('2026-10-04')!;
+      expect(left.calorieGoal, 2000);
+      expect(moved.calorieGoal, 2150);
+      for (final row in [left, moved]) {
+        expect(row.carbsGoal, 20);
+        expect(row.proteinGoal, 120);
+        expect(row.fatGoal, 140);
+        expect(row.macroGoalsInGrams, isTrue);
+      }
+    });
+
+    test('a ${format.name} percentage backup restored onto a gram-goal '
+        'profile still moves the split\'s share of the ride with it '
+        '(#642)', () async {
+      await boundary(0);
+      await activities.addUserActivity(rideAt(DateTime(2026, 10, 5, 2)));
+      // No mode, as on a row from before gram goals.
+      await trackedDayBox.put('2026-10-05', rideRow(DateTime(2026, 10, 5)));
+      writeArchive(await export(format));
+
+      await trackedDayBox.clear();
+      await activityBox.clear();
+      await config.setConfigMacroGoalGrams(20, 120, 140);
+      await boundary(4);
+
+      expect(await import(format), isTrue);
+
+      expectRideMovedOff('2026-10-05');
+      expect(trackedDayBox.get('2026-10-04')!.carbsGoal, 250);
+    });
+  }
+
+  test('a backup of a day set in grams keeps that when the exporting profile '
+      'is back on percentages (#642)', () async {
+    await boundary(0);
+    await activities.addUserActivity(rideAt(DateTime(2026, 10, 5, 2)));
+    await trackedDayBox.put(
+      '2026-10-05',
+      rideRow(DateTime(2026, 10, 5))
+        ..carbsGoal = 20
+        ..macroGoalsInGrams = true,
+    );
+    // The archive's goal settings say percentages.
+    writeArchive(await export(ExportFormat.json));
+    await trackedDayBox.clear();
+    await activityBox.clear();
+    await boundary(4);
+
+    expect(await import(ExportFormat.json), isTrue);
+
+    expect(trackedDayBox.get('2026-10-05')!.calorieGoal, 2000);
+    expect(trackedDayBox.get('2026-10-05')!.carbsGoal, 20);
+    expect(trackedDayBox.get('2026-10-04')!.carbsGoal, 20);
+  });
+
+  test('a macro goal mode that is no boolean rejects the archive before it '
+      'writes anything (#642)', () async {
+    final archive = Archive()
+      ..addFile(
+        ArchiveFile.string(ExportImportBloc.userActivityJsonFileName, '[]'),
+      )
+      ..addFile(
+        ArchiveFile.string(ExportImportBloc.userIntakeJsonFileName, '[]'),
+      )
+      ..addFile(
+        ArchiveFile.string(
+          ExportImportBloc.trackedDayJsonFileName,
+          jsonEncode([
+            {
+              ...rideRow(DateTime(2026, 10, 5)).toJson(),
+              'macroGoalsInGrams': 'yes',
+            },
+          ]),
+        ),
+      );
+    writeArchive(archive);
+
+    await expectLater(
+      import(ExportFormat.json),
+      throwsA(isA<ExportImportFailure>()),
+    );
+    expect(trackedDayBox.isEmpty, isTrue);
   });
 
   test('a device ride whose row the archive replaces keeps its credit, '
@@ -552,5 +666,190 @@ void main() {
       throwsA(isA<ExportImportFailure>()),
     );
     expect(activityBox.isEmpty, isTrue);
+  });
+
+  group('the export of a period (#694)', () {
+    // 04:00 days, so a food logged at 02:00 belongs to the day before.
+    final range = DayRange(DateTime(2026, 10, 4), DateTime(2026, 10, 6));
+
+    /// Entries on both edges and just outside them; a goal row for each day
+    /// from the 2nd to the 7th.
+    Future<void> fillDiary() async {
+      await boundary(4);
+      for (final at in [
+        DateTime(2026, 10, 4, 2), // listed on the 3rd
+        DateTime(2026, 10, 4, 4), // first moment of the 4th
+        DateTime(2026, 10, 7, 3, 59), // last minute of the 6th
+        DateTime(2026, 10, 7, 4), // listed on the 7th
+      ]) {
+        await intakes.addIntake(toastAt(at));
+      }
+      await activities.addUserActivity(rideAt(DateTime(2026, 10, 4, 3)));
+      await activities.addUserActivity(rideAt(DateTime(2026, 10, 6, 18)));
+      for (var day = 2; day <= 7; day++) {
+        await trackedDayBox.put(
+          '2026-10-0$day',
+          toastRow(DateTime(2026, 10, day)),
+        );
+      }
+    }
+
+    String text(Archive archive, String name) =>
+        utf8.decode(archive.findFile(name)!.content as List<int>);
+
+    test('holds the entries listed on its days and only their rows', () async {
+      await fillDiary();
+
+      final json = await export(ExportFormat.json, range: range);
+
+      expect(
+        (jsonDecode(text(json, 'user_intake.json')) as List).map(
+          (row) => row['dateTime'],
+        ),
+        ['2026-10-04T04:00:00.000', '2026-10-07T03:59:00.000'],
+      );
+      expect(
+        (jsonDecode(text(json, 'user_activity.json')) as List).map(
+          (row) => row['date'],
+        ),
+        ['2026-10-06T18:00:00.000'],
+      );
+      // Nothing is listed on the 5th: its row would read as 0 kcal eaten.
+      expect(
+        (jsonDecode(text(json, 'user_tracked_day.json')) as List).map(
+          (row) => row['day'],
+        ),
+        ['2026-10-04T00:00:00.000', '2026-10-06T00:00:00.000'],
+      );
+      // Nothing about the profile goes along.
+      expect(json.files.map((file) => file.name), [
+        'user_activity.json',
+        'user_intake.json',
+        'user_tracked_day.json',
+        'tracked_day_boundary.json',
+      ]);
+    });
+
+    test('goes by the clock an entry was logged on (#1309)', () async {
+      // 23:30 on the 3rd and 22:30 on the 6th in UTC-3, read further east.
+      for (final at in [
+        DateTime.utc(2026, 10, 4, 2, 30),
+        DateTime.utc(2026, 10, 7, 1, 30),
+      ]) {
+        await intakes.upsertAllIntakeDBOs([
+          IntakeDBO.fromIntakeEntity(toastAt(at.toLocal()))
+            ..loggedUtcOffsetMinutes = -180,
+        ]);
+        final ride = UserActivityDBO.fromUserActivityEntity(
+          rideAt(at.toLocal()),
+        );
+        await activityBox.add(
+          UserActivityDBO(
+            ride.id,
+            ride.duration,
+            ride.burnedKcal,
+            ride.date,
+            ride.physicalActivityDBO,
+            loggedUtcOffsetMinutes: -180,
+          ),
+        );
+      }
+
+      final json = await export(ExportFormat.json, range: range);
+
+      for (final (name, field) in [
+        ('user_intake.json', 'dateTime'),
+        ('user_activity.json', 'date'),
+      ]) {
+        expect(
+          (jsonDecode(text(json, name)) as List).map((row) => row[field]),
+          ['2026-10-06T22:30:00.000'],
+          reason: name,
+        );
+      }
+    });
+
+    test('takes the row stored for a day after a zone change', () async {
+      await fillDiary();
+      // Midnights written further east read as the evening before here, so
+      // only a row's key still names its day (#1309).
+      for (var day = 2; day <= 7; day++) {
+        await trackedDayBox.put(
+          '2026-10-0$day',
+          toastRow(DateTime(2026, 10, day - 1, 19))..calorieGoal = 2000.0 + day,
+        );
+      }
+
+      final json = await export(ExportFormat.json, range: range);
+      final csv = await export(ExportFormat.csv, range: range);
+
+      expect(
+        (jsonDecode(text(json, 'user_tracked_day.json')) as List).map(
+          (row) => (row['day'], row['calorieGoal']),
+        ),
+        [('2026-10-04T00:00:00.000', 2004), ('2026-10-06T00:00:00.000', 2006)],
+      );
+      expect(text(csv, 'user_tracked_day.csv').trim().split('\n').skip(1), [
+        startsWith('2026-10-04T00:00:00.000,2004,'),
+        startsWith('2026-10-06T00:00:00.000,2006,'),
+      ]);
+    });
+
+    test('as CSV has a header and one line per day with an entry', () async {
+      await fillDiary();
+
+      final csv = await export(ExportFormat.csv, range: range);
+
+      expect(text(csv, 'user_tracked_day.csv').trim().split('\n'), [
+        'day,calorie_goal,calories_tracked,carbs_goal,carbs_tracked,'
+            'fat_goal,fat_tracked,protein_goal,protein_tracked,'
+            'macro_goals_in_grams',
+        // Empty: these rows never recorded a macro mode (#642).
+        '2026-10-04T00:00:00.000,2000,200,250,40,70,2,100,6,',
+        '2026-10-06T00:00:00.000,2000,200,250,40,70,2,100,6,',
+      ]);
+      expect(text(csv, 'user_intake.csv').trim().split('\n'), hasLength(3));
+      expect(text(csv, 'user_activity.csv').trim().split('\n'), hasLength(2));
+    });
+
+    test('of days without entries has no rows', () async {
+      await fillDiary();
+
+      final csv = await export(
+        ExportFormat.csv,
+        range: DayRange(DateTime(2026, 10, 5), DateTime(2026, 10, 5)),
+      );
+
+      for (final name in [
+        'user_intake.csv',
+        'user_activity.csv',
+        'user_tracked_day.csv',
+      ]) {
+        expect(text(csv, name).trim().split('\n'), hasLength(1), reason: name);
+      }
+    });
+
+    for (final format in ExportFormat.values) {
+      test('as ${format.name} imports without touching other days', () async {
+        await fillDiary();
+        writeArchive(await export(format, range: range));
+        await trackedDayBox.delete('2026-10-04');
+        final other = trackedDayBox.get('2026-10-07')!..calorieGoal = 1234;
+        await other.save();
+
+        expect(await import(format), isTrue);
+
+        expect(trackedDayBox.get('2026-10-04')?.caloriesTracked, 200);
+        expect(trackedDayBox.get('2026-10-07')?.calorieGoal, 1234);
+        expect(await intakes.getAllIntakesDBO(), hasLength(4));
+      });
+    }
+
+    test('names its days in the file name', () {
+      expect(
+        ExportImportBloc.rangeExportZipFileName(range),
+        'opennutritracker-export-2026-10-04-to-2026-10-06.zip',
+      );
+    });
   });
 }

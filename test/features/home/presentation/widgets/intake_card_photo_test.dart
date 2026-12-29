@@ -16,7 +16,7 @@ import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/intake_card.dart';
-import 'package:opennutritracker/core/presentation/widgets/local_user_image.dart';
+import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -161,8 +161,8 @@ void main() {
       final before = await oldImage.toByteData();
       expect(before!.getUint8(0), 255);
       expect(await importPhoto('same-slug', black: true), photo);
-      // The existing editor evicts the overwritten file before saving metadata.
-      await FileImage(File(await UserImageStorage.absolutePath(photo))).evict();
+      // The editor says so when it overwrites a photo.
+      await UserImage.photoChanged(photo);
       await library.saveCustomMeal(
         MealDBO.fromMealEntity(meal(photo: photo, current: true)),
       );
@@ -200,19 +200,19 @@ void main() {
       await tester.pumpWidget(surface(entry(MealSourceEntity.off)));
       await tester.pumpAndSettle();
       expect(
-        tester.widget<LocalUserImage>(find.byType(LocalUserImage)).relativePath,
+        tester.widget<UserImage>(find.byType(UserImage)).storedPath,
         snapshotPhoto,
       );
       await tester.pumpWidget(surface(entry(MealSourceEntity.custom)));
       await tester.pumpAndSettle();
       expect(
-        tester.widget<LocalUserImage>(find.byType(LocalUserImage)).relativePath,
+        tester.widget<UserImage>(find.byType(UserImage)).storedPath,
         currentPhoto,
       );
       await tester.runAsync(() => library.deleteCustomMeal('solid'));
       await tester.pumpAndSettle();
       expect(
-        tester.widget<LocalUserImage>(find.byType(LocalUserImage)).relativePath,
+        tester.widget<UserImage>(find.byType(UserImage)).storedPath,
         snapshotPhoto,
       );
       // A present library entry with no photo is a clear, not a missing reference.
@@ -221,7 +221,7 @@ void main() {
             library.saveCustomMeal(MealDBO.fromMealEntity(meal(current: true))),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(LocalUserImage), findsNothing);
+      expect(find.byType(UserImage), findsNothing);
       expect(find.text('276 kcal'), findsOneWidget);
     },
   );
@@ -246,7 +246,7 @@ void main() {
     );
     await tester.pumpWidget(surface(logged));
     await tester.pumpAndSettle();
-    expect(find.byType(LocalUserImage), findsNothing);
+    expect(find.byType(UserImage), findsNothing);
     Future<void> save(String? path) => GetIt.I<RecipeDataSource>().saveRecipe(
       RecipeDBO(
         id: 'solid',
@@ -264,14 +264,11 @@ void main() {
     );
     await tester.runAsync(() => save(photo));
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<LocalUserImage>(find.byType(LocalUserImage)).relativePath,
-      photo,
-    );
+    expect(tester.widget<UserImage>(find.byType(UserImage)).storedPath, photo);
     expect(find.text('276 kcal'), findsOneWidget);
     await tester.runAsync(() => save(null));
     await tester.pumpAndSettle();
-    expect(find.byType(LocalUserImage), findsNothing);
+    expect(find.byType(UserImage), findsNothing);
   });
 
   testWidgets('pending image cannot follow recycled item across profile/day', (
@@ -293,7 +290,7 @@ void main() {
     );
     await tester.pumpWidget(surface(old));
     await tester.pump();
-    expect(find.byType(LocalUserImage), findsOneWidget);
+    expect(find.byType(UserImage), findsOneWidget);
     db.activeProfileId = 'other-profile';
     final next = IntakeEntity(
       id: 'same-row',
@@ -306,7 +303,7 @@ void main() {
     await tester.pumpWidget(surface(next));
     gate.complete(directory.path);
     await tester.pumpAndSettle();
-    expect(find.byType(LocalUserImage), findsNothing);
+    expect(find.byType(UserImage), findsNothing);
     expect(find.text('46 kcal'), findsOneWidget);
     await tester.runAsync(
       () => library.saveCustomMeal(
@@ -314,7 +311,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(LocalUserImage), findsNothing);
+    expect(find.byType(UserImage), findsNothing);
     expect(find.text('46 kcal'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -353,15 +350,13 @@ void main() {
           );
         });
         await tester.pumpAndSettle();
-        expect(find.byType(LocalUserImage), findsOneWidget);
+        expect(find.byType(UserImage), findsOneWidget);
         expect(
-          find.byWidgetPredicate((w) => w is Image && w.image is FileImage),
+          find.byWidgetPredicate((w) => w is Image && w.image is ResizeImage),
           findsOneWidget,
         );
         expect(
-          tester
-              .widget<LocalUserImage>(find.byType(LocalUserImage))
-              .relativePath,
+          tester.widget<UserImage>(find.byType(UserImage)).storedPath,
           photo,
         );
         expect(find.text('276 kcal'), findsOneWidget);
@@ -376,9 +371,7 @@ void main() {
         });
         await tester.pumpAndSettle();
         expect(
-          tester
-              .widget<LocalUserImage>(find.byType(LocalUserImage))
-              .relativePath,
+          tester.widget<UserImage>(find.byType(UserImage)).storedPath,
           photo,
         );
         await tester.runAsync(
@@ -387,7 +380,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.byType(LocalUserImage), findsNothing);
+        expect(find.byType(UserImage), findsNothing);
         expect(find.byIcon(Icons.restaurant_rounded), findsOneWidget);
         await tester.runAsync(() => library.deleteCustomMeal('solid'));
         await tester.pumpAndSettle();
@@ -410,9 +403,7 @@ void main() {
         await tester.pumpWidget(surface(logged, sort: sort));
         await tester.pumpAndSettle();
         expect(
-          tester
-              .widget<LocalUserImage>(find.byType(LocalUserImage))
-              .relativePath,
+          tester.widget<UserImage>(find.byType(UserImage)).storedPath,
           photo,
         );
       },

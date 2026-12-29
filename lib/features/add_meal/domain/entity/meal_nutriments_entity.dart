@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:equatable/equatable.dart';
 import 'package:opennutritracker/core/data/dbo/meal_nutriments_dbo.dart';
+import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/fdc/fdc_const.dart';
 import 'package:opennutritracker/features/add_meal/data/dto/fdc/fdc_food_nutriment_dto.dart';
@@ -103,6 +104,37 @@ class MealNutrimentsEntity extends Equatable {
         fiber100: null,
       );
 
+  /// Every value times [factor]; unknown ones stay unknown.
+  MealNutrimentsEntity scaledBy(double factor) {
+    double? scaled(double? value) => value == null ? null : value * factor;
+    return MealNutrimentsEntity(
+      energyKcal100: scaled(energyKcal100),
+      carbohydrates100: scaled(carbohydrates100),
+      fat100: scaled(fat100),
+      proteins100: scaled(proteins100),
+      sugars100: scaled(sugars100),
+      saturatedFat100: scaled(saturatedFat100),
+      fiber100: scaled(fiber100),
+      monounsaturatedFat100: scaled(monounsaturatedFat100),
+      polyunsaturatedFat100: scaled(polyunsaturatedFat100),
+      transFat100: scaled(transFat100),
+      cholesterol100: scaled(cholesterol100),
+      sodium100: scaled(sodium100),
+      potassium100: scaled(potassium100),
+      magnesium100: scaled(magnesium100),
+      calcium100: scaled(calcium100),
+      iron100: scaled(iron100),
+      zinc100: scaled(zinc100),
+      phosphorus100: scaled(phosphorus100),
+      vitaminA100: scaled(vitaminA100),
+      vitaminC100: scaled(vitaminC100),
+      vitaminD100: scaled(vitaminD100),
+      vitaminB6100: scaled(vitaminB6100),
+      vitaminB12100: scaled(vitaminB12100),
+      niacin100: scaled(niacin100),
+    );
+  }
+
   /// Stored values that are NaN or infinite read back as null ("unknown").
   /// A custom meal saved with a base quantity of 0 was stored that way
   /// (#1254); read through unchanged, one such row turned every total it
@@ -149,8 +181,7 @@ class MealNutrimentsEntity extends Equatable {
     // 2. Extension function asDoubleOrNull does not work on a dynamic data
     // type, so cast to it Object?
     return MealNutrimentsEntity(
-      energyKcal100:
-          (offNutriments.energy_kcal_100g as Object?).asDoubleOrNull(),
+      energyKcal100: _offEnergyKcal(offNutriments),
       carbohydrates100:
           (offNutriments.carbohydrates_100g as Object?).asDoubleOrNull(),
       fat100: (offNutriments.fat_100g as Object?).asDoubleOrNull(),
@@ -207,6 +238,29 @@ class MealNutrimentsEntity extends Equatable {
         (offNutriments.niacin_100g as Object?).asDoubleOrNull(),
       ),
     );
+  }
+
+  /// More kJ than this in 100 g is an error, not a food: the limit Open Food
+  /// Facts' own data quality check uses.
+  static const _maxOffEnergyKj100 = 3911;
+
+  /// The product's kcal value or, for a label that states only kJ, that one
+  /// converted: Open Food Facts derives kJ from kcal, but not kcal from kJ.
+  /// Not rounded, so that a user who reads kJ sees the label's number again.
+  static double? _offEnergyKcal(OFFProductNutrimentsDTO offNutriments) {
+    final kcal = (offNutriments.energy_kcal_100g as Object?).asDoubleOrNull();
+    if (kcal != null && kcal >= 0) return kcal;
+
+    for (final Object? value in [
+      offNutriments.energy_kj_100g,
+      offNutriments.energy_100g,
+    ]) {
+      final kj = value.asDoubleOrNull();
+      if (kj != null && kj >= 0 && kj <= _maxOffEnergyKj100) {
+        return UnitCalc.kjToKcal(kj);
+      }
+    }
+    return null;
   }
 
   /// Open Food Facts normalises every `<nutrient>_100g` field to grams, while
@@ -318,6 +372,26 @@ class MealNutrimentsEntity extends Equatable {
         carbohydrates100,
         fat100,
         proteins100,
+        sugars100,
+        saturatedFat100,
+        fiber100,
+        monounsaturatedFat100,
+        polyunsaturatedFat100,
+        transFat100,
+        cholesterol100,
+        sodium100,
+        potassium100,
+        magnesium100,
+        calcium100,
+        iron100,
+        zinc100,
+        phosphorus100,
+        vitaminA100,
+        vitaminC100,
+        vitaminD100,
+        vitaminB6100,
+        vitaminB12100,
+        niacin100,
       ];
 }
 
@@ -400,7 +474,8 @@ NutrimentsValidationResult validateNutriments(MealNutrimentsEntity nutriments) {
 /// (energy/macro rounding, food-specific Atwater factors, the EU/US fibre-in-
 /// carbs convention) reaches ~10-15%, while genuine data errors are gross
 /// (77% to >20000%). 25% sits in the empty gap between the two, so it demotes
-/// real errors without penalising correctly-entered data.
+/// real errors without penalising correctly-entered data. The food editor's
+/// warning on save uses the same limit.
 const double atwaterEnergyTolerance = 0.25;
 
 /// Relative difference between the declared energy and the energy implied by

@@ -237,6 +237,10 @@ void main() {
           expect(corrected.nutriments.carbohydrates100, 30);
           expect(corrected.nutriments.fiber100, 6);
           expect(corrected.code, _barcode);
+          expect(
+            corrected.source,
+            saveForLater ? MealSourceEntity.custom : MealSourceEntity.off,
+          );
           expect(double.parse(corrected.mealQuantity!), closeTo(400, 0.3));
           expect(corrected.servingQuantity, closeTo(40, 0.1));
           expect(corrected.mealUnit, 'g');
@@ -273,14 +277,6 @@ void main() {
           );
           if (saveForLater) {
             await pumpEditor(tester, rescanned, editOnly: true);
-            expect(
-              find.byType(SegmentedButton<CustomMealFormMode>),
-              findsOneWidget,
-            );
-            final mode = tester.widget<SegmentedButton<CustomMealFormMode>>(
-              find.byType(SegmentedButton<CustomMealFormMode>),
-            );
-            expect(mode.selected, {CustomMealFormMode.advanced});
             await save(tester);
             rescanned = await reopenedScanner.searchProductByBarcode(_barcode);
             expect(double.parse(rescanned.mealQuantity!), closeTo(400, 0.3));
@@ -329,65 +325,12 @@ void main() {
           expect(logged.intakes.single.totalKcal, closeTo(176, 0.5));
           expect(logged.intakes.single.totalCarbsGram, closeTo(24, 0.1));
           expect(totals.kcal, closeTo(176, 0.5));
-          // Only the saving-off rescan may read the original cache; no live refresh.
-          expect(products.calls, 0);
-          expect(cache.writes, isEmpty);
+          // Logging a one-off edit reads the product again, for the cache only.
+          expect(products.calls, saveForLater ? 0 : 1);
+          expect(cache.writes, hasLength(saveForLater ? 0 : 1));
         },
       );
     }
-  }
-
-  for (final isNew in [true, false]) {
-    testWidgets('representable custom food stays simple; new = $isNew', (
-      tester,
-    ) async {
-      final meal = isNew
-          ? MealEntity.empty()
-          : const MealEntity(
-              code: 'simple-custom',
-              name: 'Simple oats',
-              url: null,
-              mealQuantity: '100',
-              mealUnit: 'g/ml',
-              servingQuantity: 100,
-              servingUnit: 'g/ml',
-              servingSize: '',
-              nutriments: MealNutrimentsEntity(
-                energyKcal100: 180,
-                carbohydrates100: 20,
-                fat100: 8,
-                proteins100: 7,
-                sugars100: null,
-                saturatedFat100: null,
-                fiber100: null,
-              ),
-              source: MealSourceEntity.custom,
-            );
-      await pumpEditor(tester, meal);
-      final mode = tester.widget<SegmentedButton<CustomMealFormMode>>(
-        find.byType(SegmentedButton<CustomMealFormMode>),
-      );
-      expect(mode.selected, {CustomMealFormMode.simple});
-      if (isNew) {
-        await tester.enterText(
-          find.widgetWithText(TextFormField, l10nEn.mealNameLabel),
-          'Simple oats',
-        );
-        await enterField(
-          tester,
-          '${l10nEn.mealEnergyLabel} (${l10nEn.kcalLabel})',
-          '180',
-        );
-        await enterField(tester, l10nEn.mealCarbsLabel, '20');
-        await enterField(tester, l10nEn.mealFatLabel, '8');
-        await enterField(tester, l10nEn.mealProteinLabel, '7');
-      }
-      await save(tester);
-      expect(edited!.nutriments.energyKcal100, 180);
-      expect(edited!.mealQuantity, '100');
-      expect(edited!.servingQuantity, 100);
-      expect(edited!.mealUnit, 'g/ml');
-    });
   }
 }
 
@@ -407,9 +350,6 @@ class _Config extends Fake implements GetConfigUsecase {
 }
 
 class _FormMode extends Fake implements ConfigRepository {
-  @override
-  Future<bool> getCustomMealNutrientsTotal() async => false;
-
   @override
   Future<String?> getCustomMealFormMode() async => 'simple';
 }

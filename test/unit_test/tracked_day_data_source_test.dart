@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -19,7 +20,12 @@ void main() {
     setUp(() async {
       Hive.init('.');
       box = await Hive.openBox<TrackedDayDBO>('tracked_day_test');
-      dataSource = TrackedDayDataSource(FakeHiveDBProvider(trackedDayBox: box));
+      dataSource = TrackedDayDataSource(
+        FakeHiveDBProvider(
+          configBox: await Hive.openBox<ConfigDBO>('tracked_day_test_config'),
+          trackedDayBox: box,
+        ),
+      );
     });
 
     tearDown(() async {
@@ -146,6 +152,7 @@ void main() {
   });
 
   group('TrackedDayDataSource mutations', () {
+    late Box<ConfigDBO> configBox;
     late Box<TrackedDayDBO> box;
     late TrackedDayDataSource ds;
 
@@ -156,12 +163,16 @@ void main() {
 
     setUp(() async {
       Hive.init('.');
-      box = await Hive.openBox<TrackedDayDBO>(
-          'tracked_day_mut_test_${DateTime.now().microsecondsSinceEpoch}');
-      ds = TrackedDayDataSource(FakeHiveDBProvider(trackedDayBox: box));
+      final tag = DateTime.now().microsecondsSinceEpoch;
+      configBox = await Hive.openBox<ConfigDBO>('tracked_day_mut_config_$tag');
+      box = await Hive.openBox<TrackedDayDBO>('tracked_day_mut_test_$tag');
+      ds = TrackedDayDataSource(
+        FakeHiveDBProvider(configBox: configBox, trackedDayBox: box),
+      );
     });
 
     tearDown(() async {
+      await configBox.deleteFromDisk();
       await box.deleteFromDisk();
     });
 

@@ -2,9 +2,9 @@ import 'package:auto_size_text/auto_size_text.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
-import 'package:opennutritracker/core/presentation/widgets/local_user_image.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
+import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -15,17 +15,25 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dar
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/favourite_toggle_button.dart';
+import 'package:opennutritracker/features/add_meal/presentation/widgets/meal_macros_line.dart';
 import 'package:opennutritracker/features/add_meal/util/food_emoji_resolver.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 
 class MealItemCard extends StatelessWidget {
-  final DateTime day;
-  final AddMealType addMealType;
+  /// The day and meal the food would be logged to. Both are needed unless
+  /// [onPicked] is set, which never opens the logging flow.
+  final DateTime? day;
+  final AddMealType? addMealType;
   final MealEntity mealEntity;
   final bool usesImperialUnits;
   final String? favouriteSemanticsIdentifier;
+
+  /// Picks the food instead of opening it to log: the card and its + both
+  /// hand it here. The recipe ingredient picker uses this (#1283), so its
+  /// rows look and rank like the add-food screen's but add an ingredient.
+  final ValueChanged<MealEntity>? onPicked;
 
   /// The add-food screen's "To log" list. With one, opening the food adds
   /// to it instead of logging, and [onQuickAdd] answers the +.
@@ -37,10 +45,11 @@ class MealItemCard extends StatelessWidget {
 
   const MealItemCard({
     super.key,
-    required this.day,
+    this.day,
     required this.mealEntity,
-    required this.addMealType,
+    this.addMealType,
     required this.usesImperialUnits,
+    this.onPicked,
     this.favouriteSemanticsIdentifier,
     this.logTray,
     this.onQuickAdd,
@@ -94,6 +103,7 @@ class MealItemCard extends StatelessWidget {
                   ),
                   const SizedBox(height: Dimens.spacing4),
                   _buildSubtitle(context, palette, accent, isRecipe),
+                  MealMacrosLine(meal: mealEntity),
                 ],
               ),
             ),
@@ -114,6 +124,7 @@ class MealItemCard extends StatelessWidget {
                   shape: const RoundedRectangleBorder(borderRadius: Dimens.borderRadiusM),
                 ),
                 icon: const Icon(Icons.add_rounded, size: 24),
+                tooltip: S.of(context).addFoodLabel(mealEntity.name ?? ''),
                 onPressed: onQuickAdd ?? () => _onItemPressed(context),
               ),
             ),
@@ -131,14 +142,18 @@ class MealItemCard extends StatelessWidget {
     String? emoji,
   ) {
     final radius = BorderRadius.circular(Dimens.radiusM);
-    if (mealEntity.localImagePath != null) {
+    // The user's own photo (a recipe's or a custom meal's) comes first, with
+    // the placeholder below standing in when the file is gone (#675).
+    final localImagePath = mealEntity.localImagePath;
+    if (localImagePath != null) {
       return ClipRRect(
         borderRadius: radius,
-        child: LocalUserImage(
-          relativePath: mealEntity.localImagePath!,
+        child: UserImage(
+          storedPath: localImagePath,
+          thumbnail: true,
           width: Dimens.mealThumb,
           height: Dimens.mealThumb,
-          placeholder: Icon(Icons.restaurant_rounded, color: palette.textMuted),
+          fallback: _placeholderThumbnail(palette, accent, isRecipe, emoji),
         ),
       );
     }
@@ -154,6 +169,16 @@ class MealItemCard extends StatelessWidget {
         ),
       );
     }
+    return _placeholderThumbnail(palette, accent, isRecipe, emoji);
+  }
+
+  Widget _placeholderThumbnail(
+    AppPalette palette,
+    Color accent,
+    bool isRecipe,
+    String? emoji,
+  ) {
+    final radius = BorderRadius.circular(Dimens.radiusM);
     return Container(
       width: Dimens.mealThumb,
       height: Dimens.mealThumb,
@@ -257,12 +282,17 @@ class MealItemCard extends StatelessWidget {
   }
 
   void _onItemPressed(BuildContext context) {
+    final onPicked = this.onPicked;
+    if (onPicked != null) {
+      onPicked(mealEntity);
+      return;
+    }
     Navigator.of(context).pushNamed(
       NavigationOptions.mealDetailRoute,
       arguments: MealDetailScreenArguments(
         mealEntity,
-        addMealType.getIntakeType(),
-        day,
+        addMealType!.getIntakeType(),
+        day!,
         usesImperialUnits,
         logTray: logTray,
       ),

@@ -147,11 +147,12 @@ class MealDBO extends HiveObject {
       _$MealDBOFromJson(json);
 
   /// Used only by the JSON export, which reaches every meal through here:
-  /// intakes, recipe ingredients and favourites. [mealQuantity] goes out
-  /// with a decimal point and [url] only as a web URL (#1476). A row stored
-  /// before 2.6.0 can hold `"137,0"` or a `javascript:` URL, which 2.6.0
-  /// tolerates on display, but a backup carrying either brings back the
-  /// #1456 crash when it is restored onto 2.5.0 or older.
+  /// intakes, saved custom meals, recipe ingredients and favourites.
+  /// [mealQuantity] goes out with a decimal point and [url] only as a web
+  /// URL (#1476). A row stored before 2.6.0 can hold `"137,0"` or a
+  /// `javascript:` URL, which 2.6.0 tolerates on display, but a backup
+  /// carrying either brings back the #1456 crash when it is restored onto
+  /// 2.5.0 or older.
   Map<String, dynamic> toJson() => _$MealDBOToJson(this)
     ..['mealQuantity'] = mealQuantity?.withDotDecimal()
     ..['url'] = normalizeWebUrl(url);

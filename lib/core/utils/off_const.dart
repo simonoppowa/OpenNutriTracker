@@ -4,6 +4,10 @@ class OFFConst {
   static const offSourceName = "Open Food Facts";
 
   static const offWebsiteUrl = "https://world.openfoodfacts.org/";
+
+  /// The page of the product with [code].
+  static String productPageUrl(String code) =>
+      Uri.parse(offWebsiteUrl).resolve('product/$code').toString();
   static const _offBaseUrl = "world.openfoodfacts.org";
   static const _offProductSearchTag = "/api/v2/product";
 

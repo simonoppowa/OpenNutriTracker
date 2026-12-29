@@ -33,7 +33,6 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         usesKilojoules: fields[16] as bool?,
         mealKcalSharesPct: (fields[17] as Map?)?.cast<String, int>(),
         customMealFormMode: fields[18] as String?,
-        customMealNutrientsTotal: fields[43] as bool?,
         dayStartOffsetHours: (fields[19] as num?)?.toInt(),
         diarySortPreferences: (fields[21] as Map?)?.cast<String, int>(),
         nutrientPanelVisibility: (fields[22] as Map?)?.cast<String, bool>(),
@@ -58,6 +57,18 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         trackedDaysOffsetMinutes: (fields[40] as num?)?.toInt(),
         localeSyncSeeded: fields[41] as bool?,
         hasLeftTip: fields[42] as bool?,
+        showMealKcalTargets: fields[55] as bool?,
+        trendsChartOrder: (fields[68] as List?)?.cast<dynamic>(),
+        userFixedKcalGoal: (fields[43] as num?)?.toDouble(),
+        userMacroGoalsInGrams: fields[44] as bool?,
+        userCarbGoalGrams: (fields[45] as num?)?.toDouble(),
+        userProteinGoalGrams: (fields[46] as num?)?.toDouble(),
+        userFatGoalGrams: (fields[47] as num?)?.toDouble(),
+        reminderSkipsLoggedDays: fields[62] as bool?,
+        userNutrientGoals: (fields[48] as Map?)?.cast<String, double>(),
+        shareRecentFoods: fields[66] as bool?,
+        compactLayout: fields[69] as bool?,
+        customTrackersEnabled: fields[76] as bool?,
       )
       ..userCarbGoalPct = (fields[6] as num?)?.toDouble()
       ..userProteinGoalPct = (fields[7] as num?)?.toDouble()
@@ -67,7 +78,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(44)
+      ..writeByte(55)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -155,7 +166,29 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..writeByte(42)
       ..write(obj.hasLeftTip)
       ..writeByte(43)
-      ..write(obj.customMealNutrientsTotal);
+      ..write(obj.userFixedKcalGoal)
+      ..writeByte(44)
+      ..write(obj.userMacroGoalsInGrams)
+      ..writeByte(45)
+      ..write(obj.userCarbGoalGrams)
+      ..writeByte(46)
+      ..write(obj.userProteinGoalGrams)
+      ..writeByte(47)
+      ..write(obj.userFatGoalGrams)
+      ..writeByte(48)
+      ..write(obj.userNutrientGoals)
+      ..writeByte(55)
+      ..write(obj.showMealKcalTargets)
+      ..writeByte(62)
+      ..write(obj.reminderSkipsLoggedDays)
+      ..writeByte(66)
+      ..write(obj.shareRecentFoods)
+      ..writeByte(68)
+      ..write(obj.trendsChartOrder)
+      ..writeByte(69)
+      ..write(obj.compactLayout)
+      ..writeByte(76)
+      ..write(obj.customTrackersEnabled);
   }
 
   @override
@@ -192,7 +225,6 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
         mealKcalSharesPct: (json['mealKcalSharesPct'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, (e as num).toInt())),
         customMealFormMode: json['customMealFormMode'] as String?,
-        customMealNutrientsTotal: json['customMealNutrientsTotal'] as bool?,
         dayStartOffsetHours: (json['dayStartOffsetHours'] as num?)?.toInt(),
         diarySortPreferences:
             (json['diarySortPreferences'] as Map<String, dynamic>?)?.map(
@@ -235,6 +267,20 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
             ?.toInt(),
         localeSyncSeeded: json['localeSyncSeeded'] as bool?,
         hasLeftTip: json['hasLeftTip'] as bool?,
+        showMealKcalTargets: json['showMealKcalTargets'] as bool?,
+        trendsChartOrder: json['trendsChartOrder'] as List<dynamic>?,
+        userFixedKcalGoal: (json['userFixedKcalGoal'] as num?)?.toDouble(),
+        userMacroGoalsInGrams: json['userMacroGoalsInGrams'] as bool?,
+        userCarbGoalGrams: (json['userCarbGoalGrams'] as num?)?.toDouble(),
+        userProteinGoalGrams: (json['userProteinGoalGrams'] as num?)
+            ?.toDouble(),
+        userFatGoalGrams: (json['userFatGoalGrams'] as num?)?.toDouble(),
+        reminderSkipsLoggedDays: json['reminderSkipsLoggedDays'] as bool?,
+        userNutrientGoals: (json['userNutrientGoals'] as Map<String, dynamic>?)
+            ?.map((k, e) => MapEntry(k, (e as num).toDouble())),
+        shareRecentFoods: json['shareRecentFoods'] as bool?,
+        compactLayout: json['compactLayout'] as bool?,
+        customTrackersEnabled: json['customTrackersEnabled'] as bool?,
       )
       ..userCarbGoalPct = (json['userCarbGoalPct'] as num?)?.toDouble()
       ..userProteinGoalPct = (json['userProteinGoalPct'] as num?)?.toDouble()
@@ -286,7 +332,18 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   'trackedDaysOffsetMinutes': instance.trackedDaysOffsetMinutes,
   'localeSyncSeeded': instance.localeSyncSeeded,
   'hasLeftTip': instance.hasLeftTip,
-  'customMealNutrientsTotal': instance.customMealNutrientsTotal,
+  'showMealKcalTargets': instance.showMealKcalTargets,
+  'shareRecentFoods': instance.shareRecentFoods,
+  'trendsChartOrder': instance.trendsChartOrder,
+  'userFixedKcalGoal': instance.userFixedKcalGoal,
+  'compactLayout': instance.compactLayout,
+  'userMacroGoalsInGrams': instance.userMacroGoalsInGrams,
+  'userCarbGoalGrams': instance.userCarbGoalGrams,
+  'userProteinGoalGrams': instance.userProteinGoalGrams,
+  'userFatGoalGrams': instance.userFatGoalGrams,
+  'reminderSkipsLoggedDays': instance.reminderSkipsLoggedDays,
+  'userNutrientGoals': instance.userNutrientGoals,
+  'customTrackersEnabled': instance.customTrackersEnabled,
 };
 
 const _$AppThemeDBOEnumMap = {

@@ -1,7 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
-import 'package:opennutritracker/core/presentation/widgets/local_user_image.dart';
+import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_placeholder.dart';
 
@@ -36,11 +36,11 @@ class _ImageFullScreenState extends State<ImageFullScreen> {
         child: Hero(
           tag: ImageFullScreen.fullScreenHeroTag,
           child: _localImagePath != null
-              ? LocalUserImage(
-                  relativePath: _localImagePath!,
+              ? UserImage(
+                  storedPath: _localImagePath!,
                   width: double.infinity,
                   height: double.infinity,
-                  placeholder: const MealPlaceholder(),
+                  fallback: const MealPlaceholder(),
                 )
               : CachedNetworkImage(
                   width: double.infinity,
@@ -60,6 +60,7 @@ class _ImageFullScreenState extends State<ImageFullScreen> {
 class ImageFullScreenArguments {
   final String imageUrl;
 
+  /// The user's own photo, shown in place of [imageUrl].
   final String? localImagePath;
 
   ImageFullScreenArguments(this.imageUrl, {this.localImagePath});

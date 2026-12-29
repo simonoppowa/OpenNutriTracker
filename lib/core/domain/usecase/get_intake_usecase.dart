@@ -1,21 +1,25 @@
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/utils/barcode_validator.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 
 class GetIntakeUsecase {
   final IntakeRepository _intakeRepository;
   final RecipeRepository _recipeRepository;
-  final CustomMealDataSource _customMeals;
+
+  /// The saved foods [getRecentIntake] reads. Left out where a test has none.
+  final CustomMealDataSource? _customMeals;
 
   GetIntakeUsecase(
     this._intakeRepository,
-    this._recipeRepository,
+    this._recipeRepository, [
     this._customMeals,
-  );
+  ]);
 
   /// The day label the `getToday…` reads below filter on. The queries
   /// take a label, so the boundary has to be resolved here rather than
@@ -117,31 +121,48 @@ class GetIntakeUsecase {
   /// Recents are built from the meal snapshot each intake stored, which is
   /// right for the diary and wrong for re-logging: after a recipe is edited,
   /// its old name, nutrition and servings kept being offered (#1276). A
-  /// recipe or saved personal food is offered as it is now; a deleted one
-  /// keeps its last snapshot. The intakes themselves are never rewritten.
+  /// recipe or custom meal still in its library is offered as it is now; a
+  /// deleted one keeps its last snapshot, and the intakes themselves are never
+  /// rewritten.
+  ///
+  /// A custom meal also stands in for the database food it was corrected from,
+  /// which has the same code (#506). By name it only stands in for a custom
+  /// meal: two foods of different origin can share one.
   Future<List<IntakeEntity>> getRecentIntake() async {
     final recent = await _intakeRepository.getRecentIntake();
-    final customByKey = {
-      for (final meal in _customMeals.getAllCustomMeals())
-        if ((meal.code ?? meal.name) != null) meal.code ?? meal.name: meal,
-    };
-    return recent.map((intake) {
-      final meal = intake.meal;
-      MealEntity? current;
-      if (meal.source == MealSourceEntity.recipe && meal.code != null) {
-        current = _recipeRepository.getRecipeById(meal.code!)?.toMealEntity();
-      } else if (meal.source != MealSourceEntity.recipe) {
-        // Personal corrections may replace an OFF/FDC snapshot under its code.
-        final saved = customByKey[meal.code ?? meal.name];
-        if (saved != null) current = MealEntity.fromMealDBO(saved);
+    final byCode = <String, MealDBO>{};
+    final byName = <String, MealDBO>{};
+    for (final saved in _customMeals?.getAllCustomMeals() ?? const []) {
+      if (saved.code case final code?) {
+        byCode[barcodeKey(code)] = saved;
+      } else if (saved.name case final name?) {
+        byName[name] = saved;
       }
-      if (current == null) return intake;
+    }
+    MealEntity? current(MealEntity logged) {
+      final code = logged.code;
+      if (logged.source == MealSourceEntity.recipe) {
+        return code == null
+            ? null
+            : _recipeRepository.getRecipeById(code)?.toMealEntity();
+      }
+      final saved = code != null
+          ? byCode[barcodeKey(code)]
+          : logged.source == MealSourceEntity.custom
+          ? byName[logged.name]
+          : null;
+      return saved == null ? null : MealEntity.fromMealDBO(saved);
+    }
+
+    return recent.map((intake) {
+      final meal = current(intake.meal);
+      if (meal == null) return intake;
       return IntakeEntity(
         id: intake.id,
         unit: intake.unit,
         amount: intake.amount,
         type: intake.type,
-        meal: current,
+        meal: meal,
         dateTime: intake.dateTime,
       );
     }).toList();
@@ -164,6 +185,19 @@ class GetIntakeUsecase {
   /// rounding residue after its last entry is deleted (#1440).
   Future<Set<String>> getDayKeysWithIntakes(int offsetTotalMinutes) async => {
     for (final dbo in await _intakeRepository.getAllIntakesDBO())
-      DayBoundaryCalc.dayKeyOf(dbo.dateTime, offsetTotalMinutes),
+      DayBoundaryCalc.dayKeyOf(dbo.loggedWallClock, offsetTotalMinutes),
   };
+
+  /// The last time [meal] was logged in the active profile, for the
+  /// meal-detail screen to open on that amount (#1265). Null for a food
+  /// never logged, and for one without a code: a name is not enough to
+  /// tell two foods apart.
+  ///
+  /// The intake's own meal snapshot is returned as stored, so its serving
+  /// is the one the amount was logged against.
+  Future<IntakeEntity?> getLastIntakeOfMeal(MealEntity meal) async {
+    final code = meal.code;
+    if (code == null || code.isEmpty) return null;
+    return _intakeRepository.getLatestIntakeOfMeal(meal, code);
+  }
 }

@@ -128,6 +128,81 @@ void main() {
     });
   });
 
+  group('an address the app cannot attribute to anyone', () {
+    // "Your own server" takes any address, and a company's hosted API is one
+    // of them. The paragraph used to say "a server you run. No third party
+    // receives it" for `https://api.mistral.ai`, on the screen that asks for
+    // consent. Nothing in the app can tell who runs an address, so the
+    // paragraph may not say.
+    const addresses = {
+      'https://api.mistral.ai/v1': 'api.mistral.ai',
+      'https://llm.example.com/v1': 'llm.example.com',
+      // Private does not mean the user's: a proxy at home can forward to a
+      // company, and an office network has servers too.
+      'https://192.168.1.5:8443': '192.168.1.5:8443',
+      'http://192.168.1.5:11434': '192.168.1.5:11434',
+      // Refused before anything is sent, but the paragraph follows the field
+      // as it is typed, so it is on screen for this one too.
+      'http://api.mistral.ai/v1': 'api.mistral.ai',
+    };
+
+    String disclosure(Locale locale, String typed) => aiDisclosureFor(
+      lookupS(locale),
+      provider: AiProvider.ownServer,
+      typedEndpoint: typed,
+    );
+
+    for (final MapEntry(key: typed, value: host) in addresses.entries) {
+      test('$typed is named, and nobody is ruled out as the recipient', () {
+        final rendered = disclosure(const Locale('en'), typed);
+
+        expect(rendered, contains('is sent to $host.'));
+        expect(rendered, contains('photo'));
+        expect(rendered.toLowerCase(), isNot(contains('no third party')));
+        expect(rendered, isNot(contains('a server you run')));
+        expect(rendered, contains('Whoever runs that server receives it'));
+      });
+    }
+
+    test('the connection is described by its scheme', () {
+      const en = Locale('en');
+      const encrypted = 'The connection to it is encrypted.';
+      const plaintext = 'the connection is not encrypted';
+      for (final typed in addresses.keys) {
+        final secure = typed.startsWith('https');
+        final rendered = disclosure(en, typed);
+        expect(rendered.contains(encrypted), secure, reason: typed);
+        expect(rendered.contains(plaintext), !secure, reason: typed);
+      }
+    });
+
+    test('a translated app does not keep the old claim either', () {
+      // The old sentences were translated. Rewording them in place would
+      // have left the other languages with the claim until Weblate caught
+      // up; new keys show the English text until then. The phrases are the
+      // old translations', checked in the languages quoted here only.
+      const oldClaims = {
+        'de': ['Niemand Drittes', 'den du selbst betreibst'],
+        'es': ['Ningún tercero', 'un servidor que tú gestionas'],
+      };
+      for (final MapEntry(key: code, value: phrases) in oldClaims.entries) {
+        for (final typed in addresses.keys) {
+          final rendered = disclosure(Locale(code), typed);
+          expect(rendered, isNotEmpty);
+          for (final phrase in phrases) {
+            expect(rendered, isNot(contains(phrase)), reason: '$code $typed');
+          }
+        }
+      }
+    });
+
+    test('a half-typed address shows nothing', () {
+      for (final typed in ['', '  ', 'h', 'https', 'https:', 'https://']) {
+        expect(disclosure(const Locale('en'), typed), isEmpty, reason: typed);
+      }
+    });
+  });
+
   group('Google\'s Gemini API reached as "your own server"', () {
     // #1257: the address is Google's hosted service, not a machine the user
     // runs, so "a server you run" and "No third party receives it" would be
@@ -179,17 +254,20 @@ void main() {
 
     test('other hosts keep the own-server paragraph', () {
       final s = lookupS(const Locale('en'));
-      for (final typed in [
-        'https://box.local:11434/v1',
-        'http://192.168.1.5:8080/v1',
-        'https://generativelanguage.googleapis.com.example.org/v1',
+      for (final (typed, host) in [
+        ('https://box.local:11434/v1', 'box.local:11434'),
+        ('http://192.168.1.5:8080/v1', '192.168.1.5:8080'),
+        (
+          'https://generativelanguage.googleapis.com.example.org/v1',
+          'generativelanguage.googleapis.com.example.org',
+        ),
       ]) {
         final rendered = aiDisclosureFor(
           s,
           provider: AiProvider.ownServer,
           typedEndpoint: typed,
         );
-        expect(rendered, contains('a server you run'), reason: typed);
+        expect(rendered, contains('is sent to $host.'), reason: typed);
         expect(rendered, isNot(contains('Gemini')), reason: typed);
       }
     });

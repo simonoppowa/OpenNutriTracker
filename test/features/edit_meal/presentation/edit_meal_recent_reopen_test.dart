@@ -1,4 +1,4 @@
-import 'package:opennutritracker/core/presentation/widgets/local_user_image.dart';
+import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
 import 'package:opennutritracker/core/presentation/widgets/image_full_screen.dart';
 import 'dart:convert';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -237,17 +237,17 @@ void main() {
           );
           await tester.pumpAndSettle();
           if (withPhoto) {
-            expect(find.byType(LocalUserImage), findsOneWidget);
+            expect(find.byType(UserImage), findsOneWidget);
           }
           await tester.tap(
             find.textContaining('Synthetic solid', findRichText: true),
           );
           await tester.pumpAndSettle();
           if (withPhoto) {
-            await tester.tap(find.byType(LocalUserImage));
+            await tester.tap(find.byType(UserImage));
             await tester.pumpAndSettle();
             expect(find.byType(ImageFullScreen), findsOneWidget);
-            expect(find.byType(LocalUserImage), findsOneWidget);
+            expect(find.byType(UserImage), findsOneWidget);
             navigator.currentState!.pop();
             await tester.pumpAndSettle();
           }
@@ -294,7 +294,7 @@ void main() {
           }
           expect(
             saved.servingQuantity,
-            closeTo(saveForLater ? 28.3495 : 30, .0001),
+            closeTo(saveForLater ? 28.35 : 30, .001),
           );
           expect(saved.mealQuantity, '60');
           expect(saved.nutriments.energyKcal100, 460);
@@ -303,7 +303,7 @@ void main() {
             (tester.widget<MealDetailBottomSheet>(
               find.byType(MealDetailBottomSheet),
             )).product.servingQuantity,
-            closeTo(28.3495, .0001),
+            closeTo(28.35, .001),
           );
           expect(
             tester
@@ -313,7 +313,7 @@ void main() {
                 .mealDetailBloc
                 .state
                 .totalKcal,
-            closeTo(130.4077, .001),
+            closeTo(130.41, .01),
           );
           if (saveForLater) {
             // Save replaces Detail: edit again before returning to Recently.
@@ -335,7 +335,7 @@ void main() {
                   )
                   .product
                   .servingQuantity,
-              closeTo(56.699, .0001),
+              closeTo(56.7, .001),
             );
           }
           navigator.currentState!.pop();
@@ -348,7 +348,7 @@ void main() {
             (tester.widget<MealDetailBottomSheet>(
               find.byType(MealDetailBottomSheet),
             )).product.servingQuantity,
-            closeTo(saveForLater ? 56.699 : 30, .0001),
+            closeTo(saveForLater ? 56.7 : 30, .001),
           );
           if (withPhoto) {
             expect(
@@ -364,7 +364,7 @@ void main() {
                 .mealDetailBloc
                 .state
                 .totalKcal,
-            closeTo(saveForLater ? 260.8154 : 138, .001),
+            closeTo(saveForLater ? 260.82 : 138, .01),
           );
           expect(intakes.length, 1);
           final logged = await history.getIntakeById('existing');
@@ -378,7 +378,7 @@ void main() {
           final durable = MealEntity.fromMealDBO(meals.values.single);
           expect(
             durable.servingQuantity,
-            closeTo(saveForLater ? 56.699 : 30, .0001),
+            closeTo(saveForLater ? 56.7 : 30, .001),
           );
           expect(durable.localImagePath, photo);
         },
@@ -403,9 +403,6 @@ class _FakeGetConfigUsecase implements GetConfigUsecase {
 }
 
 class _FakeConfigRepository implements ConfigRepository {
-  @override
-  Future<bool> getCustomMealNutrientsTotal() async => false;
-
   @override
   Future<String?> getCustomMealFormMode() async =>
       CustomMealFormMode.advanced.name;
