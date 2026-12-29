@@ -290,10 +290,14 @@ class AutoExportService extends ChangeNotifier {
       _hive.userBox,
       _hive.trackedDayBox,
       _hive.weightLogBox,
+      _hive.waistLogBox,
+      _hive.bodyFatLogBox,
       _hive.favouriteMealBox,
       _hive.recipeBox,
       _hive.customMealBox,
       _hive.customActivityTemplateBox,
+      _hive.customTrackerBox,
+      _hive.customTrackerEventBox,
     ]) {
       _boxes.add(box.watch().listen((_) => _onChange()));
     }

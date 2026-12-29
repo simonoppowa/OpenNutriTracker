@@ -14,9 +14,18 @@ class HomeLoadingState extends HomeState {
   List<Object?> get props => [];
 }
 
+/// The data could not be read. Nothing from an earlier load is kept.
+class HomeFailedState extends HomeState {
+  @override
+  List<Object?> get props => [];
+}
+
 class HomeLoadedState extends HomeState {
   final bool showDisclaimerDialog;
   final double totalKcalDaily;
+  // #749: the ISO weekday whose own target today's goal is, or null on a
+  // day with the normal goal.
+  final int? kcalTargetWeekday;
   final double totalKcalLeft;
   final double totalKcalSupplied;
   final double totalKcalBurned;
@@ -31,6 +40,9 @@ class HomeLoadedState extends HomeState {
   final List<IntakeEntity> lunchIntakeList;
   final List<IntakeEntity> dinnerIntakeList;
   final List<IntakeEntity> snackIntakeList;
+  // #1562: the meals the user added in Settings, and any other extra meal
+  // with entries today. Empty for everyone who has neither.
+  final List<ExtraMealSection> extraMeals;
   // Food serving units (g/oz). Sourced from the food-units preference.
   final bool usesImperialUnits;
   // Body weight unit (kg/lb/st) for the home weight chip, independent of food.
@@ -94,8 +106,10 @@ class HomeLoadedState extends HomeState {
     required this.waterMlToday,
     required this.waterGoalMl,
     required this.waterIntakes,
+    this.kcalTargetWeekday,
     this.showActivityTracking = true,
     this.showMealMacros = true,
+    this.extraMeals = const [],
   });
 
   @override
@@ -104,13 +118,20 @@ class HomeLoadedState extends HomeState {
     lunchIntakeList,
     dinnerIntakeList,
     snackIntakeList,
+    extraMeals,
     usesImperialUnits,
     bodyWeightUnit,
     userWeightKg,
     totalKcalDaily,
+    kcalTargetWeekday,
     waterMlToday,
     waterGoalMl,
     waterIntakes,
     showActivityTracking,
+    // Without these, a load that differs only in its targets is dropped.
+    breakfastKcalTarget,
+    lunchKcalTarget,
+    dinnerKcalTarget,
+    snackKcalTarget,
   ];
 }

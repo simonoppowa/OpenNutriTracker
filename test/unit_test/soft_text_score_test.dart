@@ -18,6 +18,57 @@ import '../fixture/backend_pool_fixtures.dart';
 /// order. Which record that makes the app's answer on each real pool is
 /// pinned in resolver_sibling_selection_test.
 void main() {
+  group('accents (#576)', () {
+    test('a word without them agrees, but less than as typed', () {
+      expect(tokenSimilarity('creme', 'crème'), 0.8);
+      expect(tokenSimilarity('kaese', 'käse'), 0.8);
+      expect(tokenSimilarity('kase', 'käse'), 0.8);
+      expect(tokenSimilarity('crème', 'crème'), 1.0);
+      // With another ending as well.
+      expect(tokenSimilarity('eclairs', 'éclair'), closeTo(0.69, 0.01));
+    });
+
+    test('a short one has to be the whole word', () {
+      expect(tokenSimilarity('ol', 'öl'), 0.8);
+      expect(tokenSimilarity('öl', 'oliven'), 0.0);
+      // As typed it may still start a word.
+      expect(tokenSimilarity('öl', 'ölsardinen'), greaterThan(0));
+    });
+
+    test('a letter stored as two characters does not end its word', () {
+      expect(tokenize('Ka\u0308se'), {'käse'});
+    });
+
+    test('a portion does not put the other spelling first', () {
+      MealEntity food(String name, {bool portion = false}) => MealEntity(
+        code: name,
+        name: name,
+        url: null,
+        mealQuantity: null,
+        mealUnit: 'g',
+        servingQuantity: null,
+        servingUnit: 'g',
+        servingSize: null,
+        nutriments: MealNutrimentsEntity.empty(),
+        source: MealSourceEntity.fdc,
+        portions: [
+          if (portion)
+            const MealPortionEntity(
+              label: '1 cup',
+              gramWeight: 240,
+              localized: false,
+            ),
+        ],
+      );
+      final ranked = rankForResolution([
+        food('Crème', portion: true),
+        food('Creme'),
+      ], 'creme');
+
+      expect([for (final meal in ranked) meal.name], ['Creme', 'Crème']);
+    });
+  });
+
   group('namedQualifiers', () {
     Set<String> named(String title, String qualifiers, String query) =>
         namedQualifiers(tokenize(title), tokenize(qualifiers), tokenize(query));

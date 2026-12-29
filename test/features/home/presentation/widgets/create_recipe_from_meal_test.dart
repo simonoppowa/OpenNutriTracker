@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/compute_recipe_nutrition_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/split_recipe_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/vertical_list_popup_menu_selections.dart';
@@ -32,6 +33,11 @@ class _RecordingRecipeRepository extends Fake implements RecipeRepository {
 
   @override
   Future<void> saveRecipe(RecipeEntity recipe) async => saved.add(recipe);
+}
+
+class _NoSplit extends Fake implements SplitRecipeIntakeUsecase {
+  @override
+  bool canSplit(IntakeEntity intake) => false;
 }
 
 class _FakeMealDetailBloc extends Fake implements MealDetailBloc {}
@@ -89,6 +95,7 @@ void main() {
     final compute = ComputeRecipeNutritionUseCase();
     locator.registerFactory<MealDetailBloc>(_FakeMealDetailBloc.new);
     locator.registerFactory<HomeBloc>(_FakeHomeBloc.new);
+    locator.registerSingleton<SplitRecipeIntakeUsecase>(_NoSplit());
     locator.registerFactory<RecipeBuilderBloc>(
       () => RecipeBuilderBloc(compute, SaveRecipeUseCase(recipes, compute)),
     );

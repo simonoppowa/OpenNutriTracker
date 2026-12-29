@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:ui' show Locale, PlatformDispatcher;
 
-import 'package:flutter/widgets.dart' show basicLocaleListResolution;
+import 'package:flutter/widgets.dart'
+    show AppLifecycleListener, basicLocaleListResolution;
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
@@ -54,6 +55,9 @@ class DailyReminderScheduler {
   ({DateTime? skipped, Duration utcOffset})? _scheduled;
 
   bool _foodCheckQueued = false;
+
+  /// See [watchAppResumes].
+  AppLifecycleListener? _resumes;
 
   /// Schedules the reminder at the saved time, with its text in the language
   /// of [locale] — or, for "System default" (null), the language
@@ -218,6 +222,42 @@ class DailyReminderScheduler {
         }
       }),
     );
+  }
+
+  /// Checks the phone's time zone on every return to the foreground. The OS
+  /// keeps the reminder in the zone it was set in, so after travelling it
+  /// would ring at the old zone's time until the next start.
+  ///
+  /// Needs the widgets binding, which `main` has and a plain unit test does
+  /// not.
+  void watchAppResumes() {
+    _resumes ??= AppLifecycleListener(
+      onResume: () => unawaited(_serialized(_followTimeZone)),
+    );
+  }
+
+  /// Ends [watchAppResumes].
+  void dispose() {
+    _resumes?.dispose();
+    _resumes = null;
+  }
+
+  /// Schedules the reminder again if it is on and was not last set in the
+  /// zone the phone is in now. A failure is logged, and the next return to
+  /// the foreground retries.
+  Future<void> _followTimeZone() async {
+    try {
+      final config = await _configRepository.getConfig();
+      if (!config.notificationsEnabled) return;
+      if (await _notificationService.isDailyReminderInTimeZone()) return;
+      await _reschedule(_locale, _deviceLocales);
+    } catch (error, stackTrace) {
+      _log.warning(
+        'Could not fit the daily reminder to the time zone',
+        error,
+        stackTrace,
+      );
+    }
   }
 
   /// Switches reminders off and cancels every notification the app has

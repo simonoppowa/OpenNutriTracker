@@ -285,4 +285,100 @@ void main() {
       expect(breakdown.summary().rows.first.value, breakdown.tdeeKcal.round());
     });
   });
+
+  // #671: a fixed goal replaces maintenance, the weight goal and the manual
+  // offset with one row; logged activities still add to it.
+  group('fixed goal', () {
+    KcalGoalBreakdownEntity fixedFor(
+      double fixed, {
+      double activities = 0,
+      double? manual = 150,
+    }) => KcalGoalBreakdownEntity.compute(
+      user: buildUser(),
+      userKcalAdjustment: manual,
+      fixedKcalGoal: fixed,
+      totalKcalActivities: activities,
+    );
+
+    test('one row for the goal, then the activities', () {
+      final summary = fixedFor(2000, activities: 320).summary();
+      expect(termsOf(summary), [
+        KcalGoalSummaryTerm.fixedGoal,
+        KcalGoalSummaryTerm.activities,
+      ]);
+      expect(summary.rows.first.value, 2000);
+      expect(summary.total, 2320);
+    });
+
+    test('without activities the goal is the only row', () {
+      final summary = fixedFor(2000).summary();
+      expect(termsOf(summary), [KcalGoalSummaryTerm.fixedGoal]);
+      expect(summary.total, 2000);
+    });
+
+    test('rows add up in kcal and kJ', () {
+      expectRowsAddUp(fixedFor(1837, activities: 211.6));
+      expectRowsAddUp(fixedFor(500));
+      expectRowsAddUp(fixedFor(10000, activities: 0.4));
+    });
+
+    test('an invalid stored goal falls back to the calculated rows', () {
+      final summary = KcalGoalBreakdownEntity.compute(
+        user: buildUser(),
+        fixedKcalGoal: 20,
+        totalKcalActivities: 0,
+      ).summary();
+      expect(termsOf(summary), isNot(contains(KcalGoalSummaryTerm.fixedGoal)));
+      expect(termsOf(summary).first, KcalGoalSummaryTerm.maintenance);
+    });
+  });
+
+  group('a day with its own weekday target (#749)', () {
+    KcalGoalBreakdownEntity scheduled({double activities = 0}) =>
+        KcalGoalBreakdownEntity.compute(
+          user: buildUser(),
+          userKcalAdjustment: 150,
+          totalKcalActivities: activities,
+          scheduledKcalTarget: 2401,
+          scheduledWeekday: DateTime.saturday,
+        );
+
+    test('starts from the target, not from maintenance', () {
+      final breakdown = scheduled(activities: 320.4);
+
+      expect(breakdown.summary().rows, const [
+        KcalGoalSummaryRow(
+          term: KcalGoalSummaryTerm.weekdayTarget,
+          value: 2401,
+        ),
+        KcalGoalSummaryRow(term: KcalGoalSummaryTerm.activities, value: 320),
+      ]);
+      expectRowsAddUp(breakdown);
+    });
+
+    test('is one row without an activity', () {
+      expect(termsOf(scheduled().summary()), [
+        KcalGoalSummaryTerm.weekdayTarget,
+      ]);
+      expectRowsAddUp(scheduled());
+    });
+
+    test('wins over a fixed daily goal, which stays for the other days', () {
+      KcalGoalBreakdownEntity both(int? target) =>
+          KcalGoalBreakdownEntity.compute(
+            user: buildUser(),
+            fixedKcalGoal: 2000,
+            scheduledKcalTarget: target,
+            scheduledWeekday: DateTime.saturday,
+            totalKcalActivities: 100,
+          );
+
+      expect(both(2401).totalKcalGoal, 2501);
+      expect(both(2401).usesFixedGoal, isFalse);
+      expectRowsAddUp(both(2401));
+      expect(both(null).totalKcalGoal, 2100);
+      expect(both(null).usesFixedGoal, isTrue);
+      expectRowsAddUp(both(null));
+    });
+  });
 }

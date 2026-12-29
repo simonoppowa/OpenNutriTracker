@@ -4,11 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/profile_data_source.dart';
+import 'package:opennutritracker/core/data/dbo/body_fat_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_event_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_gender_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_pal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/waist_log_dbo.dart';
 import 'package:opennutritracker/core/data/repository/profile_repository.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart';
@@ -179,6 +183,39 @@ void main() {
     );
     await pumpEventQueue();
     expect(h.service.settings.pending, isTrue);
+  });
+
+  group('a change to what only newer exports carry counts too:', () {
+    final day = DateTime(2026, 10, 4, 8);
+    final changes = <String, Future<void> Function()>{
+      'waist': () => db.waistLogBox.put(
+        '2026-10-04',
+        WaistLogDBO(day: '2026-10-04', waistCm: 82.5),
+      ),
+      'body fat': () => db.bodyFatLogBox.put(
+        '2026-10-04',
+        BodyFatLogDBO(day: '2026-10-04', percent: 22.5),
+      ),
+      'a custom tracker': () => db.customTrackerBox.put(
+        't',
+        CustomTrackerDBO(id: 't', name: 'Tea', icon: 'cup', createdAt: day),
+      ),
+      'an entry of a custom tracker': () => db.customTrackerEventBox.put(
+        'e',
+        CustomTrackerEventDBO.at(day, id: 'e', trackerId: 't'),
+      ),
+    };
+    for (final MapEntry(key: what, value: change) in changes.entries) {
+      test(what, () async {
+        h.service.start();
+        await h.service.chooseFolder();
+        expect(stored().pending, isFalse);
+
+        await change();
+        await pumpEventQueue();
+        expect(stored().pending, isTrue);
+      });
+    }
   });
 
   test('the same content is not written again, unless asked', () async {

@@ -82,11 +82,7 @@ class ActivityDetailBloc
       final user = await _getUserUsecase.getUserData();
       final totalBurnedKcal = isCustom
           ? 0.0
-          : getTotalKcalBurned(
-              user,
-              event.physicalActivity,
-              quantityDefault,
-            );
+          : getTotalKcalBurned(user, event.physicalActivity, quantityDefault);
 
       emit(
         ActivityDetailLoadedState(
@@ -171,8 +167,9 @@ class ActivityDetailBloc
   /// credit, or none.
   ///
   /// The calories are worked out anew for the user's weight today; a Custom
-  /// activity keeps the ones typed in. Reading the user is part of the step,
-  /// so a profile switch cannot land between it and the write.
+  /// activity keeps the ones typed in, and its minutes. Reading the user is
+  /// part of the step, so a profile switch cannot land between it and the
+  /// write.
   ///
   /// The activities are stored in one write, so a write that fails leaves
   /// nothing to undo. [ActivityNotUndoneException] says that some of them
@@ -199,6 +196,7 @@ class ActivityDetailBloc
             activity.isCustom ? effectiveBurnedKcal : duration,
             getTotalKcalBurned(user, activity, duration),
             day,
+            customDuration: duration,
           ),
       ];
       await _addUserActivitiesUsecase!.addUserActivities(copies);
@@ -209,20 +207,22 @@ class ActivityDetailBloc
   }
 
   /// A new entry of [activity] on [day]. [quantity] is its minutes, or the
-  /// kcal of a Custom activity, for which [totalKcalBurned] is not used.
+  /// kcal of a Custom activity, for which [totalKcalBurned] is not used and
+  /// [customDuration] is the minutes.
   UserActivityEntity _newActivity(
     PhysicalActivityEntity activity,
     double quantity,
     double totalKcalBurned,
-    DateTime day,
-  ) {
-    // Custom activities log the kcal directly: duration is meaningless, so
+    DateTime day, {
+    double customDuration = 0,
+  }) {
+    // Custom activities log the kcal directly: a new one has no duration, so
     // we store 0 there, and `userKcal` records the user's entered value so
     // the edit dialog can prefill it later.
     final isCustom = activity.isCustom;
     return UserActivityEntity(
       IdGenerator.getUniqueID(),
-      isCustom ? 0.0 : quantity,
+      isCustom ? customDuration : quantity,
       isCustom ? quantity : totalKcalBurned,
       day,
       activity,
@@ -292,15 +292,19 @@ class ActivityDetailBloc
           before.calorieGoal + kcal,
         ),
       );
+      // A day whose macro goals were set in grams gives no macro credit
+      // for activities (#642).
+      final credit = MacroGramGoals.activityShare(
+        kcal,
+        gramGoals: before.macroGoalsInGrams ?? false,
+      );
       await attempt(
-        () => _addTrackedDayUsecase.updateDayMacroGoals(
+        () => _addTrackedDayUsecase.restoreDayMacroGoals(
           day,
-          carbsGoal: plus(before.carbsGoal, MacroCalc.getTotalCarbsGoal(kcal)),
-          fatGoal: plus(before.fatGoal, MacroCalc.getTotalFatsGoal(kcal)),
-          proteinGoal: plus(
-            before.proteinGoal,
-            MacroCalc.getTotalProteinsGoal(kcal),
-          ),
+          carbsGoal: plus(before.carbsGoal, credit.carbs),
+          fatGoal: plus(before.fatGoal, credit.fat),
+          proteinGoal: plus(before.proteinGoal, credit.protein),
+          inGrams: before.macroGoalsInGrams,
         ),
       );
     } else if (left.isNotEmpty) {
@@ -324,6 +328,7 @@ class ActivityDetailBloc
       // If the tracked day does not exist, create a new one
       final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal(
         totalKcalActivitiesParam: 0,
+        day: day,
       ); // Exclude persisted activities
       final totalCarbsGoal = await _getMacroGoalUsecase.getCarbsGoal(
         totalKcalGoal,
@@ -345,16 +350,7 @@ class ActivityDetailBloc
     }
     onBefore(await _getTrackedDayUsecase?.getTrackedDay(day));
 
-    final carbsIncrease = MacroCalc.getTotalCarbsGoal(caloriesBurned);
-    final fatIncrease = MacroCalc.getTotalFatsGoal(caloriesBurned);
-    final proteinIncrease = MacroCalc.getTotalProteinsGoal(caloriesBurned);
-
     await _addTrackedDayUsecase.increaseDayCalorieGoal(day, caloriesBurned);
-    await _addTrackedDayUsecase.increaseDayMacroGoals(
-      day,
-      carbsAmount: carbsIncrease,
-      fatAmount: fatIncrease,
-      proteinAmount: proteinIncrease,
-    );
+    await _addTrackedDayUsecase.addDayActivityMacroGoals(day, caloriesBurned);
   }
 }

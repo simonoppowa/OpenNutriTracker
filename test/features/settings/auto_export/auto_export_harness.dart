@@ -7,7 +7,10 @@ import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/profile_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/body_fat_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_event_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
@@ -15,6 +18,7 @@ import 'package:opennutritracker/core/data/dbo/profile_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/waist_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
 import 'package:opennutritracker/core/data/repository/profile_repository.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
@@ -44,6 +48,10 @@ class AutoExportTestDb extends FakeHiveDBProvider {
     required super.cachedOffMealBox,
     required super.customActivityTemplateBox,
     required super.profileBox,
+    required super.waistLogBox,
+    required super.bodyFatLogBox,
+    required super.customTrackerBox,
+    required super.customTrackerEventBox,
   }) : super(activeProfileId: 'a');
 
   static Future<AutoExportTestDb> open({bool secondProfile = false}) async {
@@ -61,6 +69,10 @@ class AutoExportTestDb extends FakeHiveDBProvider {
       cachedOffMealBox: await box<MealDBO>('cached'),
       customActivityTemplateBox: await box<CustomActivityTemplateDBO>('tmpl'),
       profileBox: await box<ProfileDBO>('profile'),
+      waistLogBox: await box<WaistLogDBO>('waist'),
+      bodyFatLogBox: await box<BodyFatLogDBO>('body_fat'),
+      customTrackerBox: await box<CustomTrackerDBO>('tracker'),
+      customTrackerEventBox: await box<CustomTrackerEventDBO>('event'),
     );
     for (final id in ['a', if (secondProfile) 'b']) {
       final name = HiveDBProvider.boxNameFor(HiveDBProvider.configBoxName, id);

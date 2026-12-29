@@ -19,11 +19,14 @@ import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_useca
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipes_page.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
+
+import '../../../../helpers/fake_prepared_food_bloc.dart';
 
 /// "Select all" on the Recipes tab (#1138), in the real page.
 void main() {
@@ -34,6 +37,7 @@ void main() {
     locator
       ..registerSingleton<GetConfigUsecase>(fakes)
       ..registerSingleton<DeleteRecipeUseCase>(fakes)
+      ..registerSingleton<PreparedFoodBloc>(FakePreparedFoodBloc())
       ..registerLazySingleton(() => RecipesBloc(fakes))
       ..registerLazySingleton(
         () => CustomMealsBloc(fakes, fakes, fakes, fakes, fakes, fakes, fakes),

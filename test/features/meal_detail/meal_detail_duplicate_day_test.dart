@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
@@ -183,7 +184,11 @@ void main() {
         GetConfigUsecase(ConfigRepository(configSource)),
       )
       ..registerSingleton<GetIntakeUsecase>(
-        GetIntakeUsecase(intakes, RecipeRepository(RecipeDataSource(db))),
+        GetIntakeUsecase(
+          intakes,
+          RecipeRepository(RecipeDataSource(db)),
+          HiddenRecentDataSource(db),
+        ),
       )
       ..registerFactory<HomeBloc>(_FakeHomeBloc.new)
       ..registerFactory<DiaryBloc>(_FakeDiaryBloc.new)
@@ -233,7 +238,7 @@ void main() {
 
   group('with the day starting at 04:00', () {
     for (final type in IntakeTypeEntity.values) {
-      testWidgets('at 02:00, a ${type.name} food of the evening before is '
+      testWidgets('at 02:00, a ${type.key} food of the evening before is '
           'already in today', (tester) async {
         final now = DateTime(2026, 10, 11, 2);
         final bloc = await addAgain(
@@ -247,7 +252,7 @@ void main() {
         expectWarning(bloc, _todayText);
       });
 
-      testWidgets('in the evening, a ${type.name} food of 02:00 belongs to '
+      testWidgets('in the evening, a ${type.key} food of 02:00 belongs to '
           'the day before', (tester) async {
         final now = DateTime(2026, 10, 11, 20);
         final bloc = await addAgain(

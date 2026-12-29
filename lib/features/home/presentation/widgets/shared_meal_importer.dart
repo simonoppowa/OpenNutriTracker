@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_or_null.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/compute_recipe_nutrition_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -118,7 +119,9 @@ class SharedMealImporter {
       final prepared = await _withProgress(
         () async => (
           await _prepareItems(payload),
-          (await locator<GetConfigUsecase>().getConfig()).usesImperialFoodUnits,
+          (await locator<GetConfigUsecase>().getConfigOrNull())
+                  ?.usesImperialFoodUnits ??
+              false,
         ),
         cancellable: true,
       );
