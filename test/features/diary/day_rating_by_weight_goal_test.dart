@@ -150,20 +150,29 @@ void main() {
         );
       }
 
-      // A calorie goal of 0 is rated by the same limits: only over is possible.
-      for (final (goal, tracked, onTrack) in const [
-        (UserWeightGoalEntity.gainWeight, 0.0, true),
-        (UserWeightGoalEntity.gainWeight, 999.0, true),
-        (UserWeightGoalEntity.gainWeight, 1000.0, false),
-        (UserWeightGoalEntity.loseWeight, 0.0, true),
-        (UserWeightGoalEntity.loseWeight, 499.0, true),
-        (UserWeightGoalEntity.loseWeight, 500.0, false),
-      ]) {
-        expect(
-          _day(goal, tracked, goalKcal: 0).getCalendarDayRatingColor(context),
-          onTrack ? _scheme.primary : _scheme.error,
-          reason: '${goal.name}, $tracked kcal on a goal of 0',
-        );
+      // A calorie goal of 0 means that the day has no goal (#1641), so it is
+      // not rated, whatever was eaten.
+      for (final goal in UserWeightGoalEntity.values) {
+        for (final tracked in const [0.0, 499.0, 500.0, 1000.0]) {
+          final day = _day(goal, tracked, goalKcal: 0);
+          final reason = '${goal.name}, $tracked kcal on a goal of 0';
+          expect(day.isOnTrack, isFalse, reason: reason);
+          expect(
+            day.getCalendarDayRatingColor(context),
+            _scheme.outline,
+            reason: reason,
+          );
+          expect(
+            day.getRatingDayTextBackgroundColor(context),
+            _scheme.surfaceContainerHighest,
+            reason: reason,
+          );
+          expect(
+            day.getRatingDayTextColor(context),
+            _scheme.onSurface,
+            reason: reason,
+          );
+        }
       }
     },
   );
