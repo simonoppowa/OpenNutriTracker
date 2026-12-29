@@ -30,22 +30,28 @@ class _AccentColourScreenState extends State<AccentColourScreen> {
     super.initState();
   }
 
-  void _selectMaterialYou() {
-    _settingsBloc.setUseMaterialYou(true);
-    _settingsBloc.setAccentColor(null);
+  Future<void> _selectMaterialYou() async {
     final theme = Provider.of<ThemeModeProvider>(context, listen: false);
+    // Both writes start at once here and in [_selectColor], so that those of
+    // a quick second pick cannot land between them.
+    await Future.wait([
+      _settingsBloc.setUseMaterialYou(true),
+      _settingsBloc.setAccentColor(null),
+    ]);
     theme.updateUseMaterialYou(true);
     theme.updateAccentColor(null);
     _settingsBloc.add(LoadSettingsEvent());
   }
 
-  void _selectColor(Color color) {
+  Future<void> _selectColor(Color color) async {
     final argb = color.toARGB32();
-    _settingsBloc.setAccentColor(argb);
-    // A custom colour should win over Material You; otherwise the picked
-    // shade silently does nothing on Android 12+.
-    _settingsBloc.setUseMaterialYou(false);
     final theme = Provider.of<ThemeModeProvider>(context, listen: false);
+    await Future.wait([
+      _settingsBloc.setAccentColor(argb),
+      // A custom colour should win over Material You; otherwise the picked
+      // shade silently does nothing on Android 12+.
+      _settingsBloc.setUseMaterialYou(false),
+    ]);
     theme.updateAccentColor(argb);
     theme.updateUseMaterialYou(false);
     _settingsBloc.add(LoadSettingsEvent());
@@ -217,7 +223,7 @@ class _AccentColourScreenState extends State<AccentColourScreen> {
       ),
     );
     if (picked != null) {
-      _selectColor(picked);
+      await _selectColor(picked);
     }
   }
 }
