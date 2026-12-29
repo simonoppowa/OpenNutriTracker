@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/calc/serving_step_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -30,10 +31,23 @@ class IntakeCard extends StatelessWidget {
   /// size.
   static const double _shortEnergyWidth = 43;
 
+  /// What the − / + line adds to the height of a card that has one. The
+  /// buttons are taller: they reach into the padding and the margin below.
+  static const double servingStepperExtent =
+      _ServingStepper.height - Dimens.spacing12 - Dimens.spacing4;
+
   final IntakeEntity intake;
   final Function(BuildContext, IntakeEntity)? onItemLongPressed;
   final Function(BuildContext, IntakeEntity, bool)? onItemTapped;
   final VoidCallback? onShare;
+
+  /// Adds one serving, or takes one off. The buttons show only when this is
+  /// set and the food has a serving size, see [showsServingStepper].
+  final void Function(IntakeEntity intake, {required bool add})? onServingStep;
+
+  /// Replaces a logged recipe by its ingredients (#1264). Null where that is
+  /// not possible, which leaves the action out of the menu.
+  final VoidCallback? onSplitRecipe;
   final bool firstListElement;
   final bool usesImperialUnits;
   final DiarySortType? sortType;
@@ -44,13 +58,40 @@ class IntakeCard extends StatelessWidget {
     this.onItemLongPressed,
     this.onItemTapped,
     this.onShare,
+    this.onServingStep,
+    this.onSplitRecipe,
     required this.firstListElement,
     required this.usesImperialUnits,
     this.sortType,
   });
 
+  /// Whether [intake]'s food has a serving to step by.
+  static bool showsServingStepper(IntakeEntity intake) =>
+      ServingStepCalc.stepOf(intake) != null;
+
   @override
   Widget build(BuildContext context) {
+    final step = onServingStep;
+    final hasStepper = step != null && showsServingStepper(intake);
+    final card = _buildCard(context, hasStepper: hasStepper);
+    if (!hasStepper) return card;
+    // On top of the card rather than inside its InkWell: a tap on − at the
+    // last serving must not open the edit dialog, and a screen reader finds
+    // the buttons beside the entry, not within its label.
+    return Stack(
+      children: [
+        card,
+        PositionedDirectional(
+          start: Dimens.spacing16 + Dimens.spacing12,
+          end: Dimens.spacing16 + Dimens.spacing12,
+          bottom: 0,
+          child: _ServingStepper(intake: intake, onStep: step),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCard(BuildContext context, {required bool hasStepper}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final textTheme = Theme.of(context).textTheme;
@@ -84,9 +125,11 @@ class IntakeCard extends StatelessWidget {
               : null,
           child: AppCard(
             borderRadius: Dimens.radiusM,
-            padding: EdgeInsets.symmetric(
-              horizontal: Dimens.spacing12,
-              vertical: spacing.rowPadding,
+            padding: EdgeInsets.fromLTRB(
+              Dimens.spacing12,
+              spacing.rowPadding,
+              Dimens.spacing12,
+              spacing.rowPadding + (hasStepper ? servingStepperExtent : 0),
             ),
             child: Row(
               children: [
@@ -111,11 +154,10 @@ class IntakeCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
-                      MealValueUnitText(
-                        value: intake.amount,
-                        meal: intake.meal,
+                      _Amount(
+                        intake: intake,
                         usesImperialUnits: usesImperialUnits,
-                        textStyle: textTheme.bodySmall?.copyWith(color: palette.textMuted),
+                        editable: onItemTapped != null,
                       ),
                     ],
                   ),
@@ -206,6 +248,14 @@ class IntakeCard extends StatelessWidget {
                               child: Text(s.shareFoodLabel),
                             ),
                           ),
+                          if (onSplitRecipe != null)
+                            PopupMenuItem<void>(
+                              onTap: onSplitRecipe,
+                              child: Semantics(
+                                identifier: 'intake-split-recipe',
+                                child: Text(s.splitRecipeLabel),
+                              ),
+                            ),
                         ];
                       },
                     ),
@@ -245,6 +295,149 @@ class IntakeCard extends StatelessWidget {
 
   void onTappedItem(BuildContext context, bool usesImperialUnits) {
     onItemTapped?.call(context, intake, usesImperialUnits);
+  }
+}
+
+/// − and + around the number of servings logged.
+class _ServingStepper extends StatelessWidget {
+  static const double height = 48;
+
+  final IntakeEntity intake;
+  final void Function(IntakeEntity intake, {required bool add}) onStep;
+
+  const _ServingStepper({required this.intake, required this.onStep});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = theme.brightness == Brightness.dark
+        ? AppPalette.dark
+        : AppPalette.light;
+    final s = S.of(context);
+    final food = intake.meal.name ?? '?';
+    final canRemove = ServingStepCalc.amountAfter(intake, add: false) != null;
+    return SizedBox(
+      height: height,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          _button(
+            identifier: 'intake-serving-remove',
+            icon: Icons.remove_circle_outline_rounded,
+            label: s.intakeRemoveServingLabel(food),
+            color: theme.colorScheme.primary,
+            onPressed: canRemove ? () => onStep(intake, add: false) : null,
+          ),
+          Flexible(
+            // A tap between the buttons is a tap on the entry.
+            child: IgnorePointer(
+              // Its own node: a screen reader would else read it as part of
+              // the meal's header.
+              child: Semantics(
+                container: true,
+                child: Text(
+                  _servings(context),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: palette.textMuted,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          _button(
+            identifier: 'intake-serving-add',
+            icon: Icons.add_circle_outline_rounded,
+            label: s.intakeAddServingLabel(food),
+            color: theme.colorScheme.primary,
+            onPressed: () => onStep(intake, add: true),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _button({
+    required String identifier,
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback? onPressed,
+  }) => Semantics(
+    identifier: identifier,
+    container: true,
+    child: IconButton(
+      constraints: const BoxConstraints.tightFor(width: height, height: height),
+      color: color,
+      icon: Icon(icon, semanticLabel: label),
+      onPressed: onPressed,
+    ),
+  );
+
+  /// "2 servings". Empty for a sliver that would round to none, and for a food
+  /// counted in servings, whose amount already says it.
+  String _servings(BuildContext context) {
+    if (intake.meal.isCountedInServings) return '';
+    final count = intake.amount / ServingStepCalc.stepOf(intake)!;
+    if (count < 0.005) return '';
+    final number = NumberFormat.decimalPattern(
+      Localizations.localeOf(context).toString(),
+    )..maximumFractionDigits = 2;
+    // The plural goes by the number shown, not by 1.0000001.
+    final shown = (count * 100).round() / 100;
+    return '${number.format(shown)} ${S.of(context).measureUnitServing(shown)}';
+  }
+}
+
+/// How much was logged. On a row that can be tapped it is drawn as something
+/// to change, in the accent color with a pencil: nothing else on the row
+/// said that a tap edits the amount (#1637).
+class _Amount extends StatelessWidget {
+  final IntakeEntity intake;
+  final bool usesImperialUnits;
+  final bool editable;
+
+  const _Amount({
+    required this.intake,
+    required this.usesImperialUnits,
+    required this.editable,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = theme.brightness == Brightness.dark
+        ? AppPalette.dark
+        : AppPalette.light;
+    final accent = theme.colorScheme.primary;
+    final style = theme.textTheme.bodySmall;
+    final amount = MealValueUnitText(
+      value: intake.amount,
+      meal: intake.meal,
+      usesImperialUnits: usesImperialUnits,
+      textStyle: editable
+          ? style?.copyWith(color: accent, fontWeight: FontWeight.w700)
+          : style?.copyWith(color: palette.textMuted),
+    );
+    if (!editable) return amount;
+    // Wraps rather than overflows: at a large font on a small screen the
+    // energy leaves the amount little more than the pencil's width.
+    return Wrap(
+      spacing: Dimens.spacing4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        amount,
+        Icon(
+          Icons.edit_rounded,
+          size: 14,
+          color: accent,
+          // Part of the row's own label, so a screen reader says what the
+          // tap does.
+          semanticLabel: S.of(context).logTrayEditAmountLabel,
+        ),
+      ],
+    );
   }
 }
 

@@ -16,6 +16,7 @@ import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.da
 import 'package:opennutritracker/core/utils/app_const.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 part 'settings_event.dart';
 
@@ -23,6 +24,10 @@ part 'settings_state.dart';
 
 class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   final log = Logger('SettingsBloc');
+
+  /// Counts the loads, which run side by side: only the latest may show its
+  /// result, or a slow one would bring back older settings.
+  int _latestLoad = 0;
 
   final GetConfigUsecase _getConfigUsecase;
   final AddConfigUsecase _addConfigUsecase;
@@ -46,9 +51,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     this._getTrackedDayUsecase,
     this._setDayBoundaryUsecase,
   ) : super(SettingsInitial()) {
-    on<LoadSettingsEvent>((event, emit) async {
-      emit(SettingsLoadingState());
-
+    Future<void> loadSettings(int load, Emitter<SettingsState> emit) async {
       final userConfig = await _getConfigUsecase.getConfig();
       final appVersion = await AppConst.getVersionNumber();
       final usesImperialUnits = userConfig.usesImperialUnits;
@@ -56,6 +59,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       final offCacheSizeBytes = await _cachedOffMealDataSource
           .getStorageSizeBytes();
 
+      if (load != _latestLoad) return;
       emit(
         SettingsLoadedState(
           appVersion,
@@ -67,6 +71,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           bodyWeightUnit: userConfig.bodyWeightUnit,
           showActivityTracking: userConfig.showActivityTracking,
           showMealMacros: userConfig.showMealMacros,
+          showMealKcalTargets: userConfig.showMealKcalTargets,
           notificationsEnabled: userConfig.notificationsEnabled,
           notificationHour: userConfig.notificationHour,
           notificationMinute: userConfig.notificationMinute,
@@ -86,6 +91,19 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           defaultToRawFoodUnits: userConfig.defaultToRawFoodUnits,
         ),
       );
+    }
+
+    on<LoadSettingsEvent>((event, emit) async {
+      final load = ++_latestLoad;
+      emit(SettingsLoadingState());
+      try {
+        await loadSettings(load, emit);
+      } catch (error, stackTrace) {
+        log.severe('Loading the settings failed', error, stackTrace);
+        // Caught here, it no longer reaches crash reports on its own.
+        Sentry.captureException(error, stackTrace: stackTrace);
+        if (load == _latestLoad) emit(SettingsFailedState());
+      }
     });
   }
 
@@ -100,28 +118,30 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     );
   }
 
-  void setAppTheme(AppThemeEntity appTheme) async {
-    await _addConfigUsecase.setConfigAppTheme(appTheme);
+  Future<void> setAppTheme(AppThemeEntity appTheme) {
+    return _addConfigUsecase.setConfigAppTheme(appTheme);
   }
 
-  void setUsesImperialUnits(bool usesImperialUnits) {
-    _addConfigUsecase.setConfigUsesImperialUnits(usesImperialUnits);
+  Future<void> setUsesImperialUnits(bool usesImperialUnits) {
+    return _addConfigUsecase.setConfigUsesImperialUnits(usesImperialUnits);
   }
 
-  void setUsesImperialFoodUnits(bool usesImperial) {
-    _addConfigUsecase.setConfigUsesImperialFoodUnits(usesImperial);
+  Future<void> setUsesImperialFoodUnits(bool usesImperial) {
+    return _addConfigUsecase.setConfigUsesImperialFoodUnits(usesImperial);
   }
 
-  void setUsesImperialHeightUnits(bool usesImperial) {
-    _addConfigUsecase.setConfigUsesImperialHeightUnits(usesImperial);
+  Future<void> setUsesImperialHeightUnits(bool usesImperial) {
+    return _addConfigUsecase.setConfigUsesImperialHeightUnits(usesImperial);
   }
 
-  void setBodyWeightUnit(BodyWeightUnit unit) {
-    _addConfigUsecase.setConfigBodyWeightUnit(unit);
+  Future<void> setBodyWeightUnit(BodyWeightUnit unit) {
+    return _addConfigUsecase.setConfigBodyWeightUnit(unit);
   }
 
-  void setShowActivityTracking(bool showActivityTracking) {
-    _addConfigUsecase.setConfigShowActivityTracking(showActivityTracking);
+  Future<void> setShowActivityTracking(bool showActivityTracking) {
+    return _addConfigUsecase.setConfigShowActivityTracking(
+      showActivityTracking,
+    );
   }
 
   Future<void> setHealthImportEnabled(bool enabled) {
@@ -139,31 +159,35 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     return _addConfigUsecase.setConfigShowMealMacros(showMealMacros);
   }
 
+  Future<void> setShowMealKcalTargets(bool show) {
+    return _addConfigUsecase.setConfigShowMealKcalTargets(show);
+  }
+
   Future<void> setSelectedLocale(String? locale) =>
       _addConfigUsecase.setSelectedLocale(locale);
 
-  void setShowMicronutrients(bool show) {
-    _addConfigUsecase.setConfigShowMicronutrients(show);
+  Future<void> setShowMicronutrients(bool show) {
+    return _addConfigUsecase.setConfigShowMicronutrients(show);
   }
 
-  void setUsesKilojoules(bool usesKilojoules) {
-    _addConfigUsecase.setConfigUsesKilojoules(usesKilojoules);
+  Future<void> setUsesKilojoules(bool usesKilojoules) {
+    return _addConfigUsecase.setConfigUsesKilojoules(usesKilojoules);
   }
 
-  void setDefaultToRawFoodUnits(bool value) {
-    _addConfigUsecase.setConfigDefaultToRawFoodUnits(value);
+  Future<void> setDefaultToRawFoodUnits(bool value) {
+    return _addConfigUsecase.setConfigDefaultToRawFoodUnits(value);
   }
 
   Future<void> setCompactLayout(bool value) {
     return _addConfigUsecase.setConfigCompactLayout(value);
   }
 
-  void setUseMaterialYou(bool useMaterialYou) {
-    _addConfigUsecase.setConfigUseMaterialYou(useMaterialYou);
+  Future<void> setUseMaterialYou(bool useMaterialYou) {
+    return _addConfigUsecase.setConfigUseMaterialYou(useMaterialYou);
   }
 
-  void setAccentColor(int? value) {
-    _addConfigUsecase.setConfigAccentColor(value);
+  Future<void> setAccentColor(int? value) {
+    return _addConfigUsecase.setConfigAccentColor(value);
   }
 
   Future<Map<String, int>?> getDiarySortPreferences() async {
@@ -229,6 +253,17 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
 
   Future<void> setKcalAdjustment(double kcalAdjustment) async {
     await _addConfigUsecase.setConfigKcalAdjustment(kcalAdjustment);
+  }
+
+  /// The fixed daily kcal goal (#671), or null when the goal is calculated.
+  Future<double?> getFixedKcalGoal() async {
+    final config = await _getConfigUsecase.getConfig();
+    return config.userFixedKcalGoal;
+  }
+
+  /// Null clears the fixed goal, so the calculated goal applies again.
+  Future<void> setFixedKcalGoal(double? kcal) async {
+    await _addConfigUsecase.setConfigFixedKcalGoal(kcal);
   }
 
   Future<int?> getDailyWaterGoalMl() async {

@@ -27,6 +27,7 @@ import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/core/utils/env.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/hive_storage_integrity_exception.dart';
+import 'package:opennutritracker/core/utils/profile_bootstrap.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/logger_config.dart';
@@ -41,12 +42,19 @@ import 'package:opennutritracker/features/activity_detail/activity_detail_screen
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/screens/bulk_add_screen.dart';
 import 'package:opennutritracker/features/add_activity/presentation/add_activity_screen.dart';
+import 'package:opennutritracker/features/add_activity/presentation/describe_activity_screen.dart';
+import 'package:opennutritracker/features/diary/presentation/period_summary_screen.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/edit_meal_screen.dart';
 import 'package:opennutritracker/features/onboarding/onboarding_screen.dart';
 import 'package:opennutritracker/features/fasting/presentation/fasting_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/screens/manage_profiles_screen.dart';
+import 'package:opennutritracker/features/profile/presentation/waist_history_screen.dart';
+import 'package:opennutritracker/features/profile/presentation/body_fat_history_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/weight_history_screen.dart';
+import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/import_recipe_scanner_screen.dart';
+import 'package:opennutritracker/features/recipes/presentation/screens/recipe_file_import_screen.dart';
+import 'package:opennutritracker/features/recipes/presentation/screens/recipe_import_review_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_builder_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_detail_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipes_page.dart';
@@ -82,14 +90,43 @@ Future<void> main() async {
 /// Ends on the app or on a screen that says why not, never on neither.
 /// [locatorReady] is true for a retry after a start that got past the locator:
 /// that one holds services which already run, so it is not filled again.
-Future<void> _bootstrapApp({bool locatorReady = false}) async {
+/// [noProfileOpen] is why a failed profile switch left the running app without
+/// a profile: it goes straight to the screen, whose Retry opens one again.
+/// [profileReady] stays false until that one is open and repaired.
+Future<void> _bootstrapApp({
+  bool locatorReady = false,
+  bool profileReady = true,
+  AsyncError? noProfileOpen,
+}) async {
   final log = Logger('main');
   try {
+    if (noProfileOpen != null) {
+      Error.throwWithStackTrace(noProfileOpen.error, noProfileOpen.stackTrace);
+    }
     if (!locatorReady) {
       // A start that stopped inside initLocator left registrations behind.
       await locator.reset();
-      await initLocator();
+      await initLocator(
+        // In this zone, not in that of the switch, which holds a lock.
+        onNoProfileOpen: Zone.current.bindBinaryCallbackGuarded(
+          (Object error, StackTrace stackTrace) => unawaited(
+            _bootstrapApp(
+              locatorReady: true,
+              profileReady: false,
+              noProfileOpen: AsyncError(error, stackTrace),
+            ),
+          ),
+        ),
+      );
       locatorReady = true;
+    } else if (!profileReady) {
+      await bootstrapActiveProfile(locator(), locator());
+      // The recovery screen may have dropped damaged entries.
+      await prepareActiveProfile();
+      profileReady = true;
+      if (await locator<UserDataSource>().hasUserData()) {
+        ProfileSwitchCoordinator.reloadTabBlocs();
+      }
     }
     await _startApp();
   } on HiveStorageIntegrityException catch (error, stackTrace) {
@@ -107,7 +144,10 @@ Future<void> _bootstrapApp({bool locatorReady = false}) async {
       StorageRecoveryApp(
         errorCode: error.code,
         backupFolders: backupFolders,
-        onRetry: _bootstrapApp,
+        onRetry: () => _bootstrapApp(
+          locatorReady: locatorReady,
+          profileReady: profileReady,
+        ),
         onSaveFiles: DataFilesCopy(errorCode: error.code).save,
         damagedBoxes: error.damagedBoxes,
         onRecover: error.recover,
@@ -126,7 +166,10 @@ Future<void> _bootstrapApp({bool locatorReady = false}) async {
       StorageRecoveryApp(
         errorCode: failure.code,
         startupFailure: failure,
-        onRetry: () => _bootstrapApp(locatorReady: locatorReady),
+        onRetry: () => _bootstrapApp(
+          locatorReady: locatorReady,
+          profileReady: profileReady,
+        ),
       ),
     );
   }
@@ -184,6 +227,8 @@ Future<void> _startApp() async {
   // Not awaited: it queues on the scheduler at once, so Settings still runs
   // after it, but start-up never waits on (or fails with) the plugin.
   unawaited(_refreshDailyReminder(savedLocale));
+  // Again after travelling, once the app is back in the foreground.
+  locator<DailyReminderScheduler>().watchAppResumes();
   // #538: logging food can leave the next reminder out, and deleting it can
   // bring that reminder back.
   locator<IntakeRepository>().listen(
@@ -461,6 +506,8 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
         NavigationOptions.editMealRoute: (context) => const EditMealScreen(),
         NavigationOptions.addActivityRoute: (context) =>
             const AddActivityScreen(),
+        NavigationOptions.describeActivityRoute: (context) =>
+            const DescribeActivityScreen(),
         NavigationOptions.activityDetailRoute: (context) =>
             const ActivityDetailScreen(),
         NavigationOptions.imageFullScreenRoute: (context) =>
@@ -476,11 +523,21 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
             const RecipeDetailScreen(),
         NavigationOptions.importRecipeScannerRoute: (context) =>
             const ImportRecipeScannerScreen(),
+        NavigationOptions.recipeFileImportRoute: (context) =>
+            const RecipeFileImportScreen(),
+        NavigationOptions.recipeImportReviewRoute: (context) =>
+            const RecipeImportReviewScreen(),
         NavigationOptions.weightHistoryRoute: (context) =>
             const WeightHistoryScreen(),
+        NavigationOptions.waistHistoryRoute: (context) =>
+            const WaistHistoryScreen(),
+        NavigationOptions.bodyFatHistoryRoute: (context) =>
+            const BodyFatHistoryScreen(),
         NavigationOptions.fastingRoute: (context) => const FastingScreen(),
         NavigationOptions.manageProfilesRoute: (context) =>
             const ManageProfilesScreen(),
+        NavigationOptions.periodSummaryRoute: (context) =>
+            const PeriodSummaryScreen(),
       },
     );
   }

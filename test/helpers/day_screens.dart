@@ -35,7 +35,7 @@ import '../fixture/physical_activity_entity_fixtures.dart';
 enum DayScreen { home, diary }
 
 /// The meals of a day with ten foods, spread over all four sections.
-const typicalDay = <IntakeTypeEntity, List<String>>{
+final typicalDay = <IntakeTypeEntity, List<String>>{
   IntakeTypeEntity.breakfast: ['Porridge', 'Banana', 'Coffee with milk'],
   IntakeTypeEntity.lunch: ['Chicken salad', 'Wholegrain bread'],
   IntakeTypeEntity.dinner: ['Spaghetti', 'Tomato sauce', 'Parmesan'],
@@ -46,6 +46,9 @@ final _day = DateTime(2026, 3, 11);
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
   _FakeHomeBloc(this.state);
+
+  @override
+  DateTime get currentDay => _day;
 
   @override
   final HomeState state;
@@ -153,8 +156,9 @@ Future<CompactLayoutProvider> pumpDayScreen(
   double textScale = 1,
   bool? compact = false,
   Locale? locale,
-  Map<IntakeTypeEntity, List<String>> meals = typicalDay,
+  Map<IntakeTypeEntity, List<String>>? meals,
 }) async {
+  final shown = meals ?? typicalDay;
   tester.view
     ..devicePixelRatio = 1
     ..physicalSize = size;
@@ -163,10 +167,10 @@ Future<CompactLayoutProvider> pumpDayScreen(
   addTearDown(tester.platformDispatcher.clearAllTestValues);
 
   List<IntakeEntity> of(IntakeTypeEntity type) => [
-    for (final (index, name) in (meals[type] ?? const <String>[]).indexed)
+    for (final (index, name) in (shown[type] ?? const <String>[]).indexed)
       _intake(type, index, name),
   ];
-  final activities = meals.isEmpty
+  final activities = shown.isEmpty
       ? const <UserActivityEntity>[]
       : [
           UserActivityEntity(
