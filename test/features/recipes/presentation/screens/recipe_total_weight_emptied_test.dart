@@ -201,6 +201,17 @@ void main() {
     expectSaved(weight: 800, kcalPer100: 90);
   });
 
+  testWidgets('a third decimal is not taken and the weight stays', (
+    tester,
+  ) async {
+    await openSoup(tester);
+    await type(tester, '650.25');
+    await type(tester, '650.255');
+    expect(weightText(tester), '650.25');
+    await save(tester);
+    expectSaved(weight: 650.25, kcalPer100: 90 * 800 / 650.25);
+  });
+
   testWidgets('a new recipe takes the ingredient total too', (tester) async {
     await open(tester, RecipeBuilderArguments.withIngredients([_stock(800)]));
     await tester.enterText(field(l10nEn.recipeNameLabel), 'Soup');

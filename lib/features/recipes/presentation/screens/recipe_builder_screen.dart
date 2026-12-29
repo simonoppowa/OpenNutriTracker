@@ -312,8 +312,15 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                   decimal: true,
                 ),
                 inputFormatters: [
-                  FilteringTextInputFormatter.allow(
-                    RegExp(r'^\d+([.,]\d{0,2})?$'),
+                  // Drops the one key that does not fit. A filter would empty
+                  // the field, and an empty field resets the weight.
+                  TextInputFormatter.withFunction(
+                    (oldValue, newValue) =>
+                        RegExp(
+                          r'^(\d+([.,]\d{0,2})?)?$',
+                        ).hasMatch(newValue.text)
+                        ? newValue
+                        : oldValue,
                   ),
                 ],
                 decoration: InputDecoration(
