@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/sheet_bottom_inset.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/recipes/util/ingredient_amount_text.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class IngredientQuantitySelection {
@@ -110,7 +111,11 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
   DropdownMenuItem<String> _unitItem(String unit) {
     return DropdownMenuItem(
       value: unit,
-      child: Text(unit, maxLines: 1, overflow: TextOverflow.ellipsis),
+      child: Text(
+        ingredientUnitLabel(S.of(context), unit),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
     );
   }
 

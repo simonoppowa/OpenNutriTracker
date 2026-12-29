@@ -910,6 +910,10 @@
   "mealUnitLabel": "Meal unit",
   "micronutrientsLabel": "Micronutrients",
   "milliliterUnit": "ml",
+  "literUnit": "l",
+  "@literUnit": {
+    "description": "Symbol for litres, after an amount and in the unit menu of a recipe ingredient."
+  },
   "missingProductInfo": "Product missing required kcal or macronutrients information",
   "missingProductInfoFields": "Missing: {fields}",
   "@missingProductInfoFields": {
