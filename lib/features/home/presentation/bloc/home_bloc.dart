@@ -17,6 +17,7 @@ import 'package:opennutritracker/core/domain/usecase/add_water_intake_usecase.da
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/delete_intakes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
@@ -62,6 +63,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final DeleteWaterIntakeUsecase _deleteWaterIntakeUsecase;
   final CalorieWidgetStore _calorieWidgetStore;
 
+  /// Left out where a test deletes no section.
+  final DeleteIntakesUsecase? _deleteIntakesUsecase;
+
   DateTime currentDay = DateTime.now();
 
   /// The logical day whose stored goals are the live ones, null before the
@@ -85,7 +89,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     this._addWaterIntakeUsecase,
     this._deleteWaterIntakeUsecase, {
     CalorieWidgetStore? calorieWidgetStore,
+    DeleteIntakesUsecase? deleteIntakes,
   }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore(),
+       _deleteIntakesUsecase = deleteIntakes,
        super(HomeInitial()) {
     on<LoadItemsEvent>((event, emit) async {
       emit(HomeLoadingState());
@@ -358,7 +364,11 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     _addConfigUsecase.setConfigDisclaimer(acceptedDisclaimer);
   }
 
-  Future<void> updateIntakeItem(
+  // The writes below complete with false when nothing was changed, so the
+  // caller does not report them as done: a profile switch overtook them, or
+  // the entry to edit is gone.
+
+  Future<bool> updateIntakeItem(
     String intakeId,
     Map<String, dynamic> fields,
   ) async {
@@ -377,8 +387,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       await _updateIntakeTotals(dateTime, oldIntakeObject, newIntakeObject);
       return dateTime;
     });
-    if (dateTime == null) return;
+    if (dateTime == null) return false;
     _updateDiaryPage(dateTime);
+    return true;
   }
 
   Future<void> _updateIntakeTotals(
@@ -421,7 +432,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     }
   }
 
-  Future<void> deleteIntakeItem(IntakeEntity intakeEntity) async {
+  Future<bool> deleteIntakeItem(IntakeEntity intakeEntity) async {
     // Held across the day, the entry and its row (#1317).
     final dateTime = await withTrackedDayLockOnProfile(() async {
       final dateTime = await _currentLogicalDay();
@@ -439,11 +450,28 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       return dateTime;
     });
 
-    if (dateTime == null) return;
+    if (dateTime == null) return false;
     _updateDiaryPage(dateTime);
+    return true;
   }
 
-  Future<void> deleteUserActivityItem(UserActivityEntity activityEntity) async {
+  /// Deletes a meal section as one step: see [DeleteIntakesUsecase]. Its
+  /// [intakes] are all listed on [day], and [startedOn] is their profile.
+  Future<bool> deleteSection(
+    List<IntakeEntity> intakes,
+    DateTime day, {
+    required ProfileStamp startedOn,
+  }) async {
+    final stored = await withTrackedDayLockOnProfile(() async {
+      await _deleteIntakesUsecase!.deleteIntakes(intakes, day);
+      return true;
+    }, startedOn: startedOn);
+    if (stored == null) return false;
+    _updateDiaryPage(day);
+    return true;
+  }
+
+  Future<bool> deleteUserActivityItem(UserActivityEntity activityEntity) async {
     // Held across the day, the entry and its goal (#1317).
     final dateTime = await withTrackedDayLockOnProfile(() async {
       final dateTime = await _currentLogicalDay();
@@ -468,14 +496,15 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       );
       return dateTime;
     });
-    if (dateTime == null) return;
+    if (dateTime == null) return false;
     _updateDiaryPage(dateTime);
     add(
       const LoadItemsEvent(),
     ); // #208: Reload home page to remove activity indicator
+    return true;
   }
 
-  Future<void> updateUserActivityItem(
+  Future<bool> updateUserActivityItem(
     UserActivityEntity activityEntity,
     double newDuration,
   ) async {
@@ -513,8 +542,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       }
       return dateTime;
     });
-    if (dateTime == null) return;
+    if (dateTime == null) return false;
     _updateDiaryPage(dateTime);
+    return true;
   }
 
   Future<void> _updateDiaryPage(DateTime day) async {

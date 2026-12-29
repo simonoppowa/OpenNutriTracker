@@ -45,6 +45,7 @@ import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecas
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_custom_activity_template_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/delete_intakes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_recipe_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
@@ -287,6 +288,7 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       calorieWidgetStore: locator<CalorieWidgetStore>(),
+      deleteIntakes: locator(),
     ),
   );
   locator.registerLazySingleton(
@@ -304,6 +306,7 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      deleteIntakes: locator(),
     ),
   );
   locator.registerLazySingleton<ProfileBloc>(
@@ -529,6 +532,9 @@ Future<void> initLocator() async {
   );
   locator.registerLazySingleton<DeleteIntakeUsecase>(
     () => DeleteIntakeUsecase(locator()),
+  );
+  locator.registerLazySingleton<DeleteIntakesUsecase>(
+    () => DeleteIntakesUsecase(locator(), locator()),
   );
   locator.registerLazySingleton<UndoIntakeUsecase>(
     () => UndoIntakeUsecase(locator(), locator(), locator()),
