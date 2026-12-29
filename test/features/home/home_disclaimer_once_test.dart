@@ -20,6 +20,9 @@ import '../../helpers/test_l10n.dart';
 /// Loads the way the real one does, and asks for the disclaimer until it is
 /// accepted.
 class _FakeHomeBloc extends Fake implements HomeBloc {
+  @override
+  DateTime get currentDay => DateTime(2026, 10, 4);
+
   final _states = StreamController<HomeState>.broadcast();
   final saved = <bool>[];
 
