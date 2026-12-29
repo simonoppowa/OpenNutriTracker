@@ -319,7 +319,7 @@ void main() {
       });
 
       test('undoing a food changes the day it was logged on', () async {
-        await undo.undoIntake('toast', loggedAt, loggedOn: ProfileStamp.now());
+        await undo.undoIntake('toast', loggedOn: ProfileStamp.now());
 
         expectRow(yesterday, kcal: 0, burned: 320);
       });

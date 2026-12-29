@@ -15,9 +15,8 @@ class UndoIntakeUsecase {
     this._addTrackedDayUsecase,
   );
 
-  /// Deletes the intake [intakeId] and takes it off the totals of [day], the
-  /// day it was logged with. Completes with false when there was nothing to
-  /// take back.
+  /// Deletes the intake [intakeId] and takes it off the totals of its day.
+  /// Completes with false when there was nothing to take back.
   ///
   /// The confirmation stays up while the user goes on, so the intake is read
   /// again here: one deleted in the meantime must not come off the day twice,
@@ -25,29 +24,28 @@ class UndoIntakeUsecase {
   /// profile switch since [loggedOn], the other profile is left alone. When
   /// taking it back fails, the entry and the totals stay as they were.
   Future<bool> undoIntake(
-    String intakeId,
-    DateTime day, {
+    String intakeId, {
     required ProfileStamp loggedOn,
   }) async {
-    final undone = await withTrackedDayLockOnProfile(
-      () => _addTrackedDayUsecase.changeEntryOnDay(day, () async {
-        final intake = await _getIntakeUsecase.getIntakeById(intakeId);
-        if (intake == null) return false;
-        await _deleteIntakeUsecase.deleteIntake(intake);
+    final undone = await withTrackedDayLockOnProfile(() async {
+      final logged = await _getIntakeUsecase.getIntakeById(intakeId);
+      if (logged == null) return false;
+      final day = logged.dateTime;
+      return _addTrackedDayUsecase.changeEntryOnDay(day, () async {
+        await _deleteIntakeUsecase.deleteIntake(logged);
         await _addTrackedDayUsecase.removeDayCaloriesTracked(
           day,
-          intake.totalKcal,
+          logged.totalKcal,
         );
         await _addTrackedDayUsecase.removeDayMacrosTracked(
           day,
-          carbsTracked: intake.totalCarbsGram,
-          fatTracked: intake.totalFatsGram,
-          proteinTracked: intake.totalProteinsGram,
+          carbsTracked: logged.totalCarbsGram,
+          fatTracked: logged.totalFatsGram,
+          proteinTracked: logged.totalProteinsGram,
         );
         return true;
-      }, intakeId: intakeId),
-      startedOn: loggedOn,
-    );
+      }, intakeId: intakeId);
+    }, startedOn: loggedOn);
     return undone ?? false;
   }
 }

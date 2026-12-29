@@ -22,6 +22,8 @@ import 'package:opennutritracker/features/settings/presentation/bloc/custom_meal
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
+import '../../../helpers/fake_prepared_food_bloc.dart';
 
 import '../../../helpers/test_l10n.dart';
 
@@ -169,6 +171,7 @@ void main() {
     trends = _Trends();
     users = _Users();
     locator
+      ..registerSingleton<PreparedFoodBloc>(FakePreparedFoodBloc())
       ..registerSingleton<GetProfilesUsecase>(profiles)
       ..registerSingleton<DeleteProfileUsecase>(delete)
       ..registerSingleton(

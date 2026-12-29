@@ -58,6 +58,7 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
@@ -96,6 +97,11 @@ class _FakeProfileBloc extends Fake implements ProfileBloc {
 class _FakeRecipesBloc extends Fake implements RecipesBloc {
   @override
   void add(RecipesEvent event) {}
+}
+
+class _FakePreparedFoodBloc extends Fake implements PreparedFoodBloc {
+  @override
+  void add(PreparedFoodEvent event) {}
 }
 
 class _FakeCustomMealsBloc extends Fake implements CustomMealsBloc {
@@ -263,6 +269,7 @@ void main() {
       ..registerSingleton<HomeBloc>(_FakeHomeBloc())
       ..registerSingleton<ProfileBloc>(_FakeProfileBloc())
       ..registerSingleton<RecipesBloc>(_FakeRecipesBloc())
+      ..registerSingleton<PreparedFoodBloc>(_FakePreparedFoodBloc())
       ..registerSingleton<CustomMealsBloc>(_FakeCustomMealsBloc())
       ..registerSingleton<SettingsBloc>(_FakeSettingsBloc())
       ..registerSingleton<TrendsBloc>(trendsBloc)

@@ -70,6 +70,13 @@ tracked day was logged under, as `weightGoal` in `user_tracked_day.json`
 ([#548](https://github.com/simonoppowa/OpenNutriTracker/issues/548)); the latest
 day usually has the profile's current one.
 
+**Prepared food** (Recipes → Prepared) is not included either. The portions
+already eaten are ordinary diary entries and are exported as such, but the list
+of what is left stays on the device
+([#745](https://github.com/simonoppowa/OpenNutriTracker/issues/745)). Importing a
+bundle leaves the list on the device in place; an imported entry that was logged
+from it counts as eaten again.
+
 The user can re-import the same zip via **Settings → Import**, in either format.
 On a fresh install the first onboarding page also offers **Restore from backup**
 ([#1355](https://github.com/simonoppowa/OpenNutriTracker/issues/1355)). It runs the

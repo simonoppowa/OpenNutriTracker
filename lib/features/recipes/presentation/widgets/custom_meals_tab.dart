@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_search_match.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/edit_meal_screen.dart';
+import 'package:opennutritracker/features/recipes/presentation/widgets/keep_portions.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -187,7 +188,7 @@ class _CustomMealsTabState extends State<CustomMealsTab> {
                             const SizedBox(width: Dimens.spacing8),
                             _SelectionMark(isSelected: isSelected),
                           ],
-                          if (canMerge && !_selectionMode)
+                          if (!_selectionMode)
                             Semantics(
                               identifier: 'custom-foods-merge-open',
                               child: PopupMenuButton<String>(
@@ -196,15 +197,24 @@ class _CustomMealsTabState extends State<CustomMealsTab> {
                                 onSelected: (value) {
                                   if (value == 'merge') {
                                     _startMerge(context, meal, state.meals);
+                                  } else if (value == 'keep-portions') {
+                                    keepPortionsForLater(context, meal);
                                   }
                                 },
                                 itemBuilder: (ctx) => [
                                   PopupMenuItem<String>(
-                                    value: 'merge',
+                                    value: 'keep-portions',
                                     child: Text(
-                                      S.of(context).customMealsMergeAction,
+                                      S.of(context).preparedFoodKeepLabel,
                                     ),
                                   ),
+                                  if (canMerge)
+                                    PopupMenuItem<String>(
+                                      value: 'merge',
+                                      child: Text(
+                                        S.of(context).customMealsMergeAction,
+                                      ),
+                                    ),
                                 ],
                               ),
                             ),
