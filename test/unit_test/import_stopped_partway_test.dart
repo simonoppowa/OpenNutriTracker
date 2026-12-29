@@ -135,6 +135,12 @@ class _CustomMeals extends CustomMealDataSource {
     disk.write('customMeal');
     return super.saveCustomMeal(mealDBO, previous: previous);
   }
+
+  @override
+  Future<void> restoreCustomMeal(MealDBO mealDBO) {
+    disk.write('customMeal');
+    return super.restoreCustomMeal(mealDBO);
+  }
 }
 
 class _Recipes extends RecipeDataSource {
@@ -424,6 +430,7 @@ void main() {
         kcalGoal,
         macroGoal,
         customMeals,
+        GetConfigUsecase(configRepository),
       ),
       ImportRecipesJsonUsecase(saveRecipe),
       settings,

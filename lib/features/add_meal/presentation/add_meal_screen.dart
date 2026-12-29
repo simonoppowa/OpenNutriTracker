@@ -127,6 +127,8 @@ class _AddMealScreenState extends State<AddMealScreen> {
   @override
   void dispose() {
     _searchStringListener.dispose();
+    _productsBloc.close();
+    _foodBloc.close();
     _favouriteMealBloc.close();
     _addMealBloc.close();
     _logTray.dispose();

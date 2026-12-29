@@ -153,6 +153,11 @@ class _AddActivityScreenState extends State<AddActivityScreen>
                           }
                           if (state is ActivitiesLoadedState) {
                             final physicalActivities = state.activities;
+                            if (physicalActivities.isEmpty) {
+                              // Flexible, so that it scrolls above an open
+                              // keyboard instead of overflowing.
+                              return const Flexible(child: NoResultsWidget());
+                            }
                             return Flexible(
                               child: ListView.builder(
                                 itemCount: physicalActivities.length,

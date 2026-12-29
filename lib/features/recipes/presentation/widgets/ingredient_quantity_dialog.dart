@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/utils/sheet_bottom_inset.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/recipes/util/ingredient_amount_text.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class IngredientQuantitySelection {
@@ -11,6 +12,13 @@ class IngredientQuantitySelection {
   final String unit;
   const IngredientQuantitySelection({required this.amount, required this.unit});
 }
+
+/// Whether an ingredient of [meal] can be measured in servings.
+///
+/// Not [MealEntity.hasServingValues]: that is true for any serving text, even
+/// an empty one, and such an ingredient was added with 0 g and 0 kcal.
+bool ingredientOffersServing(MealEntity meal) =>
+    (meal.scalableServingQuantity ?? 0) > 0;
 
 /// Modal bottom sheet that asks for the amount + unit of an ingredient.
 /// Returns an [IngredientQuantitySelection] or null if cancelled.
@@ -77,7 +85,7 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
   }
 
   String _defaultUnit(MealEntity meal) {
-    if (meal.hasServingValues) return 'serving';
+    if (ingredientOffersServing(meal)) return 'serving';
     if (meal.isLiquid) return 'ml';
     return 'g';
   }
@@ -95,7 +103,7 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
 
   List<DropdownMenuItem<String>> _mealUnitItems() {
     final items = <DropdownMenuItem<String>>[];
-    if (widget.meal.hasServingValues) {
+    if (ingredientOffersServing(widget.meal)) {
       items.add(_unitItem('serving'));
     }
     // No weight to measure against (#1751).
@@ -118,7 +126,11 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
   DropdownMenuItem<String> _unitItem(String unit) {
     return DropdownMenuItem(
       value: unit,
-      child: Text(unit, maxLines: 1, overflow: TextOverflow.ellipsis),
+      child: Text(
+        ingredientUnitLabel(S.of(context), unit),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
     );
   }
 
@@ -173,11 +185,7 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(
-                        RegExp(r'^\d+([.,]\d{0,2})?$'),
-                      ),
-                    ],
+                    inputFormatters: CustomTextInputFormatter.doubleAsTyped(),
                     decoration: InputDecoration(
                       labelText: S.of(context).recipeIngredientAmountLabel,
                       border: fieldBorder,
