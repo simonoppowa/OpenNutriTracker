@@ -67,6 +67,9 @@ tracked day was logged under, as `weightGoal` in `user_tracked_day.json`
 day usually has the profile's current one.
 
 The user can re-import the same zip via **Settings → Import**, in either format.
+On a fresh install the first onboarding page also offers **Restore from backup**
+([#1355](https://github.com/simonoppowa/OpenNutriTracker/issues/1355)). It runs the
+same JSON import, then asks only for the body profile the backup leaves out.
 Import merges into what is on the device: an intake, activity or recipe whose
 `id` is already stored is replaced by the imported row, as is a Custom activity
 template with the same name, a saved custom meal with the same `code` (see
