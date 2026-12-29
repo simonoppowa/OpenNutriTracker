@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/json_import_units.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -39,7 +40,9 @@ class JsonImportResult {
 ///   "unit": "g",           // optional, default "g"; also ml, kg, mg, oz,
 ///                          // lb, l, dl, cl, fl oz, or a unit without a
 ///                          // weight ("piece"), see [JsonImportUnits]
-///   "date": "2026-05-13",  // optional, default today
+///   "date": "2026-05-13",  // optional, default the current diary day; with
+///                          // a time ("2026-05-13T20:00") the entry is filed
+///                          // like a food logged at that time, see below
 ///   "serving_size": 100    // optional, in `unit` — when set, the saved
 ///                          // custom meal defaults to 1 serving on re-log
 /// }
@@ -52,6 +55,12 @@ class JsonImportResult {
 /// rest of the app stores nutriments. So pasting `{ "amount": 50, "kcal":
 /// 100, ... }` records a 50 g entry whose underlying meal is 200 kcal /
 /// 100 g, and the diary totals end up correct.
+///
+/// A time before the user's day start belongs to the day before, as for any
+/// logged food; a date alone, or midnight, is always that date. A time with
+/// an offset ("2026-05-13T20:00-05:00") keeps the date and time on its own
+/// clock, as a backup does, and one in UTC ("2026-05-14T01:00Z") is
+/// converted to the local clock.
 ///
 /// The importer never silently drops a malformed entry — every failure
 /// produces a one-line message in [JsonImportResult.errors] referencing
@@ -110,8 +119,8 @@ class JsonMealImporter {
 ''';
   }
 
-  /// Parse [jsonContent]. [now] is injectable for tests so we don't have
-  /// to freeze time globally; production callers should leave it null and
+  /// Parse [jsonContent]. An entry without a `date` is filed on the date of
+  /// [now]; the app passes the current diary day (#139). When it is null,
   /// the importer uses [DateTime.now].
   static JsonImportResult parse(String jsonContent, {DateTime? now}) {
     final today = now ?? DateTime.now();
@@ -242,7 +251,7 @@ class JsonMealImporter {
           );
           continue;
         }
-        date = parsedDate;
+        date = _loggedAt(dateRaw);
       }
 
       // Back-project the totals to per-100[unit] values so the stored
@@ -290,6 +299,15 @@ class JsonMealImporter {
     }
 
     return JsonImportResult(intakes: intakes, errors: errors);
+  }
+
+  /// The local time an entry dated [text], a valid ISO-8601 text, is stored
+  /// with. A UTC value would be filed by UTC's date.
+  static DateTime _loggedAt(String text) {
+    final moment = LoggedTime.momentOfText(text);
+    return moment.isUtc
+        ? moment.toLocal()
+        : LoggedTime.localWallClock(moment, LoggedTime.offsetOfText(text));
   }
 
   static double? _asDouble(dynamic value) {
