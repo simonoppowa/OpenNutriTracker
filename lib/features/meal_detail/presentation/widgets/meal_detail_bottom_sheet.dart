@@ -481,11 +481,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
 
     if (quantity == null || quantity <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${S.of(context).quantityLabel} must be greater than 0',
-          ),
-        ),
+        SnackBar(content: Text(S.of(context).bulkAddRowQuantityTooSmall)),
       );
       return;
     }
@@ -494,9 +490,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
     if (quantity > 10000) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            '${S.of(context).quantityLabel} seems unrealistically high',
-          ),
+          content: Text(S.of(context).bulkAddRowQuantityTooLarge(10000)),
         ),
       );
       return;
