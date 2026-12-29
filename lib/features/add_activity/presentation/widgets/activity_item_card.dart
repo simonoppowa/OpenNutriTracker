@@ -6,6 +6,7 @@ import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/activity_detail/activity_detail_screen.dart';
+import 'package:opennutritracker/generated/l10n.dart';
 
 class ActivityItemCard extends StatelessWidget {
   final PhysicalActivityEntity physicalActivityEntity;
@@ -76,6 +77,9 @@ class ActivityItemCard extends StatelessWidget {
               style: IconButton.styleFrom(
                 foregroundColor: accent,
                 backgroundColor: accent.withValues(alpha: 0.12),
+              ),
+              tooltip: S.of(context).addFoodLabel(
+                physicalActivityEntity.getName(context),
               ),
               icon: const Icon(Icons.add_rounded),
               onPressed: () => _onItemPressed(context),

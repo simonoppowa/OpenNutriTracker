@@ -212,6 +212,10 @@ class _CustomMealsTabState extends State<CustomMealsTab> {
                             ),
                           if (!_selectionMode)
                             IconButton(
+                              tooltip: [
+                                S.of(context).dialogDeleteLabel,
+                                if (meal.name?.isNotEmpty ?? false) meal.name,
+                              ].join(': '),
                               icon: Icon(
                                 Icons.delete_outline_rounded,
                                 color: palette.textMuted,

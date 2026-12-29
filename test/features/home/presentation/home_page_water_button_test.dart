@@ -32,6 +32,9 @@ import 'package:provider/provider.dart';
 import '../../../helpers/test_l10n.dart';
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
+  @override
+  DateTime currentDay = DateTime(2026, 1, 1);
+
   _FakeHomeBloc(this.state);
 
   final List<int> addedMl = [];
