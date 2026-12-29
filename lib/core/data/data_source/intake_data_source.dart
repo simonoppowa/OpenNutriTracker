@@ -103,11 +103,12 @@ class IntakeDataSource {
 
   Future<void> deleteIntakeFromId(String intakeId) async {
     log.fine('Deleting intake item from db');
-    final toDelete =
-        _intakeBox.values.where((dbo) => dbo.id == intakeId).toList();
-    for (final element in toDelete) {
-      await element.delete();
-    }
+    // By key, not through the entry: one that Hive put back after a failed
+    // write no longer knows its box, and its own delete throws.
+    await _intakeBox.deleteAll([
+      for (final MapEntry(:key, :value) in _intakeBox.toMap().entries)
+        if (value.id == intakeId) key,
+    ]);
   }
 
   /// Deletes every stored copy of [intakeIds] in one write: a write that
@@ -140,6 +141,7 @@ class IntakeDataSource {
     }
     for (final copy in copies) {
       copy.value.amount = fields['amount'] ?? copy.value.amount;
+      copy.value.unit = fields['unit'] ?? copy.value.unit;
     }
     await _intakeBox.putAll({for (final copy in copies) copy.key: copy.value});
     return _intakeBox.get(copies.first.key);

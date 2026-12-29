@@ -16,6 +16,7 @@ import 'package:opennutritracker/core/presentation/widgets/intake_card.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/diary_sort_type.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/split_recipe_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -35,6 +36,9 @@ import '../../../../helpers/test_l10n.dart';
 class _FakeMealDetailBloc extends Fake implements MealDetailBloc {}
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
+  @override
+  bool get showsActiveProfile => true;
+
   @override
   void add(HomeEvent event) {}
 }
@@ -68,6 +72,12 @@ class _SingleProfileGetProfilesUsecase implements GetProfilesUsecase {
 
   @override
   ProfileEntity? getActiveProfile() => _profile;
+}
+
+/// Splitting a recipe has its own test (#1264).
+class _NoSplit extends Fake implements SplitRecipeIntakeUsecase {
+  @override
+  bool canSplit(IntakeEntity intake) => false;
 }
 
 class _RecipeDataSource extends Fake implements RecipeDataSource {
@@ -137,6 +147,7 @@ void main() {
     locator.registerSingleton<RecipeRepository>(
       RecipeRepository(_RecipeDataSource()),
     );
+    locator.registerSingleton<SplitRecipeIntakeUsecase>(_NoSplit());
     locator.registerFactory<MealDetailBloc>(_FakeMealDetailBloc.new);
     locator.registerFactory<HomeBloc>(_FakeHomeBloc.new);
     locator.registerFactory<DiaryBloc>(_FakeDiaryBloc.new);

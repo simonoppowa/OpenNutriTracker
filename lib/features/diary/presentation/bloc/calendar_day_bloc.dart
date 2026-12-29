@@ -47,6 +47,14 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
   /// Counts the loads, of any day: only the latest may show its result.
   int _latestLoad = 0;
 
+  /// The profile the shown entries were read from, null before the first load.
+  ProfileStamp? _loadedOn;
+
+  /// Whether what is shown belongs to the active profile. After a profile
+  /// switch it does not until the reload is done, and a change made there must
+  /// not reach the new profile.
+  bool get showsActiveProfile => _loadedOn?.isCurrent ?? true;
+
   CalendarDayBloc(
     this._getUserActivityUsecase,
     this._getIntakeUsecase,
@@ -110,6 +118,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     int load,
     Emitter<CalendarDayState> emit,
   ) async {
+    final loadedOn = ProfileStamp.now();
     // #139: when the user has a configured day-start offset, the
     // intake/activity queries need to know about it so entries logged
     // before the boundary roll into the previous day's column. The
@@ -180,6 +189,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     // of two loads of one day only the later.
     if (load != _latestLoad) return;
 
+    _loadedOn = loadedOn;
     emit(
       CalendarDayLoaded(
         trackedDayEntity,
@@ -218,6 +228,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     IntakeEntity intakeEntity,
     DateTime day,
   ) async {
+    if (!showsActiveProfile) return false;
     day = _dateLabel(day);
     // The entry and its row together (#1317).
     final stored = await _changeEntry(intakeId: intakeEntity.id, day, () async {
@@ -244,6 +255,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     DateTime day, {
     required ProfileStamp startedOn,
   }) async {
+    if (!showsActiveProfile) return false;
     day = _dateLabel(day);
     final stored = await withTrackedDayLockOnProfile(() async {
       await _deleteIntakesUsecase!.deleteIntakes(intakes, day);
@@ -257,6 +269,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     Map<String, dynamic> fields,
     DateTime day,
   ) async {
+    if (!showsActiveProfile) return false;
     day = _dateLabel(day);
     // The entry and its row together (#1317).
     final stored = await _changeEntry(intakeId: intakeId, day, () async {
@@ -302,6 +315,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     UserActivityEntity activityEntity,
     DateTime day,
   ) async {
+    if (!showsActiveProfile) return false;
     day = _dateLabel(day);
     // The entry and its goal together (#1317).
     final stored = await _changeEntry(
@@ -341,6 +355,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     double newDuration,
     DateTime day,
   ) async {
+    if (!showsActiveProfile) return false;
     day = _dateLabel(day);
     // The entry and its goal together (#1317).
     final stored = await _changeEntry(

@@ -423,7 +423,8 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     String? message;
     var stored = false;
     try {
-      stored = await _mealDetailBloc.copyIntakes(
+      stored = _calendarDayBloc.showsActiveProfile &&
+          await _mealDetailBloc.copyIntakes(
         intakes,
         type.getIntakeType(),
         DateTime.now(),
@@ -464,7 +465,8 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     final s = S.of(context);
     String? notAdded;
     try {
-      final written = await _mealDetailBloc.addIntake(
+      final written = _calendarDayBloc.showsActiveProfile &&
+          await _mealDetailBloc.addIntake(
         context,
         intakeEntity.unit,
         intakeEntity.amount.toString(),
@@ -501,7 +503,8 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     String? message;
     var stored = false;
     try {
-      stored = await _activityDetailBloc.copyActivities(
+      stored = _calendarDayBloc.showsActiveProfile &&
+          await _activityDetailBloc.copyActivities(
         activities,
         DateTime.now(),
       );
@@ -540,7 +543,9 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     var stored = true;
     try {
       final bool written;
-      if (activity.isCustom) {
+      if (!_calendarDayBloc.showsActiveProfile) {
+        written = false;
+      } else if (activity.isCustom) {
         // Custom activities (#70) keep the kcal the user entered, and the
         // minutes, which `persistActivity` has no place for.
         written = await _activityDetailBloc.copyActivities([
@@ -555,6 +560,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
         );
         written =
             startedOn.isCurrent &&
+            _calendarDayBloc.showsActiveProfile &&
             await _activityDetailBloc.persistActivity(
               userActivityEntity.duration.toString(),
               burnedKcal,
@@ -594,14 +600,14 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     // the dialog is open (#1360), and the row to adjust is this one.
     final day = _selectedDate;
     final startedOn = ProfileStamp.now();
-    final changeIntakeAmount = await showDialog<double>(
+    final edit = await showDialog<IntakeEdit>(
       context: context,
       builder: (context) => EditDialog(
         intakeEntity: intakeEntity,
         usesImperialUnits: usesImperialUnits,
       ),
     );
-    if (changeIntakeAmount == EditDialog.deleteResult) {
+    if (edit == EditDialog.deleteResult) {
       // Asked as a long-press delete asks, and deleted on the same day. From
       // the page, not the tapped card: a reload behind the dialog drops it.
       if (!mounted) return;
@@ -613,14 +619,14 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
       return;
     }
     if (!mounted) return;
-    if (changeIntakeAmount != null) {
+    if (edit != null) {
       final stored = await tryEntryChange(
         this.context,
         () async =>
             startedOn.isCurrent &&
             await _calendarDayBloc.updateIntakeItem(
               intakeEntity.id,
-              {'amount': changeIntakeAmount},
+              edit.fieldsFor(intakeEntity),
               day,
             ),
       );
@@ -652,6 +658,16 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
       builder: (context) =>
           EditActivityDialog(activityEntity: activityEntity),
     );
+    if (newDuration == EditActivityDialog.deleteResult) {
+      // As in _onEditIntakeItem.
+      if (!mounted) return;
+      final delete = await showDialog<bool>(
+        context: this.context,
+        builder: (context) => const DeleteDialog(),
+      );
+      if (delete == true && mounted) _onDeleteActivityItem(activityEntity, day);
+      return;
+    }
     if (!mounted) return;
     if (newDuration != null) {
       final stored = await tryEntryChange(

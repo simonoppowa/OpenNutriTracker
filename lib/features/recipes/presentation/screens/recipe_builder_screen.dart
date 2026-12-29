@@ -6,7 +6,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
-import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image_picker_tile.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -90,6 +89,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
 
   @override
   void dispose() {
+    _bloc.image?.close();
     _nameController.dispose();
     _descriptionController.dispose();
     _servingsController.dispose();
@@ -419,6 +419,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
             title: Text(S.of(context).recipeAddIngredientLabel),
           ),
           body: FoodSearchTabView(
+            excludedRecipeId: _bloc.state.id,
             onMealSelected: (meal) => Navigator.of(searchContext).pop(meal),
             onBarcodePressed: () async {
               // Push the scanner in pick-mode — it pops a MealEntity back to
@@ -481,8 +482,8 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
     BuildContext context, {
     required ImageSource source,
   }) async {
-    final recipeId = _bloc.state.id;
-    if (recipeId == null) return;
+    final image = _bloc.image;
+    if (image == null) return;
     try {
       final picker = ImagePicker();
       // Pick at full resolution — `UserImageStorage.importFrom` re-encodes
@@ -491,14 +492,9 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
       // place keeps the on-disk footprint consistent regardless of which
       // source (camera / gallery) the photo came from.
       final picked = await picker.pickImage(source: source);
-      if (picked == null) return;
-      final relative = await UserImageStorage.importFrom(
-        kind: UserImageKind.recipe,
-        ownerId: recipeId,
-        sourcePath: picked.path,
-      );
-      await UserImage.photoChanged(relative);
-      _bloc.add(UpdateImagePathEvent(relative));
+      if (picked == null || !mounted) return;
+      await image.pick(picked.path);
+      _bloc.add(UpdateImagePathEvent(image.shown));
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -508,10 +504,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
   }
 
   Future<void> _onRemoveImage(BuildContext context) async {
-    final current = _bloc.state.imagePath;
-    if (current == null) return;
-    await UserImageStorage.delete(current);
-    await UserImage.photoChanged(current);
+    _bloc.image?.remove();
     _bloc.add(const UpdateImagePathEvent(null));
   }
 

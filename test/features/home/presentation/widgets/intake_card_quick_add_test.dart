@@ -135,7 +135,8 @@ void main() {
           ),
         ),
       );
-      expect(find.text('320.00'), findsOneWidget);
+      // Written without trailing zeros since #1637.
+      expect(find.text('320'), findsOneWidget);
       expect(find.text('g'), findsOneWidget);
     });
   });

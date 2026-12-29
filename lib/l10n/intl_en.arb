@@ -701,6 +701,39 @@
   "trendsPerWeekSuffix": "/week",
   "trendsWeeksToGoalLabel": "weeks to goal",
   "trendsWaterLabel": "Water",
+  "trendsChartOrderMoveUp": "Move {chart} up",
+  "@trendsChartOrderMoveUp": {
+    "description": "Tooltip and screen reader label of the up arrow beside a chart in Settings, Trends chart order. {chart} is the chart's heading, such as Weight.",
+    "placeholders": {
+      "chart": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsChartOrderMoveDown": "Move {chart} down",
+  "@trendsChartOrderMoveDown": {
+    "description": "Like trendsChartOrderMoveUp, for the down arrow.",
+    "placeholders": {
+      "chart": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsChartOrderPosition": "{chart}, {position} of {count}",
+  "@trendsChartOrderPosition": {
+    "description": "Read by a screen reader only: a chart's heading and its place in the order, such as Weight, 1 of 4.",
+    "placeholders": {
+      "chart": {
+        "type": "String"
+      },
+      "position": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "trendsPeriodBalanceLabel": "Total intake and goal",
   "trendsPeriodDaysCounted": "{total, plural, one{{counted} of {total} day counted: only days with food logged.} other{{counted} of {total} days counted: only days with food logged.}}",
   "@trendsPeriodDaysCounted": {
@@ -1439,6 +1472,30 @@
   "recipesFilterAllLabel": "All",
   "recipesLabel": "Recipes",
   "recipesLoadErrorLabel": "Could not load recipes. Try again later.",
+  "splitRecipeLabel": "Split into ingredients",
+  "@splitRecipeLabel": {
+    "description": "Menu item of a logged recipe in the diary. Replaces the entry with one entry per ingredient."
+  },
+  "splitRecipeDialogTitle": "Split into ingredients?",
+  "splitRecipeDialogContent": "This entry will be replaced by one entry per ingredient, so you can change each amount. The ingredients come from the recipe as it is saved now.",
+  "splitRecipeChangedLabel": "The nutrition values of the saved recipe differ from this entry, so they will change. Energy: {before} before, {after} after.",
+  "@splitRecipeChangedLabel": {
+    "description": "Warning in the split dialog. before and after are energy values with their unit, such as 562 kcal.",
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "splitRecipeNutrientsChangedLabel": "Some nutrition values of the saved recipe differ from this entry, so they will change. The energy stays the same.",
+  "@splitRecipeNutrientsChangedLabel": {
+    "description": "Warning in the split dialog when the energy is the same but another value, such as a vitamin, is not."
+  },
+  "splitRecipeErrorLabel": "Could not split the recipe. The entry was not changed.",
+  "splitRecipeNotUndoneLabel": "Could not split the recipe, and not everything could be put back. Check the entries of this meal.",
   "reportErrorDialogText": "Do you want to report an error to the developer?",
   "retryLabel": "Retry",
   "saltLabel": "salt",
@@ -1575,6 +1632,9 @@
   "settingsThemeLabel": "Theme",
   "settingsThemeLightLabel": "Light",
   "settingsThemeSystemDefaultLabel": "System default",
+  "settingsTrendsChartOrderHelp": "Trends shows the charts in this order, from top to bottom. Use the arrows to move a chart.",
+  "settingsTrendsChartOrderLabel": "Trends chart order",
+  "settingsTrendsChartOrderSubtitle": "Pick which chart comes first on Trends",
   "settingsUnitsLabel": "Units",
   "settingsFoodUnitsLabel": "Food units",
   "settingsHeightUnitsLabel": "Height units",

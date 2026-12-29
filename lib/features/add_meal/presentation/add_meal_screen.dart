@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
@@ -550,8 +551,10 @@ class _AddMealScreenState extends State<AddMealScreen> {
   Widget _resultsHeader(BuildContext context, AppPalette palette) => Container(
     padding: const EdgeInsets.symmetric(vertical: Dimens.spacing4),
     alignment: Alignment.centerLeft,
-    child: Text(
+    // One line at any font size: a second one takes the space of the results.
+    child: AutoSizeText(
       S.of(context).searchResultsLabel,
+      maxLines: 1,
       style: Theme.of(context).textTheme.titleMedium?.copyWith(
         fontWeight: FontWeight.w700,
         color: palette.textMuted,
@@ -750,7 +753,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
                 if (state is ProductsInitial) {
                   return _productsPending(state, query)
                       ? _pendingSpinner
-                      : const DefaultsResultsWidget();
+                      : const Flexible(
+                          child: SingleChildScrollView(
+                            child: DefaultsResultsWidget(),
+                          ),
+                        );
                 } else if (state is ProductsLoadingState) {
                   return _pendingSpinner;
                 } else if (state is ProductsLoadedState) {
@@ -788,9 +795,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
                     ),
                   );
                 } else if (state is ProductsFailedState) {
-                  return ErrorDialog(
-                    errorText: S.of(context).errorFetchingProductData,
-                    onRefreshPressed: _onProductsRefreshButtonPressed,
+                  return Flexible(
+                    child: ErrorDialog(
+                      errorText: S.of(context).errorFetchingProductData,
+                      onRefreshPressed: _onProductsRefreshButtonPressed,
+                    ),
                   );
                 }
                 return const SizedBox();
@@ -808,7 +817,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
                 if (state is FoodInitial) {
                   return _foodPending(state, query)
                       ? _pendingSpinner
-                      : const DefaultsResultsWidget();
+                      : const Flexible(
+                          child: SingleChildScrollView(
+                            child: DefaultsResultsWidget(),
+                          ),
+                        );
                 } else if (state is FoodLoadingState) {
                   return _pendingSpinner;
                 } else if (state is FoodLoadedState) {
@@ -845,9 +858,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
                     ),
                   );
                 } else if (state is FoodFailedState) {
-                  return ErrorDialog(
-                    errorText: S.of(context).errorFetchingProductData,
-                    onRefreshPressed: _onFoodRefreshButtonPressed,
+                  return Flexible(
+                    child: ErrorDialog(
+                      errorText: S.of(context).errorFetchingProductData,
+                      onRefreshPressed: _onFoodRefreshButtonPressed,
+                    ),
                   );
                 }
                 return const SizedBox();

@@ -245,6 +245,9 @@ class _RecipesPageState extends State<RecipesPage>
                     prefixIcon: Icon(Icons.search_rounded, color: palette.textMuted),
                     suffixIcon: _searchQuery.isNotEmpty
                         ? IconButton(
+                            tooltip: MaterialLocalizations.of(
+                              context,
+                            ).clearButtonTooltip,
                             icon: Icon(Icons.clear_rounded, color: palette.textMuted),
                             onPressed: () {
                               _searchController.clear();

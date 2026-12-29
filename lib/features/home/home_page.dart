@@ -28,6 +28,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/dashboard_widget.dart';
+import 'package:opennutritracker/features/home/presentation/widgets/home_overview_layout.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/intake_vertical_list.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/fasting_home_chip.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/quick_water_widget.dart';
@@ -73,7 +74,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => HomeViewport(child: _getContent());
+
+  Widget _getContent() {
     return BlocBuilder<HomeBloc, HomeState>(
       bloc: _homeBloc,
       builder: (context, state) {
@@ -188,44 +191,48 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       children: [
         ListView(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Dimens.spacing16,
-                Dimens.spacing16,
-                Dimens.spacing16,
-                Dimens.spacing4,
+            HomeOverviewLayout(
+              fasting: const FastingHomeChip(),
+              dashboard: DashboardWidget(
+                totalKcalDaily: totalKcalDaily,
+                totalKcalLeft: totalKcalLeft,
+                totalKcalSupplied: totalKcalSupplied,
+                totalKcalBurned: totalKcalBurned,
+                totalCarbsIntake: totalCarbsIntake,
+                totalFatsIntake: totalFatsIntake,
+                totalProteinsIntake: totalProteinsIntake,
+                totalCarbsGoal: totalCarbsGoal,
+                totalFatsGoal: totalFatsGoal,
+                totalProteinsGoal: totalProteinsGoal,
               ),
-              // Wrap rather than Row so the two chips drop onto a second line
-              // at large text scale instead of overflowing off the edge.
-              child: Wrap(
-                spacing: Dimens.spacing12,
-                runSpacing: Dimens.spacing8,
-                children: [
-                  QuickWeightWidget(
-                    weightKg: userWeightKg,
-                    bodyWeightUnit: bodyWeightUnit,
-                  ),
-                  QuickWaterWidget(
-                    waterMlToday: waterMlToday,
-                    waterGoalMl: waterGoalMl,
-                    usesImperialUnits: usesImperialUnits,
-                  ),
-                ],
+              quickLog: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Dimens.spacing16,
+                  Dimens.spacing8,
+                  Dimens.spacing16,
+                  Dimens.spacing4,
+                ),
+                // Wrap rather than Row so the water button drops onto a second
+                // line beside a wide weight or at large text scale, instead of
+                // cutting off its total.
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: Dimens.spacing8,
+                  runSpacing: Dimens.spacing8,
+                  children: [
+                    QuickWeightWidget(
+                      weightKg: userWeightKg,
+                      bodyWeightUnit: bodyWeightUnit,
+                    ),
+                    QuickWaterWidget(
+                      waterMlToday: waterMlToday,
+                      waterGoalMl: waterGoalMl,
+                      usesImperialUnits: usesImperialUnits,
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const FastingHomeChip(),
-            const SizedBox(height: Dimens.spacing8),
-            DashboardWidget(
-              totalKcalDaily: totalKcalDaily,
-              totalKcalLeft: totalKcalLeft,
-              totalKcalSupplied: totalKcalSupplied,
-              totalKcalBurned: totalKcalBurned,
-              totalCarbsIntake: totalCarbsIntake,
-              totalFatsIntake: totalFatsIntake,
-              totalProteinsIntake: totalProteinsIntake,
-              totalCarbsGoal: totalCarbsGoal,
-              totalFatsGoal: totalFatsGoal,
-              totalProteinsGoal: totalProteinsGoal,
             ),
             // Day-one / empty-day guidance: when nothing is logged yet, point
             // the way to the centre + rather than leaving a silent dashboard.
@@ -486,6 +493,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       context: context,
       builder: (context) => EditActivityDialog(activityEntity: activityEntity),
     );
+    if (newDuration == EditActivityDialog.deleteResult) {
+      // As in onIntakeItemTapped.
+      if (mounted) onActivityItemLongPressed(this.context, activityEntity);
+      return;
+    }
     if (!mounted) return;
     if (newDuration != null) {
       final stored = await tryEntryChange(
@@ -514,28 +526,29 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     bool usesImperialUnits,
   ) async {
     final startedOn = ProfileStamp.now();
-    final changeIntakeAmount = await showDialog<double>(
+    final edit = await showDialog<IntakeEdit>(
       context: context,
       builder: (context) => EditDialog(
         intakeEntity: intakeEntity,
         usesImperialUnits: usesImperialUnits,
       ),
     );
-    if (changeIntakeAmount == EditDialog.deleteResult) {
+    if (edit == EditDialog.deleteResult) {
       // Asked and confirmed as a long-press delete. From the page, not the
       // tapped card: a reload behind the dialog drops it.
       if (mounted) onIntakeItemLongPressed(this.context, intakeEntity);
       return;
     }
     if (!mounted) return;
-    if (changeIntakeAmount != null) {
+    if (edit != null) {
       final stored = await tryEntryChange(
         this.context,
         () async =>
             startedOn.isCurrent &&
-            await _homeBloc.updateIntakeItem(intakeEntity.id, {
-              'amount': changeIntakeAmount,
-            }),
+            await _homeBloc.updateIntakeItem(
+              intakeEntity.id,
+              edit.fieldsFor(intakeEntity),
+            ),
       );
       _homeBloc.add(const LoadItemsEvent());
       if (stored != null && context.mounted) {
