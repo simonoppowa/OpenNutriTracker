@@ -519,28 +519,29 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     bool usesImperialUnits,
   ) async {
     final startedOn = ProfileStamp.now();
-    final changeIntakeAmount = await showDialog<double>(
+    final edit = await showDialog<IntakeEdit>(
       context: context,
       builder: (context) => EditDialog(
         intakeEntity: intakeEntity,
         usesImperialUnits: usesImperialUnits,
       ),
     );
-    if (changeIntakeAmount == EditDialog.deleteResult) {
+    if (edit == EditDialog.deleteResult) {
       // Asked and confirmed as a long-press delete. From the page, not the
       // tapped card: a reload behind the dialog drops it.
       if (mounted) onIntakeItemLongPressed(this.context, intakeEntity);
       return;
     }
     if (!mounted) return;
-    if (changeIntakeAmount != null) {
+    if (edit != null) {
       final stored = await tryEntryChange(
         this.context,
         () async =>
             startedOn.isCurrent &&
-            await _homeBloc.updateIntakeItem(intakeEntity.id, {
-              'amount': changeIntakeAmount,
-            }),
+            await _homeBloc.updateIntakeItem(
+              intakeEntity.id,
+              edit.fieldsFor(intakeEntity),
+            ),
       );
       _homeBloc.add(const LoadItemsEvent());
       if (stored != null && context.mounted) {

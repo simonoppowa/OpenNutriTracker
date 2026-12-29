@@ -30,7 +30,7 @@ final _intake = IntakeEntity(
 );
 
 void main() {
-  late Future<double?> result;
+  late Future<IntakeEdit?> result;
   late bool closed;
 
   /// Opens the dialog; [result] completes with what it pops with.
@@ -47,7 +47,7 @@ void main() {
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () {
-              result = showDialog<double>(
+              result = showDialog<IntakeEdit>(
                 context: context,
                 builder: (_) => EditDialog(
                   intakeEntity: intake ?? _intake,
@@ -95,7 +95,7 @@ void main() {
     await tester.tap(find.text(l10nEn.dialogOKLabel));
     await tester.pumpAndSettle();
 
-    expect(await result, 150);
+    expect((await result)?.amount, 150);
   });
 
   for (final amount in ['0', '0.00']) {
@@ -138,7 +138,7 @@ void main() {
         dateTime: DateTime.utc(2026, 10, 22),
       );
       await open(tester, intake: intake, imperial: imperial);
-      expect(find.text('0.00'), findsOneWidget);
+      expect(find.text('0'), findsOneWidget);
 
       await tester.tap(find.text(l10nEn.dialogOKLabel));
       await tester.pumpAndSettle();
@@ -147,7 +147,7 @@ void main() {
       await tester.enterText(find.byType(TextFormField), typed);
       await tester.tap(find.text(l10nEn.dialogOKLabel));
       await tester.pumpAndSettle();
-      expect(await result, closeTo(grams, 0.01));
+      expect((await result)?.amount, closeTo(grams, 0.01));
     });
   }
 
