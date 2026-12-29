@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/delete_intakes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
@@ -36,6 +37,9 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
   final GetConfigUsecase _getConfigUsecase;
   final AddConfigUsecase _addConfigUsecase;
 
+  /// Left out where a test deletes no section.
+  final DeleteIntakesUsecase? _deleteIntakesUsecase;
+
   DateTime? _currentDay;
 
   CalendarDayBloc(
@@ -48,8 +52,10 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     this._updateIntakeUsecase,
     this._updateUserActivityUsecase,
     this._getConfigUsecase,
-    this._addConfigUsecase,
-  ) : super(CalendarDayInitial()) {
+    this._addConfigUsecase, {
+    DeleteIntakesUsecase? deleteIntakes,
+  }) : _deleteIntakesUsecase = deleteIntakes,
+       super(CalendarDayInitial()) {
     on<LoadCalendarDayEvent>((event, emit) async {
       emit(CalendarDayLoading());
       final day = _dateLabel(event.day);
@@ -180,14 +186,17 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     await _addConfigUsecase.setDiarySortPreference(mealKey, sortIndex);
   }
 
-  Future<void> deleteIntakeItem(
+  // The writes below complete with false when a profile switch overtook them
+  // and nothing was changed, so the caller does not report them as done.
+
+  Future<bool> deleteIntakeItem(
     BuildContext context,
     IntakeEntity intakeEntity,
     DateTime day,
   ) async {
     day = _dateLabel(day);
     // The entry and its row together (#1317).
-    await withTrackedDayLockOnProfile(() async {
+    final stored = await withTrackedDayLockOnProfile(() async {
       await _deleteIntakeUsecase.deleteIntake(intakeEntity);
       await _addTrackedDayUsecase.removeDayCaloriesTracked(
         day,
@@ -199,17 +208,34 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
         fatTracked: intakeEntity.totalFatsGram,
         proteinTracked: intakeEntity.totalProteinsGram,
       );
+      return true;
     });
+    return stored ?? false;
   }
 
-  Future<void> updateIntakeItem(
+  /// Deletes a meal section as one step: see [DeleteIntakesUsecase]. Its
+  /// [intakes] are all listed on [day], and [startedOn] is their profile.
+  Future<bool> deleteSection(
+    List<IntakeEntity> intakes,
+    DateTime day, {
+    required ProfileStamp startedOn,
+  }) async {
+    day = _dateLabel(day);
+    final stored = await withTrackedDayLockOnProfile(() async {
+      await _deleteIntakesUsecase!.deleteIntakes(intakes, day);
+      return true;
+    }, startedOn: startedOn);
+    return stored ?? false;
+  }
+
+  Future<bool> updateIntakeItem(
     String intakeId,
     Map<String, dynamic> fields,
     DateTime day,
   ) async {
     day = _dateLabel(day);
     // The entry and its row together (#1317).
-    await withTrackedDayLockOnProfile(() async {
+    final stored = await withTrackedDayLockOnProfile(() async {
       final oldIntake = await _getIntakeUsecase.getIntakeById(intakeId);
       assert(oldIntake != null);
       final newIntake = await _updateIntakeUsecase.updateIntake(
@@ -242,21 +268,23 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
               newIntake.totalProteinsGram - oldIntake.totalProteinsGram,
         );
       }
+      return true;
     });
+    return stored ?? false;
   }
 
-  Future<void> deleteUserActivityItem(
+  Future<bool> deleteUserActivityItem(
     BuildContext context,
     UserActivityEntity activityEntity,
     DateTime day,
   ) async {
     day = _dateLabel(day);
     // The entry and its goal together (#1317).
-    await withTrackedDayLockOnProfile(() async {
+    final stored = await withTrackedDayLockOnProfile(() async {
       final deleted = await _deleteUserActivityUsecase.deleteUserActivity(
         activityEntity,
       );
-      if (deleted == null) return;
+      if (deleted == null) return true;
       await _addTrackedDayUsecase.reduceDayCalorieGoal(day, deleted.burnedKcal);
 
       final carbsAmount = MacroCalc.getTotalCarbsGoal(deleted.burnedKcal);
@@ -269,18 +297,20 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
         fatAmount: fatAmount,
         proteinAmount: proteinAmount,
       );
+      return true;
     });
     _updateDiaryPage(day);
+    return stored ?? false;
   }
 
-  Future<void> updateUserActivityItem(
+  Future<bool> updateUserActivityItem(
     UserActivityEntity activityEntity,
     double newDuration,
     DateTime day,
   ) async {
     day = _dateLabel(day);
     // The entry and its goal together (#1317).
-    await withTrackedDayLockOnProfile(() async {
+    final stored = await withTrackedDayLockOnProfile(() async {
       final current = await _updateUserActivityUsecase.currentActivity(
         activityEntity,
       );
@@ -307,7 +337,9 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
           proteinAmount: MacroCalc.getTotalProteinsGoal(kcalDiff.abs()),
         );
       }
+      return true;
     });
+    return stored ?? false;
   }
 
   Future<void> _updateDiaryPage(DateTime day) async {
