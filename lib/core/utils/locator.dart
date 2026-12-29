@@ -268,6 +268,7 @@ Future<void> initLocator() async {
       locator(),
       locator<DailyReminderScheduler>(),
       getProfilesUsecase: locator<GetProfilesUsecase>(),
+      getWeightLogUsecase: locator<GetWeightLogUsecase>(),
     ),
   );
   locator.registerLazySingleton<HomeBloc>(
