@@ -5,6 +5,8 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments
 import 'package:opennutritracker/features/recipes/presentation/widgets/ingredient_quantity_dialog.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
+import '../../../../helpers/test_l10n.dart';
+
 MealEntity _solidMeal() => MealEntity(
       code: 'flour',
       name: 'Flour',
@@ -63,11 +65,9 @@ void main() {
     expect(captured!.unit, 'g');
   });
 
-  testWidgets('returns null when amount is invalid', (tester) async {
-    IngredientQuantitySelection? captured = const IngredientQuantitySelection(
-      amount: -1,
-      unit: 'sentinel',
-    );
+  testWidgets('stays open when there is no amount', (tester) async {
+    const untouched = IngredientQuantitySelection(amount: -1, unit: 'sentinel');
+    IngredientQuantitySelection? captured = untouched;
 
     await tester.pumpWidget(_wrap(
       child: Builder(
@@ -94,7 +94,8 @@ void main() {
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
 
-    expect(captured, isNull);
+    expect(captured, same(untouched), reason: 'the sheet has not returned');
+    expect(find.text(l10nEn.bulkAddRowQuantityTooSmall), findsOneWidget);
   });
 
   // Edge-to-edge draws the navigation bar over the sheet; its buttons must

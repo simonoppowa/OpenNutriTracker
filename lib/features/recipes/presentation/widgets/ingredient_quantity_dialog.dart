@@ -6,6 +6,8 @@ import 'package:opennutritracker/core/utils/sheet_bottom_inset.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
+const _maxAmount = 10000;
+
 class IngredientQuantitySelection {
   final double amount;
   final String unit;
@@ -50,6 +52,9 @@ class _IngredientQuantitySheet extends StatefulWidget {
 class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
   late TextEditingController _amountController;
   late String _unit;
+
+  /// Why the amount was refused, until it is changed.
+  String? _amountError;
 
   @override
   void initState() {
@@ -175,6 +180,11 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
                       border: fieldBorder,
                       enabledBorder: fieldBorder,
                     ),
+                    onChanged: (_) {
+                      if (_amountError != null) {
+                        setState(() => _amountError = null);
+                      }
+                    },
                   ),
                 ),
                 const SizedBox(width: Dimens.spacing12),
@@ -200,6 +210,21 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
                 ),
               ],
             ),
+            // Here and not in a snackbar, which this sheet would cover. The
+            // whole width, since the field is too narrow for the sentence.
+            if (_amountError case final error?)
+              Padding(
+                padding: const EdgeInsets.only(top: Dimens.spacing4),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    error,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              ),
             const SizedBox(height: Dimens.spacing24),
             SizedBox(
               width: double.infinity,
@@ -222,12 +247,31 @@ class _IngredientQuantitySheetState extends State<_IngredientQuantitySheet> {
   void _onConfirm() {
     final raw = _amountController.text.replaceAll(',', '.');
     final amount = double.tryParse(raw);
-    if (amount == null || amount <= 0) {
-      Navigator.of(context).pop();
+    final error = _errorFor(amount);
+    if (amount == null || error != null) {
+      setState(() => _amountError = error);
       return;
     }
     Navigator.of(context).pop(
       IngredientQuantitySelection(amount: amount, unit: _unit),
     );
+  }
+
+  /// The limits of the food page. An ingredient that is in the recipe already
+  /// can be outside them (shares used to store 0 for a small amount), and is
+  /// confirmed as it was.
+  String? _errorFor(double? amount) {
+    final isUnchanged =
+        amount != null &&
+        amount == widget.initialAmount &&
+        _unit == widget.initialUnit;
+    if (isUnchanged) return null;
+    if (amount == null || amount <= 0) {
+      return S.of(context).bulkAddRowQuantityTooSmall;
+    }
+    if (amount > _maxAmount) {
+      return S.of(context).bulkAddRowQuantityTooLarge(_maxAmount);
+    }
+    return null;
   }
 }
