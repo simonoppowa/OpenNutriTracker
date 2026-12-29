@@ -73,9 +73,10 @@ Nothing in the JSON tells them apart.
   history. A meal planned for a later day is sent once that day has come and you
   open the app.
 - When you turn it on, and when you press **Send now**: today.
-- With several profiles, today is sent whenever the app starts or a profile
-  becomes the active one, even without a change. Changes to a profile that is
-  not active are not sent until then.
+- With several profiles, today and the days before it that have entries are
+  sent whenever the app starts or a profile becomes the active one, even
+  without a change. Changes to a profile that is not active are not sent until
+  then.
 - Never while the app is closed. There is no background service.
 
 ## What to answer

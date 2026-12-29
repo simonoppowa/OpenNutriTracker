@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:opennutritracker/core/domain/entity/user_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/add_user_activities_usecase.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_data_source.dart';
@@ -34,6 +36,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../../fixture/physical_activity_entity_fixtures.dart';
+import '../../fixture/user_entity_fixtures.dart';
 import '../../helpers/fake_hive_db_provider.dart';
 import '../../helpers/fake_reload_blocs.dart';
 import '../../helpers/hive_test_setup.dart';
@@ -91,6 +94,7 @@ void main() {
         _FakeGetMacroGoal(),
         _FakeAddTemplate(),
         _FakeGetTemplates(),
+        addUserActivities: AddUserActivitiesUsecase(activityRepository),
         getTrackedDay: GetTrackedDayUsecase(dayRepository),
         deleteUserActivity: deleteActivity,
       );
@@ -108,6 +112,33 @@ void main() {
       PhysicalActivityFixtures.moderateBicycling,
       day,
     );
+
+    // What Apple Health or Health Connect measured is never sent anywhere,
+    // so a copy has to stay known as theirs. Not under the record's own id:
+    // the importer would take the copy for the record.
+    test('a copy of an imported workout keeps what was reported', () async {
+      UserActivityEntity workout({double? reported}) => UserActivityEntity(
+        'w',
+        30,
+        200,
+        day,
+        PhysicalActivityFixtures.moderateBicycling,
+        externalId: reported == null ? null : 'hc-1',
+        sourceReportedKcal: reported,
+      );
+      await bloc.copyActivities([workout(reported: 400), workout()], day);
+      await bloc.persistActivity(
+        '30',
+        300,
+        PhysicalActivityFixtures.moderateBicycling,
+        day,
+        sourceReportedKcal: 500,
+      );
+
+      final stored = activities.values;
+      expect(stored.map((a) => a.sourceReportedKcal), [400, null, 500]);
+      expect(stored.map((a) => a.externalId), [null, null, null]);
+    });
 
     test('completes with true once it is stored', () async {
       expect(await persist(), isTrue);
@@ -363,7 +394,11 @@ class _FailingDelete extends DeleteUserActivityUsecase {
   }
 }
 
-class _FakeGetUser extends Fake implements GetUserUsecase {}
+class _FakeGetUser extends Fake implements GetUserUsecase {
+  @override
+  Future<UserEntity> getUserData() async =>
+      UserEntityFixtures.youngSedentaryMaleWantingToMaintainWeight;
+}
 
 class _FakeAddTemplate extends Fake
     implements AddCustomActivityTemplateUsecase {}
@@ -393,8 +428,9 @@ class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {
     String quantityText,
     double totalKcalBurned,
     PhysicalActivityEntity activityEntity,
-    DateTime day,
-  ) async {
+    DateTime day, {
+    double? sourceReportedKcal,
+  }) async {
     final written = await withTrackedDayLockOnProfile(() async {
       if (fail) throw StateError('disk full');
       stored++;

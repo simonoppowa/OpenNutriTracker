@@ -433,6 +433,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
             burnedKcal,
             activity,
             DateTime.now(),
+            sourceReportedKcal: userActivityEntity.sourceReportedKcal,
           )) {
         stored = false;
         message = s.infoIntakeProfileChangedLabel;

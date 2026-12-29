@@ -144,9 +144,18 @@ class DailyTotalsService extends ChangeNotifier {
     notifyListeners();
     if (!_state.enabled) return;
     if (_profiles.getAllProfiles().length > 1) {
-      // Another profile may have copied a meal into this one, which was not
-      // watched then. Sending today once more replaces the same totals.
-      _onChange(_hive.activeProfileId, _today);
+      // Another profile may have copied a meal into this one, on any day,
+      // which was not watched then. Sending the same totals once more only
+      // replaces them.
+      final profileId = _hive.activeProfileId;
+      final oldest = _oldest();
+      final today = _today();
+      _onChange(profileId, _today);
+      for (final day in _hive.trackedDayBox.keys.cast<String>()) {
+        if (day.compareTo(oldest) >= 0 && day.compareTo(today) < 0) {
+          _onChange(profileId, () => day);
+        }
+      }
     } else if (_state.pending.isNotEmpty) {
       _schedule(delay);
     }
@@ -490,13 +499,17 @@ class DailyTotalsService extends ChangeNotifier {
     final row = _hive.trackedDayBox.get(day);
     var importedKcal = 0.0;
     for (final activity in _hive.userActivityBox.values) {
-      if (activity.externalId == null || !activity.burnedKcal.isFinite) {
+      // Only the imported entry has the record's id; a copy of it has the
+      // energy that was reported.
+      final imported = activity.externalId != null;
+      if (!imported && activity.sourceReportedKcal == null ||
+          !activity.burnedKcal.isFinite) {
         continue;
       }
       final activityDay = DayBoundaryCalc.dayKeyOf(
         activity.loggedWallClock,
         offset,
-        clockReading: true,
+        clockReading: imported,
       );
       if (activityDay == day) {
         importedKcal += activity.burnedKcal;

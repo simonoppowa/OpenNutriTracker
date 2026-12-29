@@ -239,6 +239,26 @@ void main() {
     expect(sent['energy_goal_kcal'], 2400);
   });
 
+  test('a copy of an imported workout is taken out of the goals too', () async {
+    await h.db.trackedDayBox.put(today, totalsRow(today, kcalGoal: 2800));
+    await h.db.userActivityBox.put(
+      '1',
+      UserActivityDBO(
+        '1',
+        30,
+        400,
+        DateTime(2026, 12, 24, 10),
+        PhysicalActivityDBO.fromPhysicalActivityEntity(
+          PhysicalActivityFixtures.vigorousRunning,
+        ),
+        sourceReportedKcal: 500,
+      ),
+    );
+
+    final sent = jsonDecode(await h.service.example()) as Map<String, dynamic>;
+    expect(sent['energy_goal_kcal'], 2400);
+  });
+
   test('an imported workout logged in another time zone counts on the day '
       'it was logged on (#1309)', () async {
     // 21:00 on the 24th where it was logged, 02:00 on the 25th here.
@@ -557,6 +577,29 @@ void main() {
         other.requests.map((r) => r.headers.value('authorization')).toSet(),
         {'Bearer sb'},
       );
+    });
+
+    test('a meal copied into it on an earlier day is sent once it is '
+        'active', () async {
+      h.service = h.newService(delay: const Duration(milliseconds: 20))
+        ..start();
+      await h.db.switchProfile('b', 'b');
+      await h.turnOn(receiver.url);
+      await h.db.switchProfile('a', 'a');
+      receiver.bodies.clear();
+
+      // What a copy to another profile does: into boxes nothing watches.
+      final other = h.db.days['b']!;
+      await other.put(yesterday, totalsRow(yesterday, kcal: 640));
+      await other.put('2026-12-10', totalsRow('2026-12-10', kcal: 10));
+      await settle();
+      expect(receiver.bodies, isEmpty);
+
+      await h.db.switchProfile('b', 'b');
+      await h.until(() => receiver.bodies.length >= 2);
+      await settle();
+      expect(receiver.bodies.map((b) => b['date']), [today, yesterday]);
+      expect(receiver.bodies.last['energy_kcal'], 640);
     });
 
     test('a switch first sends the change that waits', () async {
