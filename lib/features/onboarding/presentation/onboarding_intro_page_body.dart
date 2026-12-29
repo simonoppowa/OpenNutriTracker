@@ -4,11 +4,15 @@ import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_banner_version.dart';
 import 'package:opennutritracker/core/utils/app_const.dart';
 import 'package:opennutritracker/core/utils/demo/demo_seeder.dart';
+import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
+import 'package:opennutritracker/features/onboarding/presentation/bloc/onboarding_bloc.dart';
+import 'package:provider/provider.dart';
 
 class OnboardingIntroPageBody extends StatefulWidget {
   const OnboardingIntroPageBody({
@@ -75,53 +79,71 @@ class _OnboardingIntroPageBodyState extends State<OnboardingIntroPageBody> {
                 ),
                 const SizedBox(height: 16.0),
                 // Policy first: both Start (footer) and Try Demo require it.
-                ListTile(
-                  onTap: () => _togglePolicy(),
-                  title: Text.rich(
-                    textAlign: TextAlign.center,
-                    TextSpan(
-                      text: S.of(context).readLabel,
-                      style: Theme.of(context).textTheme.bodySmall,
-                      children: [
-                        TextSpan(
-                          text: ' ${S.of(context).privacyPolicyLabel}',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(context).colorScheme.primary,
-                                decoration: TextDecoration.underline,
-                              ),
-                          recognizer: TapGestureRecognizer()
-                            ..onTap = () {
-                              _launchUrl();
-                            },
-                        ),
-                      ],
+                // The row is one checkbox to a screen reader. The link stays an
+                // element of its own, so the row can't be merged like the next.
+                Semantics(
+                  container: true,
+                  checked: _acceptedPolicy,
+                  label: S.of(context).readLabel,
+                  child: ListTile(
+                    internalAddSemanticForOnTap: false,
+                    onTap: () => _togglePolicy(),
+                    title: Text.rich(
+                      textAlign: TextAlign.center,
+                      TextSpan(
+                        text: S.of(context).readLabel,
+                        // Said by the row.
+                        semanticsLabel: '',
+                        style: Theme.of(context).textTheme.bodySmall,
+                        children: [
+                          TextSpan(
+                            text: ' ${S.of(context).privacyPolicyLabel}',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  decoration: TextDecoration.underline,
+                                ),
+                            recognizer: TapGestureRecognizer()
+                              ..onTap = () {
+                                _launchUrl();
+                              },
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  leading: Semantics(
-                    identifier: 'onboarding-checkbox-privacy',
-                    child: Checkbox(
-                      value: _acceptedPolicy,
-                      onChanged: (value) {
-                        if (value != null) {
-                          _togglePolicy();
-                        }
-                      },
+                    // Only a handle for UI drivers, which tap its middle. The
+                    // middle of the row can be the link.
+                    leading: Semantics(
+                      identifier: 'onboarding-checkbox-privacy',
+                      container: true,
+                      child: ExcludeSemantics(
+                        child: Checkbox(
+                          value: _acceptedPolicy,
+                          onChanged: (value) {
+                            if (value != null) {
+                              _togglePolicy();
+                            }
+                          },
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                ListTile(
-                  onTap: () => _toggleDataCollection(),
-                  title: Text(
-                    S.of(context).dataCollectionLabel,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  leading: Semantics(
-                    identifier: 'onboarding-checkbox-data',
-                    child: Checkbox(
-                      value: _acceptedDataCollection,
-                      onChanged: (value) => _toggleDataCollection(),
+                MergeSemantics(
+                  child: ListTile(
+                    internalAddSemanticForOnTap: false,
+                    onTap: () => _toggleDataCollection(),
+                    title: Text(
+                      S.of(context).dataCollectionLabel,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    leading: Semantics(
+                      identifier: 'onboarding-checkbox-data',
+                      child: Checkbox(
+                        value: _acceptedDataCollection,
+                        onChanged: (value) => _toggleDataCollection(),
+                      ),
                     ),
                   ),
                 ),
@@ -293,6 +315,12 @@ class _OnboardingIntroPageBodyState extends State<OnboardingIntroPageBody> {
     setState(() => _seedingDemo = true);
     try {
       await seedDemoData(DemoSeedOptions.onboarding);
+      if (!mounted) return;
+      // The demo stores none of the answers, so a theme picked on the options
+      // page before coming back here goes too.
+      await locator<OnboardingBloc>().showStoredAppearance(
+        Provider.of<ThemeModeProvider>(context, listen: false),
+      );
       if (!mounted) return;
       // The screen-persistent tab BLoCs were created before the demo profile
       // existed (or hold another profile's data). Refresh them against the

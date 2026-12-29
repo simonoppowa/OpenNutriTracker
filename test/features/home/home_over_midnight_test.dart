@@ -63,6 +63,7 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/home/presentation/widgets/intake_vertical_list.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/quick_snack/domain/usecase/undo_intake_usecase.dart';
+import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
@@ -220,6 +221,7 @@ void main() {
       ..registerSingleton<MealDetailBloc>(mealDetail)
       ..registerSingleton<DiaryBloc>(_NoDiary())
       ..registerSingleton<CalendarDayBloc>(_NoDiaryDay())
+      ..registerSingleton<TrendsBloc>(_NoTrends())
       ..registerSingleton<GetProfilesUsecase>(_OneProfile());
   }
 
@@ -453,4 +455,10 @@ class _NoDiary extends Fake implements DiaryBloc {
 class _NoDiaryDay extends Fake implements CalendarDayBloc {
   @override
   void add(CalendarDayEvent event) {}
+}
+
+/// Water also reloads Trends.
+class _NoTrends extends Fake implements TrendsBloc {
+  @override
+  void add(TrendsEvent event) {}
 }

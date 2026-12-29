@@ -83,6 +83,7 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/home/presentation/widgets/intake_vertical_list.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/quick_snack/domain/usecase/undo_intake_usecase.dart';
+import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
@@ -286,6 +287,24 @@ void main() {
     await app.home.deleteIntakeItem(app.shownIntake);
 
     expect(app.contentsOf(app.second), other);
+  });
+
+  test('after a switch that failed and a reload, Home and the Diary change '
+      'the profile that stayed', () async {
+    app = await _App.open(today, yesterday);
+    await app.load();
+    await expectLater(
+      withProfileSwitchLock<void>(() async => throw StateError('damaged')),
+      throwsStateError,
+    );
+    // Why ManageProfilesScreen has to reload the tabs as well.
+    expect(app.home.showsActiveProfile, isFalse);
+    expect(app.diaryDay.showsActiveProfile, isFalse);
+    await app.load();
+
+    await app.home.deleteIntakeItem(app.shownIntake);
+
+    expect(app.first.intakeBox.values.map((i) => i.id), ['egg']);
   });
 
   test('undo of a food logged before the switch leaves the new profile '
@@ -570,6 +589,7 @@ class _App {
       ..registerSingleton<HomeBloc>(app.home)
       ..registerSingleton<CalendarDayBloc>(app.diaryDay)
       ..registerSingleton<DiaryBloc>(DiaryBloc(getDay, getConfig, getIntake))
+      ..registerSingleton<TrendsBloc>(_NoTrends())
       ..registerSingleton<GetUserUsecase>(getUser)
       ..registerSingleton<GetProfilesUsecase>(_OneProfile())
       ..registerFactory<MealDetailBloc>(
@@ -798,4 +818,10 @@ class _NoWidget extends Fake implements CalorieWidgetStore {
     CalorieWidgetLabels labels, {
     int? generation,
   }) async {}
+}
+
+/// Water also reloads Trends.
+class _NoTrends extends Fake implements TrendsBloc {
+  @override
+  void add(TrendsEvent event) {}
 }
