@@ -153,6 +153,21 @@ void main() {
     });
   });
 
+  test('one or two letters do not match inside a word without accents', () {
+    // Folded, "öl" stands in all of these.
+    for (final name in ['Cola', 'Vollmilch', 'Schokolade', 'Oliven']) {
+      expect(fit(name, 'öl'), SearchFit.none, reason: name);
+    }
+    expect(fit('Vitamin A', 'ä'), SearchFit.folded);
+    expect(fit('Rapsöl', 'öl'), SearchFit.exact);
+    expect(fit('Bio-Ol (Raps)', 'öl'), SearchFit.folded);
+    // Typed without the accent, it can be the start of a longer word.
+    expect(fit('Alter Käse', 'ka'), SearchFit.folded);
+    expect(fit('Lakritz-Käse', 'ka'), SearchFit.folded);
+    expect(fit('Rotkäppchen', 'ka'), SearchFit.none);
+    expect(fit('Cola', 'ol'), SearchFit.exact);
+  });
+
   test('case, spaces and nothing at all', () {
     expect(fit('  Crème \u00a0 FRAÎCHE ', 'crème fraîche'), SearchFit.exact);
     expect(SearchText(null).isEmpty, isTrue);

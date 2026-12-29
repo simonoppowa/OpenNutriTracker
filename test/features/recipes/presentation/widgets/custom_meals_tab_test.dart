@@ -154,4 +154,29 @@ void main() {
       greaterThanOrEqualTo(navigationBar),
     );
   });
+
+  testWidgets('the search does not need the accents', (tester) async {
+    MealEntity named(String name) => MealEntity(
+      code: name,
+      name: name,
+      url: null,
+      mealQuantity: null,
+      mealUnit: 'g',
+      servingQuantity: null,
+      servingUnit: 'g',
+      servingSize: '',
+      nutriments: MealNutrimentsEntity.empty(),
+      source: MealSourceEntity.custom,
+    );
+    await pumpTab(tester, [named('Crème brûlée'), named('Riz au lait')]);
+
+    await tester.enterText(find.byType(TextField), 'creme');
+    await tester.pump();
+    expect(find.text('Crème brûlée'), findsOneWidget);
+    expect(find.text('Riz au lait'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '  ');
+    await tester.pump();
+    expect(find.text('Riz au lait'), findsOneWidget);
+  });
 }

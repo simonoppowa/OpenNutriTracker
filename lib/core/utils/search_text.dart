@@ -88,9 +88,26 @@ class SearchText {
   bool get hasAccents => folded != written || spelledOut != written;
 
   /// How this text holds [query] as one piece. An empty query fits nothing.
-  SearchFit contains(SearchText query) => query.isEmpty
-      ? SearchFit.none
-      : fit(query, (text, query) => text.contains(query));
+  ///
+  /// One or two letters stand inside too many words once the accents are gone:
+  /// "öl" would find "Cola". So without them "öl" has to be a whole word, and
+  /// "ka", typed without an accent, the start of one.
+  SearchFit contains(SearchText query) {
+    if (query.isEmpty) return SearchFit.none;
+    if (written.contains(query.written)) return SearchFit.exact;
+    if (query.written.length > 2) {
+      return fit(query, (text, query) => text.contains(query));
+    }
+    return fit(
+      query,
+      (text, letters) => text
+          .split(_separators)
+          .any(
+            (word) =>
+                query.hasAccents ? word == letters : word.startsWith(letters),
+          ),
+    );
+  }
 
   /// How this text fits [query] by [test], which is asked for each form in
   /// turn.
@@ -107,6 +124,10 @@ class SearchText {
 }
 
 final _spaces = RegExp(r'\s+');
+
+/// Anything that is not part of a word. Combining marks are, so a letter
+/// stored as "a" plus an umlaut dots mark does not end its word.
+final _separators = RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true);
 
 /// Whether [_spaces] may have something to do here. Yes too often is fine.
 bool _mayBeExtraSpace(int last, int unit) =>
