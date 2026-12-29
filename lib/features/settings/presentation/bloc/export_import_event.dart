@@ -10,10 +10,13 @@ class ExportDataEvent extends ExportImportEvent {
   /// restore format the app re-imports from.
   final ExportFormat format;
 
-  const ExportDataEvent({this.format = ExportFormat.json});
+  /// The diary days to export, or null for all the app data.
+  final DayRange? range;
+
+  const ExportDataEvent({this.format = ExportFormat.json, this.range});
 
   @override
-  List<Object?> get props => [format];
+  List<Object?> get props => [format, range];
 }
 
 class ImportDataEvent extends ExportImportEvent {

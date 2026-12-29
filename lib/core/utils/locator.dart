@@ -121,7 +121,9 @@ import 'package:opennutritracker/features/add_meal/presentation/bloc/products_bl
 import 'package:opennutritracker/features/add_meal/presentation/bloc/recent_meal_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/recipe_meal_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
+import 'package:opennutritracker/features/diary/domain/usecase/get_period_summary_usecase.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:opennutritracker/features/diary/presentation/bloc/period_summary_bloc.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/bloc/edit_meal_bloc.dart';
 import 'package:opennutritracker/features/fasting/data/data_source/fasting_data_source.dart';
 import 'package:opennutritracker/features/fasting/data/repository/fasting_repository.dart';
@@ -327,6 +329,9 @@ Future<void> initLocator({
     ),
   );
   locator.registerLazySingleton<RecipesBloc>(() => RecipesBloc(locator()));
+  locator.registerFactory<PeriodSummaryBloc>(
+    () => PeriodSummaryBloc(locator()),
+  );
   // Singleton so a unit change in Settings can refresh the live Trends page
   // (it lives in the main IndexedStack and isn't recreated on tab switch).
   locator.registerLazySingleton<TrendsBloc>(
@@ -663,6 +668,9 @@ Future<void> initLocator({
     () => GetKcalGoalBreakdownUsecase(locator(), locator(), locator()),
   );
   locator.registerLazySingleton(() => GetMacroGoalUsecase(locator()));
+  locator.registerLazySingleton<GetPeriodSummaryUsecase>(
+    () => GetPeriodSummaryUsecase(locator(), locator(), locator()),
+  );
   locator.registerLazySingleton(
     () => ExportDataUsecase(
       locator(),
