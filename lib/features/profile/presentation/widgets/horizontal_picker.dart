@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 /// A ruler that is dragged sideways to pick a number, with a fixed marker in
 /// the middle.
@@ -8,7 +9,16 @@ import 'package:flutter/material.dart';
 /// or highlighted until it is moved. From then on [onChanged] gets the value
 /// under the marker, rounded to one decimal, each time another step reaches it.
 /// The ruler rests wherever it is let go; it does not snap to a step.
+///
+/// To a screen reader it is a slider: one element with [label], [value] and
+/// [suffix], raised and lowered by one step.
 class HorizontalPicker extends StatefulWidget {
+  /// What is picked, for screen readers. The ruler does not show it.
+  final String label;
+
+  /// The value the caller holds and would save, for screen readers only. The
+  /// ruler does not move to it.
+  final double value;
   final double height;
 
   /// The limits are read once, when the picker is first built. The dialogs
@@ -22,6 +32,8 @@ class HorizontalPicker extends StatefulWidget {
 
   const HorizontalPicker({
     super.key,
+    required this.label,
+    required this.value,
     required this.height,
     required this.minValue,
     required this.maxValue,
@@ -55,7 +67,9 @@ class _HorizontalPickerState extends State<HorizontalPicker> {
     _controller = FixedExtentScrollController(initialItem: _stepCount ~/ 2);
   }
 
-  double _valueAt(int index) => ((_minValue + _step * index) * 10).round() / 10;
+  double _toTenths(double value) => (value * 10).round() / 10;
+
+  double _valueAt(int index) => _toTenths(_minValue + _step * index);
 
   // Runs for every step that passes the marker, also during a fling.
   void _select(int index) {
@@ -71,6 +85,30 @@ class _HorizontalPickerState extends State<HorizontalPicker> {
 
   @override
   Widget build(BuildContext context) {
+    final index = _selected ?? _controller.initialItem;
+    final lower = index > 0 ? index - 1 : null;
+    final higher = index < _stepCount - 1 ? index + 1 : null;
+    final number = NumberFormat(
+      '0.#',
+      Localizations.localeOf(context).toString(),
+    );
+    String spoken(double value) =>
+        '${number.format(_toTenths(value))} ${widget.suffix}';
+
+    // Not a container: it is one element with the caller's identifier.
+    return Semantics(
+      slider: true,
+      label: widget.label,
+      value: spoken(widget.value),
+      increasedValue: higher == null ? null : spoken(_valueAt(higher)),
+      decreasedValue: lower == null ? null : spoken(_valueAt(lower)),
+      onIncrease: higher == null ? null : () => _controller.jumpToItem(higher),
+      onDecrease: lower == null ? null : () => _controller.jumpToItem(lower),
+      child: ExcludeSemantics(child: _buildRuler()),
+    );
+  }
+
+  Widget _buildRuler() {
     return Container(
       height: widget.height,
       padding: const EdgeInsets.all(8),
