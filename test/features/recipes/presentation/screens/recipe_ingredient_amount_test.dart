@@ -22,8 +22,11 @@ import 'package:opennutritracker/features/recipes/presentation/screens/recipe_bu
 import 'package:opennutritracker/features/recipes/presentation/widgets/ingredient_list_item.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
+import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_meal_bloc.dart';
+import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_toggle_bloc.dart';
 
 import '../../../../helpers/test_l10n.dart';
+import '../../../../helpers/fake_favourites.dart';
 
 /// An amount the recipe cannot take used to close the sheet without a word:
 /// the picked food was gone and had to be searched again.
@@ -32,6 +35,8 @@ void main() {
     final compute = ComputeRecipeNutritionUseCase();
     final config = _FakeConfig();
     final search = _FakeSearch();
+    final favourites = FakeFavourites();
+    addTearDown(favourites.dispose);
     locator
       ..registerFactory<RecipeBuilderBloc>(
         () => RecipeBuilderBloc(
@@ -43,6 +48,12 @@ void main() {
       ..registerFactory<FoodBloc>(() => FoodBloc(search, config))
       ..registerFactory<RecipeIngredientRecentBloc>(
         () => RecipeIngredientRecentBloc(_RecentOats(), config),
+      )
+      ..registerFactory<FavouriteMealBloc>(
+        () => FavouriteMealBloc(favourites.get, config),
+      )
+      ..registerFactory<FavouriteToggleBloc>(
+        () => FavouriteToggleBloc(favourites.get, favourites.toggle),
       );
   });
 
