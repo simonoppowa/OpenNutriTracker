@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
@@ -43,6 +44,9 @@ class ConfigEntity extends Equatable {
   // #671: see [ConfigDBO.userFixedKcalGoal]. Stored as read; the calc layer
   // ignores a value outside the allowed range.
   final double? userFixedKcalGoal;
+
+  /// #1311: the equation behind the TDEE, and so behind the calorie goal.
+  final EnergyEquationEntity energyEquation;
   final double? userCarbGoalPct;
   final double? userProteinGoalPct;
   final double? userFatGoalPct;
@@ -275,6 +279,7 @@ class ConfigEntity extends Equatable {
     this.bodyWeightUnit = BodyWeightUnit.kg,
     this.userKcalAdjustment,
     this.userFixedKcalGoal,
+    this.energyEquation = EnergyEquationEntity.defaultEquation,
     this.userCarbGoalPct,
     this.userProteinGoalPct,
     this.userFatGoalPct,
@@ -399,6 +404,9 @@ class ConfigEntity extends Equatable {
               : BodyWeightUnit.kg),
     userKcalAdjustment: dbo.userKcalAdjustment,
     userFixedKcalGoal: dbo.userFixedKcalGoal,
+    energyEquation:
+        EnergyEquationEntity.fromKey(dbo.energyEquation) ??
+        EnergyEquationEntity.defaultEquation,
     userCarbGoalPct: dbo.userCarbGoalPct,
     userProteinGoalPct: dbo.userProteinGoalPct,
     userFatGoalPct: dbo.userFatGoalPct,
@@ -541,6 +549,7 @@ class ConfigEntity extends Equatable {
     bodyWeightUnit,
     userKcalAdjustment,
     userFixedKcalGoal,
+    energyEquation,
     userCarbGoalPct,
     userProteinGoalPct,
     userFatGoalPct,

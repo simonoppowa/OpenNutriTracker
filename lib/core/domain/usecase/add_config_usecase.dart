@@ -2,6 +2,7 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 
 class AddConfigUsecase {
@@ -60,6 +61,10 @@ class AddConfigUsecase {
   /// Null clears the fixed goal, so the calculated goal applies again.
   Future<void> setConfigFixedKcalGoal(double? kcal) async {
     await _configRepository.setConfigFixedKcalGoal(kcal);
+  }
+
+  Future<void> setConfigEnergyEquation(EnergyEquationEntity equation) async {
+    await _configRepository.setConfigEnergyEquation(equation);
   }
 
   Future<void> setConfigMacroGoalPct(

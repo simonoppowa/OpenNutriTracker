@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
@@ -91,6 +92,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           healthWorkoutKcalMultiplier: userConfig.healthWorkoutKcalMultiplier,
           defaultToRawFoodUnits: userConfig.defaultToRawFoodUnits,
           customTrackersEnabled: userConfig.customTrackersEnabled,
+          energyEquation: userConfig.energyEquation,
         ),
       );
     }
@@ -270,6 +272,10 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   /// Null clears the fixed goal, so the calculated goal applies again.
   Future<void> setFixedKcalGoal(double? kcal) async {
     await _addConfigUsecase.setConfigFixedKcalGoal(kcal);
+  }
+
+  Future<void> setEnergyEquation(EnergyEquationEntity equation) async {
+    await _addConfigUsecase.setConfigEnergyEquation(equation);
   }
 
   Future<int?> getDailyWaterGoalMl() async {

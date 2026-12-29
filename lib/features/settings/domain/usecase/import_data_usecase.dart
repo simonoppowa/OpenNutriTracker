@@ -166,13 +166,14 @@ class ImportDataUsecase {
     // those rows on the way in, the same way the startup pass does for rows
     // already on disk (#1152). A bundle from a repaired build carries the
     // stamp and passes through unchanged.
-    final intakeDBOs = _decodeJsonList(
-      _requireEntry(archive, userIntakeJsonFileName),
-      IntakeDBO.fromJson,
-    )
-        .map(OffMicronutrientRepair.repairIntake)
-        .map(JsonImportUnitRepair.repairIntake)
-        .toList();
+    final intakeDBOs =
+        _decodeJsonList(
+              _requireEntry(archive, userIntakeJsonFileName),
+              IntakeDBO.fromJson,
+            )
+            .map(OffMicronutrientRepair.repairIntake)
+            .map(JsonImportUnitRepair.repairIntake)
+            .toList();
 
     final trackedDayDBOs = _decodeJsonList(
       _requireEntry(archive, trackedDayJsonFileName),
@@ -195,13 +196,10 @@ class ImportDataUsecase {
     final customMealFile = archive.findFile(CustomMealBackup.jsonFileName);
     final customMealDBOs = customMealFile == null
         ? null
-        : _decodeJsonList(
-            customMealFile,
-            MealDBO.fromJson,
-          )
-            .map(OffMicronutrientRepair.repairMeal)
-            .map(JsonImportUnitRepair.repairMeal)
-            .toList();
+        : _decodeJsonList(customMealFile, MealDBO.fromJson)
+              .map(OffMicronutrientRepair.repairMeal)
+              .map(JsonImportUnitRepair.repairMeal)
+              .toList();
     final customMealDataSource = _customMealDataSource;
     if (customMealDataSource == null && (customMealDBOs ?? []).isNotEmpty) {
       throw StateError('No library to import the saved custom meals into');
@@ -353,6 +351,7 @@ class ImportDataUsecase {
         await _configRepository.setConfigGoalSettings(
           kcalAdjustment: goalSettings.kcalAdjustment,
           fixedKcalGoal: goalSettings.fixedKcalGoal,
+          energyEquation: goalSettings.energyEquation,
           carbGoalPct: goalSettings.carbGoalPct,
           proteinGoalPct: goalSettings.proteinGoalPct,
           fatGoalPct: goalSettings.fatGoalPct,
@@ -416,13 +415,14 @@ class ImportDataUsecase {
     );
     // Same pre-#775 scaling as the JSON leg: a CSV without the
     // `meal_data_version` column came from a build that wrote raw grams.
-    final intakeDBOs = _decodeCsv(
-      _requireEntry(archive, userIntakeCsvFileName),
-      CsvDataExporter.parseIntakesFromCsv,
-    )
-        .map(OffMicronutrientRepair.repairIntake)
-        .map(JsonImportUnitRepair.repairIntake)
-        .toList();
+    final intakeDBOs =
+        _decodeCsv(
+              _requireEntry(archive, userIntakeCsvFileName),
+              CsvDataExporter.parseIntakesFromCsv,
+            )
+            .map(OffMicronutrientRepair.repairIntake)
+            .map(JsonImportUnitRepair.repairIntake)
+            .toList();
     final trackedDayDBOs = _decodeCsv(
       _requireEntry(archive, trackedDayCsvFileName),
       CsvDataExporter.parseTrackedDaysFromCsv,

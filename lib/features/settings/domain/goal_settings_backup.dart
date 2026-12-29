@@ -1,6 +1,7 @@
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
@@ -9,13 +10,14 @@ import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 /// `goal_settings.json` (#1363).
 ///
 /// Only the goals the config keeps per profile (see `ConfigDataSource`):
-/// the kcal adjustment, the fixed daily kcal goal (#671), the macro split,
+/// the kcal adjustment, the energy equation (#1311), the fixed daily kcal
+/// goal (#671), the macro split,
 /// the gram macro goals (#642), the per-meal kcal shares, the daily water
 /// goal and the nutrient goals new days start with (#1316). Device-wide
-/// preferences (theme, language,
-/// units, notifications, consents) and the health-import state are left
-/// out; see `docs/export-format.md` for why. The goals each past day was
-/// logged with stay on that day, in `user_tracked_day.json`.
+/// preferences (theme, language, units, notifications, consents) and the
+/// health-import state are left out; see `docs/export-format.md` for why.
+/// The goals each past day was logged with stay on that day, in
+/// `user_tracked_day.json`.
 ///
 /// The weekly weight-goal pace and the calorie taper are stored on the
 /// user, not in the config, but they change the kcal goal and onboarding
@@ -59,6 +61,12 @@ class GoalSettingsBackup {
   /// is a fallback, not a misreading. A bump would make that reader skip
   /// every goal in the file.
   final double? fixedKcalGoal;
+
+  /// The equation behind the calculated goal (#1311), or null for the
+  /// default. Added without a [formatVersion] bump: an older reader ignores
+  /// the key and calculates with IOM 2005, the only equation it has. A bump
+  /// would make it skip every goal in the file.
+  final EnergyEquationEntity? energyEquation;
   final double? carbGoalPct;
   final double? proteinGoalPct;
   final double? fatGoalPct;
@@ -85,6 +93,7 @@ class GoalSettingsBackup {
   const GoalSettingsBackup({
     this.kcalAdjustment,
     this.fixedKcalGoal,
+    this.energyEquation,
     this.carbGoalPct,
     this.proteinGoalPct,
     this.fatGoalPct,
@@ -141,6 +150,7 @@ class GoalSettingsBackup {
       fixedKcalGoal: _fixedKcalGoalError(config.userFixedKcalGoal) == null
           ? config.userFixedKcalGoal
           : null,
+      energyEquation: EnergyEquationEntity.fromKey(config.energyEquation),
       carbGoalPct: macrosValid ? macros[0] : null,
       proteinGoalPct: macrosValid ? macros[1] : null,
       fatGoalPct: macrosValid ? macros[2] : null,
@@ -186,6 +196,7 @@ class GoalSettingsBackup {
 
     final kcal = _optionalDouble(json, 'kcalAdjustment');
     final fixed = _optionalDouble(json, 'fixedKcalGoal');
+    final equation = _optionalEquation(json, 'energyEquation');
     final macros = [
       _optionalDouble(json, 'carbGoalPct'),
       _optionalDouble(json, 'proteinGoalPct'),
@@ -215,6 +226,7 @@ class GoalSettingsBackup {
     return GoalSettingsBackup(
       kcalAdjustment: kcal,
       fixedKcalGoal: fixed,
+      energyEquation: equation,
       carbGoalPct: macros[0],
       proteinGoalPct: macros[1],
       fatGoalPct: macros[2],
@@ -240,6 +252,7 @@ class GoalSettingsBackup {
     'version': formatVersion,
     'kcalAdjustment': kcalAdjustment,
     'fixedKcalGoal': fixedKcalGoal,
+    'energyEquation': energyEquation?.key,
     'carbGoalPct': carbGoalPct,
     'proteinGoalPct': proteinGoalPct,
     'fatGoalPct': fatGoalPct,
@@ -280,6 +293,21 @@ class GoalSettingsBackup {
       throw FormatException('$key must be true or false, got $value');
     }
     return value;
+  }
+
+  static EnergyEquationEntity? _optionalEquation(
+    Map<String, dynamic> json,
+    String key,
+  ) {
+    final value = json[key];
+    if (value == null) return null;
+    final equation = value is String
+        ? EnergyEquationEntity.fromKey(value)
+        : null;
+    if (equation == null) {
+      throw FormatException('$key is not a known equation: $value');
+    }
+    return equation;
   }
 
   static int? _optionalInt(Map<String, dynamic> json, String key) {

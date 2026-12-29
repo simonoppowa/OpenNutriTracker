@@ -40,6 +40,7 @@ class GetKcalGoalBreakdownUsecase {
       user: user,
       userKcalAdjustment: config.userKcalAdjustment,
       fixedKcalGoal: config.userFixedKcalGoal,
+      energyEquation: config.energyEquation,
       totalKcalActivities: totalKcalActivities,
       userCarbsGoalPct: config.userCarbGoalPct,
       userFatsGoalPct: config.userFatGoalPct,

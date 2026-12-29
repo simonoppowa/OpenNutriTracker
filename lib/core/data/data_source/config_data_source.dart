@@ -13,10 +13,10 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   various view toggles), so it stays consistent whichever profile is
 ///   active;
 /// - the **per-profile** [HiveDBProvider.configBox] holds the personal
-///   nutrition goals (kcal adjustment, macro split, per-meal kcal shares and
-///   the daily water goal) plus the health-import settings (opt-in flag,
-///   calorie-credit multiplier, import watermark), which differ from one
-///   profile to the next. The health settings belong here because the
+///   nutrition goals (kcal adjustment, energy equation, macro split, per-meal
+///   kcal shares and the daily water goal) plus the health-import settings
+///   (opt-in flag, calorie-credit multiplier, import watermark), which differ
+///   from one profile to the next. The health settings belong here because the
 ///   activity box they write into is itself per-profile
 ///   ([HiveDBProvider.perProfileBoxNames]): each profile opts in for itself,
 ///   imports its own copy of a workout, and tracks its own watermark.
@@ -60,6 +60,7 @@ class ConfigDataSource {
     if (profile != null) {
       merged.userKcalAdjustment = profile.userKcalAdjustment;
       merged.userFixedKcalGoal = profile.userFixedKcalGoal;
+      merged.energyEquation = profile.energyEquation;
       merged.userCarbGoalPct = profile.userCarbGoalPct;
       merged.userProteinGoalPct = profile.userProteinGoalPct;
       merged.userFatGoalPct = profile.userFatGoalPct;
@@ -86,6 +87,7 @@ class ConfigDataSource {
       // is what it is.
       merged.userKcalAdjustment = null;
       merged.userFixedKcalGoal = null;
+      merged.energyEquation = null;
       merged.userCarbGoalPct = null;
       merged.userProteinGoalPct = null;
       merged.userFatGoalPct = null;
@@ -291,6 +293,10 @@ class ConfigDataSource {
   /// calculated goal applies again.
   Future<void> setConfigFixedKcalGoal(double? kcal) async {
     await _update((c) => c.userFixedKcalGoal = kcal);
+  }
+
+  Future<void> setConfigEnergyEquation(String? equationKey) async {
+    await _update((c) => c.energyEquation = equationKey);
   }
 
   Future<void> setConfigCarbGoalPct(double carbGoalPct) async {
@@ -518,6 +524,7 @@ class ConfigDataSource {
   Future<void> setConfigGoalSettings({
     required double? kcalAdjustment,
     required double? fixedKcalGoal,
+    required String? energyEquation,
     required double? carbGoalPct,
     required double? proteinGoalPct,
     required double? fatGoalPct,
@@ -532,6 +539,7 @@ class ConfigDataSource {
     await _update((c) {
       c.userKcalAdjustment = kcalAdjustment;
       c.userFixedKcalGoal = fixedKcalGoal;
+      c.energyEquation = energyEquation;
       c.userCarbGoalPct = carbGoalPct;
       c.userProteinGoalPct = proteinGoalPct;
       c.userFatGoalPct = fatGoalPct;

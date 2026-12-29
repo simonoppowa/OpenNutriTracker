@@ -403,6 +403,7 @@ keeps its own goals. Those older builds ignore the file when they meet it.
   "kcalAdjustment": -300.0,         // kcal added to the daily goal, -1000..1000
   "fixedKcalGoal": 1800.0,          // fixed daily goal in kcal, 500..10000;
                                     //   replaces the calculated goal (#671)
+  "energyEquation": "iom2005",      // or "mifflinStJeor"; the TDEE equation (#1311)
   "carbGoalPct": 0.4,               // macro split as fractions of the kcal goal:
   "proteinGoalPct": 0.3,            //   all three set and adding up to 1
   "fatGoalPct": 0.3,                //   (± 0.05), or all three null
@@ -433,7 +434,7 @@ the split. The grams are exported while the split is in use too
 them, as on the device.
 
 `null`, or a missing key, means the app default — no kcal adjustment, the
-calculated daily goal rather than a fixed one, the 60 / 15 / 25 carbs /
+IOM 2005 equation, calculated daily goal rather than a fixed one, the 60 / 15 / 25 carbs /
 protein / fat split, no gram goals, the 30 / 40 / 20 / 10 meal shares, the
 water goal seeded from the profile, the reference value for each nutrient —
 and importing it puts that goal back to the default. A file with a value
@@ -449,6 +450,12 @@ ignores the key and restores the calculated goal with `kcalAdjustment`, and a
 file from such a build has no key, so importing it switches a fixed goal back
 to the calculated one. While a fixed goal is set, `kcalAdjustment` is kept but
 not applied, so switching back in Settings restores it.
+
+`energyEquation` came after version 1 without a bump: a build that predates it
+ignores the key and calculates with IOM 2005, the only equation it has. A file
+from such a build has no key, so importing it switches back to IOM 2005, the
+equation its goals were calculated with. Any other name is rejected like an
+out-of-range number, so a third equation would need a new `version`.
 
 `weeklyWeightGoalKg` and `caloriesTaperEnabled`
 ([#1395](https://github.com/simonoppowa/OpenNutriTracker/issues/1395)) came

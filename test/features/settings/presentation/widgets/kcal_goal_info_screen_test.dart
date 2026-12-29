@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/kcal_goal_breakdown_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
@@ -108,6 +109,54 @@ void main() {
       expect(find.text('80.0 kg'), findsOneWidget);
       expect(find.text('Active'), findsWidgets);
       expect(find.text('Lose Weight'), findsOneWidget);
+    });
+
+    testWidgets('explains Mifflin-St Jeor when it is chosen, and does not '
+        'name IOM', (tester) async {
+      await _pump(
+        tester,
+        KcalGoalBreakdownEntity.compute(
+          user: _buildUser(),
+          energyEquation: EnergyEquationEntity.mifflinStJeor,
+          totalKcalActivities: 0,
+        ),
+      );
+
+      expect(
+        find.text(l10nEn.kcalGoalInfoTdeeExplanationMifflin),
+        findsOneWidget,
+      );
+      expect(find.textContaining('IOM'), findsNothing);
+      expect(find.text(l10nEn.kcalGoalInfoPaRowLabel), findsNothing);
+      expect(find.text('1.80'), findsOneWidget);
+      // 1780 at rest × 1.8 = 3204; minus 500 = 2704.
+      expect(
+        find.text(
+          '(10 × 80.0 + 6.25 × 180.0 − 5 × 30 + 5) × 1.80\n= 3204 kcal',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('2704 kcal'), findsOneWidget);
+    });
+
+    testWidgets('shows both Mifflin-St Jeor sides for the averaged profile', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        KcalGoalBreakdownEntity.compute(
+          user: _buildUser(gender: UserGenderEntity.nonBinary),
+          energyEquation: EnergyEquationEntity.mifflinStJeor,
+          totalKcalActivities: 0,
+        ),
+      );
+
+      expect(find.textContaining('5 × 30 + 5) × 1.80'), findsOneWidget);
+      // 1614 × 1.8 = 2905.2
+      expect(
+        find.textContaining('5 × 30 − 161) × 1.80\n= 2905 kcal'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('shows PAL and PA values from the IOM tables', (tester) async {
