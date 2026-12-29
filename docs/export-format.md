@@ -136,6 +136,9 @@ Array of intake records:
       "servingUnit": "ml",
       "servingSize": "250 ml",
       "source": "off",               // unknown | custom | off | fdc | recipe
+      "detailed": true,              // see "Where a food comes from" below
+      "backendSource": null,         // e.g. "bls", with source "fdc"
+      "machineTranslatedName": false,
       "nutriments": {
         "energyKcal100": 61.0,
         "carbohydrates100": 4.8,
@@ -163,9 +166,6 @@ Array of intake records:
         "vitaminB12100": null,
         "niacin100": null
       },
-      "detailed": true,               // see "Where a food comes from" below
-      "backendSource": null,          // e.g. "bls", with source "fdc"
-      "machineTranslatedName": false,
       "dataVersion": 1                // see "Micronutrient units" below
     }
   }
