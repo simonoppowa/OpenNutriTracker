@@ -1,5 +1,6 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
@@ -28,10 +29,10 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/home/presentation/screens/import_meal_scanner_screen.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/shared_meal_import_dialogs.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/shared_meal_importer.dart';
-import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_builder_screen.dart';
 import 'package:opennutritracker/features/recipes/util/recipe_ingredient_from_intake.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class IntakeVerticalList extends StatefulWidget {
   final DateTime day;
@@ -105,12 +106,10 @@ class IntakeVerticalList extends StatefulWidget {
 }
 
 class _IntakeVerticalListState extends State<IntakeVerticalList> {
-  late MealDetailBloc _mealDetailBloc;
   late HomeBloc _homeBloc;
 
   @override
   void initState() {
-    _mealDetailBloc = locator<MealDetailBloc>();
     _homeBloc = locator<HomeBloc>();
     super.initState();
   }
@@ -529,17 +528,26 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
   }
 
   Future<void> _onItemDropped(IntakeEntity entity) async {
-    // One move under one tracked-day lock (#1317): taken apart, a profile
-    // switch queued during the add could run before the delete, which
-    // would then debit the incoming profile and leave the outgoing one
-    // with the entry in both meals. The refreshes below wait for both,
-    // so Home does not reload with the entry in both meals either.
-    await withTrackedDayLockOnProfile(() async {
-      await _mealDetailBloc.addIntake(context, entity.unit,
-          entity.amount.toString(), widget.addMealType.getIntakeType(),
-          entity.meal, entity.dateTime);
-      await _homeBloc.deleteIntakeItem(entity);
-    });
+    // One write (the meal is a field of the entry), so it is never in both
+    // meals or in none, and keeps its id and all else.
+    final type = widget.addMealType.getIntakeType();
+    if (entity.type == type) return;
+    // Looked up first: a reload during the write can take the section away.
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    try {
+      await _homeBloc.moveIntakeItem(entity.id, type);
+    } catch (error, stackTrace) {
+      Logger('IntakeVerticalList')
+          .severe('Moving a food to another meal failed', error, stackTrace);
+      // Caught here, it no longer reaches crash reports on its own.
+      Sentry.captureException(error, stackTrace: stackTrace);
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(s.customMealsChangeFailedSnackbar)),
+        );
+    }
 
     // Refresh Home Page
     locator<HomeBloc>().add(const LoadItemsEvent());

@@ -44,6 +44,13 @@ class IntakeRepository {
     return await _intakeDataSource.getAllIntakes();
   }
 
+  /// See [IntakeDataSource.moveIntake].
+  Future<bool> moveIntake(String intakeId, IntakeTypeEntity type) =>
+      _intakeDataSource.moveIntake(
+        intakeId,
+        IntakeTypeDBO.fromIntakeTypeEntity(type),
+      );
+
   Future<List<IntakeEntity>> getIntakeByDateAndType(
     IntakeTypeEntity intakeType,
     DateTime date, {

@@ -143,6 +143,32 @@ class IntakeDataSource {
     return _intakeBox.values.toList();
   }
 
+  /// Files every stored copy of [intakeId] under the meal [type], in one
+  /// write: all of them move or none. Returns false when there is none.
+  Future<bool> moveIntake(String intakeId, IntakeTypeDBO type) async {
+    final copies = {
+      for (final MapEntry(:key, :value) in _intakeBox.toMap().entries)
+        if (value.id == intakeId) key: value,
+    };
+    if (copies.isEmpty) return false;
+    final before = [for (final copy in copies.values) (copy, copy.type)];
+    // Changed in place: Hive detaches an object that another one replaces,
+    // and does not attach it again when the write fails. It could not be
+    // deleted after that.
+    for (final copy in copies.values) {
+      copy.type = type;
+    }
+    try {
+      await _intakeBox.putAll(copies);
+    } catch (_) {
+      for (final (copy, type) in before) {
+        copy.type = type;
+      }
+      rethrow;
+    }
+    return true;
+  }
+
   /// Intakes of [intakeType] filed under the calendar day [day].
   ///
   /// [day] is a day label — the date the user is looking at — not a
