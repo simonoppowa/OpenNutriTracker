@@ -1158,46 +1158,60 @@ void main() {
       });
     }
 
-    test('a copy of an edited custom workout is an entry of its own', () async {
-      await importWith(100, type: 'OTHER');
-      final edit = UpdateUserActivityUsecase(
-        userActivityRepository,
-        _UnusedGetUser(),
-      );
-      await edit.updateUserActivity(await row(), 250);
-      final original = await row();
-      final otherDay = DateTime(2026, 5, 22);
-      final detail = ActivityDetailBloc(
-        GetUserUsecase(UserRepository(UserDataSource(provider))),
-        AddUserActivityUsecase(userActivityRepository),
-        AddTrackedDayUsecase(trackedDayRepository),
-        getKcalGoalUsecase,
-        getMacroGoalUsecase,
-        _UnusedAddTemplate(),
-        _UnusedGetTemplates(),
-        addUserActivities: AddUserActivitiesUsecase(userActivityRepository),
-      );
-      addTearDown(detail.close);
-      expect(await detail.copyActivities([original], otherDay), isTrue);
+    for (final (what, editedTo, copiedKcal, copiedMinutes, originalKcal) in [
+      ('an edited', 250.0, 250.0, 0.0, 250.0),
+      // The next import still completes the original, not the copy.
+      ('an unedited', null, 100.0, 60.0, 500.0),
+    ]) {
+      test('a copy of $what custom workout is an entry of its own', () async {
+        await importWith(100, type: 'OTHER');
+        final edit = UpdateUserActivityUsecase(
+          userActivityRepository,
+          _UnusedGetUser(),
+        );
+        if (editedTo != null) {
+          await edit.updateUserActivity(await row(), editedTo);
+        }
+        final original = await row();
+        final otherDay = DateTime(2026, 5, 22);
+        final detail = ActivityDetailBloc(
+          GetUserUsecase(UserRepository(UserDataSource(provider))),
+          AddUserActivityUsecase(userActivityRepository),
+          AddTrackedDayUsecase(trackedDayRepository),
+          getKcalGoalUsecase,
+          getMacroGoalUsecase,
+          _UnusedAddTemplate(),
+          _UnusedGetTemplates(),
+          addUserActivities: AddUserActivitiesUsecase(userActivityRepository),
+        );
+        addTearDown(detail.close);
+        expect(await detail.copyActivities([original], otherDay), isTrue);
+        final copyId = activityBox.values.last.id;
+        expect(copyId, isNot(original.id));
 
-      await importWith(500, type: 'OTHER');
+        await importWith(500, type: 'OTHER');
 
-      expect(report.imported, 0);
-      expect(report.energyUpdated, 0);
-      final copy = activityBox.values.singleWhere((a) => a.id != original.id);
-      expect(copy.externalId, isNull);
-      expect(copy.burnedKcal, 250);
-      await expectDayCredited(250, on: otherDay);
+        expect(report.imported, 0);
+        expect(report.energyUpdated, editedTo == null ? 1 : 0);
+        expect(activityBox.length, 2);
+        Future<UserActivityEntity> stored(String id) async =>
+            (await userActivityRepository.getUserActivityById(id))!;
+        final kept = await stored(original.id);
+        expect(kept.externalId, 'record-1');
+        expect(kept.burnedKcal, closeTo(originalKcal, 0.001));
+        expect(kept.duration, original.duration);
+        final copy = await stored(copyId);
+        expect(copy.externalId, isNull);
+        expect(copy.sourceReportedKcal, isNull);
+        expect(copy.burnedKcal, closeTo(copiedKcal, 0.001));
+        expect(copy.duration, closeTo(copiedMinutes, 0.001));
+        await expectDayCredited(copiedKcal, on: otherDay);
 
-      await edit.updateUserActivity(
-        (await userActivityRepository.getUserActivityById(copy.id))!,
-        90,
-      );
-      expect(
-        await userActivityRepository.getUserActivityById(original.id),
-        original,
-      );
-    });
+        await edit.updateUserActivity(copy, 90);
+        expect((await stored(copyId)).duration, copy.duration);
+        expect(await stored(original.id), kept);
+      });
+    }
 
     // Versions up to 2.7.0 wrote the same 0, and it is all that marks these
     // rows, on file or in a backup.
