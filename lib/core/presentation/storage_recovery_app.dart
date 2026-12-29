@@ -298,6 +298,8 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
     HiveDBProvider.favouriteMealBoxName: 'Favourites',
     HiveDBProvider.preparedFoodBoxName: 'Prepared food',
     HiveDBProvider.keptBarcodeBoxName: 'Barcodes to look up later',
+    HiveDBProvider.customTrackerBoxName: 'Custom trackers',
+    HiveDBProvider.customTrackerEventBoxName: 'Custom tracker entries',
     HiveDBProvider.profileBoxName: 'Profiles',
     HiveDBProvider.appConfigBoxName: 'App settings',
   }.map((name, label) => MapEntry(name.toLowerCase(), label));

@@ -277,6 +277,13 @@ class ConfigDBO extends HiveObject {
   @HiveField(48)
   Map<String, double>? userNutrientGoals;
 
+  // #1304: whether the custom trackers are switched on. Per profile
+  // (`ConfigDataSource._readMerged`), as the trackers are, so that a second
+  // person on the device does not get them by the first one's choice. Null
+  // means off. Field 76 because open changes claim the ones up to it.
+  @HiveField(76)
+  bool? customTrackersEnabled;
+
   ConfigDBO(
     this.hasAcceptedDisclaimer,
     this.hasAcceptedPolicy,
@@ -325,6 +332,7 @@ class ConfigDBO extends HiveObject {
     this.userNutrientGoals,
     this.shareRecentFoods,
     this.compactLayout,
+    this.customTrackersEnabled,
   });
 
   factory ConfigDBO.empty() =>

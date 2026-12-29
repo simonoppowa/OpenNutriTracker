@@ -8,6 +8,8 @@ import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/app_theme_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/body_fat_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_event_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/fasting_session_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
@@ -132,6 +134,12 @@ void main() {
         preparedFoodBox:
             await Hive.openBox<PreparedFoodDBO>('delete_all_prepared'),
         keptBarcodeBox: await Hive.openBox<KeptBarcodeDBO>('delete_all_kept'),
+        customTrackerBox: await Hive.openBox<CustomTrackerDBO>(
+          'delete_all_trackers',
+        ),
+        customTrackerEventBox: await Hive.openBox<CustomTrackerEventDBO>(
+          'delete_all_tracker_events',
+        ),
       );
       final configDataSource = ConfigDataSource(provider);
       configRepository = ConfigRepository(configDataSource);

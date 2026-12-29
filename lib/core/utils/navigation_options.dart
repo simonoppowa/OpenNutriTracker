@@ -23,6 +23,7 @@ class NavigationOptions {
   static const weightHistoryRoute = "weightHistory";
   static const waistHistoryRoute = "waistHistory";
   static const bodyFatHistoryRoute = "bodyFatHistory";
+  static const manageCustomTrackersRoute = "manageCustomTrackers";
   static const fastingRoute = "fasting";
   static const accentColourRoute = "accentColour";
 

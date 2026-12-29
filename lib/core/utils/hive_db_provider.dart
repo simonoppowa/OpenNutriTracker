@@ -7,6 +7,8 @@ import 'package:opennutritracker/core/data/data_source/custom_activity_template_
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/body_fat_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_event_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/fasting_session_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
@@ -35,7 +37,8 @@ import 'package:synchronized/synchronized.dart';
 /// The **per-profile** ones are each profile's own private data — the meal,
 /// activity, weight, body fat, waist, water and fasting logs, tracked-day
 /// totals, the user's body stats, their favourites, the barcodes they kept to
-/// look up later, and the personal nutrition goals in ConfigBox.
+/// look up later, their custom trackers, and the personal nutrition goals in
+/// ConfigBox.
 ///
 /// Per-profile boxes are named by appending the active profile's
 /// `boxSuffix`. The first profile carries an empty suffix, so it resolves
@@ -85,6 +88,11 @@ class HiveDBProvider extends ChangeNotifier {
   // #1692: barcodes scanned without a connection, kept to look up later.
   // Per-profile, because each row is a diary entry in waiting.
   static const keptBarcodeBoxName = 'KeptBarcodeBox';
+
+  // #1304: what the user counts under names of their own, and each time they
+  // did. Two boxes, so logging does not rewrite the tracker.
+  static const customTrackerBoxName = 'CustomTrackerBox';
+  static const customTrackerEventBoxName = 'CustomTrackerEventBox';
   // #471: registry of profiles. Global — shared across every profile so
   // the app can enumerate and switch profiles before any one of them is
   // active.
@@ -113,6 +121,8 @@ class HiveDBProvider extends ChangeNotifier {
     favouriteMealBoxName,
     preparedFoodBoxName,
     keptBarcodeBoxName,
+    customTrackerBoxName,
+    customTrackerEventBoxName,
   ];
 
   // The only boxes that hold nothing the user entered: what a search or a scan
@@ -154,6 +164,8 @@ class HiveDBProvider extends ChangeNotifier {
   Box<FavouriteMealDBO>? _favouriteMealBox;
   Box<PreparedFoodDBO>? _preparedFoodBox;
   Box<KeptBarcodeDBO>? _keptBarcodeBox;
+  Box<CustomTrackerDBO>? _customTrackerBox;
+  Box<CustomTrackerEventDBO>? _customTrackerEventBox;
 
   late final HiveAesCipher _cipher;
   String _activeProfileId = '';
@@ -202,6 +214,11 @@ class HiveDBProvider extends ChangeNotifier {
 
   Box<KeptBarcodeDBO> get keptBarcodeBox =>
       _requireBox(_keptBarcodeBox, keptBarcodeBoxName);
+
+  Box<CustomTrackerDBO> get customTrackerBox =>
+      _requireBox(_customTrackerBox, customTrackerBoxName);
+  Box<CustomTrackerEventDBO> get customTrackerEventBox =>
+      _requireBox(_customTrackerEventBox, customTrackerEventBoxName);
 
   Box<T> _requireBox<T>(Box<T>? box, String name) {
     if (_switching) {
@@ -356,6 +373,12 @@ class HiveDBProvider extends ChangeNotifier {
     _keptBarcodeBox = await _openEncryptedBox(
       boxNameFor(keptBarcodeBoxName, suffix),
     );
+    _customTrackerBox = await _openEncryptedBox(
+      boxNameFor(customTrackerBoxName, suffix),
+    );
+    _customTrackerEventBox = await _openEncryptedBox(
+      boxNameFor(customTrackerEventBoxName, suffix),
+    );
   }
 
   Future<void> _closeActiveProfileBoxes() async {
@@ -373,6 +396,8 @@ class HiveDBProvider extends ChangeNotifier {
       if (_favouriteMealBox != null) _favouriteMealBox!.close(),
       if (_preparedFoodBox != null) _preparedFoodBox!.close(),
       if (_keptBarcodeBox != null) _keptBarcodeBox!.close(),
+      if (_customTrackerBox != null) _customTrackerBox!.close(),
+      if (_customTrackerEventBox != null) _customTrackerEventBox!.close(),
     ]);
     _configBox = null;
     _intakeBox = null;
@@ -387,6 +412,8 @@ class HiveDBProvider extends ChangeNotifier {
     _favouriteMealBox = null;
     _preparedFoodBox = null;
     _keptBarcodeBox = null;
+    _customTrackerBox = null;
+    _customTrackerEventBox = null;
   }
 
   Future<Box<E>> _openEncryptedBox<E>(String name) async {

@@ -4,6 +4,8 @@ import 'package:opennutritracker/core/data/data_source/custom_activity_template_
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/body_fat_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_event_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/fasting_session_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
@@ -43,6 +45,8 @@ class FakeHiveDBProvider extends HiveDBProvider {
   final Box<FavouriteMealDBO>? _favouriteMealBox;
   final Box<PreparedFoodDBO>? _preparedFoodBox;
   final Box<KeptBarcodeDBO>? _keptBarcodeBox;
+  final Box<CustomTrackerDBO>? _customTrackerBox;
+  final Box<CustomTrackerEventDBO>? _customTrackerEventBox;
   final Box<ProfileDBO>? _profileBox;
 
   /// The profile the injected boxes belong to.
@@ -74,6 +78,8 @@ class FakeHiveDBProvider extends HiveDBProvider {
     Box<FavouriteMealDBO>? favouriteMealBox,
     Box<PreparedFoodDBO>? preparedFoodBox,
     Box<KeptBarcodeDBO>? keptBarcodeBox,
+    Box<CustomTrackerDBO>? customTrackerBox,
+    Box<CustomTrackerEventDBO>? customTrackerEventBox,
     Box<ProfileDBO>? profileBox,
   })  : _configBox = configBox,
         _appConfigBox = appConfigBox ?? configBox,
@@ -93,6 +99,8 @@ class FakeHiveDBProvider extends HiveDBProvider {
         _favouriteMealBox = favouriteMealBox,
         _preparedFoodBox = preparedFoodBox,
         _keptBarcodeBox = keptBarcodeBox,
+        _customTrackerBox = customTrackerBox,
+        _customTrackerEventBox = customTrackerEventBox,
         _profileBox = profileBox;
 
   T _require<T>(T? box) {
@@ -140,6 +148,11 @@ class FakeHiveDBProvider extends HiveDBProvider {
 
   @override
   Box<KeptBarcodeDBO> get keptBarcodeBox => _require(_keptBarcodeBox);
+  @override
+  Box<CustomTrackerDBO> get customTrackerBox => _require(_customTrackerBox);
+  @override
+  Box<CustomTrackerEventDBO> get customTrackerEventBox =>
+      _require(_customTrackerEventBox);
   @override
   Box<ProfileDBO> get profileBox => _require(_profileBox);
 }

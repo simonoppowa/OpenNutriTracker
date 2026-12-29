@@ -21,6 +21,7 @@ import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
+import 'package:opennutritracker/features/custom_trackers/presentation/widgets/custom_tracker_day_section.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/daily_nutrient_panel.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/diary_sort_type.dart';
@@ -63,6 +64,8 @@ class DayInfoWidget extends StatefulWidget {
   // When the user disables Show Activity Tracking in Settings, the diary's
   // per-day Activity section is hidden alongside the home one.
   final bool showActivityTracking;
+  // #1304: off by default. While off, the section is not built at all.
+  final bool showCustomTrackers;
   // Persisted per-meal sort preference loaded by [CalendarDayBloc]. Keys are
   // meal-type strings (breakfast / lunch / dinner / snack) and values are
   // [DiarySortType] enum indices. Null when the user has never picked a
@@ -126,6 +129,7 @@ class DayInfoWidget extends StatefulWidget {
     required this.usesImperialUnits,
     this.showMealMacros = true,
     this.showActivityTracking = true,
+    this.showCustomTrackers = false,
     this.diarySortPreferences,
     required this.onDeleteIntake,
     required this.onDeleteIntakes,
@@ -469,6 +473,12 @@ class _DayInfoWidgetState extends State<DayInfoWidget> {
                 sortType: _sortByMeal[IntakeTypeEntity.snack],
                 onSortTypeChanged: (sort) =>
                     _setSortFor(IntakeTypeEntity.snack, sort),
+              ),
+            // Below the meals, so switching it on moves nothing else.
+            if (widget.showCustomTrackers)
+              CustomTrackerDaySection(
+                day: widget.selectedDay,
+                isToday: _showsCurrentDay,
               ),
             const SizedBox(height: Dimens.spacing16),
           ],

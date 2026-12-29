@@ -195,6 +195,9 @@ class ConfigEntity extends Equatable {
   /// #1758: less spacing on Home and in the Diary. Device-wide, off unless
   /// switched on.
   final bool compactLayout;
+  /// #1304: whether the active profile's custom trackers are shown. Off until
+  /// the user switches them on; off again keeps what was logged.
+  final bool customTrackersEnabled;
 
   /// Which revision of the privacy policy the user has been shown a *notice*
   /// about. Zero for every install that predates the field, which is exactly
@@ -302,6 +305,7 @@ class ConfigEntity extends Equatable {
     this.defaultToRawFoodUnits = false,
     this.shareRecentFoods = false,
     this.compactLayout = false,
+    this.customTrackersEnabled = false,
   });
 
   /// The multiplier the importer actually applies. Falls back to crediting
@@ -433,6 +437,7 @@ class ConfigEntity extends Equatable {
     defaultToRawFoodUnits: dbo.defaultToRawFoodUnits ?? false,
     shareRecentFoods: dbo.shareRecentFoods ?? false,
     compactLayout: dbo.compactLayout ?? false,
+    customTrackersEnabled: dbo.customTrackersEnabled ?? false,
   );
 
   /// Returns the recommended kcal target for [mealKey] given a daily goal.
@@ -549,5 +554,6 @@ class ConfigEntity extends Equatable {
     defaultToRawFoodUnits,
     shareRecentFoods,
     compactLayout,
+    customTrackersEnabled,
   ];
 }

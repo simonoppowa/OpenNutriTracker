@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/data/data_source/health/health_service.dar
 import 'package:opennutritracker/core/data/data_source/health/health_service_factory.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/custom_tracker_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/physical_activity_data_source.dart';
@@ -24,6 +25,7 @@ import 'package:opennutritracker/core/data/data_source/weight_log_data_source.da
 import 'package:opennutritracker/core/data/repository/body_fat_log_repository.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/custom_activity_template_repository.dart';
+import 'package:opennutritracker/core/data/repository/custom_tracker_repository.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
 import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
 import 'package:opennutritracker/core/data/repository/health_import_repository.dart';
@@ -54,9 +56,11 @@ import 'package:opennutritracker/core/domain/usecase/delete_body_fat_log_usecase
 import 'package:opennutritracker/core/domain/usecase/get_body_fat_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/compute_recipe_nutrition_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/create_profile_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/custom_tracker_event_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_custom_activity_template_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/delete_custom_tracker_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intakes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_recipe_usecase.dart';
@@ -69,6 +73,7 @@ import 'package:opennutritracker/core/domain/usecase/delete_weight_log_usecase.d
 import 'package:opennutritracker/core/domain/usecase/get_all_recipes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_custom_activity_templates_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_custom_trackers_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_favourite_meals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_recent_ingredients_usecase.dart';
@@ -91,6 +96,9 @@ import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/refresh_today_goals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/save_custom_tracker_usecase.dart';
+import 'package:opennutritracker/features/custom_trackers/presentation/bloc/custom_tracker_day_bloc.dart';
+import 'package:opennutritracker/features/custom_trackers/presentation/bloc/manage_custom_trackers_bloc.dart';
 import 'package:opennutritracker/core/domain/usecase/send_intake_to_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/split_recipe_intake_usecase.dart';
@@ -525,6 +533,12 @@ Future<void> initLocator({
   // #1307: the add-food Favourites source. Factory, and closed by the screen,
   // because it holds a subscription to the favourites box.
   locator.registerFactory(() => FavouriteMealBloc(locator(), locator()));
+  locator.registerFactory<CustomTrackerDayBloc>(
+    () => CustomTrackerDayBloc(locator(), locator()),
+  );
+  locator.registerFactory<ManageCustomTrackersBloc>(
+    () => ManageCustomTrackersBloc(locator(), locator(), locator()),
+  );
   // #1284: the add-food Recipes source. Factory, and closed by the screen,
   // because it holds a subscription to the recipe box.
   locator.registerFactory(() => RecipeMealBloc(locator(), locator()));
@@ -773,6 +787,18 @@ Future<void> initLocator({
   locator.registerLazySingleton<ToggleFavouriteMealUsecase>(
     () => ToggleFavouriteMealUsecase(locator()),
   );
+  locator.registerLazySingleton<GetCustomTrackersUsecase>(
+    () => GetCustomTrackersUsecase(locator(), locator()),
+  );
+  locator.registerLazySingleton<SaveCustomTrackerUsecase>(
+    () => SaveCustomTrackerUsecase(locator()),
+  );
+  locator.registerLazySingleton<DeleteCustomTrackerUsecase>(
+    () => DeleteCustomTrackerUsecase(locator()),
+  );
+  locator.registerLazySingleton<CustomTrackerEventUsecase>(
+    () => CustomTrackerEventUsecase(locator(), locator()),
+  );
   locator.registerLazySingleton<AddWaterIntakeUsecase>(
     () => AddWaterIntakeUsecase(locator()),
   );
@@ -806,6 +832,7 @@ Future<void> initLocator({
       userRepository: locator(),
       waistLogRepository: locator(),
       bodyFatLogRepository: locator(),
+      customTrackerRepository: locator(),
     ),
   );
   // #1355: restoring a backup from the first onboarding page.
@@ -831,6 +858,7 @@ Future<void> initLocator({
       userRepository: locator(),
       customMealDataSource: locator(),
       waistLogRepository: locator(),
+      customTrackerRepository: locator(),
       restoreTrackedDays:
           (
             write, {
@@ -945,6 +973,9 @@ Future<void> initLocator({
   locator.registerLazySingleton<KeptBarcodeRepository>(
     () => KeptBarcodeRepository(locator()),
   );
+  locator.registerLazySingleton<CustomTrackerRepository>(
+    () => CustomTrackerRepository(locator()),
+  );
   locator.registerLazySingleton<WaterIntakeRepository>(
     () => WaterIntakeRepository(locator()),
   );
@@ -1006,6 +1037,9 @@ Future<void> initLocator({
   );
   locator.registerLazySingleton<KeptBarcodeDataSource>(
     () => KeptBarcodeDataSource(hiveDBProvider),
+  );
+  locator.registerLazySingleton<CustomTrackerDataSource>(
+    () => CustomTrackerDataSource(hiveDBProvider),
   );
   locator.registerLazySingleton<WaterIntakeDataSource>(
     () => WaterIntakeDataSource(hiveDBProvider),

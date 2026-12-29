@@ -59,6 +59,9 @@ class SettingsLoadedState extends SettingsState {
   /// behaviour.
   final bool defaultToRawFoodUnits;
 
+  /// #1304: whether the active profile's custom trackers are shown.
+  final bool customTrackersEnabled;
+
   const SettingsLoadedState(
     this.versionNumber,
     this.sendAnonymousData,
@@ -87,6 +90,7 @@ class SettingsLoadedState extends SettingsState {
     this.healthImportEnabled = false,
     this.healthWorkoutKcalMultiplier,
     this.defaultToRawFoodUnits = false,
+    this.customTrackersEnabled = false,
   });
 
   @override
@@ -118,5 +122,6 @@ class SettingsLoadedState extends SettingsState {
         healthImportEnabled,
         healthWorkoutKcalMultiplier,
         defaultToRawFoodUnits,
+        customTrackersEnabled,
       ];
 }

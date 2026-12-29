@@ -264,6 +264,7 @@ lib/
     add_activity/ # Log physical activity, including custom kcal templates
     activity_detail/ # View logged activity
     fasting/      # Intermittent-fasting timer with content-warning gate
+    custom_trackers/ # Opt-in counters in the Diary; they feed no calculation
     kept_barcodes/ # "Look up later" list of scanned barcodes
     recipes/      # Reusable recipes with photo, brand, ingredient picker
     settings/     # App settings, data export/import, day-start, theme picker
@@ -318,8 +319,10 @@ Named routes are defined in `NavigationOptions` and registered in `main.dart`. T
 | `FavouriteMealBox` | `FavouriteMealDBO` | Starred foods and meals for the add-food Favourites tab |
 | `PreparedFoodBox` | `PreparedFoodDBO` | Food cooked ahead, eaten in portions; not in the export |
 | `KeptBarcodeBox` | `KeptBarcodeDBO` | Scanned barcodes kept to look up later |
+| `CustomTrackerBox` | `CustomTrackerDBO` | The user's own trackers: name and icon |
+| `CustomTrackerEventBox` | `CustomTrackerEventDBO` | One entry per tap on a custom tracker |
 
-When adding a new `@HiveType`, assign a unique `typeId`. Check all existing DBOs to avoid collisions — IDs are currently scattered across 0–30+.
+When adding a new `@HiveType`, assign a unique `typeId`. Check all existing DBOs to avoid collisions — IDs are currently scattered across 0–42.
 
 ### Food data sources
 

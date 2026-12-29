@@ -6,6 +6,8 @@ import 'package:opennutritracker/core/data/data_source/user_activity_data_source
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/body_fat_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_event_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/fasting_session_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
@@ -175,6 +177,8 @@ class _TestHiveDBProvider extends HiveDBProvider {
   final Box<FavouriteMealDBO> favourites;
   final Box<PreparedFoodDBO> prepared;
   final Box<KeptBarcodeDBO> keptBarcodes;
+  final Box<CustomTrackerDBO> trackers;
+  final Box<CustomTrackerEventDBO> trackerEvents;
   final Box<ConfigDBO> sharedAppConfig;
 
   _TestHiveDBProvider({
@@ -191,6 +195,8 @@ class _TestHiveDBProvider extends HiveDBProvider {
     required this.favourites,
     required this.prepared,
     required this.keptBarcodes,
+    required this.trackers,
+    required this.trackerEvents,
     required this.sharedAppConfig,
   });
 
@@ -220,6 +226,10 @@ class _TestHiveDBProvider extends HiveDBProvider {
   Box<PreparedFoodDBO> get preparedFoodBox => prepared;
   @override
   Box<KeptBarcodeDBO> get keptBarcodeBox => keptBarcodes;
+  @override
+  Box<CustomTrackerDBO> get customTrackerBox => trackers;
+  @override
+  Box<CustomTrackerEventDBO> get customTrackerEventBox => trackerEvents;
   @override
   Box<ConfigDBO> get appConfigBox => sharedAppConfig;
 }
@@ -260,6 +270,10 @@ void main() {
       ),
       prepared: await Hive.openBox<PreparedFoodDBO>('wipe_prepared_$tag'),
       keptBarcodes: await Hive.openBox<KeptBarcodeDBO>('wipe_kept_$tag'),
+      trackers: await Hive.openBox<CustomTrackerDBO>('wipe_trackers_$tag'),
+      trackerEvents: await Hive.openBox<CustomTrackerEventDBO>(
+        'wipe_tracker_events_$tag',
+      ),
       sharedAppConfig: appConfigBox,
     );
 
@@ -329,6 +343,36 @@ void main() {
       isNull,
     );
     expect(await credentials.readModel(provider: AiProvider.ownServer), isNull);
+  });
+
+  test('takes the custom trackers, their entries and their switch with it '
+      '(#1304)', () async {
+    final configs = ConfigDataSource(provider);
+    await configs.initializeConfig();
+    await configs.setConfigCustomTrackersEnabled(true);
+    await provider.trackers.put(
+      't',
+      CustomTrackerDBO(
+        id: 't',
+        name: 'Tea',
+        icon: 'cup',
+        createdAt: DateTime(2026, 10, 4),
+      ),
+    );
+    await provider.trackerEvents.put(
+      'e',
+      CustomTrackerEventDBO.at(
+        DateTime(2026, 10, 4, 8),
+        id: 'e',
+        trackerId: 't',
+      ),
+    );
+
+    await sut.deleteAll();
+
+    expect(provider.trackers.values, isEmpty);
+    expect(provider.trackerEvents.values, isEmpty);
+    expect(configs.getConfigNow().customTrackersEnabled, isNull);
   });
 
   test('takes the waist measurements with it (#1629)', () async {
