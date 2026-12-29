@@ -230,6 +230,32 @@ void main() {
     );
   });
 
+  testWidgets('a slip while typing the serving weight keeps what is there', (
+    tester,
+  ) async {
+    await pumpDialog(
+      tester,
+      '{"@type": "Recipe", "name": "Stew", "recipeYield": 4, '
+      '"recipeIngredient": ["1 cup beans"], '
+      '"nutrition": {"calories": "320 kcal"}}',
+    );
+    await openRecipe(tester, 'Stew');
+    await tester.tap(find.text(l10nEn.recipeFileImportUseFile));
+    await tester.pumpAndSettle();
+
+    final field = find.byType(TextField).last;
+    String typed() => tester.widget<TextField>(field).controller!.text;
+    for (final slip in ['12,5,', '12.5.', '12.5-', '12.555']) {
+      await tester.enterText(field, '12.5');
+      await tester.enterText(field, slip);
+      expect(typed(), '12.5', reason: slip);
+    }
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10nEn.recipeSaveLabel));
+    await tester.pumpAndSettle();
+    expect(repository.recipes.single.totalWeightG, 50);
+  });
+
   testWidgets('servings out of range are named on the field', (tester) async {
     await pumpDialog(tester, soup);
     await openRecipe(tester, 'Soup');

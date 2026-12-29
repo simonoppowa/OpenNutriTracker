@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/schema_org_recipe_parser.dart';
@@ -115,7 +116,7 @@ class _RecipeImportReviewScreenState extends State<RecipeImportReviewScreen> {
         helper: recipe.yieldText == null
             ? null
             : s.recipeFileImportYield(recipe.yieldText!),
-        formatter: FilteringTextInputFormatter.digitsOnly,
+        formatters: [FilteringTextInputFormatter.digitsOnly],
         error: state.servingsAreValid
             ? null
             : s.recipeFileImportServingsInvalid(
@@ -161,9 +162,7 @@ class _RecipeImportReviewScreenState extends State<RecipeImportReviewScreen> {
           controller: _weightController,
           label: s.recipeFileImportServingWeightLabel,
           helper: s.recipeFileImportServingWeightHelper,
-          formatter: FilteringTextInputFormatter.allow(
-            RegExp(r'^\d+([.,]\d{0,2})?$'),
-          ),
+          formatters: CustomTextInputFormatter.doubleOnly(),
           onChanged: (text) => _bloc.add(
             SetImportServingWeightEvent(
               double.tryParse(text.replaceAll(',', '.')),
@@ -218,14 +217,14 @@ class _RecipeImportReviewScreenState extends State<RecipeImportReviewScreen> {
     required String label,
     required String? helper,
     String? error,
-    required TextInputFormatter formatter,
+    required List<TextInputFormatter> formatters,
     required ValueChanged<String> onChanged,
   }) => Semantics(
     identifier: identifier,
     child: TextField(
       controller: controller,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: [formatter],
+      inputFormatters: formatters,
       decoration: InputDecoration(
         labelText: label,
         helperText: helper,
