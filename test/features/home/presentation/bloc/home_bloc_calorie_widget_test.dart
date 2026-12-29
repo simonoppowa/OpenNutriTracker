@@ -29,6 +29,7 @@ import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_labels.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
+import 'package:opennutritracker/core/utils/widget/water_widget_snapshot.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -79,11 +80,22 @@ class _NoActivities extends Fake implements GetUserActivityUsecase {
   }) async => [];
 }
 
-class _NoWater extends Fake implements GetWaterIntakeUsecase {
+class _Water extends Fake implements GetWaterIntakeUsecase {
+  final List<int> amountsMl;
+
+  _Water(this.amountsMl);
+
   @override
   Future<List<WaterIntakeEntity>> getTodayEntries({
     required int dayStartOffsetTotalMinutes,
-  }) async => [];
+  }) async => [
+    for (final (i, ml) in amountsMl.indexed)
+      WaterIntakeEntity(
+        id: '$i',
+        dateTime: DateTime(2026, 10, 5, 12),
+        amountMl: ml,
+      ),
+  ];
 }
 
 class _User extends Fake implements GetUserUsecase {
@@ -93,12 +105,16 @@ class _User extends Fake implements GetUserUsecase {
 }
 
 class _KcalGoal extends Fake implements GetKcalGoalUsecase {
+  final double goal;
+
+  _KcalGoal(this.goal);
+
   @override
   Future<double> getKcalGoal({
     UserEntity? userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
-  }) async => 2000;
+  }) async => goal;
 }
 
 class _MacroGoal extends Fake implements GetMacroGoalUsecase {
@@ -115,6 +131,10 @@ class _MacroGoal extends Fake implements GetMacroGoalUsecase {
 /// Drops a write from before a clear, as [HomeWidgetCalorieStore] does.
 class _RecordingStore implements CalorieWidgetStore {
   final written = <CalorieWidgetSnapshot>[];
+  final water = <WaterWidgetSnapshot>[];
+  final bool waterFails;
+
+  _RecordingStore({this.waterFails = false});
 
   @override
   int generation = 0;
@@ -127,6 +147,17 @@ class _RecordingStore implements CalorieWidgetStore {
   }) async {
     if (generation != null && generation != this.generation) return;
     written.add(snapshot);
+  }
+
+  @override
+  Future<void> writeWater(
+    WaterWidgetSnapshot water,
+    S s, {
+    int? generation,
+  }) async {
+    if (generation != null && generation != this.generation) return;
+    if (waterFails) throw StateError('no widget');
+    this.water.add(water);
   }
 
   @override
@@ -147,6 +178,9 @@ void main() {
   Future<HomeBloc> home(
     CalorieWidgetStore store, {
     void Function()? duringLoad,
+    List<int> waterMl = const [],
+    double kcalGoal = 2000,
+    int? waterGoalMl,
   }) async {
     final db = FakeHiveDBProvider(
       configBox: await Hive.openBox<ConfigDBO>(
@@ -157,6 +191,9 @@ void main() {
     final configs = ConfigDataSource(db);
     await configs.initializeConfig();
     await configs.setConfigDayStartOffsetHours(4);
+    if (waterGoalMl != null) {
+      await configs.setConfigDailyWaterGoalMl(waterGoalMl);
+    }
     final configRepository = ConfigRepository(configs);
 
     final bloc = HomeBloc(
@@ -168,11 +205,11 @@ void main() {
       _NoActivities(),
       _UnusedDeleteUserActivityUsecase(),
       _UnusedAddTrackedDayUsecase(),
-      _KcalGoal(),
+      _KcalGoal(kcalGoal),
       _MacroGoal(),
       _UnusedUpdateUserActivityUsecase(),
       _User(),
-      _NoWater(),
+      _Water(waterMl),
       _UnusedAddWaterIntakeUsecase(),
       _UnusedDeleteWaterIntakeUsecase(),
       calorieWidgetStore: store,
@@ -226,9 +263,48 @@ void main() {
 
     await load(bloc);
     expect(store.written, isEmpty);
+    expect(store.water, isEmpty);
 
     await load(bloc);
     expect(store.written, hasLength(1), reason: 'the next load still writes');
+    expect(store.water, hasLength(1));
+  });
+
+  group('the water widget (#532)', () {
+    test('gets the water, the goal and the logical day of the load', () async {
+      DayBoundaryCalc.clock = () => DateTime(2026, 10, 5, 3, 59);
+      final store = _RecordingStore();
+
+      await load(
+        await home(store, waterMl: const [250, 500], waterGoalMl: 1800),
+      );
+
+      final water = store.water.single;
+      expect(water.intakeMl, 750);
+      expect(water.goalMl, 1800);
+      expect(water.dayId, '2026-10-04');
+      expect(water.offsetMinutes, 4 * 60);
+      expect(water.usesFluidOunces, isFalse);
+    });
+
+    test('still gets the water when there is no calorie goal', () async {
+      final store = _RecordingStore();
+
+      await load(await home(store, waterMl: const [250], kcalGoal: 0));
+
+      expect(store.written.single.hasData, isFalse);
+      expect(store.water.single.intakeMl, 250);
+    });
+
+    test('a write that fails keeps neither Home nor the calorie widget from '
+        'loading', () async {
+      final store = _RecordingStore(waterFails: true);
+
+      await load(await home(store));
+
+      expect(store.water, isEmpty);
+      expect(store.written, hasLength(1));
+    });
   });
 }
 

@@ -39,6 +39,11 @@ class ProductsLoadedState extends ProductsState {
   /// above the rest of the merged list (#576).
   final Set<String> recentlyLoggedKeys;
 
+  /// Differs from one load to the next. MealEntity == compares code and name
+  /// only, so a list with a custom meal whose calories were edited would
+  /// equal the last one and the bloc would drop it.
+  final int load;
+
   const ProductsLoadedState({
     required this.products,
     this.usesImperialUnits = false,
@@ -46,6 +51,7 @@ class ProductsLoadedState extends ProductsState {
     this.remoteSourceFailed = false,
     this.query = '',
     this.recentlyLoggedKeys = const {},
+    this.load = 0,
   });
 
   @override
@@ -55,6 +61,7 @@ class ProductsLoadedState extends ProductsState {
     remoteSourceFailed,
     query,
     recentlyLoggedKeys,
+    load,
   ];
 }
 

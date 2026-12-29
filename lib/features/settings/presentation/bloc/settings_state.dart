@@ -14,6 +14,12 @@ class SettingsLoadingState extends SettingsState {
   List<Object?> get props => [];
 }
 
+/// The settings could not be read. Nothing from an earlier load is kept.
+class SettingsFailedState extends SettingsState {
+  @override
+  List<Object?> get props => [];
+}
+
 class SettingsLoadedState extends SettingsState {
   final String versionNumber;
   final bool sendAnonymousData;
@@ -27,6 +33,7 @@ class SettingsLoadedState extends SettingsState {
   final bool notificationsEnabled;
   final int notificationHour;
   final int notificationMinute;
+  final bool reminderSkipsLoggedDays; // #538
   final String? selectedLocale;
   final int offCacheCount;
   final int offCacheSizeBytes;
@@ -64,6 +71,7 @@ class SettingsLoadedState extends SettingsState {
     this.notificationsEnabled = false,
     this.notificationHour = 8,
     this.notificationMinute = 0,
+    this.reminderSkipsLoggedDays = false,
     this.selectedLocale,
     this.offCacheCount = 0,
     this.offCacheSizeBytes = 0,
@@ -93,6 +101,7 @@ class SettingsLoadedState extends SettingsState {
         notificationsEnabled,
         notificationHour,
         notificationMinute,
+        reminderSkipsLoggedDays,
         selectedLocale,
         offCacheCount,
         offCacheSizeBytes,

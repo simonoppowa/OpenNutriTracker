@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:percent_indicator/circular_percent_indicator.dart';
+import 'package:opennutritracker/core/presentation/widgets/progress_ring.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -102,14 +102,12 @@ class _MacroRing extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     return Row(
       children: [
-        CircularPercentIndicator(
+        ProgressRing(
           radius: 15.0,
           lineWidth: 6.0,
-          animation: true,
           percent: _percent,
           progressColor: color,
           backgroundColor: palette.surfaceMuted,
-          circularStrokeCap: CircularStrokeCap.round,
         ),
         Flexible(
           child: Padding(

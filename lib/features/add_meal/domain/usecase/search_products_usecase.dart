@@ -11,6 +11,7 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dar
 import 'package:opennutritracker/features/add_meal/util/meal_relevance_ranker.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_search_match.dart';
 import 'package:opennutritracker/features/meal_detail/util/hydrate_off_meal.dart';
+import 'package:stream_transform/stream_transform.dart';
 
 /// Output of a product/food search. [meals] is the deduplicated list shown
 /// to the user (custom-meal matches first, then remote results).
@@ -33,12 +34,18 @@ import 'package:opennutritracker/features/meal_detail/util/hydrate_off_meal.dart
 /// first. The "All" view ranks those above the rest of the merged page
 /// (#576), the way this list already puts them above its own page. Custom
 /// meals and recipes are never in it: they rank as the user's own anyway.
+///
+/// [remotePage] is the page as the remote source answered it, before the
+/// user's own foods were merged in. It lets
+/// [SearchProductsUseCase.withCurrentOwnFoods] build the list again without
+/// asking the server.
 class SearchProductsResult {
   final List<MealEntity> meals;
   final List<MealEntity> renamedCopies;
   final bool remoteSourceEmpty;
   final bool remoteSourceFailed;
   final Set<String> recentlyLoggedKeys;
+  final List<MealEntity> remotePage;
 
   const SearchProductsResult({
     required this.meals,
@@ -46,6 +53,7 @@ class SearchProductsResult {
     required this.remoteSourceEmpty,
     this.remoteSourceFailed = false,
     this.recentlyLoggedKeys = const {},
+    this.remotePage = const [],
   });
 }
 
@@ -126,6 +134,25 @@ class SearchProductsUseCase {
         remoteFailed: remote.failed, cacheSource: MealSourceEntity.fdc);
   }
 
+  /// [shown], the result of searching [cacheSource] for [searchString], with
+  /// the user's own foods as they are saved now. Local only: the page the
+  /// server answered is used again.
+  Future<SearchProductsResult> withCurrentOwnFoods(
+    String searchString,
+    SearchProductsResult shown, {
+    required MealSourceEntity cacheSource,
+  }) => _buildResult(
+    searchString,
+    shown.remotePage,
+    remoteFailed: shown.remoteSourceFailed,
+    cacheSource: cacheSource,
+  );
+
+  /// Fires after a custom meal or recipe was saved or deleted, on whichever
+  /// screen: a result found before then may list it as it was.
+  Stream<void> watchOwnFoods() =>
+      _customMealDataSource.watch().merge(_recipeDataSource.watch());
+
   /// The full Open Food Facts record behind a thin text-search hit, or null
   /// when [meal] is not one — see [fetchDetailedOffMeal], which the + on a
   /// search result and meal detail already use. Cache first, then the v2
@@ -183,6 +210,7 @@ class SearchProductsUseCase {
         meals: remoteResults,
         remoteSourceEmpty: remoteSourceEmpty,
         remoteSourceFailed: remoteFailed,
+        remotePage: remoteResults,
       );
     }
 
@@ -202,9 +230,11 @@ class SearchProductsUseCase {
     //     local hit-rates as they use the app over weeks.
     // All four are passed through the same dedup helper alongside fresh
     // remote results.
-    final fromCustomMealBox = _customMealDataSource
+    final savedMeals = _customMealDataSource
         .getAllCustomMeals()
         .map(MealEntity.fromMealDBO)
+        .toList();
+    final fromCustomMealBox = savedMeals
         .where((meal) => mealMatchesSearch(meal, searchString))
         .toList();
 
@@ -223,15 +253,20 @@ class SearchProductsUseCase {
 
     // Foods that hold the typed text as one piece stay above those that only
     // hold its words. Deduplicated first, so a saved meal is not replaced by
-    // an older logged copy of it whose name happened to match better. Within
-    // each of the two, names with the accents as typed come first (#576).
+    // an older logged copy of it whose name happened to match better. Nor by
+    // one whose old name is the only match: a saved meal renamed away from the
+    // query would come back with the name and values it had before the edit.
+    // Within each of the two, names with the accents as typed come first (#576).
+    final savedKeys = {for (final meal in savedMeals) _dedupKey(meal)};
     final own = _deduplicateMeals([
       ...fromCustomMealBox,
       ...fromRecipes,
-      ...fromIntakeHistory,
+      ...fromIntakeHistory.where(
+        (meal) => !savedKeys.contains(_dedupKey(meal)),
+      ),
     ]);
     final looseKeys = {
-      for (final meal in own)
+      for (final meal in [...own, ...savedMeals])
         if (!mealFitsUnread(meal, searchString)) _dedupKey(meal),
     };
 
@@ -332,6 +367,7 @@ class SearchProductsUseCase {
               listedKeys.contains(_dedupKey(intake.meal)))
             _dedupKey(intake.meal),
       },
+      remotePage: remoteResults,
     );
   }
 
