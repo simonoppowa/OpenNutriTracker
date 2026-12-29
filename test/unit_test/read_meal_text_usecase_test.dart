@@ -126,6 +126,17 @@ void main() {
   group('with the feature on', () {
     setUp(() async => credentials.writeApiKey('sk-test'));
 
+    test('the model gets a dictated text as it was punctuated', () async {
+      final interpreter = _FakeInterpreter(
+        result: const MealTextParseResult(items: [], errors: []),
+      );
+      const text = 'Black coffee.\n200 g rice. 150 g chicken.';
+
+      await useCaseWith(interpreter).read(text);
+
+      expect(interpreter.sawInput, text);
+    });
+
     test('uses the model and says so', () async {
       final interpreter = _FakeInterpreter(
         result: const MealTextParseResult(

@@ -20,6 +20,7 @@ import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecas
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/update_profile_usecase.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
@@ -36,6 +37,7 @@ import 'package:opennutritracker/features/onboarding/onboarding_screen.dart';
 import 'package:opennutritracker/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
@@ -43,23 +45,25 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
+import '../../helpers/fake_prepared_food_bloc.dart';
 import '../../helpers/fake_reload_blocs.dart';
 import '../../helpers/recording_add_weight_log_usecase.dart';
 import '../../helpers/test_l10n.dart';
 
 const _step = Duration(milliseconds: 100);
 
-ProfileEntity _profile(String id) => ProfileEntity(
+ProfileEntity _profile(String id, {bool neverUsed = false}) => ProfileEntity(
   id: id,
   name: id,
   createdAt: DateTime(2026, 12, 1),
   boxSuffix: id,
+  neverUsed: neverUsed,
 );
 
 /// "finished" is a profile in use, "draft" the one being added from it.
 /// As in the app, a write goes to whichever profile is active when it runs.
 class _Profiles {
-  final all = [_profile('finished'), _profile('draft')];
+  final all = [_profile('finished'), _profile('draft', neverUsed: true)];
   String activeId = 'draft';
 
   /// The profiles that the demo seed wiped.
@@ -83,6 +87,12 @@ class _FakeProfileRepository extends Fake implements ProfileRepository {
   @override
   ProfileEntity? getProfile(String id) =>
       _profiles.all.where((profile) => profile.id == id).firstOrNull;
+
+  @override
+  Future<void> saveProfile(ProfileEntity profile) async {
+    final index = _profiles.all.indexWhere((other) => other.id == profile.id);
+    _profiles.all[index] = profile;
+  }
 }
 
 class _FakeHive extends Fake implements HiveDBProvider {
@@ -262,12 +272,14 @@ void main() {
       ..registerSingleton<RestoreBackupUsecase>(_NoRestore())
       ..registerSingleton<NotificationService>(_FakeNotifications())
       ..registerSingleton(GetProfilesUsecase(repository, hive))
+      ..registerSingleton(UpdateProfileUsecase(repository))
       ..registerSingleton<HiveDBProvider>(hive)
       ..registerSingleton<ProfileSwitchCoordinator>(_FakeCoordinator())
       ..registerSingleton<DeleteProfileUsecase>(_FakeDeleteProfile(profiles))
       ..registerSingleton<DeleteAllUserDataUsecase>(_FakeDeleteAll(profiles))
       ..registerSingleton<ProfileBloc>(_FakeProfileBloc())
       ..registerSingleton<RecipesBloc>(_FakeRecipesBloc())
+      ..registerSingleton<PreparedFoodBloc>(FakePreparedFoodBloc())
       ..registerSingleton<CustomMealsBloc>(_FakeCustomMealsBloc())
       ..registerSingleton<SettingsBloc>(_FakeSettingsBloc());
     await tester.pumpWidget(
@@ -300,6 +312,7 @@ void main() {
 
   final tryDemo = find.text(l10nEn.onboardingTryDemoLabel);
   final start = find.text(l10nEn.buttonStartLabel);
+  final cancel = find.text(l10nEn.dialogCancelLabel);
 
   /// Opens the first page with the privacy policy accepted.
   Future<void> openIntro(WidgetTester tester) async {
@@ -361,6 +374,35 @@ void main() {
 
     expect(profiles.wiped, ['draft']);
     expectStillOnboarding();
+  });
+
+  testWidgets('Cancel while the demo is being set up does nothing', (
+    tester,
+  ) async {
+    await openIntro(tester);
+
+    await tester.tap(tryDemo);
+    await tester.pump(_step);
+    await tester.ensureVisible(cancel);
+    await tester.tap(cancel);
+    await finish(tester);
+
+    expect(profiles.wiped, ['draft']);
+    expectStillOnboarding();
+  });
+
+  testWidgets('Try demo while Cancel runs does nothing', (tester) async {
+    await openIntro(tester);
+
+    await tester.ensureVisible(cancel);
+    await tester.tap(cancel);
+    await tester.pump(_step);
+    await tester.ensureVisible(tryDemo);
+    await tester.tap(tryDemo);
+    await finish(tester);
+
+    expect(profiles.wiped, isEmpty);
+    expectBackInFinishedProfile();
   });
 
   testWidgets('Back works again after the demo failed', (tester) async {

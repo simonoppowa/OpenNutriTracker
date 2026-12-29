@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:logging/logging.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -13,16 +12,19 @@ import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
 import 'package:opennutritracker/core/utils/ai_model_catalogue.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_photo_interpreter.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_text_usecase.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/bulk_add_bloc.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_photo_encoder.dart';
+import 'package:opennutritracker/features/add_meal/util/missing_nutrients_text.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_label.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
@@ -32,6 +34,7 @@ import 'package:opennutritracker/features/add_meal/presentation/widgets/quick_ad
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/util/meal_quantity_converter.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
@@ -461,11 +464,11 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
   /// fixed: adding a standing line there overflowed the column by 184px at 2x
   /// on a 320dp screen, the same defect #820 fixed and the same one #824
   /// uncovered under it. This region is the one that can give ground.
-  Widget _withModelHint(BuildContext context, Widget body) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _buildModelHint(context),
-      Expanded(child: body),
+  /// With a large font the two scroll together.
+  Widget _withModelHint(BuildContext context, Widget body) => CustomScrollView(
+    slivers: [
+      SliverToBoxAdapter(child: _buildModelHint(context)),
+      SliverFillRemaining(hasScrollBody: false, child: body),
     ],
   );
 
@@ -1055,6 +1058,9 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
 
     final title = _rowTitle(row);
     final faded = row.skipped || !row.isResolved;
+    // Its food cannot be logged at any amount, so nothing is said about the
+    // amount.
+    final lacksValues = row.missingNutrients.isNotEmpty;
 
     // Both rows below decide between one line and two, so they need the width
     // they were actually given rather than the screen's.
@@ -1169,13 +1175,15 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                   // A unit the app replaced without changing the amount.
                   // Shown below a doubtful match, because a wrong food
                   // matters more than a wrong unit on the right one.
-                  else if (row.amountNeedsCheck && !row.amountWouldBeWrong)
+                  else if (!lacksValues &&
+                      row.amountNeedsCheck &&
+                      !row.amountWouldBeWrong)
                     checkAmount
                   // Last, and the quietest of the four. The others say
                   // something is probably wrong; this only says the number
                   // is the app's rather than the user's, so it takes the
                   // muted surface colour instead of an accent. #864.
-                  else if (row.amountIsProvisional)
+                  else if (!lacksValues && row.amountIsProvisional)
                     Text(
                       S.of(context).bulkAddDefaultAmountLabel,
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -1189,7 +1197,12 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                   // nothing tells it from the marked rows that are counted.
                   // It names what includes the row, so a skipped one, with
                   // its amount and unit hidden, does not carry it.
-                  if (row.amountWouldBeWrong) ...[
+                  if (lacksValues) ...[
+                    if (!row.skipped)
+                      amountNote(
+                        missingNutrientsText(context, row.missingNutrients),
+                      ),
+                  ] else if (row.amountWouldBeWrong) ...[
                     if (!row.skipped)
                       amountNote(
                         row.countIsPastRecipe
@@ -1228,6 +1241,13 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                   ),
                 if (!faded)
                   _buildAmountRow(context, state, index, row, available),
+                // A line of its own: beside the name it would leave the name
+                // no width.
+                if (lacksValues && !row.skipped)
+                  TextButton(
+                    onPressed: () => _openFood(meal!),
+                    child: Text(S.of(context).nutritionInfoLabel),
+                  ),
               ],
             );
           },
@@ -1322,9 +1342,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       // Same shape the manual-entry field enforces, so the two paths accept
       // exactly the same input.
-      inputFormatters: [
-        FilteringTextInputFormatter.allow(bulkAddQuantityPattern),
-      ],
+      inputFormatters: CustomTextInputFormatter.doubleAsTyped(),
       decoration: InputDecoration(
         labelText: S.of(context).quantityLabel,
         isDense: true,
@@ -1605,13 +1623,14 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                     : null;
                 final style = Theme.of(context).textTheme.labelLarge;
                 final iconWidth = MediaQuery.textScalerOf(context).scale(32);
+                // The label can be too wide by itself: nothing to log has no
+                // total next to it.
+                final kcalWidth = kcal == null
+                    ? 0
+                    : 12 + _textWidth(context, kcal, style);
                 final fits =
-                    kcal == null ||
-                    iconWidth +
-                            _textWidth(context, label, style) +
-                            12 +
-                            _textWidth(context, kcal, style) <=
-                        constraints.maxWidth;
+                    iconWidth + _textWidth(context, label, style) + kcalWidth <=
+                    constraints.maxWidth;
                 final labelRow = Row(
                   mainAxisSize: fits ? MainAxisSize.max : MainAxisSize.min,
                   children: [
@@ -1626,7 +1645,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
-                    children: [labelRow, Text(kcal)],
+                    children: [labelRow, if (kcal != null) Text(kcal)],
                   ),
                 );
               },
@@ -1810,6 +1829,21 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
       ),
     );
     if (chosen != null) _bloc.add(ChangeRowCandidateEvent(index, chosen));
+  }
+
+  /// Opens the food's own page, where its values can be read and filled in.
+  /// This screen stays below it with its rows.
+  void _openFood(MealEntity meal) {
+    Navigator.of(context).pushNamed(
+      NavigationOptions.mealDetailRoute,
+      arguments: MealDetailScreenArguments(
+        meal,
+        _args.intakeTypeEntity,
+        _args.day,
+        _args.usesImperialUnits,
+        logTray: _args.logTray,
+      ),
+    );
   }
 
   void _showQuickAdd() {

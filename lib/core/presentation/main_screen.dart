@@ -1,8 +1,12 @@
 import 'dart:async';
 
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/presentation/app_shortcut_opener.dart';
+import 'package:opennutritracker/core/presentation/quick_action_opener.dart';
 import 'package:opennutritracker/core/presentation/widgets/add_item_bottom_sheet.dart';
 import 'package:opennutritracker/core/presentation/widgets/demo_mode_banner.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
@@ -18,9 +22,12 @@ import 'package:opennutritracker/features/home/home_page.dart';
 import 'package:opennutritracker/core/presentation/widgets/main_appbar.dart';
 import 'package:opennutritracker/features/profile/profile_page.dart';
 import 'package:opennutritracker/features/quick_snack/presentation/widgets/quick_snack_long_press.dart';
+import 'package:opennutritracker/features/settings/presentation/opened_file_dialogs.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
+import 'package:opennutritracker/features/trends/presentation/log_weight.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -42,6 +49,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   /// platform side clears the flag on read, so a race would not open the
   /// screen twice — but it would spend two channel round trips finding out.
   bool _checkingHealthRationale = false;
+
+  final _quickActionOpener = QuickActionOpener();
+
+  /// Files other apps open with this one (#621).
+  late final _openedFileDialogs = OpenedFileDialogs(this);
 
   /// Shortcuts and Siri actions that run while the app is open (#1414).
   late final StreamSubscription<void> _shortcutArrivals;
@@ -67,10 +79,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       if (mounted) AppShortcutOpener.openPending(context);
     });
     _loadConfigDrivenUi();
+    _openedFileDialogs.start();
   }
 
   @override
   void dispose() {
+    _openedFileDialogs.stop();
     _shortcutArrivals.cancel();
     _diaryReloads.cancel();
     _diaryPickedDay.dispose();
@@ -86,6 +100,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     // that an intent arrived.
     if (state == AppLifecycleState.resumed) {
       _maybeOpenHealthRationale();
+      _quickActionOpener.openIfRequested(context);
     }
   }
 
@@ -108,6 +123,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() => _isDemoData = config.isDemoData);
     await _maybeOpenHealthRationale();
+    if (mounted) await _quickActionOpener.openIfRequested(context);
     // One that started the app, or ran while no main screen was there.
     if (mounted) await AppShortcutOpener.openPending(context);
   }
@@ -258,8 +274,21 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
   Future<void> _onFabPressed(BuildContext context) async {
     final day = _pickedDayInView ?? DateTime.now();
-    final config = await locator<GetConfigUsecase>().getConfig();
+    final ConfigEntity config;
+    try {
+      config = await locator<GetConfigUsecase>().getConfig();
+    } catch (error, stackTrace) {
+      Logger(
+        'MainScreen',
+      ).severe('Reading the settings for + failed', error, stackTrace);
+      Sentry.captureException(error, stackTrace: stackTrace);
+      // The sheet's own defaults: activities shown, metric, and no suggested
+      // meal, which could be one the user has switched off (#1305).
+      if (context.mounted) showAddItemBottomSheet(context, day: day);
+      return;
+    }
     if (!context.mounted) return;
+    final onTrends = _bodyPages[_selectedPageIndex] is TrendsPage;
     showAddItemBottomSheet(
       context,
       day: day,
@@ -269,9 +298,18 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
         DateTime.now(),
         mealSharesPct: config.mealKcalSharesPct,
       ),
+      // #531: on Trends the weight leads the sheet, food stays below it.
+      onAddWeight: onTrends
+          ? () => logWeightFromTrends(context, config.bodyWeightUnit)
+          : null,
+      extraMeals: config.extraMeals,
     );
   }
 }
+
+/// The bar has a fixed height, so a large font is scaled down to what fits.
+/// The group gives the four labels one size.
+final _navLabelSizes = AutoSizeGroup();
 
 class _NavItem extends StatelessWidget {
   final String id;
@@ -313,11 +351,17 @@ class _NavItem extends StatelessWidget {
               children: [
                 Icon(selected ? selectedIcon : icon, color: color, size: 26),
                 const SizedBox(height: 3),
-                Text(
-                  label,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelSmall?.copyWith(color: color),
+                Flexible(
+                  child: AutoSizeText(
+                    label,
+                    group: _navLabelSizes,
+                    maxLines: 2,
+                    minFontSize: 3,
+                    wrapWords: false,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall?.copyWith(color: color),
+                  ),
                 ),
               ],
             ),

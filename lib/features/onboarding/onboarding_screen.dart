@@ -3,16 +3,20 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:introduction_screen/introduction_screen.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_other_finished_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/update_profile_usecase.dart';
 import 'package:opennutritracker/core/utils/app_shortcut/app_shortcut_channel.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/notification_service.dart';
+import 'package:opennutritracker/core/utils/quick_action/quick_action.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_activity_selection_entity.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_gender_selection_entity.dart';
@@ -22,6 +26,7 @@ import 'package:opennutritracker/features/onboarding/presentation/bloc/onboardin
 import 'package:opennutritracker/features/onboarding/presentation/onboarding_intro_page_body.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_goal_page_body.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_other_options_page_body.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_overview_page_body.dart';
@@ -32,6 +37,7 @@ import 'package:opennutritracker/features/onboarding/presentation/widgets/onboar
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_error_text.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:provider/provider.dart';
 
 /// The onboarding pages, in the order they are shown.
 ///
@@ -56,6 +62,8 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
+  static final _log = Logger('OnboardingScreen');
+
   late OnboardingBloc _onboardingBloc;
   final _introKey = GlobalKey<IntroductionScreenState>();
 
@@ -93,6 +101,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// that page reveals the errors for fields the user never left.
   final _bodyMeasurementsShowErrors = ValueNotifier<int>(0);
 
+  /// There is no profile to log for yet, so a tap on a widget button (#832)
+  /// only opens the app. Forgotten here, or the main screen would answer it
+  /// once onboarding is done.
+  late final AppLifecycleListener _quickActionListener;
+
   /// There is no profile to log to yet, so a shortcut (#1414) only opens the
   /// app. Its values are dropped here, or the main screen would offer them
   /// for the profile that comes out of onboarding.
@@ -100,6 +113,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   void initState() {
+    QuickAction.consumePendingRequest();
+    _quickActionListener = AppLifecycleListener(
+      onResume: QuickAction.consumePendingRequest,
+    );
     _shortcutArrivals = AppShortcutChannel.arrivals.listen(
       (_) => AppShortcutChannel.takePendingRequests(),
     );
@@ -126,20 +143,59 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   void dispose() {
+    _quickActionListener.dispose();
     _shortcutArrivals.cancel();
     _bodyMeasurementsShowErrors.dispose();
     super.dispose();
   }
 
+  /// The finished profile that cancelling returns to. Null when there is none,
+  /// as on a first run: there is nothing to cancel then, and Back leaves the
+  /// app.
+  String? _cancelToProfileId;
+
+  /// Whether nothing had been saved to the profile being set up when this
+  /// screen opened. Only then does cancelling delete it: one that was emptied
+  /// (all data deleted, demo left) keeps its place among the profiles.
+  bool _draftIsNew = false;
+
+  bool _cancelPrepared = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_cancelPrepared) return;
+    _cancelPrepared = true;
+    // Switching to an unfinished profile passes the one it came from.
+    _cancelToProfileId = ModalRoute.of(context)?.settings.arguments as String?;
+    unawaited(_prepareCancel());
+  }
+
+  /// Looks for a profile to return to when the route names none, as after a
+  /// restart in the middle of the setup.
+  Future<void> _prepareCancel() async {
+    try {
+      _draftIsNew =
+          locator<GetProfilesUsecase>().getActiveProfile()?.neverUsed ?? false;
+      if (_cancelToProfileId != null) return;
+      final finished = await locator<GetOtherFinishedProfileUsecase>()
+          .getOtherFinishedProfile();
+      if (finished == null || !mounted) return;
+      setState(() => _cancelToProfileId = finished.id);
+    } catch (error, stackTrace) {
+      // Setting the profile up still works without a way to cancel.
+      _log.warning('Could not prepare cancelling', error, stackTrace);
+    }
+  }
+
+  void _cancel() {
+    final cancelToProfileId = _cancelToProfileId;
+    if (cancelToProfileId == null) return;
+    _runAlone(() => _onCancelAddProfile(cancelToProfileId));
+  }
+
   @override
   Widget build(BuildContext context) {
-    // When onboarding is reached by adding a new profile, the route carries
-    // the id of the profile to return to if the user backs out. First-run
-    // onboarding has no argument, so this stays null and back behaves as
-    // before (exits the app).
-    final cancelToProfileId =
-        ModalRoute.of(context)?.settings.arguments as String?;
-
     final scaffold = Scaffold(
       body: SafeArea(
         child: BlocBuilder<OnboardingBloc, OnboardingState>(
@@ -154,13 +210,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
     );
 
-    if (cancelToProfileId == null) return scaffold;
-
     return PopScope(
-      canPop: false,
+      canPop: _cancelToProfileId == null,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        _runAlone(() => _onCancelAddProfile(cancelToProfileId));
+        _cancel();
       },
       child: scaffold,
     );
@@ -175,13 +229,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// profile is a finished one.
   String? _draftId;
 
-  /// Backs out of onboarding for a freshly-added profile: deletes that
-  /// half-created profile and its boxes, then returns to the profile the
-  /// user came from. Keeps an abandoned add from stranding them on an
+  /// Backs out of onboarding: deletes the half-created profile and its boxes
+  /// if it is new (see [_draftIsNew]), then returns to the profile the user
+  /// came from. Keeps an abandoned add from stranding them on an
   /// empty profile on the next launch.
   Future<void> _onCancelAddProfile(String cancelToProfileId) async {
     if (_cancelling) return;
     _cancelling = true;
+    final theme = Provider.of<ThemeModeProvider>(context, listen: false);
     try {
       final getProfiles = locator<GetProfilesUsecase>();
       final draftId = _draftId ??= getProfiles.activeProfileId;
@@ -190,7 +245,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       for (final profile in getProfiles.getProfiles()) {
         if (profile.id == cancelToProfileId) {
           cancelTo = profile;
-        } else if (profile.id == draftId) {
+        } else if (profile.id == draftId && _draftIsNew) {
           draft = profile;
         }
       }
@@ -206,6 +261,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ProfileSwitchCoordinator.reloadTabBlocs();
         Navigator.pushReplacementNamed(context, NavigationOptions.mainRoute);
       }
+      // Last, so a cancel that fails leaves the choice as the page shows it.
+      await _onboardingBloc.showStoredAppearance(theme);
     } catch (_) {
       _showCancelFailed();
       rethrow;
@@ -262,174 +319,200 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   List<PageViewModel> _getPageViewModels() {
     final selection = _onboardingBloc.userSelection;
     final pages = <PageViewModel>[
-        PageViewModel(
-          title: S.of(context).onboardingWelcomeLabel,
-          decoration: _pageDecoration,
-          image: _defaultImageWidget,
-          bodyWidget: OnboardingIntroPageBody(
-            setPageContent: _setIntroPageData,
-            runDemoSetup: _saveAlone,
-            initialAcceptedPolicy: _introPageButtonActive,
-            initialAcceptedDataCollection: selection.acceptDataCollection,
-            onRestoreBackup: _onRestoreBackup,
-            demoAvailable: !_hasRestoredData,
-          ),
-          footer: HighlightButton(
-            buttonLabel: S.of(context).buttonStartLabel,
-            onButtonPressed: () => _scrollToPage(_OnboardingPage.aboutYou),
-            buttonActive: _introPageButtonActive && !_restoringBackup,
-            // The restore's own spinner says why while it runs.
-            inactiveMessage: _restoringBackup
-                ? null
-                : S.of(context).onboardingBlockedPolicySnack,
-          ),
+      PageViewModel(
+        title: _cancelToProfileId == null
+            ? S.of(context).onboardingWelcomeLabel
+            : null,
+        titleWidget: _cancelToProfileId == null ? null : _cancellableTitle(),
+        decoration: _pageDecoration,
+        image: _defaultImageWidget,
+        bodyWidget: OnboardingIntroPageBody(
+          setPageContent: _setIntroPageData,
+          runDemoSetup: _saveAlone,
+          initialAcceptedPolicy: _introPageButtonActive,
+          initialAcceptedDataCollection: selection.acceptDataCollection,
+          onRestoreBackup: _onRestoreBackup,
+          demoAvailable: !_hasRestoredData,
         ),
-        PageViewModel(
-          titleWidget: const SizedBox(),
-          // empty
-          decoration: _pageDecoration,
-          image: _defaultImageWidget,
-          bodyWidget: OnboardingAboutYouPageBody(
-            setPageContent: _setAboutYouPageData,
-            initialGender: selection.gender,
-            initialCaloriesProfile: selection.caloriesProfile,
-            initialBirthday: selection.birthday,
-          ),
-          footer: HighlightButton(
-            buttonLabel: S.of(context).buttonNextLabel,
-            onButtonPressed: () =>
-                _scrollToPage(_OnboardingPage.bodyMeasurements),
-            buttonActive: _aboutYouPageButtonActive,
-            inactiveMessage: S.of(context).onboardingBlockedAboutYouSnack,
-          ),
+        footer: HighlightButton(
+          buttonLabel: S.of(context).buttonStartLabel,
+          onButtonPressed: () => _scrollToPage(_OnboardingPage.aboutYou),
+          buttonActive: _introPageButtonActive && !_restoringBackup,
+          // The restore's own spinner says why while it runs.
+          inactiveMessage: _restoringBackup
+              ? null
+              : S.of(context).onboardingBlockedPolicySnack,
         ),
-        PageViewModel(
-          titleWidget: const SizedBox(),
-          // empty
-          decoration: _pageDecoration,
-          image: _defaultImageWidget,
-          bodyWidget: OnboardingBodyMeasurementsPageBody(
-            setButtonContent: _setBodyMeasurementsPageData,
-            initialHeightCm: selection.height,
-            initialWeightKg: selection.weight,
-            initialTargetWeightKg: selection.targetWeight,
-            initialHeightImperial: selection.heightUsesImperial,
-            initialBodyWeightUnit: selection.bodyWeightUnit,
-            initialFoodImperial: selection.foodUsesImperial,
-            showErrorsSignal: _bodyMeasurementsShowErrors,
-          ),
-          footer: HighlightButton(
-            buttonLabel: S.of(context).buttonNextLabel,
-            onButtonPressed: () => _scrollToPage(_OnboardingPage.activity),
-            buttonActive: _bodyMeasurementsPageButtonActive,
-            inactiveMessage: S.of(context).onboardingBlockedBodySnack,
-            onBlockedPressed: () => _bodyMeasurementsShowErrors.value++,
-          ),
+      ),
+      PageViewModel(
+        titleWidget: const SizedBox(),
+        // empty
+        decoration: _pageDecoration,
+        image: _defaultImageWidget,
+        bodyWidget: OnboardingAboutYouPageBody(
+          setPageContent: _setAboutYouPageData,
+          initialGender: selection.gender,
+          initialCaloriesProfile: selection.caloriesProfile,
+          initialBirthday: selection.birthday,
         ),
-        PageViewModel(
-          titleWidget: const SizedBox(),
-          // empty
-          decoration: _pageDecoration,
-          image: _defaultImageWidget,
-          bodyWidget: OnboardingActivityPageBody(
-            setButtonContent: _setActivityPageData,
-            initialActivity: selection.activity,
-          ),
-          footer: HighlightButton(
-            buttonLabel: S.of(context).buttonNextLabel,
-            onButtonPressed: () => _scrollToPage(_OnboardingPage.goal),
-            buttonActive: _activityPageButtonActive,
-            inactiveMessage: S.of(context).onboardingBlockedActivitySnack,
-          ),
+        footer: HighlightButton(
+          buttonLabel: S.of(context).buttonNextLabel,
+          onButtonPressed: () =>
+              _scrollToPage(_OnboardingPage.bodyMeasurements),
+          buttonActive: _aboutYouPageButtonActive,
+          inactiveMessage: S.of(context).onboardingBlockedAboutYouSnack,
         ),
-        PageViewModel(
-          titleWidget: const SizedBox(),
-          // empty
-          decoration: _pageDecoration,
-          image: _defaultImageWidget,
-          bodyWidget: OnboardingGoalPageBody(
-            setButtonContent: _setGoalPageData,
-            initialGoal: selection.goal,
-            heightCm: selection.height,
-            weightKg: selection.weight,
-            targetWeightKg: selection.targetWeight,
-          ),
-          footer: HighlightButton(
-            buttonLabel: _restoredFromBackup
-                ? S.of(context).buttonStartLabel
-                : S.of(context).buttonNextLabel,
-            onButtonPressed: _restoredFromBackup
-                ? () => _onOverviewStartButtonPressed(context)
-                : () => _scrollToPage(_OnboardingPage.otherOptions),
-            buttonActive: _goalPageButtonActive,
-            inactiveMessage: S.of(context).onboardingBlockedGoalSnack,
-          ),
+      ),
+      PageViewModel(
+        titleWidget: const SizedBox(),
+        // empty
+        decoration: _pageDecoration,
+        image: _defaultImageWidget,
+        bodyWidget: OnboardingBodyMeasurementsPageBody(
+          setButtonContent: _setBodyMeasurementsPageData,
+          initialHeightCm: selection.height,
+          initialWeightKg: selection.weight,
+          initialTargetWeightKg: selection.targetWeight,
+          initialHeightImperial: selection.heightUsesImperial,
+          initialBodyWeightUnit: selection.bodyWeightUnit,
+          initialFoodImperial: selection.foodUsesImperial,
+          showErrorsSignal: _bodyMeasurementsShowErrors,
         ),
-        PageViewModel(
-          titleWidget: const SizedBox(),
-          // empty
-          decoration: _pageDecoration,
-          image: _defaultImageWidget,
-          bodyWidget: OnboardingOtherOptionsPageBody(
-            setPageContent: _setOtherOptionsPageData,
-            initialTheme: selection.appTheme,
-            initialFoodSourceToggles: selection.foodSourceToggles,
-            initialDailyReminderEnabled: selection.dailyReminderEnabled,
-            initialUseMaterialYou: selection.useMaterialYou,
-            initialAccentColor: selection.accentColor,
-            // The one dependency on this page the bloc does not carry: the AI
-            // row reads and writes the keystore directly rather than staging
-            // through onboarding's save. #728.
-            aiCredentials: locator<AiCredentialStorage>(),
-            aiProbeRunner: locator<AiEndpointProbeRunner>(),
-          ),
-          // Everything on this page is optional and pre-filled with
-          // defaults, so the button is always active.
-          footer: HighlightButton(
-            buttonLabel: S.of(context).buttonNextLabel,
-            onButtonPressed: () => _scrollToPage(_OnboardingPage.overview),
-            buttonActive: true,
-          ),
+        footer: HighlightButton(
+          buttonLabel: S.of(context).buttonNextLabel,
+          onButtonPressed: () => _scrollToPage(_OnboardingPage.activity),
+          buttonActive: _bodyMeasurementsPageButtonActive,
+          inactiveMessage: S.of(context).onboardingBlockedBodySnack,
+          onBlockedPressed: () => _bodyMeasurementsShowErrors.value++,
         ),
-        PageViewModel(
-          titleWidget: const SizedBox(),
-          // empty
-          decoration: _pageDecoration,
-          image: _defaultImageWidget,
-          bodyWidget: OnboardingOverviewPageBody(
-            calorieGoalDayString:
-                _onboardingBloc.getOverviewCalorieGoal()?.round().toString() ??
-                    "?",
-            carbsGoalString:
-                _onboardingBloc.getOverviewCarbsGoal()?.toInt().toString() ??
-                    "?",
-            fatGoalString:
-                _onboardingBloc.getOverviewFatGoal()?.toInt().toString() ?? "?",
-            proteinGoalString:
-                _onboardingBloc.getOverviewProteinGoal()?.toInt().toString() ??
-                    "?",
-            setButtonActive: _setOverviewPageContent,
-            breakdown: _onboardingBloc.getOverviewBreakdown(),
-            showLowKcalWarning:
-                _onboardingBloc.isOverviewBelowRecommendedKcalFloor(),
-            lowKcalWarningThreshold:
-                _onboardingBloc.getOverviewRecommendedKcalFloor(),
-          ),
-          footer: HighlightButton(
-            buttonLabel: S.of(context).buttonStartLabel,
-            onButtonPressed: () {
-              _onOverviewStartButtonPressed(context);
-            },
-            buttonActive: _overviewPageButtonActive,
-            inactiveMessage: S.of(context).onboardingBlockedOverviewSnack,
-          ),
+      ),
+      PageViewModel(
+        titleWidget: const SizedBox(),
+        // empty
+        decoration: _pageDecoration,
+        image: _defaultImageWidget,
+        bodyWidget: OnboardingActivityPageBody(
+          setButtonContent: _setActivityPageData,
+          initialActivity: selection.activity,
         ),
-      ];
+        footer: HighlightButton(
+          buttonLabel: S.of(context).buttonNextLabel,
+          onButtonPressed: () => _scrollToPage(_OnboardingPage.goal),
+          buttonActive: _activityPageButtonActive,
+          inactiveMessage: S.of(context).onboardingBlockedActivitySnack,
+        ),
+      ),
+      PageViewModel(
+        titleWidget: const SizedBox(),
+        // empty
+        decoration: _pageDecoration,
+        image: _defaultImageWidget,
+        bodyWidget: OnboardingGoalPageBody(
+          setButtonContent: _setGoalPageData,
+          initialGoal: selection.goal,
+          heightCm: selection.height,
+          weightKg: selection.weight,
+          targetWeightKg: selection.targetWeight,
+        ),
+        footer: HighlightButton(
+          buttonLabel: _restoredFromBackup
+              ? S.of(context).buttonStartLabel
+              : S.of(context).buttonNextLabel,
+          onButtonPressed: _restoredFromBackup
+              ? () => _onOverviewStartButtonPressed(context)
+              : () => _scrollToPage(_OnboardingPage.otherOptions),
+          buttonActive: _goalPageButtonActive,
+          inactiveMessage: S.of(context).onboardingBlockedGoalSnack,
+        ),
+      ),
+      PageViewModel(
+        titleWidget: const SizedBox(),
+        // empty
+        decoration: _pageDecoration,
+        image: _defaultImageWidget,
+        bodyWidget: OnboardingOtherOptionsPageBody(
+          setPageContent: _setOtherOptionsPageData,
+          initialTheme: selection.appTheme,
+          initialFoodSourceToggles: selection.foodSourceToggles,
+          initialDailyReminderEnabled: selection.dailyReminderEnabled,
+          initialUseMaterialYou: selection.useMaterialYou,
+          initialAccentColor: selection.accentColor,
+          // The one dependency on this page the bloc does not carry: the AI
+          // row reads and writes the keystore directly rather than staging
+          // through onboarding's save. #728.
+          aiCredentials: locator<AiCredentialStorage>(),
+          aiProbeRunner: locator<AiEndpointProbeRunner>(),
+        ),
+        // Everything on this page is optional and pre-filled with
+        // defaults, so the button is always active.
+        footer: HighlightButton(
+          buttonLabel: S.of(context).buttonNextLabel,
+          onButtonPressed: () => _scrollToPage(_OnboardingPage.overview),
+          buttonActive: true,
+        ),
+      ),
+      PageViewModel(
+        titleWidget: const SizedBox(),
+        // empty
+        decoration: _pageDecoration,
+        image: _defaultImageWidget,
+        bodyWidget: OnboardingOverviewPageBody(
+          calorieGoalDayString:
+              _onboardingBloc.getOverviewCalorieGoal()?.round().toString() ??
+              "?",
+          carbsGoalString:
+              _onboardingBloc.getOverviewCarbsGoal()?.toInt().toString() ?? "?",
+          fatGoalString:
+              _onboardingBloc.getOverviewFatGoal()?.toInt().toString() ?? "?",
+          proteinGoalString:
+              _onboardingBloc.getOverviewProteinGoal()?.toInt().toString() ??
+              "?",
+          setButtonActive: _setOverviewPageContent,
+          breakdown: _onboardingBloc.getOverviewBreakdown(),
+          showLowKcalWarning: _onboardingBloc
+              .isOverviewBelowRecommendedKcalFloor(),
+          lowKcalWarningThreshold: _onboardingBloc
+              .getOverviewRecommendedKcalFloor(),
+        ),
+        footer: HighlightButton(
+          buttonLabel: S.of(context).buttonStartLabel,
+          onButtonPressed: () {
+            _onOverviewStartButtonPressed(context);
+          },
+          buttonActive: _overviewPageButtonActive,
+          inactiveMessage: S.of(context).onboardingBlockedOverviewSnack,
+        ),
+      ),
+    ];
     assert(
       pages.length == _OnboardingPage.values.length,
       'a page was added or removed without updating _OnboardingPage',
     );
     return pages;
+  }
+
+  /// The first page's title below a button that cancels the setup.
+  Widget _cancellableTitle() {
+    return Column(
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Semantics(
+            identifier: 'onboarding-cancel',
+            child: TextButton.icon(
+              onPressed: _cancel,
+              icon: const Icon(Icons.close_outlined),
+              label: Text(S.of(context).dialogCancelLabel),
+            ),
+          ),
+        ),
+        Text(
+          S.of(context).onboardingWelcomeLabel,
+          style: _pageDecoration.titleTextStyle,
+          textAlign: TextAlign.center,
+        ),
+      ],
+    );
   }
 
   void _scrollToPage(_OnboardingPage page) {
@@ -443,9 +526,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   ///
   /// Runs as a save, so it never overlaps the final save, the demo or a
   /// cancel, and the first page's Start waits for it.
-  Future<void> _onRestoreBackup() => _saveAlone(_restoreBackup);
+  Future<void> _onRestoreBackup() async {
+    final draft = _draftIsNew
+        ? locator<GetProfilesUsecase>().getActiveProfile()
+        : null;
+    await _saveAlone(() async {
+      final outcome = await _restoreBackup();
+      // No file, so nothing was written: the profile counts as new again if it
+      // did before, and can still be cancelled after a restart.
+      if (outcome == RestoreBackupOutcome.cancelled &&
+          draft != null &&
+          draft.neverUsed) {
+        await locator<UpdateProfileUsecase>().updateProfile(draft);
+      }
+    });
+  }
 
-  Future<void> _restoreBackup() async {
+  Future<RestoreBackupOutcome> _restoreBackup() async {
     final l10n = S.of(context);
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _restoringBackup = true);
@@ -455,7 +552,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     } finally {
       if (mounted) setState(() => _restoringBackup = false);
     }
-    if (!mounted) return;
+    if (!mounted) return result.outcome;
 
     void say(String message) => messenger
       ..hideCurrentSnackBar()
@@ -467,7 +564,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         say(l10n.onboardingRestoreSuccessSnack);
         _scrollToPage(_OnboardingPage.aboutYou);
       case RestoreBackupOutcome.cancelled:
-        return;
+        break;
       case RestoreBackupOutcome.failed:
         if (result.failureReason ==
             ExportImportFailureReason.importIncomplete) {
@@ -482,6 +579,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       case RestoreBackupOutcome.profileHasData:
         say(l10n.onboardingRestoreProfileHasDataSnack);
     }
+    return result.outcome;
   }
 
   void _setIntroPageData(bool active, bool acceptedDataCollection) {
@@ -540,10 +638,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     });
   }
 
-  void _setGoalPageData(
-    bool active,
-    UserGoalSelectionEntity? selectedGoal,
-  ) {
+  void _setGoalPageData(bool active, UserGoalSelectionEntity? selectedGoal) {
     setState(() {
       _onboardingBloc.userSelection.goal = selectedGoal;
 
@@ -637,8 +732,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _showCancelFailed();
       return;
     }
+    if (_draftIsNew) await _markActiveProfileUsed();
     await save();
   });
+
+  /// Before the save, so that no profile with data in it, or emptied of it
+  /// later, still counts as new. Cancelling right here still deletes it.
+  Future<void> _markActiveProfileUsed() async {
+    final profile = locator<GetProfilesUsecase>().getActiveProfile();
+    if (profile == null || !profile.neverUsed) return;
+    await locator<UpdateProfileUsecase>().updateProfile(
+      ProfileEntity(
+        id: profile.id,
+        name: profile.name,
+        createdAt: profile.createdAt,
+        boxSuffix: profile.boxSuffix,
+        imagePath: profile.imagePath,
+      ),
+    );
+  }
 
   Future<void> _onOverviewStartButtonPressed(BuildContext context) =>
       _saveAlone(() => _saveAndOpenApp(context));

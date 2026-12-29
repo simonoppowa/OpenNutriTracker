@@ -21,12 +21,14 @@ import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/update_profile_usecase.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
+import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_activity_selection_entity.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_gender_selection_entity.dart';
@@ -36,6 +38,7 @@ import 'package:opennutritracker/features/onboarding/onboarding_screen.dart';
 import 'package:opennutritracker/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
@@ -43,29 +46,38 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
+import '../../helpers/fake_prepared_food_bloc.dart';
 import '../../helpers/fake_reload_blocs.dart';
 import '../../helpers/recording_add_weight_log_usecase.dart';
 import '../../helpers/test_l10n.dart';
 
 const _step = Duration(milliseconds: 100);
 
-ProfileEntity _profile(String id) => ProfileEntity(
+ProfileEntity _profile(String id, {bool neverUsed = false}) => ProfileEntity(
   id: id,
   name: id,
   createdAt: DateTime(2026, 12, 1),
   boxSuffix: '_$id',
+  neverUsed: neverUsed,
 );
 
 /// Three profiles: "first" and "previous" are finished, "draft" is the one
 /// being added from "previous". Every step takes a while, as on a phone.
 class _Profiles {
-  final all = [_profile('first'), _profile('previous'), _profile('draft')];
+  final all = [
+    _profile('first'),
+    _profile('previous'),
+    _profile('draft', neverUsed: true),
+  ];
   final deletedBoxes = <String>[];
   String activeId = 'draft';
   bool failNextBoxDeletion = false;
 
   /// Fails the switch away from the draft, while the draft is still active.
   bool failNextSwitch = false;
+
+  /// Fails the write that ends the draft's being new, before a save.
+  bool failNextRegistryWrite = false;
 
   /// The profiles that Start saved the answers to, and that the demo wiped.
   final savedTo = <String>[];
@@ -85,6 +97,16 @@ class _FakeProfileRepository extends Fake implements ProfileRepository {
   @override
   ProfileEntity? getProfile(String id) =>
       _profiles.all.where((profile) => profile.id == id).firstOrNull;
+
+  @override
+  Future<void> saveProfile(ProfileEntity profile) async {
+    if (_profiles.failNextRegistryWrite) {
+      _profiles.failNextRegistryWrite = false;
+      throw StateError('disk is full');
+    }
+    final index = _profiles.all.indexWhere((other) => other.id == profile.id);
+    _profiles.all[index] = profile;
+  }
 
   @override
   Future<void> deleteProfile(String id) async =>
@@ -139,6 +161,12 @@ class _FakeSwitchProfile extends Fake implements SwitchProfileUsecase {
     }
     _profiles.activeId = profile.id;
   }
+}
+
+/// Switching away from the draft clears the home-screen widgets.
+class _FakeWidgetStore extends Fake implements CalorieWidgetStore {
+  @override
+  Future<void> clear() async {}
 }
 
 class _FakeCoordinator extends Fake implements ProfileSwitchCoordinator {
@@ -286,14 +314,21 @@ void main() {
       ..registerSingleton<AiEndpointProbeRunner>(_FakeProbeRunner())
       ..registerSingleton<RestoreBackupUsecase>(_NoRestore())
       ..registerSingleton(GetProfilesUsecase(repository, hive))
+      ..registerSingleton(UpdateProfileUsecase(repository))
       ..registerSingleton<ProfileSwitchCoordinator>(coordinator)
       ..registerSingleton(
-        DeleteProfileUsecase(repository, hive, _FakeSwitchProfile(profiles)),
+        DeleteProfileUsecase(
+          repository,
+          hive,
+          _FakeSwitchProfile(profiles),
+          calorieWidgetStore: _FakeWidgetStore(),
+        ),
       )
       ..registerSingleton<HiveDBProvider>(hive)
       ..registerSingleton<DeleteAllUserDataUsecase>(_FakeDeleteAll(profiles))
       ..registerSingleton<ProfileBloc>(_FakeProfileBloc())
       ..registerSingleton<RecipesBloc>(_FakeRecipesBloc())
+      ..registerSingleton<PreparedFoodBloc>(FakePreparedFoodBloc())
       ..registerSingleton<CustomMealsBloc>(_FakeCustomMealsBloc())
       ..registerSingleton<SettingsBloc>(_FakeSettingsBloc());
     await tester.pumpWidget(
@@ -341,8 +376,8 @@ void main() {
   final tryDemo = find.text(l10nEn.onboardingTryDemoLabel);
   final start = find.text(l10nEn.buttonStartLabel);
   final cancelFailed = find.text(
-    "Couldn't cancel adding this profile. Use your device's Back to try "
-    'again.',
+    "Couldn't cancel setting up this profile. Tap Cancel on the first page "
+    'to try again.',
   );
 
   /// Accepts the privacy policy on the first page, which the demo needs.
@@ -549,12 +584,131 @@ void main() {
     expect(find.text('Main screen'), findsOneWidget);
   });
 
+  group('the Cancel button', () {
+    final cancel = find.text(l10nEn.dialogCancelLabel);
+
+    /// A tap, when something it starts fails. See [backWithError].
+    Future<void> cancelWithError(WidgetTester tester) async {
+      final errors = <Object>[];
+      await runZonedGuarded(
+        () => tester.tap(cancel),
+        (error, _) => errors.add(error),
+      );
+      await finish(tester);
+      expect(errors, [isStateError]);
+    }
+
+    testWidgets('deletes the draft and returns to the previous profile', (
+      tester,
+    ) async {
+      await openOnboarding(tester);
+
+      await tester.tap(cancel);
+      await finish(tester);
+
+      expectOnlyTheDraftGone();
+      expect(coordinator.switchedTo, ['previous']);
+    });
+
+    for (final wait in [0, 50, 150, 250]) {
+      testWidgets('tapped again after $wait ms does nothing', (tester) async {
+        await openOnboarding(tester);
+
+        await tester.tap(cancel);
+        await tester.pump(Duration(milliseconds: wait));
+        await tester.tap(cancel);
+        await finish(tester);
+
+        expectOnlyTheDraftGone();
+        expect(coordinator.switchedTo, ['previous']);
+      });
+    }
+
+    testWidgets('reports a failed deletion, and cancels when tapped again', (
+      tester,
+    ) async {
+      profiles.failNextBoxDeletion = true;
+      await openOnboarding(tester);
+
+      await cancelWithError(tester);
+      expect(cancelFailed, findsOneWidget);
+      expect(profiles.ids, ['first', 'previous', 'draft']);
+
+      await tester.tap(cancel);
+      await finish(tester);
+
+      expectOnlyTheDraftGone();
+    });
+
+    testWidgets('reports a failed switch back, and cancels when tapped '
+        'again', (tester) async {
+      coordinator.failNext = true;
+      await openOnboarding(tester);
+
+      await cancelWithError(tester);
+      expect(cancelFailed, findsOneWidget);
+
+      await tester.tap(cancel);
+      await finish(tester);
+
+      expectOnlyTheDraftGone();
+    });
+
+    testWidgets('only switches when the profile had been used', (tester) async {
+      profiles.all.last = _profile('draft');
+      await openOnboarding(tester);
+
+      await tester.tap(cancel);
+      await finish(tester);
+
+      expect(profiles.ids, ['first', 'previous', 'draft']);
+      expect(profiles.deletedBoxes, isEmpty);
+      expect(profiles.activeId, 'previous');
+      expect(find.text('Main screen'), findsOneWidget);
+    });
+  });
+
+  testWidgets('Start ends the draft being new', (tester) async {
+    await openOnboarding(tester);
+    await answerEverything(tester);
+    expect(profiles.all.last.neverUsed, isTrue);
+
+    await tester.tap(start);
+    await finish(tester);
+
+    expect(profiles.savedTo, ['draft']);
+    expect(profiles.all.last, _profile('draft'));
+  });
+
+  testWidgets('Start saves nothing while the draft cannot be marked used', (
+    tester,
+  ) async {
+    profiles.failNextRegistryWrite = true;
+    await openOnboarding(tester);
+    await answerEverything(tester);
+
+    final errors = <Object>[];
+    await runZonedGuarded(
+      () => tester.tap(start),
+      (error, _) => errors.add(error),
+    );
+    await finish(tester);
+    expect(errors, [isStateError]);
+    expect(profiles.savedTo, isEmpty);
+
+    await tester.tap(start);
+    await finish(tester);
+
+    expect(profiles.savedTo, ['draft']);
+  });
+
   group('the very first profile', () {
     setUp(() => profiles.all.removeWhere((profile) => profile.id != 'draft'));
 
     testWidgets('Back deletes nothing and leaves the app', (tester) async {
       await openOnboarding(tester, cancelTo: null);
 
+      expect(find.text(l10nEn.dialogCancelLabel), findsNothing);
       // False: nothing here handled it, so the system closes the app.
       expect(await tester.binding.handlePopRoute(), isFalse);
       await finish(tester);

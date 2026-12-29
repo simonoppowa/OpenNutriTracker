@@ -131,6 +131,8 @@ class _SetTargetWeightDialogState extends State<SetTargetWeightDialog> {
                 Semantics(
                   identifier: 'set-target-weight-dialog-picker',
                   child: HorizontalPicker(
+                    label: S.of(context).profileTargetWeightLabel,
+                    value: _pickerDisplayWeight,
                     height: 100,
                     minValue: minWeight,
                     maxValue: maxWeight,

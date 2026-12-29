@@ -79,7 +79,7 @@ void main() {
   });
 
   test('an unknown meal is reported, so the suggested one gets checked', () {
-    for (final meal in <Object>['brunch', 'Lunch', '', 2]) {
+    for (final meal in <Object>['brunch', 'Lunch', 'extra:supper', '', 2]) {
       final request = _describe({'text': 'toast', 'meal': meal});
       expect(request.meal, isNull, reason: '$meal');
       expect(request.hasUnusedValues, isTrue, reason: '$meal');
@@ -159,7 +159,7 @@ void main() {
     }
 
     final meals = RegExp(r'case (\w+(?:, \w+)+)').firstMatch(swift)![1]!;
-    expect(meals.split(', '), IntakeTypeEntity.values.map((e) => e.name));
+    expect(meals.split(', '), IntakeTypeEntity.values.map((e) => e.key));
 
     final limits = RegExp(r'inclusiveRange: \((\d+), ([\d_]+)\)')
         .allMatches(swift)

@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/data/data_source/custom_activity_template_
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/favourite_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
@@ -44,6 +45,7 @@ import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_pal_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart';
+import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
@@ -55,6 +57,7 @@ import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/set_day_boundary_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/daily_reminder_scheduler.dart';
 import 'package:opennutritracker/core/utils/notification_service.dart';
 import 'package:opennutritracker/features/onboarding/domain/usecase/restore_backup_usecase.dart';
@@ -115,6 +118,16 @@ class _UnusedImportData extends Fake implements ImportDataUsecase {
   Future<void> applyPendingUserGoalSettings() async {}
 }
 
+class _BreakableAddWeightLog extends AddWeightLogUsecase {
+  _BreakableAddWeightLog(super._weightLogRepository, super._userRepository);
+
+  bool fails = false;
+
+  @override
+  Future<void> addEntry(WeightLogEntity entry) async =>
+      fails ? throw StateError('disk is full') : super.addEntry(entry);
+}
+
 /// The reminder stays off in these tests, which cancels it.
 class _NoNotifications extends NotificationService {
   @override
@@ -159,10 +172,11 @@ Map<String, dynamic> _intakeJson(String id, DateTime at) => {
 /// The body profile someone enters on the new phone. A backup has none.
 UserEntity _newPhoneUser({
   UserWeightGoalEntity goal = UserWeightGoalEntity.loseWeight,
+  double weightKg = 78,
 }) => UserEntity(
   birthday: DateTime(1990, 6, 15),
   heightCM: 180,
-  weightKG: 78,
+  weightKG: weightKg,
   gender: UserGenderEntity.male,
   goal: goal,
   pal: UserPALEntity.active,
@@ -190,6 +204,7 @@ void main() {
   late ExportDataUsecase exporter;
   late SettingsBloc settingsBloc;
   late OnboardingBloc onboardingBloc;
+  late _BreakableAddWeightLog addWeightLog;
   late GetKcalGoalUsecase kcalGoal;
 
   /// What the picker hands back. A test swaps it before restoring.
@@ -312,8 +327,9 @@ void main() {
       AddUserUsecase(userRepository),
       AddConfigUsecase(configRepository),
       GetConfigUsecase(configRepository),
-      AddWeightLogUsecase(weightLog, userRepository),
+      addWeightLog = _BreakableAddWeightLog(weightLog, userRepository),
       DailyReminderScheduler(configRepository, _NoNotifications()),
+      getWeightLogUsecase: GetWeightLogUsecase(weightLog),
     );
 
     restore = RestoreBackupUsecase(
@@ -417,12 +433,14 @@ void main() {
   /// tapped after a restore.
   Future<void> finishOnboarding({
     UserWeightGoalEntity goal = UserWeightGoalEntity.loseWeight,
+    double weightKg = 78,
+    BodyWeightUnit bodyWeightUnit = BodyWeightUnit.kg,
   }) async {
     await onboardingBloc.saveOnboardingData(
-      _newPhoneUser(goal: goal),
+      _newPhoneUser(goal: goal, weightKg: weightKg),
       false,
       false,
-      BodyWeightUnit.kg,
+      bodyWeightUnit,
       false,
       appTheme: AppThemeEntity.system,
       foodSourceToggles: const {},
@@ -456,6 +474,7 @@ void main() {
     final breakfast = await GetIntakeUsecase(
       intakes,
       recipes,
+      HiddenRecentDataSource(FakeHiveDBProvider()),
     ).getTodayBreakfastIntake();
     expect(breakfast.map((i) => i.meal.name), ['Porridge breakfast-1']);
 
@@ -701,6 +720,177 @@ void main() {
     ).getTrackedDay(yesterday);
     expect(row!.calorieGoal, await kcalGoal.getKcalGoal());
     expect(row.nutrientGoals[NutrientGoalKeys.fibre], 31);
+  });
+
+  group('a restored weigh-in of today', () {
+    late DateTime today;
+
+    setUp(() {
+      final now = DateTime.now();
+      today = DateTime(now.year, now.month, now.day);
+    });
+
+    /// Restores a backup holding only [weighIns], as the exporter writes them.
+    Future<void> restoreWeighIns(List<WeightLogDBO> weighIns) async {
+      writeZip({
+        ExportImportBloc.userActivityJsonFileName: '[]',
+        ExportImportBloc.userIntakeJsonFileName: '[]',
+        ExportImportBloc.trackedDayJsonFileName: '[]',
+        ExportImportBloc.weightLogJsonFileName: jsonEncode([
+          for (final weighIn in weighIns) weighIn.toJson(),
+        ]),
+      });
+      expect((await restore.restore()).outcome, RestoreBackupOutcome.restored);
+    }
+
+    WeightLogDBO weighIn(DateTime date, double kg, [String? note]) =>
+        WeightLogDBO.fromWeightLogEntity(
+          WeightLogEntity(date: date, weightKg: kg, note: note),
+        );
+
+    /// Everything stored for a weigh-in, by the day it is filed under.
+    Map<dynamic, Object> stored() => {
+      for (final MapEntry(:key, value: row) in weightLogBox.toMap().entries)
+        key: (row.date, row.loggedUtcOffsetMinutes, row.weightKg, row.note),
+    };
+
+    Future<double> profileWeight() async =>
+        (await userRepository.getUserData()).weightKG;
+
+    // What a user in each unit types to repeat the weight the app showed for
+    // the entry. In pounds and stones that is not the same number of kg.
+    final sameWeight = [
+      (unit: BodyWeightUnit.kg, storedKg: 78.4, typedKg: 78.4),
+      (unit: BodyWeightUnit.kg, storedKg: 78.43, typedKg: 78.4),
+      (unit: BodyWeightUnit.lb, storedKg: 70.3, typedKg: UnitCalc.lbsToKg(155)),
+      (
+        unit: BodyWeightUnit.st,
+        storedKg: 70.3,
+        typedKg: UnitCalc.stLbToKg(11, 1),
+      ),
+      // 13.99 lb over: shown as the next full stone.
+      (
+        unit: BodyWeightUnit.st,
+        storedKg: 63.49,
+        typedKg: UnitCalc.stLbToKg(10, 0),
+      ),
+    ];
+    for (final (:unit, :storedKg, :typedKg) in sameWeight) {
+      for (final note in ['after a run', null]) {
+        test('stays as it is when $storedKg kg is typed again in '
+            '${unit.name}, note: $note', () async {
+          // A time of day, which no screen writes but a backup may hold.
+          await restoreWeighIns([
+            weighIn(today.add(const Duration(minutes: 7)), storedKg, note),
+          ]);
+          final before = stored();
+
+          await finishOnboarding(weightKg: typedKg, bodyWeightUnit: unit);
+
+          expect(stored(), before);
+          expect(await profileWeight(), storedKg);
+        });
+      }
+    }
+
+    final otherWeight = [
+      (unit: BodyWeightUnit.kg, typedKg: 70.4),
+      (unit: BodyWeightUnit.lb, typedKg: UnitCalc.lbsToKg(155.1)),
+      (unit: BodyWeightUnit.st, typedKg: UnitCalc.stLbToKg(11, 1.1)),
+    ];
+    for (final (:unit, :typedKg) in otherWeight) {
+      for (final note in ['after a run', null]) {
+        test('takes a slightly higher weight typed in ${unit.name} and '
+            'keeps its note: $note', () async {
+          await restoreWeighIns([weighIn(today, 70.3, note)]);
+
+          await finishOnboarding(weightKg: typedKg, bodyWeightUnit: unit);
+
+          expect(await weightLog.getAllEntries(), [
+            WeightLogEntity(date: today, weightKg: typedKg, note: note),
+          ]);
+          expect(await profileWeight(), typedKg);
+        });
+      }
+    }
+
+    test("gives today's goal the weight the log shows", () async {
+      await exportFromOldPhoneThenReinstall();
+      await restore.restore();
+      await weightLog.addAllEntries([weighIn(today, 95, 'after a run')]);
+
+      await finishOnboarding(weightKg: 95);
+
+      final row = await trackedDays.getTrackedDay(today);
+      expect(row!.calorieGoal, await kcalGoal.getKcalGoal());
+      expect(await profileWeight(), 95);
+    });
+
+    test('leaves the weigh-ins of earlier days alone', () async {
+      final yesterday = DateTime(today.year, today.month, today.day - 1);
+      await restoreWeighIns([
+        weighIn(yesterday.subtract(const Duration(days: 30)), 82, 'start'),
+        weighIn(yesterday, 78.4, 'after a run'),
+      ]);
+      final before = stored();
+
+      await finishOnboarding(weightKg: 78.4);
+
+      expect(
+        await weightLog.getEntry(today),
+        WeightLogEntity(date: today, weightKg: 78.4),
+        reason: 'the weight typed today is a reading of today',
+      );
+      await weightLog.deleteEntry(today);
+      expect(stored(), before);
+    });
+
+    test('is not needed: without a restore the typed weight is the first '
+        'reading', () async {
+      await finishOnboarding(weightKg: 78.4);
+
+      expect(await weightLog.getAllEntries(), [
+        WeightLogEntity(date: today, weightKg: 78.4),
+      ]);
+    });
+
+    test('keeps its note when the restore was interrupted and onboarding '
+        'is finished after a restart', () async {
+      // Stopped after the weight log and before the rest: only the rows are
+      // there, and a new process knows nothing of the restore.
+      await weightLog.addAllEntries([weighIn(today, 78.4, 'after a run')]);
+      expect(await restore.hasUnfinishedRestore(), isTrue);
+
+      await finishOnboarding(weightKg: 78.4);
+
+      expect((await weightLog.getEntry(today))!.note, 'after a run');
+    });
+
+    test('keeps its note when the save fails and is tried again', () async {
+      await restoreWeighIns([weighIn(today, 78.4, 'after a run')]);
+      final before = stored();
+
+      addWeightLog.fails = true;
+      await expectLater(finishOnboarding(weightKg: 79), throwsStateError);
+      expect(stored(), before);
+
+      addWeightLog.fails = false;
+      await finishOnboarding(weightKg: 79);
+      expect(await weightLog.getAllEntries(), [
+        WeightLogEntity(date: today, weightKg: 79, note: 'after a run'),
+      ]);
+    });
+
+    test('keeps its note when it is restored a second time', () async {
+      await restoreWeighIns([weighIn(today, 78.4, 'after a run')]);
+      await restoreWeighIns([weighIn(today, 78.4, 'after a run')]);
+
+      await finishOnboarding(weightKg: 79);
+
+      expect(await weightLog.getAllEntries(), [
+        WeightLogEntity(date: today, weightKg: 79, note: 'after a run'),
+      ]);
+    });
   });
 
   test('finish swallows a failure: the data is already there', () async {

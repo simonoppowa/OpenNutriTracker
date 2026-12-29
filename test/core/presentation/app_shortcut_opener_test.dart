@@ -11,11 +11,13 @@ import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart';
 import 'package:opennutritracker/core/presentation/main_screen.dart';
@@ -44,6 +46,7 @@ import 'package:opennutritracker/features/onboarding/presentation/bloc/onboardin
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/screens/manage_profiles_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/scanner/scanner_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
@@ -174,6 +177,11 @@ class _ExistingDay extends Fake implements AddTrackedDayUsecase {
   }) async {}
 }
 
+class _NoDayYet extends Fake implements GetTrackedDayUsecase {
+  @override
+  Future<TrackedDayEntity?> getTrackedDay(DateTime day) async => null;
+}
+
 class _EmptyStorage extends Fake implements FlutterSecureStorage {
   @override
   dynamic noSuchMethod(Invocation invocation) => Future<String?>.value();
@@ -252,14 +260,16 @@ final _other = ProfileEntity(
 );
 
 class _TwoProfiles extends Fake implements GetProfilesUsecase {
+  ProfileEntity active = _active;
+
   @override
-  String get activeProfileId => _active.id;
+  String get activeProfileId => active.id;
 
   @override
   List<ProfileEntity> getProfiles() => [_active, _other];
 
   @override
-  ProfileEntity? getActiveProfile() => _active;
+  ProfileEntity? getActiveProfile() => active;
 }
 
 class _SlowSwitch extends Fake implements SwitchProfileUsecase {
@@ -273,11 +283,15 @@ class _SlowSwitch extends Fake implements SwitchProfileUsecase {
 
 class _SlowDelete extends Fake implements DeleteProfileUsecase {
   final Completer<void> deleted;
+  final _TwoProfiles profiles;
 
-  _SlowDelete(this.deleted);
+  _SlowDelete(this.deleted, this.profiles);
 
   @override
-  Future<void> deleteProfile(ProfileEntity profile) => deleted.future;
+  Future<void> deleteProfile(ProfileEntity profile) async {
+    await deleted.future;
+    profiles.active = _other;
+  }
 }
 
 class _OnboardedUser extends Fake implements UserRepository {
@@ -300,6 +314,11 @@ class _IdleCustomMealsBloc extends Fake implements CustomMealsBloc {
   void add(CustomMealsEvent event) {}
 }
 
+class _IdlePreparedFoodBloc extends Fake implements PreparedFoodBloc {
+  @override
+  void add(PreparedFoodEvent event) {}
+}
+
 class _IdleSettingsBloc extends Fake implements SettingsBloc {
   @override
   void add(SettingsEvent event) {}
@@ -309,6 +328,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('com.opennutritracker/app_shortcuts');
   const rationale = MethodChannel('com.opennutritracker/health_rationale');
+  const quickAction = MethodChannel('com.opennutritracker/quick_action');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   late List<Object?> pending;
@@ -324,6 +344,7 @@ void main() {
     search = _FakeSearch();
     config = _FakeConfig();
     messenger.setMockMethodCallHandler(rationale, (_) async => false);
+    messenger.setMockMethodCallHandler(quickAction, (_) async => null);
     messenger.setMockMethodCallHandler(channel, (call) async {
       expect(call.method, 'takePendingRequests');
       final was = pending;
@@ -345,6 +366,7 @@ void main() {
       ..registerSingleton<ImportWorkoutsUsecase>(_NoWorkouts())
       ..registerSingleton<AddIntakeUsecase>(addIntake)
       ..registerSingleton<AddTrackedDayUsecase>(_ExistingDay())
+      ..registerSingleton<GetTrackedDayUsecase>(_NoDayYet())
       ..registerSingleton<AiCredentialStorage>(storage)
       ..registerFactory<BulkAddBloc>(
         () => BulkAddBloc(
@@ -369,6 +391,7 @@ void main() {
       ..registerSingleton<ProfileSwitchCoordinator>(coordinator)
       ..registerSingleton<RecipesBloc>(_IdleRecipesBloc())
       ..registerSingleton<CustomMealsBloc>(_IdleCustomMealsBloc())
+      ..registerSingleton<PreparedFoodBloc>(_IdlePreparedFoodBloc())
       ..registerSingleton<SettingsBloc>(_IdleSettingsBloc());
     return coordinator;
   }
@@ -376,6 +399,7 @@ void main() {
   tearDown(() async {
     messenger.setMockMethodCallHandler(channel, null);
     messenger.setMockMethodCallHandler(rationale, null);
+    messenger.setMockMethodCallHandler(quickAction, null);
     await locator.reset();
   });
 
@@ -701,7 +725,9 @@ void main() {
     final navigator = await pumpApp(tester);
     registerSwitch(repairs: Completer()..complete());
     final deleted = Completer<void>();
-    locator.registerSingleton<DeleteProfileUsecase>(_SlowDelete(deleted));
+    locator.registerSingleton<DeleteProfileUsecase>(
+      _SlowDelete(deleted, locator<GetProfilesUsecase>() as _TwoProfiles),
+    );
     unawaited(
       navigator.push(
         MaterialPageRoute<void>(builder: (_) => const ManageProfilesScreen()),
@@ -727,9 +753,8 @@ void main() {
     final navigator = await pumpApp(tester);
     final coordinator = registerSwitch(repairs: Completer());
     final switching = coordinator.switchTo(navigator.context, _other);
-    final failed = expectLater(switching, throwsStateError);
     switcher.repairs.completeError(StateError('disk full'));
-    await failed;
+    await switching;
     await run(tester, [_bagel]);
     expect(fieldText(tester, 'quick-add-title'), 'Bagel');
   });

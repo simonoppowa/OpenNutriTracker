@@ -137,7 +137,9 @@ class _Values {
   IntakeTypeEntity? meal(String key) {
     final value = _raw[key];
     if (value == null) return null;
-    final meal = IntakeTypeEntity.values.asNameMap()[value];
+    final meal = IntakeTypeEntity.values
+        .where((meal) => meal.key == value)
+        .firstOrNull;
     if (meal == null) anyUnused = true;
     return meal;
   }

@@ -246,7 +246,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "A profilban található összes olyan naplóbejegyzés is törlésre kerül, amely ezt az étkezést tartalmazza.",
   "customMealsDeleteConfirmTitle": "Törli az egyéni étkezést?",
   "customMealsEmptyLabel": "Még nincs elmentett egyéni étkezés.",
   "dailyKcalAdjustmentLabel": "Napi kalória beállítás:",
@@ -284,17 +283,6 @@
   "dialogOKLabel": "OK",
   "diaryFutureDateWarning": "Egy jövőbeli dátumot szerkeszt",
   "diaryLabel": "Napló",
-  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} kcal",
-  "@diaryMealKcalConsumedOfTarget": {
-    "placeholders": {
-      "consumed": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
   "diaryNutrientPanelDataDisclaimer": "Itt csak azok a tápanyagok kerülnek összeadásra, amelyekről a rögzített étkezésekben adatot adott meg. Ha egy étkezésnél hiányzik az érték, az nem adódik hozzá az adott tápanyaghoz – ezért előfordulhat, hogy ezek az összegek alacsonyabbak a valóságosnál.",
   "diaryNutrientPanelTitle": "A mai tápanyagok",
   "driPanelInfoTitle": "Ajánlott bevitel",
@@ -579,8 +567,6 @@
   "offDisclaimer": "Az alkalmazás által Önnek rendelkezésre bocsátott adatok az Open Food Facts adatbázisból származnak. A rendelkezésre bocsátott információk pontosságára, teljességére vagy megbízhatóságára vonatkozóan semmiféle garancia nem vállalható. Az adatok „adott állapotban” kerülnek rendelkezésre bocsátásra, és az adatok eredeti forrása (Open Food Facts) nem vállal felelősséget az adatok használatából eredő károkért.",
   "onboardingActivityQuestionSubtitle": "Mennyire aktív Ön? (edzések nélkül)",
   "onboardingBirthdayHint": "Dátum megadása",
-  "onboardingBirthdayQuestionSubtitle": "Mikor van a születésnapja?",
-  "onboardingEnterBirthdayLabel": "Születésnap",
   "onboardingGenderQuestionSubtitle": "Milyen nemű Ön?",
   "onboardingGoalQuestionSubtitle": "Mi a jelenlegi súlycélja?",
   "onboardingHeightExampleHintCm": "pl. 170",
@@ -1203,17 +1189,6 @@
   "customMealsMergeChooseSurvivorTitle": "Melyik maradjon?",
   "customMealsMergeContinueAction": "Tovább",
   "customMealsMergeConfirmTitle": "Összevonjuk az egyéni ételeket?",
-  "customMealsMergeConfirmContent": "Ezzel az összes {loser} kifejezéssel rögzített bejegyzés helyébe {winner} kerül, és a {loser} kifejezés eltávolításra kerül az egyéni ételei közül. Ez a művelet visszafordíthatatlan.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "Egyesítés",
   "customMealsMergeSuccessSnackbarOne": "Egyesítve — A(z) {winner} bejegyzéshez mostantól 1 naplózott bejegyzés tartozik.",
   "@customMealsMergeSuccessSnackbarOne": {
@@ -1289,7 +1264,6 @@
   "onboardingBlockedGoalSnack": "Válassza ki a kívánt testsúlyt a folytatáshoz",
   "onboardingBlockedOverviewSnack": "Néhány adat még hiányzik. Menjen vissza, és hajtsa végre az előző lépéseket.",
   "onboardingBlockedPolicySnack": "A folytatáshoz fogadja el az adatvédelmi szabályzatot.",
-  "onboardingBlockedProfileSnack": "A folytatáshoz válassza ki a nemét, és adja meg a születési dátumát",
   "onboardingFoodSourcesEnabledCount": "{enabled} / {total} engedélyezett",
   "@onboardingFoodSourcesEnabledCount": {
     "placeholders": {
@@ -1415,22 +1389,6 @@
   "aiAssistProviderOwnServerLabel": "Saját szerver",
   "aiAssistEndpointFieldLabel": "Kiszolgáló címe",
   "aiAssistModelFieldLabel": "Modellnév",
-  "aiAssistDisclosureOwnServerSecure": "Ha egy címet elmentett, a többelemű hozzáadási képernyőn beírt szöveg, valamint az ott megtekintésre kiválasztott fotók a(z) {host} szerverre kerülnek – amely az Ön szervere. Harmadik fél nem kapja meg ezeket, és a projektnek nincs kapcsolata azzal a géppel, így nem tud semmilyen garanciát vállalni arra vonatkozóan, hogy mit tárol az adott szerver. A kapcsolat titkosított.",
-  "@aiAssistDisclosureOwnServerSecure": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiAssistDisclosureOwnServerPlaintext": "Ha egy címet elmentett, a többelemű hozzáadási képernyőn beírt szöveg, valamint az ott megtekintésre kiválasztott fotók a(z) {host} címre kerülnek elküldésre — ez egy általad üzemeltetett szerver. Harmadik fél nem kapja meg ezeket, és a projektnek nincs kapcsolata azzal a géppel, így nem tud semmiféle garanciát vállalni arra vonatkozóan, hogy mit tárol az adott szerver. Ez a cím egyszerű HTTP-cím, így a kapcsolat nem titkosított: a telefon és a szerver közötti hálózaton bárki elolvashatja az elküldött adatokat.",
-  "@aiAssistDisclosureOwnServerPlaintext": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "aiAssistEndpointInvalidLabel": "Adjon meg egy http:// vagy https:// kezdetű címet",
   "aiAssistModelRequiredLabel": "Adja meg a szerver által használandó modell nevét.",
   "aiAssistEndpointPublicPlaintextLabel": "Ez a cím nyilvános és titkosítatlan, ezért az oda érkező kéréseket elutasítja a rendszer. Használjon https-t vagy egy privát címet.",

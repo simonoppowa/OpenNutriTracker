@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
@@ -58,6 +59,7 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
@@ -98,6 +100,11 @@ class _FakeRecipesBloc extends Fake implements RecipesBloc {
   void add(RecipesEvent event) {}
 }
 
+class _FakePreparedFoodBloc extends Fake implements PreparedFoodBloc {
+  @override
+  void add(PreparedFoodEvent event) {}
+}
+
 class _FakeCustomMealsBloc extends Fake implements CustomMealsBloc {
   @override
   void add(CustomMealsEvent event) {}
@@ -123,6 +130,8 @@ class _KcalGoal extends Fake implements GetKcalGoalUsecase {
     UserEntity? userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
+    DateTime? day,
+    bool applySchedule = true,
   }) async => 2000;
 }
 
@@ -224,6 +233,7 @@ void main() {
     final getIntake = GetIntakeUsecase(
       intakeRepository,
       RecipeRepository(RecipeDataSource(db)),
+      HiddenRecentDataSource(db),
     );
     trendsBloc = _RecordingTrendsBloc();
 
@@ -247,6 +257,7 @@ void main() {
       )
       ..registerSingleton<AddIntakeUsecase>(AddIntakeUsecase(intakeRepository))
       ..registerSingleton<AddTrackedDayUsecase>(addTrackedDay)
+      ..registerSingleton<GetTrackedDayUsecase>(getTrackedDay)
       ..registerSingleton<GetKcalGoalUsecase>(_KcalGoal())
       ..registerSingleton<GetMacroGoalUsecase>(_MacroGoals())
       ..registerSingleton<LogUserActivityUsecase>(
@@ -262,6 +273,7 @@ void main() {
       ..registerSingleton<HomeBloc>(_FakeHomeBloc())
       ..registerSingleton<ProfileBloc>(_FakeProfileBloc())
       ..registerSingleton<RecipesBloc>(_FakeRecipesBloc())
+      ..registerSingleton<PreparedFoodBloc>(_FakePreparedFoodBloc())
       ..registerSingleton<CustomMealsBloc>(_FakeCustomMealsBloc())
       ..registerSingleton<SettingsBloc>(_FakeSettingsBloc())
       ..registerSingleton<TrendsBloc>(trendsBloc)
