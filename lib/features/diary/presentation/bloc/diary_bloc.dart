@@ -72,6 +72,7 @@ class DiaryBloc extends Bloc<DiaryEvent, DiaryState> {
         daysWithEntries: daysWithEntries,
         showMealMacros: showMealMacros,
         showActivityTracking: showActivityTracking,
+        showCustomTrackers: config.customTrackersEnabled,
       ));
     }
 

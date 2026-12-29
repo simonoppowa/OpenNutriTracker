@@ -32,6 +32,10 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 class DiaryPage extends StatefulWidget {
+  /// How far the calendar goes back and ahead of today.
+  // #292: Extended from 356 days (~1 year) to 5 years so old entries are never truncated
+  static const calendarDuration = Duration(days: 365 * 5);
+
   /// Holds the day the user picked, null while the Diary is on "today". The
   /// main screen passes its own, so its + button logs to the day shown.
   final ValueNotifier<DateTime?>? pickedDay;
@@ -50,8 +54,6 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
   late MealDetailBloc _mealDetailBloc;
   late ActivityDetailBloc _activityDetailBloc;
 
-  // #292: Extended from 356 days (~1 year) to 5 years so old entries are never truncated
-  static const _calendarDurationDays = Duration(days: 365 * 5);
   // Derive today from the DiaryBloc so the "jump to today" button and swipe
   // clamp honour the configured day-start offset (otherwise between midnight
   // and e.g. 4 am Home and Diary disagree on which day is "today").
@@ -131,6 +133,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
             state.usesImperialUnits,
             state.showMealMacros,
             state.showActivityTracking,
+            state.showCustomTrackers,
             state.daysWithEntries,
           );
         }
@@ -173,6 +176,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     bool usesImperialUnits,
     bool showMealMacros,
     bool showActivityTracking,
+    bool showCustomTrackers,
     Set<String> daysWithEntries,
   ) {
     final list = ListView(
@@ -182,7 +186,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
           trackedDaysMap: trackedDaysMap,
           daysWithEntries: daysWithEntries,
           onDateSelected: _onDateSelected,
-          calendarDurationDays: _calendarDurationDays,
+          calendarDurationDays: DiaryPage.calendarDuration,
           currentDate: _currentDate,
           selectedDate: _selectedDate,
           focusedDate: _focusedDate,
@@ -275,6 +279,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
                 usesImperialUnits: usesImperialUnits,
                 showMealMacros: showMealMacros,
                 showActivityTracking: showActivityTracking,
+                showCustomTrackers: showCustomTrackers,
                 breakfastKcalTarget: state.breakfastKcalTarget,
                 lunchKcalTarget: state.lunchKcalTarget,
                 dinnerKcalTarget: state.dinnerKcalTarget,
@@ -395,7 +400,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     final delta = velocity < 0 ? 1 : -1;
     final next = DateUtils.addDaysToDate(_selectedDate, delta);
     // The date only: the hours can be off by a clock change in between.
-    final first = DateUtils.dateOnly(today.subtract(_calendarDurationDays));
+    final first = DateUtils.dateOnly(today.subtract(DiaryPage.calendarDuration));
     final outOfReach =
         delta > 0 ? next.isAfter(today) : next.isBefore(first);
     if (!outOfReach) _onDateSelected(next, trackedDaysMap);

@@ -450,7 +450,8 @@ const _number = r'-?\d+(?:[.,]\d+)?';
 /// 330 ml beer`, `eggs x2`. An `x` with more letters against it is part of a
 /// word: `100xyz toast`, `2 x-large eggs`. A share is no amount: `2 % milk`.
 ///
-/// After the food a `1/2` needs a unit, since `牛乳1/2` is a kind of milk.
+/// After the food a `1/2` needs a unit or a [_pieceCounter], since `牛乳1/2` is
+/// a kind of milk.
 final _leadingQuantity = RegExp(
   '^(?<sign>-?)$_multipliedNumber'
   '(?:$_unitAndFactor|\\s*$_times)?'
@@ -462,10 +463,17 @@ final _trailingQuantity = RegExp(
   '^(?<food>.+?)'
   '(?:\\s+|(?<=$_unspacedScript)(?!(?<=$_kanaMark)-)|(?=[×*]))'
   '(?<sign>-?)(?:$_times\\s*(?=$_unsigned\\s*\$))?$_multipliedNumber'
-  '(?:$_unitAndFactor|(?<!/\\d+)(?:\\s*$_times)?)\\s*\$',
+  '(?:$_unitAndFactor|\\s*$_pieceCounter|(?<!/\\d+)(?:\\s*$_times)?)\\s*\$',
   caseSensitive: false,
   unicode: true,
 );
+
+/// "Piece" as Korean, Japanese and Chinese write it after a count: `계란 2개`,
+/// `卵2個`, `鸡蛋2个`. It says no more than the number does, so it is dropped.
+///
+/// Only this one. A cup or a slice (`커피 2잔`, `パン2枚`) is a portion, and
+/// dropping its name would log it as something else.
+const _pieceCounter = '[개個个]';
 
 /// `330`, `3 x 330`, `1½` or `1 1/2`.
 ///

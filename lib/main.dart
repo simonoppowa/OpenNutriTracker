@@ -42,6 +42,7 @@ import 'package:opennutritracker/features/activity_detail/activity_detail_screen
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/screens/bulk_add_screen.dart';
 import 'package:opennutritracker/features/add_activity/presentation/add_activity_screen.dart';
+import 'package:opennutritracker/features/custom_trackers/presentation/manage_custom_trackers_screen.dart';
 import 'package:opennutritracker/features/add_activity/presentation/describe_activity_screen.dart';
 import 'package:opennutritracker/features/diary/presentation/period_summary_screen.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/edit_meal_screen.dart';
@@ -61,6 +62,7 @@ import 'package:opennutritracker/features/recipes/presentation/screens/recipes_p
 import 'package:opennutritracker/features/home/presentation/screens/import_activity_scanner_screen.dart';
 import 'package:opennutritracker/features/home/presentation/screens/import_meal_scanner_screen.dart';
 import 'package:opennutritracker/features/scanner/scanner_screen.dart';
+import 'package:opennutritracker/features/kept_barcodes/presentation/kept_barcodes_screen.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/tip_jar_cubit.dart';
@@ -534,6 +536,10 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
         NavigationOptions.bodyFatHistoryRoute: (context) =>
             const BodyFatHistoryScreen(),
         NavigationOptions.fastingRoute: (context) => const FastingScreen(),
+        NavigationOptions.keptBarcodesRoute: (context) =>
+            const KeptBarcodesScreen(),
+        NavigationOptions.manageCustomTrackersRoute: (context) =>
+            const ManageCustomTrackersScreen(),
         NavigationOptions.manageProfilesRoute: (context) =>
             const ManageProfilesScreen(),
         NavigationOptions.periodSummaryRoute: (context) =>

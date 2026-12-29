@@ -111,6 +111,18 @@ class ConfigRepository {
     await _configDataSource.setConfigFatGoalPct(fat);
   }
 
+  Future<void> setUserMacroGrams(
+    double carbs,
+    double protein,
+    double fat,
+  ) async {
+    await _configDataSource.setConfigMacroGoalGrams(carbs, protein, fat);
+  }
+
+  Future<void> setUserMacroGoalsInGrams(bool inGrams) async {
+    await _configDataSource.setConfigMacroGoalsInGrams(inGrams);
+  }
+
   Future<void> setConfigGoalSettings({
     required double? kcalAdjustment,
     required double? fixedKcalGoal,
@@ -119,6 +131,10 @@ class ConfigRepository {
     required double? fatGoalPct,
     required Map<String, int>? mealKcalSharesPct,
     required int? dailyWaterGoalMl,
+    required bool? macroGoalsInGrams,
+    required double? carbGoalGrams,
+    required double? proteinGoalGrams,
+    required double? fatGoalGrams,
     required Map<String, double>? nutrientGoals,
   }) async {
     await _configDataSource.setConfigGoalSettings(
@@ -129,6 +145,10 @@ class ConfigRepository {
       fatGoalPct: fatGoalPct,
       mealKcalSharesPct: mealKcalSharesPct,
       dailyWaterGoalMl: dailyWaterGoalMl,
+      macroGoalsInGrams: macroGoalsInGrams,
+      carbGoalGrams: carbGoalGrams,
+      proteinGoalGrams: proteinGoalGrams,
+      fatGoalGrams: fatGoalGrams,
       nutrientGoals: nutrientGoals,
     );
   }
@@ -247,6 +267,10 @@ class ConfigRepository {
 
   Future<void> setConfigFoodSourceToggles(Map<String, bool> toggles) async {
     await _configDataSource.setConfigFoodSourceToggles(toggles);
+  }
+
+  Future<void> setConfigCustomTrackersEnabled(bool enabled) async {
+    await _configDataSource.setConfigCustomTrackersEnabled(enabled);
   }
 
   Future<void> setConfigHealthImportEnabled(bool enabled) async {

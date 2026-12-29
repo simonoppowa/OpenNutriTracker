@@ -21,7 +21,8 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   ([HiveDBProvider.perProfileBoxNames]): each profile opts in for itself,
 ///   imports its own copy of a workout, and tracks its own watermark.
 ///   The boundary the profile's tracked-day rows are keyed by is here for
-///   the same reason: the rows are per-profile too. So is `isDemoData`:
+///   the same reason: the rows are per-profile too, as are the custom
+///   trackers and the switch that shows them. So is `isDemoData`:
 ///   it says whether *this* profile holds sample data, and onboarding a
 ///   second profile must not take the demo-mode banner off the first.
 ///   The choice to share recent foods is here too, which each profile makes
@@ -70,8 +71,13 @@ class ConfigDataSource {
       merged.healthDeletedExternalIds = profile.healthDeletedExternalIds;
       merged.healthDeletedWorkouts = profile.healthDeletedWorkouts;
       merged.trackedDaysOffsetMinutes = profile.trackedDaysOffsetMinutes;
+      merged.userMacroGoalsInGrams = profile.userMacroGoalsInGrams;
+      merged.userCarbGoalGrams = profile.userCarbGoalGrams;
+      merged.userProteinGoalGrams = profile.userProteinGoalGrams;
+      merged.userFatGoalGrams = profile.userFatGoalGrams;
       merged.isDemoData = profile.isDemoData;
       merged.userNutrientGoals = profile.userNutrientGoals;
+      merged.customTrackersEnabled = profile.customTrackersEnabled;
       merged.shareRecentFoods = profile.shareRecentFoods;
     } else {
       // Explicitly clear personal fields so they don't leak from the
@@ -91,8 +97,13 @@ class ConfigDataSource {
       merged.healthDeletedExternalIds = null;
       merged.healthDeletedWorkouts = null;
       merged.trackedDaysOffsetMinutes = null;
+      merged.userMacroGoalsInGrams = null;
+      merged.userCarbGoalGrams = null;
+      merged.userProteinGoalGrams = null;
+      merged.userFatGoalGrams = null;
       merged.isDemoData = null;
       merged.userNutrientGoals = null;
+      merged.customTrackersEnabled = null;
       merged.shareRecentFoods = null;
     }
     return merged;
@@ -294,6 +305,26 @@ class ConfigDataSource {
     await _update((c) => c.userFatGoalPct = fatGoalPct);
   }
 
+  /// #642: stores absolute macro goals and switches to them, in one write.
+  Future<void> setConfigMacroGoalGrams(
+    double carbGrams,
+    double proteinGrams,
+    double fatGrams,
+  ) async {
+    await _update((c) {
+      c.userMacroGoalsInGrams = true;
+      c.userCarbGoalGrams = carbGrams;
+      c.userProteinGoalGrams = proteinGrams;
+      c.userFatGoalGrams = fatGrams;
+    });
+  }
+
+  /// #642: switches between gram goals and the percentage split. The gram
+  /// values are kept either way, so switching back restores them.
+  Future<void> setConfigMacroGoalsInGrams(bool inGrams) async {
+    await _update((c) => c.userMacroGoalsInGrams = inGrams);
+  }
+
   Future<void> setConfigShowActivityTracking(bool show) async {
     await _update((c) => c.showActivityTracking = show);
   }
@@ -492,6 +523,10 @@ class ConfigDataSource {
     required double? fatGoalPct,
     required Map<String, int>? mealKcalSharesPct,
     required int? dailyWaterGoalMl,
+    required bool? macroGoalsInGrams,
+    required double? carbGoalGrams,
+    required double? proteinGoalGrams,
+    required double? fatGoalGrams,
     required Map<String, double>? nutrientGoals,
   }) async {
     await _update((c) {
@@ -504,11 +539,21 @@ class ConfigDataSource {
           ? null
           : Map<String, int>.from(mealKcalSharesPct);
       c.dailyWaterGoalMl = dailyWaterGoalMl;
+      c.userMacroGoalsInGrams = macroGoalsInGrams;
+      c.userCarbGoalGrams = carbGoalGrams;
+      c.userProteinGoalGrams = proteinGoalGrams;
+      c.userFatGoalGrams = fatGoalGrams;
       // An empty map stays one: cleared, not never set (#1316).
       c.userNutrientGoals = nutrientGoals == null
           ? null
           : Map<String, double>.from(nutrientGoals);
     });
+  }
+
+  /// Shows or hides the active profile's custom trackers (#1304). What was
+  /// logged on them stays stored either way.
+  Future<void> setConfigCustomTrackersEnabled(bool enabled) async {
+    await _update((c) => c.customTrackersEnabled = enabled);
   }
 
   Future<void> setFastingWarningAcknowledged(bool acknowledged) async {

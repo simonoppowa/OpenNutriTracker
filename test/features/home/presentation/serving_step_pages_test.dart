@@ -17,6 +17,7 @@ import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
+import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
@@ -66,6 +67,7 @@ import 'package:provider/provider.dart';
 
 import '../../../fixture/user_entity_fixtures.dart';
 import '../../../helpers/fake_hive_db_provider.dart';
+import '../../../helpers/fake_kept_barcodes.dart';
 import '../../../helpers/hive_test_setup.dart';
 import '../../../helpers/test_l10n.dart';
 
@@ -296,6 +298,7 @@ void main() {
       ..registerFactory<MealDetailBloc>(_FakeMealDetailBloc.new)
       ..registerFactory<ActivityDetailBloc>(_FakeActivityDetailBloc.new)
       ..registerFactory<ImportWorkoutsUsecase>(_NoImport.new)
+      ..registerSingleton<KeptBarcodeRepository>(FakeKeptBarcodeRepository())
       ..registerFactory<FastingBloc>(_NoFasting.new);
 
     tester.view.physicalSize = const Size(393, 3000);

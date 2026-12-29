@@ -74,6 +74,23 @@ class AddConfigUsecase {
     );
   }
 
+  /// #642: absolute macro goals in grams; switches to them.
+  Future<void> setConfigMacroGoalGrams(
+    double carbGrams,
+    double proteinGrams,
+    double fatGrams,
+  ) async {
+    await _configRepository.setUserMacroGrams(
+      carbGrams,
+      proteinGrams,
+      fatGrams,
+    );
+  }
+
+  Future<void> setConfigMacroGoalsInGrams(bool inGrams) async {
+    await _configRepository.setUserMacroGoalsInGrams(inGrams);
+  }
+
   Future<void> setConfigShowActivityTracking(bool show) async {
     await _configRepository.setConfigShowActivityTracking(show);
   }
@@ -150,6 +167,10 @@ class AddConfigUsecase {
 
   Future<void> setConfigIsDemoData(bool isDemoData) async {
     await _configRepository.setIsDemoData(isDemoData);
+  }
+
+  Future<void> setConfigCustomTrackersEnabled(bool enabled) async {
+    await _configRepository.setConfigCustomTrackersEnabled(enabled);
   }
 
   Future<void> setConfigHealthImportEnabled(bool enabled) async {

@@ -6,6 +6,7 @@ import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
+import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 
 class ConfigEntity extends Equatable {
   // #150: keys for the per-meal kcal share map. Kept as plain strings rather
@@ -45,6 +46,11 @@ class ConfigEntity extends Equatable {
   final double? userCarbGoalPct;
   final double? userProteinGoalPct;
   final double? userFatGoalPct;
+  // #642: absolute macro goals. See [macroGramGoals] for the ones in effect.
+  final bool userMacroGoalsInGrams;
+  final double? userCarbGoalGrams;
+  final double? userProteinGoalGrams;
+  final double? userFatGoalGrams;
   final bool showActivityTracking;
   final bool showMealMacros;
   final bool showMealKcalTargets; // #1642
@@ -195,6 +201,9 @@ class ConfigEntity extends Equatable {
   /// #1758: less spacing on Home and in the Diary. Device-wide, off unless
   /// switched on.
   final bool compactLayout;
+  /// #1304: whether the active profile's custom trackers are shown. Off until
+  /// the user switches them on; off again keeps what was logged.
+  final bool customTrackersEnabled;
 
   /// Which revision of the privacy policy the user has been shown a *notice*
   /// about. Zero for every install that predates the field, which is exactly
@@ -269,6 +278,10 @@ class ConfigEntity extends Equatable {
     this.userCarbGoalPct,
     this.userProteinGoalPct,
     this.userFatGoalPct,
+    this.userMacroGoalsInGrams = false,
+    this.userCarbGoalGrams,
+    this.userProteinGoalGrams,
+    this.userFatGoalGrams,
     this.showActivityTracking = true,
     this.showMealMacros = true,
     this.showMealKcalTargets = true,
@@ -302,6 +315,7 @@ class ConfigEntity extends Equatable {
     this.defaultToRawFoodUnits = false,
     this.shareRecentFoods = false,
     this.compactLayout = false,
+    this.customTrackersEnabled = false,
   });
 
   /// The multiplier the importer actually applies. Falls back to crediting
@@ -388,6 +402,10 @@ class ConfigEntity extends Equatable {
     userCarbGoalPct: dbo.userCarbGoalPct,
     userProteinGoalPct: dbo.userProteinGoalPct,
     userFatGoalPct: dbo.userFatGoalPct,
+    userMacroGoalsInGrams: dbo.userMacroGoalsInGrams ?? false,
+    userCarbGoalGrams: dbo.userCarbGoalGrams,
+    userProteinGoalGrams: dbo.userProteinGoalGrams,
+    userFatGoalGrams: dbo.userFatGoalGrams,
     showActivityTracking: dbo.showActivityTracking ?? true,
     showMealMacros: dbo.showMealMacros ?? true,
     showMealKcalTargets: dbo.showMealKcalTargets ?? true,
@@ -433,6 +451,16 @@ class ConfigEntity extends Equatable {
     defaultToRawFoodUnits: dbo.defaultToRawFoodUnits ?? false,
     shareRecentFoods: dbo.shareRecentFoods ?? false,
     compactLayout: dbo.compactLayout ?? false,
+    customTrackersEnabled: dbo.customTrackersEnabled ?? false,
+  );
+
+  /// The gram macro goals in effect (#642), or null when the percentage
+  /// split applies: gram mode is off, or a stored value is invalid.
+  MacroGrams? get macroGramGoals => MacroGramGoals.effective(
+    inGrams: userMacroGoalsInGrams,
+    carbs: userCarbGoalGrams,
+    protein: userProteinGoalGrams,
+    fat: userFatGoalGrams,
   );
 
   /// Returns the recommended kcal target for [mealKey] given a daily goal.
@@ -516,6 +544,10 @@ class ConfigEntity extends Equatable {
     userCarbGoalPct,
     userProteinGoalPct,
     userFatGoalPct,
+    userMacroGoalsInGrams,
+    userCarbGoalGrams,
+    userProteinGoalGrams,
+    userFatGoalGrams,
     showActivityTracking,
     showMealMacros,
     showMealKcalTargets,
@@ -549,5 +581,6 @@ class ConfigEntity extends Equatable {
     defaultToRawFoodUnits,
     shareRecentFoods,
     compactLayout,
+    customTrackersEnabled,
   ];
 }

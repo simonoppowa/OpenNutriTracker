@@ -535,6 +535,11 @@ void main() {
       final archive = await export();
       expect(goalSettingsIn(archive).keys, {
         ..._oldGoals.keys,
+        // The gram macro goals (#642), written as null without gram goals.
+        'macroGoalsInGrams',
+        'carbGoalGrams',
+        'proteinGoalGrams',
+        'fatGoalGrams',
         'fixedKcalGoal',
         'weeklyWeightGoalKg',
         'caloriesTaperEnabled',

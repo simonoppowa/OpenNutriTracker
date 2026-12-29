@@ -82,11 +82,7 @@ class ActivityDetailBloc
       final user = await _getUserUsecase.getUserData();
       final totalBurnedKcal = isCustom
           ? 0.0
-          : getTotalKcalBurned(
-              user,
-              event.physicalActivity,
-              quantityDefault,
-            );
+          : getTotalKcalBurned(user, event.physicalActivity, quantityDefault);
 
       emit(
         ActivityDetailLoadedState(
@@ -296,15 +292,19 @@ class ActivityDetailBloc
           before.calorieGoal + kcal,
         ),
       );
+      // A day whose macro goals were set in grams gives no macro credit
+      // for activities (#642).
+      final credit = MacroGramGoals.activityShare(
+        kcal,
+        gramGoals: before.macroGoalsInGrams ?? false,
+      );
       await attempt(
-        () => _addTrackedDayUsecase.updateDayMacroGoals(
+        () => _addTrackedDayUsecase.restoreDayMacroGoals(
           day,
-          carbsGoal: plus(before.carbsGoal, MacroCalc.getTotalCarbsGoal(kcal)),
-          fatGoal: plus(before.fatGoal, MacroCalc.getTotalFatsGoal(kcal)),
-          proteinGoal: plus(
-            before.proteinGoal,
-            MacroCalc.getTotalProteinsGoal(kcal),
-          ),
+          carbsGoal: plus(before.carbsGoal, credit.carbs),
+          fatGoal: plus(before.fatGoal, credit.fat),
+          proteinGoal: plus(before.proteinGoal, credit.protein),
+          inGrams: before.macroGoalsInGrams,
         ),
       );
     } else if (left.isNotEmpty) {
@@ -349,16 +349,7 @@ class ActivityDetailBloc
     }
     onBefore(await _getTrackedDayUsecase?.getTrackedDay(day));
 
-    final carbsIncrease = MacroCalc.getTotalCarbsGoal(caloriesBurned);
-    final fatIncrease = MacroCalc.getTotalFatsGoal(caloriesBurned);
-    final proteinIncrease = MacroCalc.getTotalProteinsGoal(caloriesBurned);
-
     await _addTrackedDayUsecase.increaseDayCalorieGoal(day, caloriesBurned);
-    await _addTrackedDayUsecase.increaseDayMacroGoals(
-      day,
-      carbsAmount: carbsIncrease,
-      fatAmount: fatIncrease,
-      proteinAmount: proteinIncrease,
-    );
+    await _addTrackedDayUsecase.addDayActivityMacroGoals(day, caloriesBurned);
   }
 }

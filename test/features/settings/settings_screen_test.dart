@@ -17,6 +17,9 @@ import 'package:opennutritracker/features/add_meal/domain/usecase/probe_ai_endpo
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:opennutritracker/features/diary_import/domain/usecase/import_diary_history_usecase.dart';
+import 'package:opennutritracker/features/diary_import/presentation/diary_import_cubit.dart';
+import 'package:opennutritracker/features/diary_import/presentation/diary_import_screen.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
@@ -40,10 +43,15 @@ import '../../helpers/test_l10n.dart';
 /// real one renders — and skips Hive, `package_info`, and the cache size
 /// read, none of which are what these tests are about.
 class _FakeSettingsBloc extends Fake implements SettingsBloc {
-  _FakeSettingsBloc({this.accentColor, this.useMaterialYou = false});
+  _FakeSettingsBloc({
+    this.accentColor,
+    this.useMaterialYou = false,
+    this.customTrackersEnabled = false,
+  });
 
   final int? accentColor;
   final bool useMaterialYou;
+  final bool customTrackersEnabled;
 
   @override
   SettingsState get state => SettingsLoadedState(
@@ -53,6 +61,7 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
     false,
     accentColor: accentColor,
     useMaterialYou: useMaterialYou,
+    customTrackersEnabled: customTrackersEnabled,
   );
 
   @override
@@ -69,6 +78,15 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   @override
   Future<void> setShowMealMacros(bool showMealMacros) =>
       (mealMacrosSaved = Completer<void>()).future;
+
+  final savedCustomTrackers = <bool>[];
+  Completer<void>? customTrackersSaved;
+
+  @override
+  Future<void> setCustomTrackersEnabled(bool enabled) {
+    savedCustomTrackers.add(enabled);
+    return (customTrackersSaved = Completer<void>()).future;
+  }
 
   final List<bool> compactLayouts = [];
   Completer<void>? compactLayoutSaved;
@@ -118,6 +136,9 @@ class _FakeTrendsBloc extends Fake implements TrendsBloc {
   @override
   void add(TrendsEvent event) {}
 }
+
+class _FakeImportDiaryHistoryUsecase extends Fake
+    implements ImportDiaryHistoryUsecase {}
 
 /// Nothing is configured, which is the state a user arrives in from a
 /// rejected key or a refused destination.
@@ -413,6 +434,26 @@ void main() {
     expect(find.byType(AiAssistDialog), findsOneWidget);
   });
 
+  testWidgets('the diary import opens from its tile (#1641)', (tester) async {
+    locator.registerFactory(
+      () => DiaryImportCubit(_FakeImportDiaryHistoryUsecase()),
+    );
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    final tile = find.bySemanticsIdentifier('settings-diary-import');
+    await tester.scrollUntilVisible(
+      tile,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(find.byType(DiaryImportScreen), findsOneWidget);
+  });
+
   testWidgets('opened from its own tile, the dialog closes back onto '
       'Settings (#1471)', (tester) async {
     // The other half of #1471: only a route pushed to host the dialog
@@ -600,6 +641,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
     await tester.tap(tile);
     await tester.pumpAndSettle();
 
@@ -612,6 +654,53 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(diaryBloc.added, contains(isA<LoadDiaryYearEvent>()));
+  });
+
+  testWidgets('switching the custom trackers on reloads the Diary once it is '
+      'stored (#1304)', (tester) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    final tile = find.text(l10nEn.customTrackersLabel);
+    await tester.scrollUntilVisible(
+      tile,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(l10nEn.manageCustomTrackersLabel), findsNothing);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+
+    final settingsBloc = locator<SettingsBloc>() as _FakeSettingsBloc;
+    final diaryBloc = locator<DiaryBloc>() as _FakeDiaryBloc;
+    expect(settingsBloc.savedCustomTrackers, [true]);
+    expect(diaryBloc.added, isEmpty);
+
+    settingsBloc.customTrackersSaved!.complete();
+    await tester.pumpAndSettle();
+    expect(diaryBloc.added, contains(isA<LoadDiaryYearEvent>()));
+  });
+
+  testWidgets('switched on, the custom trackers can be managed from the '
+      'settings and switched off again', (tester) async {
+    final settingsBloc = _FakeSettingsBloc(customTrackersEnabled: true);
+    locator.unregister<SettingsBloc>();
+    locator.registerSingleton<SettingsBloc>(settingsBloc);
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text(l10nEn.manageCustomTrackersLabel),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text(l10nEn.customTrackersLabel));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10nEn.customTrackersLabel));
+    await tester.pump();
+
+    expect(settingsBloc.savedCustomTrackers, [false]);
   });
 
   testWidgets('Compact layout is off, and switches Home and the Diary once '
@@ -677,6 +766,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
     expect(tester.widget<SwitchListTile>(tile).value, isTrue);
     expect(
       find.byWidgetPredicate(

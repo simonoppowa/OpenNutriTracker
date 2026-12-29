@@ -259,6 +259,20 @@ class ConfigDBO extends HiveObject {
   // `ConfigDataSource._readMerged`. Null means off.
   @HiveField(69)
   bool? compactLayout;
+
+  // #642: macro goals as absolute grams instead of a split of the kcal goal.
+  // Per profile, so all four are in the personal-field overlay in
+  // `ConfigDataSource._readMerged`. Null or false means the split applies.
+  // The grams are kept when the user switches back to the split, so
+  // switching to grams again restores them. 43 is taken by #1553.
+  @HiveField(44)
+  bool? userMacroGoalsInGrams;
+  @HiveField(45)
+  double? userCarbGoalGrams;
+  @HiveField(46)
+  double? userProteinGoalGrams;
+  @HiveField(47)
+  double? userFatGoalGrams;
   // #538: whether the daily reminder is left out on a day that already has
   // food logged. Device-wide, like the reminder itself. Null means no, so an
   // existing install keeps its reminder every day. Fields 43 to 61 are used
@@ -276,6 +290,13 @@ class ConfigDBO extends HiveObject {
   // changes.
   @HiveField(48)
   Map<String, double>? userNutrientGoals;
+
+  // #1304: whether the custom trackers are switched on. Per profile
+  // (`ConfigDataSource._readMerged`), as the trackers are, so that a second
+  // person on the device does not get them by the first one's choice. Null
+  // means off. Field 76 because open changes claim the ones up to it.
+  @HiveField(76)
+  bool? customTrackersEnabled;
 
   ConfigDBO(
     this.hasAcceptedDisclaimer,
@@ -321,10 +342,15 @@ class ConfigDBO extends HiveObject {
     this.showMealKcalTargets,
     this.trendsChartOrder,
     this.userFixedKcalGoal,
+    this.userMacroGoalsInGrams,
+    this.userCarbGoalGrams,
+    this.userProteinGoalGrams,
+    this.userFatGoalGrams,
     this.reminderSkipsLoggedDays,
     this.userNutrientGoals,
     this.shareRecentFoods,
     this.compactLayout,
+    this.customTrackersEnabled,
   });
 
   factory ConfigDBO.empty() =>

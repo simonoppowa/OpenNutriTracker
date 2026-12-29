@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
@@ -29,6 +30,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../fixture/physical_activity_entity_fixtures.dart';
+import 'fake_kept_barcodes.dart';
 
 /// Home and the Diary, each showing the same logged day, for tests about how
 /// the two screens are laid out.
@@ -254,6 +256,7 @@ Future<CompactLayoutProvider> pumpDayScreen(
       ),
     )
     ..registerSingleton<ImportWorkoutsUsecase>(_FakeImportWorkouts())
+    ..registerSingleton<KeptBarcodeRepository>(FakeKeptBarcodeRepository())
     ..registerFactory<MealDetailBloc>(_FakeMealDetailBloc.new)
     ..registerFactory<ActivityDetailBloc>(_FakeActivityDetailBloc.new)
     ..registerFactory<FastingBloc>(_FakeFastingBloc.new);

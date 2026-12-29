@@ -31,6 +31,7 @@ import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:opennutritracker/features/diary_import/presentation/diary_import_screen.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
@@ -407,6 +408,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _diaryBloc.add(const LoadDiaryYearEvent());
                     },
                   ),
+                  // #1304: off by default. Off again hides the trackers and
+                  // keeps what was logged on them.
+                  _SettingsSwitchTile(
+                    identifier: 'settings-custom-trackers',
+                    palette: palette,
+                    icon: Icons.add_task_rounded,
+                    title: S.of(context).customTrackersLabel,
+                    subtitle: S.of(context).settingsCustomTrackersSubtitle,
+                    value: state.customTrackersEnabled,
+                    onChanged: (bool value) async {
+                      // Both reloads below read the flag back.
+                      await _settingsBloc.setCustomTrackersEnabled(value);
+                      _settingsBloc.add(LoadSettingsEvent());
+                      _diaryBloc.add(const LoadDiaryYearEvent());
+                    },
+                  ),
+                  if (state.customTrackersEnabled)
+                    SettingsTile(
+                      identifier: 'settings-manage-custom-trackers',
+                      palette: palette,
+                      icon: Icons.checklist_rounded,
+                      title: S.of(context).manageCustomTrackersLabel,
+                      showChevron: true,
+                      onTap: () async {
+                        await Navigator.of(context).pushNamed(
+                          NavigationOptions.manageCustomTrackersRoute,
+                        );
+                        _calendarDayBloc.add(const RefreshCalendarDayEvent());
+                      },
+                    ),
                   _SettingsSwitchTile(
                     palette: palette,
                     icon: Icons.bar_chart_rounded,
@@ -670,6 +701,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: Icons.import_export_rounded,
                     title: S.of(context).exportImportAppDataLabel,
                     onTap: () => _showExportImportDialog(context),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-diary-import',
+                    palette: palette,
+                    icon: Icons.history_rounded,
+                    title: S.of(context).diaryImportTitle,
+                    showChevron: true,
+                    onTap: () => _openDiaryImportScreen(context),
                   ),
                   SettingsTile(
                     palette: palette,
@@ -1266,6 +1305,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => const FoodSourcesScreen()));
+  }
+
+  void _openDiaryImportScreen(BuildContext context) {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const DiaryImportScreen()));
   }
 
   void _openHealthSyncScreen(BuildContext context) {

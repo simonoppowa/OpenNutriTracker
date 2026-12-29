@@ -23,6 +23,7 @@ class NavigationOptions {
   static const weightHistoryRoute = "weightHistory";
   static const waistHistoryRoute = "waistHistory";
   static const bodyFatHistoryRoute = "bodyFatHistory";
+  static const manageCustomTrackersRoute = "manageCustomTrackers";
   static const fastingRoute = "fasting";
   static const accentColourRoute = "accentColour";
 
@@ -30,5 +31,6 @@ class NavigationOptions {
   /// screen from outside the app — see `HealthRationaleService` (#927).
   static const healthSyncRoute = "healthSync";
   static const manageProfilesRoute = "manageProfiles";
+  static const keptBarcodesRoute = "keptBarcodes";
   static const periodSummaryRoute = "periodSummary";
 }
