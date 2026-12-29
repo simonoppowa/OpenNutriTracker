@@ -683,4 +683,78 @@ void main() {
     await settle(tester);
     expect(reloads, 2);
   });
+
+  group(
+    'a profile switch the write waited behind drops it, and it says so:',
+    () {
+      /// Confirms the open dialog while a switch is queued ahead of the write.
+      Future<void> confirmBehindSwitch(
+        WidgetTester tester,
+        String button,
+      ) async {
+        final release = Completer<void>();
+        // The lock is global: held on, it would hang the tests after this one.
+        addTearDown(() {
+          if (!release.isCompleted) release.complete();
+        });
+        final held = withTrackedDayLock(() => release.future);
+        final switched = withProfileSwitchLock(() async {});
+        await tester.tap(find.text(button));
+        await settle(tester);
+        release.complete();
+        await settle(tester);
+        await held;
+        await switched;
+      }
+
+      void expectNothingChanged() {
+        expect(find.text(l10nEn.infoEntryProfileChangedLabel), findsOneWidget);
+        expect(intakeBox.values.single.amount, 100);
+        expect(activityBox.values.single.duration, 30);
+        expect(rowOf(today)!.caloriesTracked, 500);
+        expect(rowOf(today)!.calorieGoal, 2000);
+      }
+
+      Future<void> openToday(WidgetTester tester) async {
+        await setUpDiary(yesterdayHasRow: false, entriesToday: true);
+        await pumpDiary(tester);
+      }
+
+      testWidgets('deleting a food', (tester) async {
+        await openToday(tester);
+        await tester.longPress(find.text('Toast'));
+        await settle(tester);
+        await confirmBehindSwitch(tester, l10nEn.dialogOKLabel);
+        expectNothingChanged();
+      });
+
+      testWidgets('editing a food', (tester) async {
+        await openToday(tester);
+        await tester.tap(find.text('Toast'));
+        await settle(tester);
+        await tester.enterText(find.byType(TextFormField), '50');
+        await confirmBehindSwitch(tester, l10nEn.dialogOKLabel);
+        expectNothingChanged();
+      });
+
+      testWidgets('deleting an activity', (tester) async {
+        await openToday(tester);
+        await tester.ensureVisible(find.byType(ActivityCard));
+        await tester.longPress(find.byType(ActivityCard));
+        await settle(tester);
+        await confirmBehindSwitch(tester, l10nEn.dialogOKLabel);
+        expectNothingChanged();
+      });
+
+      testWidgets('editing an activity', (tester) async {
+        await openToday(tester);
+        await tester.ensureVisible(find.byType(ActivityCard));
+        await tester.tap(find.byType(ActivityCard));
+        await settle(tester);
+        await tester.enterText(find.byType(TextFormField), '60');
+        await confirmBehindSwitch(tester, l10nEn.dialogOKLabel);
+        expectNothingChanged();
+      });
+    },
+  );
 }

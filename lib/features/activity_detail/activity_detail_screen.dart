@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/duration_display.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -222,7 +223,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                         // hide it.
                         if (!activityEntity.isCustom)
                           Text(
-                            ' / ${totalQuantity.toInt()} ${S.of(context).minuteShortLabel}',
+                            ' / ${formatMinutes(S.of(context), totalQuantity)}',
                             style: text.titleMedium?.copyWith(
                               color: palette.textMuted,
                             ),

@@ -73,7 +73,7 @@ class _SetHeightDialogState extends State<SetHeightDialog> {
                     height: 100,
                     minValue: minHeight,
                     maxValue: maxHeight,
-                    divisions: 400,
+                    divisions: heightDivisions(widget.userHeightCm, false),
                     suffix: S.of(context).cmLabel,
                     onChanged: (value) {
                       setState(() {

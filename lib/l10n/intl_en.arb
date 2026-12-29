@@ -725,6 +725,8 @@
   "importActivityConfirmContent": "These activities will be added to today.",
   "importActivityConfirmTitle": "Import {count} activities?",
   "importActivityLabel": "Import shared workout",
+  "importActivitySkippedLabel": "{count, plural, one{1 activity could not be imported.} other{{count} activities could not be imported.}}",
+  "@importActivitySkippedLabel": { "placeholders": { "count": { "type": "int" } } },
   "importActivitySuccessLabel": "Workout imported",
   "importCustomFoodDataDescription": "Import your own meals from a CSV file or by pasting JSON. Download a sample to see the expected shape and required fields.",
   "importCustomFoodDataLabel": "Import Custom Meal Data",
@@ -771,6 +773,14 @@
   "inconsistentNutritionWarningTitle": "Numbers don't quite line up",
   "infoAddedActivityLabel": "Added new activity",
   "infoAddedIntakeLabel": "Added new intake",
+  "infoEntryNotChangedLabel": "No change made: it couldn't be saved.",
+  "@infoEntryNotChangedLabel": {
+    "description": "Snackbar on Home and in the Diary when editing or deleting logged foods or activities failed. The entries are as they were, so the user can try again."
+  },
+  "infoEntryProfileChangedLabel": "No change made: the profile changed.",
+  "@infoEntryProfileChangedLabel": {
+    "description": "Snackbar on Home and in the Diary when the active profile was switched before an edit or a delete of logged foods or activities was stored, so neither profile changed."
+  },
   "infoIntakeNotSavedLabel": "Not added: it couldn't be saved.",
   "@infoIntakeNotSavedLabel": {
     "description": "Snackbar on the food page when tapping Add failed to save the food. The page stays open so the user can try again."
@@ -1016,6 +1026,11 @@
   "onboardingTryDemoSubtitle": "Skip setup and explore the app with sample data. Accept the privacy policy first.",
   "onboardingTryDemoDisclaimer": "Uses only fictional sample data. Crash reports stay off unless you enable them later. Sample photos and food search may use the network.",
   "onboardingTryDemoError": "Couldn't set up the demo. Please try again.",
+  "onboardingRestoreBackupLabel": "Restore from backup",
+  "onboardingRestoreBackupSubtitle": "Moving from another phone? Pick the .zip you exported in Settings. Backups leave out your height, weight, birthday and goal, so you enter those next.",
+  "onboardingBlockedRestorePolicySnack": "Accept the privacy policy to restore a backup",
+  "onboardingRestoreSuccessSnack": "Backup restored. Enter your body details to finish setting up.",
+  "onboardingRestoreProfileHasDataSnack": "This profile is already set up. Import the backup from Settings instead.",
   "onboardingWeightExampleHintKg": "e.g. 60",
   "onboardingWeightExampleHintLbs": "e.g. 132",
   "onboardingWeightQuestionSubtitle": "What's your current weight?",

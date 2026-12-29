@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/notification_service.dart';
+import 'package:opennutritracker/features/fasting/data/repository/fasting_repository.dart';
 import 'package:opennutritracker/features/fasting/domain/fasting_end_time.dart';
 import 'package:opennutritracker/features/fasting/presentation/bloc/fasting_bloc.dart';
 import 'package:opennutritracker/features/fasting/presentation/widgets/fasting_warning_dialog.dart';
@@ -132,7 +134,15 @@ class _FastingScreenState extends State<FastingScreen> {
             return _buildActive(context, l10n, state);
           }
           if (state is FastingCompleted) {
-            return _buildCompleted(context, l10n);
+            // Centred while it fits, scrolling once a large font needs more.
+            return LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: _buildCompleted(context, l10n),
+                ),
+              ),
+            );
           }
           return const SizedBox.shrink();
         },
@@ -155,7 +165,13 @@ class _FastingScreenState extends State<FastingScreen> {
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final textTheme = Theme.of(context).textTheme;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(Dimens.spacing20),
+      key: const ValueKey('fasting-idle'),
+      padding: EdgeInsets.fromLTRB(
+        Dimens.spacing20,
+        Dimens.spacing20,
+        Dimens.spacing20,
+        Dimens.spacing20 + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -358,8 +374,15 @@ class _FastingScreenState extends State<FastingScreen> {
     final progress = state.target.inSeconds == 0
         ? 0.0
         : (state.elapsed.inSeconds / state.target.inSeconds).clamp(0.0, 1.0);
-    return Padding(
-      padding: const EdgeInsets.all(Dimens.spacing24),
+    return SingleChildScrollView(
+      // Its own key, so that a started fast does not open scrolled down.
+      key: const ValueKey('fasting-active'),
+      padding: EdgeInsets.fromLTRB(
+        Dimens.spacing24,
+        Dimens.spacing24,
+        Dimens.spacing24,
+        Dimens.spacing24 + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -460,7 +483,12 @@ class _FastingScreenState extends State<FastingScreen> {
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final accent = Theme.of(context).colorScheme.primary;
     return Padding(
-      padding: const EdgeInsets.all(Dimens.spacing24),
+      // The navigation bar's height above as well as below: the content can
+      // scroll clear of the bar, and its centre stays where it was.
+      padding: EdgeInsets.symmetric(
+        horizontal: Dimens.spacing24,
+        vertical: Dimens.spacing24 + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -557,7 +585,19 @@ class _FastingScreenState extends State<FastingScreen> {
     );
   }
 
+  /// Runs whenever the active profile has no fast, so also when the screen is
+  /// merely opened. The app has a single fasting alarm: one set for another
+  /// profile's fast is left alone.
   Future<void> _cancelCompleteNotification() async {
-    await locator<NotificationService>().cancelFastingComplete();
+    try {
+      final sessions = await locator<FastingRepository>().allSessions();
+      await locator<NotificationService>().cancelFastingCompleteOf({
+        for (final session in sessions) session.id,
+      });
+    } catch (error, stackTrace) {
+      Logger(
+        'FastingScreen',
+      ).warning('Could not cancel the fasting alarm', error, stackTrace);
+    }
   }
 }

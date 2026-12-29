@@ -174,7 +174,7 @@ class _RecipesPageState extends State<RecipesPage>
             DateTime.now(),
             MealEntity.empty(),
             IntakeTypeEntity.breakfast,
-            false,
+            _usesImperialUnits,
             editOnly: true,
           ),
         );

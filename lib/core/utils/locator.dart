@@ -45,6 +45,7 @@ import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecas
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_custom_activity_template_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/delete_intakes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_recipe_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
@@ -131,6 +132,7 @@ import 'package:opennutritracker/features/fasting/presentation/bloc/fasting_bloc
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/onboarding/presentation/bloc/onboarding_bloc.dart';
+import 'package:opennutritracker/features/onboarding/domain/usecase/restore_backup_usecase.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/features/quick_snack/domain/usecase/undo_intake_usecase.dart';
@@ -286,6 +288,7 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       calorieWidgetStore: locator<CalorieWidgetStore>(),
+      deleteIntakes: locator(),
     ),
   );
   locator.registerLazySingleton(
@@ -303,10 +306,18 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      deleteIntakes: locator(),
     ),
   );
   locator.registerLazySingleton<ProfileBloc>(
-    () => ProfileBloc(locator(), locator(), locator(), locator(), locator()),
+    () => ProfileBloc(
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+    ),
   );
   locator.registerLazySingleton<RecipesBloc>(() => RecipesBloc(locator()));
   // Singleton so a unit change in Settings can refresh the live Trends page
@@ -478,7 +489,12 @@ Future<void> initLocator() async {
     () => UpdateProfileUsecase(locator()),
   );
   locator.registerLazySingleton<DeleteProfileUsecase>(
-    () => DeleteProfileUsecase(locator(), locator(), locator()),
+    () => DeleteProfileUsecase(
+      locator(),
+      locator(),
+      locator(),
+      notificationService: locator(),
+    ),
   );
   locator.registerLazySingleton<SendIntakeToProfilesUsecase>(
     () => SendIntakeToProfilesUsecase(locator()),
@@ -529,6 +545,9 @@ Future<void> initLocator() async {
   locator.registerLazySingleton<DeleteIntakeUsecase>(
     () => DeleteIntakeUsecase(locator()),
   );
+  locator.registerLazySingleton<DeleteIntakesUsecase>(
+    () => DeleteIntakesUsecase(locator(), locator()),
+  );
   locator.registerLazySingleton<UndoIntakeUsecase>(
     () => UndoIntakeUsecase(locator(), locator(), locator()),
   );
@@ -545,7 +564,13 @@ Future<void> initLocator() async {
     () => AddUserActivitiesUsecase(locator()),
   );
   locator.registerLazySingleton<LogUserActivityUsecase>(
-    () => LogUserActivityUsecase(locator(), locator(), locator(), locator()),
+    () => LogUserActivityUsecase(
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      getTrackedDay: locator<GetTrackedDayUsecase>(),
+    ),
   );
   locator.registerLazySingleton<ImportWorkoutsUsecase>(
     () => ImportWorkoutsUsecase(
@@ -627,6 +652,16 @@ Future<void> initLocator() async {
       userRepository: locator(),
     ),
   );
+  // #1355: restoring a backup from the first onboarding page.
+  locator.registerLazySingleton(
+    () => RestoreBackupUsecase(
+      locator(),
+      hasUserData: () => locator<UserDataSource>().hasUserData(),
+      hasDiaryData: () async =>
+          RestoreBackupUsecase.holdsDiaryData(locator<HiveDBProvider>()),
+      settingsBloc: () => locator<SettingsBloc>(),
+    ),
+  );
   locator.registerLazySingleton(
     () => ImportDataUsecase(
       locator(),
@@ -661,6 +696,7 @@ Future<void> initLocator() async {
   locator.registerLazySingleton(() => DownloadSampleJsonUsecase());
   locator.registerLazySingleton(
     () => ImportMealsJsonUsecase(
+      locator(),
       locator(),
       locator(),
       locator(),

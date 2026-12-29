@@ -67,6 +67,9 @@ tracked day was logged under, as `weightGoal` in `user_tracked_day.json`
 day usually has the profile's current one.
 
 The user can re-import the same zip via **Settings → Import**, in either format.
+On a fresh install the first onboarding page also offers **Restore from backup**
+([#1355](https://github.com/simonoppowa/OpenNutriTracker/issues/1355)). It runs the
+same JSON import, then asks only for the body profile the backup leaves out.
 Import merges into what is on the device: an intake, activity or recipe whose
 `id` is already stored is replaced by the imported row, as is a Custom activity
 template with the same name, a saved custom meal with the same `code` (see
@@ -547,8 +550,13 @@ All CSV files use UTF-8, comma as the field separator, `\n` as the line
 terminator, and the same minimal quoting rules as the existing CSV importer
 (`lib/core/utils/csv_row_parser.dart`):
 
-- A cell is wrapped in double quotes when it contains `,`, `"`, `\n`, or `\r`.
+- A cell is wrapped in double quotes when it contains `,`, `"`, `\n`, or `\r`,
+  or has spaces around it.
 - Embedded double quotes inside a quoted cell are escaped by doubling: `""`.
+- A quoted cell is read exactly as written, line breaks included. Spaces around
+  an unquoted one are dropped. Builds up to 2.7.0 cannot read a file with a line
+  break in a cell.
+- A row whose quotes do not pair up counts as not parsing, so the zip is rejected.
 - Empty cells represent `null` for nullable columns.
 - Numeric cells accept `.` or `,` as the decimal mark; the exporter always
   writes `.`.

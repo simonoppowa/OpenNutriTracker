@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_physical_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/scanner_orientation_mixin.dart';
@@ -20,8 +21,9 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 /// How an import ended. `failed` leaves something to try again; after
-/// `profileChanged` the switch is about to replace the screen.
-enum _ImportOutcome { stored, profileChanged, failed }
+/// `profileChanged` the switch is about to replace the screen; `allSkipped`
+/// is a workout with nothing this app can store.
+enum _ImportOutcome { stored, allSkipped, profileChanged, failed }
 
 class ImportActivityScannerArguments {
   /// QR text already captured by the standard barcode scanner. When set,
@@ -203,7 +205,8 @@ class _ImportActivityScannerScreenState
           notice = s.infoIntakeNotSavedLabel;
           continue;
         }
-        if (outcome != _ImportOutcome.stored) {
+        if (outcome == _ImportOutcome.failed ||
+            outcome == _ImportOutcome.profileChanged) {
           messenger
             ..removeCurrentSnackBar()
             ..showSnackBar(
@@ -225,10 +228,12 @@ class _ImportActivityScannerScreenState
             Navigator.of(context).pop();
           }
           didPop = true;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-                content: Text(S.of(context).importActivitySuccessLabel)),
-          );
+          if (outcome == _ImportOutcome.stored) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                  content: Text(S.of(context).importActivitySuccessLabel)),
+            );
+          }
         }
         return;
       }
@@ -301,6 +306,7 @@ class _ImportActivityScannerScreenState
     List<SharedActivityItem> stored,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
     // One stamp for the whole workout: `persistActivity` takes its own per
     // activity, so after a switch the rest would go to the other profile.
     final startedOn = ProfileStamp.now();
@@ -313,22 +319,26 @@ class _ImportActivityScannerScreenState
       final today = DateTime.now();
 
       for (final item in payload.items) {
-        final activity = allActivities.firstWhereOrNull(
-          (a) => a.code == item.code,
-        );
-        if (activity == null) {
+        // The list leaves Custom out on purpose, so [item] says what it is.
+        final activity = item.isCustom
+            ? PhysicalActivityEntity.custom.withCustomName(item.name)
+            : allActivities.firstWhereOrNull((a) => a.code == item.code);
+        final burnedKcal = switch (activity) {
+          null => null,
+          _ when item.isCustom => item.kcal,
+          _ => SharedActivityItem.validKcal(
+            METCalc.getTotalBurnedKcal(user, activity, item.duration),
+          ),
+        };
+        if (activity == null || burnedKcal == null) {
           skipped++;
           continue;
         }
-        final burnedKcal = METCalc.getTotalBurnedKcal(
-          user,
-          activity,
-          item.duration,
-        );
         try {
           if (!startedOn.isCurrent ||
               !await _activityDetailBloc.persistActivity(
-                item.duration.toString(),
+                // A Custom activity is stored by its kcal, not its minutes.
+                (item.isCustom ? burnedKcal : item.duration).toString(),
                 burnedKcal,
                 activity,
                 today,
@@ -352,12 +362,10 @@ class _ImportActivityScannerScreenState
 
     if (skipped > 0) {
       messenger.showSnackBar(
-        SnackBar(
-          content: Text('$skipped activity/activities could not be imported.'),
-        ),
+        SnackBar(content: Text(s.importActivitySkippedLabel(skipped))),
       );
     }
-    return _ImportOutcome.stored;
+    return stored.isEmpty ? _ImportOutcome.allSkipped : _ImportOutcome.stored;
   }
 
   void _refreshPages() {
