@@ -328,20 +328,23 @@ class AutoExportService extends ChangeNotifier {
   void _onChange() {
     if (!_settings.isEnabled) return;
     _changes++;
-    if (!_settings.pending) {
-      // Set here as well as in the store, so a burst stores it once and an
-      // app sent to the background right now still sees it.
-      _settings = _settings.markPending();
-      unawaited(
-        _save(
-          _hive.activeProfileId,
-          (current) => current.isEnabled ? current.markPending() : current,
-        ).catchError((Object error, StackTrace stackTrace) {
-          _log.warning('Could not mark the export', error, stackTrace);
-        }),
-      );
-    }
+    _markPending();
     _schedule();
+  }
+
+  void _markPending() {
+    if (_settings.pending) return;
+    // Set here as well as in the store, so a burst stores it once and an
+    // app sent to the background right now still sees it.
+    _settings = _settings.markPending();
+    unawaited(
+      _save(
+        _hive.activeProfileId,
+        (current) => current.isEnabled ? current.markPending() : current,
+      ).catchError((Object error, StackTrace stackTrace) {
+        _log.warning('Could not mark the export', error, stackTrace);
+      }),
+    );
   }
 
   void _schedule() {
@@ -408,6 +411,8 @@ class AutoExportService extends ChangeNotifier {
           pending: _changes != seen,
         );
       });
+      // A change while that was being stored found the export still marked.
+      if (_changes != seen && _isCurrent(profileId, folder)) _markPending();
     } catch (error, stackTrace) {
       final reason = error is AutoExportFolderException
           ? error.error

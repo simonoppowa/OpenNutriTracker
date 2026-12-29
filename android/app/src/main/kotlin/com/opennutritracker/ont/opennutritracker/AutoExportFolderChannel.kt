@@ -36,6 +36,9 @@ import kotlinx.coroutines.withContext
  */
 class AutoExportFolderChannel(private val activity: FragmentActivity) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    // One step at a time: Dart stops waiting for a folder app that hangs, and
+    // a step that still ends later may not run into the next export's.
+    private val folderSteps = Dispatchers.IO.limitedParallelism(1)
     private var pendingPick: MethodChannel.Result? = null
 
     // Registered while the activity is constructed: the result API refuses a
@@ -247,7 +250,7 @@ class AutoExportFolderChannel(private val activity: FragmentActivity) {
     private fun answer(result: MethodChannel.Result, work: () -> Any?) {
         scope.launch {
             try {
-                result.success(withContext(Dispatchers.IO) { work() })
+                result.success(withContext(folderSteps) { work() })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:opennutritracker/features/settings/domain/entity/auto_export_settings_entity.dart';
 
@@ -40,11 +42,21 @@ abstract class AutoExportFolder {
 class AndroidAutoExportFolder implements AutoExportFolder {
   static const _channel = MethodChannel('com.opennutritracker/auto_export');
 
+  /// How long the folder's app may take for one step. Long enough for a
+  /// large export on slow storage: this is for one that never answers, which
+  /// would hold up every later export. A step that ends after it does no
+  /// harm, since the platform side runs one after the other.
+  static const _patience = Duration(minutes: 2);
+
   const AndroidAutoExportFolder();
 
   @override
   Future<({String folder, String name})?> pick() async {
-    final picked = await _invoke<Map<Object?, Object?>>('pick', const {});
+    final picked = await _invoke<Map<Object?, Object?>>(
+      'pick',
+      const {},
+      patience: null,
+    );
     final folder = picked?['folder'];
     if (folder is! String) return null;
     return (folder: folder, name: picked?['name'] as String? ?? '');
@@ -74,9 +86,16 @@ class AndroidAutoExportFolder implements AutoExportFolder {
   Future<void> delete(String folder, String name) =>
       _invoke('delete', {'folder': folder, 'name': name});
 
-  Future<T?> _invoke<T>(String method, Map<String, Object> arguments) async {
+  Future<T?> _invoke<T>(
+    String method,
+    Map<String, Object> arguments, {
+    Duration? patience = _patience,
+  }) async {
+    final answer = _channel.invokeMethod<T>(method, arguments);
     try {
-      return await _channel.invokeMethod<T>(method, arguments);
+      return await (patience == null ? answer : answer.timeout(patience));
+    } on TimeoutException {
+      throw const AutoExportFolderException(AutoExportError.writeFailed);
     } on PlatformException catch (error) {
       throw AutoExportFolderException(AutoExportError.fromCode(error.code));
     } on MissingPluginException {

@@ -197,6 +197,25 @@ void main() {
     expect(folder.folders['sync'], hasLength(1));
   });
 
+  test('a change while the outcome is stored stays pending', () async {
+    h.service.start();
+    await h.service.chooseFolder();
+    await db.logWeight(71);
+    await _until(() => stored().pending);
+    h.onStateStored = () async {
+      if (stored().pending) return;
+      h.onStateStored = null;
+      await db.logWeight(72);
+      await pumpEventQueue();
+    };
+    await leaveApp();
+    expect(h.exported('sync')!['weights'], [71.0]);
+    await _until(() => stored().pending);
+    await leaveApp();
+    expect(h.exported('sync')!['weights'], [71.0, 72.0]);
+    expect(stored().pending, isFalse);
+  });
+
   test('a change while the export runs stays pending', () async {
     h.service.start();
     await h.service.chooseFolder();

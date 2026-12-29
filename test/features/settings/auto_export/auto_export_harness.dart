@@ -109,12 +109,27 @@ class AutoExportTestDb extends FakeHiveDBProvider {
   );
 }
 
+class _HookedConfig extends ConfigDataSource {
+  final AutoExportHarness _harness;
+
+  _HookedConfig(super.db, this._harness);
+
+  @override
+  Future<void> setAutoExport(String? folder, Map<String, String>? state) async {
+    await super.setAutoExport(folder, state);
+    await _harness.onStateStored?.call();
+  }
+}
+
 class AutoExportHarness {
   final AutoExportTestDb db;
   final FakeAutoExportFolder folder;
 
   /// How often the diary was read for an export.
   int assembled = 0;
+
+  /// Runs while the service stores its state.
+  Future<void> Function()? onStateStored;
 
   /// Thrown instead of building the export.
   Object? assembleError;
@@ -128,7 +143,7 @@ class AutoExportHarness {
     Duration quietPeriod = const Duration(hours: 1),
   }) => AutoExportService(
     db,
-    ConfigDataSource(db),
+    _HookedConfig(db, this),
     ProfileRepository(ProfileDataSource(db)),
     folder,
     () async {
