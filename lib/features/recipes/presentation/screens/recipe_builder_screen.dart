@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
@@ -83,7 +84,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
         _nameController.text = r.name;
         _descriptionController.text = r.description ?? '';
         _servingsController.text = r.servingsCount?.toString() ?? '';
-        _totalWeightController.text = r.totalWeightG.toStringAsFixed(0);
+        _totalWeightController.text = _weightText(r.totalWeightG);
         _tagsController.text = r.tags.join(', ');
       }
     }
@@ -100,6 +101,10 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
     super.dispose();
   }
 
+  /// A weight as its field shows it, with the two decimals the field takes.
+  String _weightText(double grams) =>
+      NumberFormat('0.##', S.of(context).localeName).format(grams);
+
   /// Writes the auto-computed total weight into its field, so the user sees the
   /// running sum until they manually override it. A field they just emptied
   /// stays empty until they leave it, so that another weight can be typed.
@@ -108,7 +113,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
     if (_totalWeightFocus.hasFocus && _totalWeightController.text.isEmpty) {
       return;
     }
-    final newText = state.totalWeightG.toStringAsFixed(0);
+    final newText = _weightText(state.totalWeightG);
     if (_totalWeightController.text != newText) {
       _totalWeightController.text = newText;
     }
@@ -323,7 +328,7 @@ class _RecipeBuilderScreenState extends State<RecipeBuilderScreen> {
                       : S.of(context).recipeTotalWeightCalculatedHelper,
                   helperMaxLines: 3,
                   // What an emptied field counts as.
-                  hintText: state.totalWeightG.toStringAsFixed(0),
+                  hintText: _weightText(state.totalWeightG),
                   border: fieldBorder,
                   enabledBorder: fieldBorder,
                 ),

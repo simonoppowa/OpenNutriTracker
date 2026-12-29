@@ -91,14 +91,16 @@ void main() {
   tearDown(() => GetIt.instance.reset());
 
   Finder field(String label) => find.widgetWithText(TextField, label);
-  Finder weightField() => field(l10nEn.recipeTotalWeightLabel);
+  // The last field on the page, whatever the language.
+  Finder weightField() => find.byType(TextField).last;
   String weightText(WidgetTester tester) =>
       tester.widget<TextField>(weightField()).controller!.text;
 
   Future<void> open(
     WidgetTester tester,
-    RecipeBuilderArguments arguments,
-  ) async {
+    RecipeBuilderArguments arguments, {
+    String language = 'en',
+  }) async {
     // The weight is at the end of a lazily built list.
     tester.view.physicalSize = const Size(1080, 4000);
     tester.view.devicePixelRatio = 1;
@@ -109,7 +111,8 @@ void main() {
         create: (_) => EnergyUnitProvider(),
         child: MaterialApp(
           navigatorKey: navigator,
-          localizationsDelegates: const [S.delegate],
+          locale: Locale(language),
+          localizationsDelegates: S.localizationsDelegates,
           supportedLocales: S.supportedLocales,
           home: const Scaffold(),
         ),
@@ -306,6 +309,114 @@ void main() {
       expectSaved(weight: weight, kcalPer100: 90 * 800 / weight);
     });
   }
+
+  /// Adds [grams] of stock, as the ingredient sheet does.
+  Future<void> addStock(WidgetTester tester, double grams) async {
+    bloc.add(
+      AddIngredientEvent(
+        meal: _stock(grams).snapshotMeal,
+        amount: grams,
+        unit: 'g',
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a weight typed before the first ingredient counts', (
+    tester,
+  ) async {
+    await open(tester, const RecipeBuilderArguments());
+    await tester.enterText(field(l10nEn.recipeNameLabel), 'Soup');
+    await type(tester, '650');
+    await addStock(tester, 500);
+    await addStock(tester, 300);
+    expect(weightText(tester), '650');
+    await save(tester);
+    expectSaved(weight: 650, kcalPer100: 90 * 800 / 650);
+  });
+
+  testWidgets('a typed weight outlives the removal of every ingredient', (
+    tester,
+  ) async {
+    await openSoup(tester, totalWeightG: 650);
+    bloc.add(const RemoveIngredientEvent(0));
+    await tester.pumpAndSettle();
+    await save(tester);
+    expect(recipes.saved, isNull);
+    expect(find.text(l10nEn.recipeNeedsIngredientsLabel), findsOneWidget);
+
+    await addStock(tester, 400);
+    expect(weightText(tester), '650');
+    await save(tester);
+    expectSaved(weight: 650, kcalPer100: 90 * 400 / 650);
+  });
+
+  testWidgets('a weight typed first and emptied again is the total', (
+    tester,
+  ) async {
+    await open(tester, const RecipeBuilderArguments());
+    await tester.enterText(field(l10nEn.recipeNameLabel), 'Soup');
+    await type(tester, '650');
+    await backspaceAll(tester);
+    await addStock(tester, 800);
+    await save(tester);
+    expectSaved(weight: 800, kcalPer100: 90);
+  });
+
+  // Weight stored, language, text in the field.
+  for (final (stored, language, shown) in [
+    (650.5, 'en', '650.5'),
+    (650.5, 'de', '650,5'),
+    (650.25, 'ru', '650,25'),
+    (1650.5, 'de', '1650,5'),
+    (650.0, 'de', '650'),
+    // An import can carry more decimals than the field takes.
+    (650.123, 'en', '650.12'),
+  ]) {
+    testWidgets('$stored g opens as "$shown" ($language) and stays as it is', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        RecipeBuilderArguments(existing: _soup(totalWeightG: stored)),
+        language: language,
+      );
+      expect(weightText(tester), shown);
+
+      // Going through the field without a change is no edit either.
+      await tester.showKeyboard(weightField());
+      await tester.pumpAndSettle();
+      await tester.showKeyboard(find.byType(TextField).first);
+      await tester.pumpAndSettle();
+      expect(weightText(tester), shown);
+
+      await save(tester);
+      expectSaved(weight: stored, kcalPer100: 90 * 800 / stored);
+    });
+  }
+
+  testWidgets('a shown decimal can be edited in German', (tester) async {
+    await open(
+      tester,
+      RecipeBuilderArguments(existing: _soup(totalWeightG: 650.5)),
+      language: 'de',
+    );
+    await type(tester, '650,');
+    await type(tester, '650,7');
+    await save(tester);
+    expectSaved(weight: 650.7, kcalPer100: 90 * 800 / 650.7);
+  });
+
+  testWidgets('an ingredient total with decimals shows them', (tester) async {
+    await open(
+      tester,
+      RecipeBuilderArguments.withIngredients([_stock(28.3495), _stock(0.1)]),
+    );
+    expect(weightText(tester), '28.45');
+    await tester.enterText(field(l10nEn.recipeNameLabel), 'Soup');
+    await save(tester);
+    expectSaved(weight: 28.3495 + 0.1, kcalPer100: 90);
+  });
 
   testWidgets('emptied servings are saved as none', (tester) async {
     await openSoup(tester, servings: 12);
