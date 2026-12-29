@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/day_rating_info_button.dart';
+import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/nearest_day_line_chart.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -65,6 +66,22 @@ class _TrendsView extends StatelessWidget {
       buildWhen: (previous, current) =>
           !(previous is TrendsLoaded && current is TrendsLoading),
       builder: (context, state) {
+        // A failed reload also replaces the charts: they could be old, for
+        // another range, or another profile's.
+        if (state is TrendsFailed) {
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(Dimens.spacing16),
+            child: Center(
+              child: ErrorDialog(
+                errorText: S.of(context).errorLoadingTrends,
+                // Refresh, not Load: it keeps the range the user picked.
+                onRefreshPressed: () =>
+                    context.read<TrendsBloc>().add(const RefreshTrendsEvent()),
+                retryIdentifier: 'trends-retry',
+              ),
+            ),
+          );
+        }
         if (state is! TrendsLoaded) {
           return const Center(child: CircularProgressIndicator());
         }

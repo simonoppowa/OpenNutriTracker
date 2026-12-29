@@ -514,6 +514,7 @@
   "energyUnitKcalLabel": "Kilocalories (kcal)",
   "energyUnitKjLabel": "Kilojoules (kJ)",
   "errorFetchingProductData": "Error while fetching product data",
+  "errorLoadingTrends": "Error while loading trends",
   "errorLoadingActivities": "Error while loading activities",
   "errorLoadingCustomMeals": "Error while loading custom meals",
   "errorLoadingFavourites": "Error while loading favourites",

@@ -31,6 +31,10 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
   /// keeps the chip the user picked. Null until the page first loads.
   int? _rangeDays;
 
+  /// Counts the loads, which run side by side: only the latest may show its
+  /// result, or a slow "All" would replace the range picked after it.
+  int _latestLoad = 0;
+
   TrendsBloc(
     this._getTrackedDayUsecase,
     this._getWeightLogUsecase,
@@ -47,6 +51,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
 
     on<LoadTrendsEvent>((event, emit) async {
       _rangeDays = event.rangeDays;
+      final load = ++_latestLoad;
       emit(const TrendsLoading());
       try {
         // Every window ends on the Diary's logical today, not the wall
@@ -136,6 +141,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
                 );
         }
 
+        if (load != _latestLoad) return;
         emit(TrendsLoaded(
           rangeDays: event.rangeDays,
           windowDays: windowDays,
@@ -155,6 +161,7 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           dayStartMinutes: dayStartMinutes,
         ));
       } catch (e) {
+        if (load != _latestLoad) return;
         emit(TrendsFailed(e.toString()));
       }
     });
