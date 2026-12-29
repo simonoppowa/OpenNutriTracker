@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/add_user_activity_usercase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/log_user_activity_usecase.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_activity/domain/usecase/log_described_activities_usecase.dart';
@@ -21,7 +22,7 @@ import '../fixture/physical_activity_entity_fixtures.dart';
 import '../helpers/fake_hive_db_provider.dart';
 import '../helpers/hive_test_setup.dart';
 
-/// Asked for after the entry is stored, when the day has no row yet.
+/// Asked for before the entry is stored, when the day has no row yet.
 class _KcalGoal extends Fake implements GetKcalGoalUsecase {
   var failing = false;
 
@@ -93,6 +94,7 @@ void main() {
         AddTrackedDayUsecase(TrackedDayRepository(days)),
         kcalGoal,
         _MacroGoal(),
+        getTrackedDay: GetTrackedDayUsecase(TrackedDayRepository(days)),
       ),
       repository,
     );
@@ -132,17 +134,20 @@ void main() {
     expect(await goal(), 2600);
   });
 
-  test('an entry whose goal credit failed counts as saved', () async {
+  test('an entry whose goal credit failed is not stored, so a retry logs it '
+      'once', () async {
     kcalGoal.failing = true;
     expect(await usecase.logActivities([entry('a', 100)], day: day), {
-      'a': ActivityLogOutcome.savedWithoutGoal,
+      'a': ActivityLogOutcome.failed,
     });
+    expect(stored(), isEmpty);
 
     kcalGoal.failing = false;
     expect(await usecase.logActivities([entry('a', 100)], day: day), {
-      'a': ActivityLogOutcome.savedWithoutGoal,
+      'a': ActivityLogOutcome.saved,
     });
     expect(stored(), ['a']);
+    expect(await goal(), 2100);
   });
 
   test('a profile switch that overtakes the save stops all of it', () async {

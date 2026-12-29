@@ -247,6 +247,7 @@ void main() {
       )
       ..registerSingleton<AddIntakeUsecase>(AddIntakeUsecase(intakeRepository))
       ..registerSingleton<AddTrackedDayUsecase>(addTrackedDay)
+      ..registerSingleton<GetTrackedDayUsecase>(getTrackedDay)
       ..registerSingleton<GetKcalGoalUsecase>(_KcalGoal())
       ..registerSingleton<GetMacroGoalUsecase>(_MacroGoals())
       ..registerSingleton<LogUserActivityUsecase>(
@@ -368,14 +369,23 @@ void main() {
     expect(find.text('add screen'), findsNothing);
     expect(navigatorKey.currentState!.canPop(), isFalse);
     expect(calendar(tester).selectedDate, day, reason: 'calendar');
-    expect(dayInfo(tester).selectedDay, day, reason: 'heading');
+    // A UTC label of the day, as the calendar spells a tapped one (#1218).
+    expect(
+      DateUtils.dateOnly(dayInfo(tester).selectedDay),
+      day,
+      reason: 'heading',
+    );
   }
 
   void expectSoupIn(WidgetTester tester, DateTime day) {
     expect(dayInfo(tester).lunchIntake.map((intake) => intake.meal.name), [
       'Soup',
     ], reason: 'entries');
-    expect(dayInfo(tester).trackedDayEntity?.day, day, reason: 'total');
+    expect(
+      DateUtils.isSameDay(dayInfo(tester).trackedDayEntity?.day, day),
+      isTrue,
+      reason: 'total',
+    );
     expect(trackedDayBox.keys, [day.toParsedDay()]);
   }
 
@@ -407,7 +417,10 @@ void main() {
 
     expectDiaryOn(tester, pastDay);
     expect(find.byType(ActivityCard), findsOneWidget);
-    expect(dayInfo(tester).trackedDayEntity?.day, pastDay);
+    expect(
+      DateUtils.isSameDay(dayInfo(tester).trackedDayEntity?.day, pastDay),
+      isTrue,
+    );
     expect(find.text(l10nEn.quickAddActivityAddedSnack), findsOneWidget);
   });
 

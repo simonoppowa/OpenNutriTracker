@@ -257,10 +257,11 @@ class SpFoodDataSource {
   Future<List<String>?> _enabledSources() async {
     final toggles = await locator<ConfigDataSource>().getFoodSourceToggles();
     if (toggles == null) return null;
-    final enabled = SPConst.foodSourceDisplayNames.keys
-        .where((code) => toggles[code] ?? true)
+    final known = SPConst.foodSourceDisplayNames.keys
+        .where((code) => !SPConst.foodSourcesNotRequested.contains(code))
         .toList();
-    if (enabled.length == SPConst.foodSourceDisplayNames.length) return null;
+    final enabled = known.where((code) => toggles[code] ?? true).toList();
+    if (enabled.length == known.length) return null;
     return enabled;
   }
 

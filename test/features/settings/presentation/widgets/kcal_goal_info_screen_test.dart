@@ -234,6 +234,27 @@ void main() {
       );
     });
 
+    testWidgets('a weekly rate names itself in the summary, not the goal', (
+      tester,
+    ) async {
+      // The rate wins over the goal, so the goal's name can contradict the
+      // number beside it.
+      final breakdown = KcalGoalBreakdownEntity.compute(
+        user: _buildUser(
+          goal: UserWeightGoalEntity.maintainWeight,
+          weeklyWeightGoalKg: -0.5,
+        ),
+        totalKcalActivities: 0,
+      );
+      await _pump(tester, breakdown);
+
+      expect(
+        find.text(l10nEn.kcalGoalInfoSummaryGoalRow('Maintain Weight')),
+        findsNothing,
+      );
+      expect(find.text(l10nEn.weeklyWeightGoalLabel), findsNWidgets(2));
+    });
+
     testWidgets('female profile uses the female formula constants only', (
       tester,
     ) async {
@@ -268,6 +289,23 @@ void main() {
         find.textContaining(l10nEn.kcalGoalInfoFemaleReferenceLabel),
         findsWidgets,
       );
+    });
+
+    testWidgets('counts one year in the singular', (tester) async {
+      final breakdown = KcalGoalBreakdownEntity.compute(
+        user: UserEntity(
+          birthday: DateTime.now().subtract(const Duration(days: 500)),
+          heightCM: 180,
+          weightKG: 80,
+          gender: UserGenderEntity.male,
+          goal: UserWeightGoalEntity.maintainWeight,
+          pal: UserPALEntity.active,
+        ),
+        totalKcalActivities: 0,
+      );
+      await _pump(tester, breakdown);
+
+      expect(find.text('1 year'), findsOneWidget);
     });
 
     testWidgets('custom macro split is rendered with its own percentages', (

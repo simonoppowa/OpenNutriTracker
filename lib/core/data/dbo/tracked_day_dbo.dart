@@ -1,5 +1,6 @@
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:json_annotation/json_annotation.dart';
+import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 
 part 'tracked_day_dbo.g.dart';
@@ -64,6 +65,13 @@ class TrackedDayDBO extends HiveObject {
   @HiveField(18)
   double? magnesiumGoal;
 
+  // #548: the weight goal this day's calorie goal was set under, which
+  // decides how far over or under that goal the day may end. Null on days
+  // written before the field existed. Field 19 is skipped: PR #1555 uses it.
+  @HiveField(20)
+  @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)
+  UserWeightGoalDBO? weightGoal;
+
   TrackedDayDBO({
     required this.day,
     required this.calorieGoal,
@@ -84,6 +92,7 @@ class TrackedDayDBO extends HiveObject {
     this.vitaminDGoal,
     this.vitaminB12Goal,
     this.magnesiumGoal,
+    this.weightGoal,
   });
 
   /// The calendar day this row holds (#1309): [day], unless its date in
@@ -126,6 +135,9 @@ class TrackedDayDBO extends HiveObject {
       vitaminDGoal: entity.vitaminDGoal,
       vitaminB12Goal: entity.vitaminB12Goal,
       magnesiumGoal: entity.magnesiumGoal,
+      weightGoal: entity.weightGoal == null
+          ? null
+          : UserWeightGoalDBO.fromUserWeightGoalEntity(entity.weightGoal!),
     );
   }
 

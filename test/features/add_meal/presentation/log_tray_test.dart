@@ -13,10 +13,12 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -264,6 +266,12 @@ class _ExistingDayAddTrackedDayUsecase extends Fake
     double? fatTracked,
     double? proteinTracked,
   }) async {}
+}
+
+/// Quick add reads the totals only to put them back after a failed write.
+class _NoTotals extends Fake implements GetTrackedDayUsecase {
+  @override
+  Future<TrackedDayEntity?> getTrackedDay(DateTime day) async => null;
 }
 
 final getIt = GetIt.instance;
@@ -966,7 +974,8 @@ void main() {
         ..registerSingleton<AddIntakeUsecase>(addIntake)
         ..registerSingleton<AddTrackedDayUsecase>(
           _ExistingDayAddTrackedDayUsecase(),
-        );
+        )
+        ..registerSingleton<GetTrackedDayUsecase>(_NoTotals());
       await _openAddMeal(tester, []);
 
       await fillQuickAdd(tester);
@@ -1007,7 +1016,8 @@ void main() {
           ..registerSingleton<AddIntakeUsecase>(addIntake)
           ..registerSingleton<AddTrackedDayUsecase>(
             _ExistingDayAddTrackedDayUsecase(),
-          );
+          )
+          ..registerSingleton<GetTrackedDayUsecase>(_NoTotals());
         _products.full = _meal(
           'Granola',
           source: MealSourceEntity.off,
@@ -1098,6 +1108,38 @@ void main() {
       await tester.tap(_logButton());
       await tester.pumpAndSettle();
       expect(_mealDetailBloc.writes.single.name, 'Oats');
+    });
+
+    testWidgets('"Search all" below recent matches scrolls clear of the log '
+        'button above the keyboard', (tester) async {
+      await _register([_meal('Oats'), _meal('Oat milk')]);
+      await _openAddMeal(tester, []);
+      await _tapPlus(tester, 'Oats');
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(MealSearchBar),
+          matching: find.byType(TextField),
+        ),
+        'oat',
+      );
+      await tester.pumpAndSettle();
+
+      await tester.drag(
+        find.bySemanticsIdentifier('add-meal-recent-list'),
+        const Offset(0, -900),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .getBottomLeft(
+              find.bySemanticsIdentifier('add-meal-recent-search-all'),
+            )
+            .dy,
+        lessThanOrEqualTo(tester.getTopLeft(_logButton()).dy),
+      );
     });
 
     testWidgets('+ on a thin search hit uses the full record\'s serving', (

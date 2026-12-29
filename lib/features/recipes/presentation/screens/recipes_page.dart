@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_recipe_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -173,7 +174,7 @@ class _RecipesPageState extends State<RecipesPage>
             DateTime.now(),
             MealEntity.empty(),
             IntakeTypeEntity.breakfast,
-            false,
+            _usesImperialUnits,
             editOnly: true,
           ),
         );
@@ -244,6 +245,9 @@ class _RecipesPageState extends State<RecipesPage>
                     prefixIcon: Icon(Icons.search_rounded, color: palette.textMuted),
                     suffixIcon: _searchQuery.isNotEmpty
                         ? IconButton(
+                            tooltip: MaterialLocalizations.of(
+                              context,
+                            ).clearButtonTooltip,
                             icon: Icon(Icons.clear_rounded, color: palette.textMuted),
                             onPressed: () {
                               _searchController.clear();
@@ -293,24 +297,21 @@ class _RecipesPageState extends State<RecipesPage>
                   ),
                 ),
               Expanded(
-                child: filtered.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(Dimens.spacing32),
-                          child: Text(
-                            S.of(context).recipesEmptyLabel,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyLarge
-                                ?.copyWith(color: palette.textMuted),
-                          ),
-                        ),
-                      )
-                    : Column(
-                        children: [
-                          if (_selectionMode) _buildSelectionBar(context),
-                          Expanded(
-                            child: ListView.builder(
+                child: Column(
+                  children: [
+                    // Stays while nothing matches, so the count always covers
+                    // what the delete button removes.
+                    if (_selectionMode) _buildSelectionBar(context, filtered),
+                    Expanded(
+                      child: filtered.isEmpty
+                          ? Center(
+                              child: Text(
+                                S.of(context).noResultsFound,
+                                style: Theme.of(context).textTheme.bodyLarge
+                                    ?.copyWith(color: palette.textMuted),
+                              ),
+                            )
+                          : ListView.builder(
                               // The list draws under the navigation bar
                               // (edge-to-edge), so its end clears the bar for
                               // the last recipe to be reachable.
@@ -356,9 +357,9 @@ class _RecipesPageState extends State<RecipesPage>
                                 );
                               },
                             ),
-                          ),
-                        ],
-                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           );
@@ -368,7 +369,7 @@ class _RecipesPageState extends State<RecipesPage>
     );
   }
 
-  Widget _buildSelectionBar(BuildContext context) {
+  Widget _buildSelectionBar(BuildContext context, List<RecipeEntity> shown) {
     final s = S.of(context);
     final accent = Theme.of(context).colorScheme.primary;
     return Container(
@@ -394,6 +395,15 @@ class _RecipesPageState extends State<RecipesPage>
                     color: accent,
                     fontWeight: FontWeight.w700,
                   ),
+            ),
+          ),
+          Semantics(
+            identifier: 'recipes-selection-all',
+            child: IconButton(
+              tooltip: MaterialLocalizations.of(context).selectAllButtonLabel,
+              icon: Icon(Icons.select_all_rounded, color: accent),
+              onPressed: () =>
+                  setState(() => _selectedIds.addAll(shown.map((r) => r.id))),
             ),
           ),
           IconButton(
@@ -428,7 +438,8 @@ class _RecipesPageState extends State<RecipesPage>
     );
     if (confirmed != true) return;
     final deleteUseCase = locator<DeleteRecipeUseCase>();
-    for (final id in _selectedIds) {
+    // A copy: a row tapped meanwhile changes the selection.
+    for (final id in _selectedIds.toList()) {
       await deleteUseCase.delete(id);
     }
     if (!mounted) return;

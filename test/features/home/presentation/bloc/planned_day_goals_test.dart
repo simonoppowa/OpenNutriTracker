@@ -311,8 +311,23 @@ void main() {
       await start(app);
 
       expectSame(app.row(_today), credited);
-      // The default 60/15/25 split of the 300 kcal, not the user's.
-      expect(credited.carbs, closeTo(before.carbs + 45, 1e-9));
+      // The user's 50 % of the 300 kcal, as Home shows it.
+      expect(credited.carbs, closeTo(before.carbs + 37.5, 1e-9));
+    });
+
+    test('a row from an older build gets the weight goal, and keeps the '
+        'credit an activity gave it', () async {
+      final app = await openApp();
+      await app.planDay(DateTime.utc(2026, 10, 22));
+      await app.burn(300, DateTime(2026, 10, 22, 11));
+      final before = app.row(_today);
+      final row = app.days.get(_today)!..weightGoal = null;
+      await row.save();
+
+      await start(app);
+
+      expect(app.days.get(_today)!.weightGoal, isNotNull);
+      expectSame(app.row(_today), before);
     });
 
     test('a day with no row gets none', () async {
