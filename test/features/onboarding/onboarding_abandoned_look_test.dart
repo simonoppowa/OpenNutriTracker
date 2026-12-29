@@ -25,6 +25,7 @@ import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/notification_service.dart';
 import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_activity_selection_entity.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_gender_selection_entity.dart';
@@ -240,9 +241,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Waits until onboarding has looked for a finished profile. The search
+  /// holds the tracked-day lock, so whoever queues behind it runs after it.
+  Future<void> searched(WidgetTester tester) async {
+    var done = false;
+    unawaited(withTrackedDayLock(() async => done = true));
+    await settle(tester, () => done);
+  }
+
   /// Stops the app inside the test: a box still written to by a bloc of this
   /// test only closes while the test's clock runs.
   Future<void> closeApp(WidgetTester tester) async {
+    await searched(tester);
     await tester.pumpWidget(const SizedBox());
     var stopped = false;
     unawaited(stopApp().whenComplete(() => stopped = true));
