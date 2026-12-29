@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
@@ -21,6 +22,7 @@ import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_recent_ingredients_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/hide_recent_meal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/mix_in_shared_recent_foods_usecase.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -173,7 +175,11 @@ void main() {
       db.cachedOffMealTimestampsBox,
     );
     final recipes = RecipeRepository(RecipeDataSource(db));
-    getIntake = GetIntakeUsecase(IntakeRepository(intakes), recipes);
+    getIntake = GetIntakeUsecase(
+      IntakeRepository(intakes),
+      recipes,
+      HiddenRecentDataSource(db),
+    );
     mixIn = MixInSharedRecentFoodsUsecase(
       ConfigRepository(config),
       SharedRecentFoodsDataSource(db),
@@ -574,6 +580,67 @@ void main() {
       [for (final f in (state as RecentMealLoadedState).recentMeals) f.code],
       ['milk', 'bread'],
     );
+  });
+
+  group('removing from Recently (#1198)', () {
+    Future<RecentMealLoadedState> loaded() async {
+      final bloc = RecentMealBloc(
+        getIntake,
+        GetConfigUsecase(ConfigRepository(config)),
+        mixInSharedFoods: mixIn,
+      );
+      addTearDown(bloc.close);
+      bloc.add(const LoadRecentMealEvent(searchString: ''));
+      return await bloc.stream.firstWhere((s) => s is RecentMealLoadedState)
+          as RecentMealLoadedState;
+    }
+
+    List<String?> codes(Iterable<MealEntity> foods) => [
+      for (final food in foods) food.code,
+    ];
+
+    Future<void> remove(String code) async {
+      final row = (await getIntake.getRecentIntake()).firstWhere(
+        (intake) => intake.meal.code == code,
+      );
+      await HideRecentMealUsecase(
+        IntakeRepository(intakes),
+        HiddenRecentDataSource(db),
+      ).hide(row.meal);
+    }
+
+    test('a shared food is marked, the own ones are not', () async {
+      await setUpProfile('b', ['bread'], shares: true);
+      await setUpProfile('a', ['milk'], shares: true);
+
+      final state = await loaded();
+
+      expect(codes(state.recentMeals), ['milk', 'bread']);
+      expect(codes(state.sharedMeals), ['bread']);
+    });
+
+    test(
+      'a removed food does not come back as another profile shares it',
+      () async {
+        await setUpProfile('b', ['milk', 'bread'], shares: true);
+        await setUpProfile('a', ['milk', 'tea'], shares: true);
+
+        await remove('milk');
+        final state = await loaded();
+
+        expect(codes(state.recentMeals), ['tea', 'bread']);
+        expect(codes(state.sharedMeals), ['bread']);
+      },
+    );
+
+    test('with nothing shared, no row is marked', () async {
+      await setUpProfile('a', ['milk'], shares: false);
+
+      final state = await loaded();
+
+      expect(codes(state.recentMeals), ['milk']);
+      expect(state.sharedMeals, isEmpty);
+    });
   });
 
   test('logging a shared food writes to the active profile only', () async {

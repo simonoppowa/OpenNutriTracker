@@ -239,7 +239,14 @@ class IntakeDataSource {
     return (clock.year * 100 + clock.month) * 100 + clock.day;
   }
 
-  Future<List<IntakeDBO>> getRecentlyAddedIntake({int number = 100000}) async {
+  /// One entry per food, newest first. A food is [recentKeyOf] its meal.
+  ///
+  /// With [isHidden], a food is left out while every entry behind it is
+  /// hidden (#1198), so a new entry for it brings it back.
+  Future<List<IntakeDBO>> getRecentlyAddedIntake({
+    int number = 100000,
+    bool Function(String intakeId)? isHidden,
+  }) async {
     // Newest day first and, within a day, last added first. The time of day
     // says nothing about the order here: an entry logged from the Diary has
     // its day's midnight, one logged from Home the time it was logged. The
@@ -256,17 +263,50 @@ class IntakeDataSource {
     mergeSort(byDay, compare: (a, b) => b.day.compareTo(a.day));
     final intakeList = byDay.map((entry) => entry.intake);
 
-    final filterCodes = <String>{};
-    final uniqueIntake = intakeList
-        .where(
-          (intake) => filterCodes.add(switch (intake.meal.code) {
-            final code? => barcodeKey(code),
-            null => intake.meal.name ?? "",
-          }),
-        )
-        .toList();
+    final newestByKey = <String, IntakeDBO>{};
+    final shownKeys = <String>{};
+    for (final intake in intakeList) {
+      final key = recentKeyOf(intake.meal);
+      newestByKey.putIfAbsent(key, () => intake);
+      if (isHidden == null || !isHidden(intake.id)) shownKeys.add(key);
+    }
 
-    return uniqueIntake.take(number).toList();
+    return newestByKey.entries
+        .where((entry) => shownKeys.contains(entry.key))
+        .map((entry) => entry.value)
+        .take(number)
+        .toList();
+  }
+
+  /// What makes two entries one row in the Recently list: the food's code,
+  /// with a UPC-A and its EAN-13 form as one ([barcodeKey]), or its name
+  /// when it has none.
+  static String recentKeyOf(MealDBO meal) => recentKeyFor(meal.code, meal.name);
+
+  /// [recentKeyOf] for a food known by [code] and [name].
+  static String recentKeyFor(String? code, String? name) =>
+      code != null ? barcodeKey(code) : name ?? "";
+
+  /// The [recentKeyOf] of every food all of whose entries [isHidden] hides
+  /// (#1198): the foods removed from the Recently list. One pass over the
+  /// box, without sorting or copying it.
+  Set<String> getHiddenRecentKeys(bool Function(String intakeId) isHidden) {
+    final logged = <String>{};
+    final shown = <String>{};
+    for (final intake in _intakeBox.values) {
+      final key = recentKeyOf(intake.meal);
+      logged.add(key);
+      if (!isHidden(intake.id)) shown.add(key);
+    }
+    return logged.difference(shown);
+  }
+
+  /// The id of every entry behind the Recently row for [recentKey].
+  Future<List<String>> getIntakeIdsByRecentKey(String recentKey) async {
+    return _intakeBox.values
+        .where((intake) => recentKeyOf(intake.meal) == recentKey)
+        .map((intake) => intake.id)
+        .toList();
   }
 
   /// The newest intake of the food [source] knows as [code] in the active

@@ -244,7 +244,8 @@ class SearchProductsUseCase {
         .where((meal) => mealMatchesSearch(meal, searchString))
         .toList();
 
-    final recentIntake = await _getIntakeUsecase.getRecentIntake();
+    final recentIntake = await _getIntakeUsecase
+        .getRecentIntakeIncludingHidden();
     final fromIntakeHistory = recentIntake
         .map((intake) => intake.meal)
         .where((meal) => meal.source == MealSourceEntity.custom)

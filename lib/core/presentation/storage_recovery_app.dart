@@ -297,6 +297,7 @@ class _StorageRecoveryScreenState extends State<_StorageRecoveryScreen> {
     HiveDBProvider.fastingBoxName: 'Fasting sessions',
     HiveDBProvider.favouriteMealBoxName: 'Favourites',
     HiveDBProvider.preparedFoodBoxName: 'Prepared food',
+    HiveDBProvider.hiddenRecentBoxName: 'Foods removed from Recently',
     HiveDBProvider.keptBarcodeBoxName: 'Barcodes to look up later',
     HiveDBProvider.customTrackerBoxName: 'Custom trackers',
     HiveDBProvider.customTrackerEventBoxName: 'Custom tracker entries',

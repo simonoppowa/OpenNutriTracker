@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
@@ -297,7 +298,11 @@ void main() {
         HomeBloc(
           GetConfigUsecase(config),
           AddConfigUsecase(config),
-          GetIntakeUsecase(intakes, RecipeRepository(RecipeDataSource(db))),
+          GetIntakeUsecase(
+            intakes,
+            RecipeRepository(RecipeDataSource(db)),
+            HiddenRecentDataSource(db),
+          ),
           DeleteIntakeUsecase(intakes),
           UpdateIntakeUsecase(intakes),
           GetUserActivityUsecase(activities),

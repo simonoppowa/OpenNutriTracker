@@ -175,6 +175,7 @@ class _TestHiveDBProvider extends HiveDBProvider {
   final Box<WaterIntakeDBO> water;
   final Box<FastingSessionDBO> fasting;
   final Box<FavouriteMealDBO> favourites;
+  final Box<DateTime> hiddenRecent;
   final Box<PreparedFoodDBO> prepared;
   final Box<KeptBarcodeDBO> keptBarcodes;
   final Box<CustomTrackerDBO> trackers;
@@ -193,6 +194,7 @@ class _TestHiveDBProvider extends HiveDBProvider {
     required this.water,
     required this.fasting,
     required this.favourites,
+    required this.hiddenRecent,
     required this.prepared,
     required this.keptBarcodes,
     required this.trackers,
@@ -223,6 +225,8 @@ class _TestHiveDBProvider extends HiveDBProvider {
   @override
   Box<FavouriteMealDBO> get favouriteMealBox => favourites;
   @override
+  Box<DateTime> get hiddenRecentBox => hiddenRecent;
+  @override
   Box<PreparedFoodDBO> get preparedFoodBox => prepared;
   @override
   Box<KeptBarcodeDBO> get keptBarcodeBox => keptBarcodes;
@@ -244,6 +248,7 @@ void main() {
   late Box<ConfigDBO> configBox;
   late Box<ConfigDBO> appConfigBox;
   late Box<FavouriteMealDBO> favouriteBox;
+  late Box<DateTime> hiddenRecentBox;
   late _RecordingWidgetStore widgetStore;
 
   setUp(() async {
@@ -267,6 +272,9 @@ void main() {
       fasting: await Hive.openBox<FastingSessionDBO>('wipe_fasting_$tag'),
       favourites: favouriteBox = await Hive.openBox<FavouriteMealDBO>(
         'wipe_favourites_$tag',
+      ),
+      hiddenRecent: hiddenRecentBox = await Hive.openBox<DateTime>(
+        'wipe_hidden_recent_$tag',
       ),
       prepared: await Hive.openBox<PreparedFoodDBO>('wipe_prepared_$tag'),
       keptBarcodes: await Hive.openBox<KeptBarcodeDBO>('wipe_kept_$tag'),
@@ -484,6 +492,16 @@ void main() {
     await sut.deleteAll();
 
     expect(favouriteBox.isEmpty, isTrue);
+  });
+
+  test('clears the foods the profile removed from Recently', () async {
+    // #1198: which entries are hidden from Recently is per-profile, so a
+    // reset takes it with the entries themselves.
+    await hiddenRecentBox.put('intake-1', DateTime(2026, 11, 9));
+
+    await sut.deleteAll();
+
+    expect(hiddenRecentBox.isEmpty, isTrue);
   });
 
   test('clears the home-screen widget', () async {

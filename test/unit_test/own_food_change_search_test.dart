@@ -330,7 +330,7 @@ class _Diary extends Fake implements GetIntakeUsecase {
   bool failing = false;
 
   @override
-  Future<List<IntakeEntity>> getRecentIntake() async {
+  Future<List<IntakeEntity>> getRecentIntakeIncludingHidden() async {
     await gate?.future;
     if (failing) throw StateError('unreadable');
     return const [];
