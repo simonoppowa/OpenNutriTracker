@@ -34,7 +34,11 @@ void main() {
   late bool closed;
 
   /// Opens the dialog; [result] completes with what it pops with.
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(
+    WidgetTester tester, {
+    IntakeEntity? intake,
+    bool imperial = false,
+  }) async {
     closed = false;
     await tester.pumpWidget(
       MaterialApp(
@@ -45,8 +49,10 @@ void main() {
             onPressed: () {
               result = showDialog<IntakeEdit>(
                 context: context,
-                builder: (_) =>
-                    EditDialog(intakeEntity: _intake, usesImperialUnits: false),
+                builder: (_) => EditDialog(
+                  intakeEntity: intake ?? _intake,
+                  usesImperialUnits: imperial,
+                ),
               );
               result.whenComplete(() => closed = true);
             },
@@ -102,6 +108,46 @@ void main() {
 
       expect(closed, isFalse);
       expect(find.byType(EditDialog), findsOneWidget);
+    });
+  }
+
+  // Logged as "1 serving" of a product whose serving size was 0.
+  for (final (imperial, typed, grams) in [
+    (false, '50', 50.0),
+    (true, '2', 56.7),
+  ]) {
+    testWidgets('an entry of 0 g changes only once an amount is typed, '
+        'imperial: $imperial', (tester) async {
+      final intake = IntakeEntity(
+        id: 'i-0',
+        unit: 'serving',
+        amount: 0,
+        type: IntakeTypeEntity.lunch,
+        meal: MealEntity(
+          code: '3038359005572',
+          name: 'Pesto',
+          url: null,
+          mealQuantity: '200',
+          mealUnit: 'g',
+          servingQuantity: 0,
+          servingUnit: 'g',
+          servingSize: '0 g',
+          nutriments: MealNutrimentsEntity.empty(),
+          source: MealSourceEntity.off,
+        ),
+        dateTime: DateTime.utc(2026, 10, 22),
+      );
+      await open(tester, intake: intake, imperial: imperial);
+      expect(find.text('0'), findsOneWidget);
+
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+      expect(closed, isFalse);
+
+      await tester.enterText(find.byType(TextFormField), typed);
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+      expect((await result)?.amount, closeTo(grams, 0.01));
     });
   }
 

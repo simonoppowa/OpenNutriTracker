@@ -7,13 +7,16 @@ import 'package:opennutritracker/features/profile/presentation/widgets/profile_s
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// Tappable header at the top of the Profile tab showing who is active
-/// and opening the switcher sheet. Not `const` — the active profile may
-/// have been renamed, so the header needs to rebuild after a save.
+/// and opening the switcher sheet.
 class ProfileSwitcherHeader extends StatelessWidget {
   const ProfileSwitcherHeader({super.key});
 
   @override
   Widget build(BuildContext context) {
+    // Rebuilds this header on the way back from Manage profiles, where the
+    // name or the picture may have changed. It is `const` in the Profile tab,
+    // so a rebuild of the tab does not reach it.
+    ModalRoute.isCurrentOf(context);
     final activeProfile = locator<GetProfilesUsecase>().getActiveProfile();
     if (activeProfile == null) {
       return const SizedBox.shrink();

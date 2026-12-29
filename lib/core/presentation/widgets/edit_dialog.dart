@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/presentation/widgets/logged_food_nutrients_sheet.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
+import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_macro_nutrients.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_nutriments_table.dart';
 import 'package:opennutritracker/features/meal_detail/util/logged_amount_unit.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -26,6 +30,15 @@ class IntakeEdit {
 /// (#1637). Pops with an [IntakeEdit], which is [deleteResult] for Delete, or
 /// with nothing when cancelled.
 class EditDialog extends StatefulWidget {
+  /// The amount field, for tests.
+  static const amountFieldKey = Key('edit-dialog-amount');
+
+  /// The macros stack once the text scale is above this (130 %), the same
+  /// point at which the home macro rings stack (`MacroNutrientsView`).
+  /// It is measured on 10 px text, so a non-linear scaler is judged by
+  /// how it treats small labels like these.
+  static const stackAboveTextScale = 1.3;
+
   /// What the dialog returns when the user taps Delete. OK never returns
   /// it: an amount of 0 or less is refused.
   static const deleteResult = IntakeEdit(amount: -1, unit: '');
@@ -165,6 +178,7 @@ class _EditDialogState extends State<EditDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           TextFormField(
+            key: EditDialog.amountFieldKey,
             controller: amountEditingController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: CustomTextInputFormatter.doubleOnly(),
@@ -205,6 +219,12 @@ class _EditDialogState extends State<EditDialog> {
               ),
             ),
           ],
+          const SizedBox(height: Dimens.spacing16),
+          // The energy and macros of the amount being typed (#1330).
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: amountEditingController,
+            builder: (context, _, _) => _buildNutrition(context),
+          ),
         ],
       ),
       // Delete on its own on the left, so deleting needs no long-press or
@@ -247,4 +267,85 @@ class _EditDialogState extends State<EditDialog> {
     widget.intakeEntity.meal,
     usesImperialUnits: widget.usesImperialUnits,
   );
+
+  /// The typed amount as it is stored, or null when the field holds none
+  /// (empty, not a number, too large). Unlike [_enteredAmount] it takes 0.
+  double? _previewAmount() {
+    final text = amountEditingController.text;
+    if (text == _shownText) return _amount;
+    final typed = double.tryParse(text.replaceAll(',', '.'));
+    if (typed == null || !typed.isFinite || typed < 0) return null;
+    final amount = storedAmount(typed, _unit, widget.intakeEntity.meal);
+    return amount.isFinite ? amount : null;
+  }
+
+  /// [perUnit] scaled to [amount], the way [IntakeEntity.totalKcal] and its
+  /// siblings do it. Null, shown as unknown, when the food lacks the value
+  /// or there is no amount: a missing value must not read as 0 (#1474).
+  double? _total(double? amount, double? perUnit) {
+    if (amount == null || perUnit == null) return null;
+    final total = amount * perUnit;
+    return total.isFinite ? total : null;
+  }
+
+  Widget _buildNutrition(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = isDark ? AppPalette.dark : AppPalette.light;
+    final nutriments = widget.intakeEntity.meal.nutriments;
+    final amount = _previewAmount();
+    final kcal = _total(amount, nutriments.energyPerUnit);
+
+    final macros = [
+      MealDetailMacroNutrients(
+        typeString: S.of(context).carbsLabel,
+        value: _total(amount, nutriments.carbohydratesPerUnit),
+        color: palette.carbs,
+      ),
+      MealDetailMacroNutrients(
+        typeString: S.of(context).fatLabel,
+        value: _total(amount, nutriments.fatPerUnit),
+        color: palette.fat,
+      ),
+      MealDetailMacroNutrients(
+        typeString: S.of(context).proteinLabel,
+        value: _total(amount, nutriments.proteinsPerUnit),
+        color: palette.protein,
+      ),
+    ];
+    // Side by side the three share a narrow dialog; at a large font they
+    // stack, as the home macro rings do. Either way a label too long for
+    // its space ("Kohlenhydrate") shrinks rather than overflows.
+    final stack =
+        MediaQuery.textScalerOf(context).scale(10) / 10 >
+        EditDialog.stackAboveTextScale;
+    Widget fit(Widget macro) => FittedBox(fit: BoxFit.scaleDown, child: macro);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            kcal == null
+                ? missingNutrientPlaceholder
+                : EnergyDisplay.formatWithUnit(context, kcal),
+            maxLines: 1,
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+        ),
+        const SizedBox(height: Dimens.spacing16),
+        if (stack)
+          for (final (i, macro) in macros.indexed) ...[
+            if (i > 0) const SizedBox(height: Dimens.spacing12),
+            fit(macro),
+          ]
+        else
+          Row(
+            children: [for (final macro in macros) Expanded(child: fit(macro))],
+          ),
+      ],
+    );
+  }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
@@ -11,6 +12,7 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dar
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/meal_detail/util/logged_amount_unit.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:provider/provider.dart';
 
 import '../../../helpers/test_l10n.dart';
 
@@ -58,7 +60,11 @@ IntakeEntity _imported(num amount, String unit, {num? servingSize}) =>
 
 /// The same as an older version stored it, per 100 of the pasted [unit]. One
 /// the app cannot place is left that way by `JsonImportUnitRepair`.
-IntakeEntity _importedBefore(double amount, String unit, {double? servingSize}) {
+IntakeEntity _importedBefore(
+  double amount,
+  String unit, {
+  double? servingSize,
+}) {
   final entry = IntakeDBO.fromIntakeEntity(
     _logged(
       MealEntity(
@@ -103,24 +109,29 @@ Future<_Opened> _open(
 }) async {
   final opened = _Opened();
   await tester.pumpWidget(
-    MaterialApp(
-      locale: locale,
-      localizationsDelegates: const [
-        S.delegate,
-        ...GlobalMaterialLocalizations.delegates,
-      ],
-      supportedLocales: S.supportedLocales,
-      home: Builder(
-        builder: (context) => TextButton(
-          onPressed: () async {
-            opened.edit = await showDialog<IntakeEdit>(
-              context: context,
-              builder: (_) =>
-                  EditDialog(intakeEntity: intake, usesImperialUnits: imperial),
-            );
-            opened.closed = true;
-          },
-          child: const Text('open'),
+    ChangeNotifierProvider(
+      create: (_) => EnergyUnitProvider(usesKilojoules: false),
+      child: MaterialApp(
+        locale: locale,
+        localizationsDelegates: const [
+          S.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: S.supportedLocales,
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              opened.edit = await showDialog<IntakeEdit>(
+                context: context,
+                builder: (_) => EditDialog(
+                  intakeEntity: intake,
+                  usesImperialUnits: imperial,
+                ),
+              );
+              opened.closed = true;
+            },
+            child: const Text('open'),
+          ),
         ),
       ),
     ),
