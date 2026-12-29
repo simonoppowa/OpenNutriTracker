@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/fasting_session_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/prepared_food_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/profile_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
@@ -40,6 +41,7 @@ class FakeHiveDBProvider extends HiveDBProvider {
   final Box<FastingSessionDBO>? _fastingBox;
   final Box<FavouriteMealDBO>? _favouriteMealBox;
   final Box<DateTime>? _hiddenRecentBox;
+  final Box<PreparedFoodDBO>? _preparedFoodBox;
   final Box<ProfileDBO>? _profileBox;
 
   /// The profile the injected boxes belong to.
@@ -70,6 +72,7 @@ class FakeHiveDBProvider extends HiveDBProvider {
     Box<FastingSessionDBO>? fastingBox,
     Box<FavouriteMealDBO>? favouriteMealBox,
     Box<DateTime>? hiddenRecentBox,
+    Box<PreparedFoodDBO>? preparedFoodBox,
     Box<ProfileDBO>? profileBox,
   })  : _configBox = configBox,
         _appConfigBox = appConfigBox ?? configBox,
@@ -88,6 +91,7 @@ class FakeHiveDBProvider extends HiveDBProvider {
         _fastingBox = fastingBox,
         _favouriteMealBox = favouriteMealBox,
         _hiddenRecentBox = hiddenRecentBox,
+        _preparedFoodBox = preparedFoodBox,
         _profileBox = profileBox;
 
   T _require<T>(T? box) {
@@ -132,6 +136,8 @@ class FakeHiveDBProvider extends HiveDBProvider {
   Box<FavouriteMealDBO> get favouriteMealBox => _require(_favouriteMealBox);
   @override
   Box<DateTime> get hiddenRecentBox => _require(_hiddenRecentBox);
+  @override
+  Box<PreparedFoodDBO> get preparedFoodBox => _require(_preparedFoodBox);
   @override
   Box<ProfileDBO> get profileBox => _require(_profileBox);
 }

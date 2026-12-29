@@ -254,6 +254,11 @@ class ConfigDBO extends HiveObject {
   @HiveField(43)
   double? userFixedKcalGoal;
 
+  // #1758: less spacing on Home and in the Diary. Device-wide like the other
+  // display settings, so it is absent from the personal-field overlay in
+  // `ConfigDataSource._readMerged`. Null means off.
+  @HiveField(69)
+  bool? compactLayout;
   // #538: whether the daily reminder is left out on a day that already has
   // food logged. Device-wide, like the reminder itself. Null means no, so an
   // existing install keeps its reminder every day. Fields 43 to 61 are used
@@ -319,6 +324,7 @@ class ConfigDBO extends HiveObject {
     this.reminderSkipsLoggedDays,
     this.userNutrientGoals,
     this.shareRecentFoods,
+    this.compactLayout,
   });
 
   factory ConfigDBO.empty() =>

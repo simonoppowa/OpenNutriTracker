@@ -34,6 +34,7 @@ import 'package:opennutritracker/core/utils/logger_config.dart';
 import 'package:opennutritracker/core/utils/sentry_config.dart';
 import 'package:opennutritracker/core/utils/startup_failure.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
+import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locale_provider.dart';
 import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
@@ -239,6 +240,7 @@ Future<void> _startApp() async {
   final savedUsesKilojoules = config.usesKilojoules;
   final savedUseMaterialYou = config.useMaterialYou;
   final savedAccentColor = config.accentColor;
+  final savedCompactLayout = config.compactLayout;
 
   // If the user has accepted anonymous data collection, run the app with
   // sentry enabled, else run without it
@@ -251,6 +253,7 @@ Future<void> _startApp() async {
       savedUsesKilojoules,
       savedUseMaterialYou,
       savedAccentColor,
+      compactLayout: savedCompactLayout,
     );
   } else {
     log.info('Starting App ...');
@@ -261,6 +264,7 @@ Future<void> _startApp() async {
       savedUsesKilojoules,
       savedUseMaterialYou,
       savedAccentColor,
+      compactLayout: savedCompactLayout,
     );
   }
 }
@@ -271,8 +275,9 @@ Future<void> _runAppWithSentryReporting(
   Locale? savedLocale,
   bool savedUsesKilojoules,
   bool savedUseMaterialYou,
-  int? savedAccentColor,
-) async {
+  int? savedAccentColor, {
+  required bool compactLayout,
+}) async {
   await SentryFlutter.init(
     (options) => configureSentryOptions(options, dsn: Env.sentryDns),
     appRunner: () => runAppWithChangeNotifiers(
@@ -282,6 +287,7 @@ Future<void> _runAppWithSentryReporting(
       savedUsesKilojoules,
       savedUseMaterialYou,
       savedAccentColor,
+      compactLayout: compactLayout,
     ),
   );
 }
@@ -292,8 +298,9 @@ void runAppWithChangeNotifiers(
   Locale? savedLocale,
   bool savedUsesKilojoules,
   bool savedUseMaterialYou,
-  int? savedAccentColor,
-) => runApp(
+  int? savedAccentColor, {
+  required bool compactLayout,
+}) => runApp(
   MultiProvider(
     providers: [
       ChangeNotifierProvider(
@@ -313,6 +320,9 @@ void runAppWithChangeNotifiers(
       ),
       ChangeNotifierProvider(
         create: (_) => EnergyUnitProvider(usesKilojoules: savedUsesKilojoules),
+      ),
+      ChangeNotifierProvider(
+        create: (_) => CompactLayoutProvider(isCompact: compactLayout),
       ),
     ],
     child: OpenNutriTrackerApp(userInitialized: userInitialized),

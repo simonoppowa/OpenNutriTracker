@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/presentation/widgets/progress_ring.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
@@ -86,19 +87,30 @@ class _DashboardWidgetState extends State<DashboardWidget> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final textTheme = Theme.of(context).textTheme;
+    final spacing = DaySpacing.of(context);
     final progressColor = widget.totalKcalLeft < 0
         ? Theme.of(context).colorScheme.error
         : Theme.of(context).colorScheme.primary;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Dimens.spacing16, Dimens.spacing8, Dimens.spacing16, Dimens.spacing4),
+      padding: EdgeInsets.fromLTRB(
+        Dimens.spacing16,
+        spacing.overviewTop,
+        Dimens.spacing16,
+        Dimens.spacing4,
+      ),
       child: Column(
         children: [
           AppCard(
             // Less below: the link there brings its own space, being as high
             // as a finger needs. On a common phone these pixels decide whether
             // the water button still fits under the dashboard (#530).
-            padding: const EdgeInsets.fromLTRB(Dimens.spacing24, Dimens.spacing20, Dimens.spacing24, Dimens.spacing8),
+            padding: EdgeInsets.fromLTRB(
+              Dimens.spacing24,
+              spacing.cardTop,
+              Dimens.spacing24,
+              spacing.cardBottom,
+            ),
             child: Column(
               children: [
                 Row(
@@ -126,7 +138,7 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                     ),
                   ],
                 ),
-                const SizedBox(height: Dimens.spacing16),
+                SizedBox(height: spacing.cardGap),
                 Semantics(
                   identifier: 'home-kcal-gauge',
                   label: '${displayValue.round()} $kcalLabelText',
@@ -216,7 +228,7 @@ class _DashboardWidgetState extends State<DashboardWidget> {
               ],
             ),
           ),
-          const SizedBox(height: Dimens.spacing12),
+          SizedBox(height: spacing.tilesTop),
           // At a large font the tiles stack, so their labels and values are
           // not broken mid-word.
           Flex(
@@ -316,10 +328,14 @@ class _MacroTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final spacing = DaySpacing.of(context);
     final pct = (goal <= 0) ? 0.0 : (intake / goal).clamp(0.0, 1.0);
     return AppCard(
       borderRadius: Dimens.radiusM,
-      padding: const EdgeInsets.fromLTRB(Dimens.spacing16, Dimens.spacing16, Dimens.spacing16, Dimens.spacing16),
+      padding: EdgeInsets.symmetric(
+        horizontal: Dimens.spacing16,
+        vertical: spacing.tilePadding,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -341,7 +357,7 @@ class _MacroTile extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: Dimens.spacing12),
+          SizedBox(height: spacing.tileGap),
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: LinearProgressIndicator(
@@ -351,7 +367,7 @@ class _MacroTile extends StatelessWidget {
               valueColor: AlwaysStoppedAnimation(color),
             ),
           ),
-          const SizedBox(height: Dimens.spacing12),
+          SizedBox(height: spacing.tileGap),
           // Scale the total down rather than wrap or ellipsize it: a lone
           // "g" on a second line or "1234/12…" misreads the same way the
           // clipped leading digit did (#589). Always as high as an unscaled

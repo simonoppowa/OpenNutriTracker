@@ -296,24 +296,25 @@ Named routes are defined in `NavigationOptions` and registered in `main.dart`. T
 
 **hive_ce** (the actively maintained community fork of Hive) is used for all persistent local storage, AES-256 encrypted. The boxes opened by `HiveDBProvider`:
 
-| Box                            | DBO type / payload          | Purpose                                                              |
-| ------------------------------ | --------------------------- | -------------------------------------------------------------------- |
-| `ConfigBox`                    | `ConfigDBO`                 | App settings: theme, units, kcal adjustment, per-macro % goals       |
-| `IntakeBox`                    | `IntakeDBO`                 | Meal log entries (links to `MealDBO`, typed by `IntakeTypeDBO`)      |
-| `UserActivityBox`              | `UserActivityDBO`           | Logged physical activities                                           |
-| `UserBox`                      | `UserDBO`                   | User profile: height, weight, birthday, gender, PAL, goal            |
-| `TrackedDayBox`                | `TrackedDayDBO`             | Per-day calorie/macro running totals for diary calendar              |
-| `CustomMealBox`                | `MealDBO`                   | User-saved custom meals (search index for the food picker)           |
-| `RecipeBox`                    | `RecipeDBO`                 | User-saved recipes with photo, brand, ingredients                    |
-| `CachedOffMealBox`             | `MealDBO`                   | Open Food Facts response cache for offline / slow-connection use     |
-| `CachedOffMealTimestampsBox`   | `int`                       | Cache freshness timestamps for the OFF cache                         |
-| `CustomActivityTemplateBox`    | `CustomActivityTemplateDBO` | Reusable templates for custom-kcal activities                        |
-| `WeightLogBox`                 | `WeightLogDBO`              | Weight history points for the profile trend chart                    |
-| `BodyFatLogBox`                | `BodyFatLogDBO`             | Optional body fat readings, one per day                              |
-| `WaistLogBox`                  | `WaistLogDBO`               | Optional waist measurements, one per day                             |
-| `WaterIntakeBox`               | `WaterIntakeDBO`            | Water log entries powering the home chip                             |
-| `FastingBox`                   | `FastingSessionDBO`         | Fasting sessions (current and historical) for the timer              |
-| `FavouriteMealBox`             | `FavouriteMealDBO`          | Starred foods and meals for the add-food Favourites tab              |
+| Box | DBO type / payload | Purpose |
+| --- | --- | --- |
+| `ConfigBox` | `ConfigDBO` | App settings: theme, units, kcal adjustment, per-macro % goals |
+| `IntakeBox` | `IntakeDBO` | Meal log entries (links to `MealDBO`, typed by `IntakeTypeDBO`) |
+| `UserActivityBox` | `UserActivityDBO` | Logged physical activities |
+| `UserBox` | `UserDBO` | User profile: height, weight, birthday, gender, PAL, goal |
+| `TrackedDayBox` | `TrackedDayDBO` | Per-day calorie/macro running totals for diary calendar |
+| `CustomMealBox` | `MealDBO` | User-saved custom meals (search index for the food picker) |
+| `RecipeBox` | `RecipeDBO` | User-saved recipes with photo, brand, ingredients |
+| `CachedOffMealBox` | `MealDBO` | Open Food Facts response cache for offline / slow-connection use |
+| `CachedOffMealTimestampsBox` | `int` | Cache freshness timestamps for the OFF cache |
+| `CustomActivityTemplateBox` | `CustomActivityTemplateDBO` | Reusable templates for custom-kcal activities |
+| `WeightLogBox` | `WeightLogDBO` | Weight history points for the profile trend chart |
+| `BodyFatLogBox` | `BodyFatLogDBO` | Optional body fat readings, one per day |
+| `WaistLogBox` | `WaistLogDBO` | Optional waist measurements, one per day |
+| `WaterIntakeBox` | `WaterIntakeDBO` | Water log entries powering the home chip |
+| `FastingBox` | `FastingSessionDBO` | Fasting sessions (current and historical) for the timer |
+| `FavouriteMealBox` | `FavouriteMealDBO` | Starred foods and meals for the add-food Favourites tab |
+| `PreparedFoodBox` | `PreparedFoodDBO` | Food cooked ahead, eaten in portions; not in the export |
 
 When adding a new `@HiveType`, assign a unique `typeId`. Check all existing DBOs to avoid collisions — IDs are currently scattered across 0–30+.
 
@@ -341,7 +342,7 @@ Calculation utilities live in `lib/core/utils/calc/`:
 
 The Diary's Period summary exports the same formats limited to a range of days (#694); such a zip is not a backup.
 
-Settings screen exports to a `.zip` in one format, never both. The JSON bundle (canonical, re-importable) holds intakes, activities, tracked days, recipes, saved custom meals, favourites, the weight log, the body fat log, the waist log, custom activity templates, `goal_settings.json`, `health_deletions.json` (health-store records the user deleted), the day boundary and user-attached photos. The CSV bundle (flat, for spreadsheets) holds only intakes, activities, tracked days and the day boundary. User profile data (height, birthday, PAL, goal) and device-wide preferences are intentionally **not** included; in the JSON bundle each tracked day does carry the weight goal it was tracked under, which decides how it is rated. Import accepts the same zip: it rejects the whole zip before writing anything if a required file is missing or a file does not parse, then upserts intakes, activities and recipes by `id`, custom activity templates by name, saved custom meals by `code` (or `name`) and favourites by food (`source` plus `code`, or `name`), replaces by day for tracked days, the weight log, the body fat log and the waist log, and merges the health deletions, so importing the same zip twice changes nothing. See [`docs/export-format.md`](docs/export-format.md) for the full schema and merge rules. Settings → Import also supports a pasted JSON blob for ad-hoc meal imports.
+Settings screen exports to a `.zip` in one format, never both: JSON (canonical, re-importable) or CSV (flat, for spreadsheets; only intakes, activities, tracked days and the day boundary). User profile data (height, birthday, PAL, goal) and device-wide preferences are intentionally **not** included; each tracked day in the JSON does carry the weight goal it was tracked under, which decides how it is rated. Import rejects the whole zip before writing anything if a required file is missing or a file does not parse, and importing the same zip twice changes nothing. [`docs/export-format.md`](docs/export-format.md) lists every file and field, what is left out, and the merge rules. Settings → Import also supports a pasted JSON blob for ad-hoc meal imports.
 
 ## GitHub issue and PR templates
 

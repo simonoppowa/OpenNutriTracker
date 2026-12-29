@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.d
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/physical_activity_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/prepared_food_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/profile_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/shared_recent_foods_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
@@ -27,6 +28,7 @@ import 'package:opennutritracker/core/data/repository/favourite_meal_repository.
 import 'package:opennutritracker/core/data/repository/health_import_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/physical_activity_repository.dart';
+import 'package:opennutritracker/core/data/repository/prepared_food_repository.dart';
 import 'package:opennutritracker/core/data/repository/profile_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
@@ -160,6 +162,8 @@ import 'package:opennutritracker/features/onboarding/presentation/bloc/onboardin
 import 'package:opennutritracker/features/onboarding/domain/usecase/restore_backup_usecase.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
+import 'package:opennutritracker/features/recipes/domain/usecase/eat_prepared_food_usecase.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
 import 'package:opennutritracker/features/quick_snack/domain/usecase/undo_intake_usecase.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_builder_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_detail_bloc.dart';
@@ -423,7 +427,12 @@ Future<void> initLocator({
           locator(),
           locator(),
           locator(),
+          preparedFood: locator<PreparedFoodRepository>(),
         ),
+  );
+  // Lazy singleton: a snackbar's Undo reloads it after the page is gone.
+  locator.registerLazySingleton<PreparedFoodBloc>(
+    () => PreparedFoodBloc(locator()),
   );
 
   locator.registerFactory<ActivitiesBloc>(() => ActivitiesBloc(locator()));
@@ -640,8 +649,20 @@ Future<void> initLocator({
   locator.registerLazySingleton<DeleteIntakeUsecase>(
     () => DeleteIntakeUsecase(locator()),
   );
+  locator.registerLazySingleton<EatPreparedFoodUsecase>(
+    () => EatPreparedFoodUsecase(
+      locator(),
+      (intake) => locator<MealDetailBloc>().storeIntake(intake),
+    ),
+  );
   locator.registerLazySingleton<SplitRecipeIntakeUsecase>(
-    () => SplitRecipeIntakeUsecase(locator(), locator(), locator(), locator()),
+    () => SplitRecipeIntakeUsecase(
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      preparedFood: locator<PreparedFoodRepository>(),
+    ),
   );
   locator.registerLazySingleton<DeleteIntakesUsecase>(
     () => DeleteIntakesUsecase(locator(), locator()),
@@ -901,6 +922,9 @@ Future<void> initLocator({
   locator.registerLazySingleton<FavouriteMealRepository>(
     () => FavouriteMealRepository(locator(), locator(), locator()),
   );
+  locator.registerLazySingleton<PreparedFoodRepository>(
+    () => PreparedFoodRepository(locator(), locator()),
+  );
   locator.registerLazySingleton<WaterIntakeRepository>(
     () => WaterIntakeRepository(locator()),
   );
@@ -959,6 +983,9 @@ Future<void> initLocator({
   );
   locator.registerLazySingleton<FavouriteMealDataSource>(
     () => FavouriteMealDataSource(hiveDBProvider),
+  );
+  locator.registerLazySingleton<PreparedFoodDataSource>(
+    () => PreparedFoodDataSource(hiveDBProvider),
   );
   locator.registerLazySingleton<WaterIntakeDataSource>(
     () => WaterIntakeDataSource(hiveDBProvider),

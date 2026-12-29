@@ -392,6 +392,10 @@ class ConfigDataSource {
   static bool sharesRecentFoods(Box<ConfigDBO> profileBox) =>
       profileBox.get(_configKey)?.shareRecentFoods ?? false;
 
+  Future<void> setConfigCompactLayout(bool value) async {
+    await _update((c) => c.compactLayout = value);
+  }
+
   Future<void> setConfigMealKcalSharesPct(Map<String, int> shares) async {
     // Copy into a fresh map so Hive sees a distinct object reference on save.
     await _update((c) => c.mealKcalSharesPct = Map<String, int>.from(shares));

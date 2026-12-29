@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
@@ -13,6 +14,7 @@ import 'package:opennutritracker/features/recipes/presentation/screens/recipes_p
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
+import '../../../../helpers/fake_prepared_food_bloc.dart';
 
 /// The search field over the recipes finds a name with or without accents,
 /// and puts the names that hold the text as typed first (#576).
@@ -24,6 +26,7 @@ void main() {
         _Recipes(['Crème brûlée', 'Creme caramel', 'Suppe']),
       )
       ..registerSingleton<CustomMealsBloc>(_CustomMeals())
+      ..registerSingleton<PreparedFoodBloc>(FakePreparedFoodBloc())
       ..registerSingleton<GetConfigUsecase>(_Config());
   });
   tearDown(() => locator.reset());

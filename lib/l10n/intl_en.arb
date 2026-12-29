@@ -1759,6 +1759,11 @@
   "settingsShowActivityTracking": "Show Activity Tracking",
   "settingsShowMealKcalTargetsLabel": "Show Per-Meal Calorie Targets",
   "settingsShowMealMacros": "Show Meal Macros",
+  "settingsCompactLayoutLabel": "Compact layout",
+  "@settingsCompactLayoutLabel": {
+    "description": "Settings switch (#1758). On, the cards and food rows on Home and in the Diary take less height."
+  },
+  "settingsCompactLayoutSubtitle": "Less space around the cards and shorter food rows on Home and in the Diary.",
   "settingsShowMicronutrientsLabel": "Show Micronutrients",
   "settingsShowAiFeaturesLabel": "Show AI Features",
   "@settingsShowAiFeaturesLabel": {
@@ -2398,6 +2403,35 @@
   "@removeIngredientLabel": {
     "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
   },
+  "preparedFoodTabLabel": "Prepared",
+  "@preparedFoodTabLabel": {
+    "description": "Tab with food that was cooked ahead and is eaten over several days."
+  },
+  "preparedFoodEmptyLabel": "Nothing prepared. Open a recipe, or the menu of a custom meal, to keep portions for later.",
+  "preparedFoodKeepLabel": "Keep portions for later",
+  "preparedFoodPortionsLabel": "Portions",
+  "preparedFoodPortionSizeLabel": "One portion ({unit})",
+  "@preparedFoodPortionSizeLabel": {
+    "description": "Label of the field for the size of one portion. unit is g, ml, g/ml or serving.",
+    "placeholders": {"unit": {"type": "String"}}
+  },
+  "preparedFoodPortionsLeftLabel": "{count, plural, =1{1 portion left} other{{amount} portions left}}",
+  "@preparedFoodPortionsLeftLabel": {
+    "description": "amount is count written with at most two decimals, for example 2.5.",
+    "placeholders": {"count": {"type": "num"}, "amount": {"type": "String"}}
+  },
+  "preparedFoodPortionSizeValue": "{amount} {unit} each",
+  "@preparedFoodPortionSizeValue": {
+    "description": "Size of one portion, shown after the number of portions left. unit is g, ml, g/ml, serving or servings.",
+    "placeholders": {"amount": {"type": "String"}, "unit": {"type": "String"}}
+  },
+  "preparedFoodKeptLabel": "Kept under Prepared. It counts once you eat it.",
+  "preparedFoodEatLabel": "Eat",
+  "preparedFoodRemoveLabel": "Remove from prepared food",
+  "preparedFoodRemovedLabel": "Removed from prepared food",
+  "preparedFoodUndoErrorLabel": "Could not undo.",
+  "preparedFoodSaveErrorLabel": "Could not save. Nothing was changed.",
+  "preparedFoodLoadErrorLabel": "Could not load prepared food. Try again later.",
   "periodSummaryLabel": "Period summary",
   "periodSummaryNotLoggedLabel": "Not logged",
   "periodSummaryLoggedDaysLabel": "{total, plural, one{{logged} of {total} day logged} other{{logged} of {total} days logged}}",

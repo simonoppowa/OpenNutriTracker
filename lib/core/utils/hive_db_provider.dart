@@ -11,6 +11,7 @@ import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/fasting_session_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/prepared_food_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/profile_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
@@ -79,6 +80,9 @@ class HiveDBProvider extends ChangeNotifier {
   // #1198: the diary entries whose foods the user removed from the add-meal
   // Recently list, keyed by entry id. Per-profile, like the entries.
   static const hiddenRecentBoxName = 'HiddenRecentBox';
+  // #745: food cooked ahead. Per-profile, because the portions left follow
+  // from the profile's own diary entries.
+  static const preparedFoodBoxName = 'PreparedFoodBox';
   // #471: registry of profiles. Global — shared across every profile so
   // the app can enumerate and switch profiles before any one of them is
   // active.
@@ -106,6 +110,7 @@ class HiveDBProvider extends ChangeNotifier {
     fastingBoxName,
     favouriteMealBoxName,
     hiddenRecentBoxName,
+    preparedFoodBoxName,
   ];
 
   // The only boxes that hold nothing the user entered: what a search or a scan
@@ -146,6 +151,7 @@ class HiveDBProvider extends ChangeNotifier {
   Box<FastingSessionDBO>? _fastingBox;
   Box<FavouriteMealDBO>? _favouriteMealBox;
   Box<DateTime>? _hiddenRecentBox;
+  Box<PreparedFoodDBO>? _preparedFoodBox;
 
   late final HiveAesCipher _cipher;
   String _activeProfileId = '';
@@ -191,6 +197,8 @@ class HiveDBProvider extends ChangeNotifier {
       _requireBox(_favouriteMealBox, favouriteMealBoxName);
   Box<DateTime> get hiddenRecentBox =>
       _requireBox(_hiddenRecentBox, hiddenRecentBoxName);
+  Box<PreparedFoodDBO> get preparedFoodBox =>
+      _requireBox(_preparedFoodBox, preparedFoodBoxName);
 
   Box<T> _requireBox<T>(Box<T>? box, String name) {
     if (_switching) {
@@ -342,6 +350,9 @@ class HiveDBProvider extends ChangeNotifier {
     _hiddenRecentBox = await _openEncryptedBox(
       boxNameFor(hiddenRecentBoxName, suffix),
     );
+    _preparedFoodBox = await _openEncryptedBox(
+      boxNameFor(preparedFoodBoxName, suffix),
+    );
   }
 
   Future<void> _closeActiveProfileBoxes() async {
@@ -358,6 +369,7 @@ class HiveDBProvider extends ChangeNotifier {
       if (_fastingBox != null) _fastingBox!.close(),
       if (_favouriteMealBox != null) _favouriteMealBox!.close(),
       if (_hiddenRecentBox != null) _hiddenRecentBox!.close(),
+      if (_preparedFoodBox != null) _preparedFoodBox!.close(),
     ]);
     _configBox = null;
     _intakeBox = null;
@@ -371,6 +383,7 @@ class HiveDBProvider extends ChangeNotifier {
     _fastingBox = null;
     _favouriteMealBox = null;
     _hiddenRecentBox = null;
+    _preparedFoodBox = null;
   }
 
   Future<Box<E>> _openEncryptedBox<E>(String name) async {

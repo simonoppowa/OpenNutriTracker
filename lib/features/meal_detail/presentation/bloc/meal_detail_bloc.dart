@@ -247,19 +247,20 @@ class MealDetailBloc extends Bloc<MealDetailEvent, MealDetailState> {
   ) async {
     final quantity = double.parse(amountText.replaceAll(',', '.'));
 
-    final intakeEntity = IntakeEntity(
-      id: IdGenerator.getUniqueID(),
-      unit: unit,
-      amount: quantity,
-      type: type,
-      meal: meal,
-      dateTime: day,
+    return storeIntake(
+      IntakeEntity(
+        id: IdGenerator.getUniqueID(),
+        unit: unit,
+        amount: quantity,
+        type: type,
+        meal: meal,
+        dateTime: day,
+      ),
     );
-    return storeIntake(intakeEntity);
   }
 
   /// The write behind [addIntake], for a caller that keeps the intake's id to
-  /// take it back later. The amount is already in the meal's base unit.
+  /// take it back later (#745). The amount is already in the meal's base unit.
   Future<bool> storeIntake(IntakeEntity intakeEntity) async {
     final day = intakeEntity.dateTime;
     // Write the intake immediately so the Home/Diary refresh that
