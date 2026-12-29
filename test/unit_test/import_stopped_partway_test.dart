@@ -170,6 +170,35 @@ class _TrackedDays extends TrackedDayRepository {
   }
 }
 
+class _Config extends ConfigRepository {
+  _Config(super.dataSource, this.disk);
+  final _Disk disk;
+
+  @override
+  Future<void> setConfigGoalSettings({
+    required double? kcalAdjustment,
+    required double? carbGoalPct,
+    required double? proteinGoalPct,
+    required double? fatGoalPct,
+    required Map<String, int>? mealKcalSharesPct,
+    required int? dailyWaterGoalMl,
+    required Map<String, double>? nutrientGoals,
+    required Map<int, int>? weekdayKcalTargets,
+  }) async {
+    disk.write('goalSettings');
+    await super.setConfigGoalSettings(
+      kcalAdjustment: kcalAdjustment,
+      carbGoalPct: carbGoalPct,
+      proteinGoalPct: proteinGoalPct,
+      fatGoalPct: fatGoalPct,
+      mealKcalSharesPct: mealKcalSharesPct,
+      dailyWaterGoalMl: dailyWaterGoalMl,
+      nutrientGoals: nutrientGoals,
+      weekdayKcalTargets: weekdayKcalTargets,
+    );
+  }
+}
+
 class _KcalGoal extends GetKcalGoalUsecase {
   _KcalGoal(super.users, super.config, super.activities, this.disk);
   final _Disk disk;
@@ -352,7 +381,7 @@ void main() {
   /// also does so once the dialog is closed.
   (ExportImportBloc, List<String>) openBloc() {
     final log = <String>[];
-    final configRepository = ConfigRepository(config);
+    final configRepository = _Config(config, disk);
     final activities = UserActivityRepository(UserActivityDataSource(db));
     final intakes = _Intakes(IntakeDataSource(db), disk);
     final trackedDays = _TrackedDays(TrackedDayDataSource(db), disk);
@@ -780,6 +809,33 @@ void main() {
       });
     });
   }
+
+  test('a restore that cannot write the goal settings credits a stored '
+      'activity to its day once, also when it is run again', () async {
+    final day = DateTime(2026, 6, 10);
+    TrackedDayDBO stored() => trackedDayBox.get(day.toParsedDay())!;
+    await trackedDayBox.put(day.toParsedDay(), row(on: day));
+    final goals = utf8.encode(jsonEncode({'version': 1, 'kcalAdjustment': 0}));
+    pickBackup(
+      ExportFormat.json,
+      at: DateTime(2026, 6, 10, 12),
+      more: [ArchiveFile('goal_settings.json', goals.length, goals)],
+    );
+    disk.left['goalSettings'] = 0;
+
+    final (state, _) = await run(const ImportDataEvent());
+
+    expect(state, incomplete);
+    expect(stored().calorieGoal, 2150);
+    expect(stored().caloriesTracked, 240);
+
+    await locator.reset();
+    disk.left.clear();
+    await run(const ImportDataEvent());
+
+    expect(stored().calorieGoal, 2150);
+    expect(stored().caloriesTracked, 240);
+  });
 
   test('a restore that fails after it wrote the goal settings brings '
       "today's row in line with them, as Home shows them", () async {

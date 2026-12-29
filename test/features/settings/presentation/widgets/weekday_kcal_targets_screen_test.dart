@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +22,9 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   final saved = <Map<int, int>>[];
   bool fails = false;
 
+  /// Holds the write open while a test leaves the screen mid-save.
+  Completer<void>? writeGate;
+
   _FakeSettingsBloc(this.stored);
 
   @override
@@ -27,6 +32,7 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
 
   @override
   Future<void> setWeekdayKcalTargets(Map<int, int> targets) async {
+    await writeGate?.future;
     if (fails) throw StateError('disk full');
     saved.add(targets);
   }
@@ -123,6 +129,26 @@ void main() {
 
     await save(tester);
     expect(bloc.saved, [<int, int>{}]);
+  });
+
+  testWidgets('Back while the save finishes closes this screen only', (
+    tester,
+  ) async {
+    final bloc = await open(tester, stored: {1: 2400});
+    bloc.writeGate = Completer<void>();
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.pageBack();
+    // The screen still slides out when the write is done.
+    await tester.pump();
+    bloc.writeGate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(bloc.saved, [
+      {1: 2400},
+    ]);
+    expect(find.byType(WeekdayKcalTargetsScreen), findsNothing);
+    expect(find.text('Open'), findsOneWidget);
   });
 
   testWidgets('saves the filled weekdays only, reloads the screens and '

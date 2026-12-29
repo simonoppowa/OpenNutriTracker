@@ -374,7 +374,6 @@ class ImportDataUsecase {
     Future<void> write() async {
       await _userActivityRepository.upsertAllUserActivityDBOs(activities);
       await _intakeRepository.upsertAllIntakeDBOs(intakes);
-      await _trackedDayRepository.addAllTrackedDays(trackedDays);
       if (goalSettings != null) {
         await _configRepository.setConfigGoalSettings(
           kcalAdjustment: goalSettings.kcalAdjustment,
@@ -388,6 +387,8 @@ class ImportDataUsecase {
         );
         await _restoreUserGoalSettings(goalSettings);
       }
+      // Last: a restore that fails takes the archive's rows for not stored.
+      await _trackedDayRepository.addAllTrackedDays(trackedDays);
     }
 
     final restore = _restoreTrackedDays;

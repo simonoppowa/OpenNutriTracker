@@ -162,7 +162,10 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
       await widget.settingsBloc.setWeekdayKcalTargets(targets);
       widget.homeBloc.add(const LoadItemsEvent());
       reloadDiaryAndTrends();
-      if (mounted) Navigator.of(context).pop();
+      // Back during the save has closed this screen already, and it stays
+      // mounted while it slides out: another pop would close Settings.
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+      Navigator.of(context).pop();
     } catch (e, stackTrace) {
       _log.severe('Saving the weekday targets failed', e, stackTrace);
       if (!mounted) return;
