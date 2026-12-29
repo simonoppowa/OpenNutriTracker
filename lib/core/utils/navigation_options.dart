@@ -18,6 +18,8 @@ class NavigationOptions {
   static const recipeBuilderRoute = "recipeBuilder";
   static const recipeDetailRoute = "recipeDetail";
   static const importRecipeScannerRoute = "importRecipeScanner";
+  static const recipeFileImportRoute = "recipeFileImport";
+  static const recipeImportReviewRoute = "recipeImportReview";
   static const weightHistoryRoute = "weightHistory";
   static const waistHistoryRoute = "waistHistory";
   static const fastingRoute = "fasting";
