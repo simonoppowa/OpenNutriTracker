@@ -26,6 +26,7 @@ import 'package:opennutritracker/core/utils/notification_service.dart';
 import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
+import 'package:opennutritracker/features/onboarding/domain/usecase/restore_backup_usecase.dart';
 import 'package:opennutritracker/features/onboarding/onboarding_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -62,6 +63,20 @@ class _FakeCalorieWidgetStore extends Fake implements CalorieWidgetStore {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
+}
+
+/// A file picker the user leaves without a file.
+class _DismissedPicker extends Fake implements RestoreBackupUsecase {
+  static var opened = false;
+
+  @override
+  Future<bool> hasUnfinishedRestore() async => false;
+
+  @override
+  Future<RestoreBackupResult> restore() async {
+    opened = true;
+    return const RestoreBackupResult(RestoreBackupOutcome.cancelled);
+  }
 }
 
 class _BreakableDeleteProfile extends DeleteProfileUsecase {
@@ -320,6 +335,35 @@ void main() {
       TargetPlatform.android,
     }),
   );
+
+  testApp('Cancel after a dismissed backup picker and a restart still deletes '
+      'the profile', (tester) async {
+    await finishFirst(tester);
+    await addDraft(tester);
+    locator
+      ..unregister<RestoreBackupUsecase>()
+      ..registerSingleton<RestoreBackupUsecase>(_DismissedPicker());
+    await tester.ensureVisible(find.byType(Checkbox).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.pumpAndSettle();
+    final restore = find.text(l10nEn.onboardingRestoreBackupLabel);
+    await tester.ensureVisible(restore);
+    await tester.pumpAndSettle();
+    await tester.tap(restore);
+    await settle(
+      tester,
+      () =>
+          _DismissedPicker.opened &&
+          find.byType(CircularProgressIndicator).evaluate().isEmpty,
+    );
+    await restart(tester);
+
+    await tapCancel(tester);
+
+    expect(names(), {'First'});
+    expect(activeName(), 'First');
+  });
 
   testApp('Cancel is on the first page only', (tester) async {
     await finishFirst(tester);

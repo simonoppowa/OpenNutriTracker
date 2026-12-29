@@ -500,9 +500,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   ///
   /// Runs as a save, so it never overlaps the final save, the demo or a
   /// cancel, and the first page's Start waits for it.
-  Future<void> _onRestoreBackup() => _saveAlone(_restoreBackup);
+  Future<void> _onRestoreBackup() async {
+    final draft = _draftIsNew
+        ? locator<GetProfilesUsecase>().getActiveProfile()
+        : null;
+    await _saveAlone(() async {
+      final outcome = await _restoreBackup();
+      // No file, so nothing was written: the profile counts as new again if it
+      // did before, and can still be cancelled after a restart.
+      if (outcome == RestoreBackupOutcome.cancelled &&
+          draft != null &&
+          draft.neverUsed) {
+        await locator<UpdateProfileUsecase>().updateProfile(draft);
+      }
+    });
+  }
 
-  Future<void> _restoreBackup() async {
+  Future<RestoreBackupOutcome> _restoreBackup() async {
     final l10n = S.of(context);
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _restoringBackup = true);
@@ -512,7 +526,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     } finally {
       if (mounted) setState(() => _restoringBackup = false);
     }
-    if (!mounted) return;
+    if (!mounted) return result.outcome;
 
     void say(String message) => messenger
       ..hideCurrentSnackBar()
@@ -524,7 +538,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         say(l10n.onboardingRestoreSuccessSnack);
         _scrollToPage(_OnboardingPage.aboutYou);
       case RestoreBackupOutcome.cancelled:
-        return;
+        break;
       case RestoreBackupOutcome.failed:
         if (result.failureReason ==
             ExportImportFailureReason.importIncomplete) {
@@ -539,6 +553,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       case RestoreBackupOutcome.profileHasData:
         say(l10n.onboardingRestoreProfileHasDataSnack);
     }
+    return result.outcome;
   }
 
   void _setIntroPageData(bool active, bool acceptedDataCollection) {
