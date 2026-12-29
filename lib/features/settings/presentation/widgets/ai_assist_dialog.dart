@@ -442,6 +442,7 @@ class _AiAssistDialogState extends State<AiAssistDialog> {
       _probe = probe;
       _probing = running != null;
       _loading = false;
+      _loadFailed = false;
     });
     if (running != null) unawaited(_showWhenItLands(provider, running));
   }

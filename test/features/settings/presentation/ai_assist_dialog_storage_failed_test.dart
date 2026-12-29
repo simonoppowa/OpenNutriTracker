@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -118,6 +119,37 @@ void main() {
     expect(backing.store['AiProviderTag'], 'anthropic');
     expect(backing.store['AiApiKeyTag.anthropic'], 'sk-test');
   });
+
+  testWidgets(
+    'a switch that can be read replaces the message of the one before '
+    'it',
+    (tester) async {
+      final backing = FailingSecureStorage({
+        ...storedAnthropicKey,
+        'AiProviderTag': 'anthropic',
+      });
+      await open(tester, backing);
+
+      // OpenAI is still being read when OpenRouter is chosen, and its read
+      // fails before the one for OpenRouter starts.
+      final read = backing.gate = Completer<void>();
+      await tester.tap(find.text('OpenAI'));
+      await tester.pump();
+      final write = backing.writeGate = Completer<void>();
+      await tester.tap(find.text('OpenRouter'));
+      await tester.pump();
+      backing.failingReads = 1;
+      read.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(l10nEn.aiAssistLoadFailedLabel), findsOneWidget);
+
+      write.complete();
+      await tester.pumpAndSettle();
+      expect(backing.store['AiProviderTag'], 'openrouter');
+      expect(find.text(l10nEn.aiAssistLoadFailedLabel), findsNothing);
+      expect(find.text(l10nEn.aiAssistProviderLabel), findsOneWidget);
+    },
+  );
 
   testWidgets('Load models asks without the key when it cannot be read', (
     tester,

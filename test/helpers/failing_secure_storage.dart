@@ -23,6 +23,9 @@ class FailingSecureStorage implements FlutterSecureStorage {
   /// Holds every read open until completed.
   Completer<void>? gate;
 
+  /// Holds every write open until completed.
+  Completer<void>? writeGate;
+
   final changes = <String>[];
 
   /// Put in the exception, to check that none of it is logged.
@@ -57,6 +60,7 @@ class FailingSecureStorage implements FlutterSecureStorage {
     AppleOptions? mOptions,
     WindowsOptions? wOptions,
   }) async {
+    await writeGate?.future;
     changes.add('write $key');
     value == null ? store.remove(key) : store[key] = value;
   }
