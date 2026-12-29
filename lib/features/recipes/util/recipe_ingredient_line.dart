@@ -197,10 +197,11 @@ class RecipeIngredientLine {
     if (query == null) return RecipeIngredientLine._(text: text, query: null);
 
     // Everything else the app's own reader knows: "Butter 100g", "100克面粉".
+    // Four decimals, since three would look like a thousands group: "100.000".
     final parsed = parseMealText(
       quantity == null
           ? rest.split(_separator).firstWhere(_letter.hasMatch)
-          : '${quantity.toStringAsFixed(3)} $query',
+          : '${quantity.toStringAsFixed(4)} $query',
     ).items;
     // Its amount was out of bounds, or there are two of them. The food is
     // still worth searching for.
