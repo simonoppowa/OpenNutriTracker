@@ -553,10 +553,10 @@ terminator, and the same minimal quoting rules as the existing CSV importer
 - A cell is wrapped in double quotes when it contains `,`, `"`, `\n`, or `\r`.
 - Embedded double quotes inside a quoted cell are escaped by doubling: `""`.
 - Empty cells represent `null` for nullable columns.
+- Flags are written as `1` or `0`; `true` and `false` are read too.
 - Numeric cells accept `.` or `,` as the decimal mark; the exporter always
   writes `.`.
 - Date/time cells are ISO-8601 strings (`DateTime.toIso8601String()`).
-- Flags are written as `1` or `0`; `true` and `false` are read too.
 
 Column **order** in the exported CSV matches the table below, but the parser
 is **header-driven**, so external tooling can re-order columns freely.
