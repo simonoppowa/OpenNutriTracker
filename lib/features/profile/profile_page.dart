@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/page_load_error.dart';
 import 'package:opennutritracker/core/presentation/widgets/section_group.dart';
 import 'package:opennutritracker/core/presentation/widgets/calories_profile_info_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/year_of_birth_dialog.dart';
@@ -67,6 +68,11 @@ class _ProfilePageState extends State<ProfilePage> {
           return _getLoadingContent();
         } else if (state is ProfileLoadingState) {
           return _getLoadingContent();
+        } else if (state is ProfileFailedState) {
+          return PageLoadError(
+            onRetry: () => _profileBloc.add(LoadProfileEvent()),
+            retryIdentifier: 'profile-retry',
+          );
         } else if (state is ProfileLoadedState) {
           return _getLoadedContent(
             context,
