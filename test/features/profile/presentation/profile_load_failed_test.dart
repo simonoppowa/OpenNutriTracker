@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
@@ -76,6 +77,7 @@ void main() {
           _AddTrackedDay(),
           config,
           _KcalGoal(),
+          _MacroGoal(),
         ),
       )
       ..registerSingleton<GetProfilesUsecase>(_SingleProfile());
@@ -235,3 +237,5 @@ void main() {
     expect(config.loads, 2);
   });
 }
+
+class _MacroGoal extends Fake implements GetMacroGoalUsecase {}
