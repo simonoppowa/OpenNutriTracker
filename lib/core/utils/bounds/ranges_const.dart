@@ -33,6 +33,15 @@ class Ranges {
   static const double plausibleMinWeight = 30;
   static const double plausibleMaxWeight = 300;
 
+  /// Bounds for a typed waist circumference (#1629). They catch typing errors
+  /// and say nothing about health: a forgotten decimal mark ("825" for 82.5)
+  /// lands above them, a misplaced one ("8.25") or most waists typed in
+  /// inches while the app shows cm below.
+  static const double minWaistCm = 40;
+  static const double maxWaistCm = 300;
+
+  static bool isValidWaistCm(double cm) => cm >= minWaistCm && cm <= maxWaistCm;
+
   /// Bounds for a typed body fat percentage (#1287). They catch typing
   /// errors and say nothing about health: a forgotten decimal mark ("225"
   /// for 22.5) lands above them, a misplaced one ("2.25") below. They sit at
@@ -61,6 +70,14 @@ class Ranges {
   /// beside it.
   static const double minRecommendedDailyKcalMale = 1500;
   static const double minRecommendedDailyKcalFemale = 1200;
+
+  /// The range a fixed daily kcal goal (#671) can be set to. Wide on
+  /// purpose: the goal is the user's call, and a value below
+  /// [minRecommendedDailyKcalMale] / [minRecommendedDailyKcalFemale] still
+  /// gets the soft low-kcal warning on Home. The ends only keep out typos
+  /// such as a missing or doubled digit.
+  static const double minFixedDailyKcalGoal = 500;
+  static const double maxFixedDailyKcalGoal = 10000;
 
   static const bool cmAllowDecimalPlaces = false;
   static const bool feetAllowDecimalPlaces = true;

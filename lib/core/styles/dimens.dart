@@ -33,6 +33,10 @@ abstract final class Dimens {
   // Recurring widget sizes.
   static const double mealThumb = 60;
   static const double intakeCardSize = 120;
+
+  /// The centre + button. It is docked on the bottom bar, so half of it lies
+  /// over the end of the page.
+  static const double addButtonSize = 56;
 }
 
 /// Gentle motion — emphasised easing for delight without flashiness.

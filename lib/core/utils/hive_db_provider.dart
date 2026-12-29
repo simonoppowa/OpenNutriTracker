@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/data/dbo/profile_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/waist_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
 import 'package:opennutritracker/core/utils/hive_box_recovery.dart';
@@ -29,9 +30,9 @@ import 'package:path_provider/path_provider.dart';
 /// app-wide settings (theme, language, units, notifications, ...), and the
 /// reusable content libraries (custom meals, recipes, activity templates).
 /// The **per-profile** ones are each profile's own private data — the meal,
-/// activity, weight, body fat, water and fasting logs, tracked-day totals,
-/// the user's body stats, their favourites, and the personal nutrition goals
-/// in ConfigBox.
+/// activity, weight, body fat, waist, water and fasting logs, tracked-day
+/// totals, the user's body stats, their favourites, and the personal
+/// nutrition goals in ConfigBox.
 ///
 /// Per-profile boxes are named by appending the active profile's
 /// `boxSuffix`. The first profile carries an empty suffix, so it resolves
@@ -58,6 +59,8 @@ class HiveDBProvider extends ChangeNotifier {
   // #70 follow-up: saved Custom activity templates (name + typical kcal).
   static const customActivityTemplateBoxName = 'CustomActivityTemplateBox';
   static const weightLogBoxName = 'WeightLogBox';
+  // #1629: waist measurements, one per day.
+  static const waistLogBoxName = 'WaistLogBox';
   // #1287: body fat readings, one per day.
   static const bodyFatLogBoxName = 'BodyFatLogBox';
   // #32: per-entry water intake log keyed by uuid; one row per sip so the
@@ -93,6 +96,7 @@ class HiveDBProvider extends ChangeNotifier {
     userBoxName,
     trackedDayBoxName,
     weightLogBoxName,
+    waistLogBoxName,
     bodyFatLogBoxName,
     waterIntakeBoxName,
     fastingBoxName,
@@ -131,6 +135,7 @@ class HiveDBProvider extends ChangeNotifier {
   Box<UserDBO>? _userBox;
   Box<TrackedDayDBO>? _trackedDayBox;
   Box<WeightLogDBO>? _weightLogBox;
+  Box<WaistLogDBO>? _waistLogBox;
   Box<BodyFatLogDBO>? _bodyFatLogBox;
   Box<WaterIntakeDBO>? _waterIntakeBox;
   Box<FastingSessionDBO>? _fastingBox;
@@ -152,6 +157,8 @@ class HiveDBProvider extends ChangeNotifier {
       _requireBox(_trackedDayBox, trackedDayBoxName);
   Box<WeightLogDBO> get weightLogBox =>
       _requireBox(_weightLogBox, weightLogBoxName);
+  Box<WaistLogDBO> get waistLogBox =>
+      _requireBox(_waistLogBox, waistLogBoxName);
   Box<BodyFatLogDBO> get bodyFatLogBox =>
       _requireBox(_bodyFatLogBox, bodyFatLogBoxName);
   Box<WaterIntakeDBO> get waterIntakeBox =>
@@ -235,11 +242,25 @@ class HiveDBProvider extends ChangeNotifier {
   }
 
   /// Opens the per-profile box-set for [profileId] / [boxSuffix] and
-  /// marks it active. Used once at startup for the active profile.
+  /// marks it active. Used at startup for the active profile.
+  ///
+  /// When a box cannot be opened, no profile is active afterwards and
+  /// [activeProfileId] is empty: every per-profile getter throws rather than
+  /// handing out the boxes that did open.
   Future<void> openProfileBoxes(String profileId, String boxSuffix) async {
     _activeProfileId = profileId;
     _activeBoxSuffix = boxSuffix;
-    await _openActiveProfileBoxes();
+    try {
+      await _openActiveProfileBoxes();
+    } catch (_) {
+      _activeProfileId = '';
+      try {
+        await _closeActiveProfileBoxes();
+      } catch (_) {
+        // What kept the profile from opening is the error to report.
+      }
+      rethrow;
+    }
   }
 
   /// Closes the current profile's box-set and opens [profileId]'s. The
@@ -247,15 +268,19 @@ class HiveDBProvider extends ChangeNotifier {
   /// hitting a half-open box. A second call while the first is still
   /// in-flight is silently ignored to avoid interleaving close/open
   /// cycles.
+  ///
+  /// A failure leaves no profile active, as in [openProfileBoxes]. Going back
+  /// to the previous one is up to the caller, `SwitchProfileUsecase`.
   Future<void> switchProfile(String profileId, String boxSuffix) async {
     if (profileId == _activeProfileId) return;
     if (_switching) return;
     _switching = true;
     try {
       await _closeActiveProfileBoxes();
-      _activeProfileId = profileId;
-      _activeBoxSuffix = boxSuffix;
-      await _openActiveProfileBoxes();
+      await openProfileBoxes(profileId, boxSuffix);
+    } catch (_) {
+      _activeProfileId = '';
+      rethrow;
     } finally {
       _switching = false;
     }
@@ -276,6 +301,7 @@ class HiveDBProvider extends ChangeNotifier {
     _weightLogBox = await _openEncryptedBox(
       boxNameFor(weightLogBoxName, suffix),
     );
+    _waistLogBox = await _openEncryptedBox(boxNameFor(waistLogBoxName, suffix));
     _bodyFatLogBox = await _openEncryptedBox(
       boxNameFor(bodyFatLogBoxName, suffix),
     );
@@ -296,6 +322,7 @@ class HiveDBProvider extends ChangeNotifier {
       if (_userBox != null) _userBox!.close(),
       if (_trackedDayBox != null) _trackedDayBox!.close(),
       if (_weightLogBox != null) _weightLogBox!.close(),
+      if (_waistLogBox != null) _waistLogBox!.close(),
       if (_bodyFatLogBox != null) _bodyFatLogBox!.close(),
       if (_waterIntakeBox != null) _waterIntakeBox!.close(),
       if (_fastingBox != null) _fastingBox!.close(),
@@ -307,6 +334,7 @@ class HiveDBProvider extends ChangeNotifier {
     _userBox = null;
     _trackedDayBox = null;
     _weightLogBox = null;
+    _waistLogBox = null;
     _bodyFatLogBox = null;
     _waterIntakeBox = null;
     _fastingBox = null;
