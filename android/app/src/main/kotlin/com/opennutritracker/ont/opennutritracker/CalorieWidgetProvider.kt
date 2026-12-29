@@ -12,7 +12,6 @@ import android.os.Bundle
 import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
-import androidx.core.content.ContextCompat
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -144,7 +143,7 @@ private class WidgetView private constructor(
         )
 
         if (isCurrent) {
-            showContent(context, views, size)
+            showContent(views, size)
         } else {
             showPlaceholder(views)
         }
@@ -220,7 +219,6 @@ private class WidgetView private constructor(
     }
 
     private fun showContent(
-        context: Context,
         views: RemoteViews,
         size: WidgetSize,
     ) {
@@ -263,36 +261,33 @@ private class WidgetView private constructor(
         val macros = snapshot?.optJSONObject("macros")
         val gram = label("gram", FALLBACK_GRAM)
         showMacroRow(
-            views, context,
+            views,
             rowId = R.id.calorie_widget_row_protein,
             nameId = R.id.calorie_widget_protein_name,
             valueId = R.id.calorie_widget_protein_value,
             percentId = R.id.calorie_widget_protein_pct,
-            colorRes = R.color.calorie_widget_protein,
             name = label("protein", FALLBACK_PROTEIN),
             intakeG = macros?.optJSONObject("protein")?.optInt("g", 0) ?: 0,
             goalG = macros?.optJSONObject("protein")?.optInt("goalG", 0) ?: 0,
             gram = gram,
         )
         showMacroRow(
-            views, context,
+            views,
             rowId = R.id.calorie_widget_row_carbs,
             nameId = R.id.calorie_widget_carbs_name,
             valueId = R.id.calorie_widget_carbs_value,
             percentId = R.id.calorie_widget_carbs_pct,
-            colorRes = R.color.calorie_widget_carbs,
             name = label("carbs", FALLBACK_CARBS),
             intakeG = macros?.optJSONObject("carbs")?.optInt("g", 0) ?: 0,
             goalG = macros?.optJSONObject("carbs")?.optInt("goalG", 0) ?: 0,
             gram = gram,
         )
         showMacroRow(
-            views, context,
+            views,
             rowId = R.id.calorie_widget_row_fat,
             nameId = R.id.calorie_widget_fat_name,
             valueId = R.id.calorie_widget_fat_value,
             percentId = R.id.calorie_widget_fat_pct,
-            colorRes = R.color.calorie_widget_fat,
             name = label("fat", FALLBACK_FAT),
             intakeG = macros?.optJSONObject("fat")?.optInt("g", 0) ?: 0,
             goalG = macros?.optJSONObject("fat")?.optInt("goalG", 0) ?: 0,
@@ -302,20 +297,19 @@ private class WidgetView private constructor(
 
     private fun showMacroRow(
         views: RemoteViews,
-        context: Context,
         rowId: Int,
         nameId: Int,
         valueId: Int,
         percentId: Int,
-        colorRes: Int,
         name: String,
         intakeG: Int,
         goalG: Int,
         gram: String,
     ) {
         views.setViewVisibility(rowId, View.VISIBLE)
+        // The name's color stays the layout's, which the launcher reads again
+        // when dark mode changes; one set here would keep the old mode's.
         views.setTextViewText(nameId, name)
-        views.setTextColor(nameId, ContextCompat.getColor(context, colorRes))
         // A macro goal of zero means the figure is not known yet, and
         // nothing about it is shown rather than an unreachable split.
         if (goalG > 0) {

@@ -2,12 +2,10 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
-import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
-import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
-import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
-import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
+import 'package:opennutritracker/features/settings/domain/opened_import_file.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_error_text.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/opened_file_import_actions.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 
@@ -21,7 +19,11 @@ import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 enum _ImportFormat { csv, json }
 
 class ImportCustomFoodDataDialog extends StatefulWidget {
-  const ImportCustomFoodDataDialog({super.key});
+  /// Set when another app opened a JSON file with this one (#621). The
+  /// dialog then offers to import that file and nothing else.
+  final OpenedImportFile? openedFile;
+
+  const ImportCustomFoodDataDialog({super.key, this.openedFile});
 
   @override
   State<ImportCustomFoodDataDialog> createState() =>
@@ -36,56 +38,63 @@ class _ImportCustomFoodDataDialogState
       'https://apps.apple.com/us/app/open-food-facts-product-scan/id588797948';
 
   final _exportImportBloc = locator<ExportImportBloc>();
-  final _homeBloc = locator<HomeBloc>();
-  final _diaryBloc = locator<DiaryBloc>();
-  final _calendarDayBloc = locator<CalendarDayBloc>();
 
   _ImportFormat _selectedFormat = _ImportFormat.csv;
 
   @override
   Widget build(BuildContext context) {
+    final openedFile = widget.openedFile;
     return AlertDialog(
+      // An import can list a reason for every row of the file.
+      scrollable: true,
       title: Text(
         S.of(context).importCustomFoodDataLabel,
         overflow: TextOverflow.ellipsis,
         maxLines: 2,
       ),
-      content: Wrap(
+      content: ListBody(
         children: [
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Semantics(
-                identifier: 'import-format-toggle',
-                child: SegmentedButton<_ImportFormat>(
-                  segments: const [
-                    ButtonSegment(
-                      value: _ImportFormat.csv,
-                      label: Text('CSV'),
-                    ),
-                    ButtonSegment(
-                      value: _ImportFormat.json,
-                      label: Text('JSON'),
-                    ),
-                  ],
-                  selected: {_selectedFormat},
-                  onSelectionChanged: (next) {
-                    setState(() {
-                      _selectedFormat = next.first;
-                    });
-                    // Reset bloc chrome so a CSV success message doesn't
-                    // linger when the user flips to JSON, and vice versa.
-                    _exportImportBloc.add(ResetExportImportStateEvent());
-                  },
+              if (openedFile == null)
+                Semantics(
+                  identifier: 'import-format-toggle',
+                  child: SegmentedButton<_ImportFormat>(
+                    segments: const [
+                      ButtonSegment(
+                        value: _ImportFormat.csv,
+                        label: Text('CSV'),
+                      ),
+                      ButtonSegment(
+                        value: _ImportFormat.json,
+                        label: Text('JSON'),
+                      ),
+                    ],
+                    selected: {_selectedFormat},
+                    onSelectionChanged: (next) {
+                      setState(() {
+                        _selectedFormat = next.first;
+                      });
+                      // Reset bloc chrome so a CSV success message doesn't
+                      // linger when the user flips to JSON, and vice versa.
+                      _exportImportBloc.add(ResetExportImportStateEvent());
+                    },
+                  ),
                 ),
-              ),
               const SizedBox(height: 16),
               BlocBuilder<ExportImportBloc, ExportImportState>(
                 bloc: _exportImportBloc,
                 builder: (context, state) {
                   if (state is ExportImportInitial) {
                     return Text(
-                      S.of(context).importCustomFoodDataDescription,
+                      openedFile == null
+                          ? S.of(context).importCustomFoodDataDescription
+                          : S
+                              .of(context)
+                              .openedFileImportDescription(
+                                openedFile.displayName,
+                              ),
                       overflow: TextOverflow.ellipsis,
                       maxLines: 15,
                     );
@@ -123,11 +132,8 @@ class _ImportCustomFoodDataDialogState
                       ],
                     );
                   } else if (state is CsvImportResultState) {
-                    refreshScreens();
                     return _buildCsvResult(context, state);
                   } else if (state is RecipeCsvImportResultState) {
-                    refreshScreens();
-                    locator<RecipesBloc>().add(const LoadRecipesEvent());
                     final summary = state.skipped == 0
                         ? S
                             .of(context)
@@ -138,21 +144,17 @@ class _ImportCustomFoodDataDialogState
                               state.imported,
                               state.skipped,
                             );
-                    return Row(
-                      children: [
-                        Icon(
-                          Icons.check_circle,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(summary)),
-                      ],
+                    return _successColumnWithErrors(
+                      context,
+                      summary,
+                      state.errorMessages,
                     );
                   } else if (state is CsvImportErrorState) {
-                    return _errorRow(
-                        context, S.of(context).csvImportErrorLabel);
+                    return _errorColumnWithMessages(
+                      context,
+                      state.errorMessages,
+                    );
                   } else if (state is JsonImportResultState) {
-                    refreshScreens();
                     final summary = state.errorMessages.isEmpty
                         ? S.of(context).csvImportSuccessLabel(state.imported)
                         : S.of(context).csvImportPartialLabel(
@@ -170,8 +172,6 @@ class _ImportCustomFoodDataDialogState
                       state.errorMessages,
                     );
                   } else if (state is RecipeJsonImportResultState) {
-                    refreshScreens();
-                    locator<RecipesBloc>().add(const LoadRecipesEvent());
                     final summary = state.skipped == 0
                         ? S.of(context).csvImportSuccessLabel(state.imported)
                         : S.of(context).csvImportPartialLabel(
@@ -196,14 +196,34 @@ class _ImportCustomFoodDataDialogState
           ),
         ],
       ),
-      actions: _selectedFormat == _ImportFormat.csv
+      actions: openedFile != null
+          ? [_buildOpenedFileActions(context, openedFile)]
+          : _selectedFormat == _ImportFormat.csv
           ? _buildCsvActions(context)
           : _buildJsonActions(context),
     );
   }
 
+  Widget _buildOpenedFileActions(BuildContext context, OpenedImportFile file) {
+    return OpenedFileImportActions(
+      bloc: _exportImportBloc,
+      imports: [
+        (
+          identifier: 'opened-file-import-meals',
+          label: S.of(context).importMealsJsonAction,
+          event: ImportMealsJsonEvent(filePath: file.path),
+        ),
+        (
+          identifier: 'opened-file-import-recipes',
+          label: S.of(context).importRecipesJsonAction,
+          event: ImportRecipesJsonEvent(filePath: file.path),
+        ),
+      ],
+    );
+  }
+
   List<Widget> _buildCsvActions(BuildContext context) {
-    return <Widget>[
+    return _scrollableActions(context, <Widget>[
       TextButton(
         onPressed: () => _exportImportBloc.add(DownloadSampleCsvEvent()),
         child: Text(S.of(context).downloadSampleCsvAction),
@@ -221,11 +241,11 @@ class _ImportCustomFoodDataDialogState
         onPressed: () => _exportImportBloc.add(ImportRecipesCsvEvent()),
         child: Text(S.of(context).importRecipesCsvAction),
       ),
-    ];
+    ]);
   }
 
   List<Widget> _buildJsonActions(BuildContext context) {
-    return <Widget>[
+    return _scrollableActions(context, <Widget>[
       TextButton(
         onPressed: () => _exportImportBloc.add(DownloadSampleJsonEvent()),
         child: Text(S.of(context).downloadSampleJsonAction),
@@ -243,6 +263,27 @@ class _ImportCustomFoodDataDialogState
         onPressed: () => _exportImportBloc.add(ImportRecipesJsonEvent()),
         child: Text(S.of(context).importRecipesJsonAction),
       ),
+    ]);
+  }
+
+  /// Lays [buttons] out as [AlertDialog.actions] does, but lets them scroll
+  /// once they take too much of the screen. With large text on a small one
+  /// they would otherwise leave no room for the result of the import.
+  List<Widget> _scrollableActions(BuildContext context, List<Widget> buttons) {
+    return [
+      ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.4,
+        ),
+        child: SingleChildScrollView(
+          child: OverflowBar(
+            alignment: MainAxisAlignment.end,
+            overflowAlignment: OverflowBarAlignment.end,
+            spacing: 8,
+            children: buttons,
+          ),
+        ),
+      ),
     ];
   }
 
@@ -255,16 +296,7 @@ class _ImportCustomFoodDataDialogState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Icon(
-              Icons.check_circle,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(width: 8),
-            Expanded(child: Text(summary)),
-          ],
-        ),
+        _successColumnWithErrors(context, summary, state.errorMessages),
         if (state.anyHadBarcode) ...[
           const SizedBox(height: 12),
           Text.rich(
@@ -312,8 +344,8 @@ class _ImportCustomFoodDataDialogState
     );
   }
 
-  /// Result-with-errors layout used by JSON imports. The top row is the
-  /// success summary (X imported), and beneath it any per-entry parse
+  /// Result-with-errors layout used by CSV and JSON imports. The top row is
+  /// the success summary (X imported), and beneath it any per-entry parse
   /// errors are listed so the user can see exactly which inputs were
   /// rejected. [errors] may be empty, in which case only the summary
   /// row renders.
@@ -354,7 +386,7 @@ class _ImportCustomFoodDataDialogState
 
   /// All entries failed — show the parse errors as a list rather than a
   /// single message, so the user can fix each one without guessing which
-  /// row in the JSON tripped the importer.
+  /// row of the file tripped the importer.
   Widget _errorColumnWithMessages(
     BuildContext context,
     List<String> errors,
@@ -390,11 +422,5 @@ class _ImportCustomFoodDataDialogState
           ),
       ],
     );
-  }
-
-  void refreshScreens() {
-    _homeBloc.add(const LoadItemsEvent());
-    _diaryBloc.add(const LoadDiaryYearEvent());
-    _calendarDayBloc.add(RefreshCalendarDayEvent());
   }
 }

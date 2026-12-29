@@ -152,6 +152,39 @@ void main() {
       expect(repo.saved, isEmpty);
     });
 
+    test('a recipe with a number that is not real never reaches save',
+        () async {
+      final file = _writeTempJson('''[
+  {
+    "name": "Bad",
+    "ingredients": [
+      {"name": "Fine", "amount": 110, "unit": "g", "kcalPer100": 360},
+      {"name": "Not fine", "amount": "NaN", "unit": "g", "kcalPer100": 360}
+    ]
+  },
+  {
+    "name": "Endless",
+    "servings": 1e400,
+    "ingredients": [
+      {"name": "Fine", "amount": 110, "unit": "g", "kcalPer100": 360}
+    ]
+  },
+  {
+    "name": "Good",
+    "ingredients": [
+      {"name": "Fine", "amount": 110, "unit": "g", "kcalPer100": 360}
+    ]
+  }
+]''');
+      final repo = _FakeRecipeRepository();
+
+      final result = await _buildUsecase(repo, file).importFromPickedFile();
+
+      expect(result!.imported, 1);
+      expect(result.skippedRecipes, 2);
+      expect(repo.saved.single.name, 'Good');
+    });
+
     test('a rejected totalWeight is reported and never reaches save', () async {
       final file = _writeTempJson('''{
   "name": "Zero",

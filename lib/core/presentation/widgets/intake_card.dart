@@ -5,12 +5,16 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:intl/intl.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/logged_food_nutrients_sheet.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/features/add_meal/util/food_emoji_resolver.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/diary_sort_type.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -20,10 +24,21 @@ import 'package:opennutritracker/generated/l10n.dart';
 class IntakeCard extends StatelessWidget {
   static const double thumbSize = 52;
 
+  /// What a 12-hour time needs at the normal text size.
+  static const double _minTimeWidth = 56;
+
+  /// About the width of a short energy such as "90 kcal" at the normal text
+  /// size.
+  static const double _shortEnergyWidth = 43;
+
   final IntakeEntity intake;
   final Function(BuildContext, IntakeEntity)? onItemLongPressed;
   final Function(BuildContext, IntakeEntity, bool)? onItemTapped;
   final VoidCallback? onShare;
+
+  /// Replaces a logged recipe by its ingredients (#1264). Null where that is
+  /// not possible, which leaves the action out of the menu.
+  final VoidCallback? onSplitRecipe;
   final bool firstListElement;
   final bool usesImperialUnits;
   final DiarySortType? sortType;
@@ -34,6 +49,7 @@ class IntakeCard extends StatelessWidget {
     this.onItemLongPressed,
     this.onItemTapped,
     this.onShare,
+    this.onSplitRecipe,
     required this.firstListElement,
     required this.usesImperialUnits,
     this.sortType,
@@ -58,6 +74,7 @@ class IntakeCard extends StatelessWidget {
             locale: Localizations.localeOf(context).toString(),
             decimalDigits: 1,
           ).format(macro.$1);
+    final time = _timeLabel(context);
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: Dimens.spacing16,
@@ -88,16 +105,17 @@ class IntakeCard extends StatelessWidget {
                       AutoSizeText(
                         intake.meal.name ?? "?",
                         style: textTheme.titleSmall?.copyWith(color: palette.textStrong),
-                        maxLines: 1,
+                        // A long name wraps once at a large font before
+                        // it is cut.
+                        maxLines: 2,
                         minFontSize: 11,
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
-                      MealValueUnitText(
-                        value: intake.amount,
-                        meal: intake.meal,
+                      _Amount(
+                        intake: intake,
                         usesImperialUnits: usesImperialUnits,
-                        textStyle: textTheme.bodySmall?.copyWith(color: palette.textMuted),
+                        editable: onItemTapped != null,
                       ),
                     ],
                   ),
@@ -134,6 +152,24 @@ class IntakeCard extends StatelessWidget {
                                 color: palette.textMuted,
                               ),
                       ),
+                      if (time != null)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: _timeMaxWidth(context),
+                          ),
+                          // Shrinks to fit: cut off, a time would read as a
+                          // different one.
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              time,
+                              maxLines: 1,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: palette.textMuted,
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -147,15 +183,39 @@ class IntakeCard extends StatelessWidget {
                         color: palette.textMuted,
                       ),
                       shape: Dimens.shapeM,
-                      itemBuilder: (_) => [
-                        PopupMenuItem<void>(
-                          onTap: onShare,
-                          child: Semantics(
-                            identifier: 'intake-share-food',
-                            child: Text(s.shareFoodLabel),
+                      itemBuilder: (_) {
+                        // The row goes away if the list reloads while the
+                        // menu is open. The navigator stays.
+                        final navigator = Navigator.of(context);
+                        return [
+                          PopupMenuItem<void>(
+                            onTap: () => showLoggedFoodNutrients(
+                              navigator.context,
+                              intake,
+                              usesImperialUnits: usesImperialUnits,
+                            ),
+                            child: Semantics(
+                              identifier: 'intake-show-nutrients',
+                              child: Text(s.nutritionInfoLabel),
+                            ),
                           ),
-                        ),
-                      ],
+                          PopupMenuItem<void>(
+                            onTap: onShare,
+                            child: Semantics(
+                              identifier: 'intake-share-food',
+                              child: Text(s.shareFoodLabel),
+                            ),
+                          ),
+                          if (onSplitRecipe != null)
+                            PopupMenuItem<void>(
+                              onTap: onSplitRecipe,
+                              child: Semantics(
+                                identifier: 'intake-split-recipe',
+                                child: Text(s.splitRecipeLabel),
+                              ),
+                            ),
+                        ];
+                      },
                     ),
                   ),
               ],
@@ -163,6 +223,27 @@ class IntakeCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  /// The time the entry was logged at (#1218), on the device's 12- or
+  /// 24-hour clock. Null for one that only names a day, such as a food added
+  /// from the Diary or imported without a time: its midnight is not a time.
+  String? _timeLabel(BuildContext context) {
+    final moment = intake.dateTime;
+    if (DayBoundaryCalc.isDayLabel(moment)) return null;
+    // Only an import that names a zone is stored as UTC with a time.
+    return TimeOfDay.fromDateTime(moment.toLocal()).format(context);
+  }
+
+  /// Follows a short energy as the text grows, so that at a large size the
+  /// time takes no room from the name and amount, which have little left on a
+  /// small phone.
+  double _timeMaxWidth(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(10) / 10;
+    return (_shortEnergyWidth * textScale).clamp(
+      _minTimeWidth,
+      double.infinity,
     );
   }
 
@@ -175,8 +256,60 @@ class IntakeCard extends StatelessWidget {
   }
 }
 
+/// How much was logged. On a row that can be tapped it is drawn as something
+/// to change, in the accent color with a pencil: nothing else on the row
+/// said that a tap edits the amount (#1637).
+class _Amount extends StatelessWidget {
+  final IntakeEntity intake;
+  final bool usesImperialUnits;
+  final bool editable;
+
+  const _Amount({
+    required this.intake,
+    required this.usesImperialUnits,
+    required this.editable,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = theme.brightness == Brightness.dark
+        ? AppPalette.dark
+        : AppPalette.light;
+    final accent = theme.colorScheme.primary;
+    final style = theme.textTheme.bodySmall;
+    final amount = MealValueUnitText(
+      value: intake.amount,
+      meal: intake.meal,
+      usesImperialUnits: usesImperialUnits,
+      textStyle: editable
+          ? style?.copyWith(color: accent, fontWeight: FontWeight.w700)
+          : style?.copyWith(color: palette.textMuted),
+    );
+    if (!editable) return amount;
+    // Wraps rather than overflows: at a large font on a small screen the
+    // energy leaves the amount little more than the pencil's width.
+    return Wrap(
+      spacing: Dimens.spacing4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        amount,
+        Icon(
+          Icons.edit_rounded,
+          size: 14,
+          color: accent,
+          // Part of the row's own label, so a screen reader says what the
+          // tap does.
+          semanticLabel: S.of(context).logTrayEditAmountLabel,
+        ),
+      ],
+    );
+  }
+}
+
 /// The leading thumbnail: a user photo, the remote OFF/FDC image, or a soft
-/// fallback chip with a food icon — clipped to a rounded square.
+/// fallback chip — the food's emoji for an FDC base food, as in search
+/// (#1288), else a food icon — clipped to a rounded square.
 class _Thumbnail extends StatelessWidget {
   final IntakeEntity intake;
   final AppPalette palette;
@@ -215,8 +348,26 @@ class _Thumbnail extends StatelessWidget {
     );
   }
 
-  Widget _fallback() => Container(
-        color: palette.surfaceMuted,
-        child: Icon(Icons.restaurant_rounded, color: palette.textMuted, size: 24),
-      );
+  Widget _fallback() {
+    // Same rule as MealItemCard: only FDC base foods, whose head noun names
+    // the food, get an emoji; branded OFF products keep the icon.
+    final emoji = intake.meal.source == MealSourceEntity.fdc
+        ? resolveFoodEmoji(intake.meal.name)
+        : null;
+    return Container(
+      color: palette.surfaceMuted,
+      alignment: Alignment.center,
+      child: emoji != null
+          ? ExcludeSemantics(
+              // A picture, not text: at a large system font it would outgrow
+              // the fixed thumbnail and be cut off.
+              child: Text(
+                emoji,
+                style: const TextStyle(fontSize: 26),
+                textScaler: TextScaler.noScaling,
+              ),
+            )
+          : Icon(Icons.restaurant_rounded, color: palette.textMuted, size: 24),
+    );
+  }
 }

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:opennutritracker/core/domain/usecase/save_recipe_usecase.dart';
 import 'package:opennutritracker/core/utils/json_recipe_importer.dart';
+import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_data_usecase.dart'
     show PickImportFile;
 
@@ -49,8 +50,12 @@ class ImportRecipesJsonUsecase {
       return null;
     }
 
-    final file = File(picked.path!);
-    final content = await file.readAsString(encoding: utf8);
+    return importFromFile(picked.path!);
+  }
+
+  /// [importFromPickedFile] for a file that is already chosen (#621).
+  Future<ImportRecipesJsonResult> importFromFile(String path) async {
+    final content = await File(path).readAsString(encoding: utf8);
 
     final parseResult = JsonRecipeImporter.parse(content);
 
@@ -60,9 +65,13 @@ class ImportRecipesJsonUsecase {
       // entry point. `totalWeightOverridden` is threaded through so an
       // explicit `totalWeight` in the JSON survives the recompute instead
       // of collapsing back to the ingredient sum (#1139).
-      await _saveRecipeUseCase.save(
-        imported.recipe,
-        totalWeightOverridden: imported.totalWeightOverridden,
+      await ExportImportFailure.guard(
+        ExportImportFailureReason.importIncomplete,
+        'Could not save an imported recipe',
+        () => _saveRecipeUseCase.save(
+          imported.recipe,
+          totalWeightOverridden: imported.totalWeightOverridden,
+        ),
       );
     }
 

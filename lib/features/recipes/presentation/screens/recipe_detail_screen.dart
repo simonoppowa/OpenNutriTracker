@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_or_null.dart';
 import 'package:opennutritracker/core/presentation/widgets/share_qr_dialog.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -14,11 +15,16 @@ import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_detai
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_builder_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/ingredient_list_item.dart';
 import 'package:opennutritracker/features/recipes/presentation/widgets/recipe_nutrition_summary.dart';
+import 'package:opennutritracker/features/recipes/util/missing_recipe_values.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class RecipeDetailArguments {
   final String recipeId;
-  const RecipeDetailArguments({required this.recipeId});
+
+  /// The day the recipe is logged to, null for now.
+  final DateTime? day;
+
+  const RecipeDetailArguments({required this.recipeId, this.day});
 }
 
 enum _RecipeMenuAction { duplicate, delete }
@@ -33,6 +39,7 @@ class RecipeDetailScreen extends StatefulWidget {
 class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   late RecipeDetailBloc _bloc;
   bool _initialized = false;
+  DateTime? _day;
 
   @override
   void initState() {
@@ -47,6 +54,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       _initialized = true;
       final args = ModalRoute.of(context)?.settings.arguments
           as RecipeDetailArguments;
+      _day = args.day;
       _bloc.add(LoadRecipeEvent(args.recipeId));
     }
   }
@@ -57,7 +65,15 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       bloc: _bloc,
       listener: (context, state) {
         if (state is RecipeDetailDeleted || state is RecipeDetailMissing) {
-          Navigator.of(context).pop();
+          // Back during the delete has left this screen already, and it stays
+          // mounted while it slides out: another pop would close the screen
+          // below it. Not isCurrent: a dialog opened during the delete is on
+          // top then, and has to close along with this screen.
+          final route = ModalRoute.of(context);
+          if (route == null || !route.isActive) return;
+          Navigator.of(context)
+            ..popUntil((r) => r == route)
+            ..pop();
         }
       },
       builder: (context, state) {
@@ -146,6 +162,8 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           RecipeNutritionSummary(
             nutrimentsPer100: recipe.aggregatedNutrimentsPer100,
             totalWeightG: recipe.totalWeightG,
+            weightUnknown: recipe.isWeightUnknown,
+            missing: missingRecipeValues(recipe.ingredients),
           ),
           const SizedBox(height: Dimens.spacing24),
           Text(
@@ -182,8 +200,8 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   ) async {
     switch (action) {
       case _RecipeMenuAction.duplicate:
-        // Open the builder with a copy: drop the id (so save() assigns a new
-        // one) and append the localized "(copy)" suffix to the name. The
+        // Open the builder with a copy: drop the id (so the builder assigns a
+        // new one) and append the localized "(copy)" suffix to the name. The
         // user can rename before saving — common workflow is "tweak one
         // ingredient and save as new".
         final suffix = S.of(context).duplicateRecipeNameSuffix;
@@ -193,7 +211,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
         );
         // copyWith on RecipeEntity always carries the id forward; we want a
         // fresh one. The builder treats an empty id as a "create new"
-        // sentinel: it generates a UUID at save time.
+        // sentinel: it generates a UUID as it opens.
         final fresh = RecipeEntity(
           id: '',
           name: draft.name,
@@ -242,15 +260,15 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   Future<void> _onLogPressed(BuildContext context, RecipeEntity recipe) async {
     final intakeType = await _pickIntakeType(context);
     if (intakeType == null || !context.mounted) return;
-    final config = await locator<GetConfigUsecase>().getConfig();
+    final config = await locator<GetConfigUsecase>().getConfigOrNull();
     if (!context.mounted) return;
     Navigator.of(context).pushNamed(
       NavigationOptions.mealDetailRoute,
       arguments: MealDetailScreenArguments(
         recipe.toMealEntity(),
         intakeType,
-        DateTime.now(),
-        config.usesImperialFoodUnits,
+        _day ?? DateTime.now(),
+        config?.usesImperialFoodUnits ?? false,
       ),
     );
   }

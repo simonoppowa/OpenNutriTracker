@@ -220,6 +220,41 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // #531: the user's order of the charts on the Trends page, as `TrendsChart`
+  // names. Null means the default order; `TrendsChart.resolveOrder` says how
+  // unknown and missing names are read. The element type is open so that a
+  // damaged entry cannot make the whole config unreadable. Device-wide like the other view
+  // settings, so it is absent from the personal-field overlay in
+  // `ConfigDataSource._readMerged` and from the backup's
+  // `goal_settings.json`. Field 68 because open changes claim 43 to 67.
+  @HiveField(68)
+  List<dynamic>? trendsChartOrder;
+  // #671: a daily kcal goal the user typed in, replacing the calculated one
+  // (TDEE + weight-goal adjustment + [userKcalAdjustment]). Kcal burned by
+  // logged activities is still added on top. Per-profile, like the other
+  // goals. Null means "use the calculated goal", which is every install
+  // that predates the field. [userKcalAdjustment] is kept while this is
+  // set, so switching back restores the offset the user had.
+  @HiveField(43)
+  double? userFixedKcalGoal;
+
+  // #538: whether the daily reminder is left out on a day that already has
+  // food logged. Device-wide, like the reminder itself. Null means no, so an
+  // existing install keeps its reminder every day. Fields 43 to 61 are used
+  // or reserved by open PRs.
+  @HiveField(62)
+  bool? reminderSkipsLoggedDays;
+
+  // #1316: the goals set under Settings → Nutrient goals, keyed by
+  // [NutrientGoalKeys]. Every tracked day created afterwards starts with
+  // them; days that already exist keep the goals they have. Per profile,
+  // like the kcal and macro goals (`ConfigDataSource._readMerged`). A
+  // nutrient missing from the map uses its default reference value. Null
+  // means the goals were never saved; an empty map that they were cleared.
+  // Field 48 because 43–47 are claimed by goal fields in other open
+  // changes.
+  @HiveField(48)
+  Map<String, double>? userNutrientGoals;
 
   ConfigDBO(
     this.hasAcceptedDisclaimer,
@@ -262,6 +297,10 @@ class ConfigDBO extends HiveObject {
     this.trackedDaysOffsetMinutes,
     this.localeSyncSeeded,
     this.hasLeftTip,
+    this.trendsChartOrder,
+    this.userFixedKcalGoal,
+    this.reminderSkipsLoggedDays,
+    this.userNutrientGoals,
   });
 
   factory ConfigDBO.empty() =>

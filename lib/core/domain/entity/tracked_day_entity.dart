@@ -1,10 +1,26 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
+import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart';
 
 class TrackedDayEntity extends Equatable {
   static const maxKcalDifferenceOverGoal = 500;
   static const maxKcalDifferenceUnderGoal = 1000;
+
+  static const defaultKcalLimits = (
+    over: maxKcalDifferenceOverGoal,
+    under: maxKcalDifferenceUnderGoal,
+  );
+
+  /// The same two limits mirrored for a day tracked under "gain weight"
+  /// (#548). By default that goal adds 500 kcal to the calorie goal, so a day
+  /// 500 under has no surplus left, just as a day 500 over has no deficit left
+  /// when losing weight.
+  static const gainWeightKcalLimits = (
+    over: maxKcalDifferenceUnderGoal,
+    under: maxKcalDifferenceOverGoal,
+  );
 
   final DateTime day;
   final double calorieGoal;
@@ -39,6 +55,10 @@ class TrackedDayEntity extends Equatable {
   final double? vitaminB12Goal;
   final double? magnesiumGoal;
 
+  /// The weight goal the day was tracked under. Null on days from before it
+  /// was stored; those keep the limits they were always rated by.
+  final UserWeightGoalEntity? weightGoal;
+
   const TrackedDayEntity({
     required this.day,
     required this.calorieGoal,
@@ -59,6 +79,7 @@ class TrackedDayEntity extends Equatable {
     this.vitaminDGoal,
     this.vitaminB12Goal,
     this.magnesiumGoal,
+    this.weightGoal,
   });
 
   factory TrackedDayEntity.fromTrackedDayDBO(TrackedDayDBO trackedDayDBO) {
@@ -89,8 +110,28 @@ class TrackedDayEntity extends Equatable {
       vitaminDGoal: trackedDayDBO.vitaminDGoal,
       vitaminB12Goal: trackedDayDBO.vitaminB12Goal,
       magnesiumGoal: trackedDayDBO.magnesiumGoal,
+      weightGoal: trackedDayDBO.weightGoal == null
+          ? null
+          : UserWeightGoalEntity.fromUserWeightGoalDBO(
+              trackedDayDBO.weightGoal!,
+            ),
     );
   }
+
+  /// The day's own nutrient goals, keyed by [NutrientGoalKeys]: only those
+  /// it has, and only valid amounts (#1316).
+  Map<String, double> get nutrientGoals => NutrientGoalKeys.sanitise({
+    NutrientGoalKeys.fibre: ?fibreGoal,
+    NutrientGoalKeys.satFat: ?satFatGoal,
+    NutrientGoalKeys.sugars: ?sugarsGoal,
+    NutrientGoalKeys.sodium: ?sodiumGoal,
+    NutrientGoalKeys.calcium: ?calciumGoal,
+    NutrientGoalKeys.iron: ?ironGoal,
+    NutrientGoalKeys.potassium: ?potassiumGoal,
+    NutrientGoalKeys.vitaminD: ?vitaminDGoal,
+    NutrientGoalKeys.vitaminB12: ?vitaminB12Goal,
+    NutrientGoalKeys.magnesium: ?magnesiumGoal,
+  });
 
   /// True when the day counts anything eaten. A row can count nothing: its
   /// entries were deleted, a day-boundary move listed them on another day
@@ -100,6 +141,21 @@ class TrackedDayEntity extends Equatable {
       (carbsTracked ?? 0) != 0 ||
       (fatTracked ?? 0) != 0 ||
       (proteinTracked ?? 0) != 0;
+
+  /// Whether the day counts towards the streak: it ends within [kcalLimits]
+  /// of its goal, by calories that were logged. With a goal below the lower
+  /// limit a day without any is within the limits too, but logged nothing.
+  /// For code without a BuildContext (#533).
+  bool get isOnTrack =>
+      isWithinKcalLimits && caloriesTracked > _maxKcalResidue;
+
+  /// The rule behind the rating colours below. True for an empty day whose
+  /// goal is below the lower limit, so it does not say that the day counts.
+  bool get isWithinKcalLimits =>
+      _hasExceededMaxKcalDifferenceGoal(calorieGoal, caloriesTracked);
+
+  // Deleting a day's last entry can leave its total just off zero.
+  static const _maxKcalResidue = 1e-6;
 
   // TODO: make enum class for rating
   Color getCalendarDayRatingColor(BuildContext context) {
@@ -126,13 +182,20 @@ class TrackedDayEntity extends Equatable {
     }
   }
 
+  /// How far this day may end over or under its calorie goal. The rating
+  /// below reads them here, and so does the text that explains it (#1689).
+  ({int over, int under}) get kcalLimits =>
+      weightGoal == UserWeightGoalEntity.gainWeight
+      ? gainWeightKcalLimits
+      : defaultKcalLimits;
+
   bool _hasExceededMaxKcalDifferenceGoal(double calorieGoal, caloriesTracked) {
     double difference = calorieGoal - caloriesTracked;
 
     if (calorieGoal < caloriesTracked) {
-      return difference.abs() < maxKcalDifferenceOverGoal;
+      return difference.abs() < kcalLimits.over;
     } else {
-      return difference < maxKcalDifferenceUnderGoal;
+      return difference < kcalLimits.under;
     }
   }
 
@@ -157,5 +220,6 @@ class TrackedDayEntity extends Equatable {
         vitaminDGoal,
         vitaminB12Goal,
         magnesiumGoal,
+        weightGoal,
       ];
 }

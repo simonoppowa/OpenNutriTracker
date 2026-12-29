@@ -1,5 +1,6 @@
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/data/data_source/box_put_back.dart';
 import 'package:opennutritracker/core/data/data_source/box_upsert.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
@@ -69,12 +70,14 @@ class UserActivityDataSource {
   /// Rewrites every stored copy of [id], so an install the old import
   /// doubled (#1357) ends up with copies that agree. The fields an edit
   /// does not set come from the last copy, which is the one the old edit
-  /// appended.
+  /// appended. [sourceReportedKcal] is set only by the workout import, when
+  /// the health store itself corrects what it reported.
   Future<UserActivityDBO?> updateUserActivity(
     String id,
     double newDuration,
     double newBurnedKcal, {
     double? userKcal,
+    double? sourceReportedKcal,
   }) async {
     log.fine('Updating user activity in db');
     final keys = [
@@ -94,12 +97,22 @@ class UserActivityDataSource {
       // Carried over rather than dropped: losing the external id would make
       // an edited imported workout eligible for a second import.
       externalId: existing.externalId,
-      sourceReportedKcal: existing.sourceReportedKcal,
+      sourceReportedKcal: sourceReportedKcal ?? existing.sourceReportedKcal,
       loggedUtcOffsetMinutes: existing.loggedUtcOffsetMinutes,
     );
     await _userActivityBox.putAll({for (final key in keys) key: edited()});
     return _userActivityBox.get(keys.first);
   }
+
+  /// The activity stored under [id], or null when there is none. Of several
+  /// copies, the last: the one [updateUserActivity] builds an edit on.
+  Future<UserActivityDBO?> getUserActivityById(String id) async =>
+      _userActivityBox.values.where((dbo) => dbo.id == id).lastOrNull;
+
+  /// Runs [change] and puts every stored copy of [id] back as it was when
+  /// that fails. See [BoxPutBack.putBackOnFailure].
+  Future<T> putBackOnFailure<T>(String id, Future<T> Function() change) =>
+      _userActivityBox.putBackOnFailure(change, where: (dbo) => dbo.id == id);
 
   Future<void> deleteIntakeFromId(String activityId) async {
     log.fine('Deleting activity item from db');
@@ -153,6 +166,15 @@ class UserActivityDataSource {
         )
         .map((activity) => activity.externalId!)
         .toSet();
+  }
+
+  /// Every row imported from the platform record [externalId].
+  Future<List<UserActivityDBO>> getUserActivitiesByExternalId(
+    String externalId,
+  ) async {
+    return _userActivityBox.values
+        .where((activity) => activity.externalId == externalId)
+        .toList();
   }
 
   Future<List<UserActivityDBO>> getRecentlyAddedUserActivity({

@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/features/add_meal/presentation/voice/voice_input_button.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/add_food_methods.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 import '../../../helpers/fake_dictation_service.dart';
@@ -78,5 +79,51 @@ void main() {
 
     expect(found, ['black coffee two eggs']);
     expect(service.cancels, 1);
+  });
+
+  testWidgets('a food typed on its own line stays apart from a dictated one', (
+    tester,
+  ) async {
+    final found = <String>[];
+    await _pump(tester, found);
+    await tester.enterText(find.byType(TextField), '200 g rice\n');
+    await tester.pump();
+
+    await tester.tap(find.byIcon(Icons.mic_rounded));
+    await tester.pump();
+    service.hear('150 g kitchen');
+    await tester.pump();
+    service.hear('150 g chicken.', isFinal: true);
+    await tester.pump(const Duration(seconds: 3));
+
+    // The text itself keeps the full stop: a model may be the one to read it.
+    expect(found, ['200 g rice\n150 g chicken.']);
+    expect(
+      [
+        for (final item in parseMealText(found.single).items)
+          (item.query, item.quantity, item.unit),
+      ],
+      [('rice', 200, 'g'), ('chicken', 150, 'g')],
+    );
+  });
+
+  testWidgets('dictating nothing leaves the typed line and its line break', (
+    tester,
+  ) async {
+    final found = <String>[];
+    await _pump(tester, found);
+    await tester.enterText(find.byType(TextField), '200 g rice\n');
+    await tester.pump();
+
+    await tester.tap(find.byIcon(Icons.mic_rounded));
+    await tester.pump();
+    service.endSegment();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(found, isEmpty);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '200 g rice\n',
+    );
   });
 }

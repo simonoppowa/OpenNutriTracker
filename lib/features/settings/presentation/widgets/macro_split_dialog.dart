@@ -277,7 +277,21 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
     }
   }
 
+  /// Set while a save runs, so a second tap on OK does nothing. A save that
+  /// fails lets the user try again.
+  bool _saving = false;
+
   Future<void> _save() async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      await _saveAndClose();
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _saveAndClose() async {
     _applyPendingTextInputs();
     // [_redistribute] leaves fractional percentages. Independent `.round()`
     // can sum to 99 or 101 (two half-up .5s → 101), and setMacroGoals stores
@@ -298,7 +312,10 @@ class _MacroSplitDialogState extends State<MacroSplitDialog> {
       await widget.settingsBloc.getCurrentLogicalDay(),
     );
     reloadDiaryAndTrends();
-    if (!mounted) return;
+    // Back, Cancel or a tap outside during the save has closed the dialog
+    // already, and it stays mounted while it fades out: another pop would
+    // close the screen below it.
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
     Navigator.of(context).pop();
   }
 

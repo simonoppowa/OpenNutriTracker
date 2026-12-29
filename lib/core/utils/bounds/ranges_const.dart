@@ -33,6 +33,11 @@ class Ranges {
   static const double plausibleMinWeight = 30;
   static const double plausibleMaxWeight = 300;
 
+  /// The weekly weight-goal pace in kg the Profile dialog offers. A backup
+  /// with a pace outside it is rejected (#1395).
+  static const double minWeeklyWeightGoalKg = -1.0;
+  static const double maxWeeklyWeightGoalKg = 1.0;
+
   /// Soft floor below which a computed daily kcal goal is flagged as low
   /// enough that the app surfaces a non-blocking warning encouraging the
   /// user to consult a professional. Aligned with the commonly-cited
@@ -46,6 +51,14 @@ class Ranges {
   /// beside it.
   static const double minRecommendedDailyKcalMale = 1500;
   static const double minRecommendedDailyKcalFemale = 1200;
+
+  /// The range a fixed daily kcal goal (#671) can be set to. Wide on
+  /// purpose: the goal is the user's call, and a value below
+  /// [minRecommendedDailyKcalMale] / [minRecommendedDailyKcalFemale] still
+  /// gets the soft low-kcal warning on Home. The ends only keep out typos
+  /// such as a missing or doubled digit.
+  static const double minFixedDailyKcalGoal = 500;
+  static const double maxFixedDailyKcalGoal = 10000;
 
   static const bool cmAllowDecimalPlaces = false;
   static const bool feetAllowDecimalPlaces = true;

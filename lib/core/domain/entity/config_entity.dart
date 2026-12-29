@@ -3,6 +3,8 @@ import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
+import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
+import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 
 class ConfigEntity extends Equatable {
@@ -37,6 +39,9 @@ class ConfigEntity extends Equatable {
   final bool usesImperialHeightUnits;
   final BodyWeightUnit bodyWeightUnit;
   final double? userKcalAdjustment;
+  // #671: see [ConfigDBO.userFixedKcalGoal]. Stored as read; the calc layer
+  // ignores a value outside the allowed range.
+  final double? userFixedKcalGoal;
   final double? userCarbGoalPct;
   final double? userProteinGoalPct;
   final double? userFatGoalPct;
@@ -45,6 +50,10 @@ class ConfigEntity extends Equatable {
   final bool notificationsEnabled;
   final int notificationHour;
   final int notificationMinute;
+
+  /// #538: leave the daily reminder out on a day that already has food
+  /// logged. False keeps it every day.
+  final bool reminderSkipsLoggedDays;
   final String? selectedLocale;
   final bool showMicronutrients; // #237
   final bool usesKilojoules; // #177
@@ -56,6 +65,9 @@ class ConfigEntity extends Equatable {
   // falls back to the default, which is currently "visible" for every
   // nutrient — see [isNutrientVisible].
   final Map<String, bool> nutrientPanelVisibility;
+
+  /// #531: every chart on the Trends page once, in the order to show them.
+  final List<TrendsChart> trendsChartOrder;
   final int dayStartOffsetHours; // #139: 0-23, default 0 (wall-clock midnight)
   final int
   dayStartOffsetMinutes; // #139 follow-up: 0-59, composes additively with hours
@@ -63,6 +75,10 @@ class ConfigEntity extends Equatable {
   // gendered default at read time. Once the user has touched the
   // setting, their override is persisted and survives a profile edit.
   final int? dailyWaterGoalMl;
+  // #1316: the user's own per-nutrient goals, keyed by [NutrientGoalKeys].
+  // Only valid amounts; a nutrient that is absent uses its default. Null
+  // means never saved, an empty map that the user cleared them.
+  final Map<String, double>? userNutrientGoals;
   // #84: whether the user has acknowledged the one-time content warning
   // shown before the fasting timer becomes usable. Defaults to false; the
   // warning is shown until the user explicitly taps "I understand, enable
@@ -188,7 +204,8 @@ class ConfigEntity extends Equatable {
   static const double minHealthWorkoutKcalMultiplier = 0.5;
   static const double maxHealthWorkoutKcalMultiplier = 1.0;
 
-  /// How far back the very first import reaches when there is no watermark.
+  /// How far back an import reaches when there is no watermark, or when the
+  /// user asked for it.
   static const int healthImportBackfillDays = 30;
 
   /// Default daily water goal in millilitres for the home chip when the
@@ -240,6 +257,7 @@ class ConfigEntity extends Equatable {
     this.usesImperialHeightUnits = false,
     this.bodyWeightUnit = BodyWeightUnit.kg,
     this.userKcalAdjustment,
+    this.userFixedKcalGoal,
     this.userCarbGoalPct,
     this.userProteinGoalPct,
     this.userFatGoalPct,
@@ -248,15 +266,18 @@ class ConfigEntity extends Equatable {
     this.notificationsEnabled = false,
     this.notificationHour = 8,
     this.notificationMinute = 0,
+    this.reminderSkipsLoggedDays = false,
     this.selectedLocale,
     this.showMicronutrients = false,
     this.usesKilojoules = false,
     this.mealKcalSharesPct = defaultMealKcalSharesPct,
     this.diarySortPreferences,
     this.nutrientPanelVisibility = const <String, bool>{},
+    this.trendsChartOrder = TrendsChart.values,
     this.dayStartOffsetHours = 0,
     this.dayStartOffsetMinutes = 0,
     this.dailyWaterGoalMl,
+    this.userNutrientGoals,
     this.fastingWarningAcknowledged = false,
     this.useMaterialYou = true,
     this.accentColor,
@@ -352,6 +373,7 @@ class ConfigEntity extends Equatable {
               ? BodyWeightUnit.lb
               : BodyWeightUnit.kg),
     userKcalAdjustment: dbo.userKcalAdjustment,
+    userFixedKcalGoal: dbo.userFixedKcalGoal,
     userCarbGoalPct: dbo.userCarbGoalPct,
     userProteinGoalPct: dbo.userProteinGoalPct,
     userFatGoalPct: dbo.userFatGoalPct,
@@ -360,6 +382,7 @@ class ConfigEntity extends Equatable {
     notificationsEnabled: dbo.notificationsEnabled ?? false,
     notificationHour: dbo.notificationHour ?? 8,
     notificationMinute: dbo.notificationMinute ?? 0,
+    reminderSkipsLoggedDays: dbo.reminderSkipsLoggedDays ?? false,
     selectedLocale: dbo.selectedLocale,
     showMicronutrients: dbo.showMicronutrients ?? false,
     usesKilojoules: dbo.usesKilojoules ?? false,
@@ -368,9 +391,13 @@ class ConfigEntity extends Equatable {
     diarySortPreferences: dbo.diarySortPreferences,
     nutrientPanelVisibility:
         dbo.nutrientPanelVisibility ?? const <String, bool>{},
+    trendsChartOrder: TrendsChart.resolveOrder(dbo.trendsChartOrder),
     dayStartOffsetHours: _normaliseOffsetHours(dbo.dayStartOffsetHours),
     dayStartOffsetMinutes: _normaliseOffsetMinutes(dbo.dayStartOffsetMinutes),
     dailyWaterGoalMl: _normaliseWaterGoal(dbo.dailyWaterGoalMl),
+    userNutrientGoals: dbo.userNutrientGoals == null
+        ? null
+        : NutrientGoalKeys.sanitise(dbo.userNutrientGoals),
     fastingWarningAcknowledged: dbo.fastingWarningAcknowledged ?? false,
     useMaterialYou: dbo.useMaterialYou ?? true,
     accentColor: _normaliseAccentColor(dbo.accentColor),
@@ -467,6 +494,7 @@ class ConfigEntity extends Equatable {
     usesImperialHeightUnits,
     bodyWeightUnit,
     userKcalAdjustment,
+    userFixedKcalGoal,
     userCarbGoalPct,
     userProteinGoalPct,
     userFatGoalPct,
@@ -475,15 +503,18 @@ class ConfigEntity extends Equatable {
     notificationsEnabled,
     notificationHour,
     notificationMinute,
+    reminderSkipsLoggedDays,
     selectedLocale,
     showMicronutrients,
     usesKilojoules,
     mealKcalSharesPct,
     diarySortPreferences,
     nutrientPanelVisibility,
+    trendsChartOrder,
     dayStartOffsetHours,
     dayStartOffsetMinutes,
     dailyWaterGoalMl,
+    userNutrientGoals,
     fastingWarningAcknowledged,
     useMaterialYou,
     accentColor,

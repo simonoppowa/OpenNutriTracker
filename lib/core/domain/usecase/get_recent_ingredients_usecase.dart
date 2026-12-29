@@ -3,6 +3,8 @@ import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.d
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/utils/barcode_validator.dart';
+import 'package:opennutritracker/core/utils/json_import_units.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 
 /// The foods the recipe ingredient picker offers under Recent: the ones
@@ -29,9 +31,11 @@ class GetRecentIngredientsUsecase {
 
   /// Most recently used first, each food once — keyed by barcode, or by
   /// name when it has none, the way the logged Recents are. A custom food
-  /// also counts as the same one when its name, brand and nutrients match:
+  /// also counts as the same one when its name, brand, energy and macros match:
   /// the recipe importers give every ingredient an id of its own, so a food
-  /// in ten imported recipes would otherwise fill ten rows.
+  /// in ten imported recipes would otherwise fill ten rows. So does a
+  /// database food, which a shared recipe also gives an id of its own, unless
+  /// its database or serving differs.
   Future<List<MealEntity>> getRecentIngredients() async {
     final intakes = await _getIntakeUsecase.getRecentIntake();
     final library = {
@@ -49,12 +53,33 @@ class GetRecentIngredientsUsecase {
     final seen = <Object>{};
     final offered = <MealEntity>[];
     for (final entry in used) {
-      if (!seen.add(entry.meal.code ?? entry.meal.name ?? '')) continue;
-      final meal = _asItIsNow(entry.meal, library);
-      if (meal.source == MealSourceEntity.custom &&
-          !seen.add((meal.name, meal.brands, meal.nutriments))) {
+      final code = entry.meal.code;
+      if (!seen.add(
+        code != null ? barcodeKey(code) : entry.meal.name ?? '',
+      )) {
         continue;
       }
+      final meal = _asItIsNow(entry.meal, library);
+      // Not every nutrient: a shared recipe leaves out vitamins and minerals.
+      final macros = (
+        meal.nutriments.energyKcal100,
+        meal.nutriments.carbohydrates100,
+        meal.nutriments.fat100,
+        meal.nutriments.proteins100,
+      );
+      final looks = switch (meal.source) {
+        MealSourceEntity.custom => (meal.name, meal.brands, macros),
+        MealSourceEntity.fdc => (
+          meal.name,
+          meal.brands,
+          macros,
+          meal.backendSource,
+          meal.servingQuantity,
+          meal.isCountedInServings,
+        ),
+        _ => null,
+      };
+      if (looks != null && !seen.add(looks)) continue;
       offered.add(meal);
     }
     return offered;
@@ -68,7 +93,9 @@ class GetRecentIngredientsUsecase {
   MealEntity _asItIsNow(MealEntity meal, Map<String?, MealDBO> library) {
     if (meal.source == MealSourceEntity.custom) {
       final current = library[meal.code ?? meal.name];
-      return current == null ? meal : MealEntity.fromMealDBO(current);
+      if (current != null) return MealEntity.fromMealDBO(current);
+      // A recipe can still hold a food the JSON import stored per oz.
+      return JsonImportUnits.convert(meal, stored: true)?.meal ?? meal;
     }
     if (meal.source != MealSourceEntity.recipe || meal.code == null) {
       return meal;

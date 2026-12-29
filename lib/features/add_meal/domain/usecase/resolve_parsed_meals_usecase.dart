@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/search_products_usecase.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_relevance_ranker.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_search_match.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 import 'package:opennutritracker/features/add_meal/util/portion_unit.dart';
 import 'package:opennutritracker/features/add_meal/util/resolver_relevance.dart';
@@ -80,6 +82,12 @@ class ResolveParsedMealsUseCase {
   /// handful of search results.
   static const _maxOffLookups = 5;
 
+  /// How long one full-record lookup may take before its row keeps the
+  /// text-search hit. The Open Food Facts client waits up to 60 s, and the
+  /// review screen waits for every row, so one slow product read would
+  /// hold the whole meal on a spinner.
+  static const _fullRecordTimeout = Duration(seconds: 5);
+
   final _log = Logger('ResolveParsedMealsUseCase');
 
   final SearchProductsUseCase _searchProductsUseCase;
@@ -95,12 +103,31 @@ class ResolveParsedMealsUseCase {
     return Future.wait(items.map(_resolveOne));
   }
 
+  /// What may be logged for [query] out of one search.
+  ///
+  /// The top candidate is logged without the user picking it, and their own
+  /// foods stand above every database result. So one that only holds the
+  /// words of the query somewhere in its name, which is enough for a list
+  /// they read (#1752), is left out here: "Milk chocolate" must not become
+  /// their "Chocolate cake with milk". A copy they logged under a name that
+  /// does hold the query stands in for it.
+  ///
   /// A source that fails contributes nothing instead of failing the item.
   Future<List<MealEntity>> _search(
+    String query,
     Future<SearchProductsResult> Function() run,
   ) async {
     try {
-      return (await run()).meals;
+      final result = await run();
+      return [
+        ...result.renamedCopies,
+        ...result.meals.where(
+          (meal) =>
+              (meal.source != MealSourceEntity.custom &&
+                  meal.source != MealSourceEntity.recipe) ||
+              mealHasPhrase(meal, query),
+        ),
+      ];
     } catch (e, stackTrace) {
       _log.warning(
         'A food source failed during bulk resolution',
@@ -128,8 +155,12 @@ class ResolveParsedMealsUseCase {
     // trigger today — it is here so that a future change there cannot turn a
     // transient network error into a lost row.
     final results = await Future.wait([
-      _search(() => _searchProductsUseCase.searchOFFProductsByString(query)),
       _search(
+        query,
+        () => _searchProductsUseCase.searchOFFProductsByString(query),
+      ),
+      _search(
+        query,
         () => _searchProductsUseCase.searchFDCFoodByString(
           query,
           forResolution: true,
@@ -204,8 +235,8 @@ class ResolveParsedMealsUseCase {
   /// bonus the bound skipped a winner: a detailed "Apple" with no serving
   /// sorts at 0.85 on `apple`, and thin "Apples" at 0.833 is 0.863 once
   /// detailed. None when the first candidate is the user's own, which no
-  /// remote record outranks. A lookup that fails leaves the thin hit where
-  /// it was.
+  /// remote record outranks. A lookup that fails, or takes longer than
+  /// [_fullRecordTimeout], leaves the thin hit where it was.
   Future<List<MealEntity>> _withFullOffRecords(
     List<MealEntity> ranked,
     String query,
@@ -249,7 +280,9 @@ class ResolveParsedMealsUseCase {
 
   Future<MealEntity?> _fullOffRecord(MealEntity meal) async {
     try {
-      return await _searchProductsUseCase.fetchFullOffRecord(meal);
+      return await _searchProductsUseCase
+          .fetchFullOffRecord(meal)
+          .timeout(_fullRecordTimeout);
     } catch (e, stackTrace) {
       _log.warning(
         'Could not fetch the full Open Food Facts record for ${meal.code}',

@@ -6,8 +6,10 @@ import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/meal_nutriments_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
@@ -36,6 +38,7 @@ class _RecordingDBProvider extends FakeHiveDBProvider {
     required super.customMealBox,
     required super.cachedOffMealBox,
     required super.recipeBox,
+    required super.favouriteMealBox,
   });
 
   @override
@@ -65,6 +68,33 @@ void main() {
       customMealBox: await open<MealDBO>('custom'),
       cachedOffMealBox: await open<MealDBO>('cached'),
       recipeBox: await open<RecipeDBO>('recipe'),
+      favouriteMealBox: await open<FavouriteMealDBO>('favourite'),
+    );
+    // Stored per oz by the JSON import of an older build.
+    await db.customMealBox.add(
+      MealDBO(
+        code: null,
+        name: 'Steak',
+        brands: null,
+        thumbnailImageUrl: null,
+        mainImageUrl: null,
+        url: null,
+        mealQuantity: '4.0',
+        mealUnit: 'oz',
+        servingQuantity: null,
+        servingUnit: 'oz',
+        servingSize: '4.0 oz',
+        source: MealSourceDBO.custom,
+        nutriments: MealNutrimentsDBO(
+          energyKcal100: 10000,
+          carbohydrates100: 0,
+          fat100: 0,
+          proteins100: 0,
+          sugars100: null,
+          saturatedFat100: null,
+          fiber100: null,
+        ),
+      ),
     );
     final configDataSource = ConfigDataSource(db);
     await configDataSource.initializeConfig();
@@ -98,6 +128,7 @@ void main() {
     await writer;
     await switched;
     expect(log, ['entry stored', 'row updated', 'box swap']);
+    expect(db.customMealBox.values.single.mealUnit, 'g');
   });
 
   test('a UI write queued behind a profile switch is abandoned', () async {

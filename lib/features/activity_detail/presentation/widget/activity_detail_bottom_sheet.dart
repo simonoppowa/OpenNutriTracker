@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/domain/entity/custom_activity_template_entity.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/bottom_sheet_safe_area.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -105,9 +107,12 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
                         listContext,
                         listen: false,
                       ).usesKilojoules;
-                      final tileValue = tileUsesKj
-                          ? UnitCalc.kcalToKj(template.typicalKcal)
-                          : template.typicalKcal;
+                      // Rounded: 400 kJ comes back from kcal a hair low.
+                      final tileValue =
+                          (tileUsesKj
+                                  ? UnitCalc.kcalToKj(template.typicalKcal)
+                                  : template.typicalKcal)
+                              .roundToDouble();
                       final tileUnit = tileUsesKj
                           ? S.of(listContext).kjLabel
                           : S.of(listContext).kcalLabel;
@@ -133,7 +138,7 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
           usesKj ? UnitCalc.kcalToKj(picked.typicalKcal) : picked.typicalKcal;
       setState(() {
         _nameController.text = picked.name;
-        widget.quantityTextController.text = displayValue.toInt().toString();
+        widget.quantityTextController.text = displayValue.round().toString();
       });
     }
   }
@@ -197,11 +202,10 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
               BoxShadow(color: palette.shadow, blurRadius: 18, offset: const Offset(0, -6)),
             ],
           ),
-          // SafeArea(top: false) — keeps the sticky bottom Add button above
+          // BottomSheetSafeArea — keeps the sticky bottom Add button above
           // the gesture-nav strip on devices that don't reserve insets
-          // (#156). top:false because the curved top edge handles that side.
-          child: SafeArea(
-            top: false,
+          // (#156).
+          child: BottomSheetSafeArea(
             child: Wrap(
               children: [
                 Padding(
@@ -259,9 +263,7 @@ class _ActivityDetailBottomSheetState extends State<ActivityDetailBottomSheet> {
                                 controller: widget.quantityTextController,
                                 keyboardType: TextInputType.number,
                                 inputFormatters: <TextInputFormatter>[
-                                  FilteringTextInputFormatter.allow(
-                                    RegExp(r'[0-9]+[,.]{0,1}[0-9]*'),
-                                  ),
+                                  ...CustomTextInputFormatter.doubleAsTyped(),
                                   TextInputFormatter.withFunction(
                                     (oldValue, newValue) => newValue.copyWith(
                                       text: newValue.text.replaceAll(',', '.'),

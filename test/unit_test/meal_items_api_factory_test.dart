@@ -516,7 +516,7 @@ void main() {
       );
     });
 
-    test('other servers read the status alone, as before', () async {
+    test('other servers read a 400 by its status alone', () async {
       expect(
         await failureFrom(
           'https://llama.example.org/v1/chat/completions',
