@@ -857,6 +857,8 @@
   "mealCarbsLabel": "Carbohydrates",
   "mealDetailCurrentSelectionLabel": "(+{kcal} kcal current selection)",
   "mealDetailDayTotalLabel": "Day total: {consumed} / {goal}",
+  "mealDetailRefreshOffLabel": "Reload from OpenFoodFacts",
+  "mealDetailRefreshedSnackbar": "Product updated",
   "mealEnergyLabel": "Energy",
   "mealEnergyTooHighForBaseQuantity": "Energy value seems too high for {quantity}g/ml",
   "@mealEnergyTooHighForBaseQuantity": {
