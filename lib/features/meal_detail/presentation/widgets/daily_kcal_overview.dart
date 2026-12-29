@@ -23,8 +23,13 @@ class DailyKcalOverview extends StatelessWidget {
       MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5);
 
   /// The height for the app bar to set aside: 68, and more at a large font.
-  static double heightOf(BuildContext context) =>
-      28 + max(40, _textScalerOf(context).scale(40));
+  /// Goes by how much the smaller line grows: Android 14 and later leave a
+  /// size of 40 as it is.
+  static double heightOf(BuildContext context) {
+    const smallLine = 11.5;
+    final growth = _textScalerOf(context).scale(smallLine) / smallLine;
+    return 28 + 40 * max(1, growth);
+  }
 
   @override
   Widget build(BuildContext context) {
