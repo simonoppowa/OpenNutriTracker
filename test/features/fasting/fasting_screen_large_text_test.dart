@@ -37,6 +37,9 @@ class _FixedFastingBloc extends Fake implements FastingBloc {
 
 class _FakeNotificationService extends Fake implements NotificationService {
   @override
+  Future<bool> areNotificationsBlocked() async => false;
+
+  @override
   Future<bool> requestPermission() async => false;
 }
 
@@ -254,12 +257,12 @@ void main() {
       expectAt(
         tester,
         'Sitzung abgeschlossen',
-        const Rect.fromLTRB(24, 370.5, 272.7, 401.5),
+        const Rect.fromLTRB(35.6, 370.5, 284.4, 401.5),
       );
       expectAt(
         tester,
         'Schließen',
-        const Rect.fromLTRB(114, 449.5, 182.8, 469.5),
+        const Rect.fromLTRB(125.6, 449.5, 194.4, 469.5),
       );
     });
   });

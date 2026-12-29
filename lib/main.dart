@@ -41,10 +41,13 @@ import 'package:opennutritracker/features/activity_detail/activity_detail_screen
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_screen.dart';
 import 'package:opennutritracker/features/add_meal/presentation/screens/bulk_add_screen.dart';
 import 'package:opennutritracker/features/add_activity/presentation/add_activity_screen.dart';
+import 'package:opennutritracker/features/add_activity/presentation/describe_activity_screen.dart';
+import 'package:opennutritracker/features/diary/presentation/period_summary_screen.dart';
 import 'package:opennutritracker/features/edit_meal/presentation/edit_meal_screen.dart';
 import 'package:opennutritracker/features/onboarding/onboarding_screen.dart';
 import 'package:opennutritracker/features/fasting/presentation/fasting_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/screens/manage_profiles_screen.dart';
+import 'package:opennutritracker/features/profile/presentation/waist_history_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/weight_history_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/import_recipe_scanner_screen.dart';
@@ -490,6 +493,8 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
         NavigationOptions.editMealRoute: (context) => const EditMealScreen(),
         NavigationOptions.addActivityRoute: (context) =>
             const AddActivityScreen(),
+        NavigationOptions.describeActivityRoute: (context) =>
+            const DescribeActivityScreen(),
         NavigationOptions.activityDetailRoute: (context) =>
             const ActivityDetailScreen(),
         NavigationOptions.imageFullScreenRoute: (context) =>
@@ -507,9 +512,13 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
             const ImportRecipeScannerScreen(),
         NavigationOptions.weightHistoryRoute: (context) =>
             const WeightHistoryScreen(),
+        NavigationOptions.waistHistoryRoute: (context) =>
+            const WaistHistoryScreen(),
         NavigationOptions.fastingRoute: (context) => const FastingScreen(),
         NavigationOptions.manageProfilesRoute: (context) =>
             const ManageProfilesScreen(),
+        NavigationOptions.periodSummaryRoute: (context) =>
+            const PeriodSummaryScreen(),
       },
     );
   }

@@ -9,6 +9,7 @@ class NavigationOptions {
   static const mealDetailRoute = "mealDetail";
   static const editMealRoute = "editMeal";
   static const addActivityRoute = "addActivity";
+  static const describeActivityRoute = "describeActivity";
   static const activityDetailRoute = "activityDetail";
   static const imageFullScreenRoute = "imageFullScreen";
   static const importMealScannerRoute = "importMealScanner";
@@ -18,6 +19,7 @@ class NavigationOptions {
   static const recipeDetailRoute = "recipeDetail";
   static const importRecipeScannerRoute = "importRecipeScanner";
   static const weightHistoryRoute = "weightHistory";
+  static const waistHistoryRoute = "waistHistory";
   static const fastingRoute = "fasting";
   static const accentColourRoute = "accentColour";
 
@@ -25,4 +27,5 @@ class NavigationOptions {
   /// screen from outside the app — see `HealthRationaleService` (#927).
   static const healthSyncRoute = "healthSync";
   static const manageProfilesRoute = "manageProfiles";
+  static const periodSummaryRoute = "periodSummary";
 }

@@ -136,6 +136,13 @@ void main() {
 
   Future<void> save(WidgetTester tester) async {
     await tester.tap(find.text(l10nEn.recipeSaveLabel));
+    // Save files the photo with real file access.
+    for (var i = 0; i < 50; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
   }
 

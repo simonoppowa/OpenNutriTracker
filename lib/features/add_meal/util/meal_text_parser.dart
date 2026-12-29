@@ -359,6 +359,10 @@ List<String> _segment(String input) => input
     .where((s) => s.isNotEmpty)
     .toList();
 
+/// The separator rules of [parseMealText] for other typed lists, so an
+/// activity description (#1757) splits exactly where a meal does.
+List<String> splitTypedList(String input) => _segment(input);
+
 /// [text] with the digits and letters a Japanese keyboard types full-width,
 /// `１０ｇ`, and the signs that belong to a number, as their ASCII forms.
 ///

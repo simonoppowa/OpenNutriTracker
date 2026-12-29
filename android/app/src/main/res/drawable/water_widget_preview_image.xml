@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The picker image below Android 12, which cannot show previewLayout. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="110dp"
+    android:height="110dp"
+    android:viewportWidth="110"
+    android:viewportHeight="110">
+    <path
+        android:fillColor="@color/widget_surface"
+        android:strokeColor="@color/widget_border"
+        android:strokeWidth="1"
+        android:pathData="M20,0.5h70a19.5,19.5 0,0 1,19.5 19.5v70a19.5,19.5 0,0 1,-19.5 19.5h-70a19.5,19.5 0,0 1,-19.5 -19.5v-70a19.5,19.5 0,0 1,19.5 -19.5z" />
+    <path
+        android:fillColor="@color/widget_water"
+        android:pathData="M55,16c-13.3,11.4 -20,21.2 -20,29.5c0,12.4 9.5,20.5 20,20.5s20,-8.1 20,-20.5C75,37.2 68.3,27.4 55,16z" />
+    <path
+        android:fillColor="@color/widget_track"
+        android:pathData="M18,82h74a4,4 0,0 1,0 8h-74a4,4 0,0 1,0 -8z" />
+    <path
+        android:fillColor="@color/widget_water"
+        android:pathData="M18,82h44a4,4 0,0 1,0 8h-44a4,4 0,0 1,0 -8z" />
+</vector>

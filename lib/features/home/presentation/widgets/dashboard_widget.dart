@@ -95,7 +95,10 @@ class _DashboardWidgetState extends State<DashboardWidget> {
       child: Column(
         children: [
           AppCard(
-            padding: const EdgeInsets.fromLTRB(Dimens.spacing24, Dimens.spacing20, Dimens.spacing24, Dimens.spacing24),
+            // Less below: the link there brings its own space, being as high
+            // as a finger needs. On a common phone these pixels decide whether
+            // the water button still fits under the dashboard (#530).
+            padding: const EdgeInsets.fromLTRB(Dimens.spacing24, Dimens.spacing20, Dimens.spacing24, Dimens.spacing8),
             child: Column(
               children: [
                 Row(
@@ -196,7 +199,6 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                     ),
                   ),
                 ),
-                const SizedBox(height: Dimens.spacing8),
                 // The gauge tap above is easy to miss, and users who pick
                 // "lose weight" keep asking where the target comes from
                 // (#1308), so the same screen also gets a visible link.
@@ -352,15 +354,22 @@ class _MacroTile extends StatelessWidget {
           const SizedBox(height: Dimens.spacing12),
           // Scale the total down rather than wrap or ellipsize it: a lone
           // "g" on a second line or "1234/12…" misreads the same way the
-          // clipped leading digit did (#589).
-          FittedBox(
-            fit: BoxFit.scaleDown,
+          // clipped leading digit did (#589). Always as high as an unscaled
+          // line, so that logging food does not move what is below (#530).
+          IndexedStack(
             alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              '${intake.toInt()}/${goal.toInt()} g',
-              maxLines: 1,
-              style: textTheme.bodySmall?.copyWith(color: palette.textStrong, fontWeight: FontWeight.w700),
-            ),
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  '${intake.toInt()}/${goal.toInt()} g',
+                  maxLines: 1,
+                  style: textTheme.bodySmall?.copyWith(color: palette.textStrong, fontWeight: FontWeight.w700),
+                ),
+              ),
+              Text('0', maxLines: 1, style: textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
+            ],
           ),
         ],
       ),

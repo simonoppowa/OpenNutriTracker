@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/empty_hint.dart';
 import 'package:opennutritracker/core/presentation/widgets/low_kcal_warning_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/page_load_error.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
@@ -18,6 +19,7 @@ import 'package:opennutritracker/core/presentation/widgets/edit_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/entry_change_snack_bar.dart';
 import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/try_entry_change.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
@@ -26,6 +28,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/dashboard_widget.dart';
+import 'package:opennutritracker/features/home/presentation/widgets/home_overview_layout.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/intake_vertical_list.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/fasting_home_chip.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/quick_water_widget.dart';
@@ -47,6 +50,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   late HomeBloc _homeBloc;
   bool _isIntakeDragging = false;
   bool _isActivityDragging = false;
+
+  /// Whether the disclaimer is open or about to be. Home is built again for
+  /// more than new data, for example on every frame of a theme change.
+  bool _disclaimerOpen = false;
   bool get _isDragging => _isIntakeDragging || _isActivityDragging;
 
   @override
@@ -67,7 +74,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => HomeViewport(child: _getContent());
+
+  Widget _getContent() {
     return BlocBuilder<HomeBloc, HomeState>(
       bloc: _homeBloc,
       builder: (context, state) {
@@ -76,6 +85,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           return _getLoadingContent();
         } else if (state is HomeLoadingState) {
           return _getLoadingContent();
+        } else if (state is HomeFailedState) {
+          return PageLoadError(
+            onRetry: () => _homeBloc.add(const LoadItemsEvent()),
+            retryIdentifier: 'home-retry',
+          );
         } else if (state is HomeLoadedState) {
           return _getLoadedContent(
             context,
@@ -177,44 +191,48 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       children: [
         ListView(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Dimens.spacing16,
-                Dimens.spacing16,
-                Dimens.spacing16,
-                Dimens.spacing4,
+            HomeOverviewLayout(
+              fasting: const FastingHomeChip(),
+              dashboard: DashboardWidget(
+                totalKcalDaily: totalKcalDaily,
+                totalKcalLeft: totalKcalLeft,
+                totalKcalSupplied: totalKcalSupplied,
+                totalKcalBurned: totalKcalBurned,
+                totalCarbsIntake: totalCarbsIntake,
+                totalFatsIntake: totalFatsIntake,
+                totalProteinsIntake: totalProteinsIntake,
+                totalCarbsGoal: totalCarbsGoal,
+                totalFatsGoal: totalFatsGoal,
+                totalProteinsGoal: totalProteinsGoal,
               ),
-              // Wrap rather than Row so the two chips drop onto a second line
-              // at large text scale instead of overflowing off the edge.
-              child: Wrap(
-                spacing: Dimens.spacing12,
-                runSpacing: Dimens.spacing8,
-                children: [
-                  QuickWeightWidget(
-                    weightKg: userWeightKg,
-                    bodyWeightUnit: bodyWeightUnit,
-                  ),
-                  QuickWaterWidget(
-                    waterMlToday: waterMlToday,
-                    waterGoalMl: waterGoalMl,
-                    usesImperialUnits: usesImperialUnits,
-                  ),
-                ],
+              quickLog: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Dimens.spacing16,
+                  Dimens.spacing8,
+                  Dimens.spacing16,
+                  Dimens.spacing4,
+                ),
+                // Wrap rather than Row so the water button drops onto a second
+                // line beside a wide weight or at large text scale, instead of
+                // cutting off its total.
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: Dimens.spacing8,
+                  runSpacing: Dimens.spacing8,
+                  children: [
+                    QuickWeightWidget(
+                      weightKg: userWeightKg,
+                      bodyWeightUnit: bodyWeightUnit,
+                    ),
+                    QuickWaterWidget(
+                      waterMlToday: waterMlToday,
+                      waterGoalMl: waterGoalMl,
+                      usesImperialUnits: usesImperialUnits,
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const FastingHomeChip(),
-            const SizedBox(height: Dimens.spacing8),
-            DashboardWidget(
-              totalKcalDaily: totalKcalDaily,
-              totalKcalLeft: totalKcalLeft,
-              totalKcalSupplied: totalKcalSupplied,
-              totalKcalBurned: totalKcalBurned,
-              totalCarbsIntake: totalCarbsIntake,
-              totalFatsIntake: totalFatsIntake,
-              totalProteinsIntake: totalProteinsIntake,
-              totalCarbsGoal: totalCarbsGoal,
-              totalFatsGoal: totalFatsGoal,
-              totalProteinsGoal: totalProteinsGoal,
             ),
             // Day-one / empty-day guidance: when nothing is logged yet, point
             // the way to the centre + rather than leaving a silent dashboard.
@@ -393,12 +411,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       builder: (context) => const DeleteDialog(),
     );
 
+    // A profile switch replaced the page while the question was open.
+    if (!mounted) return;
     if (deleteIntake != null) {
-      final stored =
-          startedOn.isCurrent &&
-          await _homeBloc.deleteUserActivityItem(activityEntity);
+      final stored = await tryEntryChange(
+        this.context,
+        () async =>
+            startedOn.isCurrent &&
+            await _homeBloc.deleteUserActivityItem(activityEntity),
+      );
       _homeBloc.add(const LoadItemsEvent());
-      if (context.mounted) {
+      if (stored != null && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           entryChangeSnackBar(
             S.of(context),
@@ -421,13 +444,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       builder: (context) => const DeleteDialog(),
     );
 
+    if (!mounted) return;
     if (deleteIntake != null) {
       // The write can wait for the tracked-day lock (#1317), and Home
       // reloads only once it is stored, so it does not show the old totals.
-      final stored =
-          startedOn.isCurrent && await _homeBloc.deleteIntakeItem(intakeEntity);
+      final stored = await tryEntryChange(
+        this.context,
+        () async =>
+            startedOn.isCurrent &&
+            await _homeBloc.deleteIntakeItem(intakeEntity),
+      );
       _homeBloc.add(const LoadItemsEvent());
-      if (context.mounted) {
+      if (stored != null && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           entryChangeSnackBar(
             S.of(context),
@@ -465,12 +493,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       context: context,
       builder: (context) => EditActivityDialog(activityEntity: activityEntity),
     );
+    if (newDuration == EditActivityDialog.deleteResult) {
+      // As in onIntakeItemTapped.
+      if (mounted) onActivityItemLongPressed(this.context, activityEntity);
+      return;
+    }
+    if (!mounted) return;
     if (newDuration != null) {
-      final stored =
-          startedOn.isCurrent &&
-          await _homeBloc.updateUserActivityItem(activityEntity, newDuration);
+      final stored = await tryEntryChange(
+        this.context,
+        () async =>
+            startedOn.isCurrent &&
+            await _homeBloc.updateUserActivityItem(activityEntity, newDuration),
+      );
       _homeBloc.add(const LoadItemsEvent());
-      if (context.mounted) {
+      if (stored != null && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           entryChangeSnackBar(
             S.of(context),
@@ -489,27 +526,32 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     bool usesImperialUnits,
   ) async {
     final startedOn = ProfileStamp.now();
-    final changeIntakeAmount = await showDialog<double>(
+    final edit = await showDialog<IntakeEdit>(
       context: context,
       builder: (context) => EditDialog(
         intakeEntity: intakeEntity,
         usesImperialUnits: usesImperialUnits,
       ),
     );
-    if (changeIntakeAmount == EditDialog.deleteResult) {
+    if (edit == EditDialog.deleteResult) {
       // Asked and confirmed as a long-press delete. From the page, not the
       // tapped card: a reload behind the dialog drops it.
       if (mounted) onIntakeItemLongPressed(this.context, intakeEntity);
       return;
     }
-    if (changeIntakeAmount != null) {
-      final stored =
-          startedOn.isCurrent &&
-          await _homeBloc.updateIntakeItem(intakeEntity.id, {
-            'amount': changeIntakeAmount,
-          });
+    if (!mounted) return;
+    if (edit != null) {
+      final stored = await tryEntryChange(
+        this.context,
+        () async =>
+            startedOn.isCurrent &&
+            await _homeBloc.updateIntakeItem(
+              intakeEntity.id,
+              edit.fieldsFor(intakeEntity),
+            ),
+      );
       _homeBloc.add(const LoadItemsEvent());
-      if (context.mounted) {
+      if (stored != null && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           entryChangeSnackBar(
             S.of(context),
@@ -579,12 +621,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     IntakeEntity intake,
     ProfileStamp startedOn,
   ) async {
+    // A profile switch replaced the page while the question was open.
+    if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final s = S.of(context);
-    final stored =
-        startedOn.isCurrent && await _homeBloc.deleteIntakeItem(intake);
+    final stored = await tryEntryChange(
+      context,
+      () async =>
+          startedOn.isCurrent && await _homeBloc.deleteIntakeItem(intake),
+    );
     _homeBloc.add(const LoadItemsEvent());
-    if (!stored) _showNotChanged(messenger, s, startedOn);
+    if (stored == false) _showNotChanged(messenger, s, startedOn);
   }
 
   void _confirmDelete(BuildContext context, IntakeEntity intake) async {
@@ -597,6 +644,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (delete == true) {
       _deleteDroppedIntake(intake, startedOn);
     }
+    if (!mounted) return;
     setState(() {
       _isIntakeDragging = false;
     });
@@ -613,13 +661,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       context: context,
       builder: (context) => const DeleteDialog(),
     );
+    if (!mounted) return;
     if (delete == true) {
-      final stored =
-          startedOn.isCurrent &&
-          await _homeBloc.deleteUserActivityItem(activity);
+      final stored = await tryEntryChange(
+        this.context,
+        () async =>
+            startedOn.isCurrent &&
+            await _homeBloc.deleteUserActivityItem(activity),
+      );
       _homeBloc.add(const LoadItemsEvent());
-      if (!stored) _showNotChanged(messenger, s, startedOn);
+      if (stored == false) _showNotChanged(messenger, s, startedOn);
     }
+    if (!mounted) return;
     setState(() {
       _isActivityDragging = false;
     });
@@ -627,6 +680,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   /// Show disclaimer dialog after build method
   void _showDisclaimerDialog(BuildContext context) async {
+    if (_disclaimerOpen) return;
+    _disclaimerOpen = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final dialogConfirmed = await showDialog<bool>(
         context: context,
@@ -634,6 +689,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           return const DisclaimerDialog();
         },
       );
+      _disclaimerOpen = false;
       if (dialogConfirmed != null) {
         _homeBloc.saveConfigData(dialogConfirmed);
         _homeBloc.add(const LoadItemsEvent());

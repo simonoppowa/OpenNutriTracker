@@ -115,6 +115,19 @@ class CsvMealImporter {
         errors.add('Row $rowNum: kcal_per_100g is not a number');
         continue;
       }
+      final notFinite = CsvRowParser.firstNotFinite(row, const [
+        _kKcal,
+        _kCarbs,
+        _kFat,
+        _kProtein,
+        _kSugars,
+        _kSatFat,
+        _kFiber,
+      ]);
+      if (notFinite != null) {
+        errors.add('Row $rowNum: $notFinite is not a number');
+        continue;
+      }
 
       // Optional `serving_size` (issues #420 / #421): when present, becomes
       // the meal's per-serving quantity in grams, which `meal_detail_screen`
@@ -124,7 +137,7 @@ class CsvMealImporter {
       double? servingQuantity;
       if (servingRaw != null && servingRaw.isNotEmpty) {
         final parsed = CsvRowParser.parseDoubleOrNull(servingRaw);
-        if (parsed == null || parsed <= 0) {
+        if (parsed == null || !parsed.isFinite || parsed <= 0) {
           errors.add('Row $rowNum: serving_size must be a positive number');
           continue;
         }

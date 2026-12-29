@@ -172,16 +172,14 @@ void main() {
     expect(recipes.saved.single.ingredients.single.convertedAmountG, 200);
   });
 
-  testWidgets('CSV: counts every row when all units are unknown', (
-    tester,
-  ) async {
+  testWidgets('CSV: says why when all units are unknown', (tester) async {
     await import(
       tester,
       json: false,
       '$_header\nCake,Egg,2,piece,155\nCake,Milk,1,cup,64\n',
     );
 
-    expect(find.text(l10nEn.csvImportPartialLabel(0, 2)), findsOneWidget);
+    expect(find.textContaining('has no known weight'), findsNWidgets(2));
     expect(recipes.saved, isEmpty);
   });
 }

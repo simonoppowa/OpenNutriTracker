@@ -47,6 +47,13 @@ class _FastingScreenState extends State<FastingScreen> {
   late final AppLifecycleListener _resumeListener;
   bool _warningHandled = false;
 
+  /// Set by the Start button, so that only a fast started here, and not one
+  /// already running when the screen opens, reports blocked notifications.
+  bool _justStarted = false;
+
+  /// Whether the running fast has no alarm because notifications are blocked.
+  bool _alarmRefused = false;
+
   @override
   void initState() {
     super.initState();
@@ -57,7 +64,12 @@ class _FastingScreenState extends State<FastingScreen> {
       const Duration(seconds: 15),
       (_) => _refreshIdleView(),
     );
-    _resumeListener = AppLifecycleListener(onResume: _refreshIdleView);
+    _resumeListener = AppLifecycleListener(
+      onResume: () {
+        _refreshIdleView();
+        _retryRefusedAlarm();
+      },
+    );
   }
 
   void _refreshIdleView() {
@@ -274,6 +286,7 @@ class _FastingScreenState extends State<FastingScreen> {
     // Read the clock again: the view can be up to one refresh old.
     final minutes = _selectedMinutes(widget.now());
     if (minutes > 0) {
+      _justStarted = true;
       _bloc.add(FastingStartRequested(minutes));
     } else {
       setState(() {});
@@ -539,7 +552,8 @@ class _FastingScreenState extends State<FastingScreen> {
             ),
             child: Icon(Icons.check_rounded, size: 64, color: accent),
           ),
-          const SizedBox(height: Dimens.spacing24),
+          // Full width, so that the column is centred on the screen.
+          const SizedBox(width: double.infinity, height: Dimens.spacing24),
           Text(
             l10n.fastingComplete,
             style: textTheme.headlineSmall?.copyWith(
@@ -607,8 +621,23 @@ class _FastingScreenState extends State<FastingScreen> {
     FastingActive state,
   ) async {
     final notificationService = locator<NotificationService>();
+    final justStarted = _justStarted;
+    _justStarted = false;
     final permitted = await notificationService.requestPermission();
-    if (!permitted) return;
+    // Only a refusal that can be read counts, so that coming back never asks
+    // for the permission again.
+    _alarmRefused =
+        !permitted && await notificationService.areNotificationsBlocked();
+    if (!permitted) {
+      if (justStarted && _alarmRefused && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(S.of(context).notificationsPermissionDeniedSnack),
+          ),
+        );
+      }
+      return;
+    }
     final when = state.session.startedAt.add(state.session.targetDuration);
     if (!when.isAfter(DateTime.now())) return;
     if (!context.mounted) return;
@@ -621,6 +650,16 @@ class _FastingScreenState extends State<FastingScreen> {
       channelName: l10n.fastingNotificationChannelName,
       channelDescription: l10n.fastingNotificationChannelDescription,
     );
+  }
+
+  /// Sets the alarm once the user has allowed notifications in the phone
+  /// settings and comes back.
+  Future<void> _retryRefusedAlarm() async {
+    if (!_alarmRefused) return;
+    if (await locator<NotificationService>().areNotificationsBlocked()) return;
+    final state = _bloc.state;
+    if (!mounted || state is! FastingActive) return;
+    await _scheduleCompleteNotification(context, state);
   }
 
   /// Runs whenever the active profile has no fast, so also when the screen is
