@@ -334,6 +334,22 @@ void main() {
     expect(exportBloc.events, hasLength(3), reason: 'ready again');
   });
 
+  testWidgets('names the saved file, which the phone may have renamed', (
+    tester,
+  ) async {
+    summaries.answer = (range) async =>
+        _summaryOf(range, const {4: PeriodFiguresEntity(kcal: 1000)});
+    await open(tester);
+
+    exportBloc.show(const ExportImportSuccess(savedFileName: 'week (1).zip'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(l10nEn.exportSavedAsLabel('week (1).zip')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('fits a narrow phone at a very large font', (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;

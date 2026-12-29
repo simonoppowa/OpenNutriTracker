@@ -119,7 +119,12 @@ class _PeriodSummaryScreenState extends State<PeriodSummaryScreen> {
 
   void _onExportState(BuildContext context, ExportImportState state) {
     if (state is ExportImportSuccess) {
-      _showSnackBar(S.of(context).exportImportSuccessLabel);
+      final fileName = state.savedFileName;
+      _showSnackBar(
+        fileName == null
+            ? S.of(context).exportImportSuccessLabel
+            : S.of(context).exportSavedAsLabel(fileName),
+      );
     } else if (state is ExportImportError) {
       _showSnackBar(exportImportErrorText(S.of(context), state.reason));
     }
