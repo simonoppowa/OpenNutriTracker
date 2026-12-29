@@ -229,6 +229,15 @@ class ConfigDBO extends HiveObject {
   // `goal_settings.json`. Field 68 because open changes claim 43 to 67.
   @HiveField(68)
   List<dynamic>? trendsChartOrder;
+  // #671: a daily kcal goal the user typed in, replacing the calculated one
+  // (TDEE + weight-goal adjustment + [userKcalAdjustment]). Kcal burned by
+  // logged activities is still added on top. Per-profile, like the other
+  // goals. Null means "use the calculated goal", which is every install
+  // that predates the field. [userKcalAdjustment] is kept while this is
+  // set, so switching back restores the offset the user had.
+  @HiveField(43)
+  double? userFixedKcalGoal;
+
   // #538: whether the daily reminder is left out on a day that already has
   // food logged. Device-wide, like the reminder itself. Null means no, so an
   // existing install keeps its reminder every day. Fields 43 to 61 are used
@@ -289,6 +298,7 @@ class ConfigDBO extends HiveObject {
     this.localeSyncSeeded,
     this.hasLeftTip,
     this.trendsChartOrder,
+    this.userFixedKcalGoal,
     this.reminderSkipsLoggedDays,
     this.userNutrientGoals,
   });

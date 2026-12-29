@@ -115,6 +115,10 @@ class _FakeWeightLog extends Fake
 
   @override
   Future<void> addEntry(WeightLogEntity entry) async => entries.add(entry);
+
+  @override
+  Future<void> changeWeight(DateTime date, double weightKg) =>
+      addEntry(WeightLogEntity(date: date, weightKg: weightKg));
 }
 
 void main() {

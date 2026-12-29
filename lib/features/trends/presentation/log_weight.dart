@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
-import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -35,8 +34,9 @@ Future<void> logWeightFromTrends(
   // The dialog now always returns kg in the weight slot.
   final kg = entered.weight;
   final d = entered.date;
-  await locator<AddWeightLogUsecase>().addEntry(
-    WeightLogEntity(date: DateTime(d.year, d.month, d.day), weightKg: kg),
+  await locator<AddWeightLogUsecase>().changeWeight(
+    DateTime(d.year, d.month, d.day),
+    kg,
   );
   final updated = await locator<GetUserUsecase>().getUserData();
   await locator<ProfileBloc>().updateUser(updated);
