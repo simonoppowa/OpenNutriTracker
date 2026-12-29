@@ -177,6 +177,24 @@ void main() {
     expect(result.errors, hasLength(1));
   });
 
+  test('CSV: a first row that cannot be weighed still sets up the recipe', () {
+    final result = CsvRecipeImporter.parse(
+      'recipe_name,recipe_description,recipe_servings,recipe_total_weight_g,'
+      'recipe_tags,ingredient_name,ingredient_amount,ingredient_unit,'
+      'ingredient_kcal_100\n'
+      'Cake,Classic,8,1500,dessert,Egg,2,piece,155\n'
+      'Cake,,,,,Flour,200,g,340',
+    );
+
+    expect(result.errors, hasLength(1));
+    final recipe = result.recipes.single.recipe;
+    expect(recipe.ingredients.single.snapshotMeal.name, 'Flour');
+    expect(recipe.description, 'Classic');
+    expect(recipe.servingsCount, 8);
+    expect(recipe.tags, ['dessert']);
+    expect(recipe.totalWeightG, 1500);
+  });
+
   test('the sample files import without an error', () {
     expect(
       JsonRecipeImporter.parse(JsonRecipeImporter.sampleJson()).errors,

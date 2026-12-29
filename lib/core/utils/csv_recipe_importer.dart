@@ -148,41 +148,14 @@ class CsvRecipeImporter {
         errors.add('Row $rowNum: recipe_name is empty');
         continue;
       }
-      final ingredientName = row[_kIngredientName] ?? '';
-      if (ingredientName.isEmpty) {
-        errors.add('Row $rowNum: ingredient_name is empty');
-        continue;
-      }
-      final amount = CsvRowParser.parseDoubleOrNull(row[_kIngredientAmount]);
-      if (amount == null || amount <= 0) {
-        errors.add('Row $rowNum: ingredient_amount is missing or not positive');
-        continue;
-      }
-      final unit = row[_kIngredientUnit] ?? '';
-      if (unit.isEmpty) {
-        errors.add('Row $rowNum: ingredient_unit is empty');
-        continue;
-      }
-      final measured = compute.readImportedAmount(amount: amount, unit: unit);
-      if (measured == null) {
-        errors.add(
-          'Row $rowNum: ingredient_unit "$unit" has no known weight. '
-          'Use a unit like g, kg, oz, lb, ml or l.',
-        );
-        continue;
-      }
-      final kcal = CsvRowParser.parseDoubleOrNull(row[_kIngredientKcal]);
-      if (kcal == null) {
-        errors.add('Row $rowNum: ingredient_kcal_100 is not a number');
-        continue;
-      }
-
       final group = groups.putIfAbsent(
         recipeName,
         () => _RecipeGroup(name: recipeName),
       );
 
       // Recipe-level fields: take the first non-empty value seen per group.
+      // Read before the ingredient, which may be skipped: they are often only
+      // on a recipe's first row.
       group.description ??=
           row[_kRecipeDescription]?.isNotEmpty == true
               ? row[_kRecipeDescription]
@@ -217,6 +190,35 @@ class CsvRecipeImporter {
               .map((t) => t.trim())
               .where((t) => t.isNotEmpty));
         }
+      }
+
+      final ingredientName = row[_kIngredientName] ?? '';
+      if (ingredientName.isEmpty) {
+        errors.add('Row $rowNum: ingredient_name is empty');
+        continue;
+      }
+      final amount = CsvRowParser.parseDoubleOrNull(row[_kIngredientAmount]);
+      if (amount == null || amount <= 0) {
+        errors.add('Row $rowNum: ingredient_amount is missing or not positive');
+        continue;
+      }
+      final unit = row[_kIngredientUnit] ?? '';
+      if (unit.isEmpty) {
+        errors.add('Row $rowNum: ingredient_unit is empty');
+        continue;
+      }
+      final measured = compute.readImportedAmount(amount: amount, unit: unit);
+      if (measured == null) {
+        errors.add(
+          'Row $rowNum: ingredient_unit "$unit" has no known weight. '
+          'Use a unit like g, kg, oz, lb, ml or l.',
+        );
+        continue;
+      }
+      final kcal = CsvRowParser.parseDoubleOrNull(row[_kIngredientKcal]);
+      if (kcal == null) {
+        errors.add('Row $rowNum: ingredient_kcal_100 is not a number');
+        continue;
       }
 
       final ingredientMeal = MealEntity(
