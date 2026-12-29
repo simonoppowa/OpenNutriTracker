@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/presentation/widgets/bottom_sheet_safe_area.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_or_null.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/serving_label_localizer.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
@@ -263,11 +264,8 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
                               keyboardType: TextInputType.numberWithOptions(
                                 decimal: true,
                               ),
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                  RegExp(r'^\d+([.,]\d{0,2})?$'),
-                                ),
-                              ],
+                              inputFormatters:
+                                  CustomTextInputFormatter.doubleAsTyped(),
                               decoration: InputDecoration(
                                 border: const OutlineInputBorder(
                                   borderRadius: Dimens.borderRadiusM,
@@ -462,11 +460,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
 
     if (quantity == null || quantity <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${S.of(context).quantityLabel} must be greater than 0',
-          ),
-        ),
+        SnackBar(content: Text(S.of(context).bulkAddRowQuantityTooSmall)),
       );
       return;
     }
@@ -475,9 +469,7 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
     if (quantity > 10000) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            '${S.of(context).quantityLabel} seems unrealistically high',
-          ),
+          content: Text(S.of(context).bulkAddRowQuantityTooLarge(10000)),
         ),
       );
       return;
@@ -602,11 +594,15 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
   /// from Home or the + button, and a day label when it was opened from a day
   /// in the Diary. The queries take a label, so both go through the rule the
   /// Diary files the entry by.
+  ///
+  /// When the settings cannot be read, the day starts at midnight, as it does
+  /// by default. That only decides whether to ask; the write reads the day
+  /// start itself.
   Future<({bool isToday})?> _checkForDuplicate() async {
     final getIntakeUsecase = locator<GetIntakeUsecase>();
-    final config = await locator<GetConfigUsecase>().getConfig();
-    final hours = config.dayStartOffsetHours;
-    final minutes = config.dayStartOffsetMinutes;
+    final config = await locator<GetConfigUsecase>().getConfigOrNull();
+    final hours = config?.dayStartOffsetHours ?? 0;
+    final minutes = config?.dayStartOffsetMinutes ?? 0;
     final day = DayBoundaryCalc.dayLabelOf(
       widget.day,
       DayBoundaryCalc.totalMinutesOf(hours, minutes),

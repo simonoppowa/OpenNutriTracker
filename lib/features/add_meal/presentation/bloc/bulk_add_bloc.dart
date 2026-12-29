@@ -22,9 +22,10 @@ part 'bulk_add_state.dart';
 /// manual entry does.
 ///
 /// Kept here rather than on the screen because three things have to agree
-/// about it and only one of them is a widget: the field's input formatter,
-/// [BulkAddBloc._amountText] — which rounds every prefilled amount to satisfy
-/// it — and [BulkAddRow.quantityError], which reports what fails it.
+/// about it and only one of them is a widget: the field's input formatter
+/// (`CustomTextInputFormatter.doubleAsTyped`), [BulkAddBloc._amountText] —
+/// which rounds every prefilled amount to satisfy it — and
+/// [BulkAddRow.quantityError], which reports what fails it.
 final bulkAddQuantityPattern = RegExp(r'^\d+([.,]\d{0,2})?$');
 
 /// Matches the manual-entry upper bound.
@@ -711,11 +712,22 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
     if (parsedQuantity != null) return _amountText(parsedQuantity);
     if (meal != null && meal.isCountedInServings) return '1';
 
-    if (meal != null && meal.hasServingValues) {
-      final serving = meal.servingQuantity;
-      if (serving != null) return _amountText(serving);
-    }
+    // The same gate as in [_initialUnit], so the number and its unit are both
+    // the serving's or both the flat default's.
+    final serving = meal?.servingQuantity;
+    if (serving != null) return _amountText(serving);
     return usesImperialUnits ? '1' : '100';
+  }
+
+  /// The unit of the flat default, 100 g/ml or 1 oz.
+  ///
+  /// Always one the food offers ([BulkAddRow.allowedUnits]): an `oz` on a
+  /// drink falls back to g/ml, and the ounce is logged as one millilitre.
+  String _flatUnit(MealEntity? meal, bool usesImperialUnits) {
+    if (!usesImperialUnits) return UnitDropdownItem.gml.toString();
+    return (meal?.isLiquid ?? false)
+        ? UnitDropdownItem.flOz.toString()
+        : UnitDropdownItem.oz.toString();
   }
 
   String _initialUnit(
@@ -726,9 +738,7 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
     final parsedUnit = parsed.unit;
     if (parsedUnit != null) return parsedUnit;
 
-    final fallback = usesImperialUnits
-        ? UnitDropdownItem.oz.toString()
-        : UnitDropdownItem.gml.toString();
+    final fallback = _flatUnit(meal, usesImperialUnits);
     if (meal == null) return fallback;
     // A weight that lost its unit counts neither portions nor servings.
     if (parsed.unitUnconfirmed) return fallback;
@@ -768,21 +778,30 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
       return UnitDropdownItem.serving.toString();
     }
 
-    if (meal.hasServingValues) {
+    // Not `hasServingValues` here either: serving text without a number,
+    // `''` included, gives [_initialAmount] nothing, so the row holds the flat
+    // "1" that means an ounce.
+    if (meal.servingQuantity != null) {
       return meal.servingUnit ?? UnitDropdownItem.gml.toString();
+    }
+    // The flat 100 may still be named in the g or ml of the serving text. Any
+    // other unit there would make it something else, such as 100 oz.
+    final own = meal.hasServingValues ? meal.servingUnit : null;
+    if (!usesImperialUnits &&
+        (own == UnitDropdownItem.g.toString() ||
+            own == UnitDropdownItem.ml.toString())) {
+      return own!;
     }
     return fallback;
   }
 
   /// Formats a quantity for the amount field, which accepts at most two
-  /// decimals — [bulkAddQuantityPattern] is both the submit check and the
-  /// field's input formatter. A converted imperial quantity has
+  /// decimals, as does the submit check. A converted imperial quantity has
   /// many more: `1 lb` is 453.59237 g. Prefilling that verbatim produced a row
   /// the submit check refused, with a message naming only the field, and
   /// because that check aborts the batch, one such row blocked every correct
-  /// row beside it. The pattern is anchored, so the formatter then rejected
-  /// every edit too and the field blanked on the first keystroke. Rounding
-  /// here is what keeps the prefill and the check in step.
+  /// row beside it. Rounding here is what keeps the prefill and the check in
+  /// step.
   ///
   /// The floor is the same concern from the other end: a positive quantity
   /// below 0.005 would round to zero, which the check rejects for being
@@ -818,6 +837,22 @@ class BulkAddBloc extends Bloc<BulkAddEvent, BulkAddState> {
       final sameUnit = moved.isPristine ? null : _unitOnNewFood(row, moved);
       if (sameUnit != null) {
         return moved.copyWith(unit: sameUnit, unitFood: () => null);
+      }
+      // An amount typed next to our `oz` stays an ounce on a drink, and the
+      // other way round. Left alone, 8 oz would be logged as 8 g/ml. An ounce
+      // that only the text stated is held back below instead.
+      final lostOunce =
+          !moved.isPristine &&
+          !(moved.meal?.isCountedInServings ?? false) &&
+          moved.effectiveUnit != moved.unit &&
+          (moved.unit == UnitDropdownItem.oz.toString() ||
+              moved.unit == UnitDropdownItem.flOz.toString());
+      if (lostOunce &&
+          (moved.unitChosenByUser || row.resolved.parsed.unit == null)) {
+        return moved.copyWith(
+          unit: _flatUnit(moved.meal, true),
+          unitFood: () => null,
+        );
       }
       // An amount typed for a unit the new food lacks is neither dropped nor
       // read in another unit; the row asks. Except on a food that only has

@@ -264,13 +264,10 @@ void main() {
     expect(state.rows.single.unit, 'g');
   });
 
-  // The amount field accepts at most two decimals, and the same anchored
-  // pattern is both the submit check and the field's input formatter. A
-  // prefill it refuses is a row that cannot be logged and cannot be edited
-  // back into shape — the field blanks on the first keystroke — and the
-  // submit check aborts the whole batch on it. The pattern itself rather
-  // than a copy of it: a copy is a test that can pass while the check it
-  // claims to speak for says something else.
+  // The submit check accepts at most two decimals. A prefill it refuses is a
+  // row that cannot be logged as it stands, and the check aborts the whole
+  // batch on it. The pattern itself rather than a copy of it: a copy is a test
+  // that can pass while the check it claims to speak for says something else.
   final fieldPattern = bulkAddQuantityPattern;
 
   test(
@@ -1075,7 +1072,7 @@ void main() {
       expect(after.willBeLogged, isTrue);
     });
 
-    test('grams on a drink are the same number, ounces are not', () async {
+    test('grams on a drink are the same number, ounces are fluid', () async {
       Future<BulkAddRow> typedAs(String unit) async {
         final bloc = blocWith({
           'cream': [
@@ -1093,7 +1090,10 @@ void main() {
       final grams = await typedAs('g');
       expect(grams.effectiveUnit, 'g/ml');
       expect(grams.willBeLogged, isTrue);
-      expect((await typedAs('oz')).willBeLogged, isFalse);
+      final ounces = await typedAs('oz');
+      expect(ounces.effectiveUnit, 'fl.oz');
+      expect(ounces.amountText, '8');
+      expect(ounces.willBeLogged, isTrue);
     });
 
     test('a held-back row that is skipped comes back held back', () async {

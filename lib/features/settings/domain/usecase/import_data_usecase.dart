@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart';
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
@@ -25,6 +26,7 @@ import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/json_import_unit_repair.dart';
 import 'package:opennutritracker/core/utils/off_micronutrient_repair.dart';
+import 'package:opennutritracker/core/utils/strict_import_values.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/settings/domain/custom_meal_backup.dart';
@@ -75,6 +77,10 @@ class ImportDataUsecase {
   /// Null only in tests whose zips hold no saved custom meals: importing one
   /// that does throws, rather than losing them.
   final CustomMealDataSource? _customMealDataSource;
+
+  /// The goal settings of the last import that had no user to go to, for
+  /// [applyPendingUserGoalSettings].
+  GoalSettingsBackup? _pendingUserGoals;
 
   ImportDataUsecase(
     this._userActivityRepository,
@@ -221,6 +227,10 @@ class ImportDataUsecase {
     );
 
     final imported = await storeImportOnProfile(() async {
+      // Only now, with the archive read and checked: a pick that is
+      // cancelled or a file that is rejected keeps what an earlier import
+      // left waiting for the user (#1355).
+      _pendingUserGoals = null;
       if (healthDeletions != null) {
         // First, so a write that fails further down cannot leave a restored
         // diary whose deleted workouts the health import would bring back.
@@ -353,18 +363,54 @@ class ImportDataUsecase {
   /// profile's user (#1395). One the backup does not carry stays as it is.
   ///
   /// Without a user there is nothing to write them to, and the body data a
-  /// user needs is not in the backup, so both are skipped.
-  Future<void> _restoreUserGoalSettings(GoalSettingsBackup goals) async {
+  /// user needs is not in the backup, so both wait for
+  /// [applyPendingUserGoalSettings].
+  ///
+  /// With [matchGoal], a pace that heads the other way from the user's goal
+  /// is left out: that goal was chosen after the backup was read.
+  Future<void> _restoreUserGoalSettings(
+    GoalSettingsBackup goals, {
+    bool matchGoal = false,
+  }) async {
     final users = _userRepository;
     final pace = goals.weeklyWeightGoal;
     final taper = goals.caloriesTaperEnabled;
     if (users == null || (pace == null && taper == null)) return;
-    if (!await users.hasUserData()) return;
+    if (!await users.hasUserData()) {
+      _pendingUserGoals = goals;
+      return;
+    }
 
     final user = await users.getUserData();
-    if (pace != null) user.weeklyWeightGoalKg = pace.kgPerWeek;
+    if (pace != null &&
+        (!matchGoal || _paceFitsGoal(pace.kgPerWeek, user.goal))) {
+      user.weeklyWeightGoalKg = pace.kgPerWeek;
+    }
     if (taper != null) user.caloriesTaperEnabled = taper;
     await users.updateUserData(user);
+  }
+
+  /// Writes the weekly pace and the taper of an import that ran before
+  /// onboarding had saved the user (#1355). Does nothing after any other.
+  ///
+  /// The pace overrides the goal in the calorie goal, so one that heads the
+  /// other way from the goal just chosen in onboarding is dropped rather
+  /// than undoing that choice; the user can set a new one in Profile.
+  Future<void> applyPendingUserGoalSettings() async {
+    final goals = _pendingUserGoals;
+    _pendingUserGoals = null;
+    if (goals != null) await _restoreUserGoalSettings(goals, matchGoal: true);
+  }
+
+  /// Whether a weekly pace of [kgPerWeek] heads where [goal] does. Clearing
+  /// the pace (null) always fits.
+  static bool _paceFitsGoal(double? kgPerWeek, UserWeightGoalEntity goal) {
+    if (kgPerWeek == null) return true;
+    return switch (goal) {
+      UserWeightGoalEntity.loseWeight => kgPerWeek < 0,
+      UserWeightGoalEntity.gainWeight => kgPerWeek > 0,
+      UserWeightGoalEntity.maintainWeight => kgPerWeek == 0,
+    };
   }
 
   /// Writes the entries and the rows, then moves the rows from the
@@ -473,19 +519,20 @@ class ImportDataUsecase {
     );
   }
 
-  /// [jsonDecode], but a number too large for a double (`1e400`), which
-  /// decodes to an infinity, is a [FormatException]: stored on the device
-  /// it would make the next JSON export throw. The CSV reader refuses
-  /// `Infinity` the same way.
-  static Object? _decodeFinite(String source) => jsonDecode(
-    source,
-    reviver: (key, value) {
-      if (value is double && !value.isFinite) {
-        throw FormatException('Not a finite number', '$key');
-      }
-      return value;
-    },
-  );
+  /// The keys the bundle's files keep a date under.
+  static const _dateKeys = {
+    'addedAt',
+    'createdAt',
+    'date',
+    'dateTime',
+    'day',
+    'updatedAt',
+  };
+
+  /// [StrictImportValues.decodeJson] for a file of the bundle. The CSV reader
+  /// refuses `Infinity` the same way.
+  static Object? _decodeFinite(String source) =>
+      StrictImportValues.decodeJson(source, dateKeys: _dateKeys);
 
   /// CSV counterpart of [_decodeJsonList].
   List<T> _decodeCsv<T>(ArchiveFile entry, List<T> Function(String) parse) {
