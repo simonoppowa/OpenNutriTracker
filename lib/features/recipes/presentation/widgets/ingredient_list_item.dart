@@ -3,6 +3,8 @@ import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dar
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_nutriments_table.dart';
+import 'package:opennutritracker/features/recipes/util/missing_recipe_values.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class IngredientListItem extends StatelessWidget {
@@ -25,8 +27,14 @@ class IngredientListItem extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     final meal = ingredient.snapshotMeal;
-    final kcalPer100 = meal.nutriments.energyKcal100 ?? 0;
-    final contributionKcal = kcalPer100 * ingredient.convertedAmountG / 100;
+    final missing = missingRecipeValues([ingredient]);
+    final kcalPer100 = meal.nutriments.energyKcal100;
+    final energyText = kcalPer100 == null
+        ? missingNutrientPlaceholder
+        : EnergyDisplay.formatWithUnit(
+            context,
+            kcalPer100 * ingredient.convertedAmountG / 100,
+          );
     final amountStr = ingredient.amount % 1 == 0
         ? ingredient.amount.toStringAsFixed(0)
         : ingredient.amount.toStringAsFixed(1);
@@ -66,11 +74,18 @@ class IngredientListItem extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       '$amountStr ${ingredient.unit} · '
-                      '${EnergyDisplay.formatWithUnit(context, contributionKcal)}',
+                      '$energyText',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.bodySmall?.copyWith(color: palette.textMuted),
                     ),
+                    if (missing.isNotEmpty)
+                      Text(
+                        missingRecipeValuesText(context, missing),
+                        style: textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.tertiary,
+                        ),
+                      ),
                   ],
                 ),
               ),
