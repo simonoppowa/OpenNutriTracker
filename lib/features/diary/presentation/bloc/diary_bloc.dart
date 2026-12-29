@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
@@ -8,6 +9,7 @@ import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 part 'diary_event.dart';
 
@@ -20,16 +22,20 @@ class DiaryBloc extends Bloc<DiaryEvent, DiaryState> {
 
   DateTime currentDay = DateTime.now();
 
+  /// Counts the loads, which run side by side: only the latest may show its
+  /// result, or a slow one would bring back an older calendar.
+  int _latestLoad = 0;
+
   DiaryBloc(
     this._getDayTrackedUsecase,
     this._getConfigUsecase,
     this._getIntakeUsecase,
   )
       : super(DiaryInitial()) {
-    on<LoadDiaryYearEvent>((event, emit) async {
-      emit(DiaryLoadingState());
-
+    Future<void> loadYear(int load, Emitter<DiaryState> emit) async {
       final config = await _getConfigUsecase.getConfig();
+      // Before [currentDay], which the page reads on its own.
+      if (load != _latestLoad) return;
       final usesImperialUnits = config.usesImperialFoodUnits;
       final showMealMacros = config.showMealMacros;
       final showActivityTracking = config.showActivityTracking;
@@ -59,6 +65,7 @@ class DiaryBloc extends Bloc<DiaryEvent, DiaryState> {
         config.dayStartOffsetTotalMinutes,
       );
 
+      if (load != _latestLoad) return;
       emit(DiaryLoadedState(
         trackedDaysMap,
         usesImperialUnits,
@@ -67,6 +74,21 @@ class DiaryBloc extends Bloc<DiaryEvent, DiaryState> {
         showActivityTracking: showActivityTracking,
         showCustomTrackers: config.customTrackersEnabled,
       ));
+    }
+
+    on<LoadDiaryYearEvent>((event, emit) async {
+      final load = ++_latestLoad;
+      emit(DiaryLoadingState());
+      try {
+        await loadYear(load, emit);
+      } catch (error, stackTrace) {
+        Logger(
+          'DiaryBloc',
+        ).severe('Loading the Diary failed', error, stackTrace);
+        // Caught here, it no longer reaches crash reports on its own.
+        Sentry.captureException(error, stackTrace: stackTrace);
+        if (load == _latestLoad) emit(DiaryFailedState());
+      }
     });
   }
 

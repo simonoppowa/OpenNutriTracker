@@ -142,13 +142,30 @@ class TrackedDayEntity extends Equatable {
       (fatTracked ?? 0) != 0 ||
       (proteinTracked ?? 0) != 0;
 
-  /// The rule behind the rating colours below, for code without a
-  /// BuildContext (#533).
+  /// False for a day imported from another app or beside such a day (#1641):
+  /// what its goal was is not known, so it is shown without one and not
+  /// rated.
+  bool get hasGoal => calorieGoal > 0;
+
+  /// Whether the day counts towards the streak: it ends within [kcalLimits]
+  /// of its goal, by calories that were logged. With a goal below the lower
+  /// limit a day without any is within the limits too, but logged nothing,
+  /// and a day without a goal is never on track.
+  /// For code without a BuildContext (#533).
   bool get isOnTrack =>
+      hasGoal && isWithinKcalLimits && caloriesTracked > _maxKcalResidue;
+
+  /// The rule behind the rating colours below. True for an empty day whose
+  /// goal is below the lower limit, so it does not say that the day counts.
+  bool get isWithinKcalLimits =>
       _hasExceededMaxKcalDifferenceGoal(calorieGoal, caloriesTracked);
+
+  // Deleting a day's last entry can leave its total just off zero.
+  static const _maxKcalResidue = 1e-6;
 
   // TODO: make enum class for rating
   Color getCalendarDayRatingColor(BuildContext context) {
+    if (!hasGoal) return Theme.of(context).colorScheme.outline;
     if (_hasExceededMaxKcalDifferenceGoal(calorieGoal, caloriesTracked)) {
       return Theme.of(context).colorScheme.primary;
     } else {
@@ -157,6 +174,7 @@ class TrackedDayEntity extends Equatable {
   }
 
   Color getRatingDayTextColor(BuildContext context) {
+    if (!hasGoal) return Theme.of(context).colorScheme.onSurface;
     if (_hasExceededMaxKcalDifferenceGoal(calorieGoal, caloriesTracked)) {
       return Theme.of(context).colorScheme.onSecondaryContainer;
     } else {
@@ -165,6 +183,7 @@ class TrackedDayEntity extends Equatable {
   }
 
   Color getRatingDayTextBackgroundColor(BuildContext context) {
+    if (!hasGoal) return Theme.of(context).colorScheme.surfaceContainerHighest;
     if (_hasExceededMaxKcalDifferenceGoal(calorieGoal, caloriesTracked)) {
       return Theme.of(context).colorScheme.secondaryContainer;
     } else {

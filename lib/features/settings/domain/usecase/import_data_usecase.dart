@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/body_fat_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/custom_tracker_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/custom_tracker_event_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
@@ -14,7 +15,9 @@ import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/waist_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
+import 'package:opennutritracker/core/data/repository/body_fat_log_repository.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/custom_activity_template_repository.dart';
 import 'package:opennutritracker/core/data/repository/custom_tracker_repository.dart';
@@ -24,11 +27,13 @@ import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
+import 'package:opennutritracker/core/data/repository/waist_log_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
 import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/json_import_unit_repair.dart';
 import 'package:opennutritracker/core/utils/off_micronutrient_repair.dart';
+import 'package:opennutritracker/core/utils/strict_import_values.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/settings/domain/custom_meal_backup.dart';
@@ -73,6 +78,9 @@ class ImportDataUsecase {
   /// path, a pick of the wrong file) can only be driven from here.
   final PickImportFile _pickFile;
 
+  /// Null only in tests that do not look at the body fat log.
+  final BodyFatLogRepository? _bodyFatLogRepository;
+
   /// Null only in tests that do not look at the rows' keys.
   final RestoreTrackedDays? _restoreTrackedDays;
 
@@ -80,8 +88,13 @@ class ImportDataUsecase {
   /// that does throws, rather than losing them.
   final CustomMealDataSource? _customMealDataSource;
 
+  /// Null only in tests whose zips hold no waist measurements: importing one
+  /// that does throws, rather than losing them.
+  final WaistLogRepository? _waistLogRepository;
+
   /// Null only in tests whose zips hold no custom trackers, as above.
   final CustomTrackerRepository? _customTrackerRepository;
+
   /// The goal settings of the last import that had no user to go to, for
   /// [applyPendingUserGoalSettings].
   GoalSettingsBackup? _pendingUserGoals;
@@ -99,17 +112,22 @@ class ImportDataUsecase {
     PickImportFile pickFile = _pickAnyFile,
     RestoreTrackedDays? restoreTrackedDays,
     CustomMealDataSource? customMealDataSource,
+    WaistLogRepository? waistLogRepository,
+    BodyFatLogRepository? bodyFatLogRepository,
     CustomTrackerRepository? customTrackerRepository,
   }) : _userRepository = userRepository,
        _pickFile = pickFile,
        _restoreTrackedDays = restoreTrackedDays,
        _customMealDataSource = customMealDataSource,
+       _waistLogRepository = waistLogRepository,
+       _bodyFatLogRepository = bodyFatLogRepository,
        _customTrackerRepository = customTrackerRepository;
 
   /// Imports user activity, intake, tracked day, and (optionally) recipe,
-  /// custom meal, weight log, Custom activity template, goal settings,
-  /// favourites and custom tracker data from a zip file containing JSON
-  /// files. Every file but the activity, intake and tracked day ones is treated as optional
+  /// custom meal, weight log, body fat log, waist log, Custom activity
+  /// template, goal settings, favourites and custom tracker data from a zip
+  /// file containing JSON files. Every file but the activity, intake and
+  /// tracked day ones is treated as optional
   /// so zips exported by older versions still import.
   ///
   /// Returns true when the import completed. Throws an
@@ -117,6 +135,9 @@ class ImportDataUsecase {
   /// [ExportImportFailureReason.cancelled] when the user dismissed the
   /// picker, which callers should treat as "nothing happened" rather than
   /// as an error.
+  ///
+  /// [filePath] is a file that is already chosen (#621); without it the
+  /// user picks one.
   Future<bool> importData(
     String userActivityJsonFileName,
     String userIntakeJsonFileName,
@@ -126,9 +147,10 @@ class ImportDataUsecase {
     String customActivityTemplateJsonFileName, {
     String goalSettingsJsonFileName = 'goal_settings.json',
     String favouriteJsonFileName = 'user_favourites.json',
+    String? filePath,
   }) async {
     final startedOn = ProfileStamp.now();
-    final archive = await _pickAndDecodeArchive();
+    final archive = await _decodeArchive(filePath ?? await _pickPath());
 
     // Decode every entry before writing anything (#1357): the upserts
     // below replace and delete rows on the device, so an archive with a
@@ -189,6 +211,24 @@ class ImportDataUsecase {
     final weightLogDBOs = weightLogFile == null
         ? null
         : _decodeJsonList(weightLogFile, WeightLogDBO.fromJson);
+
+    // The waist log (#1629), absent from zips written before it existed.
+    final waistLogFile = archive.findFile(WaistLogRepository.backupFileName);
+    final waistLogDBOs = waistLogFile == null
+        ? null
+        : _decodeJsonList(waistLogFile, WaistLogDBO.fromJson);
+    final waistLogRepository = _waistLogRepository;
+    if (waistLogRepository == null && (waistLogDBOs ?? []).isNotEmpty) {
+      throw StateError('No log to import the waist measurements into');
+    }
+
+    // The body fat log (#1287), absent from zips written before it existed.
+    final bodyFatLogFile = archive.findFile(
+      BodyFatLogRepository.backupFileName,
+    );
+    final bodyFatLogDBOs = bodyFatLogFile == null
+        ? null
+        : _decodeJsonList(bodyFatLogFile, BodyFatLogDBO.fromJson);
 
     final templateFile = archive.findFile(customActivityTemplateJsonFileName);
     final templateDBOs = templateFile == null
@@ -290,6 +330,12 @@ class ImportDataUsecase {
       if (weightLogDBOs != null) {
         await _weightLogRepository.addAllEntries(weightLogDBOs);
       }
+      if (waistLogDBOs != null) {
+        await waistLogRepository?.addAllEntriesDBO(waistLogDBOs);
+      }
+      if (bodyFatLogDBOs != null) {
+        await _bodyFatLogRepository?.addAllEntriesDBO(bodyFatLogDBOs);
+      }
       if (templateDBOs != null) {
         await _customActivityTemplateRepository.upsertAllTemplateDBOs(
           templateDBOs,
@@ -306,6 +352,7 @@ class ImportDataUsecase {
       if (goalSettings != null) {
         await _configRepository.setConfigGoalSettings(
           kcalAdjustment: goalSettings.kcalAdjustment,
+          fixedKcalGoal: goalSettings.fixedKcalGoal,
           carbGoalPct: goalSettings.carbGoalPct,
           proteinGoalPct: goalSettings.proteinGoalPct,
           fatGoalPct: goalSettings.fatGoalPct,
@@ -343,19 +390,20 @@ class ImportDataUsecase {
   /// Symmetric CSV counterpart to [importData]. Reads a zip produced by
   /// `ExportDataUsecase.exportData(format: ExportFormat.csv)` and feeds
   /// each CSV through the matching `parse...FromCsv` helper on
-  /// [CsvDataExporter]. Recipes, custom meals, photos, the weight log and
-  /// Custom activity templates are intentionally not handled here — CSV
-  /// export omits them by design (nested or binary shapes don't flatten
-  /// cleanly), so a CSV-only round trip does not restore them. A user
+  /// [CsvDataExporter]. Recipes, custom meals, photos, the weight and
+  /// waist logs and Custom activity templates are intentionally not handled
+  /// here — CSV export omits them by design (nested or binary shapes don't
+  /// flatten cleanly), so a CSV-only round trip does not restore them. A user
   /// who needs them in their backup should choose the JSON format
   /// instead.
   Future<bool> importDataCsv({
     String userActivityCsvFileName = 'user_activity.csv',
     String userIntakeCsvFileName = 'user_intake.csv',
     String trackedDayCsvFileName = 'user_tracked_day.csv',
+    String? filePath,
   }) async {
     final startedOn = ProfileStamp.now();
-    final archive = await _pickAndDecodeArchive();
+    final archive = await _decodeArchive(filePath ?? await _pickPath());
 
     // Decode all three before writing any, as in [importData] (#1357).
     final activityDBOs = _decodeCsv(
@@ -485,16 +533,13 @@ class ImportDataUsecase {
     );
   }
 
-  /// Lets the user pick a file and decodes it as a zip.
+  /// Lets the user pick a file and returns its path.
   ///
-  /// The ways this can fall short are kept apart (#1103): a dismissed
-  /// picker is [ExportImportFailureReason.cancelled], which is not an
-  /// error. A pick the plugin could not hand back as a path, a file that
-  /// cannot be read, and bytes the zip decoder rejects are all
-  /// [ExportImportFailureReason.unreadableOrWrongFormat]. Note that the
-  /// decoder accepts a plain `.csv` as an *empty* archive rather than
-  /// rejecting it — that case is caught by [_missingEntry] instead.
-  Future<Archive> _pickAndDecodeArchive() async {
+  /// A dismissed picker is [ExportImportFailureReason.cancelled], which is
+  /// not an error, and is kept apart from the ways a pick can be wrong
+  /// (#1103). A pick the plugin could not hand back as a path is
+  /// [ExportImportFailureReason.unreadableOrWrongFormat].
+  Future<String> _pickPath() async {
     final result = await _pickFile();
     if (result == null) {
       throw const ExportImportFailure(
@@ -502,22 +547,28 @@ class ImportDataUsecase {
         'The user dismissed the file picker',
       );
     }
-    final path = result.path;
-    if (path == null) {
-      throw ExportImportFailure(
-        ExportImportFailureReason.unreadableOrWrongFormat,
-        'The file picker returned "${result.name}" without a readable path',
-      );
-    }
+    return result.path ??
+        (throw ExportImportFailure(
+          ExportImportFailureReason.unreadableOrWrongFormat,
+          'The file picker returned "${result.name}" without a readable path',
+        ));
+  }
 
+  /// Decodes the file at [path] as a zip.
+  ///
+  /// A file that cannot be read and bytes the zip decoder rejects are
+  /// [ExportImportFailureReason.unreadableOrWrongFormat]. Note that the
+  /// decoder accepts a plain `.csv` as an *empty* archive rather than
+  /// rejecting it — that case is caught by [_missingEntry] instead.
+  Future<Archive> _decodeArchive(String path) async {
     final zipBytes = await ExportImportFailure.guard(
       ExportImportFailureReason.unreadableOrWrongFormat,
-      'Could not read the picked file $path',
+      'Could not read the file $path',
       () => File(path).readAsBytes(),
     );
     return ExportImportFailure.guardSync(
       ExportImportFailureReason.unreadableOrWrongFormat,
-      'The picked file $path is not a zip archive',
+      'The file $path is not a zip archive',
       () => ZipDecoder().decodeBytes(zipBytes),
     );
   }
@@ -553,19 +604,20 @@ class ImportDataUsecase {
     );
   }
 
-  /// [jsonDecode], but a number too large for a double (`1e400`), which
-  /// decodes to an infinity, is a [FormatException]: stored on the device
-  /// it would make the next JSON export throw. The CSV reader refuses
-  /// `Infinity` the same way.
-  static Object? _decodeFinite(String source) => jsonDecode(
-    source,
-    reviver: (key, value) {
-      if (value is double && !value.isFinite) {
-        throw FormatException('Not a finite number', '$key');
-      }
-      return value;
-    },
-  );
+  /// The keys the bundle's files keep a date under.
+  static const _dateKeys = {
+    'addedAt',
+    'createdAt',
+    'date',
+    'dateTime',
+    'day',
+    'updatedAt',
+  };
+
+  /// [StrictImportValues.decodeJson] for a file of the bundle. The CSV reader
+  /// refuses `Infinity` the same way.
+  static Object? _decodeFinite(String source) =>
+      StrictImportValues.decodeJson(source, dateKeys: _dateKeys);
 
   /// CSV counterpart of [_decodeJsonList].
   List<T> _decodeCsv<T>(ArchiveFile entry, List<T> Function(String) parse) {

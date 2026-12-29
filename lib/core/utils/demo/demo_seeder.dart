@@ -140,6 +140,7 @@ Future<void> seedDemoData(DemoSeedOptions options) async {
     0,
     kcalUserAdjustment: config.userKcalAdjustment,
     caloriesTaperEnabled: user.caloriesTaperEnabled,
+    fixedKcalGoal: config.userFixedKcalGoal,
   );
   final baseCarbsGoal = MacroCalc.getTotalCarbsGoal(
     baseKcalGoal,
@@ -198,10 +199,8 @@ Future<void> seedDemoData(DemoSeedOptions options) async {
 
     // The most recent [guaranteedStreakDays] are always on-track,
     // guaranteeing a current streak of that length (Trends' "current"
-    // streak is the run ending today, within whichever window chip is
-    // selected — the default 7d chip only ever looks at 7 days, so a
-    // longer guaranteed run only shows once the 30d/90d/All chip is
-    // picked). Beyond that, each day has a [missedDayProbability] chance
+    // streak is the run ending today, whichever window chip is
+    // selected). Beyond that, each day has a [missedDayProbability] chance
     // of missing the goal outright (an over- or under-shoot well past the
     // "on track" tolerance) — zero for the onboarding fixture, so every
     // day lands on-track by construction. The boundary day is always

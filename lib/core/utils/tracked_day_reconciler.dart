@@ -7,8 +7,8 @@ import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/utils/calc/activity_macro_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
-import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/tracked_day_total_repair.dart';
@@ -190,6 +190,9 @@ bool _differs(double? stored, double value) =>
 /// with no row at all does it fall back to [currentGoals], and without
 /// those it is not created.
 ///
+/// A row without a goal (`TrackedDayDBO.hasNoGoal`, #1641) keeps none:
+/// burned energy is not added to it, and a new row beside it gets none.
+///
 /// Everything from the first read to the last write runs in one
 /// synchronous step; the returned future only waits for the disk. Dart
 /// runs no other code in between, and Hive applies a put to the box
@@ -268,15 +271,21 @@ Future<int> reconcileTrackedDays(
       changed = true;
     }
     final burnedMoved = day.burned - burnedOn(key);
-    if (movesCredit && burnedMoved.abs() > _epsilon) {
+    if (movesCredit && !row.hasNoGoal && burnedMoved.abs() > _epsilon) {
+      row.calorieGoal += burnedMoved;
+      final macros = ActivityMacroCalc.move(
+        (
+          carbs: row.carbsGoal ?? 0,
+          fat: row.fatGoal ?? 0,
+          protein: row.proteinGoal ?? 0,
+        ),
+        kcalAfter: row.calorieGoal,
+        burnedKcal: burnedMoved,
+      );
       row
-        ..calorieGoal += burnedMoved
-        ..carbsGoal =
-            (row.carbsGoal ?? 0) + MacroCalc.getTotalCarbsGoal(burnedMoved)
-        ..fatGoal = (row.fatGoal ?? 0) + MacroCalc.getTotalFatsGoal(burnedMoved)
-        ..proteinGoal =
-            (row.proteinGoal ?? 0) +
-            MacroCalc.getTotalProteinsGoal(burnedMoved);
+        ..carbsGoal = macros.carbs
+        ..fatGoal = macros.fat
+        ..proteinGoal = macros.protein;
       changed = true;
     }
     if (changed) written[key] = row;
@@ -320,35 +329,56 @@ TrackedDayDBO? _newRow(
   }
 
   final nearest = nearestKey == null ? null : rows[nearestKey];
+  // Beside a day without a goal (#1641) the goal of that period is not
+  // known either, so the new row gets none.
+  if (nearest != null && nearest.hasNoGoal) {
+    return TrackedDayDBO(
+      day: date,
+      calorieGoal: 0,
+      caloriesTracked: day.kcal,
+      carbsTracked: day.carbs,
+      fatTracked: day.fat,
+      proteinTracked: day.protein,
+    );
+  }
   TrackedDayGoals? base = currentGoals;
   if (nearest != null) {
     final burned = burnedOn(nearestKey!);
-    double? less(double? goal, double amount) =>
-        goal == null ? null : goal - amount;
-    base = (
-      kcal: nearest.calorieGoal - burned,
-      carbs: less(nearest.carbsGoal, MacroCalc.getTotalCarbsGoal(burned)),
-      fat: less(nearest.fatGoal, MacroCalc.getTotalFatsGoal(burned)),
-      protein: less(
-        nearest.proteinGoal,
-        MacroCalc.getTotalProteinsGoal(burned),
+    final kcal = nearest.calorieGoal - burned;
+    final macros = ActivityMacroCalc.move(
+      (
+        carbs: nearest.carbsGoal,
+        fat: nearest.fatGoal,
+        protein: nearest.proteinGoal,
       ),
+      kcalAfter: kcal,
+      burnedKcal: -burned,
+    );
+    base = (
+      kcal: kcal,
+      carbs: macros.carbs,
+      fat: macros.fat,
+      protein: macros.protein,
       weightGoal: nearest.weightGoal,
     );
   }
   if (base == null) return null;
 
-  double? more(double? goal, double amount) =>
-      goal == null ? null : goal + amount;
+  final kcalGoal = base.kcal + day.burned;
+  final macros = ActivityMacroCalc.move(
+    (carbs: base.carbs, fat: base.fat, protein: base.protein),
+    kcalAfter: kcalGoal,
+    burnedKcal: day.burned,
+  );
   return TrackedDayDBO(
     day: date,
-    calorieGoal: base.kcal + day.burned,
+    calorieGoal: kcalGoal,
     caloriesTracked: day.kcal,
-    carbsGoal: more(base.carbs, MacroCalc.getTotalCarbsGoal(day.burned)),
+    carbsGoal: macros.carbs,
     carbsTracked: day.carbs,
-    fatGoal: more(base.fat, MacroCalc.getTotalFatsGoal(day.burned)),
+    fatGoal: macros.fat,
     fatTracked: day.fat,
-    proteinGoal: more(base.protein, MacroCalc.getTotalProteinsGoal(day.burned)),
+    proteinGoal: macros.protein,
     proteinTracked: day.protein,
     fibreGoal: nearest?.fibreGoal,
     satFatGoal: nearest?.satFatGoal,

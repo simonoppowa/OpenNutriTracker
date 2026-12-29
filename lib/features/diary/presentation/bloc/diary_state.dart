@@ -14,6 +14,12 @@ class DiaryLoadingState extends DiaryState {
   List<Object?> get props => [];
 }
 
+/// The data could not be read. Nothing from an earlier load is kept.
+class DiaryFailedState extends DiaryState {
+  @override
+  List<Object?> get props => [];
+}
+
 class DiaryLoadedState extends DiaryState {
   final Map<String, TrackedDayEntity> trackedDayMap;
   final bool usesImperialUnits;

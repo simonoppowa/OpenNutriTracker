@@ -1,15 +1,47 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/presentation/widgets/logged_food_nutrients_sheet.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
-import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
-import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
+import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_macro_nutrients.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_nutriments_table.dart';
+import 'package:opennutritracker/features/meal_detail/util/logged_amount_unit.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
+/// What [EditDialog] hands back when it is confirmed: the entry's amount as it
+/// is stored, see [storedAmount], and the unit to store with it.
+class IntakeEdit {
+  final double amount;
+  final String unit;
+
+  const IntakeEdit({required this.amount, required this.unit});
+
+  /// The edit as the `fields` map the blocs' `updateIntakeItem` takes. The
+  /// unit is left out when it is still [intake]'s.
+  Map<String, dynamic> fieldsFor(IntakeEntity intake) => {
+    'amount': amount,
+    if (unit != intake.unit) 'unit': unit,
+  };
+}
+
+/// Changes how much of a logged food was eaten, in the unit it was logged in
+/// (#1637). Pops with an [IntakeEdit], which is [deleteResult] for Delete, or
+/// with nothing when cancelled.
 class EditDialog extends StatefulWidget {
+  /// The amount field, for tests.
+  static const amountFieldKey = Key('edit-dialog-amount');
+
+  /// The macros stack once the text scale is above this (130 %), the same
+  /// point at which the home macro rings stack (`MacroNutrientsView`).
+  /// It is measured on 10 px text, so a non-linear scaler is judged by
+  /// how it treats small labels like these.
+  static const stackAboveTextScale = 1.3;
+
   /// What the dialog returns when the user taps Delete. OK never returns
   /// it: an amount of 0 or less is refused.
-  static const deleteResult = -1.0;
+  static const deleteResult = IntakeEdit(amount: -1, unit: '');
 
   final IntakeEntity intakeEntity;
   final bool usesImperialUnits;
@@ -25,21 +57,96 @@ class EditDialog extends StatefulWidget {
 }
 
 class _EditDialogState extends State<EditDialog> {
-  late TextEditingController amountEditingController;
+  final amountEditingController = TextEditingController();
 
-  /// Edited in servings, the only amount a food without a weight has (#1751).
-  bool get _countsServings => widget.intakeEntity.meal.isCountedInServings;
+  late final List<String> _units = unitsForLogged(
+    widget.intakeEntity,
+    usesImperialUnits: widget.usesImperialUnits,
+  );
+  late final String _openedIn = openingUnitForLogged(
+    widget.intakeEntity,
+    usesImperialUnits: widget.usesImperialUnits,
+  );
+  late String _unit = _openedIn;
+
+  /// The amount, as stored, that [_shownText] stands for. The text is rounded
+  /// and this is not, so an amount nobody retyped is saved as it was however
+  /// often the unit changes.
+  late double _amount = widget.intakeEntity.amount;
+
+  /// What the dialog itself wrote in the field, or null when the field holds
+  /// only the user's text.
+  String? _shownText;
+  bool _showsError = false;
 
   @override
   void initState() {
     super.initState();
-    double initialAmount = _convertValue(
-      widget.intakeEntity.amount,
-      widget.intakeEntity.meal.mealUnit,
+    _showAmount();
+  }
+
+  @override
+  void dispose() {
+    amountEditingController.dispose();
+    super.dispose();
+  }
+
+  void _showAmount() {
+    final text = formatAmountInUnit(
+      amountInUnit(_amount, _unit, widget.intakeEntity.meal),
     );
-    amountEditingController = TextEditingController(
-      text: initialAmount.toStringAsFixed(2),
-    );
+    _shownText = text;
+    amountEditingController.text = text;
+  }
+
+  /// The amount in the field as it is stored, or null when it is empty, not a
+  /// number, or not above 0.
+  double? _enteredAmount() {
+    final text = amountEditingController.text;
+    if (text == _shownText) return _amount > 0 ? _amount : null;
+    final typed = double.tryParse(text.replaceAll(',', '.'));
+    if (typed == null || !typed.isFinite || typed <= 0) return null;
+    final amount = storedAmount(typed, _unit, widget.intakeEntity.meal);
+    return amount.isFinite ? amount : null;
+  }
+
+  /// Keeps the amount of food and shows it in [unit]. A field without a
+  /// usable amount is left as it is, to be read in the new unit.
+  void _onUnitChanged(String? unit) {
+    if (unit == null || unit == _unit) return;
+    final amount = _enteredAmount();
+    setState(() {
+      _unit = unit;
+      if (amount == null) {
+        _shownText = null;
+      } else {
+        _amount = amount;
+        _showsError = false;
+        _showAmount();
+      }
+    });
+  }
+
+  void _confirm() {
+    final amount = _enteredAmount();
+    if (amount == null) {
+      setState(() => _showsError = true);
+      return;
+    }
+    Navigator.of(
+      context,
+    ).pop(IntakeEdit(amount: amount, unit: _unitToStore(amount)));
+  }
+
+  /// The entry's own unit unless the user picked another. An entry in grams
+  /// shown in ounces because of the setting stays in grams. One logged as a
+  /// serving that opened as its weight becomes a weight once [amount] is
+  /// another one, if the dialog offers the serving too.
+  String _unitToStore(double amount) {
+    if (_unit != _openedIn) return _unit;
+    final logged = widget.intakeEntity.unit;
+    final isUnchanged = amount == widget.intakeEntity.amount;
+    return isUnchanged || !_units.contains(logged) ? logged : _unit;
   }
 
   @override
@@ -71,15 +178,52 @@ class _EditDialogState extends State<EditDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           TextFormField(
+            key: EditDialog.amountFieldKey,
             controller: amountEditingController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: CustomTextInputFormatter.doubleOnly(),
+            onChanged: (_) {
+              if (_showsError) setState(() => _showsError = false);
+            },
             decoration: InputDecoration(
               labelText: S.of(context).quantityLabel,
-              suffixText: _countsServings
-                  ? S.of(context).servingLabel
-                  : _convertUnit(widget.intakeEntity.meal.mealUnit ?? ''),
+              suffixText: _units.length == 1 ? _labelOf(_unit) : null,
+              errorText: _showsError
+                  ? S.of(context).bulkAddRowQuantityTooSmall
+                  : null,
+              errorMaxLines: 3,
             ),
+          ),
+          if (_units.length > 1) ...[
+            const SizedBox(height: Dimens.spacing16),
+            Semantics(
+              identifier: 'edit-item-unit',
+              child: DropdownButtonFormField<String>(
+                isExpanded: true,
+                itemHeight: null,
+                isDense: false,
+                initialValue: _unit,
+                decoration: InputDecoration(labelText: S.of(context).unitLabel),
+                items: [
+                  for (final unit in _units)
+                    DropdownMenuItem(
+                      value: unit,
+                      child: Text(
+                        _labelOf(unit),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: _onUnitChanged,
+              ),
+            ),
+          ],
+          const SizedBox(height: Dimens.spacing16),
+          // The energy and macros of the amount being typed (#1330).
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: amountEditingController,
+            builder: (context, _, _) => _buildNutrition(context),
           ),
         ],
       ),
@@ -108,18 +252,7 @@ class _EditDialogState extends State<EditDialog> {
               child: Text(S.of(context).dialogCancelLabel),
             ),
             TextButton(
-              onPressed: () {
-                final newAmount = double.tryParse(
-                  amountEditingController.text.replaceAll(',', '.'),
-                );
-                if (newAmount == null || newAmount <= 0) return;
-                Navigator.of(context).pop(
-                  _convertBackToMetricValue(
-                    newAmount,
-                    widget.intakeEntity.meal.mealUnit,
-                  ),
-                );
-              },
+              onPressed: _confirm,
               child: Text(S.of(context).dialogOKLabel),
             ),
           ],
@@ -128,38 +261,91 @@ class _EditDialogState extends State<EditDialog> {
     );
   }
 
-  double _convertValue(double value, String? unit) {
-    if (_countsServings) return value / MealEntity.countedServing;
-    switch (unit) {
-      case 'g':
-        return widget.usesImperialUnits ? UnitCalc.gToOz(value) : value;
-      case 'ml':
-        return widget.usesImperialUnits ? UnitCalc.mlToFlOz(value) : value;
-      default:
-        return value;
-    }
+  String _labelOf(String unit) => loggedUnitLabel(
+    S.of(context),
+    unit,
+    widget.intakeEntity.meal,
+    usesImperialUnits: widget.usesImperialUnits,
+  );
+
+  /// The typed amount as it is stored, or null when the field holds none
+  /// (empty, not a number, too large). Unlike [_enteredAmount] it takes 0.
+  double? _previewAmount() {
+    final text = amountEditingController.text;
+    if (text == _shownText) return _amount;
+    final typed = double.tryParse(text.replaceAll(',', '.'));
+    if (typed == null || !typed.isFinite || typed < 0) return null;
+    final amount = storedAmount(typed, _unit, widget.intakeEntity.meal);
+    return amount.isFinite ? amount : null;
   }
 
-  double _convertBackToMetricValue(double value, String? unit) {
-    if (_countsServings) return value * MealEntity.countedServing;
-    switch (unit) {
-      case 'g':
-        return widget.usesImperialUnits ? UnitCalc.ozToG(value) : value;
-      case 'ml':
-        return widget.usesImperialUnits ? UnitCalc.flOzToMl(value) : value;
-      default:
-        return value;
-    }
+  /// [perUnit] scaled to [amount], the way [IntakeEntity.totalKcal] and its
+  /// siblings do it. Null, shown as unknown, when the food lacks the value
+  /// or there is no amount: a missing value must not read as 0 (#1474).
+  double? _total(double? amount, double? perUnit) {
+    if (amount == null || perUnit == null) return null;
+    final total = amount * perUnit;
+    return total.isFinite ? total : null;
   }
 
-  String _convertUnit(String unit) {
-    switch (unit) {
-      case 'g':
-        return widget.usesImperialUnits ? 'oz' : 'g';
-      case 'ml':
-        return widget.usesImperialUnits ? 'fl.oz' : 'ml';
-      default:
-        return unit;
-    }
+  Widget _buildNutrition(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = isDark ? AppPalette.dark : AppPalette.light;
+    final nutriments = widget.intakeEntity.meal.nutriments;
+    final amount = _previewAmount();
+    final kcal = _total(amount, nutriments.energyPerUnit);
+
+    final macros = [
+      MealDetailMacroNutrients(
+        typeString: S.of(context).carbsLabel,
+        value: _total(amount, nutriments.carbohydratesPerUnit),
+        color: palette.carbs,
+      ),
+      MealDetailMacroNutrients(
+        typeString: S.of(context).fatLabel,
+        value: _total(amount, nutriments.fatPerUnit),
+        color: palette.fat,
+      ),
+      MealDetailMacroNutrients(
+        typeString: S.of(context).proteinLabel,
+        value: _total(amount, nutriments.proteinsPerUnit),
+        color: palette.protein,
+      ),
+    ];
+    // Side by side the three share a narrow dialog; at a large font they
+    // stack, as the home macro rings do. Either way a label too long for
+    // its space ("Kohlenhydrate") shrinks rather than overflows.
+    final stack =
+        MediaQuery.textScalerOf(context).scale(10) / 10 >
+        EditDialog.stackAboveTextScale;
+    Widget fit(Widget macro) => FittedBox(fit: BoxFit.scaleDown, child: macro);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            kcal == null
+                ? missingNutrientPlaceholder
+                : EnergyDisplay.formatWithUnit(context, kcal),
+            maxLines: 1,
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+        ),
+        const SizedBox(height: Dimens.spacing16),
+        if (stack)
+          for (final (i, macro) in macros.indexed) ...[
+            if (i > 0) const SizedBox(height: Dimens.spacing12),
+            fit(macro),
+          ]
+        else
+          Row(
+            children: [for (final macro in macros) Expanded(child: fit(macro))],
+          ),
+      ],
+    );
   }
 }

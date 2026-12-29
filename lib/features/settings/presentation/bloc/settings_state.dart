@@ -14,6 +14,12 @@ class SettingsLoadingState extends SettingsState {
   List<Object?> get props => [];
 }
 
+/// The settings could not be read. Nothing from an earlier load is kept.
+class SettingsFailedState extends SettingsState {
+  @override
+  List<Object?> get props => [];
+}
+
 class SettingsLoadedState extends SettingsState {
   final String versionNumber;
   final bool sendAnonymousData;
@@ -24,6 +30,7 @@ class SettingsLoadedState extends SettingsState {
   final BodyWeightUnit bodyWeightUnit;
   final bool showActivityTracking;
   final bool showMealMacros;
+  final bool showMealKcalTargets; // #1642
   final bool notificationsEnabled;
   final int notificationHour;
   final int notificationMinute;
@@ -65,6 +72,7 @@ class SettingsLoadedState extends SettingsState {
     this.bodyWeightUnit = BodyWeightUnit.kg,
     this.showActivityTracking = true,
     this.showMealMacros = true,
+    this.showMealKcalTargets = true,
     this.notificationsEnabled = false,
     this.notificationHour = 8,
     this.notificationMinute = 0,
@@ -96,6 +104,7 @@ class SettingsLoadedState extends SettingsState {
         bodyWeightUnit,
         showActivityTracking,
         showMealMacros,
+        showMealKcalTargets,
         notificationsEnabled,
         notificationHour,
         notificationMinute,
