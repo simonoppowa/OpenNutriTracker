@@ -16,6 +16,7 @@ import 'package:opennutritracker/core/presentation/widgets/user_image_picker_til
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/barcode_validator.dart';
+import 'package:opennutritracker/core/utils/try_camera.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
@@ -1581,7 +1582,7 @@ class _EditMealBarcodeScanPageState extends State<_EditMealBarcodeScanPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _controller.dispose();
+    unawaited(tryCamera(_controller.dispose, _log));
     super.dispose();
   }
 
@@ -1592,9 +1593,12 @@ class _EditMealBarcodeScanPageState extends State<_EditMealBarcodeScanPage>
       case AppLifecycleState.detached:
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
-        unawaited(_controller.stop());
+        unawaited(tryCamera(_controller.stop, _log));
       case AppLifecycleState.resumed:
-        unawaited(_controller.start());
+        // Not a screen that is already closing, for example after a scan.
+        if (ModalRoute.of(context)?.isActive != false) {
+          unawaited(tryCamera(_controller.start, _log));
+        }
       case AppLifecycleState.inactive:
         break;
     }
