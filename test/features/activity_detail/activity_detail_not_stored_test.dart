@@ -49,6 +49,7 @@ void main() {
     late Box<TrackedDayDBO> days;
     late _FailingAddTrackedDay addTrackedDay;
     late _FailingDelete deleteActivity;
+    late ConfigDataSource config;
     late ActivityDetailBloc bloc;
 
     setUpAll(registerHiveAdaptersOnce);
@@ -79,9 +80,10 @@ void main() {
       );
       final dayRepository = TrackedDayRepository(TrackedDayDataSource(db));
       addTrackedDay = _FailingAddTrackedDay(dayRepository);
+      config = ConfigDataSource(db);
       deleteActivity = _FailingDelete(
         activityRepository,
-        ConfigRepository(ConfigDataSource(db)),
+        ConfigRepository(config),
       );
       bloc = ActivityDetailBloc(
         _FakeGetUser(),
@@ -171,6 +173,35 @@ void main() {
         expect(row.proteinGoal, 90 + MacroCalc.getTotalProteinsGoal(300));
       });
     }
+
+    // The day keeps the mode its goals were set in, or a later delete would
+    // take off the wrong share (#642).
+    test('a percentage day stays one after a failed save under gram '
+        'goals', () async {
+      await config.setConfigMacroGoalGrams(20, 120, 140);
+      addTrackedDay.failCalories = true;
+
+      await expectLater(persist(), throwsStateError);
+
+      expect(days.values.single.macroGoalsInGrams, isNot(true));
+      expect(days.values.single.carbsGoal, 200);
+    });
+
+    test('macro goals the day never had stay unset after a failed '
+        'save', () async {
+      final row = days.values.single
+        ..carbsGoal = null
+        ..fatGoal = null
+        ..proteinGoal = null;
+      await row.save();
+      addTrackedDay.failMacros = true;
+
+      await expectLater(persist(), throwsStateError);
+
+      expect(days.values.single.carbsGoal, isNull);
+      expect(days.values.single.fatGoal, isNull);
+      expect(days.values.single.proteinGoal, isNull);
+    });
 
     test('the macro goals go back even if the calorie goal cannot', () async {
       addTrackedDay

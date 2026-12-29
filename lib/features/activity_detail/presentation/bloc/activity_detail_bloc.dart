@@ -295,11 +295,12 @@ class ActivityDetailBloc
         gramGoals: before.macroGoalsInGrams ?? false,
       );
       await attempt(
-        () => _addTrackedDayUsecase.updateDayMacroGoals(
+        () => _addTrackedDayUsecase.restoreDayMacroGoals(
           day,
           carbsGoal: plus(before.carbsGoal, credit.carbs),
           fatGoal: plus(before.fatGoal, credit.fat),
           proteinGoal: plus(before.proteinGoal, credit.protein),
+          inGrams: before.macroGoalsInGrams,
         ),
       );
     } else if (left.isNotEmpty) {

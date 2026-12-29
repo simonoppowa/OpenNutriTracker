@@ -85,6 +85,24 @@ class AddTrackedDayUsecase {
     );
   }
 
+  /// Puts the macro goals of [day] back after a write that failed, unset
+  /// goals and the mode they were set in included.
+  Future<void> restoreDayMacroGoals(
+    DateTime day, {
+    required double? carbsGoal,
+    required double? fatGoal,
+    required double? proteinGoal,
+    required bool? inGrams,
+  }) async {
+    await _trackedDayRepository.restoreDayMacroGoals(
+      day,
+      carbsGoal: carbsGoal,
+      fatGoal: fatGoal,
+      proteinGoal: proteinGoal,
+      inGrams: inGrams,
+    );
+  }
+
   /// Raises the macro goals of [day] by an activity's [burnedKcal], or
   /// lowers them when it is negative. A day whose macro goals were set in
   /// grams keeps them (#642).

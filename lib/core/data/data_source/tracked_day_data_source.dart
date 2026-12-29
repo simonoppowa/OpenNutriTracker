@@ -222,6 +222,29 @@ class TrackedDayDataSource {
     }
   }
 
+  /// Puts the macro goals of [day] back to what they were before a write that
+  /// failed. Unlike [updateDayMacroGoals], a goal that was unset is unset
+  /// again, and the day keeps the mode its goals were set in (#642).
+  Future<void> restoreDayMacroGoals(
+    DateTime day, {
+    required double? carbsGoal,
+    required double? fatGoal,
+    required double? proteinGoal,
+    required bool? inGrams,
+  }) async {
+    log.fine('Restoring tracked day macro goals');
+    final row = await getTrackedDay(day);
+
+    if (row != null) {
+      row
+        ..carbsGoal = carbsGoal
+        ..fatGoal = fatGoal
+        ..proteinGoal = proteinGoal
+        ..macroGoalsInGrams = inGrams;
+      await row.save();
+    }
+  }
+
   /// Adds what an activity that burned [burnedKcal] is worth to the macro
   /// goals of [day], or takes it off again when negative.
   ///
