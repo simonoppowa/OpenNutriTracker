@@ -64,6 +64,9 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
   @override
+  bool get showsActiveProfile => true;
+
+  @override
   Future<void> deleteIntakeItem(IntakeEntity intakeEntity) =>
       withTrackedDayLock(() async => _dropLog.add('delete'));
 

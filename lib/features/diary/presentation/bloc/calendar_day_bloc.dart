@@ -38,6 +38,14 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
 
   DateTime? _currentDay;
 
+  /// The profile the shown entries were read from, null before the first load.
+  ProfileStamp? _loadedOn;
+
+  /// Whether what is shown belongs to the active profile. After a profile
+  /// switch it does not until the reload is done, and a change made there must
+  /// not reach the new profile.
+  bool get showsActiveProfile => _loadedOn?.isCurrent ?? true;
+
   CalendarDayBloc(
     this._getUserActivityUsecase,
     this._getIntakeUsecase,
@@ -81,6 +89,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     DateTime day,
     Emitter<CalendarDayState> emit,
   ) async {
+    final loadedOn = ProfileStamp.now();
     // #139: when the user has a configured day-start offset, the
     // intake/activity queries need to know about it so entries logged
     // before the boundary roll into the previous day's column. The
@@ -150,6 +159,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     // taps on the calendar. Only the day last asked for may be shown.
     if (day != _currentDay) return;
 
+    _loadedOn = loadedOn;
     emit(
       CalendarDayLoaded(
         trackedDayEntity,
@@ -185,6 +195,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     IntakeEntity intakeEntity,
     DateTime day,
   ) async {
+    if (!showsActiveProfile) return;
     day = _dateLabel(day);
     // The entry and its row together (#1317).
     await withTrackedDayLockOnProfile(() async {
@@ -207,6 +218,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     Map<String, dynamic> fields,
     DateTime day,
   ) async {
+    if (!showsActiveProfile) return;
     day = _dateLabel(day);
     // The entry and its row together (#1317).
     await withTrackedDayLockOnProfile(() async {
@@ -250,6 +262,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     UserActivityEntity activityEntity,
     DateTime day,
   ) async {
+    if (!showsActiveProfile) return;
     day = _dateLabel(day);
     // The entry and its goal together (#1317).
     await withTrackedDayLockOnProfile(() async {
@@ -278,6 +291,7 @@ class CalendarDayBloc extends Bloc<CalendarDayEvent, CalendarDayState> {
     double newDuration,
     DateTime day,
   ) async {
+    if (!showsActiveProfile) return;
     day = _dateLabel(day);
     // The entry and its goal together (#1317).
     await withTrackedDayLockOnProfile(() async {

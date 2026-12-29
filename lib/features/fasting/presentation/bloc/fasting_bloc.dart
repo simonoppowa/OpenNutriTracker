@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/fasting/domain/entity/fasting_session_entity.dart';
 import 'package:opennutritracker/features/fasting/domain/usecase/acknowledge_fasting_warning_usecase.dart';
 import 'package:opennutritracker/features/fasting/domain/usecase/cancel_fasting_usecase.dart';
@@ -113,6 +114,14 @@ class FastingBloc extends Bloc<FastingEvent, FastingState> {
 
   Timer? _ticker;
 
+  /// The profile the shown fast was read from, null before the first load.
+  ProfileStamp? _loadedOn;
+
+  /// False after a profile switch, until the next load. The fast shown and its
+  /// timer are the previous profile's then, so nothing may be stored. Check it
+  /// right before a write, which picks its box at once.
+  bool get _showsActiveProfile => _loadedOn?.isCurrent ?? true;
+
   FastingBloc(
     this._getConfig,
     this._getActive,
@@ -132,8 +141,10 @@ class FastingBloc extends Bloc<FastingEvent, FastingState> {
     FastingLoadRequested event,
     Emitter<FastingState> emit,
   ) async {
+    final loadedOn = ProfileStamp.now();
     final config = await _getConfig.getConfig();
     if (!config.fastingWarningAcknowledged) {
+      _loadedOn = loadedOn;
       emit(const FastingWarningRequired());
       return;
     }
@@ -144,12 +155,15 @@ class FastingBloc extends Bloc<FastingEvent, FastingState> {
     FastingWarningAcknowledged event,
     Emitter<FastingState> emit,
   ) async {
+    if (!_showsActiveProfile) return;
     await _acknowledge();
     await _emitFromCurrentSession(emit);
   }
 
   Future<void> _emitFromCurrentSession(Emitter<FastingState> emit) async {
+    final loadedOn = ProfileStamp.now();
     final active = await _getActive();
+    _loadedOn = loadedOn;
     if (active == null) {
       _ticker?.cancel();
       emit(const FastingIdle());
@@ -164,6 +178,7 @@ class FastingBloc extends Bloc<FastingEvent, FastingState> {
     FastingStartRequested event,
     Emitter<FastingState> emit,
   ) async {
+    if (!_showsActiveProfile) return;
     final session = await _start(
       targetDurationMinutes: event.targetDurationMinutes,
     );
@@ -178,6 +193,7 @@ class FastingBloc extends Bloc<FastingEvent, FastingState> {
     final current = state;
     if (current is! FastingActive) return;
     _ticker?.cancel();
+    if (!_showsActiveProfile) return;
     await _cancel(current.session);
     emit(const FastingIdle());
   }
@@ -188,6 +204,8 @@ class FastingBloc extends Bloc<FastingEvent, FastingState> {
     final updated = FastingActive(session: current.session, now: event.now);
     if (updated.hasReachedTarget) {
       _ticker?.cancel();
+      // The fast ends when its own profile is opened again.
+      if (!_showsActiveProfile) return;
       final completed = await _complete(current.session, now: event.now);
       emit(FastingCompleted(completed));
     } else {

@@ -293,7 +293,8 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     String? message;
     var stored = false;
     try {
-      stored = await _mealDetailBloc.copyIntakes(
+      stored = _calendarDayBloc.showsActiveProfile &&
+          await _mealDetailBloc.copyIntakes(
         intakes,
         type.getIntakeType(),
         DateTime.now(),
@@ -334,7 +335,8 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     final s = S.of(context);
     String? notAdded;
     try {
-      final written = await _mealDetailBloc.addIntake(
+      final written = _calendarDayBloc.showsActiveProfile &&
+          await _mealDetailBloc.addIntake(
         context,
         intakeEntity.unit,
         intakeEntity.amount.toString(),
@@ -371,7 +373,8 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
     String? message;
     var stored = false;
     try {
-      stored = await _activityDetailBloc.copyActivities(
+      stored = _calendarDayBloc.showsActiveProfile &&
+          await _activityDetailBloc.copyActivities(
         activities,
         DateTime.now(),
       );
@@ -428,6 +431,7 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
         quantity = userActivityEntity.duration.toString();
       }
       if (!startedOn.isCurrent ||
+          !_calendarDayBloc.showsActiveProfile ||
           !await _activityDetailBloc.persistActivity(
             quantity,
             burnedKcal,

@@ -529,6 +529,7 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
   }
 
   Future<void> _onItemDropped(IntakeEntity entity) async {
+    if (!_homeBloc.showsActiveProfile) return;
     // One move under one tracked-day lock (#1317): taken apart, a profile
     // switch queued during the add could run before the delete, which
     // would then debit the incoming profile and leave the outgoing one

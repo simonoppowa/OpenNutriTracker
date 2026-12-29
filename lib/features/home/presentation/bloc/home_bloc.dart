@@ -67,6 +67,14 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   /// first load. The app start and a profile switch see to that day's.
   DateTime? _goalsDay;
 
+  /// The profile the shown entries were read from, null before the first load.
+  ProfileStamp? _loadedOn;
+
+  /// Whether what is shown belongs to the active profile. After a profile
+  /// switch it does not until the reload is done, and a change made there must
+  /// not reach the new profile.
+  bool get showsActiveProfile => _loadedOn?.isCurrent ?? true;
+
   HomeBloc(
     this._getConfigUsecase,
     this._addConfigUsecase,
@@ -88,6 +96,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
        super(HomeInitial()) {
     on<LoadItemsEvent>((event, emit) async {
       emit(HomeLoadingState());
+      final loadedOn = ProfileStamp.now();
       // A profile switch or delete-all may clear the widget while this
       // load is still reading; the store then drops what it read.
       final widgetGeneration = _calorieWidgetStore.generation;
@@ -220,6 +229,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         totalKcalGoal,
       );
 
+      _loadedOn = loadedOn;
       emit(
         HomeLoadedState(
           showDisclaimerDialog: showDisclaimerDialog,
@@ -361,6 +371,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     String intakeId,
     Map<String, dynamic> fields,
   ) async {
+    if (!showsActiveProfile) return;
     // The day, the entry and its row under one lock, so no boundary move
     // or reconciliation lands between them (#1317).
     final dateTime = await withTrackedDayLockOnProfile(() async {
@@ -421,6 +432,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   }
 
   Future<void> deleteIntakeItem(IntakeEntity intakeEntity) async {
+    if (!showsActiveProfile) return;
     // Held across the day, the entry and its row (#1317).
     final dateTime = await withTrackedDayLockOnProfile(() async {
       final dateTime = await _currentLogicalDay();
@@ -443,6 +455,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   }
 
   Future<void> deleteUserActivityItem(UserActivityEntity activityEntity) async {
+    if (!showsActiveProfile) return;
     // Held across the day, the entry and its goal (#1317).
     final dateTime = await withTrackedDayLockOnProfile(() async {
       final dateTime = await _currentLogicalDay();
@@ -478,6 +491,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     UserActivityEntity activityEntity,
     double newDuration,
   ) async {
+    if (!showsActiveProfile) return;
     // Held across the day, the entry and its goal (#1317).
     final dateTime = await withTrackedDayLockOnProfile(() async {
       final dateTime = await _currentLogicalDay();
@@ -531,7 +545,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       dateTime: DateTime.now(),
       amountMl: amountMl,
     );
-    await _addWaterIntakeUsecase.addEntry(entry);
+    // Right before the write, which picks its box at once.
+    if (showsActiveProfile) await _addWaterIntakeUsecase.addEntry(entry);
     add(const LoadItemsEvent());
   }
 
@@ -539,11 +554,15 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   /// day. Returns whether anything was deleted, so the dialog can react
   /// without re-reading state.
   Future<bool> undoLastWaterIntake() async {
+    if (!showsActiveProfile) return false;
+    final startedOn = ProfileStamp.now();
     final config = await _getConfigUsecase.getConfig();
     final entries = await _getWaterIntakeUsecase.getTodayEntries(
       dayStartOffsetTotalMinutes: config.dayStartOffsetTotalMinutes,
     );
     if (entries.isEmpty) return false;
+    // After a switch during the reads above, the entry is another profile's.
+    if (!startedOn.isCurrent) return false;
     // In the order they were logged. Their clocks can disagree with it after
     // a flight (#1309).
     await _deleteWaterIntakeUsecase.deleteEntry(entries.last.id);
