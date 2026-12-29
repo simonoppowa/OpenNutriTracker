@@ -14,6 +14,7 @@ import 'package:opennutritracker/features/profile/presentation/utils/profile_swi
 import 'package:opennutritracker/features/onboarding/domain/entity/user_activity_selection_entity.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_gender_selection_entity.dart';
 import 'package:opennutritracker/features/onboarding/domain/entity/user_goal_selection_entity.dart';
+import 'package:opennutritracker/features/onboarding/domain/usecase/restore_backup_usecase.dart';
 import 'package:opennutritracker/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:opennutritracker/features/onboarding/presentation/onboarding_intro_page_body.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_goal_page_body.dart';
@@ -25,6 +26,8 @@ import 'package:opennutritracker/features/onboarding/presentation/widgets/onboar
 import 'package:opennutritracker/features/onboarding/presentation/widgets/highlight_button.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_about_you_page_body.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_body_measurements_page_body.dart';
+import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/export_import_error_text.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// The onboarding pages, in the order they are shown.
@@ -68,6 +71,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _goalPageButtonActive = false;
   bool _overviewPageButtonActive = false;
 
+  /// Set once a backup was restored from the intro page (#1355). The rest
+  /// of the flow then asks only for the body profile the backup leaves out
+  /// and finishes on the goal page: the overview would show a goal that
+  /// ignores the restored goal settings, and the other options are
+  /// preferences with defaults, changeable in Settings.
+  bool _restoredFromBackup = false;
+
+  /// Set once a restore wrote anything, also when it stopped partway: the
+  /// demo would wipe it, and it is finished after the body profile is saved.
+  bool _hasRestoredData = false;
+
+  /// Set while a backup is being written. The first page's Start waits for
+  /// it, so no body profile can be saved under a restore still running.
+  bool _restoringBackup = false;
+
   /// Ticked when the height/weight page's Next is tapped while blocked, so
   /// that page reveals the errors for fields the user never left.
   final _bodyMeasurementsShowErrors = ValueNotifier<int>(0);
@@ -83,6 +101,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _onboardingBloc.resetSelection();
     _onboardingBloc.add(LoadOnboardingEvent());
     super.initState();
+    _resumeUnfinishedRestore();
+  }
+
+  /// Picks up a restore an earlier launch left before the body profile was
+  /// saved: the flag that says so lives only as long as this screen.
+  Future<void> _resumeUnfinishedRestore() async {
+    final unfinished = await locator<RestoreBackupUsecase>()
+        .hasUnfinishedRestore();
+    if (unfinished && mounted) setState(() => _hasRestoredData = true);
   }
 
   @override
@@ -231,12 +258,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             runDemoSetup: _saveAlone,
             initialAcceptedPolicy: _introPageButtonActive,
             initialAcceptedDataCollection: selection.acceptDataCollection,
+            onRestoreBackup: _onRestoreBackup,
+            demoAvailable: !_hasRestoredData,
           ),
           footer: HighlightButton(
             buttonLabel: S.of(context).buttonStartLabel,
             onButtonPressed: () => _scrollToPage(_OnboardingPage.aboutYou),
-            buttonActive: _introPageButtonActive,
-            inactiveMessage: S.of(context).onboardingBlockedPolicySnack,
+            buttonActive: _introPageButtonActive && !_restoringBackup,
+            // The restore's own spinner says why while it runs.
+            inactiveMessage: _restoringBackup
+                ? null
+                : S.of(context).onboardingBlockedPolicySnack,
           ),
         ),
         PageViewModel(
@@ -310,8 +342,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             targetWeightKg: selection.targetWeight,
           ),
           footer: HighlightButton(
-            buttonLabel: S.of(context).buttonNextLabel,
-            onButtonPressed: () => _scrollToPage(_OnboardingPage.otherOptions),
+            buttonLabel: _restoredFromBackup
+                ? S.of(context).buttonStartLabel
+                : S.of(context).buttonNextLabel,
+            onButtonPressed: _restoredFromBackup
+                ? () => _onOverviewStartButtonPressed(context)
+                : () => _scrollToPage(_OnboardingPage.otherOptions),
             buttonActive: _goalPageButtonActive,
             inactiveMessage: S.of(context).onboardingBlockedGoalSnack,
           ),
@@ -386,6 +422,53 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _scrollToPage(_OnboardingPage page) {
     FocusScope.of(context).requestFocus(FocusNode()); // Dismiss Keyboard
     _introKey.currentState?.animateScroll(page.index);
+  }
+
+  /// Restores a backup into the profile being set up, then moves on to the
+  /// body-profile pages. A cancelled pick stays put without a word; a
+  /// failed one says why and also stays.
+  ///
+  /// Runs as a save, so it never overlaps the final save, the demo or a
+  /// cancel, and the first page's Start waits for it.
+  Future<void> _onRestoreBackup() => _saveAlone(_restoreBackup);
+
+  Future<void> _restoreBackup() async {
+    final l10n = S.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _restoringBackup = true);
+    final RestoreBackupResult result;
+    try {
+      result = await locator<RestoreBackupUsecase>().restore();
+    } finally {
+      if (mounted) setState(() => _restoringBackup = false);
+    }
+    if (!mounted) return;
+
+    void say(String message) => messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+
+    switch (result.outcome) {
+      case RestoreBackupOutcome.restored:
+        setState(() => _restoredFromBackup = _hasRestoredData = true);
+        say(l10n.onboardingRestoreSuccessSnack);
+        _scrollToPage(_OnboardingPage.aboutYou);
+      case RestoreBackupOutcome.cancelled:
+        return;
+      case RestoreBackupOutcome.failed:
+        if (result.failureReason ==
+            ExportImportFailureReason.importIncomplete) {
+          setState(() => _hasRestoredData = true);
+        }
+        say(
+          exportImportErrorText(
+            l10n,
+            result.failureReason ?? ExportImportFailureReason.unexpected,
+          ),
+        );
+      case RestoreBackupOutcome.profileHasData:
+        say(l10n.onboardingRestoreProfileHasDataSnack);
+    }
   }
 
   void _setIntroPageData(bool active, bool acceptedDataCollection) {
@@ -572,6 +655,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         useMaterialYou: _onboardingBloc.userSelection.useMaterialYou,
         accentColor: _onboardingBloc.userSelection.accentColor,
       );
+      if (_hasRestoredData) {
+        // The weekly pace and the taper go on the user just saved, and a
+        // restored row for today still has the old phone's goals.
+        await locator<RestoreBackupUsecase>().finish();
+      }
       if (!context.mounted) return;
       // Onboarding can run for a profile added after the app has been in
       // use, so the screen-persistent tab BLoCs may still hold the previous
