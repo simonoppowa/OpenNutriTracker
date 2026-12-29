@@ -22,13 +22,14 @@ class KeptBarcodeDBOAdapter extends TypeAdapter<KeptBarcodeDBO> {
       type: fields[2] as IntakeTypeDBO,
       amount: (fields[3] as num?)?.toDouble(),
       amountInOunces: fields[4] as bool?,
+      extraMeal: fields[5] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, KeptBarcodeDBO obj) {
     writer
-      ..writeByte(5)
+      ..writeByte(6)
       ..writeByte(0)
       ..write(obj.barcode)
       ..writeByte(1)
@@ -38,7 +39,9 @@ class KeptBarcodeDBOAdapter extends TypeAdapter<KeptBarcodeDBO> {
       ..writeByte(3)
       ..write(obj.amount)
       ..writeByte(4)
-      ..write(obj.amountInOunces);
+      ..write(obj.amountInOunces)
+      ..writeByte(5)
+      ..write(obj.extraMeal);
   }
 
   @override

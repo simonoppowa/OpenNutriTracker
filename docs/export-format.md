@@ -111,7 +111,8 @@ row's JSON and CSV copies get the same id; and a derived id never repeats an
 `id` another row in the same file already has. The
 goal settings in `goal_settings.json`, when the zip has one, replace the active
 profile's, except that a weekly weight goal or calorie taper missing from the
-file stays as it is on the device. After
+file stays as it is on the device, and its `extraMeals` are only added to the
+list there. After
 any import, today's kcal and macro goals are worked out again from the
 profile and goal settings now on the device, as Home shows them. This applies
 to today's row whether it was already on the device or came in the zip. Past
@@ -164,6 +165,7 @@ Array of intake records:
     "unit": "g",                     // or "ml", "serving", ...
     "amount": 120.0,                 // numeric amount in `unit`
     "type": "breakfast",             // breakfast | lunch | dinner | snack
+    "extraMeal": "Supper",           // only in an extra meal, see below
     "dateTime": "2026-05-13T08:15:00.000",
     "loggedUtcOffsetMinutes": 120,   // see "Entry times" below
     "meal": {
@@ -240,6 +242,23 @@ the same values in `meal_serving_unit`, `meal_serving_quantity` and
 The CSV has them as `meal_detailed`, `meal_backend_source` and
 `meal_machine_translated_name`. Builds up to 2.7.0 neither write these columns
 nor read them, so a CSV from one of those builds does not bring the values back.
+
+#### Extra meals
+
+`extraMeal` (and the `extra_meal` column in the CSV) is the name of the meal
+the user added under Settings → Extra meals
+([#1562](https://github.com/simonoppowa/OpenNutriTracker/issues/1562)). The key
+is left out for an entry in one of the four usual meals. `type` is `snack` on
+every such entry the app writes, so a build that predates extra meals ignores
+the name and lists the entry under Snack. Exporting from that older build loses
+the name; the entry stays. Importing such an export does not move an entry that
+is still in its extra meal on the device: a `snack` row without a name keeps the
+name stored under the same `id`. A row with another `type`, or another name,
+replaces it as usual.
+
+The name is the meal's identity: it is compared without regard to case and
+repeated spaces, and a blank one is the same as none. An entry whose meal is not
+in the list on the device is still shown, in a section of that name.
 
 #### Micronutrient units on Open Food Facts rows
 
@@ -427,7 +446,8 @@ keeps its own goals. Those older builds ignore the file when they meet it.
   "weekdayKcalTargets": {           // kcal target of chosen weekdays, 1 = Monday
     "1": 2400,                      //   to 7 = Sunday, 500..10000; a weekday that
     "6": 2800                       //   is not listed uses the normal goal
-  }
+  },
+  "extraMeals": ["Supper"]          // names of the extra meals, only when there are any
 }
 ```
 
@@ -445,7 +465,10 @@ no weekday targets — and importing it puts that goal back to the default. A fi
 outside the ranges above, or a number that is not finite, is rejected, and
 the whole zip with it, before anything on the device changes.
 The tolerances
-allow for rounding in older builds. `version` goes up only for a change an
+allow for rounding in older builds. `extraMeals` is an exception: its names are
+added to the ones on the device, and a missing key changes nothing, so a restore
+never takes a meal off the list. Extra meals have no share of the kcal goal; the
+four shares above still add up to 100 without them. `version` goes up only for a change an
 older build would misread; a build that meets a newer version skips this file
 and imports the rest. Unknown keys are ignored.
 
@@ -799,6 +822,7 @@ Header lookup is case-insensitive.
 | `meal_detailed`                 | flag   | no       | `detailed` in the JSON. See [Where a food comes from](#where-a-food-comes-from). |
 | `meal_backend_source`           | string | no       | `backendSource` in the JSON, e.g. `bls`.       |
 | `meal_machine_translated_name`  | flag   | no       | `machineTranslatedName` in the JSON.           |
+| `extra_meal`                    | string | no       | Empty for the four usual meals. See [Extra meals](#extra-meals). |
 
 ### `user_activity.csv`
 

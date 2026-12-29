@@ -63,6 +63,8 @@ class IntakeVerticalList extends StatefulWidget {
   /// the meal is being picked.
   final Function(List<IntakeEntity> intakes, AddMealType type,
       ProfileStamp startedOn)? onCopyIntakeCallback;
+  /// The extra meals (#1562) a copy can go to, besides the four usual ones.
+  final List<AddMealType> extraMealTypes;
   final TrackedDayEntity? trackedDayEntity;
   // #150: optional recommended kcal target for this meal section. When
   // supplied and > 0, the section header shows "consumed / target kcal" so
@@ -105,6 +107,7 @@ class IntakeVerticalList extends StatefulWidget {
     this.onItemDragCallback,
     this.onItemTappedCallback,
     this.onCopyIntakeCallback,
+    this.extraMealTypes = const [],
     this.trackedDayEntity,
     this.mealKcalTarget,
     this.sortType,
@@ -321,8 +324,10 @@ class _IntakeVerticalListState extends State<IntakeVerticalList> {
                       final startedOn = ProfileStamp.now();
                       switch (selection) {
                         case VerticalListPopupMenuSelections.onCopy:
-                          final copyDialog =
-                              CopyDialog(initialValue: widget.addMealType);
+                          final copyDialog = CopyDialog(
+                            initialValue: widget.addMealType,
+                            extraMealTypes: widget.extraMealTypes,
+                          );
                           final selectedMealType =
                               await showDialog<AddMealType>(
                                   context: context,

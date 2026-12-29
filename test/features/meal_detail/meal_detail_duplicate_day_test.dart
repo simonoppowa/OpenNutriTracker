@@ -238,7 +238,7 @@ void main() {
 
   group('with the day starting at 04:00', () {
     for (final type in IntakeTypeEntity.values) {
-      testWidgets('at 02:00, a ${type.name} food of the evening before is '
+      testWidgets('at 02:00, a ${type.key} food of the evening before is '
           'already in today', (tester) async {
         final now = DateTime(2026, 10, 11, 2);
         final bloc = await addAgain(
@@ -252,7 +252,7 @@ void main() {
         expectWarning(bloc, _todayText);
       });
 
-      testWidgets('in the evening, a ${type.name} food of 02:00 belongs to '
+      testWidgets('in the evening, a ${type.key} food of 02:00 belongs to '
           'the day before', (tester) async {
         final now = DateTime(2026, 10, 11, 20);
         final bloc = await addAgain(

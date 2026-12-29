@@ -32,7 +32,10 @@ class KeptBarcodeEntity extends Equatable {
         id: id,
         barcode: dbo.barcode,
         day: dbo.day,
-        intakeType: IntakeTypeEntity.fromIntakeTypeDBO(dbo.type),
+        intakeType: IntakeTypeEntity.fromStored(
+          dbo.type,
+          extraMeal: dbo.extraMeal,
+        ),
         amount: dbo.amount,
         amountInOunces: dbo.amountInOunces ?? false,
       );

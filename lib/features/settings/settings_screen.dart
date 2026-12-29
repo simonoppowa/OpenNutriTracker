@@ -59,6 +59,7 @@ import 'package:opennutritracker/features/settings/presentation/widgets/weekday_
 import 'package:opennutritracker/features/settings/presentation/widgets/macro_split_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/notifications_blocked_builder.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/nutrient_goals_screen.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/extra_meals_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/per_meal_kcal_share_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/settings_rows.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/trends_chart_order_screen.dart';
@@ -389,6 +390,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: Icons.restaurant_menu_rounded,
                     title: S.of(context).settingsPerMealKcalShareLabel,
                     onTap: () => _showPerMealKcalShareDialog(context),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-extra-meals',
+                    palette: palette,
+                    icon: Icons.playlist_add_rounded,
+                    title: S.of(context).settingsExtraMealsLabel,
+                    onTap: () => _showExtraMealsDialog(context),
                   ),
                   SettingsTile(
                     identifier: 'settings-nutrient-goals',
@@ -1260,6 +1268,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showDialog(
       context: context,
       builder: (context) => PerMealKcalShareDialog(
+        settingsBloc: _settingsBloc,
+        homeBloc: _homeBloc,
+        calendarDayBloc: _calendarDayBloc,
+      ),
+    );
+  }
+
+  void _showExtraMealsDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => ExtraMealsDialog(
         settingsBloc: _settingsBloc,
         homeBloc: _homeBloc,
         calendarDayBloc: _calendarDayBloc,

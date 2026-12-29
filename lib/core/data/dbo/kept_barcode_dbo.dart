@@ -28,11 +28,17 @@ class KeptBarcodeDBO extends HiveObject {
   @HiveField(4)
   final bool? amountInOunces;
 
+  /// The name of the extra meal (#1562) it would be logged in, as on an
+  /// intake, or null for the meal in [type]. Rows from before it have none.
+  @HiveField(5)
+  final String? extraMeal;
+
   KeptBarcodeDBO({
     required this.barcode,
     required this.day,
     required this.type,
     this.amount,
     this.amountInOunces,
+    this.extraMeal,
   });
 }

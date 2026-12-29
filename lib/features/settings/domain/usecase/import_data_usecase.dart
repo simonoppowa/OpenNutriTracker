@@ -518,6 +518,9 @@ class ImportDataUsecase {
           weekdayKcalTargets: goalSettings.weekdayKcalTargets,
         );
         await _restoreUserGoalSettings(goalSettings);
+        if (goalSettings.extraMeals.isNotEmpty) {
+          await _configRepository.addConfigExtraMeals(goalSettings.extraMeals);
+        }
       }
       // Last: a restore that fails takes the archive's rows for not stored.
       await _trackedDayRepository.addAllTrackedDays(trackedDays);

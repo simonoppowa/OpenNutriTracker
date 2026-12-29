@@ -107,6 +107,7 @@ class ImportMealsJsonUsecase {
       now: DayBoundaryCalc.currentLogicalDayMinutes(
         config.dayStartOffsetTotalMinutes,
       ),
+      extraMeals: config.extraMeals,
     );
 
     // Pre-compute the names already in the custom-meals box (lower-cased)
