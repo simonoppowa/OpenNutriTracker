@@ -89,7 +89,10 @@ class _EnergyEquationDialogState extends State<EnergyEquationDialog> {
         await widget.settingsBloc.getCurrentLogicalDay(),
       );
       reloadDiaryAndTrends();
-      if (mounted) Navigator.of(context).pop();
+      // Cancel or Back during the save has closed the dialog already, and it
+      // stays mounted while it fades out: another pop would close Settings.
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+      Navigator.of(context).pop();
     } catch (error, stackTrace) {
       // Stay open, so the choice is not taken for saved and can be retried.
       _log.severe('Could not save the energy equation', error, stackTrace);

@@ -257,6 +257,25 @@ void main() {
     expect(find.byType(EnergyEquationDialog), findsNothing);
   });
 
+  testWidgets('Cancel while the save finishes closes the dialog only', (
+    tester,
+  ) async {
+    await open(tester);
+    await pick(tester, l10nEn.calculationsTDEEMifflinLabel);
+    settingsBloc.writeGate = Completer<void>();
+    await tester.tap(find.text(l10nEn.dialogOKLabel));
+    await tester.pump();
+    await tester.tap(find.text(l10nEn.dialogCancelLabel));
+    // The dialog still fades out when the write is done.
+    await tester.pump();
+    settingsBloc.writeGate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(recorder.log.take(2), ['set mifflinStJeor', 'updateTrackedDay']);
+    expect(find.byType(EnergyEquationDialog), findsNothing);
+    expect(find.text('Open'), findsOneWidget);
+  });
+
   testWidgets('a profile that cannot be read leaves the choice working', (
     tester,
   ) async {
