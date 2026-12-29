@@ -85,15 +85,13 @@ class BMIOverview extends StatelessWidget {
                   builder: (_) => const BmiInfoScreen(),
                 ),
               ),
-              child: Tooltip(
-                message: S.of(context).bmiInfoScreenTitle,
-                child: Padding(
-                  padding: const EdgeInsets.all(Dimens.spacing4),
-                  child: Icon(
-                    Icons.help_outline_rounded,
-                    size: 22,
-                    color: palette.textMuted,
-                  ),
+              child: Padding(
+                padding: const EdgeInsets.all(Dimens.spacing4),
+                child: Icon(
+                  Icons.help_outline_rounded,
+                  semanticLabel: S.of(context).bmiInfoScreenTitle,
+                  size: 22,
+                  color: palette.textMuted,
                 ),
               ),
             ),
