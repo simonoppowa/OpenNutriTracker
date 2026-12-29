@@ -269,6 +269,15 @@ void main() {
       );
       expect(provider.trackedDay.isEmpty, isTrue);
     });
+
+    test('that cannot be removed do not keep the AI credentials', () async {
+      await credentials.writeApiKey('test-key');
+      await expectLater(
+        usecase(() async => throw Exception('keystore')).deleteAll(),
+        throwsException,
+      );
+      expect(await credentials.readApiKey(), isNull);
+    });
   });
 
   test('takes the AI credentials with it', () async {

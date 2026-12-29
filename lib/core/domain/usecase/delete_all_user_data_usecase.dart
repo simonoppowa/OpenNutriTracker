@@ -133,11 +133,15 @@ class DeleteAllUserDataUsecase {
 
     // Nothing to do unless the call above failed. Not caught here: a reset
     // may not report success while the address and the secret are still
-    // stored, like the AI credentials next.
-    await _forgetDailyTotals?.call();
+    // stored. The AI credentials next go all the same.
+    try {
+      await _forgetDailyTotals?.call();
+    } finally {
+      if (!keepShared) await _clearShared();
+    }
+  }
 
-    if (keepShared) return;
-
+  Future<void> _clearShared() async {
     // The device-wide exception. This store is keyed by provider, not by
     // profile, so clearing it takes a credential the other profiles share —
     // which is why the confirmation dialog names it.
