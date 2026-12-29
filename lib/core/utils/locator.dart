@@ -118,6 +118,7 @@ import 'package:opennutritracker/core/utils/ont_image_cache_manager.dart';
 import 'package:opennutritracker/core/utils/secure_app_storage_provider.dart';
 import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
+import 'package:opennutritracker/features/trends/domain/usecase/get_nutrient_days_usecase.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/add_activity/domain/usecase/log_described_activities_usecase.dart';
 import 'package:opennutritracker/features/add_activity/presentation/bloc/activities_bloc.dart';
@@ -361,6 +362,7 @@ Future<void> initLocator({
       locator(),
       locator(),
       getBodyFatLogUsecase: locator(),
+      getNutrientDaysUsecase: GetNutrientDaysUsecase(locator()),
       getLoggedDaysUsecase: locator<GetLoggedDaysUsecase>(),
     ),
   );

@@ -38,6 +38,11 @@ class TrendsLoaded extends TrendsState {
   // cards' windows end on the same logical today as the bloc's ranges.
   final int dayStartMinutes;
   final List<TrendsChart> chartOrder; // #531
+  // #1507: nutrient totals of the days with food logged, by day key. Null
+  // when the entries could not be read.
+  final Map<String, NutrientDayEntity>? nutrientDays;
+  // The nutrients the settings let the chart offer. Empty hides its card.
+  final List<TrendsNutrient> nutrients;
 
   const TrendsLoaded({
     required this.rangeDays,
@@ -55,6 +60,8 @@ class TrendsLoaded extends TrendsState {
     this.loggedDays,
     this.dayStartMinutes = 0,
     this.chartOrder = TrendsChart.values,
+    this.nutrientDays,
+    this.nutrients = const [],
   });
 
   /// The Diary's today, which every window on the page ends on.
@@ -90,6 +97,8 @@ class TrendsLoaded extends TrendsState {
         loggedDays,
         dayStartMinutes,
         chartOrder,
+        nutrientDays,
+        nutrients,
       ];
 }
 

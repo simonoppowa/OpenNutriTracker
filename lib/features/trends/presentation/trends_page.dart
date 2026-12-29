@@ -21,6 +21,7 @@ import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.d
 import 'package:opennutritracker/features/trends/presentation/log_weight.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_calc.dart';
 import 'package:opennutritracker/features/trends/presentation/widgets/body_fat_card.dart';
+import 'package:opennutritracker/features/trends/presentation/widgets/nutrient_trend_card.dart';
 import 'package:opennutritracker/features/trends/presentation/widgets/period_balance_card.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -150,6 +151,18 @@ class _TrendsView extends StatelessWidget {
                         ),
                 ),
               },
+              // Like the sums, the nutrients have no place of their own: they
+              // follow the macros and move with them.
+              if (chart == TrendsChart.macros && state.nutrients.isNotEmpty) ...[
+                const SizedBox(height: Dimens.spacing16),
+                NutrientTrendCard(
+                  nutrientDays: state.nutrientDays,
+                  nutrients: state.nutrients,
+                  today: state.logicalToday,
+                  windowDays: state.windowDays,
+                  palette: palette,
+                ),
+              ],
             ],
             // Not in the order yet: it shows only once there is an entry.
             if (state.bodyFat.isNotEmpty) ...[
