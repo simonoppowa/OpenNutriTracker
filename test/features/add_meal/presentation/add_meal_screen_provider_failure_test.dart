@@ -75,6 +75,10 @@ class _FakeGetIntakeUsecase implements GetIntakeUsecase {
   Future<List<IntakeEntity>> getRecentIntake() async => _recentIntake;
 
   @override
+  Future<List<IntakeEntity>> getRecentIntakeIncludingHidden() async =>
+      _recentIntake;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }

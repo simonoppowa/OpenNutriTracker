@@ -131,6 +131,7 @@ void main() {
         fastingBox: await Hive.openBox<FastingSessionDBO>('delete_all_fast'),
         favouriteMealBox:
             await Hive.openBox<FavouriteMealDBO>('delete_all_favourites'),
+        hiddenRecentBox: await Hive.openBox<DateTime>('delete_all_hidden'),
         preparedFoodBox:
             await Hive.openBox<PreparedFoodDBO>('delete_all_prepared'),
         keptBarcodeBox: await Hive.openBox<KeptBarcodeDBO>('delete_all_kept'),

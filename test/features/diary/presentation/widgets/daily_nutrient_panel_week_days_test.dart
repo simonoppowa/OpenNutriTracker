@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
@@ -70,6 +71,7 @@ void main() {
           IntakeDataSource(FakeHiveDBProvider(intakeBox: intakes)),
         ),
         _FakeRecipeRepository(),
+        HiddenRecentDataSource(FakeHiveDBProvider()),
       ),
     );
   });

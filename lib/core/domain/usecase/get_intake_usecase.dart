@@ -1,4 +1,5 @@
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
@@ -11,13 +12,15 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dar
 class GetIntakeUsecase {
   final IntakeRepository _intakeRepository;
   final RecipeRepository _recipeRepository;
+  final HiddenRecentDataSource _hiddenRecent;
 
   /// The saved foods [getRecentIntake] reads. Left out where a test has none.
   final CustomMealDataSource? _customMeals;
 
   GetIntakeUsecase(
     this._intakeRepository,
-    this._recipeRepository, [
+    this._recipeRepository,
+    this._hiddenRecent, [
     this._customMeals,
   ]);
 
@@ -128,8 +131,35 @@ class GetIntakeUsecase {
   /// A custom meal also stands in for the database food it was corrected from,
   /// which has the same code (#506). By name it only stands in for a custom
   /// meal: two foods of different origin can share one.
+  ///
+  /// This is the add-meal Recently list, so a food the user removed from it
+  /// is left out until it is logged again (#1198).
   Future<List<IntakeEntity>> getRecentIntake() async {
-    final recent = await _intakeRepository.getRecentIntake();
+    return _asTheyAreNow(
+      await _intakeRepository.getRecentIntake(
+        isHidden: _hiddenRecent.hiddenIntakes(),
+      ),
+    );
+  }
+
+  /// Whether a food is one this profile removed from Recently (#1198), so
+  /// that a list which adds foods from elsewhere, such as the foods other
+  /// profiles share (#1250), leaves it out as well.
+  Future<bool Function(MealEntity meal)> getRemovedFromRecent() async {
+    final keys = _intakeRepository.getHiddenRecentKeys(
+      _hiddenRecent.hiddenIntakes(),
+    );
+    if (keys.isEmpty) return (_) => false;
+    return (meal) => keys.contains(IntakeRepository.recentKeyOf(meal));
+  }
+
+  /// [getRecentIntake] with the foods removed from Recently kept in. Search
+  /// draws on this: removing a food from Recently does not unfind it.
+  Future<List<IntakeEntity>> getRecentIntakeIncludingHidden() async {
+    return _asTheyAreNow(await _intakeRepository.getRecentIntake());
+  }
+
+  List<IntakeEntity> _asTheyAreNow(List<IntakeEntity> recent) {
     final byCode = <String, MealDBO>{};
     final byName = <String, MealDBO>{};
     for (final saved in _customMeals?.getAllCustomMeals() ?? const []) {

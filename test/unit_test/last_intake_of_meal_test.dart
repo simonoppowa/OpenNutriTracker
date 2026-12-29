@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
@@ -112,6 +113,7 @@ void main() {
     usecase = GetIntakeUsecase(
       IntakeRepository(dataSource),
       RecipeRepository(RecipeDataSource(provider)),
+      HiddenRecentDataSource(provider),
     );
   });
 

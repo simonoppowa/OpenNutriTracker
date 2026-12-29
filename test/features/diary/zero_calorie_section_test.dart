@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
@@ -249,7 +250,11 @@ void main() {
     final getConfig = GetConfigUsecase(configRepository);
     final getTrackedDay = GetTrackedDayUsecase(trackedDayRepository);
     final addTrackedDay = AddTrackedDayUsecase(trackedDayRepository);
-    final getIntake = GetIntakeUsecase(intakeRepository, recipeRepository);
+    final getIntake = GetIntakeUsecase(
+      intakeRepository,
+      recipeRepository,
+      HiddenRecentDataSource(db),
+    );
     locator
       ..registerSingleton<RecipeRepository>(recipeRepository)
       ..registerSingleton<DiaryBloc>(

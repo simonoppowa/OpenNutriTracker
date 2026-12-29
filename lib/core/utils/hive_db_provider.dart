@@ -81,6 +81,9 @@ class HiveDBProvider extends ChangeNotifier {
   // list of what *this* person usually eats, unlike the shared custom-meal
   // and recipe libraries it may point into.
   static const favouriteMealBoxName = 'FavouriteMealBox';
+  // #1198: the diary entries whose foods the user removed from the add-meal
+  // Recently list, keyed by entry id. Per-profile, like the entries.
+  static const hiddenRecentBoxName = 'HiddenRecentBox';
   // #745: food cooked ahead. Per-profile, because the portions left follow
   // from the profile's own diary entries.
   static const preparedFoodBoxName = 'PreparedFoodBox';
@@ -119,6 +122,7 @@ class HiveDBProvider extends ChangeNotifier {
     waterIntakeBoxName,
     fastingBoxName,
     favouriteMealBoxName,
+    hiddenRecentBoxName,
     preparedFoodBoxName,
     keptBarcodeBoxName,
     customTrackerBoxName,
@@ -162,6 +166,7 @@ class HiveDBProvider extends ChangeNotifier {
   Box<WaterIntakeDBO>? _waterIntakeBox;
   Box<FastingSessionDBO>? _fastingBox;
   Box<FavouriteMealDBO>? _favouriteMealBox;
+  Box<DateTime>? _hiddenRecentBox;
   Box<PreparedFoodDBO>? _preparedFoodBox;
   Box<KeptBarcodeDBO>? _keptBarcodeBox;
   Box<CustomTrackerDBO>? _customTrackerBox;
@@ -209,6 +214,8 @@ class HiveDBProvider extends ChangeNotifier {
       _requireBox(_fastingBox, fastingBoxName);
   Box<FavouriteMealDBO> get favouriteMealBox =>
       _requireBox(_favouriteMealBox, favouriteMealBoxName);
+  Box<DateTime> get hiddenRecentBox =>
+      _requireBox(_hiddenRecentBox, hiddenRecentBoxName);
   Box<PreparedFoodDBO> get preparedFoodBox =>
       _requireBox(_preparedFoodBox, preparedFoodBoxName);
 
@@ -367,6 +374,9 @@ class HiveDBProvider extends ChangeNotifier {
     _favouriteMealBox = await _openEncryptedBox(
       boxNameFor(favouriteMealBoxName, suffix),
     );
+    _hiddenRecentBox = await _openEncryptedBox(
+      boxNameFor(hiddenRecentBoxName, suffix),
+    );
     _preparedFoodBox = await _openEncryptedBox(
       boxNameFor(preparedFoodBoxName, suffix),
     );
@@ -394,6 +404,7 @@ class HiveDBProvider extends ChangeNotifier {
       if (_waterIntakeBox != null) _waterIntakeBox!.close(),
       if (_fastingBox != null) _fastingBox!.close(),
       if (_favouriteMealBox != null) _favouriteMealBox!.close(),
+      if (_hiddenRecentBox != null) _hiddenRecentBox!.close(),
       if (_preparedFoodBox != null) _preparedFoodBox!.close(),
       if (_keptBarcodeBox != null) _keptBarcodeBox!.close(),
       if (_customTrackerBox != null) _customTrackerBox!.close(),
@@ -410,6 +421,7 @@ class HiveDBProvider extends ChangeNotifier {
     _waterIntakeBox = null;
     _fastingBox = null;
     _favouriteMealBox = null;
+    _hiddenRecentBox = null;
     _preparedFoodBox = null;
     _keptBarcodeBox = null;
     _customTrackerBox = null;

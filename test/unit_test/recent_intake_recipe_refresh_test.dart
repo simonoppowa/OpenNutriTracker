@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
@@ -12,6 +13,7 @@ import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/hide_recent_meal_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 
@@ -27,6 +29,7 @@ void main() {
   late RecipeRepository recipeRepo;
   late GetIntakeUsecase usecase;
   late CustomMealDataSource library;
+  late HiddenRecentDataSource hidden;
 
   setUp(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -36,11 +39,13 @@ void main() {
       intakeBox: await Hive.openBox<IntakeDBO>('recent_refresh_intake'),
       recipeBox: await Hive.openBox<RecipeDBO>('recent_refresh_recipe'),
       customMealBox: await Hive.openBox<MealDBO>('recent_refresh_custom'),
+      hiddenRecentBox: await Hive.openBox<DateTime>('recent_refresh_hidden'),
     );
     intakeRepo = IntakeRepository(IntakeDataSource(provider));
     recipeRepo = RecipeRepository(RecipeDataSource(provider));
     library = CustomMealDataSource(provider);
-    usecase = GetIntakeUsecase(intakeRepo, recipeRepo, library);
+    hidden = HiddenRecentDataSource(provider);
+    usecase = GetIntakeUsecase(intakeRepo, recipeRepo, hidden, library);
   });
 
   tearDown(() async => Hive.deleteFromDisk());
@@ -169,6 +174,32 @@ void main() {
       },
     );
   }
+
+  test('a corrected food can be removed from Recents, and comes back once '
+      'logged again', () async {
+    MealEntity oats(MealSourceEntity source) => MealEntity(
+      code: '4006381333931',
+      name: source == MealSourceEntity.custom ? 'Corrected' : 'Original',
+      url: null,
+      mealQuantity: null,
+      mealUnit: 'g',
+      servingQuantity: null,
+      servingUnit: null,
+      servingSize: null,
+      nutriments: MealNutrimentsEntity.empty(),
+      source: source,
+    );
+    await log('before', oats(MealSourceEntity.off));
+    final corrected = oats(MealSourceEntity.custom);
+    await library.saveCustomMeal(MealDBO.fromMealEntity(corrected));
+
+    final shown = (await usecase.getRecentIntake()).single.meal;
+    await HideRecentMealUsecase(intakeRepo, hidden).hide(shown);
+    expect(await usecase.getRecentIntake(), isEmpty);
+
+    await log('after', corrected);
+    expect((await usecase.getRecentIntake()).single.meal.name, 'Corrected');
+  });
 
   test(
     'a custom key collision does not turn a recipe into a custom food',

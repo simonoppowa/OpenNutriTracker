@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/data/data_source/custom_activity_template_
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/favourite_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
@@ -473,6 +474,7 @@ void main() {
     final breakfast = await GetIntakeUsecase(
       intakes,
       recipes,
+      HiddenRecentDataSource(FakeHiveDBProvider()),
     ).getTodayBreakfastIntake();
     expect(breakfast.map((i) => i.meal.name), ['Porridge breakfast-1']);
 

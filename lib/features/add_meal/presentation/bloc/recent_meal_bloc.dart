@@ -18,6 +18,7 @@ class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
   final Future<List<MealEntity>> Function() _loadRecentMeals;
   final GetConfigUsecase _getConfigUsecase;
   final MixInSharedRecentFoodsUsecase? _mixInSharedFoods;
+  final Future<bool Function(MealEntity meal)> Function()? _removedFromRecent;
 
   /// The recent history and unit preference from the last read of storage.
   /// Loading recents copies and sorts the whole intake box, so keystrokes
@@ -30,7 +31,8 @@ class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
   /// as the reload on the way back from an edit, does not show its older list.
   int _generation = 0;
 
-  /// The add-meal Recently list: the foods this profile logged.
+  /// The add-meal Recently list: the foods this profile logged, less those
+  /// it removed from the list (#1198).
   RecentMealBloc(
     GetIntakeUsecase getIntakeUsecase,
     GetConfigUsecase getConfigUsecase, {
@@ -42,18 +44,22 @@ class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
          ],
          getConfigUsecase,
          mixInSharedFoods: mixInSharedFoods,
+         removedFromRecent: getIntakeUsecase.getRemovedFromRecent,
        );
 
   /// A recent list read from [loadRecentMeals] instead of the intake log,
   /// such as the recipe ingredient picker's (#516). It is called once per
   /// load, with the newest food first. [mixInSharedFoods] adds the foods other
-  /// profiles share (#1250).
+  /// profiles share (#1250); [removedFromRecent] says which of those to
+  /// leave out, as foods this profile removed from its own list.
   RecentMealBloc.fromSource(
     Future<List<MealEntity>> Function() loadRecentMeals,
     this._getConfigUsecase, {
     MixInSharedRecentFoodsUsecase? mixInSharedFoods,
+    Future<bool Function(MealEntity meal)> Function()? removedFromRecent,
   }) : _loadRecentMeals = loadRecentMeals,
        _mixInSharedFoods = mixInSharedFoods,
+       _removedFromRecent = removedFromRecent,
        super(RecentMealInitial()) {
     on<LoadRecentMealEvent>((event, emit) async {
       _snapshot = null;
@@ -86,6 +92,7 @@ class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
           recentMeals: matches,
           usesImperialUnits: snapshot.usesImperialUnits,
           historyIsEmpty: snapshot.meals.isEmpty,
+          sharedMeals: snapshot.sharedMeals,
         ),
       );
     } catch (error) {
@@ -100,14 +107,31 @@ class RecentMealBloc extends Bloc<RecentMealEvent, RecentMealState> {
   Future<_RecentSnapshot> _loadSnapshot() async {
     final config = await _getConfigUsecase.getConfig();
     final ownFoods = await _loadRecentMeals();
-    final recentMeals = await _mixInSharedFoods?.call(ownFoods) ?? ownFoods;
-    return _RecentSnapshot(recentMeals, config.usesImperialFoodUnits);
+    final mixed = await _mixInSharedFoods?.call(ownFoods) ?? ownFoods;
+    if (mixed.length == ownFoods.length) {
+      return _RecentSnapshot(mixed, config.usesImperialFoodUnits, const {});
+    }
+    // By identity: a shared food is never one of the profile's own objects,
+    // even where it equals one.
+    final own = Set<MealEntity>.identity()..addAll(ownFoods);
+    final removed = await _removedFromRecent?.call();
+    final recentMeals = [
+      for (final meal in mixed)
+        if (own.contains(meal) || removed == null || !removed(meal)) meal,
+    ];
+    return _RecentSnapshot(
+      recentMeals,
+      config.usesImperialFoodUnits,
+      Set<MealEntity>.identity()
+        ..addAll(recentMeals.where((meal) => !own.contains(meal))),
+    );
   }
 }
 
 class _RecentSnapshot {
   final List<MealEntity> meals;
   final bool usesImperialUnits;
+  final Set<MealEntity> sharedMeals;
 
-  const _RecentSnapshot(this.meals, this.usesImperialUnits);
+  const _RecentSnapshot(this.meals, this.usesImperialUnits, this.sharedMeals);
 }

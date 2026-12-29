@@ -50,6 +50,7 @@ import 'package:opennutritracker/features/add_meal/presentation/bloc/recent_meal
 
 import 'dart:io';
 import 'package:hive_ce/hive.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
@@ -83,6 +84,7 @@ void main() {
       customMealBox: meals,
       intakeBox: intakes,
       recipeBox: await Hive.openBox<RecipeDBO>('recipes'),
+      hiddenRecentBox: await Hive.openBox<DateTime>('hidden'),
     );
     library = CustomMealDataSource(db);
     history = IntakeRepository(IntakeDataSource(db));
@@ -90,6 +92,7 @@ void main() {
     final recent = GetIntakeUsecase(
       history,
       RecipeRepository(RecipeDataSource(db)),
+      HiddenRecentDataSource(db),
       library,
     );
     getIt.registerSingleton<GetConfigUsecase>(config);
