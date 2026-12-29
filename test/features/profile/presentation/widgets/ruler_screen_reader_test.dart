@@ -338,6 +338,39 @@ void main() {
     expect(popped(), 95);
   });
 
+  // Below 101 cm the ruler opens above the height. At 100.6 cm the next step up
+  // is the one it opens on.
+  for (final height in [3.0, 60.0, 95.0, 100.6]) {
+    for (final up in [true, false]) {
+      testWidgets('${up ? 'increase' : 'decrease'} from $height cm goes one '
+          'step from there', (tester) async {
+        final popped = await _open(
+          tester,
+          SetHeightDialog(userHeightCm: height, usesImperialUnits: false),
+        );
+        final before = _data(tester, 'set-height-dialog-picker');
+        final promised = _number(
+          up ? before.increasedValue : before.decreasedValue,
+          'cm',
+        );
+        expect(promised, up ? greaterThan(height) : lessThan(height));
+        expect(promised, closeTo(height, 0.6));
+
+        await _perform(
+          tester,
+          'set-height-dialog-picker',
+          up ? SemanticsAction.increase : SemanticsAction.decrease,
+        );
+        expect(
+          _number(_data(tester, 'set-height-dialog-picker').value, 'cm'),
+          promised,
+        );
+        await _ok(tester);
+        expect(popped(), promised);
+      });
+    }
+  }
+
   testWidgets('a low weight ends at 1 kg', (tester) async {
     final popped = await _open(
       tester,

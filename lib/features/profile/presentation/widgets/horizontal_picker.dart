@@ -77,6 +77,35 @@ class _HorizontalPickerState extends State<HorizontalPicker> {
     widget.onChanged(_valueAt(index));
   }
 
+  /// The steps next to the marker, null at an end. Until the ruler is moved
+  /// they are those next to [HorizontalPicker.value], which need not be under
+  /// the marker.
+  ({int? lower, int? higher}) get _neighbours {
+    if (_selected case final selected?) {
+      return (
+        lower: selected > 0 ? selected - 1 : null,
+        higher: selected < _stepCount - 1 ? selected + 1 : null,
+      );
+    }
+    final held = _toTenths(widget.value);
+    int? lower;
+    for (var i = 0; i < _stepCount; i++) {
+      final value = _valueAt(i);
+      if (value > held) return (lower: lower, higher: i);
+      if (value < held) lower = i;
+    }
+    return (lower: lower, higher: null);
+  }
+
+  void _moveTo(int index) {
+    // The wheel does not report the step it is already on.
+    if (index == _controller.selectedItem) {
+      _select(index);
+    } else {
+      _controller.jumpToItem(index);
+    }
+  }
+
   @override
   void dispose() {
     _controller.dispose();
@@ -85,9 +114,7 @@ class _HorizontalPickerState extends State<HorizontalPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final index = _selected ?? _controller.initialItem;
-    final lower = index > 0 ? index - 1 : null;
-    final higher = index < _stepCount - 1 ? index + 1 : null;
+    final (:lower, :higher) = _neighbours;
     final number = NumberFormat(
       '0.#',
       Localizations.localeOf(context).toString(),
@@ -102,8 +129,8 @@ class _HorizontalPickerState extends State<HorizontalPicker> {
       value: spoken(widget.value),
       increasedValue: higher == null ? null : spoken(_valueAt(higher)),
       decreasedValue: lower == null ? null : spoken(_valueAt(lower)),
-      onIncrease: higher == null ? null : () => _controller.jumpToItem(higher),
-      onDecrease: lower == null ? null : () => _controller.jumpToItem(lower),
+      onIncrease: higher == null ? null : () => _moveTo(higher),
+      onDecrease: lower == null ? null : () => _moveTo(lower),
       child: ExcludeSemantics(child: _buildRuler()),
     );
   }
