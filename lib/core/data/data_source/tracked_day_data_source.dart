@@ -6,8 +6,10 @@ import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_weight_goal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
+import 'package:opennutritracker/core/utils/calc/activity_macro_calc.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 
@@ -183,8 +185,11 @@ class TrackedDayDataSource {
     }
   }
 
+  /// With a [calorieGoal], all goals are stored in one write, so a failure
+  /// cannot leave the calorie goal apart from the macros made from it.
   Future<void> updateDayMacroGoals(
     DateTime day, {
+    double? calorieGoal,
     double? carbsGoal,
     double? fatGoal,
     double? proteinGoal,
@@ -194,6 +199,11 @@ class TrackedDayDataSource {
     final updateDay = await getTrackedDay(day);
 
     if (updateDay != null) {
+      if (calorieGoal != null) {
+        updateDay
+          ..calorieGoal = calorieGoal
+          ..weightGoal = _currentWeightGoal ?? updateDay.weightGoal;
+      }
       if (carbsGoal != null) {
         updateDay.carbsGoal = carbsGoal;
       }
@@ -207,6 +217,10 @@ class TrackedDayDataSource {
     }
   }
 
+  /// Raises the macro goals of [day] by the default split of what an activity
+  /// burned. A day that holds another split gets the same energy in its own.
+  ///
+  /// Call it after the calorie goal was moved, see [ActivityMacroCalc.move].
   Future<void> increaseDayMacroGoal(
     DateTime day, {
     double? carbsAmount,
@@ -214,22 +228,13 @@ class TrackedDayDataSource {
     double? proteinAmount,
   }) async {
     log.fine('Increasing tracked day macro goals');
-    final updateDay = await getTrackedDay(day);
-
-    if (updateDay != null) {
-      if (carbsAmount != null) {
-        updateDay.carbsGoal = (updateDay.carbsGoal ?? 0) + carbsAmount;
-      }
-      if (fatAmount != null) {
-        updateDay.fatGoal = (updateDay.fatGoal ?? 0) + fatAmount;
-      }
-      if (proteinAmount != null) {
-        updateDay.proteinGoal = (updateDay.proteinGoal ?? 0) + proteinAmount;
-      }
-      await updateDay.save();
-    }
+    await _moveDayMacroGoals(
+      day,
+      _energyOf(carbs: carbsAmount, fat: fatAmount, protein: proteinAmount),
+    );
   }
 
+  /// The reverse of [increaseDayMacroGoal].
   Future<void> reduceDayMacroGoal(
     DateTime day, {
     double? carbsAmount,
@@ -237,20 +242,34 @@ class TrackedDayDataSource {
     double? proteinAmount,
   }) async {
     log.fine('Reducing tracked day macro goals');
-    final updateDay = await getTrackedDay(day);
+    await _moveDayMacroGoals(
+      day,
+      -_energyOf(carbs: carbsAmount, fat: fatAmount, protein: proteinAmount),
+    );
+  }
 
-    if (updateDay != null) {
-      if (carbsAmount != null) {
-        updateDay.carbsGoal = (updateDay.carbsGoal ?? 0) - carbsAmount;
-      }
-      if (fatAmount != null) {
-        updateDay.fatGoal = (updateDay.fatGoal ?? 0) - fatAmount;
-      }
-      if (proteinAmount != null) {
-        updateDay.proteinGoal = (updateDay.proteinGoal ?? 0) - proteinAmount;
-      }
-      await updateDay.save();
-    }
+  static double _energyOf({double? carbs, double? fat, double? protein}) =>
+      (carbs ?? 0) * MacroCalc.carbsKcalPerGram +
+      (fat ?? 0) * MacroCalc.fatKcalPerGram +
+      (protein ?? 0) * MacroCalc.proteinKcalPerGram;
+
+  Future<void> _moveDayMacroGoals(DateTime day, double burnedKcal) async {
+    final updateDay = await getTrackedDay(day);
+    if (updateDay == null) return;
+    final goals = ActivityMacroCalc.move(
+      (
+        carbs: updateDay.carbsGoal ?? 0,
+        fat: updateDay.fatGoal ?? 0,
+        protein: updateDay.proteinGoal ?? 0,
+      ),
+      kcalAfter: updateDay.calorieGoal,
+      burnedKcal: burnedKcal,
+    );
+    updateDay
+      ..carbsGoal = goals.carbs
+      ..fatGoal = goals.fat
+      ..proteinGoal = goals.protein;
+    await updateDay.save();
   }
 
   Future<void> addDayMacroTracked(

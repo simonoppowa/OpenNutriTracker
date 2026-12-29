@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
@@ -7,6 +8,7 @@ import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/delete_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
+import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
@@ -15,6 +17,7 @@ import 'package:opennutritracker/features/profile/presentation/utils/profile_dis
 import 'package:opennutritracker/features/profile/presentation/widgets/body_weight_input.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/weight_trend_chart.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 /// Screen for browsing and adding weight log entries.
 ///
@@ -49,6 +52,8 @@ class WeightHistoryScreen extends StatefulWidget {
 }
 
 class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
+  static final _log = Logger('WeightHistoryScreen');
+
   late final GetWeightLogUsecase _getUsecase =
       widget.getUsecase ?? locator<GetWeightLogUsecase>();
   late final AddWeightLogUsecase _addUsecase =
@@ -66,6 +71,7 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
           : null);
 
   bool _loading = true;
+  bool _loadFailed = false;
   BodyWeightUnit _bodyWeightUnit = BodyWeightUnit.kg;
   List<WeightLogEntity> _entries = const [];
   // Loaded once at mount time so the chart can draw a dashed reference
@@ -82,20 +88,40 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
   }
 
   Future<void> _load() async {
-    final config = await _configRepository.getConfig();
-    final unit = config.bodyWeightUnit;
-    final entries = await _getUsecase.getAllEntries();
-    // Newest first so the most recent reading sits at the top.
-    entries.sort((a, b) => b.date.compareTo(a.date));
-    final user = await _getUserUsecase?.getUserData();
-    if (!mounted) return;
+    try {
+      final config = await _configRepository.getConfig();
+      final unit = config.bodyWeightUnit;
+      final entries = await _getUsecase.getAllEntries();
+      // Newest first so the most recent reading sits at the top.
+      entries.sort((a, b) => b.date.compareTo(a.date));
+      final user = await _getUserUsecase?.getUserData();
+      if (!mounted) return;
+      setState(() {
+        _bodyWeightUnit = unit;
+        _entries = entries;
+        _targetWeightKg = user?.targetWeightKg;
+        _profileWeightKg = user?.weightKG;
+        _loading = false;
+        _loadFailed = false;
+      });
+    } catch (e, st) {
+      _log.severe('Loading the weight history failed', e, st);
+      Sentry.captureException(e, stackTrace: st);
+      if (!mounted) return;
+      // Also after a reload: the rows on show may be out of date.
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+    }
+  }
+
+  void _retryLoad() {
     setState(() {
-      _bodyWeightUnit = unit;
-      _entries = entries;
-      _targetWeightKg = user?.targetWeightKg;
-      _profileWeightKg = user?.weightKG;
-      _loading = false;
+      _loading = true;
+      _loadFailed = false;
     });
+    _load();
   }
 
   int _calculateWindowDays() {
@@ -181,16 +207,31 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(S.of(context).profileWeightHistoryTitle)),
-      floatingActionButton: Semantics(
-        identifier: 'weight-history-add',
-        child: FloatingActionButton.extended(
-          onPressed: _onAddEntry,
-          icon: const Icon(Icons.add),
-          label: Text(S.of(context).weightHistoryAddEntry),
-        ),
-      ),
+      // Add entry starts from the profile's weight and unit, so it waits until
+      // they are known.
+      floatingActionButton: _loading || _loadFailed
+          ? null
+          : Semantics(
+              identifier: 'weight-history-add',
+              child: FloatingActionButton.extended(
+                onPressed: _onAddEntry,
+                icon: const Icon(Icons.add),
+                label: Text(S.of(context).weightHistoryAddEntry),
+              ),
+            ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Center(
+                child: ErrorDialog(
+                  errorText: S.of(context).errorLoadingData,
+                  onRefreshPressed: _retryLoad,
+                  retryIdentifier: 'weight-history-retry',
+                ),
+              ),
+            )
           : _entries.isEmpty
           ? Center(
               child: Padding(
@@ -306,7 +347,18 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
 
   Future<void> _onDelete(WeightLogEntity entry) async {
     final weightBefore = _profileWeightKg;
-    await _deleteUsecase.deleteEntry(entry);
+    final messenger = ScaffoldMessenger.of(context);
+    final failedText = S.of(context).customMealsChangeFailedSnackbar;
+    try {
+      await _deleteUsecase.deleteEntry(entry);
+    } catch (e, st) {
+      _log.severe('Deleting a weight entry failed', e, st);
+      Sentry.captureException(e, stackTrace: st);
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(failedText)));
+      // No return: the current weight may have been set back already.
+    }
     await _load();
     final user = await _getUserUsecase?.getUserData();
     if (user != null && user.weightKG != weightBefore) {
