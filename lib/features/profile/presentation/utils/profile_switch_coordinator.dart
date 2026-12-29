@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
@@ -14,6 +15,8 @@ import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
+import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
+import 'package:opennutritracker/generated/l10n.dart';
 
 /// Owns the ordering of a profile switch so it lives in exactly one place:
 /// swap the open box-set first, then refresh the cached tab BLoCs, then
@@ -26,9 +29,14 @@ import 'package:opennutritracker/features/settings/presentation/bloc/settings_bl
 /// BLoCs would throw reading a user that doesn't exist yet. Onboarding
 /// completion calls [reloadTabBlocs] itself before landing on main.
 class ProfileSwitchCoordinator {
+  static final _log = Logger('ProfileSwitchCoordinator');
+
   final SwitchProfileUsecase _switchProfileUsecase;
   final UserRepository _userRepository;
   final CalorieWidgetStore _calorieWidgetStore;
+
+  /// How many calls of [switchTo] have not finished.
+  int _running = 0;
 
   ProfileSwitchCoordinator(
     this._switchProfileUsecase,
@@ -36,7 +44,60 @@ class ProfileSwitchCoordinator {
     CalorieWidgetStore? calorieWidgetStore,
   }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore();
 
+  /// Shows a message when [profile] cannot be opened. The app then goes on in
+  /// the profile that was active, which the use case opened again.
   Future<void> switchTo(BuildContext context, ProfileEntity profile) async {
+    final alone = _running++ == 0;
+    final messenger = context.mounted
+        ? ScaffoldMessenger.maybeOf(context)
+        : null;
+    try {
+      await _switchAndRoute(context, profile);
+    } catch (e, stack) {
+      _log.severe('Could not switch profiles (${e.runtimeType})', e, stack);
+      // Another switch is running, and does the rest.
+      if (!ProfileStamp.now().isCurrent) return;
+      final active = locator<GetProfilesUsecase>().getActiveProfile();
+      // Without an active profile the app shows its recovery screen.
+      if (active == null) return;
+      // Then it was not the switch that failed.
+      final arrived = active.id == profile.id;
+      if (!arrived && !alone && context.mounted) {
+        // This one may have overtaken a switch to the now active profile
+        // before the screens moved there.
+        await _switchAndRoute(context, active);
+      } else if (await _userRepository.hasUserData()) {
+        reloadShownTabs();
+      }
+      if (arrived) rethrow;
+      if (messenger != null && messenger.mounted) {
+        showSwitchFailed(messenger);
+      }
+    } finally {
+      _running--;
+    }
+  }
+
+  /// Reloads the tabs when a failed switch leaves their pages in place: what
+  /// was loading during the attempt could not read the boxes. Trends too,
+  /// whose page loads anew only after a switch that worked.
+  static void reloadShownTabs() {
+    reloadTabBlocs();
+    locator<TrendsBloc>().add(const RefreshTrendsEvent());
+  }
+
+  static void showSwitchFailed(ScaffoldMessengerState messenger) => messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(S.of(messenger.context).switchProfileFailedSnackbar),
+      ),
+    );
+
+  Future<void> _switchAndRoute(
+    BuildContext context,
+    ProfileEntity profile,
+  ) async {
     // Remember where we came from. If we end up routing into onboarding
     // (the target has no user data yet — e.g. a just-added profile), this
     // is the profile to fall back to if the user backs out before

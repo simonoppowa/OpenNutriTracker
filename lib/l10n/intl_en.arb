@@ -1690,6 +1690,10 @@
   "profileImageReplace": "Change photo",
   "profileImageRemove": "Remove photo",
   "switchProfileLabel": "Switch profile",
+  "switchProfileFailedSnackbar": "Couldn't switch profiles. You're still in the current one.",
+  "@switchProfileFailedSnackbar": {
+    "description": "Snackbar when another profile could not be opened, for example because its data is damaged. Also shown when deleting the active profile failed for that reason; nothing was deleted then."
+  },
   "startupFailedTitle": "The app could not start",
   "@startupFailedTitle": {
     "description": "Title of the screen shown when the app fails to start for a reason other than damaged data."
