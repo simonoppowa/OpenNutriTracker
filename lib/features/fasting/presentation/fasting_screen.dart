@@ -1,10 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/notification_service.dart';
+import 'package:opennutritracker/features/fasting/data/repository/fasting_repository.dart';
+import 'package:opennutritracker/features/fasting/domain/fasting_end_time.dart';
 import 'package:opennutritracker/features/fasting/presentation/bloc/fasting_bloc.dart';
 import 'package:opennutritracker/features/fasting/presentation/widgets/fasting_warning_dialog.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
@@ -15,8 +21,15 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// cares about target minutes, not which preset the minutes came from.
 const List<int> _presetHours = [13, 16, 18, 20, 36];
 
+/// The whole hours a custom fast can last.
+const int _minCustomHours = 1;
+const int _maxCustomHours = 96;
+
 class FastingScreen extends StatefulWidget {
-  const FastingScreen({super.key});
+  /// The clock the end time is worked out from; replaced in tests.
+  final DateTime Function() now;
+
+  const FastingScreen({super.key, this.now = DateTime.now});
 
   @override
   State<FastingScreen> createState() => _FastingScreenState();
@@ -26,17 +39,47 @@ class _FastingScreenState extends State<FastingScreen> {
   late FastingBloc _bloc;
   int _selectedHours = 16;
   int? _customHours;
+
+  /// Set when the fast is chosen by the time it ends; the hours above are
+  /// ignored until one of their chips is picked again.
+  DateTime? _endTime;
+  Timer? _clockRefresh;
+  late final AppLifecycleListener _resumeListener;
   bool _warningHandled = false;
+
+  /// Set by the Start button, so that only a fast started here, and not one
+  /// already running when the screen opens, reports blocked notifications.
+  bool _justStarted = false;
+
+  /// Whether the running fast has no alarm because notifications are blocked.
+  bool _alarmRefused = false;
 
   @override
   void initState() {
     super.initState();
     _bloc = locator<FastingBloc>();
     _bloc.add(const FastingLoadRequested());
+    // The end time and duration on the idle view move with the clock.
+    _clockRefresh = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _refreshIdleView(),
+    );
+    _resumeListener = AppLifecycleListener(
+      onResume: () {
+        _refreshIdleView();
+        _retryRefusedAlarm();
+      },
+    );
+  }
+
+  void _refreshIdleView() {
+    if (_bloc.state is FastingIdle) setState(() {});
   }
 
   @override
   void dispose() {
+    _clockRefresh?.cancel();
+    _resumeListener.dispose();
     _bloc.close();
     // Home's fasting chip reloads with Home, so it drops or picks up the
     // session started or ended here (#1636).
@@ -107,7 +150,15 @@ class _FastingScreenState extends State<FastingScreen> {
             return _buildActive(context, l10n, state);
           }
           if (state is FastingCompleted) {
-            return _buildCompleted(context, l10n);
+            // Centred while it fits, scrolling once a large font needs more.
+            return LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: _buildCompleted(context, l10n),
+                ),
+              ),
+            );
           }
           return const SizedBox.shrink();
         },
@@ -115,12 +166,28 @@ class _FastingScreenState extends State<FastingScreen> {
     );
   }
 
+  int _selectedMinutes(DateTime now) {
+    final endTime = _endTime;
+    return endTime == null
+        ? (_customHours ?? _selectedHours) * 60
+        : FastingEndTime.minutesUntil(endTime, now: now);
+  }
+
   Widget _buildIdle(BuildContext context, S l10n) {
+    final now = widget.now();
+    final minutes = _selectedMinutes(now);
+    final endTime = _endTime ?? now.add(Duration(minutes: minutes));
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final textTheme = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.all(Dimens.spacing20),
+    return SingleChildScrollView(
+      key: const ValueKey('fasting-idle'),
+      padding: EdgeInsets.fromLTRB(
+        Dimens.spacing20,
+        Dimens.spacing20,
+        Dimens.spacing20,
+        Dimens.spacing20 + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -130,6 +197,7 @@ class _FastingScreenState extends State<FastingScreen> {
           ),
           const SizedBox(height: Dimens.spacing24),
           AppCard(
+            width: double.infinity,
             padding: const EdgeInsets.all(Dimens.spacing20),
             child: Wrap(
               spacing: Dimens.spacing8,
@@ -140,11 +208,15 @@ class _FastingScreenState extends State<FastingScreen> {
                     identifier: 'fasting-preset-${h}h',
                     child: ChoiceChip(
                       label: Text('${h}h'),
-                      selected: _selectedHours == h && _customHours == null,
+                      selected:
+                          _selectedHours == h &&
+                          _customHours == null &&
+                          _endTime == null,
                       onSelected: (_) {
                         setState(() {
                           _selectedHours = h;
                           _customHours = null;
+                          _endTime = null;
                         });
                       },
                     ),
@@ -157,11 +229,34 @@ class _FastingScreenState extends State<FastingScreen> {
                           ? l10n.fastingPresetCustom
                           : '${_customHours}h',
                     ),
-                    selected: _customHours != null,
+                    selected: _customHours != null && _endTime == null,
                     onSelected: (_) => _pickCustomHours(context),
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: Dimens.spacing12),
+          AppCard(
+            child: Semantics(
+              identifier: 'fasting-end-time',
+              child: ListTile(
+                leading: const Icon(Icons.schedule_rounded),
+                title: Text(
+                  l10n.fastingEndTimeLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  minutes > 0
+                      ? '${_formatEndTime(context, endTime)} · '
+                            '${_formatHoursMinutes(minutes)}'
+                      : l10n.fastingEndTimePassed,
+                ),
+                trailing: const Icon(Icons.edit_rounded, size: 18),
+                selected: _endTime != null,
+                onTap: () => _pickEndTime(context, endTime),
+              ),
             ),
           ),
           const SizedBox(height: Dimens.spacing32),
@@ -178,10 +273,7 @@ class _FastingScreenState extends State<FastingScreen> {
                 ),
                 icon: const Icon(Icons.play_arrow_rounded),
                 label: Text(l10n.fastingStart),
-                onPressed: () {
-                  final hours = _customHours ?? _selectedHours;
-                  _bloc.add(FastingStartRequested(hours * 60));
-                },
+                onPressed: minutes > 0 ? _start : null,
               ),
             ),
           ),
@@ -190,21 +282,94 @@ class _FastingScreenState extends State<FastingScreen> {
     );
   }
 
+  void _start() {
+    // Read the clock again: the view can be up to one refresh old.
+    final minutes = _selectedMinutes(widget.now());
+    if (minutes > 0) {
+      _justStarted = true;
+      _bloc.add(FastingStartRequested(minutes));
+    } else {
+      setState(() {});
+    }
+  }
+
+  Future<void> _pickEndTime(BuildContext context, DateTime current) async {
+    // The time is meant as seen when the picker opened. One that passes before
+    // it is confirmed has passed, and does not become a fast of a day.
+    final now = widget.now();
+    final shown = TimeOfDay.fromDateTime(current);
+    final picked = await showTimePicker(context: context, initialTime: shown);
+    if (picked == null || !mounted) return;
+    // The minute the row shows; subtracting keeps it exact in an hour that a
+    // daylight-saving change repeats.
+    final shownEnd = current.subtract(
+      Duration(
+        seconds: current.second,
+        milliseconds: current.millisecond,
+        microseconds: current.microsecond,
+      ),
+    );
+    setState(() {
+      // The picker knows no day. Confirming the time as shown keeps its day,
+      // so a 36h fast does not turn into a 12h one.
+      _endTime = picked == shown && shownEnd.isAfter(now)
+          ? shownEnd
+          : FastingEndTime.next(now, picked.hour, picked.minute);
+    });
+  }
+
+  /// Names the weekday too, since a fast can end up to four days ahead.
+  String _formatEndTime(BuildContext context, DateTime endTime) {
+    final weekday = DateFormat.EEEE(
+      Localizations.localeOf(context).toString(),
+    ).format(endTime);
+    final time = TimeOfDay.fromDateTime(endTime).format(context);
+    return '$weekday, $time';
+  }
+
+  /// Same form as the preset chips: "16h", not "16h 0m".
+  String _formatHoursMinutes(int minutes) {
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    if (h == 0) return '${m}m';
+    if (m == 0) return '${h}h';
+    return '${h}h ${m}m';
+  }
+
   Future<void> _pickCustomHours(BuildContext context) async {
     final controller = TextEditingController(
       text: (_customHours ?? _selectedHours).toString(),
     );
+    final refused = ValueNotifier(false);
+    final fieldKey = GlobalKey();
     final result = await showDialog<int>(
       context: context,
       builder: (ctx) {
         return AlertDialog(
           shape: Dimens.shapeL,
+          scrollable: true,
           title: Text(S.of(ctx).fastingPresetCustom),
-          content: TextField(
-            controller: controller,
-            keyboardType: TextInputType.number,
-            autofocus: true,
-            decoration: InputDecoration(suffixText: S.of(ctx).hoursLabel),
+          content: ValueListenableBuilder(
+            valueListenable: refused,
+            builder: (ctx, isRefused, _) => TextField(
+              key: fieldKey,
+              controller: controller,
+              keyboardType: TextInputType.number,
+              autofocus: true,
+              onChanged: (_) => refused.value = false,
+              decoration: InputDecoration(
+                suffixText: S.of(ctx).hoursLabel,
+                errorText: isRefused
+                    ? S
+                          .of(ctx)
+                          .fastingCustomHoursInvalid(
+                            _minCustomHours,
+                            _maxCustomHours,
+                          )
+                    : null,
+                errorMaxLines: 5,
+              ),
+            ),
           ),
           actions: [
             TextButton(
@@ -216,8 +381,23 @@ class _FastingScreenState extends State<FastingScreen> {
               child: TextButton(
                 onPressed: () {
                   final v = int.tryParse(controller.text.trim());
-                  if (v != null && v > 0 && v <= 96) {
+                  if (v != null &&
+                      v >= _minCustomHours &&
+                      v <= _maxCustomHours) {
                     Navigator.of(ctx).pop(v);
+                  } else {
+                    refused.value = true;
+                    // On a small phone with a large font, the message can lie
+                    // below the visible part of the dialog.
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      final field = fieldKey.currentContext;
+                      if (field == null) return;
+                      Scrollable.ensureVisible(
+                        field,
+                        alignmentPolicy:
+                            ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+                      );
+                    });
                   }
                 },
                 child: Text(S.of(ctx).dialogOKLabel),
@@ -230,6 +410,7 @@ class _FastingScreenState extends State<FastingScreen> {
     if (result != null) {
       setState(() {
         _customHours = result;
+        _endTime = null;
       });
     }
   }
@@ -244,8 +425,15 @@ class _FastingScreenState extends State<FastingScreen> {
     final progress = state.target.inSeconds == 0
         ? 0.0
         : (state.elapsed.inSeconds / state.target.inSeconds).clamp(0.0, 1.0);
-    return Padding(
-      padding: const EdgeInsets.all(Dimens.spacing24),
+    return SingleChildScrollView(
+      // Its own key, so that a started fast does not open scrolled down.
+      key: const ValueKey('fasting-active'),
+      padding: EdgeInsets.fromLTRB(
+        Dimens.spacing24,
+        Dimens.spacing24,
+        Dimens.spacing24,
+        Dimens.spacing24 + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -346,7 +534,12 @@ class _FastingScreenState extends State<FastingScreen> {
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final accent = Theme.of(context).colorScheme.primary;
     return Padding(
-      padding: const EdgeInsets.all(Dimens.spacing24),
+      // The navigation bar's height above as well as below: the content can
+      // scroll clear of the bar, and its centre stays where it was.
+      padding: EdgeInsets.symmetric(
+        horizontal: Dimens.spacing24,
+        vertical: Dimens.spacing24 + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -359,7 +552,8 @@ class _FastingScreenState extends State<FastingScreen> {
             ),
             child: Icon(Icons.check_rounded, size: 64, color: accent),
           ),
-          const SizedBox(height: Dimens.spacing24),
+          // Full width, so that the column is centred on the screen.
+          const SizedBox(width: double.infinity, height: Dimens.spacing24),
           Text(
             l10n.fastingComplete,
             style: textTheme.headlineSmall?.copyWith(
@@ -427,8 +621,23 @@ class _FastingScreenState extends State<FastingScreen> {
     FastingActive state,
   ) async {
     final notificationService = locator<NotificationService>();
+    final justStarted = _justStarted;
+    _justStarted = false;
     final permitted = await notificationService.requestPermission();
-    if (!permitted) return;
+    // Only a refusal that can be read counts, so that coming back never asks
+    // for the permission again.
+    _alarmRefused =
+        !permitted && await notificationService.areNotificationsBlocked();
+    if (!permitted) {
+      if (justStarted && _alarmRefused && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(S.of(context).notificationsPermissionDeniedSnack),
+          ),
+        );
+      }
+      return;
+    }
     final when = state.session.startedAt.add(state.session.targetDuration);
     if (!when.isAfter(DateTime.now())) return;
     if (!context.mounted) return;
@@ -443,7 +652,29 @@ class _FastingScreenState extends State<FastingScreen> {
     );
   }
 
+  /// Sets the alarm once the user has allowed notifications in the phone
+  /// settings and comes back.
+  Future<void> _retryRefusedAlarm() async {
+    if (!_alarmRefused) return;
+    if (await locator<NotificationService>().areNotificationsBlocked()) return;
+    final state = _bloc.state;
+    if (!mounted || state is! FastingActive) return;
+    await _scheduleCompleteNotification(context, state);
+  }
+
+  /// Runs whenever the active profile has no fast, so also when the screen is
+  /// merely opened. The app has a single fasting alarm: one set for another
+  /// profile's fast is left alone.
   Future<void> _cancelCompleteNotification() async {
-    await locator<NotificationService>().cancelFastingComplete();
+    try {
+      final sessions = await locator<FastingRepository>().allSessions();
+      await locator<NotificationService>().cancelFastingCompleteOf({
+        for (final session in sessions) session.id,
+      });
+    } catch (error, stackTrace) {
+      Logger(
+        'FastingScreen',
+      ).warning('Could not cancel the fasting alarm', error, stackTrace);
+    }
   }
 }

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
-import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
+import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_display_format.dart';
@@ -26,8 +26,28 @@ class QuickWeightWidget extends StatelessWidget {
     required this.bodyWeightUnit,
   });
 
+  /// The chip, and the space it needs once the weight has a decimal, so that
+  /// the water button beside it stays in its place from one weight to the next.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => IndexedStack(
+    alignment: AlignmentDirectional.centerStart,
+    children: [_chip(context, weightKg), _chip(context, _longestWeightKg)],
+  );
+
+  /// A weight with as many digits as [weightKg] and a decimal. In stones the
+  /// pounds have two digits as well.
+  double get _longestWeightKg => switch (bodyWeightUnit) {
+    BodyWeightUnit.kg => weightKg.floor() + 0.8,
+    BodyWeightUnit.lb => UnitCalc.lbsToKg(
+      UnitCalc.kgToLbs(weightKg).floor() + 0.8,
+    ),
+    BodyWeightUnit.st => UnitCalc.stLbToKg(
+      UnitCalc.kgToStLb(weightKg).$1,
+      13.8,
+    ),
+  };
+
+  Widget _chip(BuildContext context, double weightKg) {
     final displayStr = formatBodyWeight(
       weightKg,
       bodyWeightUnit,
@@ -105,14 +125,12 @@ class QuickWeightWidget extends StatelessWidget {
     if (newKg == null || !context.mounted) return;
 
     final now = DateTime.now();
-    await locator<AddWeightLogUsecase>().addEntry(
-      WeightLogEntity(
-        date: DateTime(now.year, now.month, now.day),
-        weightKg: newKg,
-      ),
+    await locator<AddWeightLogUsecase>().changeWeight(
+      DateTime(now.year, now.month, now.day),
+      newKg,
     );
 
-    // addEntry already persisted today's weight onto the user record, so
+    // changeWeight already persisted today's weight onto the user record, so
     // re-load it and route through ProfileBloc.updateUser purely so the
     // profile screen, diary, and home all refresh in one go. Going through
     // AddUserUsecase directly would update Hive but leave the profile

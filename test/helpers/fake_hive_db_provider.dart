@@ -1,3 +1,4 @@
+import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
@@ -10,6 +11,7 @@ import 'package:opennutritracker/core/data/dbo/profile_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/waist_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
@@ -17,7 +19,8 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 /// Test double for [HiveDBProvider]. Data sources now resolve their box
 /// through the provider, so unit tests inject the box(es) they need here.
 /// Accessing a box that wasn't provided throws, which keeps tests honest
-/// about what they actually touch.
+/// about what they actually touch. The user box is the one exception: without
+/// one, looking up the profile finds none, see [_NoUserBox].
 class FakeHiveDBProvider extends HiveDBProvider {
   final Box<ConfigDBO>? _configBox;
   final Box<ConfigDBO>? _appConfigBox;
@@ -30,6 +33,7 @@ class FakeHiveDBProvider extends HiveDBProvider {
   final Box<RecipeDBO>? _recipeBox;
   final Box<CustomActivityTemplateDBO>? _customActivityTemplateBox;
   final Box<WeightLogDBO>? _weightLogBox;
+  final Box<WaistLogDBO>? _waistLogBox;
   final Box<WaterIntakeDBO>? _waterIntakeBox;
   final Box<FastingSessionDBO>? _fastingBox;
   final Box<FavouriteMealDBO>? _favouriteMealBox;
@@ -57,6 +61,7 @@ class FakeHiveDBProvider extends HiveDBProvider {
     Box<RecipeDBO>? recipeBox,
     Box<CustomActivityTemplateDBO>? customActivityTemplateBox,
     Box<WeightLogDBO>? weightLogBox,
+    Box<WaistLogDBO>? waistLogBox,
     Box<WaterIntakeDBO>? waterIntakeBox,
     Box<FastingSessionDBO>? fastingBox,
     Box<FavouriteMealDBO>? favouriteMealBox,
@@ -72,6 +77,7 @@ class FakeHiveDBProvider extends HiveDBProvider {
         _recipeBox = recipeBox,
         _customActivityTemplateBox = customActivityTemplateBox,
         _weightLogBox = weightLogBox,
+        _waistLogBox = waistLogBox,
         _waterIntakeBox = waterIntakeBox,
         _fastingBox = fastingBox,
         _favouriteMealBox = favouriteMealBox,
@@ -93,7 +99,7 @@ class FakeHiveDBProvider extends HiveDBProvider {
   @override
   Box<UserActivityDBO> get userActivityBox => _require(_userActivityBox);
   @override
-  Box<UserDBO> get userBox => _require(_userBox);
+  Box<UserDBO> get userBox => _userBox ?? _NoUserBox();
   @override
   Box<TrackedDayDBO> get trackedDayBox => _require(_trackedDayBox);
   @override
@@ -108,6 +114,8 @@ class FakeHiveDBProvider extends HiveDBProvider {
   @override
   Box<WeightLogDBO> get weightLogBox => _require(_weightLogBox);
   @override
+  Box<WaistLogDBO> get waistLogBox => _require(_waistLogBox);
+  @override
   Box<WaterIntakeDBO> get waterIntakeBox => _require(_waterIntakeBox);
   @override
   Box<FastingSessionDBO> get fastingBox => _require(_fastingBox);
@@ -115,4 +123,12 @@ class FakeHiveDBProvider extends HiveDBProvider {
   Box<FavouriteMealDBO> get favouriteMealBox => _require(_favouriteMealBox);
   @override
   Box<ProfileDBO> get profileBox => _require(_profileBox);
+}
+
+/// Stands in when a test gives no user box. Writing a tracked day looks up
+/// the profile's weight goal (#548), so a test about tracked days alone reads
+/// "no profile saved". Any other use of the box still throws.
+class _NoUserBox extends Fake implements Box<UserDBO> {
+  @override
+  UserDBO? get(dynamic key, {UserDBO? defaultValue}) => defaultValue;
 }

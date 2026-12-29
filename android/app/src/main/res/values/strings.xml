@@ -10,4 +10,9 @@
     <!-- English fallbacks only: the widget text is written in the app's
          language through the snapshot labels, like the iOS extension's. -->
     <string name="calorie_widget_description">Today\'s calories eaten and your goal.</string>
+    <string name="water_widget_label">Water</string>
+    <string name="water_widget_description">Today\'s water and your goal.</string>
+    <!-- Sample figures for the widget picker only. -->
+    <string name="water_widget_preview_amount" translatable="false">1250 ml</string>
+    <string name="water_widget_preview_goal" translatable="false">of 2000 ml</string>
 </resources>

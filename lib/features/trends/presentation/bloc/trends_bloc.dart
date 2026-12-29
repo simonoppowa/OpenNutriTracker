@@ -1,15 +1,19 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/core/domain/entity/logged_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
+import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_logged_days_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
+import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 
 part 'trends_event.dart';
 part 'trends_state.dart';
@@ -20,18 +24,35 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
   final GetUserUsecase _getUserUsecase;
   final GetConfigUsecase _getConfigUsecase;
   final GetWaterIntakeUsecase _getWaterIntakeUsecase;
+  // Optional only so that tests which build the bloc without it, here and in
+  // open pull requests, keep compiling. Without it the period total is not
+  // shown; the app always passes it.
+  final GetLoggedDaysUsecase? _getLoggedDaysUsecase;
+
+  /// The profile the last loaded state was read from.
+  ProfileStamp? _loadedOn;
+
+  /// Whether a loaded state is from before a profile switch. This bloc
+  /// outlives the switch, so it holds that state until the next load answers.
+  bool get isOfPreviousProfile => !(_loadedOn?.isCurrent ?? true);
 
   /// The range of the last [LoadTrendsEvent], so a [RefreshTrendsEvent]
   /// keeps the chip the user picked. Null until the page first loads.
   int? _rangeDays;
+
+  /// Counts the loads, which run side by side: only the latest may show its
+  /// result, or a slow "All" would replace the range picked after it.
+  int _latestLoad = 0;
 
   TrendsBloc(
     this._getTrackedDayUsecase,
     this._getWeightLogUsecase,
     this._getUserUsecase,
     this._getConfigUsecase,
-    this._getWaterIntakeUsecase,
-  ) : super(const TrendsInitial()) {
+    this._getWaterIntakeUsecase, {
+    GetLoggedDaysUsecase? getLoggedDaysUsecase,
+  }) : _getLoggedDaysUsecase = getLoggedDaysUsecase,
+       super(const TrendsInitial()) {
     on<RefreshTrendsEvent>((event, emit) {
       final rangeDays = _rangeDays;
       if (rangeDays != null) add(LoadTrendsEvent(rangeDays: rangeDays));
@@ -39,8 +60,10 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
 
     on<LoadTrendsEvent>((event, emit) async {
       _rangeDays = event.rangeDays;
+      final load = ++_latestLoad;
       emit(const TrendsLoading());
       try {
+        final startedOn = ProfileStamp.now();
         // Every window ends on the Diary's logical today, not the wall
         // clock's date: after midnight but before the configured day start
         // (#139) the Diary is still on yesterday, and so is this page.
@@ -72,6 +95,10 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
         );
         final user = await _getUserUsecase.getUserData();
 
+        final loggedDays = await _getLoggedDaysUsecase?.getLoggedDays(
+          dayStartMinutes,
+        );
+
         // Water totalled per logical day, as Home counts it; the card fills
         // missing days with 0.
         final waterEntries = await _getWaterIntakeUsecase.getAllEntries();
@@ -83,6 +110,18 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
           );
           waterByDay[d] = (waterByDay[d] ?? 0) + e.amountMl;
         }
+
+        // The streak counts on past the start of the window.
+        final daysBeforeWindow =
+            await _getTrackedDayUsecase.getTrackedDaysByRange(
+          DateTime(1),
+          DateTime(today.year, today.month, today.day - fetchDays, 23, 59, 59),
+        );
+
+        // The last read is done. A switch since the first one means these are
+        // the previous profile's days, or a mix of both profiles'.
+        if (!startedOn.isCurrent) return;
+        _loadedOn = startedOn;
 
         // For a fixed chip the window is the chip; for "All" it stretches back
         // to exactly the earliest data point (across days, weight, and water)
@@ -116,12 +155,14 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
                 );
         }
 
+        if (load != _latestLoad) return;
         emit(TrendsLoaded(
           rangeDays: event.rangeDays,
           windowDays: windowDays,
           days: days,
           priorWeek: priorWeek,
           weight: weight,
+          daysBeforeWindow: daysBeforeWindow,
           bodyWeightUnit: config.bodyWeightUnit,
           targetWeightKg: user.targetWeightKg,
           waterByDay: waterByDay,
@@ -130,9 +171,12 @@ class TrendsBloc extends Bloc<TrendsEvent, TrendsState> {
             caloriesProfile: user.caloriesProfile,
           ),
           usesImperialFoodUnits: config.usesImperialFoodUnits,
+          loggedDays: loggedDays,
           dayStartMinutes: dayStartMinutes,
+          chartOrder: config.trendsChartOrder,
         ));
       } catch (e) {
+        if (load != _latestLoad) return;
         emit(TrendsFailed(e.toString()));
       }
     });

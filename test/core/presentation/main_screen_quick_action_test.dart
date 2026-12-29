@@ -20,6 +20,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dar
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/widgets/log_water_dialog.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
+import 'package:opennutritracker/features/onboarding/domain/usecase/restore_backup_usecase.dart';
 import 'package:opennutritracker/features/onboarding/onboarding_screen.dart';
 import 'package:opennutritracker/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
@@ -84,6 +85,11 @@ class _FakeMealDetailBloc extends Fake implements MealDetailBloc {}
 
 class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {}
 
+class _NoRestore extends Fake implements RestoreBackupUsecase {
+  @override
+  Future<bool> hasUnfinishedRestore() async => false;
+}
+
 class _NoWorkouts extends Fake implements ImportWorkoutsUsecase {
   @override
   dynamic noSuchMethod(Invocation invocation) => Future.value(0);
@@ -122,6 +128,7 @@ void main() {
       ..registerSingleton<CalendarDayBloc>(_FakeCalendarDayBloc())
       ..registerSingleton<MealDetailBloc>(_FakeMealDetailBloc())
       ..registerSingleton<ActivityDetailBloc>(_FakeActivityDetailBloc())
+      ..registerSingleton<RestoreBackupUsecase>(_NoRestore())
       ..registerSingleton<ImportWorkoutsUsecase>(_NoWorkouts());
   });
 

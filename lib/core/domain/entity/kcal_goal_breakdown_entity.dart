@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/utils/calc/calorie_goal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/calc/pal_calc.dart';
 import 'package:opennutritracker/core/utils/calc/tdee_calc.dart';
+import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 
 /// Snapshot of every variable and intermediate result that goes into the
 /// daily kcal goal, for the transparency screen ("How your calorie goal is
@@ -54,8 +55,15 @@ class KcalGoalBreakdownEntity extends Equatable {
   // Step 4 — kcal burned by today's logged activities.
   final double activityKcal;
 
+  /// The user's fixed daily goal (#671), or null when the goal is
+  /// calculated. Only a usable value lands here; see
+  /// [CalorieGoalCalc.validFixedKcalGoal]. When set, steps 1–3 above are
+  /// still filled in for reference but do not enter [totalKcalGoal].
+  final double? fixedKcalGoal;
+
   /// The resulting goal; always equals
-  /// TDEE + effective adjustment + manual offset + activity kcal, and always
+  /// TDEE + effective adjustment + manual offset + activity kcal, or
+  /// [fixedKcalGoal] + activity kcal when a fixed goal is set, and always
   /// equals [CalorieGoalCalc.getTotalKcalGoal] for the same inputs.
   final double totalKcalGoal;
 
@@ -91,6 +99,7 @@ class KcalGoalBreakdownEntity extends Equatable {
     required this.effectiveAdjustmentKcal,
     required this.manualKcalAdjustment,
     required this.activityKcal,
+    this.fixedKcalGoal,
     required this.totalKcalGoal,
     required this.carbsFractionGoal,
     required this.fatsFractionGoal,
@@ -104,13 +113,71 @@ class KcalGoalBreakdownEntity extends Equatable {
   bool get taperChangedAdjustment =>
       taperEnabled && baseAdjustmentKcal != effectiveAdjustmentKcal;
 
+  /// Whether a fixed daily goal replaces the calculated one.
+  bool get usesFixedGoal => fixedKcalGoal != null;
+
   /// Whether the averaged non-binary midpoint is in effect.
   bool get usesAveragedReference =>
       tdeeMaleReferenceKcal != null && tdeeFemaleReferenceKcal != null;
 
+  /// The short "how today's target is built" summary (#1308), in whole
+  /// display units (kJ when [kilojoules] is set, kcal otherwise).
+  ///
+  /// The rows add up to [KcalGoalSummary.total] exactly, and the total is
+  /// [totalKcalGoal] rounded the way every other screen rounds it. Rounding
+  /// each term on its own can miss the total by a unit or more (a tapered
+  /// −287.5 next to a TDEE of 3164.98), so each row is instead the step
+  /// between the rounded running totals, summed in the order
+  /// [CalorieGoalCalc.getTotalKcalGoal] sums them. The first row is still
+  /// the rounded TDEE shown in step 1.
+  ///
+  /// A term that contributes nothing once rounded (maintain, no logged
+  /// activity, no manual offset, a fully tapered goal) gets no row. The
+  /// total is not clamped, because the goal is not clamped anywhere else.
+  ///
+  /// A fixed daily goal (#671) replaces the first three terms with a single
+  /// [KcalGoalSummaryTerm.fixedGoal] row, which is always shown; the
+  /// activity row stays.
+  KcalGoalSummary summary({bool kilojoules = false}) {
+    int toUnit(double kcal) =>
+        (kilojoules ? UnitCalc.kcalToKj(kcal) : kcal).round();
+
+    final fixed = fixedKcalGoal;
+    final terms = <(KcalGoalSummaryTerm, double)>[
+      if (fixed != null)
+        (KcalGoalSummaryTerm.fixedGoal, fixed)
+      else ...[
+        (KcalGoalSummaryTerm.maintenance, tdeeKcal),
+        (KcalGoalSummaryTerm.weightGoal, effectiveAdjustmentKcal),
+        (KcalGoalSummaryTerm.manualAdjustment, manualKcalAdjustment),
+      ],
+      (KcalGoalSummaryTerm.activities, activityKcal),
+    ];
+    final total = toUnit(totalKcalGoal);
+    final rows = <KcalGoalSummaryRow>[];
+    var runningKcal = 0.0;
+    var shownSoFar = 0;
+    for (var i = 0; i < terms.length; i++) {
+      final (term, kcal) = terms[i];
+      runningKcal += kcal;
+      // The last step lands on the shown total itself, so the rows can't
+      // drift from it even by a float ulp.
+      final shownRunning = i == terms.length - 1 ? total : toUnit(runningKcal);
+      final value = shownRunning - shownSoFar;
+      shownSoFar = shownRunning;
+      if (term == KcalGoalSummaryTerm.maintenance ||
+          term == KcalGoalSummaryTerm.fixedGoal ||
+          value != 0) {
+        rows.add(KcalGoalSummaryRow(term: term, value: value));
+      }
+    }
+    return KcalGoalSummary(rows: rows, total: total);
+  }
+
   factory KcalGoalBreakdownEntity.compute({
     required UserEntity user,
     double? userKcalAdjustment,
+    double? fixedKcalGoal,
     required double totalKcalActivities,
     double? userCarbsGoalPct,
     double? userFatsGoalPct,
@@ -170,7 +237,6 @@ class KcalGoalBreakdownEntity extends Equatable {
       baseAdjustment: baseAdjustment,
       currentWeightKg: user.weightKG,
       targetWeightKg: user.targetWeightKg,
-      goal: user.goal,
       taperEnabled: user.caloriesTaperEnabled,
     );
 
@@ -179,6 +245,7 @@ class KcalGoalBreakdownEntity extends Equatable {
       totalKcalActivities,
       kcalUserAdjustment: userKcalAdjustment,
       caloriesTaperEnabled: user.caloriesTaperEnabled,
+      fixedKcalGoal: fixedKcalGoal,
     );
 
     final carbsGrams = MacroCalc.getTotalCarbsGoal(
@@ -215,6 +282,7 @@ class KcalGoalBreakdownEntity extends Equatable {
       effectiveAdjustmentKcal: effectiveAdjustment,
       manualKcalAdjustment: userKcalAdjustment ?? 0,
       activityKcal: totalKcalActivities,
+      fixedKcalGoal: CalorieGoalCalc.validFixedKcalGoal(fixedKcalGoal),
       totalKcalGoal: totalGoal,
       carbsFractionGoal: userCarbsGoalPct ?? MacroCalc.defaultCarbsPercentageGoal,
       fatsFractionGoal: userFatsGoalPct ?? MacroCalc.defaultFatsPercentageGoal,
@@ -248,6 +316,7 @@ class KcalGoalBreakdownEntity extends Equatable {
     effectiveAdjustmentKcal,
     manualKcalAdjustment,
     activityKcal,
+    fixedKcalGoal,
     totalKcalGoal,
     carbsFractionGoal,
     fatsFractionGoal,
@@ -256,4 +325,47 @@ class KcalGoalBreakdownEntity extends Equatable {
     fatsGoalGrams,
     proteinsGoalGrams,
   ];
+}
+
+/// One term of the daily calorie target, in calculation order.
+enum KcalGoalSummaryTerm {
+  /// Estimated maintenance energy (TDEE).
+  maintenance,
+
+  /// Deficit or surplus for the weight goal, after the taper.
+  weightGoal,
+
+  /// The user's own offset from Settings.
+  manualAdjustment,
+
+  /// A fixed daily goal set in Settings (#671). It replaces the three terms
+  /// above, so a summary has either it or them.
+  fixedGoal,
+
+  /// Energy burned by activities logged today.
+  activities,
+}
+
+/// A row of [KcalGoalSummary]: a term and what it adds, in whole display
+/// units (negative for a deficit).
+class KcalGoalSummaryRow extends Equatable {
+  final KcalGoalSummaryTerm term;
+  final int value;
+
+  const KcalGoalSummaryRow({required this.term, required this.value});
+
+  @override
+  List<Object?> get props => [term, value];
+}
+
+/// The rows that build today's target and the target itself, in whole
+/// display units. The rows always add up to [total].
+class KcalGoalSummary extends Equatable {
+  final List<KcalGoalSummaryRow> rows;
+  final int total;
+
+  const KcalGoalSummary({required this.rows, required this.total});
+
+  @override
+  List<Object?> get props => [rows, total];
 }
