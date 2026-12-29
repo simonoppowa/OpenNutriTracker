@@ -23,6 +23,7 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_detail_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_detail_screen.dart';
@@ -32,6 +33,7 @@ import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.d
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
+import '../../helpers/fake_prepared_food_bloc.dart';
 import '../../helpers/test_l10n.dart';
 
 // The + button logs to the day on screen: the picked day on the Diary tab,
@@ -186,6 +188,7 @@ void main() {
       ..registerSingleton<TrendsBloc>(_IdleTrendsBloc())
       ..registerSingleton<RecipesBloc>(_LoadedRecipesBloc())
       ..registerSingleton<RecipeDetailBloc>(_LoadedRecipeDetailBloc())
+      ..registerSingleton<PreparedFoodBloc>(FakePreparedFoodBloc())
       ..registerSingleton<CustomMealsBloc>(_IdleCustomMealsBloc());
   });
 

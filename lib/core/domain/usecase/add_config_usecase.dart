@@ -2,6 +2,7 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 
 class AddConfigUsecase {
   final ConfigRepository _configRepository;
@@ -56,6 +57,11 @@ class AddConfigUsecase {
     await _configRepository.setConfigKcalAdjustment(kcalAdjustment);
   }
 
+  /// Null clears the fixed goal, so the calculated goal applies again.
+  Future<void> setConfigFixedKcalGoal(double? kcal) async {
+    await _configRepository.setConfigFixedKcalGoal(kcal);
+  }
+
   Future<void> setConfigMacroGoalPct(
     double carbGoalPct,
     double proteinGoalPct,
@@ -72,8 +78,16 @@ class AddConfigUsecase {
     await _configRepository.setConfigShowActivityTracking(show);
   }
 
+  Future<void> setConfigShareRecentFoods(bool value) async {
+    await _configRepository.setConfigShareRecentFoods(value);
+  }
+
   Future<void> setConfigShowMealMacros(bool show) async {
     await _configRepository.setConfigShowMealMacros(show);
+  }
+
+  Future<void> setConfigShowMealKcalTargets(bool show) async {
+    await _configRepository.setConfigShowMealKcalTargets(show);
   }
 
   Future<void> setSelectedLocale(String? locale) async {
@@ -92,6 +106,10 @@ class AddConfigUsecase {
     await _configRepository.setConfigDefaultToRawFoodUnits(value);
   }
 
+  Future<void> setConfigCompactLayout(bool value) async {
+    await _configRepository.setConfigCompactLayout(value);
+  }
+
   Future<void> setConfigMealKcalSharesPct(Map<String, int> shares) async {
     await _configRepository.setConfigMealKcalSharesPct(shares);
   }
@@ -104,6 +122,10 @@ class AddConfigUsecase {
     Map<String, bool> visibility,
   ) async {
     await _configRepository.setConfigNutrientPanelVisibility(visibility);
+  }
+
+  Future<void> setConfigTrendsChartOrder(List<TrendsChart> order) async {
+    await _configRepository.setConfigTrendsChartOrder(order);
   }
 
   Future<void> setConfigDailyWaterGoalMl(int goalMl) async {

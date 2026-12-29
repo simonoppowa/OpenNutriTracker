@@ -6,8 +6,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/probe_ai_endpoint_usecase.dart';
@@ -24,9 +27,11 @@ import 'package:opennutritracker/features/settings/presentation/bloc/tip_jar_cub
 import 'package:opennutritracker/features/settings/presentation/support/support_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/settings_rows.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/ai_assist_dialog.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/trends_chart_order_screen.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:provider/provider.dart';
 
 import '../../helpers/fake_tip_store.dart';
 import '../../helpers/test_l10n.dart';
@@ -67,6 +72,24 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   @override
   Future<void> setShowMealMacros(bool showMealMacros) =>
       (mealMacrosSaved = Completer<void>()).future;
+
+  final List<bool> compactLayouts = [];
+  Completer<void>? compactLayoutSaved;
+
+  @override
+  Future<void> setCompactLayout(bool value) {
+    compactLayouts.add(value);
+    return (compactLayoutSaved = Completer<void>()).future;
+  }
+
+  Completer<void>? mealTargetsSaved;
+  bool? mealTargetsValue;
+
+  @override
+  Future<void> setShowMealKcalTargets(bool show) {
+    mealTargetsValue = show;
+    return (mealTargetsSaved = Completer<void>()).future;
+  }
 }
 
 /// The screen resolves these in `initState` and only calls them from
@@ -74,8 +97,10 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
 class _FakeProfileBloc extends Fake implements ProfileBloc {}
 
 class _FakeHomeBloc extends Fake implements HomeBloc {
+  final List<HomeEvent> added = [];
+
   @override
-  void add(HomeEvent event) {}
+  void add(HomeEvent event) => added.add(event);
 }
 
 class _FakeDiaryBloc extends Fake implements DiaryBloc {
@@ -86,8 +111,10 @@ class _FakeDiaryBloc extends Fake implements DiaryBloc {
 }
 
 class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
+  final List<CalendarDayEvent> added = [];
+
   @override
-  void add(CalendarDayEvent event) {}
+  void add(CalendarDayEvent event) => added.add(event);
 }
 
 class _FakeTrendsBloc extends Fake implements TrendsBloc {
@@ -208,6 +235,12 @@ void _register({FlutterSecureStorage? storage}) {
   getIt.registerSingleton<AiEndpointProbeRunner>(
     AiEndpointProbeRunner(credentials, _FakeProber()),
   );
+}
+
+class _FakeGetConfigUsecase extends Fake implements GetConfigUsecase {
+  @override
+  Future<ConfigEntity> getConfig() async =>
+      const ConfigEntity(true, true, false, AppThemeEntity.system);
 }
 
 /// Pushes the settings route the way the app does, so the screen reads its
@@ -438,6 +471,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the Trends chart order opens from its own tile (#531)', (
+    tester,
+  ) async {
+    locator.registerSingleton<GetConfigUsecase>(_FakeGetConfigUsecase());
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    final tile = find.bySemanticsIdentifier('settings-trends-chart-order');
+    await tester.scrollUntilVisible(
+      tile,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TrendsChartOrderScreen), findsOneWidget);
+  });
+
   testWidgets('Show AI Features off hides the AI meal assistance row and '
       'remembers it (#1518)', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
@@ -584,6 +638,99 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(diaryBloc.added, contains(isA<LoadDiaryYearEvent>()));
+  });
+
+  testWidgets('Compact layout is off, and switches Home and the Diary once '
+      'it is saved (#1758)', (tester) async {
+    final layout = CompactLayoutProvider();
+    addTearDown(layout.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(value: layout, child: _app()),
+    );
+    await tester.pumpAndSettle();
+
+    final title = find.text(l10nEn.settingsCompactLayoutLabel);
+    await tester.scrollUntilVisible(title, 200);
+    await tester.ensureVisible(title);
+    await tester.pumpAndSettle();
+    final tile = find.ancestor(
+      of: title,
+      matching: find.byType(SwitchListTile),
+    );
+    bool isOn() => tester.widget<SwitchListTile>(tile).value;
+    expect(isOn(), isFalse);
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Semantics &&
+            w.properties.identifier == 'settings-compact-layout',
+      ),
+      findsOneWidget,
+    );
+
+    final bloc = locator<SettingsBloc>() as _FakeSettingsBloc;
+    await tester.tap(title);
+    await tester.pumpAndSettle();
+    expect(bloc.compactLayouts, [true]);
+    expect(layout.isCompact, isFalse, reason: 'not stored yet');
+
+    bloc.compactLayoutSaved!.complete();
+    await tester.pumpAndSettle();
+    expect(layout.isCompact, isTrue);
+    expect(isOn(), isTrue);
+
+    await tester.tap(title);
+    bloc.compactLayoutSaved!.complete();
+    await tester.pumpAndSettle();
+    expect(bloc.compactLayouts, [true, false]);
+    expect(layout.isCompact, isFalse);
+    expect(isOn(), isFalse);
+  });
+
+  testWidgets('the per-meal targets switch is on by default, and turning it '
+      'off reloads Home and the open Diary day once stored (#1642)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    final tile = find.widgetWithText(
+      SwitchListTile,
+      l10nEn.settingsShowMealKcalTargetsLabel,
+    );
+    await tester.scrollUntilVisible(
+      tile,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Semantics &&
+            w.properties.identifier == 'settings-show-meal-kcal-targets',
+      ),
+      findsOneWidget,
+    );
+
+    final homeBloc = locator<HomeBloc>() as _FakeHomeBloc;
+    final dayBloc = locator<CalendarDayBloc>() as _FakeCalendarDayBloc;
+    homeBloc.added.clear();
+    dayBloc.added.clear();
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+
+    // Not before the flag is stored, or both read the old one back.
+    final settingsBloc = locator<SettingsBloc>() as _FakeSettingsBloc;
+    expect(settingsBloc.mealTargetsValue, isFalse);
+    expect(homeBloc.added, isEmpty);
+    expect(dayBloc.added, isEmpty);
+
+    settingsBloc.mealTargetsSaved!.complete();
+    await tester.pumpAndSettle();
+
+    expect(homeBloc.added, contains(isA<LoadItemsEvent>()));
+    expect(dayBloc.added, contains(isA<RefreshCalendarDayEvent>()));
   });
 
   testWidgets('Support OpenNutriTracker is the first About row, with a '

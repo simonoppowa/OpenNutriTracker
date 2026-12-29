@@ -232,6 +232,7 @@ void main() {
             usesImperialUnits: false,
             showActivityTracking: false,
             onDeleteIntake: (_, _) {},
+            onDeleteIntakes: (_, _, _) {},
             onDeleteActivity: (_, _) {},
             onCopyIntake: (_, _, _) {},
             onCopyIntakes: (_, _, _) {},

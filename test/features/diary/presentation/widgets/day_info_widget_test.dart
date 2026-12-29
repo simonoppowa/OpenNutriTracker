@@ -108,6 +108,7 @@ Future<void> _pumpOmadDay(
             usesImperialUnits: false,
             showActivityTracking: false,
             onDeleteIntake: onDeleteIntake ?? (_, _) {},
+            onDeleteIntakes: (_, _, _) {},
             onDeleteActivity: (_, _) {},
             onCopyIntake: (intake, _, _) => onCopyIntake?.call(intake),
             onCopyIntakes: (_, _, _) {},

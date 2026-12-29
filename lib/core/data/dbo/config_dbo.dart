@@ -220,6 +220,45 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // #1642: whether meal section headers show the meal's energy target next
+  // to what was eaten. Null means shown, as before the field existed.
+  // Device-wide like the other view toggles, so it is absent from the
+  // personal-field overlay in `ConfigDataSource._readMerged` and from the
+  // backup's `goal_settings.json`. Field 55 because open changes claim
+  // 43-54.
+  @HiveField(55)
+  bool? showMealKcalTargets;
+
+  // #1250: whether this profile shares its recent foods with the device's
+  // other profiles that have this on too, and sees theirs. Per-profile, so
+  // no profile is opted in by a choice made in another one: it is part of
+  // the personal-field overlay in `ConfigDataSource._readMerged`, and the
+  // copy in the shared app box is never read. Null means off.
+  @HiveField(66)
+  bool? shareRecentFoods;
+  // #531: the user's order of the charts on the Trends page, as `TrendsChart`
+  // names. Null means the default order; `TrendsChart.resolveOrder` says how
+  // unknown and missing names are read. The element type is open so that a
+  // damaged entry cannot make the whole config unreadable. Device-wide like the other view
+  // settings, so it is absent from the personal-field overlay in
+  // `ConfigDataSource._readMerged` and from the backup's
+  // `goal_settings.json`. Field 68 because open changes claim 43 to 67.
+  @HiveField(68)
+  List<dynamic>? trendsChartOrder;
+  // #671: a daily kcal goal the user typed in, replacing the calculated one
+  // (TDEE + weight-goal adjustment + [userKcalAdjustment]). Kcal burned by
+  // logged activities is still added on top. Per-profile, like the other
+  // goals. Null means "use the calculated goal", which is every install
+  // that predates the field. [userKcalAdjustment] is kept while this is
+  // set, so switching back restores the offset the user had.
+  @HiveField(43)
+  double? userFixedKcalGoal;
+
+  // #1758: less spacing on Home and in the Diary. Device-wide like the other
+  // display settings, so it is absent from the personal-field overlay in
+  // `ConfigDataSource._readMerged`. Null means off.
+  @HiveField(69)
+  bool? compactLayout;
   // #538: whether the daily reminder is left out on a day that already has
   // food logged. Device-wide, like the reminder itself. Null means no, so an
   // existing install keeps its reminder every day. Fields 43 to 61 are used
@@ -279,8 +318,13 @@ class ConfigDBO extends HiveObject {
     this.trackedDaysOffsetMinutes,
     this.localeSyncSeeded,
     this.hasLeftTip,
+    this.showMealKcalTargets,
+    this.trendsChartOrder,
+    this.userFixedKcalGoal,
     this.reminderSkipsLoggedDays,
     this.userNutrientGoals,
+    this.shareRecentFoods,
+    this.compactLayout,
   });
 
   factory ConfigDBO.empty() =>

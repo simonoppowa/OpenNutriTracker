@@ -2,15 +2,15 @@
 
 Research notes for [#575](https://github.com/simonoppowa/OpenNutriTracker/issues/575) ("Submit OpenNutriTracker to the F-Droid repository") and its parent [#126](https://github.com/simonoppowa/OpenNutriTracker/issues/126). Written against `feat/onboarding-rework` at version `2.0.2+61`, and against a shallow clone of [`fdroid/fdroiddata`](https://gitlab.com/fdroid/fdroiddata) at commit `b3626a167c61d17211c3be8e41a61a97c807ed5c` (2026-08-05). Every fdroiddata path below is relative to that repo.
 
-## Status on 2026-12-25
+## Status on 2026-12-29
 
-Checked again on `develop` at version `2.7.0+69`. This section is current; everything from "Verdict" on is the review of 2026-08-05 and describes `2.0.2+61`, apart from the recipe sketch, which is updated.
+Checked again on `develop` at version `2.7.0+69` on 2026-12-25, with the scanner decided since. This section is current; everything from "Verdict" on is the review of 2026-08-05 and describes `2.0.2+61`, apart from the recipe sketch, which is updated.
 
-**Still blocked, now by two libraries.** The tip jar added Google Play Billing after the first review.
+**Two proprietary libraries stand in the way, and the recipe can now swap out both.** The tip jar added Google Play Billing after the first review. No `fdroid build` has been run yet.
 
 | Blocker | Where | What it takes | Who |
 | --- | --- | --- | --- |
-| ML Kit barcode scanning (proprietary) | `mobile_scanner` in `pubspec.yaml`; imported by five files: the scanner, the custom-food form and the three QR import screens | Replace it with a free scanner in every build, or ship F-Droid without a camera scanner | Maintainer decides, then a contributor |
+| ML Kit barcode scanning (proprietary) | `mobile_scanner` in `pubspec.yaml`; imported by five files: the scanner, the custom-food form and the three QR import screens | Prepared: the recipe swaps in [`packages/mobile_scanner_zxing`](../packages/mobile_scanner_zxing/README.md) by copying one file; the store builds keep ML Kit | Recipe author |
 | Google Play Billing (proprietary) | `in_app_purchase` in `pubspec.yaml`; imported only by `in_app_purchase_tip_store.dart` | Prepared: the recipe swaps in `NoTipStore` and drops the three plugins | Recipe author |
 | Supabase URL and anon key | `.env`, `lib/core/utils/env.dart` | Publish both in the recipe, or accept a build that searches only Open Food Facts | Maintainer decides |
 | Flutter pin | `.fvmrc` | The recipe checks out the version `.fvmrc` names | Recipe author |
@@ -46,11 +46,9 @@ Signed with a debug key, the first of these starts on an emulator, also with cra
 
 Order of work:
 
-1. Decide the scanner. Everything else waits for it.
-2. Decide whether the Supabase URL and anon key may be published.
-3. Do the scanner change in this repo.
-4. Build the recipe with `fdroid build` and fix what it finds.
-5. Comment on [RFP #2540](https://gitlab.com/fdroid/rfp/-/issues/2540), still open, then open the merge request in `fdroiddata`.
+1. Decide whether the Supabase URL and anon key may be published.
+2. Build the recipe with `fdroid build` and fix what it finds.
+3. Comment on [RFP #2540](https://gitlab.com/fdroid/rfp/-/issues/2540), still open, then open the merge request in `fdroiddata`.
 
 ---
 
@@ -396,7 +394,7 @@ One thing #575 gets right and is worth repeating: do **not** commit F-Droid buil
 
 **The decisions only the maintainer can make:**
 
-1. **Barcode scanning.** Replace `mobile_scanner` with `flutter_zxing` everywhere (my recommendation — one dependency swap, no permanent fork, F-Droid gets feature parity), or maintain `.fdroid` source variants and ship a scanner-less F-Droid build with a trimmed description. There is no third option that keeps ML Kit.
+1. **Barcode scanning.** *Decided on 2026-12-28: neither. The store builds keep `mobile_scanner`, and the F-Droid recipe swaps in [`packages/mobile_scanner_zxing`](../packages/mobile_scanner_zxing/README.md), a package of the same name on `flutter_zxing`, by copying one file before `flutter pub get`. No source file changes and the description stays true. What stood here before:* Replace `mobile_scanner` with `flutter_zxing` everywhere (my recommendation — one dependency swap, no permanent fork, F-Droid gets feature parity), or maintain `.fdroid` source variants and ship a scanner-less F-Droid build with a trimmed description. There is no third option that keeps ML Kit.
 2. **The Supabase credentials.** Publish the project URL and anon key in public fdroiddata metadata (following Energize's precedent), or ship stubs and accept an Open-Food-Facts-only F-Droid build.
 3. **Sentry**, if a reviewer objects: accept a `Tracking` anti-feature, or strip it from the F-Droid build.
 4. **Signing stance**: F-Droid-signed (simple, but no upgrade path from existing installs) versus reproducible/`Binaries` (preserves the signature, but Flutter build-path reproducibility is a project of its own).
@@ -415,7 +413,7 @@ One thing #575 gets right and is worth repeating: do **not** commit F-Droid buil
    Builds:
      - versionName: <next release>
        versionCode: <its build number>
-       commit: <full sha of a release that contains NoTipStore and a free scanner>
+       commit: <full sha of a release that contains NoTipStore and mobile_scanner_zxing>
        srclibs:
          - flutter@stable
        ndk: '28.2.13676358'
@@ -429,6 +427,7 @@ One thing #575 gets right and is worth repeating: do **not** commit F-Droid buil
          - git -C $$flutter$$ checkout -f $(sed -n 's/.*"flutter".*"\(.*\)".*/\1/p' .fvmrc)
          - sed -i -e 's/in_app_purchase_tip_store/no_tip_store/' -e 's/InAppPurchaseTipStore/NoTipStore/' lib/core/utils/locator.dart
          - sed -i -E '/^  in_app_purchase(_storekit|_android)?:/d' pubspec.yaml
+         - cp packages/mobile_scanner_zxing/fdroid_overrides.yaml pubspec_overrides.yaml
          - export PUB_CACHE=$(pwd)/.pub-cache
          - $$flutter$$/bin/flutter config --no-analytics
          - $$flutter$$/bin/flutter pub get
@@ -446,7 +445,7 @@ One thing #575 gets right and is worth repeating: do **not** commit F-Droid buil
          - $$flutter$$/bin/flutter build apk --release --flavor full
    ```
 
-   This is untested with `fdroid build`. The two `sed` edits, the removed file and the build commands were run by hand (see the status section); the Flutter checkout, the `scanignore` path form for a srclib and the NDK line were not.
+   This is untested with `fdroid build`. The two `sed` edits, the removed file and the build commands were run by hand (see the status section), before the scanner line was added; that line, the Flutter checkout, the `scanignore` path form for a srclib and the NDK line were not.
 6. **Re-scope #575** with the ML Kit precondition at the top, a pointer to RFP #2540, and the maintainer decisions listed as blockers. Consider dropping the good-first-issue label until decisions 1 and 2 are made; after that, the remaining work genuinely is approachable.
 
 ---

@@ -14,6 +14,12 @@ class ProfileLoadingState extends ProfileState {
   List<Object?> get props => [];
 }
 
+/// The data could not be read. Nothing from an earlier load is kept.
+class ProfileFailedState extends ProfileState {
+  @override
+  List<Object?> get props => [];
+}
+
 class ProfileLoadedState extends ProfileState {
   final UserBMIEntity userBMI;
   final UserEntity userEntity;
@@ -29,6 +35,9 @@ class ProfileLoadedState extends ProfileState {
   // profile entry subtitle shows this so the user sees the value the
   // home chip is using without opening the dialog.
   final int effectiveWaterGoalMl;
+  // #1629: from the latest waist measurement; null without one, which hides
+  // the ratio.
+  final double? waistToHeightRatio;
 
   const ProfileLoadedState({
     required this.userBMI,
@@ -37,6 +46,7 @@ class ProfileLoadedState extends ProfileState {
     required this.usesImperialHeightUnits,
     this.usesImperialFoodUnits = false,
     required this.effectiveWaterGoalMl,
+    this.waistToHeightRatio,
   });
 
   @override
@@ -47,5 +57,6 @@ class ProfileLoadedState extends ProfileState {
         usesImperialHeightUnits,
         usesImperialFoodUnits,
         effectiveWaterGoalMl,
+        waistToHeightRatio,
       ];
 }

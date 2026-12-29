@@ -105,7 +105,16 @@ class ReadMealPhotoUseCase {
     MealPhoto photo, {
     String? localeCode,
   }) async {
-    final selection = await _credentials.readSelection();
+    final AiSelection? selection;
+    try {
+      selection = await _credentials.readSelection();
+    } catch (e) {
+      // Not `unavailable`: that says no provider is set up, which is not
+      // known here. The type alone is logged, because what the platform puts
+      // in the error is not ours to vouch for and this read carries the key.
+      _log.severe('Could not read the AI settings: ${e.runtimeType}');
+      return const MealPhotoFailed(MealPhotoFailure.transient);
+    }
     if (selection == null) {
       return const MealPhotoUnavailable();
     }

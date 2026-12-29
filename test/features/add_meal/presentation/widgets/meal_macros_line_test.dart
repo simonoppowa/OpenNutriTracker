@@ -9,7 +9,6 @@ import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.da
 import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_toggle_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/meal_item_card.dart';
 import 'package:opennutritracker/features/add_meal/presentation/widgets/meal_macros_line.dart';
-import 'package:opennutritracker/features/recipes/presentation/widgets/food_search_tab_view.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
@@ -110,8 +109,12 @@ void main() {
     usesImperialUnits: false,
   );
 
-  Widget pickable(MealEntity meal) =>
-      PickableMealCard(meal: meal, onTap: (_) {});
+  // The recipe ingredient picker's row.
+  Widget pickable(MealEntity meal) => MealItemCard(
+    mealEntity: meal,
+    usesImperialUnits: false,
+    onPicked: (_) {},
+  );
 
   group('MealMacrosLine text', () {
     testWidgets('a full set reads kcal then P / C / F per 100 g/ml', (
@@ -456,7 +459,11 @@ void main() {
       final meal = _meal(nutriments: _full);
       await pump(
         tester,
-        PickableMealCard(meal: meal, onTap: (m) => picked = m),
+        MealItemCard(
+          mealEntity: meal,
+          usesImperialUnits: false,
+          onPicked: (m) => picked = m,
+        ),
       );
 
       await tester.tap(find.text('100 g/ml · 250 kcal · P 30 · C 12 · F 14'));
