@@ -22,14 +22,24 @@ class RecentMealLoadedState extends RecentMealState {
   /// matches none of the foods there are (#576).
   final bool historyIsEmpty;
 
+  /// Those of [recentMeals] another profile shares (#1250), as opposed to
+  /// ones this profile logged. Only its own can be removed (#1198).
+  final Set<MealEntity> sharedMeals;
+
   const RecentMealLoadedState({
     required this.recentMeals,
     this.usesImperialUnits = false,
     this.historyIsEmpty = false,
+    this.sharedMeals = const {},
   });
 
   @override
-  List<Object?> get props => [recentMeals, usesImperialUnits, historyIsEmpty];
+  List<Object?> get props => [
+    recentMeals,
+    usesImperialUnits,
+    historyIsEmpty,
+    sharedMeals,
+  ];
 }
 
 class RecentMealFailedState extends RecentMealState {

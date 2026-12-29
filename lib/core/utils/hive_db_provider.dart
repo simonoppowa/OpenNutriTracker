@@ -5,21 +5,28 @@ import 'package:flutter/material.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/body_fat_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/custom_tracker_event_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/fasting_session_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/kept_barcode_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/prepared_food_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/profile_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/recipe_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/waist_log_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/water_intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/weight_log_dbo.dart';
 import 'package:opennutritracker/core/utils/hive_box_recovery.dart';
 import 'package:opennutritracker/core/utils/hive_storage_integrity_exception.dart';
 import 'package:opennutritracker/hive_registrar.g.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:synchronized/synchronized.dart';
 
 /// Owns every Hive box the app uses.
 ///
@@ -28,8 +35,9 @@ import 'package:path_provider/path_provider.dart';
 /// app-wide settings (theme, language, units, notifications, ...), and the
 /// reusable content libraries (custom meals, recipes, activity templates).
 /// The **per-profile** ones are each profile's own private data — the meal,
-/// activity, weight, water and fasting logs, tracked-day totals, the user's
-/// body stats, their favourites, and the personal nutrition goals in
+/// activity, weight, body fat, waist, water and fasting logs, tracked-day
+/// totals, the user's body stats, their favourites, the barcodes they kept to
+/// look up later, their custom trackers, and the personal nutrition goals in
 /// ConfigBox.
 ///
 /// Per-profile boxes are named by appending the active profile's
@@ -57,6 +65,10 @@ class HiveDBProvider extends ChangeNotifier {
   // #70 follow-up: saved Custom activity templates (name + typical kcal).
   static const customActivityTemplateBoxName = 'CustomActivityTemplateBox';
   static const weightLogBoxName = 'WeightLogBox';
+  // #1629: waist measurements, one per day.
+  static const waistLogBoxName = 'WaistLogBox';
+  // #1287: body fat readings, one per day.
+  static const bodyFatLogBoxName = 'BodyFatLogBox';
   // #32: per-entry water intake log keyed by uuid; one row per sip so the
   // dialog's "undo last" can roll a single entry back without losing the
   // rest of the day.
@@ -69,6 +81,21 @@ class HiveDBProvider extends ChangeNotifier {
   // list of what *this* person usually eats, unlike the shared custom-meal
   // and recipe libraries it may point into.
   static const favouriteMealBoxName = 'FavouriteMealBox';
+  // #1198: the diary entries whose foods the user removed from the add-meal
+  // Recently list, keyed by entry id. Per-profile, like the entries.
+  static const hiddenRecentBoxName = 'HiddenRecentBox';
+  // #745: food cooked ahead. Per-profile, because the portions left follow
+  // from the profile's own diary entries.
+  static const preparedFoodBoxName = 'PreparedFoodBox';
+
+  // #1692: barcodes scanned without a connection, kept to look up later.
+  // Per-profile, because each row is a diary entry in waiting.
+  static const keptBarcodeBoxName = 'KeptBarcodeBox';
+
+  // #1304: what the user counts under names of their own, and each time they
+  // did. Two boxes, so logging does not rewrite the tracker.
+  static const customTrackerBoxName = 'CustomTrackerBox';
+  static const customTrackerEventBoxName = 'CustomTrackerEventBox';
   // #471: registry of profiles. Global — shared across every profile so
   // the app can enumerate and switch profiles before any one of them is
   // active.
@@ -90,9 +117,16 @@ class HiveDBProvider extends ChangeNotifier {
     userBoxName,
     trackedDayBoxName,
     weightLogBoxName,
+    waistLogBoxName,
+    bodyFatLogBoxName,
     waterIntakeBoxName,
     fastingBoxName,
     favouriteMealBoxName,
+    hiddenRecentBoxName,
+    preparedFoodBoxName,
+    keptBarcodeBoxName,
+    customTrackerBoxName,
+    customTrackerEventBoxName,
   ];
 
   // The only boxes that hold nothing the user entered: what a search or a scan
@@ -127,16 +161,39 @@ class HiveDBProvider extends ChangeNotifier {
   Box<UserDBO>? _userBox;
   Box<TrackedDayDBO>? _trackedDayBox;
   Box<WeightLogDBO>? _weightLogBox;
+  Box<WaistLogDBO>? _waistLogBox;
+  Box<BodyFatLogDBO>? _bodyFatLogBox;
   Box<WaterIntakeDBO>? _waterIntakeBox;
   Box<FastingSessionDBO>? _fastingBox;
   Box<FavouriteMealDBO>? _favouriteMealBox;
+  Box<DateTime>? _hiddenRecentBox;
+  Box<PreparedFoodDBO>? _preparedFoodBox;
+  Box<KeptBarcodeDBO>? _keptBarcodeBox;
+  Box<CustomTrackerDBO>? _customTrackerBox;
+  Box<CustomTrackerEventDBO>? _customTrackerEventBox;
 
   late final HiveAesCipher _cipher;
   String _activeProfileId = '';
   String _activeBoxSuffix = '';
   bool _switching = false;
 
+  /// How many callers are using each box opened for a profile other than the
+  /// active one. Hive hands every opener the same box, so it may close only
+  /// when the last of them is done with it.
+  final _scopedBoxUsers = <String, int>{};
+
+  /// Held while per-profile boxes open or close. Hive still hands out a box
+  /// that has begun to close, so a profile switched to or copied into just
+  /// then would be left with a dead one.
+  final _boxSetLock = Lock();
+  int _otherProfilesRevision = 0;
+
   String get activeProfileId => _activeProfileId;
+
+  /// Changes whenever another profile's boxes may have changed: a profile
+  /// switch, a profile's deletion, or a box opened to be written. What was
+  /// read from those boxes stays true for as long as this does (#1250).
+  int get otherProfilesRevision => _otherProfilesRevision;
 
   Box<ConfigDBO> get configBox => _requireBox(_configBox, configBoxName);
   Box<IntakeDBO> get intakeBox => _requireBox(_intakeBox, intakeBoxName);
@@ -147,12 +204,28 @@ class HiveDBProvider extends ChangeNotifier {
       _requireBox(_trackedDayBox, trackedDayBoxName);
   Box<WeightLogDBO> get weightLogBox =>
       _requireBox(_weightLogBox, weightLogBoxName);
+  Box<WaistLogDBO> get waistLogBox =>
+      _requireBox(_waistLogBox, waistLogBoxName);
+  Box<BodyFatLogDBO> get bodyFatLogBox =>
+      _requireBox(_bodyFatLogBox, bodyFatLogBoxName);
   Box<WaterIntakeDBO> get waterIntakeBox =>
       _requireBox(_waterIntakeBox, waterIntakeBoxName);
   Box<FastingSessionDBO> get fastingBox =>
       _requireBox(_fastingBox, fastingBoxName);
   Box<FavouriteMealDBO> get favouriteMealBox =>
       _requireBox(_favouriteMealBox, favouriteMealBoxName);
+  Box<DateTime> get hiddenRecentBox =>
+      _requireBox(_hiddenRecentBox, hiddenRecentBoxName);
+  Box<PreparedFoodDBO> get preparedFoodBox =>
+      _requireBox(_preparedFoodBox, preparedFoodBoxName);
+
+  Box<KeptBarcodeDBO> get keptBarcodeBox =>
+      _requireBox(_keptBarcodeBox, keptBarcodeBoxName);
+
+  Box<CustomTrackerDBO> get customTrackerBox =>
+      _requireBox(_customTrackerBox, customTrackerBoxName);
+  Box<CustomTrackerEventDBO> get customTrackerEventBox =>
+      _requireBox(_customTrackerEventBox, customTrackerEventBoxName);
 
   Box<T> _requireBox<T>(Box<T>? box, String name) {
     if (_switching) {
@@ -228,11 +301,25 @@ class HiveDBProvider extends ChangeNotifier {
   }
 
   /// Opens the per-profile box-set for [profileId] / [boxSuffix] and
-  /// marks it active. Used once at startup for the active profile.
+  /// marks it active. Used at startup for the active profile.
+  ///
+  /// When a box cannot be opened, no profile is active afterwards and
+  /// [activeProfileId] is empty: every per-profile getter throws rather than
+  /// handing out the boxes that did open.
   Future<void> openProfileBoxes(String profileId, String boxSuffix) async {
     _activeProfileId = profileId;
     _activeBoxSuffix = boxSuffix;
-    await _openActiveProfileBoxes();
+    try {
+      await _openActiveProfileBoxes();
+    } catch (_) {
+      _activeProfileId = '';
+      try {
+        await _closeActiveProfileBoxes();
+      } catch (_) {
+        // What kept the profile from opening is the error to report.
+      }
+      rethrow;
+    }
   }
 
   /// Closes the current profile's box-set and opens [profileId]'s. The
@@ -240,15 +327,22 @@ class HiveDBProvider extends ChangeNotifier {
   /// hitting a half-open box. A second call while the first is still
   /// in-flight is silently ignored to avoid interleaving close/open
   /// cycles.
+  ///
+  /// A failure leaves no profile active, as in [openProfileBoxes]. Going back
+  /// to the previous one is up to the caller, `SwitchProfileUsecase`.
   Future<void> switchProfile(String profileId, String boxSuffix) async {
     if (profileId == _activeProfileId) return;
     if (_switching) return;
     _switching = true;
+    _otherProfilesRevision++;
     try {
-      await _closeActiveProfileBoxes();
-      _activeProfileId = profileId;
-      _activeBoxSuffix = boxSuffix;
-      await _openActiveProfileBoxes();
+      await _boxSetLock.synchronized(() async {
+        await _closeActiveProfileBoxes();
+        await openProfileBoxes(profileId, boxSuffix);
+      });
+    } catch (_) {
+      _activeProfileId = '';
+      rethrow;
     } finally {
       _switching = false;
     }
@@ -269,12 +363,31 @@ class HiveDBProvider extends ChangeNotifier {
     _weightLogBox = await _openEncryptedBox(
       boxNameFor(weightLogBoxName, suffix),
     );
+    _waistLogBox = await _openEncryptedBox(boxNameFor(waistLogBoxName, suffix));
+    _bodyFatLogBox = await _openEncryptedBox(
+      boxNameFor(bodyFatLogBoxName, suffix),
+    );
     _waterIntakeBox = await _openEncryptedBox(
       boxNameFor(waterIntakeBoxName, suffix),
     );
     _fastingBox = await _openEncryptedBox(boxNameFor(fastingBoxName, suffix));
     _favouriteMealBox = await _openEncryptedBox(
       boxNameFor(favouriteMealBoxName, suffix),
+    );
+    _hiddenRecentBox = await _openEncryptedBox(
+      boxNameFor(hiddenRecentBoxName, suffix),
+    );
+    _preparedFoodBox = await _openEncryptedBox(
+      boxNameFor(preparedFoodBoxName, suffix),
+    );
+    _keptBarcodeBox = await _openEncryptedBox(
+      boxNameFor(keptBarcodeBoxName, suffix),
+    );
+    _customTrackerBox = await _openEncryptedBox(
+      boxNameFor(customTrackerBoxName, suffix),
+    );
+    _customTrackerEventBox = await _openEncryptedBox(
+      boxNameFor(customTrackerEventBoxName, suffix),
     );
   }
 
@@ -286,9 +399,16 @@ class HiveDBProvider extends ChangeNotifier {
       if (_userBox != null) _userBox!.close(),
       if (_trackedDayBox != null) _trackedDayBox!.close(),
       if (_weightLogBox != null) _weightLogBox!.close(),
+      if (_waistLogBox != null) _waistLogBox!.close(),
+      if (_bodyFatLogBox != null) _bodyFatLogBox!.close(),
       if (_waterIntakeBox != null) _waterIntakeBox!.close(),
       if (_fastingBox != null) _fastingBox!.close(),
       if (_favouriteMealBox != null) _favouriteMealBox!.close(),
+      if (_hiddenRecentBox != null) _hiddenRecentBox!.close(),
+      if (_preparedFoodBox != null) _preparedFoodBox!.close(),
+      if (_keptBarcodeBox != null) _keptBarcodeBox!.close(),
+      if (_customTrackerBox != null) _customTrackerBox!.close(),
+      if (_customTrackerEventBox != null) _customTrackerEventBox!.close(),
     ]);
     _configBox = null;
     _intakeBox = null;
@@ -296,15 +416,18 @@ class HiveDBProvider extends ChangeNotifier {
     _userBox = null;
     _trackedDayBox = null;
     _weightLogBox = null;
+    _waistLogBox = null;
+    _bodyFatLogBox = null;
     _waterIntakeBox = null;
     _fastingBox = null;
     _favouriteMealBox = null;
+    _hiddenRecentBox = null;
+    _preparedFoodBox = null;
+    _keptBarcodeBox = null;
+    _customTrackerBox = null;
+    _customTrackerEventBox = null;
   }
 
-  /// Opens (or returns the already-open) box for an arbitrary profile
-  /// suffix, using the shared encryption cipher. Used to read/write a
-  /// profile other than the active one — e.g. copying a meal into another
-  /// profile — without disturbing the active box-set.
   Future<Box<E>> _openEncryptedBox<E>(String name) async {
     try {
       return await Hive.openBox<E>(
@@ -377,8 +500,21 @@ class HiveDBProvider extends ChangeNotifier {
     }
   }
 
+  /// Opens (or returns the already-open) box for an arbitrary profile
+  /// suffix, using the shared encryption cipher. Used to read/write a
+  /// profile other than the active one — e.g. copying a meal into another
+  /// profile — without disturbing the active box-set.
   Future<Box<E>> openScopedBox<E>(String baseName, String boxSuffix) {
-    return _openEncryptedBox<E>(boxNameFor(baseName, boxSuffix));
+    _otherProfilesRevision++;
+    return _boxSetLock.synchronized(
+      () => _acquireScopedBox<E>(boxNameFor(baseName, boxSuffix)),
+    );
+  }
+
+  Future<Box<E>> _acquireScopedBox<E>(String name) async {
+    final box = await _openEncryptedBox<E>(name);
+    _scopedBoxUsers[name] = (_scopedBoxUsers[name] ?? 0) + 1;
+    return box;
   }
 
   /// Closes a box previously opened via [openScopedBox]. Callers that open a
@@ -387,13 +523,50 @@ class HiveDBProvider extends ChangeNotifier {
   /// stay resident — mirroring how switching profiles closes the outgoing
   /// box-set. A no-op if the box isn't open.
   ///
-  /// [openScopedBox] hands back the box that is already open, so a box
-  /// another caller is using would be closed under it: open, use and close
-  /// a scoped box inside `withTrackedDayLock`.
-  Future<void> closeScopedBox<E>(String baseName, String boxSuffix) async {
+  /// The box stays open while another caller still uses it, or when its
+  /// profile has become the active one in the meantime. Whoever writes to a
+  /// profile's boxes still opens, uses and closes them inside
+  /// `withTrackedDayLock`, so that two changes do not mix.
+  Future<void> closeScopedBox<E>(String baseName, String boxSuffix) {
+    _otherProfilesRevision++;
+    return _releaseScopedBox<E>(baseName, boxSuffix);
+  }
+
+  Future<void> _releaseScopedBox<E>(String baseName, String boxSuffix) =>
+      _boxSetLock.synchronized(() async {
+        final name = boxNameFor(baseName, boxSuffix);
+        final usersLeft = (_scopedBoxUsers.remove(name) ?? 1) - 1;
+        if (usersLeft > 0) {
+          _scopedBoxUsers[name] = usersLeft;
+          return;
+        }
+        final belongsToActive =
+            _activeProfileId.isNotEmpty && boxSuffix == _activeBoxSuffix;
+        if (!belongsToActive && Hive.isBoxOpen(name)) {
+          await Hive.box<E>(name).close();
+        }
+      });
+
+  /// Runs [read] on a box of a profile that need not be active, and closes
+  /// the box again. Returns null, and creates nothing on disk, when that
+  /// profile has no such box. Throws when the box cannot be opened.
+  ///
+  /// [read] must not write; see [openScopedBox] for that.
+  Future<R?> readScopedBox<E, R>(
+    String baseName,
+    String boxSuffix,
+    R Function(Box<E> box) read,
+  ) async {
     final name = boxNameFor(baseName, boxSuffix);
-    if (Hive.isBoxOpen(name)) {
-      await Hive.box<E>(name).close();
+    final box = await _boxSetLock.synchronized(
+      () async =>
+          await Hive.boxExists(name) ? await _acquireScopedBox<E>(name) : null,
+    );
+    if (box == null) return null;
+    try {
+      return read(box);
+    } finally {
+      await _releaseScopedBox<E>(baseName, boxSuffix);
     }
   }
 
@@ -402,9 +575,12 @@ class HiveDBProvider extends ChangeNotifier {
   /// first). The global cache and profile-registry boxes are never
   /// touched here.
   Future<void> deleteProfileBoxes(String boxSuffix) async {
-    for (final base in perProfileBoxNames) {
-      await Hive.deleteBoxFromDisk(boxNameFor(base, boxSuffix));
-    }
+    _otherProfilesRevision++;
+    await _boxSetLock.synchronized(() async {
+      for (final base in perProfileBoxNames) {
+        await Hive.deleteBoxFromDisk(boxNameFor(base, boxSuffix));
+      }
+    });
   }
 
   static List<int> generateNewHiveEncryptionKey() => Hive.generateSecureKey();

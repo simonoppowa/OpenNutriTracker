@@ -291,6 +291,23 @@ void main() {
       );
     });
 
+    testWidgets('counts one year in the singular', (tester) async {
+      final breakdown = KcalGoalBreakdownEntity.compute(
+        user: UserEntity(
+          birthday: DateTime.now().subtract(const Duration(days: 500)),
+          heightCM: 180,
+          weightKG: 80,
+          gender: UserGenderEntity.male,
+          goal: UserWeightGoalEntity.maintainWeight,
+          pal: UserPALEntity.active,
+        ),
+        totalKcalActivities: 0,
+      );
+      await _pump(tester, breakdown);
+
+      expect(find.text('1 year'), findsOneWidget);
+    });
+
     testWidgets('custom macro split is rendered with its own percentages', (
       tester,
     ) async {
@@ -306,6 +323,26 @@ void main() {
       expect(find.textContaining('× 40 % ÷ 4'), findsOneWidget);
       expect(find.textContaining('× 30 % ÷ 9'), findsOneWidget);
       expect(find.textContaining('× 30 % ÷ 4'), findsOneWidget);
+    });
+
+    testWidgets('gram macro goals show as set, without the split formula '
+        '(#642)', (tester) async {
+      final breakdown = KcalGoalBreakdownEntity.compute(
+        user: _buildUser(),
+        totalKcalActivities: 320,
+        macroGramGoals: (carbs: 20, protein: 120, fat: 140),
+      );
+      await _pump(tester, breakdown);
+
+      expect(
+        find.text(l10nEn.kcalGoalInfoMacroGramsExplanation),
+        findsOneWidget,
+      );
+      expect(find.text(l10nEn.kcalGoalInfoMacroExplanation), findsNothing);
+      expect(find.textContaining('% ÷'), findsNothing);
+      expect(find.text('20 g'), findsOneWidget);
+      expect(find.text('120 g'), findsOneWidget);
+      expect(find.text('140 g'), findsOneWidget);
     });
 
     // Edge-to-edge draws the navigation bar over the list; its end clears

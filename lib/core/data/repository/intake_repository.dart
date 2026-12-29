@@ -11,6 +11,13 @@ class IntakeRepository {
 
   IntakeRepository(this._intakeDataSource);
 
+  /// See [IntakeDataSource.listen].
+  void listen(void Function() onChange) => _intakeDataSource.listen(onChange);
+
+  /// See [IntakeDataSource.hasIntakeOn].
+  Future<bool> hasIntakeOn(DateTime day, int dayStartMinutes) =>
+      _intakeDataSource.hasIntakeOn(day, dayStartMinutes);
+
   Future<void> addIntake(IntakeEntity intakeEntity) async {
     final intakeDBO = IntakeDBO.fromIntakeEntity(intakeEntity);
 
@@ -25,6 +32,10 @@ class IntakeRepository {
     await _intakeDataSource.deleteIntakeFromId(intakeEntity.id);
   }
 
+  Future<void> deleteIntakes(Set<String> intakeIds) async {
+    await _intakeDataSource.deleteIntakes(intakeIds);
+  }
+
   Future<IntakeEntity?> updateIntake(
     String intakeId,
     Map<String, dynamic> fields,
@@ -36,6 +47,13 @@ class IntakeRepository {
   Future<List<IntakeDBO>> getAllIntakesDBO() async {
     return await _intakeDataSource.getAllIntakes();
   }
+
+  /// See [IntakeDataSource.moveIntake].
+  Future<bool> moveIntake(String intakeId, IntakeTypeEntity type) =>
+      _intakeDataSource.moveIntake(
+        intakeId,
+        IntakeTypeDBO.fromIntakeTypeEntity(type),
+      );
 
   Future<List<IntakeEntity>> getIntakeByDateAndType(
     IntakeTypeEntity intakeType,
@@ -55,13 +73,31 @@ class IntakeRepository {
         .toList();
   }
 
-  Future<List<IntakeEntity>> getRecentIntake() async {
-    final intakeList = await _intakeDataSource.getRecentlyAddedIntake();
+  /// See [IntakeDataSource.getRecentlyAddedIntake].
+  Future<List<IntakeEntity>> getRecentIntake({
+    bool Function(String intakeId)? isHidden,
+  }) async {
+    final intakeList = await _intakeDataSource.getRecentlyAddedIntake(
+      isHidden: isHidden,
+    );
 
     return intakeList
         .map((intakeDBO) => IntakeEntity.fromIntakeDBO(intakeDBO))
         .toList();
   }
+
+  /// What makes [meal] one row in the Recently list.
+  static String recentKeyOf(MealEntity meal) =>
+      IntakeDataSource.recentKeyFor(meal.code, meal.name);
+
+  /// The id of every entry behind [meal]'s row in the Recently list.
+  Future<List<String>> getIntakeIdsInRecentRow(MealEntity meal) {
+    return _intakeDataSource.getIntakeIdsByRecentKey(recentKeyOf(meal));
+  }
+
+  /// See [IntakeDataSource.getHiddenRecentKeys].
+  Set<String> getHiddenRecentKeys(bool Function(String intakeId) isHidden) =>
+      _intakeDataSource.getHiddenRecentKeys(isHidden);
 
   Future<IntakeEntity?> getIntakeById(String intakeId) async {
     final result = await _intakeDataSource.getIntakeById(intakeId);
@@ -113,4 +149,17 @@ class IntakeRepository {
     );
     return dbo == null ? null : IntakeEntity.fromIntakeDBO(dbo);
   }
+
+  /// Gives the active profile's entries logged with a custom meal the meal
+  /// as it is now (#1467). See [IntakeDataSource.replaceCustomMealOnIntakes].
+  Future<({int count, Future<void> Function() undo})>
+  replaceCustomMealOnIntakes({
+    required String mealKey,
+    required MealDBO toMeal,
+    required bool Function(IntakeDBO intake) where,
+  }) => _intakeDataSource.replaceCustomMealOnIntakes(
+    mealKey: mealKey,
+    toMeal: toMeal,
+    where: where,
+  );
 }

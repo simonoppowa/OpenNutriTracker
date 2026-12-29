@@ -3,6 +3,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
+import 'package:opennutritracker/core/data/repository/prepared_food_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
@@ -29,6 +30,9 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
   final FavouriteMealRepository _favouriteMealRepository; // #1307
   final OtherProfileDiariesUsecase _otherProfileDiaries; // #1421
 
+  /// Left out where a test has no prepared food (#745).
+  final PreparedFoodRepository? _preparedFoodRepository;
+
   bool _bulkDeleting = false;
 
   CustomMealsBloc(
@@ -38,8 +42,10 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
     this._addTrackedDayUsecase,
     this._mergeCustomMealsUseCase,
     this._favouriteMealRepository,
-    this._otherProfileDiaries,
-  ) : super(CustomMealsInitial()) {
+    this._otherProfileDiaries, {
+    PreparedFoodRepository? preparedFood,
+  }) : _preparedFoodRepository = preparedFood,
+       super(CustomMealsInitial()) {
     on<LoadCustomMealsEvent>((event, emit) async {
       // The bulk delete shows the list itself once it is done.
       if (_bulkDeleting) return;
@@ -76,14 +82,17 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
                 await _getIntakeUsecase.getCustomMealIntakes(),
                 _deleteIntakeUsecase.deleteIntake,
                 _addTrackedDayUsecase,
+                _preparedFoodRepository,
               );
             },
-            (intakeRepository, addTrackedDayUsecase) async => _deleteEntriesOf(
-              event.mealKey,
-              await intakeRepository.getCustomMealIntakes(),
-              intakeRepository.deleteIntake,
-              addTrackedDayUsecase,
-            ),
+            (intakeRepository, addTrackedDayUsecase, preparedFood) async =>
+                _deleteEntriesOf(
+                  event.mealKey,
+                  await intakeRepository.getCustomMealIntakes(),
+                  intakeRepository.deleteIntake,
+                  addTrackedDayUsecase,
+                  preparedFood,
+                ),
           );
           await _customMealDataSource.deleteCustomMeal(event.mealKey);
           return true;
@@ -202,10 +211,16 @@ class CustomMealsBloc extends Bloc<CustomMealsEvent, CustomMealsState> {
     List<IntakeEntity> customIntakes,
     Future<void> Function(IntakeEntity intake) deleteIntake,
     AddTrackedDayUsecase addTrackedDayUsecase,
+    PreparedFoodRepository? preparedFood,
   ) async {
     final toDelete = customIntakes
         .where((intake) => (intake.meal.code ?? intake.meal.name) == mealKey)
         .toList();
+    // The entries go because the meal does, not because the food is back in
+    // the fridge (#745).
+    await preparedFood?.keepPortionsEaten({
+      for (final intake in toDelete) intake.id,
+    });
     for (final intake in toDelete) {
       await deleteIntake(intake);
       await addTrackedDayUsecase.removeDayCaloriesTracked(

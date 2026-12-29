@@ -124,6 +124,7 @@ class _UnusedImportRecipesJson extends Fake
 Map<String, dynamic> _goalsJson() => {
   'version': 1,
   'kcalAdjustment': -300.0,
+  'fixedKcalGoal': 1750.0,
   'carbGoalPct': 0.4,
   'proteinGoalPct': 0.3,
   'fatGoalPct': 0.3,
@@ -330,6 +331,7 @@ void main() {
 
   Future<void> setCustomGoals() async {
     await config.setConfigKcalAdjustment(250);
+    await config.setConfigFixedKcalGoal(1900);
     await config.setConfigCarbGoalPct(0.5);
     await config.setConfigProteinGoalPct(0.25);
     await config.setConfigFatGoalPct(0.25);
@@ -347,6 +349,7 @@ void main() {
     final c = await config.getConfig();
     return {
       'kcalAdjustment': c.userKcalAdjustment,
+      'fixedKcalGoal': c.userFixedKcalGoal,
       'carbGoalPct': c.userCarbGoalPct,
       'proteinGoalPct': c.userProteinGoalPct,
       'fatGoalPct': c.userFatGoalPct,
@@ -355,6 +358,24 @@ void main() {
       'nutrientGoals': c.userNutrientGoals,
     };
   }
+
+  test('the per-meal targets switch is a device-wide view toggle: it is not '
+      'in the backup, and a restore leaves it as it is (#1642)', () async {
+    await setCustomGoals();
+    await config.setConfigShowMealKcalTargets(false);
+
+    final exported = GoalSettingsBackup.fromConfigDBO(await config.getConfig());
+    expect(exported.toJson().keys, isNot(contains('showMealKcalTargets')));
+
+    writeZip({
+      ExportImportBloc.goalSettingsJsonFileName: jsonEncode(_goalsJson()),
+    });
+    expect(await importJson(), isTrue);
+
+    final restored = await config.getConfig();
+    expect(restored.mealKcalSharesPct!['breakfast'], 25);
+    expect(restored.showMealKcalTargets, isFalse);
+  });
 
   test('a JSON export carries the goal settings, and importing it after a '
       'profile reset restores them', () async {
@@ -440,12 +461,49 @@ void main() {
 
       final restored = await goals();
       expect(restored['kcalAdjustment'], -300);
+      expect(restored['fixedKcalGoal'], 1750);
       expect(restored['carbGoalPct'], isNull);
       expect(restored['proteinGoalPct'], isNull);
       expect(restored['fatGoalPct'], isNull);
       expect(restored['dailyWaterGoalMl'], isNull);
     },
   );
+
+  // #671: a backup written before the fixed goal existed has no key for it.
+  // Like any other missing key it restores the default, which is the
+  // calculated goal, and the offset it does carry applies again.
+  test(
+    'goal settings without a fixed goal restore the calculated goal',
+    () async {
+      await setCustomGoals();
+      writeZip({
+        ExportImportBloc.goalSettingsJsonFileName: jsonEncode(
+          {..._goalsJson()}..remove('fixedKcalGoal'),
+        ),
+      });
+
+      expect(await importJson(), isTrue);
+
+      final restored = await goals();
+      expect(restored['fixedKcalGoal'], isNull);
+      expect(restored['kcalAdjustment'], -300);
+      expect(
+        await kcalGoal.getKcalGoal(),
+        isNot(1900),
+        reason: 'the fixed goal set before the import no longer applies',
+      );
+    },
+  );
+
+  test('a restored fixed goal is the daily goal', () async {
+    writeZip({
+      ExportImportBloc.goalSettingsJsonFileName: jsonEncode(_goalsJson()),
+    });
+
+    expect(await importJson(), isTrue);
+
+    expect(await kcalGoal.getKcalGoal(), 1750);
+  });
 
   // #1316: the nutrient goals new days start with travel in the file too.
   group('nutrient goals', () {
@@ -571,6 +629,18 @@ void main() {
         ..._goalsJson(),
         'kcalAdjustment': 5000,
       }),
+      'fixed goal is text': jsonEncode({
+        ..._goalsJson(),
+        'fixedKcalGoal': '1750',
+      }),
+      'fixed goal below the range': jsonEncode({
+        ..._goalsJson(),
+        'fixedKcalGoal': 0,
+      }),
+      'fixed goal above the range': jsonEncode({
+        ..._goalsJson(),
+        'fixedKcalGoal': 20000,
+      }),
       'macro split given in percent': jsonEncode({
         ..._goalsJson(),
         'carbGoalPct': 40,
@@ -605,6 +675,17 @@ void main() {
       'water goal not a whole number': jsonEncode({
         ..._goalsJson(),
         'dailyWaterGoalMl': 2600.5,
+      }),
+      'gram macro goals out of range (#642)': jsonEncode({
+        ..._goalsJson(),
+        'macroGoalsInGrams': true,
+        'carbGoalGrams': 20,
+        'proteinGoalGrams': 120,
+        'fatGoalGrams': 5000,
+      }),
+      'gram mode without gram goals (#642)': jsonEncode({
+        ..._goalsJson(),
+        'macroGoalsInGrams': true,
       }),
       'nutrient goals not an object': jsonEncode({
         ..._goalsJson(),
@@ -680,6 +761,16 @@ void main() {
           () => GoalSettingsBackup.fromJson({
             ..._goalsJson(),
             'kcalAdjustment': bad,
+          }),
+          throwsFormatException,
+        );
+      });
+
+      test('rejects a non-finite fixed goal ($bad)', () {
+        expect(
+          () => GoalSettingsBackup.fromJson({
+            ..._goalsJson(),
+            'fixedKcalGoal': bad,
           }),
           throwsFormatException,
         );
@@ -958,6 +1049,7 @@ void main() {
         'rejected on import', () {
       final stored = ConfigDBO.empty()
         ..userKcalAdjustment = 200
+        ..userFixedKcalGoal = 30
         ..userCarbGoalPct = 0.6
         ..userProteinGoalPct = 0.6
         ..userFatGoalPct = 0.6
@@ -970,6 +1062,7 @@ void main() {
       );
 
       expect(reread!.kcalAdjustment, 200);
+      expect(reread.fixedKcalGoal, isNull);
       expect(reread.carbGoalPct, isNull);
       expect(reread.proteinGoalPct, isNull);
       expect(reread.fatGoalPct, isNull);
@@ -981,6 +1074,7 @@ void main() {
         'the backup still encodes', () {
       for (final bad in [double.nan, double.infinity]) {
         final kcalStored = ConfigDBO.empty()..userKcalAdjustment = bad;
+        final fixedStored = ConfigDBO.empty()..userFixedKcalGoal = bad;
         final macroStored = ConfigDBO.empty()
           ..userCarbGoalPct = bad
           ..userProteinGoalPct = 0.3
@@ -989,7 +1083,10 @@ void main() {
         final kcalBackup = GoalSettingsBackup.fromConfigDBO(kcalStored);
         final macroBackup = GoalSettingsBackup.fromConfigDBO(macroStored);
 
+        final fixedBackup = GoalSettingsBackup.fromConfigDBO(fixedStored);
         expect(kcalBackup.kcalAdjustment, isNull, reason: '$bad');
+        expect(fixedBackup.fixedKcalGoal, isNull, reason: '$bad');
+        expect(() => jsonEncode(fixedBackup.toJson()), returnsNormally);
         expect(macroBackup.carbGoalPct, isNull, reason: '$bad');
         expect(macroBackup.proteinGoalPct, isNull, reason: '$bad');
         expect(macroBackup.fatGoalPct, isNull, reason: '$bad');
@@ -1007,13 +1104,62 @@ void main() {
       expect(GoalSettingsBackup.fromConfigDBO(stored).toJson().keys, {
         'version',
         'kcalAdjustment',
+        'fixedKcalGoal',
         'carbGoalPct',
         'proteinGoalPct',
         'fatGoalPct',
         'mealKcalSharesPct',
         'dailyWaterGoalMl',
+        'macroGoalsInGrams',
+        'carbGoalGrams',
+        'proteinGoalGrams',
+        'fatGoalGrams',
         'nutrientGoals',
       });
     });
+  });
+
+  test('gram macro goals travel in a JSON export and are restored after a '
+      'profile reset (#642)', () async {
+    await setCustomGoals();
+    await config.setConfigMacroGoalGrams(20, 120, 140);
+    final archive = await exporter.assembleArchive(
+      format: ExportFormat.json,
+      userActivityJsonFileName: ExportImportBloc.userActivityJsonFileName,
+      userIntakeJsonFileName: ExportImportBloc.userIntakeJsonFileName,
+      trackedDayJsonFileName: ExportImportBloc.trackedDayJsonFileName,
+      recipeJsonFileName: ExportImportBloc.recipeJsonFileName,
+      weightLogJsonFileName: ExportImportBloc.weightLogJsonFileName,
+      customActivityTemplateJsonFileName:
+          ExportImportBloc.customActivityTemplateJsonFileName,
+      goalSettingsJsonFileName: ExportImportBloc.goalSettingsJsonFileName,
+    );
+    writeArchive(archive);
+    await profileConfigBox.clear();
+    await config.initializeConfig();
+    expect(await macroGoal.getCarbsGoal(2000), 300);
+
+    expect(await importJson(), isTrue);
+
+    expect(await macroGoal.getCarbsGoal(2000), 20);
+    expect(await macroGoal.getProteinsGoal(2000), 120);
+    expect(await macroGoal.getFatsGoal(2000), 140);
+    // The split kept beside them comes back too.
+    expect((await config.getConfig()).userCarbGoalPct, 0.5);
+  });
+
+  test('a backup without gram goals turns them off, like any goal the file '
+      'leaves out (#642)', () async {
+    await config.setConfigMacroGoalGrams(20, 120, 140);
+    writeZip({
+      ExportImportBloc.goalSettingsJsonFileName: jsonEncode(_goalsJson()),
+    });
+
+    expect(await importJson(), isTrue);
+
+    final restored = await config.getConfig();
+    expect(restored.userMacroGoalsInGrams, isNull);
+    expect(restored.userCarbGoalGrams, isNull);
+    expect(await macroGoal.getCarbsGoal(2000), 2000 * 0.4 / 4);
   });
 }

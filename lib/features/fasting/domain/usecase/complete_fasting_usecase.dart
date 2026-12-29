@@ -5,16 +5,16 @@ import 'package:opennutritracker/features/fasting/domain/entity/fasting_session_
 /// timestamp field (`completedAt`) so the cancellation path and the natural
 /// completion path are recorded as different facts, without one being framed
 /// as success and the other as failure.
+///
+/// The end is the target time, not the moment the app noticed it: nobody may
+/// have opened the app for hours by then.
 class CompleteFastingUseCase {
   final FastingRepository _repository;
 
   CompleteFastingUseCase(this._repository);
 
-  Future<FastingSessionEntity> call(
-    FastingSessionEntity session, {
-    DateTime? now,
-  }) async {
-    final updated = session.copyWith(completedAt: now ?? DateTime.now());
+  Future<FastingSessionEntity> call(FastingSessionEntity session) async {
+    final updated = session.copyWith(completedAt: session.targetEnd);
     await _repository.updateSession(updated);
     return updated;
   }

@@ -86,6 +86,10 @@ class _KcalGoalInfoScreenState extends State<KcalGoalInfoScreen> {
               const SizedBox(height: Dimens.spacing12),
               _InputsCard(breakdown: breakdown),
               const SizedBox(height: Dimens.spacing12),
+              if (breakdown.usesFixedGoal) ...[
+                _FixedGoalCard(breakdown: breakdown),
+                const SizedBox(height: Dimens.spacing12),
+              ],
               _TdeeCard(breakdown: breakdown),
               const SizedBox(height: Dimens.spacing12),
               _AdjustmentCard(breakdown: breakdown),
@@ -351,6 +355,37 @@ class _ManualAdjustmentCard extends StatelessWidget {
   }
 }
 
+/// The fixed daily goal (#671), which replaces steps 1–3. Only shown when
+/// one is set.
+class _FixedGoalCard extends StatelessWidget {
+  final KcalGoalBreakdownEntity breakdown;
+
+  const _FixedGoalCard({required this.breakdown});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = S.of(context);
+    return _SectionCard(
+      title: l10n.kcalGoalInfoFixedSection,
+      children: [
+        Text(
+          l10n.kcalGoalInfoFixedExplanation,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        const Divider(height: Dimens.spacing20),
+        _ValueRow(
+          label: l10n.fixedKcalGoalLabel,
+          value: EnergyDisplay.formatWithUnit(
+            context,
+            breakdown.fixedKcalGoal!,
+          ),
+          emphasized: true,
+        ),
+      ],
+    );
+  }
+}
+
 /// Step 4 — today's logged exercise energy.
 class _ActivityCard extends StatelessWidget {
   final KcalGoalBreakdownEntity breakdown;
@@ -408,7 +443,9 @@ class _SummaryCard extends StatelessWidget {
           for (final row in summary.rows)
             _ValueRow(
               label: _termLabel(context, row.term),
-              value: row.term == KcalGoalSummaryTerm.maintenance
+              value:
+                  row.term == KcalGoalSummaryTerm.maintenance ||
+                      row.term == KcalGoalSummaryTerm.fixedGoal
                   ? _energyText(row.value, unit)
                   : _signedEnergyText(row.value, unit),
               valueKey: ValueKey('kcal-goal-summary-${row.term.name}'),
@@ -487,6 +524,8 @@ class _SummaryCard extends StatelessWidget {
             : l10n.kcalGoalInfoSummaryGoalRow(breakdown.goal.getName(context));
       case KcalGoalSummaryTerm.manualAdjustment:
         return l10n.settingsKcalAdjustmentLabel;
+      case KcalGoalSummaryTerm.fixedGoal:
+        return l10n.fixedKcalGoalLabel;
       case KcalGoalSummaryTerm.activities:
         return l10n.kcalGoalInfoSummaryActivitiesRow;
     }
@@ -515,18 +554,24 @@ class _MacroCard extends StatelessWidget {
       title: l10n.kcalGoalInfoMacroSection,
       children: [
         Text(
-          l10n.kcalGoalInfoMacroExplanation,
+          // #642: gram goals are the user's own, so there is no formula.
+          breakdown.macroGoalsInGrams
+              ? l10n.kcalGoalInfoMacroGramsExplanation
+              : l10n.kcalGoalInfoMacroExplanation,
           style: Theme.of(context).textTheme.bodyMedium,
         ),
-        const SizedBox(height: Dimens.spacing12),
-        _FormulaText.raw(
-          text: '${l10n.carbsLabel}: '
-              '${_macroLine(goalKcal, breakdown.carbsFractionGoal, MacroCalc.carbsKcalPerGram, breakdown.carbsGoalGrams)}\n'
-              '${l10n.fatLabel}: '
-              '${_macroLine(goalKcal, breakdown.fatsFractionGoal, MacroCalc.fatKcalPerGram, breakdown.fatsGoalGrams)}\n'
-              '${l10n.proteinLabel}: '
-              '${_macroLine(goalKcal, breakdown.proteinsFractionGoal, MacroCalc.proteinKcalPerGram, breakdown.proteinsGoalGrams)}',
-        ),
+        if (!breakdown.macroGoalsInGrams) ...[
+          const SizedBox(height: Dimens.spacing12),
+          _FormulaText.raw(
+            text:
+                '${l10n.carbsLabel}: '
+                '${_macroLine(goalKcal, breakdown.carbsFractionGoal, MacroCalc.carbsKcalPerGram, breakdown.carbsGoalGrams)}\n'
+                '${l10n.fatLabel}: '
+                '${_macroLine(goalKcal, breakdown.fatsFractionGoal, MacroCalc.fatKcalPerGram, breakdown.fatsGoalGrams)}\n'
+                '${l10n.proteinLabel}: '
+                '${_macroLine(goalKcal, breakdown.proteinsFractionGoal, MacroCalc.proteinKcalPerGram, breakdown.proteinsGoalGrams)}',
+          ),
+        ],
         const Divider(height: Dimens.spacing20),
         _ValueRow(
           label: l10n.carbsLabel,
