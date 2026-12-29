@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/data/data_source/favourite_meal_data_sourc
 import 'package:opennutritracker/core/data/data_source/kept_barcode_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_service.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_service_factory.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_tracker_data_source.dart';
@@ -77,6 +78,7 @@ import 'package:opennutritracker/core/domain/usecase/get_custom_trackers_usecase
 import 'package:opennutritracker/core/domain/usecase/get_favourite_meals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_recent_ingredients_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/hide_recent_meal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/mix_in_shared_recent_foods_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_breakdown_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
@@ -657,7 +659,10 @@ Future<void> initLocator({
     ),
   );
   locator.registerLazySingleton<GetIntakeUsecase>(
-    () => GetIntakeUsecase(locator(), locator()),
+    () => GetIntakeUsecase(locator(), locator(), locator()),
+  );
+  locator.registerLazySingleton<HideRecentMealUsecase>(
+    () => HideRecentMealUsecase(locator(), locator()),
   );
   locator.registerLazySingleton<GetLoggedDaysUsecase>(
     () => GetLoggedDaysUsecase(locator()),
@@ -1025,6 +1030,9 @@ Future<void> initLocator({
   );
   locator.registerLazySingleton<WeightLogDataSource>(
     () => WeightLogDataSource(hiveDBProvider),
+  );
+  locator.registerLazySingleton<HiddenRecentDataSource>(
+    () => HiddenRecentDataSource(hiveDBProvider),
   );
   locator.registerLazySingleton<WaistLogDataSource>(
     () => WaistLogDataSource(hiveDBProvider),

@@ -73,13 +73,31 @@ class IntakeRepository {
         .toList();
   }
 
-  Future<List<IntakeEntity>> getRecentIntake() async {
-    final intakeList = await _intakeDataSource.getRecentlyAddedIntake();
+  /// See [IntakeDataSource.getRecentlyAddedIntake].
+  Future<List<IntakeEntity>> getRecentIntake({
+    bool Function(String intakeId)? isHidden,
+  }) async {
+    final intakeList = await _intakeDataSource.getRecentlyAddedIntake(
+      isHidden: isHidden,
+    );
 
     return intakeList
         .map((intakeDBO) => IntakeEntity.fromIntakeDBO(intakeDBO))
         .toList();
   }
+
+  /// What makes [meal] one row in the Recently list.
+  static String recentKeyOf(MealEntity meal) =>
+      IntakeDataSource.recentKeyFor(meal.code, meal.name);
+
+  /// The id of every entry behind [meal]'s row in the Recently list.
+  Future<List<String>> getIntakeIdsInRecentRow(MealEntity meal) {
+    return _intakeDataSource.getIntakeIdsByRecentKey(recentKeyOf(meal));
+  }
+
+  /// See [IntakeDataSource.getHiddenRecentKeys].
+  Set<String> getHiddenRecentKeys(bool Function(String intakeId) isHidden) =>
+      _intakeDataSource.getHiddenRecentKeys(isHidden);
 
   Future<IntakeEntity?> getIntakeById(String intakeId) async {
     final result = await _intakeDataSource.getIntakeById(intakeId);

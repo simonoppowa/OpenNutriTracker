@@ -43,6 +43,7 @@ class FakeHiveDBProvider extends HiveDBProvider {
   final Box<WaterIntakeDBO>? _waterIntakeBox;
   final Box<FastingSessionDBO>? _fastingBox;
   final Box<FavouriteMealDBO>? _favouriteMealBox;
+  final Box<DateTime>? _hiddenRecentBox;
   final Box<PreparedFoodDBO>? _preparedFoodBox;
   final Box<KeptBarcodeDBO>? _keptBarcodeBox;
   final Box<CustomTrackerDBO>? _customTrackerBox;
@@ -76,6 +77,7 @@ class FakeHiveDBProvider extends HiveDBProvider {
     Box<WaterIntakeDBO>? waterIntakeBox,
     Box<FastingSessionDBO>? fastingBox,
     Box<FavouriteMealDBO>? favouriteMealBox,
+    Box<DateTime>? hiddenRecentBox,
     Box<PreparedFoodDBO>? preparedFoodBox,
     Box<KeptBarcodeDBO>? keptBarcodeBox,
     Box<CustomTrackerDBO>? customTrackerBox,
@@ -97,6 +99,7 @@ class FakeHiveDBProvider extends HiveDBProvider {
         _waterIntakeBox = waterIntakeBox,
         _fastingBox = fastingBox,
         _favouriteMealBox = favouriteMealBox,
+        _hiddenRecentBox = hiddenRecentBox,
         _preparedFoodBox = preparedFoodBox,
         _keptBarcodeBox = keptBarcodeBox,
         _customTrackerBox = customTrackerBox,
@@ -143,6 +146,8 @@ class FakeHiveDBProvider extends HiveDBProvider {
   Box<FastingSessionDBO> get fastingBox => _require(_fastingBox);
   @override
   Box<FavouriteMealDBO> get favouriteMealBox => _require(_favouriteMealBox);
+  @override
+  Box<DateTime> get hiddenRecentBox => _require(_hiddenRecentBox);
   @override
   Box<PreparedFoodDBO> get preparedFoodBox => _require(_preparedFoodBox);
 

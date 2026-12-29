@@ -183,6 +183,7 @@ void main() {
       db().waterIntakeBox,
       db().fastingBox,
       db().favouriteMealBox,
+      db().hiddenRecentBox,
       db().preparedFoodBox,
       db().keptBarcodeBox,
       db().customTrackerBox,
@@ -201,11 +202,13 @@ void main() {
     expect(nothingOpen, isEmpty);
   }
 
-  // Opened in this order: the first, one in the middle, and the last.
+  // Opened in this order: the first, three in the middle, and the last.
   for (final base in [
     HiveDBProvider.configBoxName,
     HiveDBProvider.trackedDayBoxName,
     HiveDBProvider.favouriteMealBoxName,
+    HiveDBProvider.hiddenRecentBoxName,
+    HiveDBProvider.preparedFoodBoxName,
   ]) {
     test('a damaged $base leaves the app in the profile it was in', () async {
       final repair = damage(base, ben);

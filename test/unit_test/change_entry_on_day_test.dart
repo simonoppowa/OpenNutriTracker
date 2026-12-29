@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/box_put_back.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
@@ -260,7 +261,11 @@ void main() {
         'again', () async {
       await addToast();
       final undo = UndoIntakeUsecase(
-        GetIntakeUsecase(intakes, RecipeRepository(RecipeDataSource(db))),
+        GetIntakeUsecase(
+          intakes,
+          RecipeRepository(RecipeDataSource(db)),
+          HiddenRecentDataSource(db),
+        ),
         DeleteIntakeUsecase(intakes),
         trackedDays,
       );
