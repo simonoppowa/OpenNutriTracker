@@ -120,13 +120,17 @@ void main() {
 
     testWidgets('the edit dialog starts from the real weight', (tester) async {
       await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: const [S.delegate],
-          supportedLocales: S.supportedLocales,
-          home: Scaffold(
-            body: EditDialog(
-              intakeEntity: _weighed(),
-              usesImperialUnits: false,
+        // The dialog shows the entry's energy in the user's unit.
+        ChangeNotifierProvider<EnergyUnitProvider>(
+          create: (_) => EnergyUnitProvider(),
+          child: MaterialApp(
+            localizationsDelegates: const [S.delegate],
+            supportedLocales: S.supportedLocales,
+            home: Scaffold(
+              body: EditDialog(
+                intakeEntity: _weighed(),
+                usesImperialUnits: false,
+              ),
             ),
           ),
         ),

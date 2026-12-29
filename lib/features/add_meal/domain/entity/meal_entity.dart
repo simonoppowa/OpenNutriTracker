@@ -184,6 +184,11 @@ class MealEntity extends Equatable {
   /// The amount a [fixedTotals] meal is logged at.
   static const double fixedTotalsBasis = 100;
 
+  /// Whether Open Food Facts can be asked for this meal again: it came from
+  /// there and has a barcode.
+  bool get hasOffBarcode =>
+      source == MealSourceEntity.off && (code ?? '').isNotEmpty;
+
   bool get isLiquid => liquidUnits.contains(mealUnit);
 
   bool get isSolid => solidUnits.contains(mealUnit);

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/page_load_error.dart';
 import 'package:opennutritracker/core/presentation/widgets/delete_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/edit_activity_dialog.dart';
 import 'package:opennutritracker/core/presentation/widgets/edit_dialog.dart';
@@ -14,10 +17,12 @@ import 'package:opennutritracker/core/utils/calc/met_calc.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:opennutritracker/features/diary/presentation/period_summary_screen.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/diary_table_calendar.dart';
 import 'package:opennutritracker/features/diary/presentation/widgets/day_info_widget.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
@@ -110,6 +115,8 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
           _diaryBloc.add(const LoadDiaryYearEvent());
         } else if (state is DiaryLoadingState) {
           return _getLoadingContent();
+        } else if (state is DiaryFailedState) {
+          return _getFailedContent(context);
         } else if (state is DiaryLoadedState) {
           return _getLoadedContent(
             context,
@@ -137,6 +144,22 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
   Widget _getLoadingContent() =>
       const Center(child: CircularProgressIndicator());
 
+  Widget _getFailedContent(BuildContext context) {
+    // The + button still logs to a picked day, and without the calendar
+    // nothing else says which one that is.
+    final pickedDay = _pickedDay.value;
+    return PageLoadError(
+      title: pickedDay == null
+          ? null
+          : DateFormat.yMMMMEEEEd(
+              Localizations.localeOf(context).toLanguageTag(),
+            ).format(pickedDay),
+      // The day view too: what broke the calendar's load often broke its.
+      onRetry: _refreshPageOnDayChange,
+      retryIdentifier: 'diary-retry',
+    );
+  }
+
   Widget _getLoadedContent(
     BuildContext context,
     Map<String, TrackedDayEntity> trackedDaysMap,
@@ -157,18 +180,37 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
           selectedDate: _selectedDate,
           focusedDate: _focusedDate,
         ),
-        if (!DateUtils.isSameDay(_selectedDate, _currentDate))
-          Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.only(right: Dimens.spacing8),
-              child: IconButton(
-                icon: const Icon(Icons.today_rounded),
-                tooltip: S.of(context).diaryGoToTodayLabel,
-                onPressed: () => _onDateSelected(_currentDate, trackedDaysMap),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Dimens.spacing8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Semantics(
+                    identifier: 'diary-period-summary',
+                    child: TextButton.icon(
+                      onPressed: _openPeriodSummary,
+                      icon: const Icon(Icons.date_range_rounded),
+                      label: Text(
+                        S.of(context).periodSummaryLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ),
+              if (!DateUtils.isSameDay(_selectedDate, _currentDate))
+                IconButton(
+                  icon: const Icon(Icons.today_rounded),
+                  tooltip: S.of(context).diaryGoToTodayLabel,
+                  onPressed: () =>
+                      _onDateSelected(_currentDate, trackedDaysMap),
+                ),
+            ],
           ),
+        ),
         const SizedBox(height: Dimens.spacing8),
         // Swipe horizontally on the day's detail to step a day back / forward.
         GestureDetector(
@@ -181,6 +223,23 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
                 _calendarDayBloc.add(LoadCalendarDayEvent(_selectedDate));
               } else if (state is CalendarDayLoading) {
                 return _getLoadingContent();
+              } else if (state is CalendarDayFailed) {
+                return Padding(
+                  // The bottom keeps Retry clear of the + button.
+                  padding: const EdgeInsets.fromLTRB(
+                    Dimens.spacing16,
+                    0,
+                    Dimens.spacing16,
+                    Dimens.spacing32,
+                  ),
+                  child: ErrorDialog(
+                    errorText: S.of(context).errorLoadingData,
+                    onRefreshPressed: () => _calendarDayBloc.add(
+                      LoadCalendarDayEvent(_selectedDate),
+                    ),
+                    retryIdentifier: 'diary-day-retry',
+                  ),
+                );
               } else if (state is CalendarDayLoaded) {
                 return DayInfoWidget(
                 trackedDayEntity: state.trackedDayEntity,
@@ -221,6 +280,14 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
       ],
     );
   }
+
+  void _openPeriodSummary() => Navigator.of(context).pushNamed(
+    NavigationOptions.periodSummaryRoute,
+    arguments: PeriodSummaryScreenArguments(
+      today: _currentDate,
+      selectedDay: _selectedDate,
+    ),
+  );
 
   void _onDaySwipe(
     DragEndDetails details,
@@ -636,6 +703,9 @@ class _DiaryPageState extends State<DiaryPage> with WidgetsBindingObserver {
   }
 
   void _refreshPageOnDayChange() {
+    // Null in a Diary that never loaded: [_followToday] has to move the day
+    // view loaded here if the calendar's load finds another today.
+    _loadedToday ??= _currentDate;
     // #139: refresh unconditionally on resume so any day-boundary
     // setting change while the app was backgrounded is picked up.
     // The cost is one extra LoadDiaryYearEvent (already cheap) plus a

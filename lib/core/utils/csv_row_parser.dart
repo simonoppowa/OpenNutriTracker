@@ -123,4 +123,18 @@ class CsvRowParser {
     if (trimmed.isEmpty) return null;
     return double.tryParse(trimmed.replaceAll(',', '.'));
   }
+
+  /// The first of [columns] whose cell in [row] is `NaN`, `Infinity` or a
+  /// number too large for a double (`1e999`), or null when there is none.
+  /// [parseDoubleOrNull] reads those as numbers, but nothing can be added
+  /// up with them. A cell without any number in it is left to the caller.
+  static String? firstNotFinite(
+    Map<String, String> row,
+    Iterable<String> columns,
+  ) {
+    for (final column in columns) {
+      if (parseDoubleOrNull(row[column])?.isFinite == false) return column;
+    }
+    return null;
+  }
 }

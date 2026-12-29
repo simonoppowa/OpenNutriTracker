@@ -124,4 +124,17 @@ class IntakeRepository {
     );
     return dbo == null ? null : IntakeEntity.fromIntakeDBO(dbo);
   }
+
+  /// Gives the active profile's entries logged with a custom meal the meal
+  /// as it is now (#1467). See [IntakeDataSource.replaceCustomMealOnIntakes].
+  Future<({int count, Future<void> Function() undo})>
+  replaceCustomMealOnIntakes({
+    required String mealKey,
+    required MealDBO toMeal,
+    required bool Function(IntakeDBO intake) where,
+  }) => _intakeDataSource.replaceCustomMealOnIntakes(
+    mealKey: mealKey,
+    toMeal: toMeal,
+    where: where,
+  );
 }

@@ -15,6 +15,8 @@ import 'package:opennutritracker/features/recipes/presentation/widgets/ingredien
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
+import '../../helpers/test_l10n.dart';
+
 class _FakeRecipeRepository implements RecipeRepository {
   @override
   Future<void> saveRecipe(RecipeEntity recipe) async {}
@@ -263,7 +265,11 @@ void main() {
     testWidgets('leaves it as it is when no weight is typed', (tester) async {
       final stored = _weightless(_bread(servingSize: ''));
       await open(tester, stored);
-      await confirm(tester);
+      await tester.tap(find.text(l10nEn.addLabel));
+      await tester.pumpAndSettle();
+      expect(find.text(l10nEn.bulkAddRowQuantityTooSmall), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       expect(ingredient(), stored);
       expect(bloc.state.savedContent, bloc.loadedState!.savedContent);
     });

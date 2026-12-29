@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/csv_row_parser.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/web_url.dart';
+import 'package:opennutritracker/core/utils/strict_import_values.dart';
 
 /// Serializes the three exportable Hive datasets (intakes, user activities,
 /// tracked days) to flat CSV alongside the existing JSON export. The same
@@ -300,6 +301,7 @@ class CsvDataExporter {
         dataVersion: _double(row['meal_data_version'])?.toInt(),
         fixedTotals: row['meal_fixed_totals']?.trim() == 'true' ? true : null,
       );
+      _checkDate(row, 'date_time');
       final loggedAt = _loggedAt(row, 'date_time');
       out.add(
         IntakeDBO(
@@ -336,6 +338,7 @@ class CsvDataExporter {
         tags,
         _parsePhysicalActivityType(row['type']),
       );
+      _checkDate(row, 'date');
       final loggedAt = _loggedAt(row, 'date');
       out.add(
         UserActivityDBO(
@@ -362,6 +365,7 @@ class CsvDataExporter {
     final out = <TrackedDayDBO>[];
     for (var i = 1; i < rows.length; i++) {
       final row = _zip(header, rows[i]);
+      _checkDate(row, 'day');
       out.add(
         TrackedDayDBO(
           day: DateTime.parse((row['day'] ?? '').trim()),
@@ -438,11 +442,16 @@ class CsvDataExporter {
   }
 
   /// [CsvRowParser.parseDoubleOrNull], but a value that parses to a
-  /// non-finite number (`Infinity`, `NaN`) is an error rather than a
-  /// number: Dart parses those words, yet no export writes them, and
+  /// non-finite number (`1e999`, `NaN`) is an error rather than a
+  /// number: Dart parses those, yet no export writes them, and
   /// stored on the device one would make the next JSON export throw. The
   /// import rejects the whole archive for it, before writing anything.
+  ///
+  /// `Infinity` is the exception. Builds up to 2.4.0 wrote that word for an
+  /// infinite value they had stored, and their backups must import in full,
+  /// so it reads as the empty cell [_num] writes for one today.
   static double? _double(String? raw) {
+    if (raw == 'Infinity' || raw == '-Infinity') return null;
     final value = CsvRowParser.parseDoubleOrNull(raw);
     if (value != null && !value.isFinite) {
       throw FormatException('Not a finite number', raw);
@@ -473,6 +482,16 @@ class CsvDataExporter {
     if (cell == null) return null;
     if (cell.isEmpty) return null;
     return cell;
+  }
+
+  /// Throws a [FormatException] when [column] holds no date, or one that
+  /// does not exist: `DateTime.parse` reads 2026-02-30 as 2 March. Rejects
+  /// the archive, like [_double].
+  static void _checkDate(Map<String, String> row, String column) {
+    final text = (row[column] ?? '').trim();
+    if (StrictImportValues.tryParseDate(text) == null) {
+      throw FormatException('Not an existing date', text);
+    }
   }
 
   static IntakeTypeDBO _parseIntakeType(String? raw) {
