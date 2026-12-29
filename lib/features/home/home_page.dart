@@ -47,6 +47,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   late HomeBloc _homeBloc;
   bool _isIntakeDragging = false;
   bool _isActivityDragging = false;
+
+  /// Whether the disclaimer is open or about to be. Home is built again for
+  /// more than new data, for example on every frame of a theme change.
+  bool _disclaimerOpen = false;
   bool get _isDragging => _isIntakeDragging || _isActivityDragging;
 
   @override
@@ -627,6 +631,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   /// Show disclaimer dialog after build method
   void _showDisclaimerDialog(BuildContext context) async {
+    if (_disclaimerOpen) return;
+    _disclaimerOpen = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final dialogConfirmed = await showDialog<bool>(
         context: context,
@@ -634,6 +640,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           return const DisclaimerDialog();
         },
       );
+      _disclaimerOpen = false;
       if (dialogConfirmed != null) {
         _homeBloc.saveConfigData(dialogConfirmed);
         _homeBloc.add(const LoadItemsEvent());
