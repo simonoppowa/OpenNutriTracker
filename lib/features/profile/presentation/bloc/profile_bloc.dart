@@ -18,6 +18,7 @@ import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
@@ -119,6 +120,9 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     final updated = await withTrackedDayLockOnProfile(() async {
       await _addUserUsecase.addUser(userEntity);
       await _updateTrackedDayCalorieGoal(userEntity, DateTime.now());
+      // The recommended minimum follows the profile, and it also holds for
+      // weekday targets on days logged ahead (#749).
+      await locator<SettingsBloc>().updateDaysWithWeekdayTargets(const {});
       return true;
     }, startedOn: startedOn);
     if (updated != true) return;
@@ -149,6 +153,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         if (hasTrackedDay) {
           final totalKcalGoal = await _getKcalGoalUsecase.getKcalGoal(
             userEntity: user,
+            day: day,
           );
 
           await _addTrackedDayUsecase.updateDayGoals(

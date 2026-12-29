@@ -12,9 +12,9 @@ import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 /// Only the goals the config keeps per profile (see `ConfigDataSource`):
 /// the kcal adjustment, the energy equation (#1311), the fixed daily kcal
 /// goal (#671), the macro split,
-/// the gram macro goals (#642), the per-meal kcal shares, the daily water
-/// goal and the nutrient goals new days start with (#1316). Device-wide
-/// preferences (theme, language, units, notifications, consents) and the
+/// the gram macro goals (#642), the per-meal kcal shares, the
+/// weekday calorie targets, the daily water goal and the nutrient goals new
+/// days start with (#1316). Device-wide preferences (theme, language, units, notifications, consents) and the
 /// health-import state are left out; see `docs/export-format.md` for why.
 /// The goals each past day was logged with stay on that day, in
 /// `user_tracked_day.json`.
@@ -90,6 +90,9 @@ class GoalSettingsBackup {
   /// user cleared them.
   final Map<String, double>? nutrientGoals;
 
+  /// Keyed by ISO weekday, 1 = Monday (#749).
+  final Map<int, int>? weekdayKcalTargets;
+
   const GoalSettingsBackup({
     this.kcalAdjustment,
     this.fixedKcalGoal,
@@ -106,6 +109,7 @@ class GoalSettingsBackup {
     this.weeklyWeightGoal,
     this.caloriesTaperEnabled,
     this.nutrientGoals,
+    this.weekdayKcalTargets,
   });
 
   /// The goals stored in [config] and [user], with any value [fromJson]
@@ -143,6 +147,9 @@ class GoalSettingsBackup {
         null;
     final pace = user?.weeklyWeightGoalKg;
     final nutrients = config.userNutrientGoals;
+    final weekdayTargets = ConfigEntity.validWeekdayKcalTargets(
+      config.weekdayKcalTargets,
+    );
     return GoalSettingsBackup(
       kcalAdjustment: _kcalAdjustmentError(config.userKcalAdjustment) == null
           ? config.userKcalAdjustment
@@ -172,6 +179,7 @@ class GoalSettingsBackup {
       nutrientGoals: nutrients == null
           ? null
           : NutrientGoalKeys.sanitise(nutrients),
+      weekdayKcalTargets: weekdayTargets.isEmpty ? null : weekdayTargets,
     );
   }
 
@@ -212,6 +220,7 @@ class GoalSettingsBackup {
     ];
     final pace = _optionalDouble(json, _weeklyWeightGoalKey);
     final nutrients = _optionalNutrientGoals(json, 'nutrientGoals');
+    final weekdayTargets = _optionalWeekdayTargets(json, 'weekdayKcalTargets');
 
     final error =
         _kcalAdjustmentError(kcal) ??
@@ -245,6 +254,7 @@ class GoalSettingsBackup {
           ? _boolOrFalse(json, _caloriesTaperKey)
           : null,
       nutrientGoals: nutrients,
+      weekdayKcalTargets: weekdayTargets,
     );
   }
 
@@ -266,6 +276,9 @@ class GoalSettingsBackup {
       _weeklyWeightGoalKey: kgPerWeek,
     _caloriesTaperKey: ?caloriesTaperEnabled,
     'nutrientGoals': nutrientGoals,
+    'weekdayKcalTargets': weekdayKcalTargets?.map(
+      (weekday, kcal) => MapEntry('$weekday', kcal),
+    ),
   };
 
   static bool _boolOrFalse(Map<String, dynamic> json, String key) {
@@ -354,6 +367,30 @@ class GoalSettingsBackup {
       goals[nutrient] = amount.toDouble();
     });
     return goals;
+  }
+
+  static Map<int, int>? _optionalWeekdayTargets(
+    Map<String, dynamic> json,
+    String key,
+  ) {
+    final value = json[key];
+    if (value == null) return null;
+    if (value is! Map<String, dynamic>) {
+      throw FormatException('$key must map weekdays to whole numbers');
+    }
+    final targets = <int, int>{
+      for (final MapEntry(key: weekday, value: kcal) in value.entries)
+        if (int.tryParse(weekday) case final day? when kcal is int) day: kcal,
+    };
+    final valid = ConfigEntity.validWeekdayKcalTargets(targets);
+    if (valid.length != value.length) {
+      throw FormatException(
+        '$key must map the weekdays 1 to 7 to whole numbers between '
+        '${Ranges.minStoredWeekdayKcalTarget} and '
+        '${Ranges.maxWeekdayKcalTarget}, got $value',
+      );
+    }
+    return valid.isEmpty ? null : valid;
   }
 
   static String? _kcalAdjustmentError(double? kcal) {

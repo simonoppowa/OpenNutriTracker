@@ -127,6 +127,12 @@ class _SettingsBloc extends Fake implements SettingsBloc {
 
   @override
   Future<void> applyUserNutrientGoals(DateTime day) async {}
+
+  @override
+  Future<Map<int, int>> getWeekdayKcalTargets() async => const {};
+
+  @override
+  Future<void> updateDaysWithWeekdayTargets(Map<int, int> previous) async {}
 }
 
 /// The profile as onboarding saves it. It asks for the goal and the target
@@ -545,6 +551,7 @@ void main() {
         'weeklyWeightGoalKg',
         'caloriesTaperEnabled',
         'nutrientGoals',
+        'weekdayKcalTargets',
       });
       writeArchive(archive);
       await resetAndOnboard();

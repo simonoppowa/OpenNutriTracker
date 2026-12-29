@@ -318,6 +318,7 @@ class ImportDataUsecase {
         intakeDBOs,
         trackedDayDBOs,
         keyedBy,
+        goalSettings: goalSettings,
       );
       if (recipeDBOs != null) {
         await _recipeRepository.addAllRecipeDBOs(recipeDBOs);
@@ -347,24 +348,6 @@ class ImportDataUsecase {
         trackerDBOs,
         trackerEventDBOs,
       );
-      if (goalSettings != null) {
-        await _configRepository.setConfigGoalSettings(
-          kcalAdjustment: goalSettings.kcalAdjustment,
-          fixedKcalGoal: goalSettings.fixedKcalGoal,
-          energyEquation: goalSettings.energyEquation,
-          carbGoalPct: goalSettings.carbGoalPct,
-          proteinGoalPct: goalSettings.proteinGoalPct,
-          fatGoalPct: goalSettings.fatGoalPct,
-          mealKcalSharesPct: goalSettings.mealKcalSharesPct,
-          dailyWaterGoalMl: goalSettings.dailyWaterGoalMl,
-          macroGoalsInGrams: goalSettings.macroGoalsInGrams,
-          carbGoalGrams: goalSettings.carbGoalGrams,
-          proteinGoalGrams: goalSettings.proteinGoalGrams,
-          fatGoalGrams: goalSettings.fatGoalGrams,
-          nutrientGoals: goalSettings.nutrientGoals,
-        );
-        await _restoreUserGoalSettings(goalSettings);
-      }
 
       final recipeDir = await UserImageStorage.ensureDirectory(
         UserImageKind.recipe,
@@ -503,15 +486,40 @@ class ImportDataUsecase {
   /// boundary the archive recorded, [keyedBy], onto the configured one
   /// (#1317). Under the tracked-day lock, so no writer adds an entry to a
   /// row between the import writing it and the move.
+  ///
+  /// The [goalSettings] go in before the move: a row it has to create starts
+  /// from one with the same weekday target (#749), and the archive's rows
+  /// were stored under the archive's targets.
   Future<void> _writeEntriesAndRows(
     List<UserActivityDBO> activities,
     List<IntakeDBO> intakes,
     List<TrackedDayDBO> trackedDays,
-    int? keyedBy,
-  ) => withTrackedDayLock(() async {
+    int? keyedBy, {
+    GoalSettingsBackup? goalSettings,
+  }) => withTrackedDayLock(() async {
     Future<void> write() async {
       await _userActivityRepository.upsertAllUserActivityDBOs(activities);
       await _intakeRepository.upsertAllIntakeDBOs(intakes);
+      if (goalSettings != null) {
+        await _configRepository.setConfigGoalSettings(
+          kcalAdjustment: goalSettings.kcalAdjustment,
+          fixedKcalGoal: goalSettings.fixedKcalGoal,
+          energyEquation: goalSettings.energyEquation,
+          carbGoalPct: goalSettings.carbGoalPct,
+          proteinGoalPct: goalSettings.proteinGoalPct,
+          fatGoalPct: goalSettings.fatGoalPct,
+          mealKcalSharesPct: goalSettings.mealKcalSharesPct,
+          dailyWaterGoalMl: goalSettings.dailyWaterGoalMl,
+          macroGoalsInGrams: goalSettings.macroGoalsInGrams,
+          carbGoalGrams: goalSettings.carbGoalGrams,
+          proteinGoalGrams: goalSettings.proteinGoalGrams,
+          fatGoalGrams: goalSettings.fatGoalGrams,
+          nutrientGoals: goalSettings.nutrientGoals,
+          weekdayKcalTargets: goalSettings.weekdayKcalTargets,
+        );
+        await _restoreUserGoalSettings(goalSettings);
+      }
+      // Last: a restore that fails takes the archive's rows for not stored.
       await _trackedDayRepository.addAllTrackedDays(trackedDays);
     }
 

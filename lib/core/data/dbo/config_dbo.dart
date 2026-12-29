@@ -280,6 +280,12 @@ class ConfigDBO extends HiveObject {
   double? userProteinGoalGrams;
   @HiveField(47)
   double? userFatGoalGrams;
+  // #749: the calorie target of chosen weekdays, in kcal, keyed by ISO
+  // weekday (1 = Monday). A weekday that is not in the map uses the normal
+  // goal, and null or an empty map means no schedule. Per profile, like the
+  // other goals.
+  @HiveField(70)
+  Map<int, int>? weekdayKcalTargets;
   // #538: whether the daily reminder is left out on a day that already has
   // food logged. Device-wide, like the reminder itself. Null means no, so an
   // existing install keeps its reminder every day. Fields 43 to 61 are used
@@ -354,6 +360,7 @@ class ConfigDBO extends HiveObject {
     this.userCarbGoalGrams,
     this.userProteinGoalGrams,
     this.userFatGoalGrams,
+    this.weekdayKcalTargets,
     this.reminderSkipsLoggedDays,
     this.userNutrientGoals,
     this.shareRecentFoods,

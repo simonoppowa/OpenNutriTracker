@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
@@ -34,6 +36,13 @@ class CalorieGoalCalc {
   // 1 kg of body fat ≈ 7700 kcal; spread over 7 days → ~1100 kcal/day per kg/week
   static const double _kcalPerKgPerWeekDaily = 1100.0;
 
+  /// The goal of a day: the normal goal, or [scheduledKcalTarget] on a
+  /// weekday that has a target of its own (#749), plus the activities.
+  ///
+  /// A scheduled target is the figure itself, not an offset. It replaces the
+  /// TDEE, the weight-goal adjustment and the manual one, so that a change
+  /// to the weight or the profile does not move it.
+  ///
   /// [fixedKcalGoal] is the user's own daily goal (#671). When it is set it
   /// replaces the TDEE, the weight-goal adjustment and [kcalUserAdjustment];
   /// [totalKcalActivities] is still added, as it is to the calculated goal.
@@ -45,7 +54,16 @@ class CalorieGoalCalc {
     bool caloriesTaperEnabled = false,
     double? fixedKcalGoal,
     EnergyEquationEntity energyEquation = EnergyEquationEntity.defaultEquation,
+    int? scheduledKcalTarget,
   }) {
+    if (scheduledKcalTarget != null) {
+      return effectiveScheduledKcalTarget(
+            scheduledKcalTarget,
+            gender: userEntity.gender,
+            caloriesProfile: userEntity.caloriesProfile,
+          ) +
+          totalKcalActivities;
+    }
     final fixed = validFixedKcalGoal(fixedKcalGoal);
     if (fixed != null) return fixed + totalKcalActivities;
     final baseAdjustment = getKcalGoalAdjustment(
@@ -79,6 +97,19 @@ class CalorieGoalCalc {
     }
     return kcal;
   }
+
+  /// [scheduledKcalTarget], raised to the recommended daily minimum of the
+  /// user (#749). Applied here and not only where a target is entered: a
+  /// restored backup or a later profile change can leave a stored target
+  /// below the minimum.
+  static double effectiveScheduledKcalTarget(
+    int scheduledKcalTarget, {
+    required UserGenderEntity gender,
+    CaloriesProfileEntity? caloriesProfile,
+  }) => math.max(
+    scheduledKcalTarget.toDouble(),
+    recommendedDailyKcalFloor(gender: gender, caloriesProfile: caloriesProfile),
+  );
 
   static double getKcalGoalAdjustment(UserWeightGoalEntity goal,
       {double? weeklyWeightGoalKg}) {

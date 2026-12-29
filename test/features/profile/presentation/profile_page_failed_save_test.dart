@@ -50,6 +50,7 @@ import 'package:opennutritracker/features/profile/presentation/widgets/set_targe
 import 'package:opennutritracker/features/profile/presentation/widgets/set_weekly_weight_goal_dialog.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/set_weight_dialog.dart';
 import 'package:opennutritracker/features/profile/profile_page.dart';
+import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -155,6 +156,11 @@ class _FakeDiaryBloc extends Fake implements DiaryBloc {
 class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
   @override
   void add(CalendarDayEvent event) {}
+}
+
+class _FakeSettingsBloc extends Fake implements SettingsBloc {
+  @override
+  Future<void> updateDaysWithWeekdayTargets(Map<int, int> previous) async {}
 }
 
 class _FakeTrendsBloc extends Fake implements TrendsBloc {
@@ -357,6 +363,7 @@ void main() {
       ..registerSingleton<HomeBloc>(home)
       ..registerSingleton<DiaryBloc>(_FakeDiaryBloc())
       ..registerSingleton<CalendarDayBloc>(_FakeCalendarDayBloc())
+      ..registerSingleton<SettingsBloc>(_FakeSettingsBloc())
       ..registerSingleton<TrendsBloc>(_FakeTrendsBloc())
       ..registerSingleton<GetProfilesUsecase>(_OneProfile())
       ..registerSingleton<GetUserUsecase>(GetUserUsecase(userRepo))

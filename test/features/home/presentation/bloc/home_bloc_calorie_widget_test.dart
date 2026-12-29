@@ -110,14 +110,21 @@ class _User extends Fake implements GetUserUsecase {
 class _KcalGoal extends Fake implements GetKcalGoalUsecase {
   final double goal;
 
-  _KcalGoal(this.goal);
+  _KcalGoal([this.goal = 2000]);
+
+  final requestedDays = <DateTime?>[];
 
   @override
   Future<double> getKcalGoal({
     UserEntity? userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
-  }) async => goal;
+    DateTime? day,
+    bool applySchedule = true,
+  }) async {
+    requestedDays.add(day);
+    return goal;
+  }
 }
 
 class _MacroGoal extends Fake implements GetMacroGoalUsecase {
@@ -212,9 +219,10 @@ void main() {
     void Function()? duringLoad,
     GetTrackedDayUsecase? trackedDays,
     List<int> waterMl = const [],
-    double kcalGoal = 2000,
+    _KcalGoal? kcalGoal,
     int? waterGoalMl,
     bool showMealKcalTargets = true,
+    Map<int, int> weekdayKcalTargets = const {},
   }) async {
     final db = FakeHiveDBProvider(
       configBox: await Hive.openBox<ConfigDBO>(
@@ -229,6 +237,7 @@ void main() {
       await configs.setConfigDailyWaterGoalMl(waterGoalMl);
     }
     await configs.setConfigShowMealKcalTargets(showMealKcalTargets);
+    await configs.setConfigWeekdayKcalTargets(weekdayKcalTargets);
     final configRepository = ConfigRepository(configs);
 
     final bloc = HomeBloc(
@@ -240,7 +249,7 @@ void main() {
       _NoActivities(),
       _UnusedDeleteUserActivityUsecase(),
       _UnusedAddTrackedDayUsecase(),
-      _KcalGoal(kcalGoal),
+      kcalGoal ?? _KcalGoal(),
       _MacroGoal(),
       _UnusedUpdateUserActivityUsecase(),
       _User(),
@@ -340,6 +349,30 @@ void main() {
     );
   });
 
+  test('a load that crosses the day boundary asks for the goal of the day it '
+      'read, and names that weekday if it has a target (#749)', () async {
+    // 2026-10-04 is a Sunday.
+    for (final (targets, weekday) in [
+      ({DateTime.sunday: 2000}, DateTime.sunday),
+      ({DateTime.monday: 2000}, null),
+    ]) {
+      DayBoundaryCalc.clock = () => DateTime(2026, 10, 5, 3, 59, 59);
+      final kcalGoal = _KcalGoal();
+      final bloc = await home(
+        _RecordingStore(),
+        duringLoad: () =>
+            DayBoundaryCalc.clock = () => DateTime(2026, 10, 5, 4, 0, 1),
+        kcalGoal: kcalGoal,
+        weekdayKcalTargets: targets,
+      );
+
+      await load(bloc);
+
+      expect(kcalGoal.requestedDays, [DateTime.utc(2026, 10, 4)]);
+      expect((bloc.state as HomeLoadedState).kcalTargetWeekday, weekday);
+    }
+  });
+
   test('a load that read its figures before the widget was cleared does '
       'not write them back', () async {
     // An empty-profile switch or a delete-all clearing the widget while
@@ -384,7 +417,7 @@ void main() {
     test('still gets the water when there is no calorie goal', () async {
       final store = _RecordingStore();
 
-      await load(await home(store, waterMl: const [250], kcalGoal: 0));
+      await load(await home(store, waterMl: const [250], kcalGoal: _KcalGoal(0)));
 
       expect(store.written.single.hasData, isFalse);
       expect(store.water.single.intakeMl, 250);

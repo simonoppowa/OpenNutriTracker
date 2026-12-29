@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
+import 'package:opennutritracker/core/utils/weekday_name.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:opennutritracker/core/utils/safe_url_launcher.dart';
 import 'package:provider/provider.dart';
@@ -86,6 +87,10 @@ class _KcalGoalInfoScreenState extends State<KcalGoalInfoScreen> {
               // each row.
               _SummaryCard(breakdown: breakdown),
               const SizedBox(height: Dimens.spacing12),
+              if (breakdown.scheduledKcalTarget != null) ...[
+                _WeekdayTargetCard(breakdown: breakdown),
+                const SizedBox(height: Dimens.spacing12),
+              ],
               _InputsCard(breakdown: breakdown),
               const SizedBox(height: Dimens.spacing12),
               if (breakdown.usesFixedGoal) ...[
@@ -142,6 +147,50 @@ class _KcalGoalInfoScreenState extends State<KcalGoalInfoScreen> {
     if (await tryLaunchExternalUrl(URLConst.wikiCalculationsURL)) return;
     messenger.showSnackBar(SnackBar(content: Text(errorText)));
   }
+}
+
+/// The target set for today's weekday (#749), which replaces steps 1 to 3.
+class _WeekdayTargetCard extends StatelessWidget {
+  final KcalGoalBreakdownEntity breakdown;
+
+  const _WeekdayTargetCard({required this.breakdown});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = S.of(context);
+    return _SectionCard(
+      title: l10n.settingsWeekdayKcalTargetsLabel,
+      children: [
+        Text(
+          l10n.kcalGoalInfoWeekdayTargetExplanation,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        const Divider(height: Dimens.spacing20),
+        _WeekdayTargetRow(breakdown: breakdown, emphasized: true),
+      ],
+    );
+  }
+}
+
+class _WeekdayTargetRow extends StatelessWidget {
+  final KcalGoalBreakdownEntity breakdown;
+  final bool emphasized;
+
+  const _WeekdayTargetRow({required this.breakdown, this.emphasized = false});
+
+  @override
+  Widget build(BuildContext context) => _ValueRow(
+    label: S
+        .of(context)
+        .homeWeekdayKcalTargetLabel(
+          weekdayName(context, breakdown.scheduledWeekday!),
+        ),
+    value: EnergyDisplay.formatWithUnit(
+      context,
+      breakdown.scheduledKcalTarget!,
+    ),
+    emphasized: emphasized,
+  );
 }
 
 /// "Your inputs" — the profile values every later step reads from.
@@ -441,7 +490,8 @@ class _ActivityCard extends StatelessWidget {
 
 /// Today's target in a few rows (#1308): maintenance, the weight-goal
 /// deficit or surplus, the manual offset and logged activities, each only
-/// when it changes the number. The rows come from
+/// when it changes the number. A weekday target (#749) takes the place of
+/// all but the activities. The rows come from
 /// [KcalGoalBreakdownEntity.summary], so they add up to the total shown
 /// here, which is the goal Home uses.
 class _SummaryCard extends StatelessWidget {
@@ -469,9 +519,7 @@ class _SummaryCard extends StatelessWidget {
           for (final row in summary.rows)
             _ValueRow(
               label: _termLabel(context, row.term),
-              value:
-                  row.term == KcalGoalSummaryTerm.maintenance ||
-                      row.term == KcalGoalSummaryTerm.fixedGoal
+              value: row.term.isBase
                   ? _energyText(row.value, unit)
                   : _signedEnergyText(row.value, unit),
               valueKey: ValueKey('kcal-goal-summary-${row.term.name}'),
@@ -545,6 +593,10 @@ class _SummaryCard extends StatelessWidget {
   String _termLabel(BuildContext context, KcalGoalSummaryTerm term) {
     final l10n = S.of(context);
     switch (term) {
+      case KcalGoalSummaryTerm.weekdayTarget:
+        return l10n.homeWeekdayKcalTargetLabel(
+          weekdayName(context, breakdown.scheduledWeekday!),
+        );
       case KcalGoalSummaryTerm.maintenance:
         return l10n.kcalGoalInfoSummaryMaintenanceRow;
       case KcalGoalSummaryTerm.weightGoal:

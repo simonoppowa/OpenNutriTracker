@@ -65,6 +65,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         userCarbGoalGrams: (fields[45] as num?)?.toDouble(),
         userProteinGoalGrams: (fields[46] as num?)?.toDouble(),
         userFatGoalGrams: (fields[47] as num?)?.toDouble(),
+        weekdayKcalTargets: (fields[70] as Map?)?.cast<int, int>(),
         reminderSkipsLoggedDays: fields[62] as bool?,
         userNutrientGoals: (fields[48] as Map?)?.cast<String, double>(),
         shareRecentFoods: fields[66] as bool?,
@@ -79,7 +80,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(56)
+      ..writeByte(57)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -190,6 +191,8 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..write(obj.trendsChartOrder)
       ..writeByte(69)
       ..write(obj.compactLayout)
+      ..writeByte(70)
+      ..write(obj.weekdayKcalTargets)
       ..writeByte(76)
       ..write(obj.customTrackersEnabled);
   }
@@ -279,6 +282,10 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
         userProteinGoalGrams: (json['userProteinGoalGrams'] as num?)
             ?.toDouble(),
         userFatGoalGrams: (json['userFatGoalGrams'] as num?)?.toDouble(),
+        weekdayKcalTargets:
+            (json['weekdayKcalTargets'] as Map<String, dynamic>?)?.map(
+              (k, e) => MapEntry(int.parse(k), (e as num).toInt()),
+            ),
         reminderSkipsLoggedDays: json['reminderSkipsLoggedDays'] as bool?,
         userNutrientGoals: (json['userNutrientGoals'] as Map<String, dynamic>?)
             ?.map((k, e) => MapEntry(k, (e as num).toDouble())),
@@ -346,6 +353,9 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   'userCarbGoalGrams': instance.userCarbGoalGrams,
   'userProteinGoalGrams': instance.userProteinGoalGrams,
   'userFatGoalGrams': instance.userFatGoalGrams,
+  'weekdayKcalTargets': instance.weekdayKcalTargets?.map(
+    (k, e) => MapEntry(k.toString(), e),
+  ),
   'reminderSkipsLoggedDays': instance.reminderSkipsLoggedDays,
   'userNutrientGoals': instance.userNutrientGoals,
   'customTrackersEnabled': instance.customTrackersEnabled,

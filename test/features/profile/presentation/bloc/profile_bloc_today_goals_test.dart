@@ -34,6 +34,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 
 import '../../../../helpers/fake_hive_db_provider.dart';
@@ -133,6 +134,7 @@ void main() {
       ..registerSingleton<HomeBloc>(_FakeHomeBloc(reloads))
       ..registerSingleton<DiaryBloc>(_FakeDiaryBloc())
       ..registerSingleton<CalendarDayBloc>(_FakeCalendarDayBloc())
+      ..registerSingleton<SettingsBloc>(_FakeSettingsBloc())
       ..registerSingleton<TrendsBloc>(_FakeTrendsBloc());
     bloc = ProfileBloc(
       GetUserUsecase(users),
@@ -369,6 +371,11 @@ class _FakeDiaryBloc extends Fake implements DiaryBloc {
 class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
   @override
   void add(CalendarDayEvent event) {}
+}
+
+class _FakeSettingsBloc extends Fake implements SettingsBloc {
+  @override
+  Future<void> updateDaysWithWeekdayTargets(Map<int, int> previous) async {}
 }
 
 class _FakeTrendsBloc extends Fake implements TrendsBloc {

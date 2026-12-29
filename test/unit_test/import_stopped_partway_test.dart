@@ -41,6 +41,7 @@ import 'package:opennutritracker/core/data/repository/tracked_day_repository.dar
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/data/repository/weight_log_repository.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
@@ -176,6 +177,47 @@ class _TrackedDays extends TrackedDayRepository {
   }
 }
 
+class _Config extends ConfigRepository {
+  _Config(super.dataSource, this.disk);
+  final _Disk disk;
+
+  @override
+  Future<void> setConfigGoalSettings({
+    required double? kcalAdjustment,
+    required double? fixedKcalGoal,
+    required EnergyEquationEntity? energyEquation,
+    required double? carbGoalPct,
+    required double? proteinGoalPct,
+    required double? fatGoalPct,
+    required Map<String, int>? mealKcalSharesPct,
+    required int? dailyWaterGoalMl,
+    required bool? macroGoalsInGrams,
+    required double? carbGoalGrams,
+    required double? proteinGoalGrams,
+    required double? fatGoalGrams,
+    required Map<String, double>? nutrientGoals,
+    required Map<int, int>? weekdayKcalTargets,
+  }) async {
+    disk.write('goalSettings');
+    await super.setConfigGoalSettings(
+      kcalAdjustment: kcalAdjustment,
+      fixedKcalGoal: fixedKcalGoal,
+      energyEquation: energyEquation,
+      carbGoalPct: carbGoalPct,
+      proteinGoalPct: proteinGoalPct,
+      fatGoalPct: fatGoalPct,
+      mealKcalSharesPct: mealKcalSharesPct,
+      dailyWaterGoalMl: dailyWaterGoalMl,
+      macroGoalsInGrams: macroGoalsInGrams,
+      carbGoalGrams: carbGoalGrams,
+      proteinGoalGrams: proteinGoalGrams,
+      fatGoalGrams: fatGoalGrams,
+      nutrientGoals: nutrientGoals,
+      weekdayKcalTargets: weekdayKcalTargets,
+    );
+  }
+}
+
 class _KcalGoal extends GetKcalGoalUsecase {
   _KcalGoal(super.users, super.config, super.activities, this.disk);
   final _Disk disk;
@@ -185,12 +227,16 @@ class _KcalGoal extends GetKcalGoalUsecase {
     UserEntity? userEntity,
     double? totalKcalActivitiesParam,
     double? kcalUserAdjustment,
+    DateTime? day,
+    bool applySchedule = true,
   }) {
     disk.write('kcalGoal');
     return super.getKcalGoal(
       userEntity: userEntity,
       totalKcalActivitiesParam: totalKcalActivitiesParam,
       kcalUserAdjustment: kcalUserAdjustment,
+      day: day,
+      applySchedule: applySchedule,
     );
   }
 }
@@ -354,7 +400,7 @@ void main() {
   /// also does so once the dialog is closed.
   (ExportImportBloc, List<String>) openBloc() {
     final log = <String>[];
-    final configRepository = ConfigRepository(config);
+    final configRepository = _Config(config, disk);
     final activities = UserActivityRepository(UserActivityDataSource(db));
     final intakes = _Intakes(IntakeDataSource(db), disk);
     final trackedDays = _TrackedDays(TrackedDayDataSource(db), disk);
@@ -783,6 +829,33 @@ void main() {
       });
     });
   }
+
+  test('a restore that cannot write the goal settings credits a stored '
+      'activity to its day once, also when it is run again', () async {
+    final day = DateTime(2026, 6, 10);
+    TrackedDayDBO stored() => trackedDayBox.get(day.toParsedDay())!;
+    await trackedDayBox.put(day.toParsedDay(), row(on: day));
+    final goals = utf8.encode(jsonEncode({'version': 1, 'kcalAdjustment': 0}));
+    pickBackup(
+      ExportFormat.json,
+      at: DateTime(2026, 6, 10, 12),
+      more: [ArchiveFile('goal_settings.json', goals.length, goals)],
+    );
+    disk.left['goalSettings'] = 0;
+
+    final (state, _) = await run(const ImportDataEvent());
+
+    expect(state, incomplete);
+    expect(stored().calorieGoal, 2150);
+    expect(stored().caloriesTracked, 240);
+
+    await locator.reset();
+    disk.left.clear();
+    await run(const ImportDataEvent());
+
+    expect(stored().calorieGoal, 2150);
+    expect(stored().caloriesTracked, 240);
+  });
 
   test('a restore that fails after it wrote the goal settings brings '
       "today's row in line with them, as Home shows them", () async {

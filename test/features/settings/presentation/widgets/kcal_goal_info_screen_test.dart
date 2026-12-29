@@ -159,6 +159,40 @@ void main() {
       );
     });
 
+    testWidgets('explains a weekday target and leaves the calculated steps '
+        'out of the sum (#749)', (tester) async {
+      await _pump(
+        tester,
+        KcalGoalBreakdownEntity.compute(
+          user: _buildUser(),
+          userKcalAdjustment: 150,
+          totalKcalActivities: 320,
+          scheduledKcalTarget: 2400,
+          scheduledWeekday: DateTime.saturday,
+        ),
+      );
+
+      expect(
+        find.textContaining('Today it replaces steps 1 to 3'),
+        findsOneWidget,
+      );
+      expect(find.text('Target for Saturday'), findsNWidgets(2));
+      expect(find.text('2400 kcal'), findsNWidgets(2));
+      expect(find.text('2720 kcal'), findsOneWidget);
+      // Its own step card only, not the result card as well.
+      expect(find.text('Your TDEE'), findsOneWidget);
+      expect(find.text('Estimated maintenance (TDEE)'), findsNothing);
+    });
+
+    testWidgets('says nothing about weekdays on a day without a target', (
+      tester,
+    ) async {
+      await _pump(tester, maleBreakdown());
+
+      expect(find.textContaining('Target for'), findsNothing);
+      expect(find.text('Estimated maintenance (TDEE)'), findsOneWidget);
+    });
+
     testWidgets('shows PAL and PA values from the IOM tables', (tester) async {
       await _pump(tester, maleBreakdown());
 
