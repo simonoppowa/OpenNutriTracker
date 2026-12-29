@@ -51,6 +51,13 @@ class NotificationService {
 
   bool _initialized = false;
 
+  /// The phone's time zone when it was last read.
+  String? _timeZone;
+
+  /// The zone every pending daily reminder was set in. Null while that is
+  /// unknown, such as after a failure half-way.
+  String? _reminderTimeZone;
+
   /// Initializes the plugin. Must be called before any other method.
   Future<void> initialize() async {
     if (_initialized) return;
@@ -144,6 +151,7 @@ class NotificationService {
   Future<void> scheduleDailyReminder(DailyReminder reminder) async {
     await _ensureInitialized();
     await _followTimeZone();
+    _reminderTimeZone = null;
     await _putReminder(
       id: _dailyReminderId,
       at: computeNextOccurrence(
@@ -158,6 +166,7 @@ class NotificationService {
     // only double it, so failing to clear them is not a failed schedule.
     try {
       await _cancelSkipDayReminders();
+      _reminderTimeZone = _timeZone;
     } catch (error, stackTrace) {
       _log.warning(
         'Could not clear the reminders of a skipped day',
@@ -191,6 +200,7 @@ class NotificationService {
   ) async {
     await _ensureInitialized();
     await _followTimeZone();
+    _reminderTimeZone = null;
 
     Future<void> put(int id, int daysLater, {DateTimeComponents? repeats}) =>
         _putReminder(
@@ -220,6 +230,7 @@ class NotificationService {
     // Still set if an earlier day was the last one skipped.
     await _plugin.cancel(id: _weekdayReminderId(day.weekday));
     await _plugin.cancel(id: _dailyReminderId);
+    _reminderTimeZone = _timeZone;
     _log.fine(
       'Daily reminder scheduled at ${reminder.hour}:${reminder.minute}, '
       'without $day',
@@ -258,6 +269,7 @@ class NotificationService {
   Future<void> _readTimeZone() async {
     final timeZone = await FlutterTimezone.getLocalTimezone();
     tz.setLocalLocation(tz.getLocation(timeZone.identifier));
+    _timeZone = timeZone.identifier;
   }
 
   /// Reads the phone's time zone again, which may have changed since
@@ -270,9 +282,20 @@ class NotificationService {
     }
   }
 
+  /// Whether the daily reminder was last set in the time zone the phone is in
+  /// now. Compares names, not offsets: a clock change within a zone is the
+  /// OS's to follow, and two zones can share an offset for part of the year.
+  /// False as well if setting it failed. Throws if the zone cannot be read.
+  Future<bool> isDailyReminderInTimeZone() async {
+    await _ensureInitialized();
+    await _readTimeZone();
+    return _reminderTimeZone == _timeZone;
+  }
+
   /// Cancels the daily reminder in whichever form it is pending.
   Future<void> cancelDailyReminder() async {
     await _ensureInitialized();
+    _reminderTimeZone = null;
     await _plugin.cancel(id: _dailyReminderId);
     await _cancelSkipDayReminders();
     _log.fine('Daily reminder cancelled');

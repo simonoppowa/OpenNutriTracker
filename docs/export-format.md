@@ -98,7 +98,8 @@ to today's row whether it was already on the device or came in the zip. Past
 days keep the goals they were logged with. A zip missing a required file, or
 with any file that does not parse, is rejected before anything on the device
 changes; in a CSV file, a number written as `Infinity` or `NaN` counts as not
-parsing. The deletions in `health_deletions.json` are
+parsing, and in a JSON file a date that does not exist, such as `2026-02-30`,
+does too. The deletions in `health_deletions.json` are
 [merged](#health_deletionsjson) with the ones on the device.
 The CSV files also exist so a spreadsheet, a Syncthing-style backup, or external
 tooling can read the same data without going through Hive.
@@ -163,6 +164,9 @@ Array of intake records:
         "vitaminB12100": null,
         "niacin100": null
       },
+      "detailed": true,               // see "Where a food comes from" below
+      "backendSource": null,          // e.g. "bls", with source "fdc"
+      "machineTranslatedName": false,
       "dataVersion": 1                // see "Micronutrient units" below
     }
   }
@@ -179,6 +183,21 @@ Its `*100` nutriments are the totals of **one serving**, and an entry's
 recipe with such an ingredient and no weight of its own is stored the same way. The CSV carries
 the same values in `meal_serving_unit`, `meal_serving_quantity` and
 `meal_unit`.
+
+#### Where a food comes from
+
+- `detailed` is `true` on an Open Food Facts product with its full record, and
+  on one the user corrected. Opening an `off` product without it loads the
+  original record, whose values replace the logged ones.
+- `backendSource` is the food database behind a food with `source` `fdc`, such
+  as `bls` or `fdc_sr_legacy`. Without it the app credits FoodData Central. A
+  code the app does not know is kept.
+- `machineTranslatedName` is `true` when the name is an unreviewed machine
+  translation, which the app marks.
+
+The CSV has them as `meal_detailed`, `meal_backend_source` and
+`meal_machine_translated_name`. Builds up to 2.7.0 neither write these columns
+nor read them, so a CSV from one of those builds does not bring the values back.
 
 #### Micronutrient units on Open Food Facts rows
 
@@ -532,12 +551,22 @@ All CSV files use UTF-8, comma as the field separator, `\n` as the line
 terminator, and the same minimal quoting rules as the existing CSV importer
 (`lib/core/utils/csv_row_parser.dart`):
 
-- A cell is wrapped in double quotes when it contains `,`, `"`, `\n`, or `\r`.
+- A cell is wrapped in double quotes when it contains `,`, `"`, `\n`, or `\r`,
+  or has spaces around it.
 - Embedded double quotes inside a quoted cell are escaped by doubling: `""`.
+- A quoted cell is read exactly as written, line breaks included. Spaces around
+  an unquoted one are dropped. Builds up to 2.7.0 cannot read a file with a line
+  break in a cell.
+- A row whose quotes do not pair up counts as not parsing, so the zip is rejected.
 - Empty cells represent `null` for nullable columns.
+- Flags are written as `1` or `0`; `true` and `false` are read too.
 - Numeric cells accept `.` or `,` as the decimal mark; the exporter always
   writes `.`.
-- Date/time cells are ISO-8601 strings (`DateTime.toIso8601String()`).
+  `NaN`, or a number too large to store such as `1e999`, rejects the zip. The
+  exact words `Infinity` and `-Infinity` do not: builds up to 2.4.0 wrote them
+  for a value they had stored that way, so they are read as an empty cell.
+- Date/time cells are ISO-8601 strings (`DateTime.toIso8601String()`). A date
+  that does not exist, such as `2026-02-30`, rejects the zip.
 
 Column **order** in the exported CSV matches the table below, but the parser
 is **header-driven**, so external tooling can re-order columns freely.
@@ -590,6 +619,9 @@ Header lookup is case-insensitive.
 | `niacin_per_100g`               | number | no       | mg (B3).                                       |
 | `meal_data_version`             | number | no       | See [Micronutrient units](#micronutrient-units-on-open-food-facts-rows). |
 | `logged_utc_offset_minutes`     | number | no       | UTC offset of `date_time`, see [Entry times](#entry-times). |
+| `meal_detailed`                 | flag   | no       | `detailed` in the JSON. See [Where a food comes from](#where-a-food-comes-from). |
+| `meal_backend_source`           | string | no       | `backendSource` in the JSON, e.g. `bls`.       |
+| `meal_machine_translated_name`  | flag   | no       | `machineTranslatedName` in the JSON.           |
 
 ### `user_activity.csv`
 
@@ -629,8 +661,10 @@ Header lookup is case-insensitive.
 Intakes and activities round-trip cleanly through
 `lib/core/utils/csv_data_exporter.dart` — exporting a list of DBOs and parsing
 the resulting CSV yields structurally equal DBOs (modulo
-empty-string-vs-null normalisation on nullable fields). The unit test
-`test/unit_test/csv_data_exporter_test.dart` pins this behaviour.
+empty-string-vs-null normalisation on nullable fields). The one exception is a
+food's `localImagePath`: the CSV bundle has no photos to point to. The unit tests
+`test/unit_test/csv_data_exporter_test.dart` and
+`test/unit_test/csv_food_source_round_trip_test.dart` pin this behaviour.
 
 **Tracked days do not round-trip.** `trackedDayColumns` carries nine columns
 while `TrackedDayDBO` has twenty fields: the ten per-nutrient goals — fibre,

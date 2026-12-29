@@ -120,9 +120,10 @@ class _DayRatingInfoDialog extends StatelessWidget {
 
   String _status(BuildContext context, TrackedDayEntity day) {
     final s = S.of(context);
-    // With a calorie goal under the lower limit the rule also counts a day
-    // without any food. Said as "counts", that would read as approval.
-    if (day.isOnTrack && !day.hasConsumed) return s.nothingAddedLabel;
+    // With a calorie goal under the lower limit a day without any calories is
+    // within the limits, so the distance to the goal is not why it doesn't
+    // count.
+    if (day.isWithinKcalLimits && !day.isOnTrack) return s.nothingAddedLabel;
 
     final logged = EnergyDisplay.formatWithUnit(context, day.caloriesTracked);
     final goal = EnergyDisplay.formatWithUnit(context, day.calorieGoal);

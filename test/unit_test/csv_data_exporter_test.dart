@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/data/dbo/meal_nutriments_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/physical_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
+import 'package:opennutritracker/core/utils/json_meal_importer.dart';
 
 void main() {
   group('CsvDataExporter intake round-trip', () {
@@ -255,6 +256,134 @@ void main() {
     });
   });
 
+  group('cells with line breaks, quotes and spaces', () {
+    const awkward = [
+      'Soup\nof the day',
+      'Soup\r\nof the day',
+      'Soup\rof the day',
+      '\nSoup\n',
+      'Soup\n\n\nof the day',
+      'Soup, "of" the\n"day", extra',
+      '"Soup"',
+      '"',
+      ',',
+      '  Soup ',
+      ' ',
+      'Soup",\nx',
+    ];
+
+    test('text in an intake comes back exactly', () {
+      final originals = [
+        for (final (i, text) in awkward.indexed)
+          _intake(
+            id: 'intake-$i',
+            when: DateTime.utc(2026, 5, 13, 8, i),
+            meal: _meal(name: text, brands: text, servingSize: text),
+          ),
+      ];
+
+      final parsed = CsvDataExporter.parseIntakesFromCsv(
+        CsvDataExporter.intakesToCsv(originals),
+      );
+
+      expect(parsed, hasLength(originals.length));
+      for (final (i, original) in originals.indexed) {
+        _expectIntakeEqual(parsed[i], original);
+      }
+    });
+
+    test('text in an activity comes back exactly', () {
+      final originals = [
+        for (final (i, text) in awkward.indexed) _activity('activity-$i', text),
+      ];
+
+      final parsed = CsvDataExporter.parseUserActivitiesFromCsv(
+        CsvDataExporter.userActivitiesToCsv(originals),
+      );
+
+      expect(parsed.map((a) => a.id), originals.map((a) => a.id));
+      expect(
+        parsed.map((a) => a.physicalActivityDBO.specificActivity),
+        awkward,
+      );
+      expect(parsed.map((a) => a.physicalActivityDBO.description), awkward);
+      expect(parsed.map((a) => a.burnedKcal), everyElement(210));
+    });
+
+    test('a meal imported from JSON with a line break in its name survives '
+        'a CSV backup', () {
+      final meal = JsonMealImporter.parse(
+        r'[{"name": "Soup\nof the day", "kcal": 50, "protein": 1, '
+        r'"carbs": 5, "fat": 2}]',
+      ).intakes.single.meal;
+      expect(meal.name, 'Soup\nof the day');
+
+      final original = _intake(meal: MealDBO.fromMealEntity(meal));
+      final parsed = CsvDataExporter.parseIntakesFromCsv(
+        CsvDataExporter.intakesToCsv([original]),
+      );
+
+      _expectIntakeEqual(parsed.single, original);
+    });
+
+    test('a backup of an older version, and one a spreadsheet saved again, '
+        'are read', () {
+      // Up to 2.7.0 a cell with a line break was quoted, one with spaces
+      // around it was not.
+      const old =
+          'id,date_time,type,amount,unit,meal_name,meal_brands\n'
+          'a,2026-05-13T08:15:00.000Z,lunch,100,g,"Soup\nof the day", Acme \n'
+          'b,2026-05-13T09:15:00.000Z,snack,50,g,Apple,\n';
+      // CRLF between the rows, LF in the cell, and every cell quoted.
+      final spreadsheet =
+          '\uFEFF"id","date_time","type","amount","unit","meal_name",'
+          '"meal_brands"\r\n'
+          '"a"," 2026-05-13T08:15:00.000Z ","lunch","100","g",'
+          '"Soup\nof the day","Acme"\r\n'
+          '"b","2026-05-13T09:15:00.000Z","snack","50","g","Apple",""\r\n';
+
+      for (final csv in [old, spreadsheet]) {
+        final parsed = CsvDataExporter.parseIntakesFromCsv(csv);
+        expect(parsed.map((i) => i.id), ['a', 'b']);
+        expect(parsed.first.meal.name, 'Soup\nof the day');
+        expect(parsed.first.meal.brands, 'Acme');
+        expect(parsed.first.dateTime, DateTime.utc(2026, 5, 13, 8, 15));
+        expect(parsed.last.meal.name, 'Apple');
+        expect(parsed.last.meal.brands, isNull);
+      }
+    });
+
+    test('blank lines are ignored, also at the end', () {
+      final csv = CsvDataExporter.intakesToCsv([_intake(id: 'a')]);
+
+      final parsed = CsvDataExporter.parseIntakesFromCsv(
+        '\n${csv.replaceAll('\n', '\r\n\r\n')}\n  \n\r\n',
+      );
+
+      expect(parsed.map((i) => i.id), ['a']);
+      expect(CsvDataExporter.parseIntakesFromCsv('\n \r\n'), isEmpty);
+    });
+
+    test('a quote that is never closed is an error, not a lost row', () {
+      final csv = CsvDataExporter.intakesToCsv([
+        _intake(id: 'a', meal: _meal(name: 'Soup, hot')),
+        _intake(id: 'b', meal: _meal(name: 'Apple')),
+        _intake(id: 'c', meal: _meal(name: 'Bread, white')),
+      ]);
+
+      for (final broken in [
+        csv.replaceFirst('"Soup, hot"', '"Soup, hot'),
+        csv.replaceFirst('"Bread, white"', '"Bread, white'),
+        csv.replaceFirst('"Bread, white"', 'Bread, white"'),
+      ]) {
+        expect(
+          () => CsvDataExporter.parseIntakesFromCsv(broken),
+          throwsFormatException,
+        );
+      }
+    });
+  });
+
   group('CsvDataExporter tracked-day round-trip', () {
     test('a full tracked-day row survives a CSV round-trip', () {
       final day = TrackedDayDBO(
@@ -322,6 +451,21 @@ IntakeDBO _intake({
     dateTime: when ?? DateTime.utc(2026, 1, 1),
   );
 }
+
+UserActivityDBO _activity(String id, String text) => UserActivityDBO(
+  id,
+  30,
+  210,
+  DateTime.utc(2026, 5, 13),
+  PhysicalActivityDBO(
+    'custom',
+    text,
+    text,
+    0,
+    const [],
+    PhysicalActivityTypeDBO.sport,
+  ),
+);
 
 MealDBO _meal({
   String? code,
