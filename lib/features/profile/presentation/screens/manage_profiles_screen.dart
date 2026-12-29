@@ -190,7 +190,6 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
 
   Future<void> _onDelete(ProfileEntity profile) async {
     final s = S.of(context);
-    final navigator = Navigator.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -213,8 +212,12 @@ class _ManageProfilesScreenState extends State<ManageProfilesScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
+    await ProfileSwitchCoordinator.whileSwitching(() => _delete(profile));
+  }
 
+  Future<void> _delete(ProfileEntity profile) async {
+    final navigator = Navigator.of(context);
     // Deleting the active profile switches to another first. The coordinator
     // moves the tabs onto it, also when the deletion fails after that or this
     // screen is gone: they would go on showing the deleted profile.
