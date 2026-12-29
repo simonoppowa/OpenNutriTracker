@@ -13,6 +13,8 @@ import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
@@ -187,6 +189,11 @@ Future<IntakeEntity> _add(
     meal: item.meal,
     dateTime: DateTime(2026, 12, 24),
   );
+}
+
+class _NoTotals extends Fake implements GetTrackedDayUsecase {
+  @override
+  Future<TrackedDayEntity?> getTrackedDay(DateTime day) async => null;
 }
 
 void main() {
@@ -487,6 +494,7 @@ void main() {
       final logged = <IntakeEntity>[];
       locator.registerSingleton<AddIntakeUsecase>(_RecordingAddIntake(logged));
       locator.registerSingleton<AddTrackedDayUsecase>(_FakeAddTrackedDay());
+      locator.registerSingleton<GetTrackedDayUsecase>(_NoTotals());
       locator.registerSingleton<HomeBloc>(_FakeHomeBloc());
       ReloadRecorder().register();
       addTearDown(locator.reset);
