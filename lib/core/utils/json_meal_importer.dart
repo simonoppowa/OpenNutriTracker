@@ -2,8 +2,10 @@ import 'dart:convert';
 
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
 import 'package:opennutritracker/core/utils/json_import_units.dart';
+import 'package:opennutritracker/core/utils/strict_import_values.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 
@@ -39,7 +41,9 @@ class JsonImportResult {
 ///   "unit": "g",           // optional, default "g"; also ml, kg, mg, oz,
 ///                          // lb, l, dl, cl, fl oz, or a unit without a
 ///                          // weight ("piece"), see [JsonImportUnits]
-///   "date": "2026-05-13",  // optional, default today
+///   "date": "2026-05-13",  // optional, default the current diary day; with
+///                          // a time ("2026-05-13T20:00") the entry is filed
+///                          // like a food logged at that time, see below
 ///   "serving_size": 100    // optional, in `unit` — when set, the saved
 ///                          // custom meal defaults to 1 serving on re-log
 /// }
@@ -52,6 +56,12 @@ class JsonImportResult {
 /// rest of the app stores nutriments. So pasting `{ "amount": 50, "kcal":
 /// 100, ... }` records a 50 g entry whose underlying meal is 200 kcal /
 /// 100 g, and the diary totals end up correct.
+///
+/// A time before the user's day start belongs to the day before, as for any
+/// logged food; a date alone, or midnight, is always that date. A time with
+/// an offset ("2026-05-13T20:00-05:00") keeps the date and time on its own
+/// clock, as a backup does, and one in UTC ("2026-05-14T01:00Z") is
+/// converted to the local clock.
 ///
 /// The importer never silently drops a malformed entry — every failure
 /// produces a one-line message in [JsonImportResult.errors] referencing
@@ -110,8 +120,8 @@ class JsonMealImporter {
 ''';
   }
 
-  /// Parse [jsonContent]. [now] is injectable for tests so we don't have
-  /// to freeze time globally; production callers should leave it null and
+  /// Parse [jsonContent]. An entry without a `date` is filed on the date of
+  /// [now]; the app passes the current diary day (#139). When it is null,
   /// the importer uses [DateTime.now].
   static JsonImportResult parse(String jsonContent, {DateTime? now}) {
     final today = now ?? DateTime.now();
@@ -234,7 +244,7 @@ class JsonMealImporter {
       if (dateRaw == null || dateRaw.isEmpty) {
         date = DateTime(today.year, today.month, today.day);
       } else {
-        final parsedDate = DateTime.tryParse(dateRaw);
+        final parsedDate = StrictImportValues.tryParseDate(dateRaw);
         if (parsedDate == null) {
           errors.add(
             'Entry $entryNum: date must be ISO-8601 (for example "2026-05-13"); '
@@ -242,7 +252,7 @@ class JsonMealImporter {
           );
           continue;
         }
-        date = parsedDate;
+        date = _loggedAt(dateRaw);
       }
 
       // Back-project the totals to per-100[unit] values so the stored
@@ -277,30 +287,68 @@ class JsonMealImporter {
       );
 
       final converted = JsonImportUnits.convert(meal);
-      intakes.add(
-        IntakeEntity(
-          id: IdGenerator.getUniqueID(),
-          unit: converted?.unit ?? unit,
-          amount: amount * (converted?.perPasted ?? 1),
-          type: mealType,
-          meal: converted?.meal ?? meal,
-          dateTime: date,
-        ),
+      final intake = IntakeEntity(
+        id: IdGenerator.getUniqueID(),
+        unit: converted?.unit ?? unit,
+        amount: amount * (converted?.perPasted ?? 1),
+        type: mealType,
+        meal: converted?.meal ?? meal,
+        dateTime: date,
       );
+      // A serving that overflowed must not be taken for one never given, should
+      // the food drop a value that is not a real number (#1932).
+      final lostServing =
+          servingQuantity != null && intake.meal.servingQuantity == null;
+      if (lostServing || !_isStorable(intake)) {
+        errors.add('Entry $entryNum: the numbers are too large or too small');
+        continue;
+      }
+      intakes.add(intake);
     }
 
     return JsonImportResult(intakes: intakes, errors: errors);
   }
 
+  /// The local time an entry dated [text], a valid ISO-8601 text, is stored
+  /// with. A UTC value would be filed by UTC's date.
+  static DateTime _loggedAt(String text) {
+    final moment = LoggedTime.momentOfText(text);
+    return moment.isUtc
+        ? moment.toLocal()
+        : LoggedTime.localWallClock(moment, LoggedTime.offsetOfText(text));
+  }
+
   static double? _asDouble(dynamic value) {
     if (value == null) return null;
-    if (value is num) return value.toDouble();
+    if (value is num) return _finite(value.toDouble());
     if (value is String) {
       final trimmed = value.trim();
       if (trimmed.isEmpty) return null;
-      return double.tryParse(trimmed.replaceAll(',', '.'));
+      return _finite(double.tryParse(trimmed.replaceAll(',', '.')));
     }
     return null;
+  }
+
+  /// Null for `"NaN"`, `"Infinity"` and a number too large for a double
+  /// (`1e400`), which `double.parse` and `jsonDecode` accept.
+  static double? _finite(double? value) =>
+      value != null && value.isFinite ? value : null;
+
+  /// Whether the pasted numbers, each finite, still are once converted to the
+  /// app's units and to nutrients per 100 of them.
+  static bool _isStorable(IntakeEntity intake) {
+    final nutriments = intake.meal.nutriments;
+    final serving = intake.meal.servingQuantity ?? 1;
+    return intake.amount > 0 &&
+        serving > 0 &&
+        [
+          intake.amount,
+          serving,
+          nutriments.energyKcal100,
+          nutriments.carbohydrates100,
+          nutriments.fat100,
+          nutriments.proteins100,
+        ].every((value) => _finite(value) != null);
   }
 
   static String _formatNumber(double n) {

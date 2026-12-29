@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
-import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
@@ -95,14 +94,12 @@ class QuickWeightWidget extends StatelessWidget {
     if (newKg == null || !context.mounted) return;
 
     final now = DateTime.now();
-    await locator<AddWeightLogUsecase>().addEntry(
-      WeightLogEntity(
-        date: DateTime(now.year, now.month, now.day),
-        weightKg: newKg,
-      ),
+    await locator<AddWeightLogUsecase>().changeWeight(
+      DateTime(now.year, now.month, now.day),
+      newKg,
     );
 
-    // addEntry already persisted today's weight onto the user record, so
+    // changeWeight already persisted today's weight onto the user record, so
     // re-load it and route through ProfileBloc.updateUser purely so the
     // profile screen, diary, and home all refresh in one go. Going through
     // AddUserUsecase directly would update Hive but leave the profile

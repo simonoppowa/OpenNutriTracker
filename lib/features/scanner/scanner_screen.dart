@@ -74,11 +74,22 @@ class _ScannerScreenState extends State<ScannerScreen>
       case AppLifecycleState.detached:
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
-        unawaited(_cameraController.stop());
+        unawaited(_tryCamera(_cameraController.stop));
       case AppLifecycleState.resumed:
-        unawaited(_cameraController.start());
+        unawaited(_tryCamera(_cameraController.start));
       case AppLifecycleState.inactive:
         break;
+    }
+  }
+
+  /// For camera calls that nobody awaits. The controller throws when it is
+  /// used while the camera is still starting, for example when the app comes
+  /// back during a restart. The camera carries on, so there is nothing to show.
+  Future<void> _tryCamera(Future<void> Function() call) async {
+    try {
+      await call();
+    } on Exception catch (error, stackTrace) {
+      log.warning('The camera call failed', error, stackTrace);
     }
   }
 
@@ -124,13 +135,7 @@ class _ScannerScreenState extends State<ScannerScreen>
           if (!_navigatedAfterLoad) {
             _navigatedAfterLoad = true;
             Future.microtask(() {
-              // Back during the lookup has left the scanner, which stays
-              // mounted while it slides out. Not isCurrent: the camera also
-              // finds products behind the manual entry dialog.
-              if (!context.mounted ||
-                  ModalRoute.of(context)?.isActive == false) {
-                return;
-              }
+              if (!context.mounted || !_returnToScanner()) return;
               if (_pickMode) {
                 // Recipe ingredient picker — hand the loaded MealEntity back
                 // to whoever pushed us instead of routing into the meal-detail
@@ -183,26 +188,34 @@ class _ScannerScreenState extends State<ScannerScreen>
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
-          IconButton(
-            icon: ValueListenableBuilder(
-              valueListenable: _cameraController,
-              builder: (context, state, child) {
-                switch (state.torchState) {
-                  case TorchState.off || TorchState.unavailable:
-                    return Icon(
-                      Icons.flash_off_rounded,
-                      color: palette.textMuted,
-                    );
-                  case TorchState.on || TorchState.auto:
-                    return const Icon(Icons.flash_on_rounded);
-                }
-              },
-            ),
-            onPressed: () => _cameraController.toggleTorch(),
+          ValueListenableBuilder(
+            valueListenable: _cameraController,
+            builder: (context, state, child) {
+              final hasTorch =
+                  state.isRunning && state.torchState != TorchState.unavailable;
+              final isOn =
+                  state.torchState == TorchState.on ||
+                  state.torchState == TorchState.auto;
+              return IconButton(
+                icon: Icon(
+                  isOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
+                  // Null leaves a disabled button its own colour.
+                  color: isOn || !hasTorch ? null : palette.textMuted,
+                ),
+                onPressed: hasTorch
+                    ? () => _tryCamera(_cameraController.toggleTorch)
+                    : null,
+              );
+            },
           ),
-          IconButton(
-            icon: const Icon(Icons.flip_camera_android_rounded),
-            onPressed: () => _cameraController.switchCamera(),
+          ValueListenableBuilder(
+            valueListenable: _cameraController,
+            builder: (context, state, child) => IconButton(
+              icon: const Icon(Icons.flip_camera_android_rounded),
+              onPressed: state.isRunning
+                  ? () => _tryCamera(_cameraController.switchCamera)
+                  : null,
+            ),
           ),
           buildPortraitLockAction(context),
         ],
@@ -331,6 +344,20 @@ class _ScannerScreenState extends State<ScannerScreen>
     _scannerBloc.add(ScannerLoadProductEvent(barcode: submitted));
   }
 
+  /// Whether the scanner may still be left for what the camera found, with the
+  /// manual entry dialog closed if it lay on top: the camera also finds things
+  /// behind it, and pop and pushReplacement act on the top route.
+  ///
+  /// False once Back has left the scanner, which stays mounted while it slides
+  /// out.
+  bool _returnToScanner() {
+    if (!mounted) return false;
+    final scanner = ModalRoute.of(context);
+    if (scanner == null || !scanner.isActive) return false;
+    Navigator.of(context).popUntil((route) => route == scanner);
+    return true;
+  }
+
   void _routeToSharedImport(SharedPayloadKind kind, String code) {
     // Pick-mode skips shared-payload handling entirely (see onDetect), so
     // by the time we land here `_intakeTypeEntity` and `_day` were set from
@@ -339,7 +366,7 @@ class _ScannerScreenState extends State<ScannerScreen>
     final day = _day!;
     final navigator = Navigator.of(context);
     Future.microtask(() {
-      if (!mounted || ModalRoute.of(context)?.isActive == false) return;
+      if (!_returnToScanner()) return;
       switch (kind) {
         case SharedPayloadKind.meal:
           navigator.pushReplacementNamed(

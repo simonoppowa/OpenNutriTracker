@@ -92,14 +92,14 @@ void main() {
 
     Future<NotificationService> withFast(String sessionId) async {
       final service = NotificationService();
-      await service.scheduleDailyReminder(
+      await service.scheduleDailyReminder((
         hour: 8,
         minute: 0,
         title: 'title',
         body: 'body',
         channelName: 'name',
         channelDescription: 'description',
-      );
+      ));
       await service.scheduleFastingComplete(
         sessionId: sessionId,
         when: DateTime.now().add(const Duration(hours: 1)),
