@@ -59,6 +59,6 @@ class HealthDisclosureDialog extends StatelessWidget {
     s.healthSyncDisclosureBody(healthPlatformName),
     if (healthStoreReadsBodyFat)
       s.healthSyncDisclosureBodyFatAddendum(healthPlatformName),
-    s.healthSyncDisclosureFooter(healthPlatformName),
+    s.healthSyncDisclosureImportFooter(healthPlatformName),
   ].join('\n\n');
 }

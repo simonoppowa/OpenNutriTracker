@@ -679,7 +679,7 @@ void main() {
     final addendum = l10nEn.healthSyncDisclosureBodyFatAddendum(
       healthPlatformName,
     );
-    final footer = l10nEn.healthSyncDisclosureFooter(healthPlatformName);
+    final footer = l10nEn.healthSyncDisclosureImportFooter(healthPlatformName);
     final withoutBodyFat = [base, footer].join('\n\n');
     final withBodyFat = [base, addendum, footer].join('\n\n');
 
@@ -695,10 +695,11 @@ void main() {
         );
       });
 
-      test('$platform: says nothing is written back', () {
+      // Not "nothing": the weight has its own switch on the same screen.
+      test('$platform: says no workout is written back', () {
         expect(
           body.toLowerCase(),
-          contains('written back'),
+          contains('no workout is written back'),
           reason: 'read-only access is a disclosure element, not a detail',
         );
       });
