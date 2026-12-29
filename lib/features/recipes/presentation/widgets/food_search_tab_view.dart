@@ -441,6 +441,10 @@ class _FoodSearchTabViewState extends State<FoodSearchTabView> {
               ps is ProductsLoadedState ? ps.products : const [],
               fs is FoodLoadedState ? fs.food : const [],
               query,
+              recentlyLogged: {
+                if (ps is ProductsLoadedState) ...ps.recentlyLoggedKeys,
+                if (fs is FoodLoadedState) ...fs.recentlyLoggedKeys,
+              },
             ),
           );
           final imperial = ps is ProductsLoadedState

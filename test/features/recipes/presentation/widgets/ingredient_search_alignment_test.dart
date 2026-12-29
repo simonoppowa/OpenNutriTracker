@@ -300,6 +300,9 @@ void _tallView(WidgetTester tester) {
 }
 
 Future<void> _open(WidgetTester tester, Widget app) async {
+  // Without this a second app keeps the first one's route, and a test that
+  // compares both screens looks at the same screen twice.
+  await tester.pumpWidget(const SizedBox());
   await tester.pumpWidget(app);
   await tester.pumpAndSettle();
 }
@@ -380,6 +383,37 @@ void main() {
           ..._repository.fdcResults.map((meal) => meal.name),
         ]),
         reason: 'ranked across sources, not one page after the other',
+      );
+    });
+
+    testWidgets('what was logged before ranks first in both', (tester) async {
+      _tallView(tester);
+      IntakeEntity logged() => IntakeEntity(
+        id: 'i1',
+        unit: 'g',
+        amount: 100,
+        type: IntakeTypeEntity.lunch,
+        meal: _meal('Sparkling drink with apple flavour', MealSourceEntity.off),
+        dateTime: DateTime(2026, 10, 1, 12),
+      );
+      seedAppleSearch();
+      _intakes.recent = [logged()];
+      await _open(tester, _app(_Screen.addMeal));
+      await tester.tap(find.widgetWithText(ChoiceChip, l10nEn.allItemsLabel));
+      await _search(tester, 'apple');
+      final addMealRows = _rowNames(tester);
+
+      await _register();
+      seedAppleSearch();
+      _intakes.recent = [logged()];
+      await _open(tester, _app(_Screen.ingredientPicker));
+      await tester.tap(find.widgetWithText(ChoiceChip, l10nEn.allItemsLabel));
+      await _search(tester, 'apple');
+
+      expect(_rowNames(tester), addMealRows);
+      expect(
+        addMealRows.indexOf('Sparkling drink with apple flavour'),
+        lessThan(addMealRows.indexOf('Apple, raw')),
       );
     });
 
