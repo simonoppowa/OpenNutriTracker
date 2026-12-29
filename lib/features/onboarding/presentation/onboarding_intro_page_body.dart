@@ -17,6 +17,8 @@ class OnboardingIntroPageBody extends StatefulWidget {
     this.runDemoSetup = _run,
     this.initialAcceptedPolicy = false,
     this.initialAcceptedDataCollection = false,
+    this.onRestoreBackup,
+    this.demoAvailable = true,
   });
 
   final Function(bool active, bool acceptedDataCollection) setPageContent;
@@ -29,6 +31,13 @@ class OnboardingIntroPageBody extends StatefulWidget {
   final bool initialAcceptedPolicy;
   final bool initialAcceptedDataCollection;
 
+  /// Restores a backup into the profile being set up (#1355). The button
+  /// is left out when this is null.
+  final Future<void> Function()? onRestoreBackup;
+
+  /// False once a backup is in the profile: the demo clears it first.
+  final bool demoAvailable;
+
   @override
   State<OnboardingIntroPageBody> createState() =>
       _OnboardingIntroPageBodyState();
@@ -38,6 +47,7 @@ class _OnboardingIntroPageBodyState extends State<OnboardingIntroPageBody> {
   late bool _acceptedPolicy = widget.initialAcceptedPolicy;
   late bool _acceptedDataCollection = widget.initialAcceptedDataCollection;
   bool _seedingDemo = false;
+  bool _restoring = false;
 
   @override
   Widget build(BuildContext context) {
@@ -65,53 +75,71 @@ class _OnboardingIntroPageBodyState extends State<OnboardingIntroPageBody> {
                 ),
                 const SizedBox(height: 16.0),
                 // Policy first: both Start (footer) and Try Demo require it.
-                ListTile(
-                  onTap: () => _togglePolicy(),
-                  title: Text.rich(
-                    textAlign: TextAlign.center,
-                    TextSpan(
-                      text: S.of(context).readLabel,
-                      style: Theme.of(context).textTheme.bodySmall,
-                      children: [
-                        TextSpan(
-                          text: ' ${S.of(context).privacyPolicyLabel}',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(context).colorScheme.primary,
-                                decoration: TextDecoration.underline,
-                              ),
-                          recognizer: TapGestureRecognizer()
-                            ..onTap = () {
-                              _launchUrl();
-                            },
-                        ),
-                      ],
+                // The row is one checkbox to a screen reader. The link stays an
+                // element of its own, so the row can't be merged like the next.
+                Semantics(
+                  container: true,
+                  checked: _acceptedPolicy,
+                  label: S.of(context).readLabel,
+                  child: ListTile(
+                    internalAddSemanticForOnTap: false,
+                    onTap: () => _togglePolicy(),
+                    title: Text.rich(
+                      textAlign: TextAlign.center,
+                      TextSpan(
+                        text: S.of(context).readLabel,
+                        // Said by the row.
+                        semanticsLabel: '',
+                        style: Theme.of(context).textTheme.bodySmall,
+                        children: [
+                          TextSpan(
+                            text: ' ${S.of(context).privacyPolicyLabel}',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  decoration: TextDecoration.underline,
+                                ),
+                            recognizer: TapGestureRecognizer()
+                              ..onTap = () {
+                                _launchUrl();
+                              },
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  leading: Semantics(
-                    identifier: 'onboarding-checkbox-privacy',
-                    child: Checkbox(
-                      value: _acceptedPolicy,
-                      onChanged: (value) {
-                        if (value != null) {
-                          _togglePolicy();
-                        }
-                      },
+                    // Only a handle for UI drivers, which tap its middle. The
+                    // middle of the row can be the link.
+                    leading: Semantics(
+                      identifier: 'onboarding-checkbox-privacy',
+                      container: true,
+                      child: ExcludeSemantics(
+                        child: Checkbox(
+                          value: _acceptedPolicy,
+                          onChanged: (value) {
+                            if (value != null) {
+                              _togglePolicy();
+                            }
+                          },
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                ListTile(
-                  onTap: () => _toggleDataCollection(),
-                  title: Text(
-                    S.of(context).dataCollectionLabel,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  leading: Semantics(
-                    identifier: 'onboarding-checkbox-data',
-                    child: Checkbox(
-                      value: _acceptedDataCollection,
-                      onChanged: (value) => _toggleDataCollection(),
+                MergeSemantics(
+                  child: ListTile(
+                    internalAddSemanticForOnTap: false,
+                    onTap: () => _toggleDataCollection(),
+                    title: Text(
+                      S.of(context).dataCollectionLabel,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    leading: Semantics(
+                      identifier: 'onboarding-checkbox-data',
+                      child: Checkbox(
+                        value: _acceptedDataCollection,
+                        onChanged: (value) => _toggleDataCollection(),
+                      ),
                     ),
                   ),
                 ),
@@ -124,7 +152,8 @@ class _OnboardingIntroPageBodyState extends State<OnboardingIntroPageBody> {
                       // Stays tappable without the policy so the tap can
                       // explain itself; only the in-flight seed truly
                       // disables it.
-                      onPressed: _seedingDemo
+                      onPressed:
+                          _seedingDemo || _restoring || !widget.demoAvailable
                           ? null
                           : (_acceptedPolicy ? _tryDemo : _policyRequired),
                       style: _acceptedPolicy
@@ -159,6 +188,7 @@ class _OnboardingIntroPageBodyState extends State<OnboardingIntroPageBody> {
                   ),
                   textAlign: TextAlign.center,
                 ),
+                if (widget.onRestoreBackup != null) ..._restoreBackup(context),
                 const SizedBox(height: 8.0),
                 TextButton.icon(
                   onPressed: () => _openSources(context),
@@ -173,6 +203,69 @@ class _OnboardingIntroPageBodyState extends State<OnboardingIntroPageBody> {
         }
       },
     );
+  }
+
+  /// The restore button and its subtitle, under the demo. Like Start and
+  /// the demo it needs the privacy policy: a restore continues into the
+  /// rest of onboarding, which records the acceptance when it saves.
+  List<Widget> _restoreBackup(BuildContext context) {
+    final busy = _restoring || _seedingDemo;
+    return [
+      const SizedBox(height: 16.0),
+      Semantics(
+        identifier: 'onboarding-restore-backup',
+        child: SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: busy
+                ? null
+                : (_acceptedPolicy ? _restore : _restorePolicyRequired),
+            style: _acceptedPolicy
+                ? null
+                : OutlinedButton.styleFrom(
+                    foregroundColor: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.38),
+                  ),
+            icon: _restoring
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.settings_backup_restore_outlined),
+            label: Text(S.of(context).onboardingRestoreBackupLabel),
+          ),
+        ),
+      ),
+      const SizedBox(height: 4.0),
+      Text(
+        S.of(context).onboardingRestoreBackupSubtitle,
+        style: Theme.of(context).textTheme.bodySmall,
+        textAlign: TextAlign.center,
+      ),
+    ];
+  }
+
+  Future<void> _restore() async {
+    final onRestoreBackup = widget.onRestoreBackup;
+    if (!_acceptedPolicy || onRestoreBackup == null) return;
+    setState(() => _restoring = true);
+    try {
+      await onRestoreBackup();
+    } finally {
+      if (mounted) setState(() => _restoring = false);
+    }
+  }
+
+  void _restorePolicyRequired() {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(S.of(context).onboardingBlockedRestorePolicySnack),
+        ),
+      );
   }
 
   void _togglePolicy() {
