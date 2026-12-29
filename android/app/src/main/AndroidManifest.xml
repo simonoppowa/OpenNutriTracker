@@ -114,6 +114,16 @@
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
             </intent-filter>
         </activity-alias>
+        <!-- Takes the taps on the widget buttons (#832). Not exported: only
+             this app's own widgets may start it. In a task of its own that
+             never shows up in Recents. -->
+        <activity
+            android:name=".QuickActionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
         <!-- "Open with" for exported .zip and .json files (#621). Receives the
              file and starts MainActivity like the launcher icon does; see
              OpenFileActivity for why MainActivity does not take it itself.

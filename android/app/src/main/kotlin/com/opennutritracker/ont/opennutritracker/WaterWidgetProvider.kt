@@ -3,9 +3,7 @@ package com.opennutritracker.ont.opennutritracker
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
-import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
@@ -62,7 +60,7 @@ class WaterWidgetProvider : AppWidgetProvider() {
             setViewVisibility(R.id.water_widget_bar, hasGoal)
             setProgressBar(R.id.water_widget_bar, goalMl, ml.coerceIn(0, goalMl.coerceAtLeast(0)), false)
             setContentDescription(R.id.water_widget_root, texts?.optString("accessibility", amount))
-            setOnClickPendingIntent(R.id.water_widget_root, waterEntryIntent(context))
+            setOnClickPendingIntent(R.id.water_widget_root, QuickAction.WATER.pendingIntent(context))
         }
     }
 
@@ -97,31 +95,7 @@ class WaterWidgetProvider : AppWidgetProvider() {
             .orEmpty()
             .ifEmpty { fallback }
 
-    /** Made so that the app never gets a second MainActivity, and with it a
-     * second engine on the same database, when a picker or purchase screen
-     * is on top of the task. CLEAR_TOP closes that screen, so the tap
-     * reaches the running activity. The request is an extra on the very
-     * intent the launcher sends: a task that starts with any other intent
-     * gets a second activity from a later tap on the app icon. */
-    private fun waterEntryIntent(context: Context): PendingIntent =
-        PendingIntent.getActivity(
-            context,
-            // Extras do not tell two pending intents apart, this does.
-            LOG_WATER_REQUEST,
-            Intent.makeMainActivity(ComponentName(context, MainActivity::class.java))
-                .putExtra(EXTRA_LOG_WATER, true)
-                .addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
-                ),
-            INTENT_FLAGS,
-        )
-
     companion object {
-        const val EXTRA_LOG_WATER = "com.opennutritracker.extra.LOG_WATER"
-
-        private const val LOG_WATER_REQUEST = 1
         private const val SNAPSHOT_KEY = "ont_water_snapshot"
         private const val LABELS_KEY = "ont_water_labels"
         private const val FALLBACK_TITLE = "Water"

@@ -318,6 +318,10 @@
       }
     }
   },
+  "calorieWidgetAddFoodLabel": "Add food",
+  "@calorieWidgetAddFoodLabel": {
+    "description": "Spoken by TalkBack for a button on the Android home-screen widget that opens the add-food screen."
+  },
   "calorieWidgetDescription": "Today's calories eaten and your goal.",
   "@calorieWidgetDescription": {
     "description": "Subtitle of the calorie widget in the iOS widget gallery."
