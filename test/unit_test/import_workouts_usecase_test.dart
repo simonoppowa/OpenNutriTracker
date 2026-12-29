@@ -1061,6 +1061,40 @@ void main() {
       await expectDayCredited(320);
     });
 
+    test("a workout goes by the user's macro split, from the import over two "
+        'corrections to deleting it', () async {
+      await configRepository.setUserMacroPct(0.05, 0.2, 0.75);
+      final base = await getKcalGoalUsecase.getKcalGoal(
+        totalKcalActivitiesParam: 0,
+      );
+
+      Future<void> expectSplitOf(double kcal) async {
+        final tracked = (await trackedDayRepository.getTrackedDay(day))!;
+        expect(tracked.calorieGoal, closeTo(kcal, 0.001));
+        expect(tracked.carbsGoal, closeTo(kcal * 0.05 / 4, 0.001));
+        expect(tracked.fatGoal, closeTo(kcal * 0.75 / 9, 0.001));
+        expect(tracked.proteinGoal, closeTo(kcal * 0.2 / 4, 0.001));
+      }
+
+      await importWith(500);
+      await expectSplitOf(base + 500);
+      await importWith(620);
+      await expectSplitOf(base + 620);
+      await importWith(320);
+      await expectSplitOf(base + 320);
+
+      final deleted = await deleteUsecase.deleteUserActivity(await row());
+      final addTrackedDay = AddTrackedDayUsecase(trackedDayRepository);
+      await addTrackedDay.reduceDayCalorieGoal(day, deleted!.burnedKcal);
+      await addTrackedDay.reduceDayMacroGoals(
+        day,
+        carbsAmount: MacroCalc.getTotalCarbsGoal(deleted.burnedKcal),
+        fatAmount: MacroCalc.getTotalFatsGoal(deleted.burnedKcal),
+        proteinAmount: MacroCalc.getTotalProteinsGoal(deleted.burnedKcal),
+      );
+      await expectSplitOf(base);
+    });
+
     test('an unchanged figure writes nothing', () async {
       await importWith(500);
       await importWith(500);
