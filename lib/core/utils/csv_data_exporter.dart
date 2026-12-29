@@ -77,7 +77,15 @@ class CsvDataExporter {
     // Mirrors `IntakeDBO.loggedUtcOffsetMinutes`: the zone `date_time` was
     // logged in. Absent from files of builds up to 2.7.0.
     'logged_utc_offset_minutes',
-    // Appended last, for the same reason. Mirrors
+    // Where the food comes from: `MealDBO.detailed`, without which a
+    // corrected Open Food Facts product is replaced by the original when
+    // opened, `backendSource`, without which every other database is
+    // credited to FoodData Central, and `machineTranslatedName`. Absent
+    // from files of builds up to 2.7.0.
+    'meal_detailed',
+    'meal_backend_source',
+    'meal_machine_translated_name',
+    // Appended after them, so older files read the same. Mirrors
     // `MealDBO.fixedTotals` (#705): `true` on a Quick Add saved without a
     // weight, empty everywhere else.
     'meal_fixed_totals',
@@ -173,6 +181,9 @@ class CsvDataExporter {
         _num(n.niacin100),
         _num(meal.dataVersion?.toDouble()),
         _offsetCell(intake.dateTime, intake.loggedUtcOffsetMinutes),
+        _flag(meal.detailed),
+        _cell(meal.backendSource),
+        _flag(meal.machineTranslatedName),
         _cell(meal.fixedTotals == true ? 'true' : null),
       ];
       buf.writeln(cells.join(','));
@@ -282,6 +293,9 @@ class CsvDataExporter {
         servingUnit: _nullable(row['meal_serving_unit']),
         servingSize: _nullable(row['meal_serving_size']),
         source: _parseMealSource(row['meal_source']),
+        detailed: _parseFlag(row['meal_detailed']),
+        backendSource: _nullable(row['meal_backend_source']),
+        machineTranslatedName: _parseFlag(row['meal_machine_translated_name']),
         nutriments: nutriments,
         dataVersion: _double(row['meal_data_version'])?.toInt(),
         fixedTotals: row['meal_fixed_totals']?.trim() == 'true' ? true : null,
@@ -350,7 +364,7 @@ class CsvDataExporter {
       final row = _zip(header, rows[i]);
       out.add(
         TrackedDayDBO(
-          day: DateTime.parse(row['day'] ?? ''),
+          day: DateTime.parse((row['day'] ?? '').trim()),
           calorieGoal: _double(row['calorie_goal']) ?? 0,
           caloriesTracked: _double(row['calories_tracked']) ?? 0,
           carbsGoal: _double(row['carbs_goal']),
@@ -367,12 +381,12 @@ class CsvDataExporter {
 
   // --- Internals -----------------------------------------------------------
 
-  static List<List<String>> _parseRows(String csv) {
-    final lines = csv.split(RegExp(r'\r?\n')).where((l) => l.trim().isNotEmpty);
-    return lines
-        .map((l) => CsvRowParser.splitRow(l).map((c) => c.trim()).toList())
-        .toList();
-  }
+  /// Throws a [FormatException] for a row whose quotes do not pair up: the
+  /// rows after it may be part of it.
+  static List<List<String>> _parseRows(String csv) => [
+    for (final row in CsvRowParser.splitRows(csv))
+      row ?? (throw const FormatException('Quotes do not pair up')),
+  ];
 
   static String _offsetCell(DateTime stored, int? loggedOffsetMinutes) =>
       '${LoggedTime.exportOffset(stored, loggedOffsetMinutes) ?? ''}';
@@ -380,20 +394,21 @@ class CsvDataExporter {
   /// The time in [column] with the row's offset, for [LoggedTime].
   static String _loggedAt(Map<String, String> row, String column) =>
       LoggedTime.withOffset(
-        row[column] ?? '',
+        (row[column] ?? '').trim(),
         _double(row['logged_utc_offset_minutes']),
       );
 
   static Map<String, String> _zip(List<String> header, List<String> row) {
     final map = <String, String>{};
     for (var i = 0; i < header.length && i < row.length; i++) {
-      map[header[i].toLowerCase()] = row[i];
+      map[header[i].trim().toLowerCase()] = row[i];
     }
     return map;
   }
 
   /// Quote a cell when it contains a character that would break naive CSV
-  /// parsing (`,`, `"`, `\n`, or `\r`). Embedded quotes are escaped by
+  /// parsing (`,`, `"`, `\n`, or `\r`), or has whitespace around it, which
+  /// is only kept inside quotes. Embedded quotes are escaped by
   /// doubling, matching the convention `CsvRowParser` already understands.
   /// Null values render as an empty cell.
   static String _cell(String? value) {
@@ -401,7 +416,8 @@ class CsvDataExporter {
     final needsQuoting = value.contains(',') ||
         value.contains('"') ||
         value.contains('\n') ||
-        value.contains('\r');
+        value.contains('\r') ||
+        value != value.trim();
     if (!needsQuoting) return value;
     final escaped = value.replaceAll('"', '""');
     return '"$escaped"';
@@ -433,6 +449,25 @@ class CsvDataExporter {
     }
     return value;
   }
+
+  /// A nullable flag as `1` or `0`: a spreadsheet rewrites `true` in its own
+  /// language (`WAHR`), but leaves a number alone.
+  static String _flag(bool? value) => switch (value) {
+    null => '',
+    true => '1',
+    false => '0',
+  };
+
+  /// Reads [_flag] back, and `true` or `false` from other tools. Null when
+  /// the column or its value is missing.
+  static bool? _parseFlag(String? raw) => switch (raw?.trim().toLowerCase()) {
+    'true' => true,
+    'false' => false,
+    final value => switch (_double(value)) {
+      null => null,
+      final number => number != 0,
+    },
+  };
 
   static String? _nullable(String? cell) {
     if (cell == null) return null;

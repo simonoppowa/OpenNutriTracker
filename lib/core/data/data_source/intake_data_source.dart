@@ -7,6 +7,7 @@ import 'package:opennutritracker/core/data/data_source/box_upsert.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/utils/barcode_validator.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
@@ -108,6 +109,16 @@ class IntakeDataSource {
     }
   }
 
+  /// Deletes every stored copy of [intakeIds] in one write: a write that
+  /// fails deletes none of them.
+  Future<void> deleteIntakes(Set<String> intakeIds) async {
+    log.fine('Deleting ${intakeIds.length} intake items from db');
+    await _intakeBox.deleteAll([
+      for (final entry in _intakeBox.toMap().entries)
+        if (intakeIds.contains(entry.value.id)) entry.key,
+    ]);
+  }
+
   /// Applies [fields] to every stored copy of [intakeId], so an install
   /// the old import doubled (#1357) ends up with copies that agree.
   Future<IntakeDBO?> updateIntake(
@@ -198,8 +209,10 @@ class IntakeDataSource {
     final filterCodes = <String>{};
     final uniqueIntake = intakeList
         .where(
-          (intake) =>
-              filterCodes.add(intake.meal.code ?? intake.meal.name ?? ""),
+          (intake) => filterCodes.add(switch (intake.meal.code) {
+            final code? => barcodeKey(code),
+            null => intake.meal.name ?? "",
+          }),
         )
         .toList();
 

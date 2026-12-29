@@ -8,8 +8,10 @@ import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/duration_display.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/navigation_predicates.dart';
@@ -222,7 +224,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                         // hide it.
                         if (!activityEntity.isCustom)
                           Text(
-                            ' / ${totalQuantity.toInt()} ${S.of(context).minuteShortLabel}',
+                            ' / ${formatMinutes(S.of(context), totalQuantity)}',
                             style: text.titleMedium?.copyWith(
                               color: palette.textMuted,
                             ),
@@ -270,6 +272,8 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
         activityEntity,
         quantityInKcal,
       );
+      // Too large to show; Add refuses it.
+      if (!newTotalKcal.isFinite) return;
       setState(() {
         totalQuantity = newQuantity;
         totalKcal = newTotalKcal;
@@ -293,51 +297,42 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     String? customName,
     bool saveAsTemplate = false,
   }) async {
+    // Null for text that is no finite number, as on the food page (#209).
+    final typed = quantityTextController.text.toLenientDoubleOrNull();
     // The bloc treats `persistActivity`'s first argument as a kcal value
     // for Custom activities (and as minutes for compendium activities),
     // so when the user typed in kJ we hand over the converted figure
     // here rather than the raw text. Compendium activities pass through
     // unchanged.
-    String quantityForBloc = quantityTextController.text;
-    if (activityEntity.isCustom) {
-      try {
-        final typed = double.parse(quantityTextController.text);
-        final kcal = _convertTypedToKcal(typed);
-        quantityForBloc = kcal.toString();
-      } on FormatException catch (_) {
-        log.warning(
-          'Error while parsing on save: "${quantityTextController.text}"',
+    final quantity = typed == null ? 0.0 : _convertTypedToKcal(typed);
+    final state = _activityDetailBloc.state;
+    // Worked out from this very amount: [totalKcal] keeps the last one that
+    // could be shown.
+    final burnedKcal = state is ActivityDetailLoadedState
+        ? _activityDetailBloc.getTotalKcalBurned(
+            state.userEntity,
+            activityEntity,
+            quantity,
+          )
+        : totalKcal;
+    if (quantity <= 0 || !burnedKcal.isFinite) {
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(S.of(context).bulkAddRowQuantityTooSmall)),
         );
-      }
+      return;
     }
     // #512: the name typed for a Custom activity labels the logged entry
     // too, not only the optional template; a blank name keeps the
     // generic "Custom activity" label.
     final loggedActivity = activityEntity.withCustomName(customName);
     final persisted = _activityDetailBloc.persistActivity(
-      quantityForBloc,
-      totalKcal,
+      quantity.toString(),
+      burnedKcal,
       loggedActivity,
       _day,
     );
-
-    // #70 follow-up: optionally remember the Custom activity as a
-    // template the user can recall next time. The checkbox is off by
-    // default so we only persist when the user has explicitly opted in
-    // and there is a name to find it by later: the one just typed, or the
-    // one an entry re-logged from Recents already has.
-    final templateName = customName ?? loggedActivity.customName;
-    if (saveAsTemplate &&
-        activityEntity.isCustom &&
-        templateName != null &&
-        templateName.isNotEmpty) {
-      _activityDetailBloc.saveCustomActivityTemplate(
-        CustomActivityTemplateEntity(
-          name: templateName,
-          typicalKcal: totalKcal,
-        ),
-      );
-    }
 
     // The refreshes below only see the activity once it is stored. As on
     // the food page, a write that failed or that a profile switch dropped
@@ -364,6 +359,23 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
         ..showSnackBar(SnackBar(content: Text(message)));
     }
     if (!stored) return;
+
+    // #70 follow-up: optionally remember the Custom activity as a
+    // template the user can recall next time. The checkbox is off by
+    // default so we only persist when the user has explicitly opted in
+    // and there is a name to find it by later: the one just typed, or the
+    // one an entry re-logged from Recents already has.
+    // Only now that the activity is stored: a template replaces the saved
+    // one of the same name.
+    final templateName = customName ?? loggedActivity.customName;
+    if (saveAsTemplate &&
+        activityEntity.isCustom &&
+        templateName != null &&
+        templateName.isNotEmpty) {
+      _activityDetailBloc.saveCustomActivityTemplate(
+        CustomActivityTemplateEntity(name: templateName, typicalKcal: quantity),
+      );
+    }
 
     // Refresh Home Page
     locator<HomeBloc>().add(const LoadItemsEvent());
