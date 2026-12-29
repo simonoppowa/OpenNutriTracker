@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io' show gzip;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -70,7 +71,10 @@ void main() {
         source: MealSourceEntity.off,
         fullNutritionData: true,
       );
-      final payload = SharedMealPayload.fromIntakeList([makeIntake(offMeal)]);
+      final payload = SharedMealPayload.fromIntakeList(
+        [makeIntake(offMeal)],
+        offProduct: (_) => MealDBO.fromMealEntity(offMeal),
+      );
 
       expect(payload.offRefs.length, 1);
       expect(payload.items.length, 0);
@@ -117,7 +121,10 @@ void main() {
         ),
       ];
 
-      final encoded = SharedMealPayload.fromIntakeList(intakes).toJsonString();
+      final encoded = SharedMealPayload.fromIntakeList(
+        intakes,
+        offProduct: (_) => MealDBO.fromMealEntity(intakes.first.meal),
+      ).toJsonString();
       final decoded = SharedMealPayload.fromJsonString(encoded);
 
       // v2 payload format: items now carry a source field, plus a new
@@ -144,7 +151,10 @@ void main() {
         ),
       );
       expect(
-        SharedMealPayload.fromIntakeList(offIntakes).toJsonString().length,
+        SharedMealPayload.fromIntakeList(
+          offIntakes,
+          offProduct: (_) => MealDBO.fromMealEntity(offIntakes.first.meal),
+        ).toJsonString().length,
         lessThan(qrMaxChars),
       );
 
@@ -201,6 +211,21 @@ void main() {
       );
     });
 
+    test('a number that overflows to infinity is refused', () {
+      const valid =
+          '[2,[["4001724039143",100,"g"]],[["Rice",null,"g",100,130]],[]]';
+      expect(SharedMealPayload.fromJsonString(valid).items, hasLength(1));
+      for (final json in [
+        valid.replaceFirst('100', '1e400'),
+        valid.replaceFirst('130', '1e400'),
+      ]) {
+        expect(
+          () => SharedMealPayload.fromJsonString(json),
+          throwsA(isA<SharedMealParseException>()),
+        );
+      }
+    });
+
     test('oversized decompressed payload throws SharedMealParseException', () {
       // A highly compressible blob: 1 MiB of repeated bytes compresses
       // to ~1 KiB but expands well past the 64 KiB cap on decode. A
@@ -232,7 +257,10 @@ void main() {
                 name: 'Custom',
                 source: MealSourceEntity.custom)),
       ];
-      final payload = SharedMealPayload.fromIntakeList(intakes);
+      final payload = SharedMealPayload.fromIntakeList(
+        intakes,
+        offProduct: (_) => MealDBO.fromMealEntity(intakes.first.meal),
+      );
       expect(payload.totalCount, equals(3));
       expect(payload.offRefs.length, equals(2));
       expect(payload.items.length, equals(1));

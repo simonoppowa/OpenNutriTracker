@@ -45,6 +45,7 @@ import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecas
 import 'package:opennutritracker/core/domain/usecase/delete_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_custom_activity_template_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/delete_intakes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_recipe_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/merge_custom_meals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/other_profile_diaries_usecase.dart';
@@ -61,6 +62,7 @@ import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_breakdown_use
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_logged_days_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_other_finished_profile_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_physical_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_profiles_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_recipe_by_id_usecase.dart';
@@ -159,7 +161,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 final locator = GetIt.instance;
 
-Future<void> initLocator() async {
+/// [onNoProfileOpen] is told when a failed profile switch could not go back
+/// either, see [SwitchProfileUsecase.switchProfile].
+Future<void> initLocator({
+  void Function(Object error, StackTrace stackTrace)? onNoProfileOpen,
+}) async {
   // Init secure storage and Hive database;
   final secureAppStorageProvider = SecureAppStorageProvider();
   final hiveDBProvider = HiveDBProvider();
@@ -267,6 +273,7 @@ Future<void> initLocator() async {
       locator(),
       locator<DailyReminderScheduler>(),
       getProfilesUsecase: locator<GetProfilesUsecase>(),
+      getWeightLogUsecase: locator<GetWeightLogUsecase>(),
     ),
   );
   locator.registerLazySingleton<HomeBloc>(
@@ -287,6 +294,7 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       calorieWidgetStore: locator<CalorieWidgetStore>(),
+      deleteIntakes: locator(),
     ),
   );
   locator.registerLazySingleton(
@@ -304,10 +312,18 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      deleteIntakes: locator(),
     ),
   );
   locator.registerLazySingleton<ProfileBloc>(
-    () => ProfileBloc(locator(), locator(), locator(), locator(), locator()),
+    () => ProfileBloc(
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+    ),
   );
   locator.registerLazySingleton<RecipesBloc>(() => RecipesBloc(locator()));
   // Singleton so a unit change in Settings can refresh the live Trends page
@@ -411,9 +427,19 @@ Future<void> initLocator() async {
     () => BulkAddBloc(locator(), locator(), locator()),
   );
   locator.registerFactory<ProductsBloc>(
-    () => ProductsBloc(locator(), locator()),
+    () => ProductsBloc(
+      locator(),
+      locator(),
+      ownFoodChanges: locator<SearchProductsUseCase>().watchOwnFoods(),
+    ),
   );
-  locator.registerFactory<FoodBloc>(() => FoodBloc(locator(), locator()));
+  locator.registerFactory<FoodBloc>(
+    () => FoodBloc(
+      locator(),
+      locator(),
+      ownFoodChanges: locator<SearchProductsUseCase>().watchOwnFoods(),
+    ),
+  );
   locator.registerFactory(() => RecentMealBloc(locator(), locator()));
   // #516: the recipe ingredient picker's Recent tab.
   locator.registerFactory(
@@ -434,6 +460,7 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      isOnScreen: FastingBloc.appIsOnScreen,
     ),
   );
 
@@ -458,6 +485,9 @@ Future<void> initLocator() async {
   locator.registerLazySingleton<GetProfilesUsecase>(
     () => GetProfilesUsecase(locator(), locator()),
   );
+  locator.registerLazySingleton<GetOtherFinishedProfileUsecase>(
+    () => GetOtherFinishedProfileUsecase(locator(), locator()),
+  );
   locator.registerLazySingleton<CreateProfileUsecase>(
     () => CreateProfileUsecase(locator()),
   );
@@ -467,6 +497,7 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       currentTrackedDayGoals: _currentTrackedDayGoals,
+      onNoProfileOpen: onNoProfileOpen,
       refreshTodayGoalsUsecase: RefreshTodayGoalsUsecase(
         locator(),
         locator(),
@@ -479,7 +510,12 @@ Future<void> initLocator() async {
     () => UpdateProfileUsecase(locator()),
   );
   locator.registerLazySingleton<DeleteProfileUsecase>(
-    () => DeleteProfileUsecase(locator(), locator(), locator()),
+    () => DeleteProfileUsecase(
+      locator(),
+      locator(),
+      locator(),
+      notificationService: locator(),
+    ),
   );
   locator.registerLazySingleton<SendIntakeToProfilesUsecase>(
     () => SendIntakeToProfilesUsecase(locator()),
@@ -530,6 +566,9 @@ Future<void> initLocator() async {
   locator.registerLazySingleton<DeleteIntakeUsecase>(
     () => DeleteIntakeUsecase(locator()),
   );
+  locator.registerLazySingleton<DeleteIntakesUsecase>(
+    () => DeleteIntakesUsecase(locator(), locator()),
+  );
   locator.registerLazySingleton<UndoIntakeUsecase>(
     () => UndoIntakeUsecase(locator(), locator(), locator()),
   );
@@ -546,7 +585,13 @@ Future<void> initLocator() async {
     () => AddUserActivitiesUsecase(locator()),
   );
   locator.registerLazySingleton<LogUserActivityUsecase>(
-    () => LogUserActivityUsecase(locator(), locator(), locator(), locator()),
+    () => LogUserActivityUsecase(
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      getTrackedDay: locator<GetTrackedDayUsecase>(),
+    ),
   );
   locator.registerLazySingleton<ImportWorkoutsUsecase>(
     () => ImportWorkoutsUsecase(
@@ -672,6 +717,7 @@ Future<void> initLocator() async {
   locator.registerLazySingleton(() => DownloadSampleJsonUsecase());
   locator.registerLazySingleton(
     () => ImportMealsJsonUsecase(
+      locator(),
       locator(),
       locator(),
       locator(),
@@ -809,6 +855,13 @@ Future<void> initLocator() async {
   final healthService = await createHealthService();
   locator.registerLazySingleton<HealthService>(() => healthService);
 
+  await prepareActiveProfile();
+}
+
+/// What the open profile needs before any screen reads it: at a start, and
+/// when the recovery screen opened one in the running app.
+Future<void> prepareActiveProfile() async {
+  final hiveDBProvider = locator<HiveDBProvider>();
   await ensureConfigInitialized(locator());
   // Before any screen reads the intake log: brings Open Food Facts rows a
   // released build wrote in raw grams into the app's units (#1152).

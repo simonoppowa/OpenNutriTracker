@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/domain/entity/recipe_ingredient_entity.dar
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/features/recipes/util/ingredient_amount_text.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_nutriments_table.dart';
 import 'package:opennutritracker/features/recipes/util/missing_recipe_values.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -27,6 +28,11 @@ class IngredientListItem extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     final meal = ingredient.snapshotMeal;
+    final amountText = ingredientAmountText(
+      S.of(context),
+      ingredient.amount,
+      ingredient.unit,
+    );
     final missing = missingRecipeValues([ingredient]);
     final kcalPer100 = meal.nutriments.energyKcal100;
     final energyText = kcalPer100 == null
@@ -35,9 +41,6 @@ class IngredientListItem extends StatelessWidget {
             context,
             kcalPer100 * ingredient.convertedAmountG / 100,
           );
-    final amountStr = ingredient.amount % 1 == 0
-        ? ingredient.amount.toStringAsFixed(0)
-        : ingredient.amount.toStringAsFixed(1);
 
     return Material(
       color: Colors.transparent,
@@ -73,9 +76,8 @@ class IngredientListItem extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '$amountStr ${ingredient.unit} · '
-                      '$energyText',
-                      maxLines: 1,
+                      '$amountText · $energyText',
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.bodySmall?.copyWith(color: palette.textMuted),
                     ),
