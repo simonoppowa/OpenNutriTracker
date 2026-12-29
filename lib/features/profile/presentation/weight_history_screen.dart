@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/weight_log_entity.dart';
@@ -7,6 +8,8 @@ import 'package:opennutritracker/core/domain/usecase/add_weight_log_usecase.dart
 import 'package:opennutritracker/core/domain/usecase/delete_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_weight_log_usecase.dart';
+import 'package:opennutritracker/core/utils/bounds/validator.dart';
+import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
 import 'package:opennutritracker/core/utils/calc/calendar_day_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
@@ -15,6 +18,7 @@ import 'package:opennutritracker/features/profile/presentation/utils/profile_dis
 import 'package:opennutritracker/features/profile/presentation/widgets/body_weight_input.dart';
 import 'package:opennutritracker/features/profile/presentation/widgets/weight_trend_chart.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 /// Screen for browsing and adding weight log entries.
 ///
@@ -49,6 +53,8 @@ class WeightHistoryScreen extends StatefulWidget {
 }
 
 class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
+  static final _log = Logger('WeightHistoryScreen');
+
   late final GetWeightLogUsecase _getUsecase =
       widget.getUsecase ?? locator<GetWeightLogUsecase>();
   late final AddWeightLogUsecase _addUsecase =
@@ -66,6 +72,7 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
           : null);
 
   bool _loading = true;
+  bool _loadFailed = false;
   BodyWeightUnit _bodyWeightUnit = BodyWeightUnit.kg;
   List<WeightLogEntity> _entries = const [];
   // Loaded once at mount time so the chart can draw a dashed reference
@@ -82,20 +89,40 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
   }
 
   Future<void> _load() async {
-    final config = await _configRepository.getConfig();
-    final unit = config.bodyWeightUnit;
-    final entries = await _getUsecase.getAllEntries();
-    // Newest first so the most recent reading sits at the top.
-    entries.sort((a, b) => b.date.compareTo(a.date));
-    final user = await _getUserUsecase?.getUserData();
-    if (!mounted) return;
+    try {
+      final config = await _configRepository.getConfig();
+      final unit = config.bodyWeightUnit;
+      final entries = await _getUsecase.getAllEntries();
+      // Newest first so the most recent reading sits at the top.
+      entries.sort((a, b) => b.date.compareTo(a.date));
+      final user = await _getUserUsecase?.getUserData();
+      if (!mounted) return;
+      setState(() {
+        _bodyWeightUnit = unit;
+        _entries = entries;
+        _targetWeightKg = user?.targetWeightKg;
+        _profileWeightKg = user?.weightKG;
+        _loading = false;
+        _loadFailed = false;
+      });
+    } catch (e, st) {
+      _log.severe('Loading the weight history failed', e, st);
+      Sentry.captureException(e, stackTrace: st);
+      if (!mounted) return;
+      // Also after a reload: the rows on show may be out of date.
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+    }
+  }
+
+  void _retryLoad() {
     setState(() {
-      _bodyWeightUnit = unit;
-      _entries = entries;
-      _targetWeightKg = user?.targetWeightKg;
-      _profileWeightKg = user?.weightKG;
-      _loading = false;
+      _loading = true;
+      _loadFailed = false;
     });
+    _load();
   }
 
   int _calculateWindowDays() {
@@ -181,16 +208,31 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(S.of(context).profileWeightHistoryTitle)),
-      floatingActionButton: Semantics(
-        identifier: 'weight-history-add',
-        child: FloatingActionButton.extended(
-          onPressed: _onAddEntry,
-          icon: const Icon(Icons.add),
-          label: Text(S.of(context).weightHistoryAddEntry),
-        ),
-      ),
+      // Add entry starts from the profile's weight and unit, so it waits until
+      // they are known.
+      floatingActionButton: _loading || _loadFailed
+          ? null
+          : Semantics(
+              identifier: 'weight-history-add',
+              child: FloatingActionButton.extended(
+                onPressed: _onAddEntry,
+                icon: const Icon(Icons.add),
+                label: Text(S.of(context).weightHistoryAddEntry),
+              ),
+            ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Center(
+                child: ErrorDialog(
+                  errorText: S.of(context).errorLoadingData,
+                  onRefreshPressed: _retryLoad,
+                  retryIdentifier: 'weight-history-retry',
+                ),
+              ),
+            )
           : _entries.isEmpty
           ? Center(
               child: Padding(
@@ -253,6 +295,7 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
             : dateLabel,
       ),
       trailing: IconButton(
+        tooltip: '${S.of(context).dialogDeleteLabel}: $displayStr, $dateLabel',
         icon: const Icon(Icons.delete_outline),
         onPressed: () => _onDelete(entry),
       ),
@@ -272,19 +315,30 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
         initialDate: DateTime.now(),
         initialWeightKg: initialWeightKg,
         bodyWeightUnit: _bodyWeightUnit,
+        onSave: _saveEntry,
       ),
     );
     if (result == null) return;
 
-    await _addUsecase.addEntry(
-      WeightLogEntity(
-        date: DateTime(result.date.year, result.date.month, result.date.day),
-        weightKg: result.weightKg,
-        note: result.note,
-      ),
-    );
     await _load();
     await _refreshAfterWrite(result.date);
+  }
+
+  Future<void> _saveEntry(_NewWeightEntry entry) async {
+    try {
+      await _addUsecase.addEntry(
+        WeightLogEntity(
+          date: DateTime(entry.date.year, entry.date.month, entry.date.day),
+          weightKg: entry.weightKg,
+          note: entry.note,
+        ),
+      );
+    } catch (_) {
+      // The use case stores the reading before the current weight, so it can
+      // be in the log although this failed. Show what is there.
+      await _load();
+      rethrow;
+    }
   }
 
   /// A reading for today also becomes the user's current weight (see
@@ -306,7 +360,18 @@ class _WeightHistoryScreenState extends State<WeightHistoryScreen> {
 
   Future<void> _onDelete(WeightLogEntity entry) async {
     final weightBefore = _profileWeightKg;
-    await _deleteUsecase.deleteEntry(entry);
+    final messenger = ScaffoldMessenger.of(context);
+    final failedText = S.of(context).customMealsChangeFailedSnackbar;
+    try {
+      await _deleteUsecase.deleteEntry(entry);
+    } catch (e, st) {
+      _log.severe('Deleting a weight entry failed', e, st);
+      Sentry.captureException(e, stackTrace: st);
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(failedText)));
+      // No return: the current weight may have been set back already.
+    }
     await _load();
     final user = await _getUserUsecase?.getUserData();
     if (user != null && user.weightKG != weightBefore) {
@@ -334,10 +399,15 @@ class _AddWeightEntryDialog extends StatefulWidget {
   final double initialWeightKg;
   final BodyWeightUnit bodyWeightUnit;
 
+  /// Stores the entry. The dialog closes once this is done, and stays open
+  /// with everything typed when it throws.
+  final Future<void> Function(_NewWeightEntry entry) onSave;
+
   const _AddWeightEntryDialog({
     required this.initialDate,
     required this.initialWeightKg,
     required this.bodyWeightUnit,
+    required this.onSave,
   });
 
   @override
@@ -345,17 +415,22 @@ class _AddWeightEntryDialog extends StatefulWidget {
 }
 
 class _AddWeightEntryDialogState extends State<_AddWeightEntryDialog> {
+  static final _log = Logger('AddWeightEntryDialog');
+
   late DateTime _date;
   late TextEditingController _noteController;
 
   // The kg value from BodyWeightInput; null means invalid / empty.
   double? _weightKg;
 
+  bool _saving = false;
+  bool _saveFailed = false;
+
   @override
   void initState() {
     super.initState();
     _date = widget.initialDate;
-    _weightKg = widget.initialWeightKg;
+    _weightKg = ValueValidator.parseWeightInKg(widget.initialWeightKg);
     _noteController = TextEditingController();
   }
 
@@ -377,20 +452,32 @@ class _AddWeightEntryDialogState extends State<_AddWeightEntryDialog> {
     }
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final kg = _weightKg;
-    if (kg == null || kg <= 0) {
-      Navigator.of(context).pop();
+    if (kg == null || _saving) return;
+    final note = _noteController.text.trim();
+    final entry = _NewWeightEntry(
+      date: _date,
+      weightKg: kg,
+      note: note.isEmpty ? null : note,
+    );
+    setState(() {
+      _saving = true;
+      _saveFailed = false;
+    });
+    try {
+      await widget.onSave(entry);
+    } catch (e, st) {
+      _log.severe('Saving a weight entry failed', e, st);
+      Sentry.captureException(e, stackTrace: st);
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _saveFailed = true;
+      });
       return;
     }
-    final note = _noteController.text.trim();
-    Navigator.of(context).pop(
-      _NewWeightEntry(
-        date: _date,
-        weightKg: kg,
-        note: note.isEmpty ? null : note,
-      ),
-    );
+    if (mounted) Navigator.of(context).pop(entry);
   }
 
   @override
@@ -398,8 +485,9 @@ class _AddWeightEntryDialogState extends State<_AddWeightEntryDialog> {
     final dateLabel = DateFormat.yMMMd(
       Localizations.localeOf(context).toLanguageTag(),
     ).format(_date);
+    final invalid = _weightKg == null;
 
-    return AlertDialog(
+    final dialog = AlertDialog(
       title: Text(S.of(context).weightHistoryAddEntry),
       content: SingleChildScrollView(
         child: Column(
@@ -411,13 +499,16 @@ class _AddWeightEntryDialogState extends State<_AddWeightEntryDialog> {
               leading: const Icon(Icons.event_outlined),
               title: Text(S.of(context).weightHistoryDateLabel),
               subtitle: Text(dateLabel),
-              onTap: _pickDate,
+              onTap: _saving ? null : _pickDate,
             ),
             BodyWeightInput(
               initialKg: widget.initialWeightKg,
               unit: widget.bodyWeightUnit,
               identifierPrefix: 'weight-history',
               autofocus: true,
+              errorText: invalid
+                  ? S.of(context).onboardingWrongWeightLabel
+                  : null,
               onChangedKg: (kg) => setState(() => _weightKg = kg),
             ),
             const SizedBox(height: 8),
@@ -427,20 +518,34 @@ class _AddWeightEntryDialogState extends State<_AddWeightEntryDialog> {
                 labelText: S.of(context).weightHistoryNoteLabel,
               ),
             ),
+            if (_saveFailed) ...[
+              const SizedBox(height: 8),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  S.of(context).infoIntakeNotSavedLabel,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
           child: Text(S.of(context).dialogCancelLabel),
         ),
         TextButton(
-          onPressed: _submit,
+          onPressed: invalid || _saving ? null : _submit,
           child: Text(S.of(context).dialogOKLabel),
         ),
       ],
     );
+    // Closing it while the write runs would hide whether it worked.
+    return PopScope(canPop: !_saving, child: dialog);
   }
 }
 

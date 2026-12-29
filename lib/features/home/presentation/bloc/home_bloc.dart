@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
+import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/water_intake_entity.dart';
@@ -17,6 +18,7 @@ import 'package:opennutritracker/core/domain/usecase/add_water_intake_usecase.da
 import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_water_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_intake_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/delete_intakes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
@@ -36,9 +38,11 @@ import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/core/utils/widget/water_widget_snapshot.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 part 'home_event.dart';
 
@@ -62,11 +66,26 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final DeleteWaterIntakeUsecase _deleteWaterIntakeUsecase;
   final CalorieWidgetStore _calorieWidgetStore;
 
+  /// Left out where a test deletes no section.
+  final DeleteIntakesUsecase? _deleteIntakesUsecase;
+
   DateTime currentDay = DateTime.now();
 
   /// The logical day whose stored goals are the live ones, null before the
   /// first load. The app start and a profile switch see to that day's.
   DateTime? _goalsDay;
+
+  /// Counts the loads, which run side by side: only the latest may show its
+  /// result, or a slow one would bring back older numbers.
+  int _latestLoad = 0;
+
+  /// The profile the shown entries were read from, null before the first load.
+  ProfileStamp? _loadedOn;
+
+  /// Whether what is shown belongs to the active profile. After a profile
+  /// switch it does not until the reload is done, and a change made there must
+  /// not reach the new profile.
+  bool get showsActiveProfile => _loadedOn?.isCurrent ?? true;
 
   HomeBloc(
     this._getConfigUsecase,
@@ -85,10 +104,12 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     this._addWaterIntakeUsecase,
     this._deleteWaterIntakeUsecase, {
     CalorieWidgetStore? calorieWidgetStore,
+    DeleteIntakesUsecase? deleteIntakes,
   }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore(),
+       _deleteIntakesUsecase = deleteIntakes,
        super(HomeInitial()) {
-    on<LoadItemsEvent>((event, emit) async {
-      emit(HomeLoadingState());
+    Future<void> loadItems(int load, Emitter<HomeState> emit) async {
+      final loadedOn = ProfileStamp.now();
       // A profile switch or delete-all may clear the widget while this
       // load is still reading; the store then drops what it read.
       final widgetGeneration = _calorieWidgetStore.generation;
@@ -226,6 +247,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         totalKcalGoal,
       );
 
+      if (load != _latestLoad) return;
+      _loadedOn = loadedOn;
       emit(
         HomeLoadedState(
           showDisclaimerDialog: showDisclaimerDialog,
@@ -299,6 +322,22 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           fatsGoalG: totalFatsGoal.round(),
         ),
       );
+    }
+
+    on<LoadItemsEvent>((event, emit) async {
+      final load = ++_latestLoad;
+      emit(HomeLoadingState());
+      try {
+        await loadItems(load, emit);
+      } catch (error, stackTrace) {
+        Logger('HomeBloc').severe('Loading Home failed', error, stackTrace);
+        // Caught here, it no longer reaches crash reports on its own.
+        Sentry.captureException(error, stackTrace: stackTrace);
+        // Not when Home is shown already and only its widget write failed.
+        if (load == _latestLoad && state is HomeLoadingState) {
+          emit(HomeFailedState());
+        }
+      }
     });
   }
 
@@ -381,31 +420,53 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   double getTotalProteins(List<IntakeEntity> intakeList) =>
       intakeList.map((intake) => intake.totalProteinsGram).toList().sum;
 
+  /// Moves a logged food to the [type] meal. The day's totals count all meals
+  /// together, so they stay as they are. After a profile switch overtook it,
+  /// nothing is moved.
+  Future<void> moveIntakeItem(String intakeId, IntakeTypeEntity type) async {
+    if (!showsActiveProfile) return;
+    await withTrackedDayLockOnProfile(
+      () => _updateIntakeUsecase.moveIntake(intakeId, type),
+    );
+  }
+
   void saveConfigData(bool acceptedDisclaimer) async {
     _addConfigUsecase.setConfigDisclaimer(acceptedDisclaimer);
   }
 
-  Future<void> updateIntakeItem(
+  // The writes below complete with false when nothing was changed, so the
+  // caller does not report them as done: a profile switch overtook them, or
+  // the entry to edit is gone.
+
+  Future<bool> updateIntakeItem(
     String intakeId,
     Map<String, dynamic> fields,
   ) async {
+    if (!showsActiveProfile) return false;
     // The day, the entry and its row under one lock, so no boundary move
     // or reconciliation lands between them (#1317).
-    final dateTime = await withTrackedDayLockOnProfile(() async {
-      final dateTime = await _currentLogicalDay();
-      // Get old intake values
-      final oldIntakeObject = await _getIntakeUsecase.getIntakeById(intakeId);
-      if (oldIntakeObject == null) return null;
-      final newIntakeObject = await _updateIntakeUsecase.updateIntake(
-        intakeId,
-        fields,
-      );
-      if (newIntakeObject == null) return null;
-      await _updateIntakeTotals(dateTime, oldIntakeObject, newIntakeObject);
-      return dateTime;
-    });
-    if (dateTime == null) return;
+    final dateTime = await _changeEntry(
+      intakeId: intakeId,
+      () async {
+        final stored = await _getIntakeUsecase.getIntakeById(intakeId);
+        return stored == null ? null : _dayOfEntry(stored.dateTime);
+      },
+      (dateTime) async {
+        // Get old intake values
+        final oldIntakeObject = await _getIntakeUsecase.getIntakeById(intakeId);
+        if (oldIntakeObject == null) return null;
+        final newIntakeObject = await _updateIntakeUsecase.updateIntake(
+          intakeId,
+          fields,
+        );
+        if (newIntakeObject == null) return null;
+        await _updateIntakeTotals(dateTime, oldIntakeObject, newIntakeObject);
+        return dateTime;
+      },
+    );
+    if (dateTime == null) return false;
     _updateDiaryPage(dateTime);
+    return true;
   }
 
   Future<void> _updateIntakeTotals(
@@ -448,100 +509,137 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     }
   }
 
-  Future<void> deleteIntakeItem(IntakeEntity intakeEntity) async {
+  Future<bool> deleteIntakeItem(IntakeEntity intakeEntity) async {
+    if (!showsActiveProfile) return false;
     // Held across the day, the entry and its row (#1317).
-    final dateTime = await withTrackedDayLockOnProfile(() async {
-      final dateTime = await _currentLogicalDay();
-      await _deleteIntakeUsecase.deleteIntake(intakeEntity);
-      await _addTrackedDayUseCase.removeDayCaloriesTracked(
-        dateTime,
-        intakeEntity.totalKcal,
-      );
-      await _addTrackedDayUseCase.removeDayMacrosTracked(
-        dateTime,
-        carbsTracked: intakeEntity.totalCarbsGram,
-        fatTracked: intakeEntity.totalFatsGram,
-        proteinTracked: intakeEntity.totalProteinsGram,
-      );
-      return dateTime;
-    });
+    final dateTime = await _changeEntry(
+      intakeId: intakeEntity.id,
+      () => _dayOfEntry(intakeEntity.dateTime),
+      (dateTime) async {
+        await _deleteIntakeUsecase.deleteIntake(intakeEntity);
+        await _addTrackedDayUseCase.removeDayCaloriesTracked(
+          dateTime,
+          intakeEntity.totalKcal,
+        );
+        await _addTrackedDayUseCase.removeDayMacrosTracked(
+          dateTime,
+          carbsTracked: intakeEntity.totalCarbsGram,
+          fatTracked: intakeEntity.totalFatsGram,
+          proteinTracked: intakeEntity.totalProteinsGram,
+        );
+        return dateTime;
+      },
+    );
 
-    if (dateTime == null) return;
+    if (dateTime == null) return false;
     _updateDiaryPage(dateTime);
+    return true;
   }
 
-  Future<void> deleteUserActivityItem(UserActivityEntity activityEntity) async {
+  /// Deletes a meal section as one step: see [DeleteIntakesUsecase]. Its
+  /// [intakes] are all listed on [day], and [startedOn] is their profile.
+  Future<bool> deleteSection(
+    List<IntakeEntity> intakes,
+    DateTime day, {
+    required ProfileStamp startedOn,
+  }) async {
+    if (!showsActiveProfile) return false;
+    final stored = await withTrackedDayLockOnProfile(() async {
+      await _deleteIntakesUsecase!.deleteIntakes(intakes, day);
+      return true;
+    }, startedOn: startedOn);
+    if (stored == null) return false;
+    _updateDiaryPage(day);
+    return true;
+  }
+
+  Future<bool> deleteUserActivityItem(UserActivityEntity activityEntity) async {
+    if (!showsActiveProfile) return false;
     // Held across the day, the entry and its goal (#1317).
-    final dateTime = await withTrackedDayLockOnProfile(() async {
-      final dateTime = await _currentLogicalDay();
-      final deleted = await _deleteUserActivityUsecase.deleteUserActivity(
-        activityEntity,
-      );
-      if (deleted == null) return dateTime;
-      await _addTrackedDayUseCase.reduceDayCalorieGoal(
-        dateTime,
-        deleted.burnedKcal,
-      );
+    final dateTime = await _changeEntry(
+      activityId: activityEntity.id,
+      () => _dayOfActivity(activityEntity),
+      (dateTime) async {
+        final deleted = await _deleteUserActivityUsecase.deleteUserActivity(
+          activityEntity,
+        );
+        if (deleted == null) return dateTime;
+        await _addTrackedDayUseCase.reduceDayCalorieGoal(
+          dateTime,
+          deleted.burnedKcal,
+        );
 
-      final carbsAmount = MacroCalc.getTotalCarbsGoal(deleted.burnedKcal);
-      final fatAmount = MacroCalc.getTotalFatsGoal(deleted.burnedKcal);
-      final proteinAmount = MacroCalc.getTotalProteinsGoal(deleted.burnedKcal);
+        final carbsAmount = MacroCalc.getTotalCarbsGoal(deleted.burnedKcal);
+        final fatAmount = MacroCalc.getTotalFatsGoal(deleted.burnedKcal);
+        final proteinAmount = MacroCalc.getTotalProteinsGoal(
+          deleted.burnedKcal,
+        );
 
-      await _addTrackedDayUseCase.reduceDayMacroGoals(
-        dateTime,
-        carbsAmount: carbsAmount,
-        fatAmount: fatAmount,
-        proteinAmount: proteinAmount,
-      );
-      return dateTime;
-    });
-    if (dateTime == null) return;
+        await _addTrackedDayUseCase.reduceDayMacroGoals(
+          dateTime,
+          carbsAmount: carbsAmount,
+          fatAmount: fatAmount,
+          proteinAmount: proteinAmount,
+        );
+        return dateTime;
+      },
+    );
+    if (dateTime == null) return false;
     _updateDiaryPage(dateTime);
     add(
       const LoadItemsEvent(),
     ); // #208: Reload home page to remove activity indicator
+    return true;
   }
 
-  Future<void> updateUserActivityItem(
+  Future<bool> updateUserActivityItem(
     UserActivityEntity activityEntity,
     double newDuration,
   ) async {
+    if (!showsActiveProfile) return false;
     // Held across the day, the entry and its goal (#1317).
-    final dateTime = await withTrackedDayLockOnProfile(() async {
-      final dateTime = await _currentLogicalDay();
-      final current = await _updateUserActivityUsecase.currentActivity(
-        activityEntity,
-      );
-      final newActivity = await _updateUserActivityUsecase.updateUserActivity(
-        current,
-        newDuration,
-      );
-      assert(newActivity != null);
-      final kcalDiff = newActivity!.burnedKcal - current.burnedKcal;
-      if (kcalDiff > 0) {
-        await _addTrackedDayUseCase.increaseDayCalorieGoal(dateTime, kcalDiff);
-        await _addTrackedDayUseCase.increaseDayMacroGoals(
-          dateTime,
-          carbsAmount: MacroCalc.getTotalCarbsGoal(kcalDiff),
-          fatAmount: MacroCalc.getTotalFatsGoal(kcalDiff),
-          proteinAmount: MacroCalc.getTotalProteinsGoal(kcalDiff),
+    final dateTime = await _changeEntry(
+      activityId: activityEntity.id,
+      () => _dayOfActivity(activityEntity),
+      (dateTime) async {
+        final current = await _updateUserActivityUsecase.currentActivity(
+          activityEntity,
         );
-      } else if (kcalDiff < 0) {
-        await _addTrackedDayUseCase.reduceDayCalorieGoal(
-          dateTime,
-          kcalDiff.abs(),
+        final newActivity = await _updateUserActivityUsecase.updateUserActivity(
+          current,
+          newDuration,
         );
-        await _addTrackedDayUseCase.reduceDayMacroGoals(
-          dateTime,
-          carbsAmount: MacroCalc.getTotalCarbsGoal(kcalDiff.abs()),
-          fatAmount: MacroCalc.getTotalFatsGoal(kcalDiff.abs()),
-          proteinAmount: MacroCalc.getTotalProteinsGoal(kcalDiff.abs()),
-        );
-      }
-      return dateTime;
-    });
-    if (dateTime == null) return;
+        assert(newActivity != null);
+        final kcalDiff = newActivity!.burnedKcal - current.burnedKcal;
+        if (kcalDiff > 0) {
+          await _addTrackedDayUseCase.increaseDayCalorieGoal(
+            dateTime,
+            kcalDiff,
+          );
+          await _addTrackedDayUseCase.increaseDayMacroGoals(
+            dateTime,
+            carbsAmount: MacroCalc.getTotalCarbsGoal(kcalDiff),
+            fatAmount: MacroCalc.getTotalFatsGoal(kcalDiff),
+            proteinAmount: MacroCalc.getTotalProteinsGoal(kcalDiff),
+          );
+        } else if (kcalDiff < 0) {
+          await _addTrackedDayUseCase.reduceDayCalorieGoal(
+            dateTime,
+            kcalDiff.abs(),
+          );
+          await _addTrackedDayUseCase.reduceDayMacroGoals(
+            dateTime,
+            carbsAmount: MacroCalc.getTotalCarbsGoal(kcalDiff.abs()),
+            fatAmount: MacroCalc.getTotalFatsGoal(kcalDiff.abs()),
+            proteinAmount: MacroCalc.getTotalProteinsGoal(kcalDiff.abs()),
+          );
+        }
+        return dateTime;
+      },
+    );
+    if (dateTime == null) return false;
     _updateDiaryPage(dateTime);
+    return true;
   }
 
   Future<void> _updateDiaryPage(DateTime day) async {
@@ -550,8 +648,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   }
 
   /// Logs a single water intake entry and reloads the home view so the
-  /// chip updates immediately. The dialog itself only owns the slider
-  /// value; persistence and recomputation flow back through the bloc.
+  /// chip updates immediately, and Trends, which charts the water. The dialog
+  /// itself only owns the slider value; persistence and recomputation flow
+  /// back through the bloc. Stores nothing if a profile switch overtook it.
   Future<void> addWaterIntake(int amountMl) async {
     if (amountMl <= 0) return;
     final entry = WaterIntakeEntity(
@@ -559,36 +658,78 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       dateTime: DateTime.now(),
       amountMl: amountMl,
     );
-    await _addWaterIntakeUsecase.addEntry(entry);
+    final stored = await withTrackedDayLockOnProfile(() async {
+      if (!showsActiveProfile) return false;
+      await _addWaterIntakeUsecase.addEntry(entry);
+      return true;
+    });
+    if (stored != true) return;
     add(const LoadItemsEvent());
+    reloadDiaryAndTrends();
   }
 
   /// Rolls back the most recent water entry for the configured logical
   /// day. Returns whether anything was deleted, so the dialog can react
   /// without re-reading state.
   Future<bool> undoLastWaterIntake() async {
-    final config = await _getConfigUsecase.getConfig();
-    final entries = await _getWaterIntakeUsecase.getTodayEntries(
-      dayStartOffsetTotalMinutes: config.dayStartOffsetTotalMinutes,
-    );
-    if (entries.isEmpty) return false;
-    // In the order they were logged. Their clocks can disagree with it after
-    // a flight (#1309).
-    await _deleteWaterIntakeUsecase.deleteEntry(entries.last.id);
+    if (!showsActiveProfile) return false;
+    final deleted = await withTrackedDayLockOnProfile(() async {
+      final config = await _getConfigUsecase.getConfig();
+      final entries = await _getWaterIntakeUsecase.getTodayEntries(
+        dayStartOffsetTotalMinutes: config.dayStartOffsetTotalMinutes,
+      );
+      if (entries.isEmpty) return false;
+      // In the order they were logged. Their clocks can disagree with it after
+      // a flight (#1309).
+      await _deleteWaterIntakeUsecase.deleteEntry(entries.last.id);
+      return true;
+    });
+    if (deleted != true) return false;
     add(const LoadItemsEvent());
+    reloadDiaryAndTrends();
     return true;
   }
 
-  /// #139: tracked-day deltas (calories, macros) must land on the
-  /// user's logical "today" — for someone on a 04:30 boundary, a 02:00
-  /// edit still updates yesterday's totals. We resolve the offset on
-  /// each call so the most recent setting wins without needing the
-  /// bloc to cache it explicitly. The follow-up to #139 reads the
-  /// total-minutes value so the minute component (0-59) is honoured.
-  Future<DateTime> _currentLogicalDay() async {
+  /// Runs [change], which writes one entry and its share of the day it is
+  /// listed under ([dayOf], null when it is gone), under the tracked-day lock.
+  /// When it fails, neither is left changed. Returns null when a profile
+  /// switch overtook it.
+  Future<T?> _changeEntry<T>(
+    Future<DateTime?> Function() dayOf,
+    Future<T?> Function(DateTime day) change, {
+    String? intakeId,
+    String? activityId,
+  }) => withTrackedDayLockOnProfile<T?>(() async {
+    final day = await dayOf();
+    if (day == null) return null;
+    return _addTrackedDayUseCase.changeEntryOnDay(
+      day,
+      () => change(day),
+      intakeId: intakeId,
+      activityId: activityId,
+    );
+  });
+
+  /// The day an entry logged at [moment] is listed under, whose row its
+  /// calories and macros are on. Not "today": Home can still show the entries
+  /// of yesterday when the day changed while it was open. #139: before the
+  /// time a day starts at, an entry counts for the day before.
+  ///
+  /// [clockReading] as in [DayBoundaryCalc.dayLabelOf].
+  Future<DateTime> _dayOfEntry(
+    DateTime moment, {
+    bool clockReading = false,
+  }) async {
     final config = await _getConfigUsecase.getConfig();
-    return DayBoundaryCalc.currentLogicalDayMinutes(
+    return DayBoundaryCalc.dayLabelOf(
+      moment,
       config.dayStartOffsetTotalMinutes,
+      clockReading: clockReading,
     );
   }
+
+  /// [_dayOfEntry] of [activity]. An imported workout has a real start time,
+  /// also when that is midnight.
+  Future<DateTime> _dayOfActivity(UserActivityEntity activity) =>
+      _dayOfEntry(activity.date, clockReading: activity.externalId != null);
 }

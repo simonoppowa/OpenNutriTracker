@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:opennutritracker/core/domain/entity/user_weight_goal_entity.dart';
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
@@ -25,6 +26,7 @@ import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/json_import_unit_repair.dart';
 import 'package:opennutritracker/core/utils/off_micronutrient_repair.dart';
+import 'package:opennutritracker/core/utils/strict_import_values.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/user_image_storage.dart';
 import 'package:opennutritracker/features/settings/domain/custom_meal_backup.dart';
@@ -76,6 +78,10 @@ class ImportDataUsecase {
   /// that does throws, rather than losing them.
   final CustomMealDataSource? _customMealDataSource;
 
+  /// The goal settings of the last import that had no user to go to, for
+  /// [applyPendingUserGoalSettings].
+  GoalSettingsBackup? _pendingUserGoals;
+
   ImportDataUsecase(
     this._userActivityRepository,
     this._intakeRepository,
@@ -105,6 +111,9 @@ class ImportDataUsecase {
   /// [ExportImportFailureReason.cancelled] when the user dismissed the
   /// picker, which callers should treat as "nothing happened" rather than
   /// as an error.
+  ///
+  /// [filePath] is a file that is already chosen (#621); without it the
+  /// user picks one.
   Future<bool> importData(
     String userActivityJsonFileName,
     String userIntakeJsonFileName,
@@ -114,9 +123,10 @@ class ImportDataUsecase {
     String customActivityTemplateJsonFileName, {
     String goalSettingsJsonFileName = 'goal_settings.json',
     String favouriteJsonFileName = 'user_favourites.json',
+    String? filePath,
   }) async {
     final startedOn = ProfileStamp.now();
-    final archive = await _pickAndDecodeArchive();
+    final archive = await _decodeArchive(filePath ?? await _pickPath());
 
     // Decode every entry before writing anything (#1357): the upserts
     // below replace and delete rows on the device, so an archive with a
@@ -221,6 +231,10 @@ class ImportDataUsecase {
     );
 
     final imported = await storeImportOnProfile(() async {
+      // Only now, with the archive read and checked: a pick that is
+      // cancelled or a file that is rejected keeps what an earlier import
+      // left waiting for the user (#1355).
+      _pendingUserGoals = null;
       if (healthDeletions != null) {
         // First, so a write that fails further down cannot leave a restored
         // diary whose deleted workouts the health import would bring back.
@@ -262,6 +276,7 @@ class ImportDataUsecase {
       if (goalSettings != null) {
         await _configRepository.setConfigGoalSettings(
           kcalAdjustment: goalSettings.kcalAdjustment,
+          fixedKcalGoal: goalSettings.fixedKcalGoal,
           carbGoalPct: goalSettings.carbGoalPct,
           proteinGoalPct: goalSettings.proteinGoalPct,
           fatGoalPct: goalSettings.fatGoalPct,
@@ -309,9 +324,10 @@ class ImportDataUsecase {
     String userActivityCsvFileName = 'user_activity.csv',
     String userIntakeCsvFileName = 'user_intake.csv',
     String trackedDayCsvFileName = 'user_tracked_day.csv',
+    String? filePath,
   }) async {
     final startedOn = ProfileStamp.now();
-    final archive = await _pickAndDecodeArchive();
+    final archive = await _decodeArchive(filePath ?? await _pickPath());
 
     // Decode all three before writing any, as in [importData] (#1357).
     final activityDBOs = _decodeCsv(
@@ -353,18 +369,54 @@ class ImportDataUsecase {
   /// profile's user (#1395). One the backup does not carry stays as it is.
   ///
   /// Without a user there is nothing to write them to, and the body data a
-  /// user needs is not in the backup, so both are skipped.
-  Future<void> _restoreUserGoalSettings(GoalSettingsBackup goals) async {
+  /// user needs is not in the backup, so both wait for
+  /// [applyPendingUserGoalSettings].
+  ///
+  /// With [matchGoal], a pace that heads the other way from the user's goal
+  /// is left out: that goal was chosen after the backup was read.
+  Future<void> _restoreUserGoalSettings(
+    GoalSettingsBackup goals, {
+    bool matchGoal = false,
+  }) async {
     final users = _userRepository;
     final pace = goals.weeklyWeightGoal;
     final taper = goals.caloriesTaperEnabled;
     if (users == null || (pace == null && taper == null)) return;
-    if (!await users.hasUserData()) return;
+    if (!await users.hasUserData()) {
+      _pendingUserGoals = goals;
+      return;
+    }
 
     final user = await users.getUserData();
-    if (pace != null) user.weeklyWeightGoalKg = pace.kgPerWeek;
+    if (pace != null &&
+        (!matchGoal || _paceFitsGoal(pace.kgPerWeek, user.goal))) {
+      user.weeklyWeightGoalKg = pace.kgPerWeek;
+    }
     if (taper != null) user.caloriesTaperEnabled = taper;
     await users.updateUserData(user);
+  }
+
+  /// Writes the weekly pace and the taper of an import that ran before
+  /// onboarding had saved the user (#1355). Does nothing after any other.
+  ///
+  /// The pace overrides the goal in the calorie goal, so one that heads the
+  /// other way from the goal just chosen in onboarding is dropped rather
+  /// than undoing that choice; the user can set a new one in Profile.
+  Future<void> applyPendingUserGoalSettings() async {
+    final goals = _pendingUserGoals;
+    _pendingUserGoals = null;
+    if (goals != null) await _restoreUserGoalSettings(goals, matchGoal: true);
+  }
+
+  /// Whether a weekly pace of [kgPerWeek] heads where [goal] does. Clearing
+  /// the pace (null) always fits.
+  static bool _paceFitsGoal(double? kgPerWeek, UserWeightGoalEntity goal) {
+    if (kgPerWeek == null) return true;
+    return switch (goal) {
+      UserWeightGoalEntity.loseWeight => kgPerWeek < 0,
+      UserWeightGoalEntity.gainWeight => kgPerWeek > 0,
+      UserWeightGoalEntity.maintainWeight => kgPerWeek == 0,
+    };
   }
 
   /// Writes the entries and the rows, then moves the rows from the
@@ -405,16 +457,13 @@ class ImportDataUsecase {
     );
   }
 
-  /// Lets the user pick a file and decodes it as a zip.
+  /// Lets the user pick a file and returns its path.
   ///
-  /// The ways this can fall short are kept apart (#1103): a dismissed
-  /// picker is [ExportImportFailureReason.cancelled], which is not an
-  /// error. A pick the plugin could not hand back as a path, a file that
-  /// cannot be read, and bytes the zip decoder rejects are all
-  /// [ExportImportFailureReason.unreadableOrWrongFormat]. Note that the
-  /// decoder accepts a plain `.csv` as an *empty* archive rather than
-  /// rejecting it — that case is caught by [_missingEntry] instead.
-  Future<Archive> _pickAndDecodeArchive() async {
+  /// A dismissed picker is [ExportImportFailureReason.cancelled], which is
+  /// not an error, and is kept apart from the ways a pick can be wrong
+  /// (#1103). A pick the plugin could not hand back as a path is
+  /// [ExportImportFailureReason.unreadableOrWrongFormat].
+  Future<String> _pickPath() async {
     final result = await _pickFile();
     if (result == null) {
       throw const ExportImportFailure(
@@ -422,22 +471,28 @@ class ImportDataUsecase {
         'The user dismissed the file picker',
       );
     }
-    final path = result.path;
-    if (path == null) {
-      throw ExportImportFailure(
-        ExportImportFailureReason.unreadableOrWrongFormat,
-        'The file picker returned "${result.name}" without a readable path',
-      );
-    }
+    return result.path ??
+        (throw ExportImportFailure(
+          ExportImportFailureReason.unreadableOrWrongFormat,
+          'The file picker returned "${result.name}" without a readable path',
+        ));
+  }
 
+  /// Decodes the file at [path] as a zip.
+  ///
+  /// A file that cannot be read and bytes the zip decoder rejects are
+  /// [ExportImportFailureReason.unreadableOrWrongFormat]. Note that the
+  /// decoder accepts a plain `.csv` as an *empty* archive rather than
+  /// rejecting it — that case is caught by [_missingEntry] instead.
+  Future<Archive> _decodeArchive(String path) async {
     final zipBytes = await ExportImportFailure.guard(
       ExportImportFailureReason.unreadableOrWrongFormat,
-      'Could not read the picked file $path',
+      'Could not read the file $path',
       () => File(path).readAsBytes(),
     );
     return ExportImportFailure.guardSync(
       ExportImportFailureReason.unreadableOrWrongFormat,
-      'The picked file $path is not a zip archive',
+      'The file $path is not a zip archive',
       () => ZipDecoder().decodeBytes(zipBytes),
     );
   }
@@ -473,19 +528,20 @@ class ImportDataUsecase {
     );
   }
 
-  /// [jsonDecode], but a number too large for a double (`1e400`), which
-  /// decodes to an infinity, is a [FormatException]: stored on the device
-  /// it would make the next JSON export throw. The CSV reader refuses
-  /// `Infinity` the same way.
-  static Object? _decodeFinite(String source) => jsonDecode(
-    source,
-    reviver: (key, value) {
-      if (value is double && !value.isFinite) {
-        throw FormatException('Not a finite number', '$key');
-      }
-      return value;
-    },
-  );
+  /// The keys the bundle's files keep a date under.
+  static const _dateKeys = {
+    'addedAt',
+    'createdAt',
+    'date',
+    'dateTime',
+    'day',
+    'updatedAt',
+  };
+
+  /// [StrictImportValues.decodeJson] for a file of the bundle. The CSV reader
+  /// refuses `Infinity` the same way.
+  static Object? _decodeFinite(String source) =>
+      StrictImportValues.decodeJson(source, dateKeys: _dateKeys);
 
   /// CSV counterpart of [_decodeJsonList].
   List<T> _decodeCsv<T>(ArchiveFile entry, List<T> Function(String) parse) {

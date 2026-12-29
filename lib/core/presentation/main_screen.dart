@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/add_item_bottom_sheet.dart';
 import 'package:opennutritracker/core/presentation/widgets/demo_mode_banner.dart';
@@ -16,9 +19,12 @@ import 'package:opennutritracker/features/home/home_page.dart';
 import 'package:opennutritracker/features/home/presentation/water_entry_opener.dart';
 import 'package:opennutritracker/core/presentation/widgets/main_appbar.dart';
 import 'package:opennutritracker/features/profile/profile_page.dart';
+import 'package:opennutritracker/features/quick_snack/presentation/widgets/quick_snack_long_press.dart';
+import 'package:opennutritracker/features/settings/presentation/opened_file_dialogs.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -43,6 +49,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
   final _waterEntryOpener = WaterEntryOpener();
 
+  /// Files other apps open with this one (#621).
+  late final _openedFileDialogs = OpenedFileDialogs(this);
+
   late List<Widget> _bodyPages;
   late List<PreferredSizeWidget> _appbarPages;
 
@@ -61,10 +70,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     });
     WidgetsBinding.instance.addObserver(this);
     _loadConfigDrivenUi();
+    _openedFileDialogs.start();
   }
 
   @override
   void dispose() {
+    _openedFileDialogs.stop();
     _diaryReloads.cancel();
     _diaryPickedDay.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -177,12 +188,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           ),
         ],
       ),
-      floatingActionButton: Semantics(
-        identifier: 'fab-add-item',
-        child: FloatingActionButton(
-          onPressed: () => _onFabPressed(context),
-          tooltip: S.of(context).addLabel,
-          child: const Icon(Icons.add, size: 30),
+      floatingActionButton: QuickSnackLongPress(
+        pickedDay: () => _pickedDayInView,
+        child: Semantics(
+          identifier: 'fab-add-item',
+          child: FloatingActionButton(
+            onPressed: () => _onFabPressed(context),
+            tooltip: S.of(context).addLabel,
+            child: const Icon(Icons.add, size: 30),
+          ),
         ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
@@ -249,14 +263,26 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     });
   }
 
+  /// A day picked in the Diary while that tab is open. Null means now, which
+  /// keeps the time of day.
+  DateTime? get _pickedDayInView =>
+      _selectedPageIndex == _diaryPageIndex ? _diaryPickedDay.value : null;
+
   Future<void> _onFabPressed(BuildContext context) async {
-    // The day in view: a day picked in the Diary while that tab is open,
-    // otherwise now, which keeps the time of day.
-    final pickedDay = _selectedPageIndex == _diaryPageIndex
-        ? _diaryPickedDay.value
-        : null;
-    final day = pickedDay ?? DateTime.now();
-    final config = await locator<GetConfigUsecase>().getConfig();
+    final day = _pickedDayInView ?? DateTime.now();
+    final ConfigEntity config;
+    try {
+      config = await locator<GetConfigUsecase>().getConfig();
+    } catch (error, stackTrace) {
+      Logger(
+        'MainScreen',
+      ).severe('Reading the settings for + failed', error, stackTrace);
+      Sentry.captureException(error, stackTrace: stackTrace);
+      // The sheet's own defaults: activities shown, metric, and no suggested
+      // meal, which could be one the user has switched off (#1305).
+      if (context.mounted) showAddItemBottomSheet(context, day: day);
+      return;
+    }
     if (!context.mounted) return;
     showAddItemBottomSheet(
       context,
@@ -270,6 +296,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     );
   }
 }
+
+/// The bar has a fixed height, so a large font is scaled down to what fits.
+/// The group gives the four labels one size.
+final _navLabelSizes = AutoSizeGroup();
 
 class _NavItem extends StatelessWidget {
   final String id;
@@ -311,11 +341,17 @@ class _NavItem extends StatelessWidget {
               children: [
                 Icon(selected ? selectedIcon : icon, color: color, size: 26),
                 const SizedBox(height: 3),
-                Text(
-                  label,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelSmall?.copyWith(color: color),
+                Flexible(
+                  child: AutoSizeText(
+                    label,
+                    group: _navLabelSizes,
+                    maxLines: 2,
+                    minFontSize: 3,
+                    wrapWords: false,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall?.copyWith(color: color),
+                  ),
                 ),
               ],
             ),

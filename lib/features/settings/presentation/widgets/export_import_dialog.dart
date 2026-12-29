@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
+import 'package:opennutritracker/features/settings/domain/opened_import_file.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/export_data_usecase.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_error_text.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/opened_file_import_actions.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// Export / Import App Data dialog. A SegmentedButton at the top picks
@@ -16,7 +18,12 @@ import 'package:opennutritracker/generated/l10n.dart';
 /// cleanly) and CSV import therefore doesn't restore recipes either —
 /// a user who wants their recipes in a backup should pick JSON.
 class ExportImportDialog extends StatefulWidget {
-  const ExportImportDialog({super.key});
+  /// Set when another app opened a backup with this one (#621). The dialog
+  /// then offers to import that file and nothing else; the format follows
+  /// from its contents.
+  final OpenedImportFile? openedFile;
+
+  const ExportImportDialog({super.key, this.openedFile});
 
   @override
   State<ExportImportDialog> createState() => _ExportImportDialogState();
@@ -29,6 +36,7 @@ class _ExportImportDialogState extends State<ExportImportDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final openedFile = widget.openedFile;
     return AlertDialog(
       title: Text(
         S.of(context).exportImportAppDataLabel,
@@ -40,27 +48,28 @@ class _ExportImportDialogState extends State<ExportImportDialog> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SegmentedButton<ExportFormat>(
-                segments: const [
-                  ButtonSegment(
-                    value: ExportFormat.json,
-                    label: Text('JSON'),
-                  ),
-                  ButtonSegment(
-                    value: ExportFormat.csv,
-                    label: Text('CSV'),
-                  ),
-                ],
-                selected: {_exportFormat},
-                onSelectionChanged: (next) {
-                  setState(() => _exportFormat = next.first);
-                  // Clear any success/error chrome left over from a
-                  // previous export so the description re-appears under
-                  // the new format selection.
-                  _exportImportBloc.add(ResetExportImportStateEvent());
-                },
-              ),
-              if (_exportFormat == ExportFormat.csv) ...[
+              if (openedFile == null)
+                SegmentedButton<ExportFormat>(
+                  segments: const [
+                    ButtonSegment(
+                      value: ExportFormat.json,
+                      label: Text('JSON'),
+                    ),
+                    ButtonSegment(
+                      value: ExportFormat.csv,
+                      label: Text('CSV'),
+                    ),
+                  ],
+                  selected: {_exportFormat},
+                  onSelectionChanged: (next) {
+                    setState(() => _exportFormat = next.first);
+                    // Clear any success/error chrome left over from a
+                    // previous export so the description re-appears under
+                    // the new format selection.
+                    _exportImportBloc.add(ResetExportImportStateEvent());
+                  },
+                ),
+              if (openedFile == null && _exportFormat == ExportFormat.csv) ...[
                 const SizedBox(height: 12),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -88,7 +97,13 @@ class _ExportImportDialogState extends State<ExportImportDialog> {
                 builder: (context, state) {
                   if (state is ExportImportInitial) {
                     return Text(
-                      S.of(context).exportImportDescription,
+                      openedFile == null
+                          ? S.of(context).exportImportDescription
+                          : S
+                                .of(context)
+                                .openedFileImportDescription(
+                                  openedFile.displayName,
+                                ),
                       overflow: TextOverflow.ellipsis,
                       maxLines: 15,
                     );
@@ -139,7 +154,9 @@ class _ExportImportDialogState extends State<ExportImportDialog> {
           ),
         ],
       ),
-      actions: <Widget>[
+      actions: openedFile != null
+          ? [_buildOpenedFileActions(context, openedFile)]
+          : <Widget>[
         TextButton(
           onPressed: () => _exportImportBloc.add(
             ExportDataEvent(format: _exportFormat),
@@ -151,6 +168,24 @@ class _ExportImportDialogState extends State<ExportImportDialog> {
             ImportDataEvent(format: _exportFormat),
           ),
           child: Text(S.of(context).importAction),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildOpenedFileActions(BuildContext context, OpenedImportFile file) {
+    return OpenedFileImportActions(
+      bloc: _exportImportBloc,
+      imports: [
+        (
+          identifier: 'opened-file-import',
+          label: S.of(context).importAction,
+          event: ImportDataEvent(
+            format: file.kind == OpenedImportKind.appDataCsv
+                ? ExportFormat.csv
+                : ExportFormat.json,
+            filePath: file.path,
+          ),
         ),
       ],
     );
