@@ -1590,7 +1590,6 @@
     "placeholders": {"min": {"type": "int"}, "max": {"type": "int"}}
   },
   "bodyFatSaveError": "Couldn't update the history. Try again.",
-  "bodyFatUndoLabel": "Undo",
   "yearOfBirthHint": "Only the year is needed. Pick one and your age is counted from the middle of it.",
   "yearOfBirthLabel": "Year of birth",
   "yearOfBirthMinimumAgeHint": "The list ends at {year}: everyone born by then is at least {age}.",

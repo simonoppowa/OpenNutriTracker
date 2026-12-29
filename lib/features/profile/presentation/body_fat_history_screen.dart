@@ -96,7 +96,7 @@ class _BodyFatHistoryScreenState extends State<BodyFatHistoryScreen> {
         persist: false,
         content: Text(S.of(context).itemDeletedSnackbar),
         action: SnackBarAction(
-          label: S.of(context).bodyFatUndoLabel,
+          label: S.of(context).undoLabel,
           onPressed: () => _save(entry),
         ),
       ),

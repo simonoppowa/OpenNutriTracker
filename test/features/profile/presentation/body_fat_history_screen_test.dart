@@ -251,7 +251,7 @@ void main() {
     expect(log.readings, isEmpty);
     expect(find.text(l10nEn.itemDeletedSnackbar), findsOneWidget);
 
-    await tester.tap(find.text(l10nEn.bodyFatUndoLabel));
+    await tester.tap(find.text(l10nEn.undoLabel));
     await tester.pumpAndSettle();
     expect(log.readings, {_daysAgo(5): 22.5});
     expect(find.text('22.5%'), findsOneWidget);
@@ -270,7 +270,7 @@ void main() {
     await tester.tap(ok);
     await tester.pumpAndSettle();
 
-    expect(find.text(l10nEn.bodyFatUndoLabel), findsNothing);
+    expect(find.text(l10nEn.undoLabel), findsNothing);
     expect(log.readings, {_daysAgo(0): 20.0});
   });
 
@@ -286,7 +286,7 @@ void main() {
         .pushReplacement(MaterialPageRoute(builder: (_) => const Scaffold()))
         .ignore();
     await tester.pumpAndSettle();
-    expect(find.text(l10nEn.bodyFatUndoLabel), findsNothing);
+    expect(find.text(l10nEn.undoLabel), findsNothing);
   });
 
   testWidgets('the chart shows the whole history first, and a range with '
@@ -373,7 +373,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(l10nEn.bodyFatSaveError), findsOneWidget);
-    expect(find.text(l10nEn.bodyFatUndoLabel), findsNothing);
+    expect(find.text(l10nEn.undoLabel), findsNothing);
     expect(find.widgetWithText(ListTile, '22.5%'), findsOneWidget);
   });
 
@@ -383,7 +383,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.delete_outline));
     await tester.pumpAndSettle();
     log.failsToWrite = true;
-    await tester.tap(find.text(l10nEn.bodyFatUndoLabel));
+    await tester.tap(find.text(l10nEn.undoLabel));
     await tester.pumpAndSettle();
 
     expect(find.text(l10nEn.bodyFatSaveError), findsOneWidget);
