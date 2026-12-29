@@ -70,6 +70,10 @@ tracked day was logged under, as `weightGoal` in `user_tracked_day.json`
 ([#548](https://github.com/simonoppowa/OpenNutriTracker/issues/548)); the latest
 day usually has the profile's current one.
 
+Barcodes kept under **Look up later** are not included either: they are not
+diary entries until they are logged
+([#1692](https://github.com/simonoppowa/OpenNutriTracker/issues/1692)).
+
 **Prepared food** (Recipes → Prepared) is not included either. The portions
 already eaten are ordinary diary entries and are exported as such, but the list
 of what is left stays on the device

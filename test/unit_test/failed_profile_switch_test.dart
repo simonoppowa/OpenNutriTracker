@@ -184,6 +184,7 @@ void main() {
       db().fastingBox,
       db().favouriteMealBox,
       db().preparedFoodBox,
+      db().keptBarcodeBox,
     ];
     expect(boxes.map((box) => box.isOpen), everyElement(isTrue));
     expect(boxes.map((box) => box.name), [

@@ -9,6 +9,8 @@ import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/fasting_session_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/favourite_meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/kept_barcode_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/prepared_food_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
@@ -172,6 +174,7 @@ class _TestHiveDBProvider extends HiveDBProvider {
   final Box<FastingSessionDBO> fasting;
   final Box<FavouriteMealDBO> favourites;
   final Box<PreparedFoodDBO> prepared;
+  final Box<KeptBarcodeDBO> keptBarcodes;
   final Box<ConfigDBO> sharedAppConfig;
 
   _TestHiveDBProvider({
@@ -187,6 +190,7 @@ class _TestHiveDBProvider extends HiveDBProvider {
     required this.fasting,
     required this.favourites,
     required this.prepared,
+    required this.keptBarcodes,
     required this.sharedAppConfig,
   });
 
@@ -214,6 +218,8 @@ class _TestHiveDBProvider extends HiveDBProvider {
   Box<FavouriteMealDBO> get favouriteMealBox => favourites;
   @override
   Box<PreparedFoodDBO> get preparedFoodBox => prepared;
+  @override
+  Box<KeptBarcodeDBO> get keptBarcodeBox => keptBarcodes;
   @override
   Box<ConfigDBO> get appConfigBox => sharedAppConfig;
 }
@@ -253,6 +259,7 @@ void main() {
         'wipe_favourites_$tag',
       ),
       prepared: await Hive.openBox<PreparedFoodDBO>('wipe_prepared_$tag'),
+      keptBarcodes: await Hive.openBox<KeptBarcodeDBO>('wipe_kept_$tag'),
       sharedAppConfig: appConfigBox,
     );
 
@@ -363,10 +370,18 @@ void main() {
         preparedAt: DateTime(2026, 10, 4),
       ),
     );
+    await provider.keptBarcodes.add(
+      KeptBarcodeDBO(
+        barcode: '4006381333931',
+        day: DateTime(2026, 10, 4),
+        type: IntakeTypeDBO.lunch,
+      ),
+    );
 
     await sut.deleteAll();
 
     expect(provider.prepared.isEmpty, isTrue);
+    expect(provider.keptBarcodes.isEmpty, isTrue);
     // All the profile config keeps is the boundary its rows are keyed by.
     final config = configBox.get('ConfigKey')!;
     expect(config.userKcalAdjustment, isNull);

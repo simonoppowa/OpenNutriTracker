@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/data/data_source/body_fat_log_data_source.
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/favourite_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/kept_barcode_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_service.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_service_factory.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
@@ -24,6 +25,7 @@ import 'package:opennutritracker/core/data/repository/body_fat_log_repository.da
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/custom_activity_template_repository.dart';
 import 'package:opennutritracker/core/data/repository/favourite_meal_repository.dart';
+import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
 import 'package:opennutritracker/core/data/repository/health_import_repository.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/physical_activity_repository.dart';
@@ -155,6 +157,8 @@ import 'package:opennutritracker/features/fasting/domain/usecase/get_active_fast
 import 'package:opennutritracker/features/fasting/domain/usecase/start_fasting_usecase.dart';
 import 'package:opennutritracker/features/fasting/presentation/bloc/fasting_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
+import 'package:opennutritracker/features/kept_barcodes/presentation/bloc/kept_barcodes_bloc.dart';
+import 'package:opennutritracker/features/kept_barcodes/util/look_up_pacer.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:opennutritracker/features/onboarding/domain/usecase/restore_backup_usecase.dart';
@@ -470,6 +474,12 @@ Future<void> initLocator({
     ),
   );
   locator.registerFactory<ScannerBloc>(() => ScannerBloc(locator(), locator()));
+  // The pacer is shared, so that leaving the list and opening it again does
+  // not reset what it counts against Open Food Facts' limit.
+  locator.registerLazySingleton<LookUpPacer>(() => LookUpPacer());
+  locator.registerFactory<KeptBarcodesBloc>(
+    () => KeptBarcodesBloc(locator(), locator(), locator(), locator()),
+  );
   locator.registerFactory<EditMealBloc>(
     () => EditMealBloc(
       locator(),
@@ -920,6 +930,9 @@ Future<void> initLocator({
   locator.registerLazySingleton<PreparedFoodRepository>(
     () => PreparedFoodRepository(locator(), locator()),
   );
+  locator.registerLazySingleton<KeptBarcodeRepository>(
+    () => KeptBarcodeRepository(locator()),
+  );
   locator.registerLazySingleton<WaterIntakeRepository>(
     () => WaterIntakeRepository(locator()),
   );
@@ -978,6 +991,9 @@ Future<void> initLocator({
   );
   locator.registerLazySingleton<PreparedFoodDataSource>(
     () => PreparedFoodDataSource(hiveDBProvider),
+  );
+  locator.registerLazySingleton<KeptBarcodeDataSource>(
+    () => KeptBarcodeDataSource(hiveDBProvider),
   );
   locator.registerLazySingleton<WaterIntakeDataSource>(
     () => WaterIntakeDataSource(hiveDBProvider),
