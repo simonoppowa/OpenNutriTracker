@@ -133,12 +133,16 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
   }
 
   Future<void> _saveAndClose() async {
+    // Read now: the save waits for a picture that is still imported, and Back
+    // can close the screen meanwhile.
+    final profile = widget.profile;
+    final name = _nameController.text.trim();
     await _image.save((imagePath) {
       final toSave = ProfileEntity(
-        id: widget.profile.id,
-        name: _nameController.text.trim(),
-        createdAt: widget.profile.createdAt,
-        boxSuffix: widget.profile.boxSuffix,
+        id: profile.id,
+        name: name,
+        createdAt: profile.createdAt,
+        boxSuffix: profile.boxSuffix,
         imagePath: imagePath,
       );
       return locator<UpdateProfileUsecase>().updateProfile(toSave);

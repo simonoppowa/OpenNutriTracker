@@ -992,6 +992,12 @@ class _EditMealScreenState extends State<EditMealScreen> {
 
   Future<void> _save(bool usesImperialUnits) async {
     try {
+      // The meal built below holds the path of the picture.
+      if (_image.importing case final importing?) {
+        await importing;
+        if (!mounted) return;
+      }
+
       // Validate meal name: non-empty and contains at least one letter (#211, #214)
       if (!FoodNameValidator.isValid(_nameTextController.text)) {
         ScaffoldMessenger.of(context).showSnackBar(

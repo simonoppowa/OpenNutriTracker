@@ -261,6 +261,24 @@ void main() {
         await expectPictures(tester, {slug: 'new'});
       });
 
+      testEditor('Save while the picture is still imported stores it', (
+        tester,
+      ) async {
+        answerPicker(tester, Future.value(cameraFile('new')));
+        final disk = Completer<void>();
+        (PathProviderPlatform.instance as _FakePathProvider).gate = disk.future;
+        final picking = tile(tester).onPickFromGallery();
+        await settle(tester);
+        await save(tester);
+        disk.complete();
+        await picking;
+        await settle(tester);
+
+        await expectPictures(tester, {slug: 'new'});
+        expect(store.saved, [slug]);
+        expect(find.byType(editor.type), findsNothing);
+      }, hasPicture: false);
+
       testEditor('picking twice, then Save, keeps the second one only', (
         tester,
       ) async {
@@ -657,6 +675,12 @@ class _FakePathProvider extends PathProviderPlatform
 
   final String documentsPath;
 
+  /// Holds everything that needs the folder until it completes.
+  Future<void>? gate;
+
   @override
-  Future<String?> getApplicationDocumentsPath() async => documentsPath;
+  Future<String?> getApplicationDocumentsPath() async {
+    await gate;
+    return documentsPath;
+  }
 }

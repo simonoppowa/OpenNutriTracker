@@ -85,6 +85,35 @@ void main() {
     expect(pictures(), {_slug});
   });
 
+  test('a save waits for a picture that is still imported', () async {
+    write(_slug, 'old');
+    final image = edit();
+    final picking = image.pick(write('new.jpg', 'new'));
+    String? stored;
+    await image.save((path) async => stored = path);
+    await picking;
+    await image.close();
+
+    expect(stored, _slug);
+    expect(pictures(), {_slug});
+    expect(file(_slug).readAsStringSync(), isNot('old'));
+  });
+
+  test('a save goes on when the picture being imported fails', () async {
+    write(_slug, 'old');
+    final image = edit();
+    final picking = expectLater(
+      image.pick('${documents.path}/missing.jpg'),
+      throwsA(anything),
+    );
+    String? stored;
+    await image.save((path) async => stored = path);
+    await picking;
+
+    expect(stored, _slug);
+    expect(file(_slug).readAsStringSync(), 'old');
+  });
+
   test('a picture that cannot be read changes nothing', () async {
     write(_slug, 'old');
     final image = edit();

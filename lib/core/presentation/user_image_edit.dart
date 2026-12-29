@@ -28,11 +28,33 @@ class UserImageEdit {
   final _unused = <String>{};
   bool _saving = false;
   bool _closed = false;
+  Future<void>? _importing;
 
   /// The picture to show in the editor, or null for none.
   String? get shown => _shown;
 
-  Future<void> pick(String sourcePath) async {
+  /// Completes, never with an error, once no picked picture is being imported.
+  /// Null when none is.
+  Future<void>? get importing => _importing;
+
+  Future<void> pick(String sourcePath) {
+    final picking = _pick(sourcePath);
+    final before = _importing;
+    late final Future<void> importing;
+    importing = () async {
+      await before;
+      try {
+        await picking;
+      } catch (_) {
+        // Passed on to who picked it.
+      }
+      if (identical(_importing, importing)) _importing = null;
+    }();
+    _importing = importing;
+    return picking;
+  }
+
+  Future<void> _pick(String sourcePath) async {
     final id = '$ownerId.${IdGenerator.getUniqueID()}';
     // Before the import, so that a half-written file goes as well.
     _unused.add(UserImageStorage.relativePathFor(kind, id));
@@ -41,7 +63,8 @@ class UserImageEdit {
       ownerId: id,
       sourcePath: sourcePath,
     );
-    if (_closed) return _deleteUnused();
+    // A save that waits for this picture still stores it.
+    if (_closed && !_saving) return _deleteUnused();
     _shown = picked;
   }
 
@@ -58,16 +81,17 @@ class UserImageEdit {
       ? UserImageStorage.relativePathFor(kind, ownerId)
       : _shown;
 
-  /// Runs [store] with [pathToSave]. The files follow only once it has
-  /// succeeded; its error is passed on.
+  /// Runs [store] with [pathToSave], once a picked picture is imported. The
+  /// files follow only once it has succeeded; its error is passed on.
   Future<void> save(
     Future<void> Function(String? imagePath) store, {
     bool keepStored = false,
   }) async {
-    final shown = _shown;
-    final path = pathToSave(keepStored: keepStored);
     _saving = true;
     try {
+      if (_importing != null) await _importing;
+      final shown = _shown;
+      final path = pathToSave(keepStored: keepStored);
       await store(path);
       _unused.remove(shown);
       try {
