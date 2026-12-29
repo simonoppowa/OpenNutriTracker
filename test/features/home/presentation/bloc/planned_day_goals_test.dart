@@ -312,8 +312,8 @@ void main() {
       await start(app);
 
       expectSame(app.row(_today), credited);
-      // The default 60/15/25 split of the 300 kcal, not the user's.
-      expect(credited.carbs, closeTo(before.carbs + 45, 1e-9));
+      // The user's 50 % of the 300 kcal, as Home shows it.
+      expect(credited.carbs, closeTo(before.carbs + 37.5, 1e-9));
     });
 
     test('a row from an older build gets the weight goal, and keeps the '

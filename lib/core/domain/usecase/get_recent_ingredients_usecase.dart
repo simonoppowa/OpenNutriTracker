@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.d
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
+import 'package:opennutritracker/core/utils/barcode_validator.dart';
 import 'package:opennutritracker/core/utils/json_import_units.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 
@@ -30,7 +31,7 @@ class GetRecentIngredientsUsecase {
 
   /// Most recently used first, each food once — keyed by barcode, or by
   /// name when it has none, the way the logged Recents are. A custom food
-  /// also counts as the same one when its name, brand and nutrients match:
+  /// also counts as the same one when its name, brand, energy and macros match:
   /// the recipe importers give every ingredient an id of its own, so a food
   /// in ten imported recipes would otherwise fill ten rows. So does a
   /// database food, which a shared recipe also gives an id of its own, unless
@@ -54,14 +55,26 @@ class GetRecentIngredientsUsecase {
     final seen = <Object>{};
     final offered = <MealEntity>[];
     for (final entry in used) {
-      if (!seen.add(entry.meal.code ?? entry.meal.name ?? '')) continue;
+      final code = entry.meal.code;
+      if (!seen.add(
+        code != null ? barcodeKey(code) : entry.meal.name ?? '',
+      )) {
+        continue;
+      }
       final meal = _asItIsNow(entry.meal, library);
+      // Not every nutrient: a shared recipe leaves out vitamins and minerals.
+      final macros = (
+        meal.nutriments.energyKcal100,
+        meal.nutriments.carbohydrates100,
+        meal.nutriments.fat100,
+        meal.nutriments.proteins100,
+      );
       final looks = switch (meal.source) {
-        MealSourceEntity.custom => (meal.name, meal.brands, meal.nutriments),
+        MealSourceEntity.custom => (meal.name, meal.brands, macros),
         MealSourceEntity.fdc => (
           meal.name,
           meal.brands,
-          meal.nutriments,
+          macros,
           meal.backendSource,
           meal.servingQuantity,
           meal.isCountedInServings,

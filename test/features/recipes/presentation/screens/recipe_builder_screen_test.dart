@@ -31,27 +31,36 @@ class _FakeRecipeRepository implements RecipeRepository {
       throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }
 
+MealNutrimentsEntity _stockNutriments({
+  double energyKcal100 = 90,
+  double? fiber100,
+  double? sodium100,
+}) => MealNutrimentsEntity(
+  energyKcal100: energyKcal100,
+  carbohydrates100: null,
+  fat100: null,
+  proteins100: null,
+  sugars100: null,
+  saturatedFat100: null,
+  fiber100: fiber100,
+  sodium100: sodium100,
+);
+
+MealEntity _stock(MealNutrimentsEntity nutriments) => MealEntity(
+  code: 'stock',
+  name: 'stock',
+  url: null,
+  mealQuantity: null,
+  mealUnit: 'g',
+  servingQuantity: null,
+  servingUnit: null,
+  servingSize: null,
+  nutriments: nutriments,
+  source: MealSourceEntity.off,
+);
+
 RecipeEntity _soup({required double totalWeightG, bool weighed = true}) {
-  final stock = MealEntity(
-    code: 'stock',
-    name: 'stock',
-    url: null,
-    mealQuantity: null,
-    mealUnit: 'g',
-    servingQuantity: null,
-    servingUnit: null,
-    servingSize: null,
-    nutriments: MealNutrimentsEntity(
-      energyKcal100: 90,
-      carbohydrates100: null,
-      fat100: null,
-      proteins100: null,
-      sugars100: null,
-      saturatedFat100: null,
-      fiber100: null,
-    ),
-    source: MealSourceEntity.off,
-  );
+  final stock = _stock(_stockNutriments());
   return RecipeEntity(
     id: 'soup-1',
     name: 'Soup',
@@ -102,10 +111,13 @@ void main() {
         .load();
   });
 
+  /// The bloc of the screen on show.
+  late RecipeBuilderBloc builderBloc;
+
   setUpAll(() {
     final compute = ComputeRecipeNutritionUseCase();
     GetIt.instance.registerFactory<RecipeBuilderBloc>(
-      () => RecipeBuilderBloc(
+      () => builderBloc = RecipeBuilderBloc(
         compute,
         SaveRecipeUseCase(_FakeRecipeRepository(), compute),
       ),
@@ -260,8 +272,8 @@ void main() {
     expect(find.byType(RecipeBuilderScreen), findsOneWidget);
   });
 
-  // Back compares what Save would write, not the whole state: a failed save
-  // leaves `saveError` behind, and the content is back to what was loaded.
+  // Back compares what Save would write: after a failed save the content is
+  // back to what was loaded.
   testWidgets('Back leaves without asking once a failed save is undone',
       (tester) async {
     await pumpPushedBuilder(tester, _soup(totalWeightG: 800));
@@ -296,6 +308,52 @@ void main() {
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+
+    expect(find.text(l10nEn.discardChangesTitle), findsNothing);
+    expect(find.byType(RecipeBuilderScreen), findsNothing);
+  });
+
+  /// The soup with its only ingredient removed and added again, as a user
+  /// does after correcting the food: the recipe keeps its own copy of it.
+  Future<void> readdStock(
+    WidgetTester tester,
+    RecipeEntity soup,
+    MealNutrimentsEntity nutriments,
+  ) async {
+    await pumpPushedBuilder(tester, soup);
+    await tester.tap(find.byTooltip(l10nEn.removeIngredientLabel));
+    await tester.pumpAndSettle();
+    // The food picker needs the whole search stack; this is what it sends.
+    builderBloc.add(
+      AddIngredientEvent(
+        meal: _stock(nutriments),
+        amount: 800,
+        unit: 'g',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+  }
+
+  for (final (what, nutriments) in [
+    ('sodium', _stockNutriments(sodium100: 400)),
+    ('unknown fibre set to 0', _stockNutriments(fiber100: 0)),
+    ('calories', _stockNutriments(energyKcal100: 60)),
+  ]) {
+    testWidgets('Back asks once a food was swapped for its corrected copy '
+        '($what)', (tester) async {
+      await readdStock(tester, _soup(totalWeightG: 800), nutriments);
+
+      expect(find.text(l10nEn.discardChangesTitle), findsOneWidget);
+      expect(find.byType(RecipeBuilderScreen), findsOneWidget);
+    });
+  }
+
+  testWidgets('Back leaves without asking once the same food is back in', (
+    tester,
+  ) async {
+    await readdStock(tester, _soup(totalWeightG: 800), _stockNutriments());
 
     expect(find.text(l10nEn.discardChangesTitle), findsNothing);
     expect(find.byType(RecipeBuilderScreen), findsNothing);

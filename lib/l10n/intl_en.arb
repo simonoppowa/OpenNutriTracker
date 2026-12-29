@@ -438,7 +438,7 @@
       }
     }
   },
-  "customMealsPartlyDeletedSnackbar": "Deleted {deleted} of {selected} custom meals. What is left is still selected. Please try again.",
+  "customMealsPartlyDeletedSnackbar": "{selected, plural, one{Deleted {deleted} of {selected} custom meal. What is left is still selected. Please try again.} other{Deleted {deleted} of {selected} custom meals. What is left is still selected. Please try again.}}",
   "@customMealsPartlyDeletedSnackbar": {
     "placeholders": {
       "deleted": {
@@ -514,8 +514,10 @@
   "energyUnitKcalLabel": "Kilocalories (kcal)",
   "energyUnitKjLabel": "Kilojoules (kJ)",
   "errorFetchingProductData": "Error while fetching product data",
+  "errorLoadingTrends": "Error while loading trends",
   "errorLoadingActivities": "Error while loading activities",
   "errorLoadingCustomMeals": "Error while loading custom meals",
+  "errorLoadingData": "Error while loading data",
   "errorLoadingFavourites": "Error while loading favourites",
   "errorMealSave": "Error while saving meal. Did you input the correct meal information?",
   "errorOpeningBrowser": "Error while opening browser app",
@@ -675,15 +677,63 @@
   "trendsPerWeekSuffix": "/week",
   "trendsWeeksToGoalLabel": "weeks to goal",
   "trendsWaterLabel": "Water",
+  "trendsPeriodBalanceLabel": "Total intake and goal",
+  "trendsPeriodDaysCounted": "{total, plural, one{{counted} of {total} day counted: only days with food logged.} other{{counted} of {total} days counted: only days with food logged.}}",
+  "@trendsPeriodDaysCounted": {
+    "description": "Trends, under the title of the card that adds up intake and goal over the selected period. total is the length of the period in days, counted how many of them have food logged.",
+    "placeholders": {
+      "counted": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "trendsPeriodTodayIncluded": "Today is included with what is logged so far.",
+  "trendsPeriodNothingLogged": "No food logged in this period.",
+  "trendsPeriodBasedOnDays": "{days, plural, one{Based on {days} day} other{Based on {days} days}}",
+  "@trendsPeriodBasedOnDays": {
+    "description": "Trends: under one nutrient's total, when fewer days have a value and a goal for it than have food logged.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "trendsPeriodIncompleteNote": "Some foods have no value for this, so the total can be too low.",
+  "@trendsPeriodIncompleteNote": {
+    "description": "Trends: under one nutrient's total (calories, carbs, fat or protein). 'this' is that nutrient."
+  },
+  "trendsPeriodUnderGoal": "{amount} under goal",
+  "@trendsPeriodUnderGoal": {
+    "description": "Trends: how far a period's total intake is below its total goal. amount is a number with its unit, for example '638 kcal'.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsPeriodOverGoal": "{amount} over goal",
+  "@trendsPeriodOverGoal": {
+    "description": "Trends: how far a period's total intake is above its total goal. amount is a number with its unit, for example '638 kcal'.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "importAction": "Import",
   "importActivityConfirmContent": "These activities will be added to today.",
-  "importActivityConfirmTitle": "Import {count} activities?",
+  "importActivityConfirmTitle": "{count, plural, one{Import {count} activity?} other{Import {count} activities?}}",
   "importActivityLabel": "Import shared workout",
+  "importActivitySkippedLabel": "{count, plural, one{1 activity could not be imported.} other{{count} activities could not be imported.}}",
+  "@importActivitySkippedLabel": { "placeholders": { "count": { "type": "int" } } },
   "importActivitySuccessLabel": "Workout imported",
   "importCustomFoodDataDescription": "Import your own meals from a CSV file or by pasting JSON. Download a sample to see the expected shape and required fields.",
   "importCustomFoodDataLabel": "Import Custom Meal Data",
   "importMealConfirmContent": "These items will be added to your {mealType}.",
-  "importMealConfirmTitle": "Import {count} items?",
+  "importMealConfirmTitle": "{count, plural, one{Import {count} item?} other{Import {count} items?}}",
   "importMealErrorLabel": "Invalid QR code",
   "importMealLabel": "Import shared meal",
   "sharedMealParseLabel": "Parse",
@@ -725,6 +775,14 @@
   "inconsistentNutritionWarningTitle": "Numbers don't quite line up",
   "infoAddedActivityLabel": "Added new activity",
   "infoAddedIntakeLabel": "Added new intake",
+  "infoEntryNotChangedLabel": "No change made: it couldn't be saved.",
+  "@infoEntryNotChangedLabel": {
+    "description": "Snackbar on Home and in the Diary when editing or deleting logged foods or activities failed. The entries are as they were, so the user can try again."
+  },
+  "infoEntryProfileChangedLabel": "No change made: the profile changed.",
+  "@infoEntryProfileChangedLabel": {
+    "description": "Snackbar on Home and in the Diary when the active profile was switched before an edit or a delete of logged foods or activities was stored, so neither profile changed."
+  },
   "infoIntakeNotSavedLabel": "Not added: it couldn't be saved.",
   "@infoIntakeNotSavedLabel": {
     "description": "Snackbar on the food page when tapping Add failed to save the food. The page stays open so the user can try again."
@@ -864,6 +922,10 @@
   "mealUnitLabel": "Meal unit",
   "micronutrientsLabel": "Micronutrients",
   "milliliterUnit": "ml",
+  "literUnit": "l",
+  "@literUnit": {
+    "description": "Symbol for litres, after an amount and in the unit menu of a recipe ingredient."
+  },
   "missingProductInfo": "Product missing required kcal or macronutrients information",
   "missingProductInfoFields": "Missing: {fields}",
   "@missingProductInfoFields": {
@@ -921,15 +983,14 @@
   "onboardingActivityQuestionSubtitle": "How active are you? (without workouts)",
   "onboardingAdultEquationNotice": "Calorie goals are calculated with adult reference equations. Under 19, check the result with a doctor or dietitian.",
   "onboardingBirthdayHint": "Enter Date",
-  "onboardingBirthdayQuestionSubtitle": "When is your birthday?",
+  "onboardingBirthYearQuestionSubtitle": "What year were you born?",
   "onboardingBlockedActivitySnack": "Select your activity level to continue",
   "onboardingBlockedBodySnack": "Enter a valid height and weight to continue",
   "onboardingBlockedDemoPolicySnack": "Accept the privacy policy to try the demo",
   "onboardingBlockedGoalSnack": "Select your weight goal to continue",
   "onboardingBlockedOverviewSnack": "Some details are missing. Go back and complete the previous steps.",
   "onboardingBlockedPolicySnack": "Accept the privacy policy to continue",
-  "onboardingBlockedProfileSnack": "Select your gender and enter your birthday to continue",
-  "onboardingEnterBirthdayLabel": "Birthday",
+  "onboardingBlockedAboutYouSnack": "Select your gender and year of birth to continue",
   "onboardingGenderQuestionSubtitle": "What's your gender?",
   "onboardingCancelFailedSnack": "Couldn't cancel adding this profile. Use your device's Back to try again.",
   "@onboardingCancelFailedSnack": {
@@ -970,6 +1031,11 @@
   "onboardingTryDemoSubtitle": "Skip setup and explore the app with sample data. Accept the privacy policy first.",
   "onboardingTryDemoDisclaimer": "Uses only fictional sample data. Crash reports stay off unless you enable them later. Sample photos and food search may use the network.",
   "onboardingTryDemoError": "Couldn't set up the demo. Please try again.",
+  "onboardingRestoreBackupLabel": "Restore from backup",
+  "onboardingRestoreBackupSubtitle": "Moving from another phone? Pick the .zip you exported in Settings. Backups leave out your height, weight, birthday and goal, so you enter those next.",
+  "onboardingBlockedRestorePolicySnack": "Accept the privacy policy to restore a backup",
+  "onboardingRestoreSuccessSnack": "Backup restored. Enter your body details to finish setting up.",
+  "onboardingRestoreProfileHasDataSnack": "This profile is already set up. Import the backup from Settings instead.",
   "onboardingWeightExampleHintKg": "e.g. 60",
   "onboardingWeightExampleHintLbs": "e.g. 132",
   "onboardingWeightQuestionSubtitle": "What's your current weight?",
@@ -1261,6 +1327,44 @@
   "quickAddProteinHint": "Protein (g, optional)",
   "quickAddSubmitLabel": "Add",
   "quickAddTitleHint": "Title",
+  "quickSnackTitle": "Quick snack",
+  "@quickSnackTitle": {
+    "description": "Title of the panel a long press on the + button opens, and the name of that action for screen readers."
+  },
+  "quickSnackHint": "How much of the package did you eat? Pick a share, then scan the barcode.",
+  "quickSnackShareLabel": "{percent} of the package",
+  "@quickSnackShareLabel": {
+    "description": "Screen reader label of a share button that shows a fraction such as ⅜. {percent} is formatted, for example 37.5%.",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSnackAddedSnackbar": "Added to {mealType}: {amount}, {food}",
+  "@quickSnackAddedSnackbar": {
+    "description": "Confirmation after a quick snack was logged, for example: Added to Snack: 21 g, Chocolate bar.",
+    "placeholders": {
+      "mealType": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "food": {
+        "type": "String"
+      }
+    }
+  },
+  "quickSnackEnterAmountSnackbar": "Not added yet. Check this food and enter the amount.",
+  "@quickSnackEnterAmountSnackbar": {
+    "description": "Shown on the food page when a quick snack could not be logged by itself, for example because the package weight is not known."
+  },
+  "quickSnackUndoFailedSnackbar": "Couldn't undo. Check the entry in your diary.",
+  "undoLabel": "Undo",
+  "@undoLabel": {
+    "description": "Button on a confirmation that takes back what was just added."
+  },
   "readLabel": "I have read and accept the privacy policy.",
   "recentlyAddedLabel": "Recently",
   "recentRemoveDialogTitle": "Remove from Recently?",
@@ -1354,7 +1458,7 @@
   "servingSizeLabelMetric": "One serving",
   "settingAboutLabel": "About",
   "settingFeedbackLabel": "Feedback",
-  "settingsCalciumGoalDescription": "Daily calcium target in milligrams. Default reference is 1000mg.",
+  "settingsCalciumGoalDescription": "Daily calcium target in milligrams. Default varies by age and gender (1000mg to 1200mg).",
   "settingsCalciumGoalLabel": "Calcium goal",
   "settingsCaloriesTaperDescription": "Reduces the daily deficit gradually so the last few kg don't feel like a wall.",
   "settingsCaloriesTaperLabel": "Adjust calorie goal as you approach target",
@@ -1374,7 +1478,7 @@
   "settingsKcalAdjustmentLabel": "Daily kcal adjustment",
   "settingsKjAdjustmentLabel": "Daily kJ adjustment",
   "settingsKcalGoalInfoLabel": "How your goal is calculated",
-  "settingsIronGoalDescription": "Daily iron target in milligrams. Default varies by gender (8mg male, 18mg female, 14mg otherwise).",
+  "settingsIronGoalDescription": "Daily iron target in milligrams. Default varies by age and gender (8mg to 18mg).",
   "settingsIronGoalLabel": "Iron goal",
   "settingsCategoryAbout": "About",
   "settingsCategoryAppearance": "Appearance",
@@ -1401,12 +1505,14 @@
   "settingsAccentHueReset": "Reset",
   "settingsMacroSplitLabel": "Macro split",
   "settingsLicensesLabel": "Licenses",
-  "settingsMagnesiumGoalDescription": "Daily magnesium target in milligrams. Default varies by gender (400mg male, 310mg female, 355mg otherwise).",
+  "settingsMagnesiumGoalDescription": "Daily magnesium target in milligrams. Default varies by age and gender (310mg to 420mg).",
   "settingsMagnesiumGoalLabel": "Magnesium goal",
   "settingsMassLabel": "Mass",
   "settingsMetricLabel": "Metric (kg, cm, ml)",
   "settingsNotificationsLabel": "Daily Reminder",
   "settingsNotificationsTimeLabel": "Reminder time: {time}",
+  "settingsReminderSkipsLoggedDaysLabel": "Skip days with logged food",
+  "settingsReminderSkipsLoggedDaysSubtitle": "No reminder if you've already logged food that day.",
   "settingsNutrientGoalsHint": "Personal targets for every nutrient on the daily panel. The diary uses these in place of the default daily references whenever you set one.",
   "settingsNutrientGoalsLabel": "Nutrient goals",
   "settingsNutrientsHelp": "Choose which nutrients are visible on the daily panel. Hidden ones can be turned back on at any time.",
@@ -1418,7 +1524,7 @@
   "settingsPerMealKcalShareLabel": "Per-meal kcal share",
   "settingsPerMealKcalShareLunch": "Lunch",
   "settingsPerMealKcalShareSnack": "Snack",
-  "settingsPotassiumGoalDescription": "Daily potassium target in milligrams. Default reference is 3500mg.",
+  "settingsPotassiumGoalDescription": "Daily potassium target in milligrams. Default varies by gender (2600mg to 3400mg).",
   "settingsPotassiumGoalLabel": "Potassium goal",
   "settingsPrivacySettings": "Privacy Settings",
   "settingsDemoPrivacyNote": "Crash reporting is unavailable while you are viewing sample data. Set up your own profile first.",
@@ -1456,7 +1562,7 @@
   "settingsHeightUnitsImperial": "Imperial (ft, in)",
   "settingsVitaminB12GoalDescription": "Daily vitamin B12 target in micrograms. Default reference is 2.4µg.",
   "settingsVitaminB12GoalLabel": "Vitamin B12 goal",
-  "settingsVitaminDGoalDescription": "Daily vitamin D target in micrograms. Default reference is 15µg.",
+  "settingsVitaminDGoalDescription": "Daily vitamin D target in micrograms. Default varies by age (15µg to 20µg).",
   "settingsVitaminDGoalLabel": "Vitamin D goal",
   "settingsVolumeLabel": "Volume",
   "shareActivityLabel": "Share workout",
@@ -1508,7 +1614,11 @@
   "weightHistoryNoteLabel": "Note (optional)",
   "weightHistoryWeightLabel": "Weight",
   "weightLabel": "Weight",
-  "yearsLabel": "{age} years",
+  "yearOfBirthHint": "Only the year is needed. Pick one and your age is counted from the middle of it.",
+  "yearOfBirthLabel": "Year of birth",
+  "yearOfBirthMinimumAgeHint": "The list ends at {year}: everyone born by then is at least {age}.",
+  "@yearOfBirthMinimumAgeHint": {"placeholders": {"age": {"type": "int"}, "year": {"type": "String"}}},
+  "yearsLabel": "{age, plural, one{{age} year} other{{age} years}}",
   "@yearsLabel": {"placeholders": {"age": {"type": "int"}}},
   "logWaterAmountLabel": "Add {amount} ml",
   "logWaterAmountLabelFlOz": "Add {amount} fl.oz",
@@ -1529,6 +1639,14 @@
   "fastingWarningDecline": "Not for me",
   "fastingWarningAccept": "I understand, enable timer",
   "fastingPresetCustom": "Custom",
+  "fastingCustomHoursInvalid": "Enter whole hours from {min} to {max}.",
+  "@fastingCustomHoursInvalid": {
+    "description": "Under the field for the length of a fast, after an entry such as 16.5 or 0. The field itself ends with the word hours.",
+    "placeholders": {
+      "min": { "type": "int" },
+      "max": { "type": "int" }
+    }
+  },
   "fastingEndTimeLabel": "End time",
   "fastingEndTimePassed": "This time has passed. Choose another one.",
   "fastingStart": "Start timer",
@@ -1596,6 +1714,10 @@
   "profileImageReplace": "Change photo",
   "profileImageRemove": "Remove photo",
   "switchProfileLabel": "Switch profile",
+  "switchProfileFailedSnackbar": "Couldn't switch profiles. You're still in the current one.",
+  "@switchProfileFailedSnackbar": {
+    "description": "Snackbar when another profile could not be opened, for example because its data is damaged. Also shown when deleting the active profile failed for that reason; nothing was deleted then."
+  },
   "startupFailedTitle": "The app could not start",
   "@startupFailedTitle": {
     "description": "Title of the screen shown when the app fails to start for a reason other than damaged data."
@@ -1759,6 +1881,10 @@
   "aiAssistProbeCutOffLabel": "Checked — the model reached the length limit for its reply before it answered, so nothing was learned about it. Checking again will probably end the same way. Try a model that thinks less before it answers.",
   "aiAssistProbeTextFailedLabel": "Checked — the request was refused, or this model answered with no items. Typed meals are still read by the offline parser, and you can still try it.",
   "aiAssistProbePhotoFailedLabel": "Checked — the sample photo was refused, or this model answered with no items for it. Some models only read text. Reading a photo is not offered with this one.",
+  "aiAssistLoadFailedLabel": "Couldn't read your AI settings. Close this and try again.",
+  "@aiAssistLoadFailedLabel": {
+    "description": "Shown in the AI assist dialog instead of the form when the device's secure storage could not be read. The only button is Cancel."
+  },
   "aiAssistLoadModelsLabel": "Load models",
   "aiAssistPickModelLabel": "Choose a model",
   "aiAssistModelsUnreachableLabel": "Could not reach {host}. It may be asleep, on another network, or behind a VPN — type the model name instead.",
@@ -1937,5 +2063,79 @@
   "removeIngredientLabel": "Remove ingredient",
   "@removeIngredientLabel": {
     "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
+  },
+  "storageRecoverySaveFilesLabel": "Save a copy of the data files",
+  "@storageRecoverySaveFilesLabel": {
+    "description": "Button on the screen shown when the local database cannot be opened, and the title of the dialog it opens. Saves the encrypted database files to a place the user picks."
+  },
+  "dataFilesCopyDescription": "Saves the encrypted files with your diary, body data and settings to a place you choose. It changes nothing in the app and does not repair your data.",
+  "@dataFilesCopyDescription": {
+    "description": "First paragraph of the dialog that saves a copy of the encrypted database files."
+  },
+  "dataFilesCopyKeyWarning": "The copy does not contain the key that opens the files. Only the app on this phone can have it, so uninstalling the app or clearing its data can lose the key for good, and then nobody can open the files or the copy.",
+  "@dataFilesCopyKeyWarning": {
+    "description": "Second paragraph of the dialog that saves a copy of the encrypted database files."
+  },
+  "dataFilesCopyPrivacyNote": "Even without the key, the copy shows dates, barcodes and the names of starred foods, so give it only to people you trust. For a bug report, the file report.txt inside it is enough: it holds none of these.",
+  "@dataFilesCopyPrivacyNote": {
+    "description": "Third paragraph of the dialog that saves a copy of the encrypted database files. report.txt is a file name, do not translate it."
+  },
+  "dataFilesCopySavedLabel": "Copy saved ({size}). Check that the file is in the place you chose and has about this size.",
+  "@dataFilesCopySavedLabel": {
+    "description": "Shown after the copy of the database files was saved. Some storage apps report success without writing anything, hence the request to check.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "4.2 MB"
+      }
+    }
+  },
+  "dataFilesCopyMissingLabel": "Not in the copy: {files}. The file report.txt inside it says why.",
+  "@dataFilesCopyMissingLabel": {
+    "description": "Shown after a copy of the database files was saved without some of them. report.txt is a file name, do not translate it.",
+    "placeholders": {
+      "files": {
+        "type": "String",
+        "example": "intakebox.hive, userbox.hive"
+      }
+    }
+  },
+  "dataFilesCopyNoFilesError": "There are no data files on this phone to save.",
+  "@dataFilesCopyNoFilesError": {
+    "description": "Error in the dialog that saves a copy of the database files."
+  },
+  "dataFilesCopyUnreadableError": "None of the data files could be read, so nothing was saved.",
+  "@dataFilesCopyUnreadableError": {
+    "description": "Error in the dialog that saves a copy of the database files."
+  },
+  "dataFilesCopyTooLargeError": "The data files are too large to save as one file ({size}), so nothing was saved.",
+  "@dataFilesCopyTooLargeError": {
+    "description": "Error in the dialog that saves a copy of the database files.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "212 MB"
+      }
+    }
+  },
+  "fileSizeKilobytes": "{size} kB",
+  "@fileSizeKilobytes": {
+    "description": "A file size, as shown by the phone's file manager.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "12"
+      }
+    }
+  },
+  "fileSizeMegabytes": "{size} MB",
+  "@fileSizeMegabytes": {
+    "description": "A file size, as shown by the phone's file manager.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "4.2"
+      }
+    }
   }
 }

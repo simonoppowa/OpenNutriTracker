@@ -219,6 +219,33 @@ void main() {
     expect(await sut.recentNames(), ['Other']);
   });
 
+  test(
+    'a UPC-A logged under its 12 and its 13 digit code hides as one row',
+    () async {
+      await intakeBox.addAll([
+        _intake(
+          '1',
+          _meal('0036000291452', 'Cereal', source: MealSourceDBO.off),
+          DateTime(2026, 11, 1),
+        ),
+        _intake(
+          '2',
+          _meal('036000291452', 'Cereal', source: MealSourceDBO.off),
+          DateTime(2026, 11, 2),
+        ),
+        _intake('3', _meal('b', 'Bread'), DateTime(2026, 11, 3)),
+      ]);
+      expect(await sut.recentNames(), ['Bread', 'Cereal']);
+
+      await sut.hide.hide(await sut.rowNamed('Cereal'));
+
+      // The row shows the newer 12 digit code; the older 13 digit entry must
+      // not bring it back.
+      expect(await sut.recentNames(), ['Bread']);
+      expect(intakeBox.length, 3);
+    },
+  );
+
   test('search still finds a hidden Quick Add entry', () async {
     await intakeBox.add(
       _intake('1', _meal('q1', 'Snack'), DateTime(2026, 11, 1)),

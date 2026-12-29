@@ -386,6 +386,41 @@ void main() {
     expect(offered.map((meal) => meal.nutriments.energyKcal100), [884, 820]);
   });
 
+  test('a food and its copy from a shared recipe are offered once', () async {
+    // A shared recipe carries no vitamins and minerals.
+    MealEntity broth(String id, {double? sodium}) => MealEntity(
+      code: id,
+      name: 'Broth',
+      url: null,
+      mealQuantity: null,
+      mealUnit: 'g',
+      servingQuantity: null,
+      servingUnit: null,
+      servingSize: null,
+      nutriments: MealNutrimentsEntity(
+        energyKcal100: 20,
+        carbohydrates100: 1,
+        fat100: 1,
+        proteins100: 2,
+        sugars100: null,
+        saturatedFat100: null,
+        fiber100: null,
+        sodium100: sodium,
+      ),
+      source: MealSourceEntity.custom,
+    );
+    await recipeRepo.saveRecipe(
+      recipe('soup', [
+        broth('own', sodium: 0.4),
+      ], updatedAt: DateTime(2026, 10, 1)),
+    );
+    await recipeRepo.saveRecipe(
+      recipe('soup-copy', [broth('copy')], updatedAt: DateTime(2026, 10, 2)),
+    );
+
+    expect(names(await usecase.getRecentIngredients()), ['Broth']);
+  });
+
   group('a database food in a recipe imported from a QR code', () {
     MealEntity bls({
       double kcal = 370,

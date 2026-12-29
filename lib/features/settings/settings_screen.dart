@@ -13,6 +13,7 @@ import 'package:opennutritracker/core/styles/accent_colors.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/presentation/widgets/disclaimer_dialog.dart';
+import 'package:opennutritracker/core/presentation/widgets/error_dialog.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_all_user_data_usecase.dart';
 import 'package:opennutritracker/core/utils/app_const.dart';
 import 'package:opennutritracker/core/utils/app_locale_service.dart';
@@ -209,10 +210,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       buildWhen: (previous, current) =>
           !(previous is SettingsLoadedState && current is SettingsLoadingState),
       builder: (context, state) {
-        if (state is SettingsInitial) {
-          _settingsBloc.add(LoadSettingsEvent());
-        } else if (state is SettingsLoadingState) {
+        // Initial: initState has asked for the first load already.
+        if (state is SettingsInitial || state is SettingsLoadingState) {
           return const Center(child: CircularProgressIndicator());
+        } else if (state is SettingsFailedState) {
+          return _getFailedContent(context);
         } else if (state is SettingsLoadedState) {
           final isDark = Theme.of(context).brightness == Brightness.dark;
           final palette = isDark ? AppPalette.dark : AppPalette.light;
@@ -306,8 +308,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         .of(context)
                         .settingsDefaultToRawFoodUnitsSubtitle,
                     value: state.defaultToRawFoodUnits,
-                    onChanged: (bool value) {
-                      _settingsBloc.setDefaultToRawFoodUnits(value);
+                    onChanged: (bool value) async {
+                      await _settingsBloc.setDefaultToRawFoodUnits(value);
                       _settingsBloc.add(LoadSettingsEvent());
                     },
                   ),
@@ -391,8 +393,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: Icons.directions_run_rounded,
                     title: S.of(context).settingsShowActivityTracking,
                     value: state.showActivityTracking,
-                    onChanged: (bool value) {
-                      _settingsBloc.setShowActivityTracking(value);
+                    onChanged: (bool value) async {
+                      await _settingsBloc.setShowActivityTracking(value);
                       _settingsBloc.add(LoadSettingsEvent());
                       _homeBloc.add(LoadItemsEvent());
                       // DiaryBloc is a lazy singleton so its loaded state
@@ -423,8 +425,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: Icons.science_rounded,
                     title: S.of(context).settingsShowMicronutrientsLabel,
                     value: state.showMicronutrients,
-                    onChanged: (bool value) {
-                      _settingsBloc.setShowMicronutrients(value);
+                    onChanged: (bool value) async {
+                      await _settingsBloc.setShowMicronutrients(value);
                       _settingsBloc.add(LoadSettingsEvent());
                     },
                   ),
@@ -548,6 +550,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           minute: state.notificationMinute,
                         ),
                       ),
+                    ),
+                  if (state.notificationsEnabled)
+                    _SettingsSwitchTile(
+                      identifier: 'settings-reminder-skip-logged',
+                      palette: palette,
+                      icon: Icons.notifications_paused_rounded,
+                      title: S.of(context).settingsReminderSkipsLoggedDaysLabel,
+                      subtitle: S
+                          .of(context)
+                          .settingsReminderSkipsLoggedDaysSubtitle,
+                      value: state.reminderSkipsLoggedDays,
+                      onChanged: (value) =>
+                          _onReminderSkipToggled(context, value),
                     ),
                 ],
               ),
@@ -713,6 +728,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _getFailedContent(BuildContext context) {
+    final error = Padding(
+      padding: const EdgeInsets.all(Dimens.spacing16),
+      child: Center(
+        child: ErrorDialog(
+          errorText: S.of(context).errorLoadingData,
+          onRefreshPressed: () => _settingsBloc.add(LoadSettingsEvent()),
+          retryIdentifier: 'settings-retry',
+        ),
+      ),
+    );
+    // The You tab scrolls the embedded form.
+    return widget.embedded ? error : SingleChildScrollView(child: error);
+  }
+
   String _formatNotificationTime(int hour, int minute) {
     final h = hour.toString().padLeft(2, '0');
     final m = minute.toString().padLeft(2, '0');
@@ -748,6 +778,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _settingsBloc.add(LoadSettingsEvent());
   }
 
+  Future<void> _onReminderSkipToggled(BuildContext context, bool skips) async {
+    try {
+      await locator<DailyReminderScheduler>().setSkipsLoggedDays(
+        skips,
+        locale: Localizations.localeOf(context),
+      );
+    } finally {
+      // Also after a failure: the switch shows what is saved.
+      _settingsBloc.add(LoadSettingsEvent());
+    }
+  }
+
   Future<void> _pickNotificationTime(
     BuildContext context,
     TimeOfDay current,
@@ -761,6 +803,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
       locale: locale,
     );
     _settingsBloc.add(LoadSettingsEvent());
+  }
+
+  /// Waits for a choice made in a dialog to be stored, then reloads.
+  ///
+  /// Also when it could not be stored: the closing dialog has already set
+  /// off a reload ([_reloadOnReturn]), which reads the new value while it is
+  /// still being written and would leave it on the screen.
+  Future<void> _storeAndReload(Future<void> write) async {
+    try {
+      await write;
+    } finally {
+      _settingsBloc.add(LoadSettingsEvent());
+    }
   }
 
   void _showFoodUnitsDialog(
@@ -817,8 +872,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
     );
     if (shouldUpdate == true) {
-      _settingsBloc.setUsesImperialFoodUnits(selectedUsesImperial);
-      _settingsBloc.add(LoadSettingsEvent());
+      await _storeAndReload(
+        _settingsBloc.setUsesImperialFoodUnits(selectedUsesImperial),
+      );
       _homeBloc.add(LoadItemsEvent());
       // Profile's water goal and the Trends water card follow the food
       // unit too, and both keep their loaded state (#1306).
@@ -883,8 +939,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
     );
     if (shouldUpdate == true) {
-      _settingsBloc.setUsesImperialHeightUnits(selectedUsesImperial);
-      _settingsBloc.add(LoadSettingsEvent());
+      await _storeAndReload(
+        _settingsBloc.setUsesImperialHeightUnits(selectedUsesImperial),
+      );
       _profileBloc.add(LoadProfileEvent());
     }
   }
@@ -947,8 +1004,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
     );
     if (shouldUpdate == true) {
-      _settingsBloc.setBodyWeightUnit(selectedUnit);
-      _settingsBloc.add(LoadSettingsEvent());
+      await _storeAndReload(
+        _settingsBloc.setBodyWeightUnit(selectedUnit),
+      );
       // Body weight shows on the profile card, the home weight chip, and the
       // Trends weight chart, so all three need to re-read the new unit. Keep
       // the Trends range the user had picked rather than snapping back to the
@@ -971,6 +1029,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     BuildContext context,
     bool currentUsesKilojoules,
   ) async {
+    // Looked up now: Settings may be gone once the choice is stored, and the
+    // rest of the app still has to follow it.
+    final energyUnitProvider = Provider.of<EnergyUnitProvider>(
+      context,
+      listen: false,
+    );
     bool selectedUsesKilojoules = currentUsesKilojoules;
     final shouldUpdate = await showDialog<bool?>(
       context: context,
@@ -1021,14 +1085,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
     );
     if (shouldUpdate == true) {
-      _settingsBloc.setUsesKilojoules(selectedUsesKilojoules);
-      _settingsBloc.add(LoadSettingsEvent());
-      if (context.mounted) {
-        Provider.of<EnergyUnitProvider>(
-          context,
-          listen: false,
-        ).updateUsesKilojoules(selectedUsesKilojoules);
-      }
+      await _storeAndReload(
+        _settingsBloc.setUsesKilojoules(selectedUsesKilojoules),
+      );
+      energyUnitProvider.updateUsesKilojoules(selectedUsesKilojoules);
     }
   }
 
@@ -1272,16 +1332,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             TextButton(
               onPressed: () async {
-                _settingsBloc.setAppTheme(selectedTheme);
-                _settingsBloc.add(LoadSettingsEvent());
-                setState(() {
-                  // Update Theme
-                  Provider.of<ThemeModeProvider>(
-                    context,
-                    listen: false,
-                  ).updateTheme(selectedTheme);
-                });
+                final themeModeProvider = Provider.of<ThemeModeProvider>(
+                  context,
+                  listen: false,
+                );
                 Navigator.of(context).pop();
+                await _storeAndReload(_settingsBloc.setAppTheme(selectedTheme));
+                themeModeProvider.updateTheme(selectedTheme);
               },
               child: Text(S.of(context).dialogOKLabel),
             ),

@@ -82,14 +82,7 @@ class _RecordingNotificationService extends NotificationService {
   Future<void> initialize() async {}
 
   @override
-  Future<void> scheduleDailyReminder({
-    required int hour,
-    required int minute,
-    required String title,
-    required String body,
-    required String channelName,
-    required String channelDescription,
-  }) async {
+  Future<void> scheduleDailyReminder(DailyReminder reminder) async {
     await scheduleGate?.future;
     reminderPending = true;
   }
