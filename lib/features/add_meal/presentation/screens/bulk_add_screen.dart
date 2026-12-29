@@ -446,11 +446,11 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
   /// fixed: adding a standing line there overflowed the column by 184px at 2x
   /// on a 320dp screen, the same defect #820 fixed and the same one #824
   /// uncovered under it. This region is the one that can give ground.
-  Widget _withModelHint(BuildContext context, Widget body) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _buildModelHint(context),
-      Expanded(child: body),
+  /// With a large font the two scroll together.
+  Widget _withModelHint(BuildContext context, Widget body) => CustomScrollView(
+    slivers: [
+      SliverToBoxAdapter(child: _buildModelHint(context)),
+      SliverFillRemaining(hasScrollBody: false, child: body),
     ],
   );
 
@@ -1590,13 +1590,14 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                     : null;
                 final style = Theme.of(context).textTheme.labelLarge;
                 final iconWidth = MediaQuery.textScalerOf(context).scale(32);
+                // The label can be too wide by itself: nothing to log has no
+                // total next to it.
+                final kcalWidth = kcal == null
+                    ? 0
+                    : 12 + _textWidth(context, kcal, style);
                 final fits =
-                    kcal == null ||
-                    iconWidth +
-                            _textWidth(context, label, style) +
-                            12 +
-                            _textWidth(context, kcal, style) <=
-                        constraints.maxWidth;
+                    iconWidth + _textWidth(context, label, style) + kcalWidth <=
+                    constraints.maxWidth;
                 final labelRow = Row(
                   mainAxisSize: fits ? MainAxisSize.max : MainAxisSize.min,
                   children: [
@@ -1611,7 +1612,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
-                    children: [labelRow, Text(kcal)],
+                    children: [labelRow, if (kcal != null) Text(kcal)],
                   ),
                 );
               },

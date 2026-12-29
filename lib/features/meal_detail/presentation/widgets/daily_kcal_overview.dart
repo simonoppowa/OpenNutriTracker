@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
@@ -14,6 +16,15 @@ class DailyKcalOverview extends StatelessWidget {
     required this.dayKcalGoal,
     required this.currentSelectionKcal,
   });
+
+  /// The two lines grow to 1.5 times their size with a large font. The app
+  /// bar stays on the screen while the page scrolls, so it cannot take more.
+  static TextScaler _textScalerOf(BuildContext context) =>
+      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5);
+
+  /// The height for the app bar to set aside: 68, and more at a large font.
+  static double heightOf(BuildContext context) =>
+      28 + max(40, _textScalerOf(context).scale(40));
 
   @override
   Widget build(BuildContext context) {
@@ -67,25 +78,32 @@ class DailyKcalOverview extends StatelessWidget {
             ),
           ),
           const SizedBox(height: Dimens.spacing8),
-          Text(
-            S.of(context).mealDetailDayTotalLabel(
-                  projected.toStringAsFixed(0),
-                  dayKcalGoal.toStringAsFixed(0),
-                ),
-            style: textTheme.labelLarge?.copyWith(
-              color: accent,
-              fontWeight: FontWeight.w700,
+          // Each line stays one line, which is what [heightOf] counts on.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              S.of(context).mealDetailDayTotalLabel(
+                    projected.toStringAsFixed(0),
+                    dayKcalGoal.toStringAsFixed(0),
+                  ),
+              style: textTheme.labelLarge?.copyWith(
+                color: accent,
+                fontWeight: FontWeight.w700,
+              ),
+              textScaler: _textScalerOf(context),
             ),
-            textAlign: TextAlign.center,
           ),
           if (hasLiveSelection) ...[
             const SizedBox(height: Dimens.spacing4),
-            Text(
-              S.of(context).mealDetailCurrentSelectionLabel(
-                    currentSelectionKcal.toStringAsFixed(0),
-                  ),
-              style: textTheme.labelSmall?.copyWith(color: palette.textMuted),
-              textAlign: TextAlign.center,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                S.of(context).mealDetailCurrentSelectionLabel(
+                      currentSelectionKcal.toStringAsFixed(0),
+                    ),
+                style: textTheme.labelSmall?.copyWith(color: palette.textMuted),
+                textScaler: _textScalerOf(context),
+              ),
             ),
           ],
         ],

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/presentation/widgets/add_item_bottom_sheet.dart';
@@ -262,6 +263,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 }
 
+/// The bar has a fixed height, so a large font is scaled down to what fits.
+/// The group gives the four labels one size.
+final _navLabelSizes = AutoSizeGroup();
+
 class _NavItem extends StatelessWidget {
   final String id;
   final IconData icon;
@@ -302,11 +307,17 @@ class _NavItem extends StatelessWidget {
               children: [
                 Icon(selected ? selectedIcon : icon, color: color, size: 26),
                 const SizedBox(height: 3),
-                Text(
-                  label,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelSmall?.copyWith(color: color),
+                Flexible(
+                  child: AutoSizeText(
+                    label,
+                    group: _navLabelSizes,
+                    maxLines: 2,
+                    minFontSize: 3,
+                    wrapWords: false,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall?.copyWith(color: color),
+                  ),
                 ),
               ],
             ),

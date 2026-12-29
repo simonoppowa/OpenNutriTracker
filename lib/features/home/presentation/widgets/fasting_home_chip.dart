@@ -83,11 +83,14 @@ class _FastingHomeChipView extends StatelessWidget {
                     children: [
                       Icon(Icons.timer_rounded, size: 18, color: accent),
                       const SizedBox(width: Dimens.spacing8),
-                      Text(
-                        S.of(context).fastingHomeChipBody(remaining),
-                        style: textTheme.labelLarge?.copyWith(
-                          color: palette.textStrong,
-                          fontWeight: FontWeight.w700,
+                      // Wraps at a large font instead of running off the chip.
+                      Flexible(
+                        child: Text(
+                          S.of(context).fastingHomeChipBody(remaining),
+                          style: textTheme.labelLarge?.copyWith(
+                            color: palette.textStrong,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],

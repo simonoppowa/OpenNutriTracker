@@ -167,10 +167,12 @@ class _AddActivityScreenState extends State<AddActivityScreen>
                             );
                           }
                           if (state is ActivitiesFailedState) {
-                            return ErrorDialog(
-                              errorText: S.of(context).errorLoadingActivities,
-                              onRefreshPressed:
-                                  _onActivitiesRefreshButtonPressed,
+                            return Flexible(
+                              child: ErrorDialog(
+                                errorText: S.of(context).errorLoadingActivities,
+                                onRefreshPressed:
+                                    _onActivitiesRefreshButtonPressed,
+                              ),
                             );
                           }
                           return const SizedBox();
@@ -210,13 +212,17 @@ class _AddActivityScreenState extends State<AddActivityScreen>
                                       },
                                     ),
                                   )
-                                : const NoResultsWidget();
+                                // Bounded, so it scrolls where it does not
+                                // fit instead of overflowing.
+                                : const Flexible(child: NoResultsWidget());
                           }
                           if (state is RecentActivitiesFailedState) {
-                            return ErrorDialog(
-                              errorText: S.of(context).errorLoadingActivities,
-                              onRefreshPressed:
-                                  _onRecentActivitiesRefreshButtonPressed,
+                            return Flexible(
+                              child: ErrorDialog(
+                                errorText: S.of(context).errorLoadingActivities,
+                                onRefreshPressed:
+                                    _onRecentActivitiesRefreshButtonPressed,
+                              ),
                             );
                           }
                           return const SizedBox();
