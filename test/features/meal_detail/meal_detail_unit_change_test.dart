@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dar
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/entity/meal_portion_entity.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_detail_bottom_sheet.dart';
 import 'package:opennutritracker/features/meal_detail/util/unit_change.dart';
@@ -81,8 +82,16 @@ void main() {
       expect(amountInUnit('0.4', 'g', 'g', _food()), isNull);
     });
 
-    test('has nothing to convert to when a serving weighs nothing', () {
-      expect(amountInUnit('180', 'g', 'serving', _food(serving: 0)), isNull);
+    test('has nothing to convert to when a portion weighs nothing', () {
+      final food = _food().withPortions(const [
+        MealPortionEntity(label: '1 cup', gramWeight: 0, localized: false),
+      ]);
+      expect(amountInUnit('180', 'g', 'serving', food), isNull);
+    });
+
+    test('a serving that weighs nothing is not offered to convert to', () {
+      expect(offersUnit(_food(), 'serving'), isTrue);
+      expect(offersUnit(_food(serving: 0), 'serving'), isFalse);
     });
   });
 

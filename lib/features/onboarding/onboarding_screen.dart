@@ -24,6 +24,7 @@ import 'package:opennutritracker/features/onboarding/presentation/bloc/onboardin
 import 'package:opennutritracker/features/onboarding/presentation/onboarding_intro_page_body.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_goal_page_body.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_other_options_page_body.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_overview_page_body.dart';
@@ -34,6 +35,7 @@ import 'package:opennutritracker/features/onboarding/presentation/widgets/onboar
 import 'package:opennutritracker/features/settings/domain/export_import_failure.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_error_text.dart';
 import 'package:opennutritracker/generated/l10n.dart';
+import 'package:provider/provider.dart';
 
 /// The onboarding pages, in the order they are shown.
 ///
@@ -212,6 +214,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Future<void> _onCancelAddProfile(String cancelToProfileId) async {
     if (_cancelling) return;
     _cancelling = true;
+    final theme = Provider.of<ThemeModeProvider>(context, listen: false);
     try {
       final getProfiles = locator<GetProfilesUsecase>();
       final draftId = _draftId ??= getProfiles.activeProfileId;
@@ -236,6 +239,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ProfileSwitchCoordinator.reloadTabBlocs();
         Navigator.pushReplacementNamed(context, NavigationOptions.mainRoute);
       }
+      // Last, so a cancel that fails leaves the choice as the page shows it.
+      await _onboardingBloc.showStoredAppearance(theme);
     } catch (_) {
       _showCancelFailed();
       rethrow;

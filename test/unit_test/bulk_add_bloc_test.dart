@@ -251,13 +251,10 @@ void main() {
     expect(state.rows.single.unit, 'g');
   });
 
-  // The amount field accepts at most two decimals, and the same anchored
-  // pattern is both the submit check and the field's input formatter. A
-  // prefill it refuses is a row that cannot be logged and cannot be edited
-  // back into shape — the field blanks on the first keystroke — and the
-  // submit check aborts the whole batch on it. The pattern itself rather
-  // than a copy of it: a copy is a test that can pass while the check it
-  // claims to speak for says something else.
+  // The submit check accepts at most two decimals. A prefill it refuses is a
+  // row that cannot be logged as it stands, and the check aborts the whole
+  // batch on it. The pattern itself rather than a copy of it: a copy is a test
+  // that can pass while the check it claims to speak for says something else.
   final fieldPattern = bulkAddQuantityPattern;
 
   test(

@@ -3,10 +3,12 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
@@ -95,6 +97,9 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   ];
 
   bool _saving = false;
+
+  /// Why the last attempt stored nothing, shown above the button.
+  String? _notAddedMessage;
 
   /// The release speed from which Material's own sheet closes, in logical
   /// pixels per second.
@@ -195,7 +200,14 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
 
   Future<void> _onSubmit({bool toList = false}) async {
     if (!_canSubmit) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _notAddedMessage = null;
+    });
+    // Resolved now: the sheet can be closed while the save runs.
+    final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
+    final mealTypeLabel = _intakeTypeLabel(context, widget.intakeType);
 
     final usesKj = context.read<EnergyUnitProvider>().usesKilojoules;
     final enteredEnergy = _parsed(_energyController)!;
@@ -205,6 +217,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     final protein = _parsed(_proteinController);
     final title = _titleController.text.trim();
 
+    final bool? saved;
     try {
       final intake = _buildIntake(
         kcal: kcal,
@@ -230,43 +243,56 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       }
       // The entry and its row together, so no reconciliation counts the
       // entry before the row has it (#1317).
-      final saved = await withTrackedDayLockOnProfile(() async {
-        await locator<AddIntakeUsecase>().addIntake(intake);
-        await _updateTrackedDay(intake);
+      saved = await withTrackedDayLockOnProfile(() async {
+        await _storeIntake(intake);
         return true;
       });
-      if (saved != true) {
-        if (mounted) setState(() => _saving = false);
-        return;
-      }
+    } catch (e, st) {
+      _log.severe('Quick Add save failed', e, st);
+      Sentry.captureException(e, stackTrace: st);
+      _showNotAdded(messenger, s.infoIntakeNotSavedLabel);
+      return;
+    }
+    if (saved != true) {
+      _showNotAdded(messenger, s.infoIntakeProfileChangedLabel);
+      return;
+    }
 
-      locator<HomeBloc>().add(const LoadItemsEvent());
-      reloadDiaryAndTrends();
-
-      if (!mounted) return;
-      final mealTypeLabel = _intakeTypeLabel(context, widget.intakeType);
-      final scaffoldMessenger = ScaffoldMessenger.of(context);
-      // Resolve the localized message before navigating: the unwind below
-      // removes this sheet's route, so reading from context afterwards
-      // would be looking up a deactivated widget.
-      final addedMessage = S.of(context).quickAddAddedSnack(mealTypeLabel);
+    // Outside the try: the food is stored, so an error from here on must not
+    // read as "Not added".
+    if (mounted && _isOpen) {
       // Back to the main screen that is there, not a new one: the Diary page
       // on it holds the day the user picked.
       Navigator.of(
         context,
         rootNavigator: true,
       ).popUntil(namedRouteOrFirst(NavigationOptions.mainRoute));
-      scaffoldMessenger.showSnackBar(
-        SnackBar(
-          content: Text(addedMessage),
-        ),
-      );
-    } catch (e, st) {
-      _log.severe('Quick Add save failed', e, st);
-      Sentry.captureException(e, stackTrace: st);
-      if (!mounted) return;
-      setState(() => _saving = false);
     }
+    messenger.showSnackBar(
+      SnackBar(content: Text(s.quickAddAddedSnack(mealTypeLabel))),
+    );
+    // Last: if it fails, the sheet must not stay open over a stored food.
+    locator<HomeBloc>().add(const LoadItemsEvent());
+    reloadDiaryAndTrends();
+  }
+
+  /// False once the sheet was closed, also while it still slides out.
+  bool get _isOpen => mounted && ModalRoute.of(context)?.isActive != false;
+
+  /// Says in the sheet that nothing was added, so the user can try again. A
+  /// snackbar would lie behind the sheet and the keyboard; it is for a sheet
+  /// that was closed while the save was running.
+  void _showNotAdded(ScaffoldMessengerState messenger, String message) {
+    if (_isOpen) {
+      setState(() {
+        _saving = false;
+        _notAddedMessage = message;
+      });
+      return;
+    }
+    messenger
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   IntakeEntity _buildIntake({
@@ -333,6 +359,41 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
       fatTracked: intake.totalFatsGram,
       proteinTracked: intake.totalProteinsGram,
     );
+  }
+
+  /// Adds [intake] to its day's totals and stores it. When this throws, the
+  /// food is not stored and the totals are back where they were, so a retry
+  /// does not count it twice.
+  Future<void> _storeIntake(IntakeEntity intake) async {
+    // Null for a day without a row, which starts from zero.
+    final before = await locator<GetTrackedDayUsecase>().getTrackedDay(
+      widget.day,
+    );
+    try {
+      await _updateTrackedDay(intake);
+      // Last, so that a failure never leaves a food to take back out.
+      await locator<AddIntakeUsecase>().addIntake(intake);
+    } catch (_) {
+      await _restoreTotals(before);
+      rethrow;
+    }
+  }
+
+  /// Written back whole, not subtracted: a write that failed can still have
+  /// changed the row in memory.
+  Future<void> _restoreTotals(TrackedDayEntity? before) async {
+    try {
+      await locator<AddTrackedDayUsecase>().reconcileDayTracked(
+        widget.day,
+        before?.caloriesTracked ?? 0,
+        before?.carbsTracked ?? 0,
+        before?.fatTracked ?? 0,
+        before?.proteinTracked ?? 0,
+      );
+    } catch (e, st) {
+      // Not thrown on: it would hide the failure that led here.
+      _log.severe('Restoring the totals of a failed save failed', e, st);
+    }
   }
 
   String _intakeTypeLabel(BuildContext context, IntakeTypeEntity type) {
@@ -405,6 +466,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   }
 
   Widget _form(BuildContext context, S s, bool usesKj) {
+    final notAddedMessage = _notAddedMessage;
     return Padding(
       padding: EdgeInsets.only(
         bottom: sheetBottomInset(context),
@@ -460,6 +522,19 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
               numeric: true,
             ),
             const SizedBox(height: 16),
+            if (notAddedMessage != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    notAddedMessage,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              ),
             Semantics(
               identifier: 'quick-add-submit',
               child: FilledButton(

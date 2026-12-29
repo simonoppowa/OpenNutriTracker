@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/domain/usecase/toggle_favourite_meal_usecase.dart';
+import 'package:opennutritracker/core/utils/barcode_validator.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 
@@ -22,6 +23,9 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dar
 ///      product whose data changed upstream is not logged offline or
 ///      exported with the old figures. Only this fresh record is written:
 ///      the cached and custom matches are what is stored already.
+///
+/// The local steps find a UPC-A in both its forms ([barcodeKey]), the exact
+/// code first; Open Food Facts does so itself.
 ///
 /// Recipes do not participate in this lookup. Recipes are compositions
 /// of meals, not single scannable products, so attaching a barcode to a
@@ -44,10 +48,10 @@ class SearchProductByBarcodeUseCase {
   static final _log = Logger('SearchProductByBarcodeUseCase');
 
   Future<MealEntity> searchProductByBarcode(String barcode) async {
-    final customMatch = _customMealDataSource
-        .getAllCustomMeals()
-        .where((dbo) => dbo.code != null && dbo.code == barcode)
-        .firstOrNull;
+    final customMeals = _customMealDataSource.getAllCustomMeals();
+    final customMatch =
+        customMeals.where((dbo) => dbo.code == barcode).firstOrNull ??
+        customMeals.where((dbo) => _isSameProduct(dbo, barcode)).firstOrNull;
     if (customMatch != null) {
       return MealEntity.fromMealDBO(customMatch);
     }
@@ -71,5 +75,10 @@ class SearchProductByBarcodeUseCase {
       );
     }
     return remote;
+  }
+
+  static bool _isSameProduct(MealDBO dbo, String barcode) {
+    final code = dbo.code;
+    return code != null && barcodeKey(code) == barcodeKey(barcode);
   }
 }
