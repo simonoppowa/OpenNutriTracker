@@ -159,6 +159,17 @@ void main() {
       expect(result, AiEndpointProbe.unknown);
     });
 
+    test('a rate-limited request is not sent again', () async {
+      final client = _ScriptedClient([_reply('', status: 429)]);
+
+      final result = await _prober(
+        client,
+      ).probe(_selection, stillWanted: () async => false);
+
+      expect(client.requests, hasLength(1));
+      expect(result, AiEndpointProbe.unknown);
+    });
+
     test('while still wanted, both requests go out', () async {
       final client = _ScriptedClient([
         _reply(
