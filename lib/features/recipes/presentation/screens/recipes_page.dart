@@ -142,7 +142,13 @@ class _RecipesPageState extends State<RecipesPage>
                     children: [
                       const Icon(Icons.dns_outlined),
                       const SizedBox(width: Dimens.spacing12),
-                      Flexible(child: Text(S.of(context).mealieLabel)),
+                      Flexible(
+                        child: Text(
+                          S.of(context).mealieLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                   ),
                 ),
