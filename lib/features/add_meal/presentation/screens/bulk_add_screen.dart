@@ -1386,7 +1386,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
   /// What the row is called, on screen and in any message about it: the
   /// matched food, or the words the user typed when nothing matched.
   String _rowTitle(BulkAddRow row) =>
-      row.meal?.name ?? row.resolved.parsed.query;
+      row.meal?.name ?? row.resolved.parsed.nameForUser;
 
   /// The controls on a row, as label and action rather than as widgets, so
   /// that what is measured cannot drift from what is drawn.
