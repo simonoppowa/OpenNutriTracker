@@ -495,6 +495,26 @@ void main() {
       expect(store.streaks.last.days.first, (streak: 1, counted: true));
     });
 
+    test('stays hidden with rest days on while calories are hidden', () async {
+      final store = _RecordingStore();
+      await load(
+        await home(
+          store,
+          showEnergyAndMacros: false,
+          streakRestDays: true,
+          trackedDays: _TrackedDays([
+            TrackedDayEntity(
+              day: DateTime(2026, 10, 11),
+              calorieGoal: 2000,
+              caloriesTracked: 2000,
+            ),
+          ]),
+        ),
+      );
+      expect(store.streaks.single.hidden, isTrue);
+      expect(store.streaks.single.days, isEmpty);
+    });
+
     test('is not written for a profile that is no longer active', () async {
       final store = _RecordingStore();
       final bloc = await home(
