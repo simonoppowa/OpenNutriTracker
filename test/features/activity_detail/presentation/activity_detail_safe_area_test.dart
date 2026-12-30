@@ -338,6 +338,11 @@ void main() {
         tester.getRect(credit).bottom,
         lessThanOrEqualTo(tester.getRect(sheet).top),
       );
+      // The collapsed app bar, as painted.
+      expect(
+        tester.getRect(credit).top,
+        greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
+      );
     });
   });
 
