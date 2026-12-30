@@ -29,7 +29,7 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   second profile must not take the demo-mode banner off the first. So
 ///   is the automatic export, whose folder belongs to one profile (#1356).
 ///   The choice to share recent foods is here too, which each profile makes
-///   for itself (#1250).
+///   for itself (#1250), and so is whether its streak uses rest days (#533).
 ///
 /// Reads merge the two — shared fields from the app box, personal fields
 /// from the active profile's box. Writes store a detached copy of the merged
@@ -87,6 +87,7 @@ class ConfigDataSource {
       merged.autoExportState = profile.autoExportState;
       merged.customTrackersEnabled = profile.customTrackersEnabled;
       merged.shareRecentFoods = profile.shareRecentFoods;
+      merged.streakRestDays = profile.streakRestDays;
     } else {
       // Explicitly clear personal fields so they don't leak from the
       // app box after a profile reset. A fresh profile therefore reads as
@@ -118,6 +119,7 @@ class ConfigDataSource {
       merged.autoExportState = null;
       merged.customTrackersEnabled = null;
       merged.shareRecentFoods = null;
+      merged.streakRestDays = null;
     }
     return merged;
   }
@@ -606,6 +608,11 @@ class ConfigDataSource {
   /// logged on them stays stored either way.
   Future<void> setConfigCustomTrackersEnabled(bool enabled) async {
     await _update((c) => c.customTrackersEnabled = enabled);
+  }
+
+  /// Whether the active profile's streak uses rest days (#533).
+  Future<void> setConfigStreakRestDays(bool enabled) async {
+    await _update((c) => c.streakRestDays = enabled);
   }
 
   Future<void> setFastingWarningAcknowledged(bool acknowledged) async {

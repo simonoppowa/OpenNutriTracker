@@ -219,6 +219,10 @@ class ConfigEntity extends Equatable {
   /// the user switches them on; off again keeps what was logged.
   final bool customTrackersEnabled;
 
+  /// #533: whether the active profile's streak uses rest days. Off unless
+  /// switched on.
+  final bool streakRestDays;
+
   /// Which revision of the privacy policy the user has been shown a *notice*
   /// about. Zero for every install that predates the field, which is exactly
   /// who the notice is for.
@@ -333,6 +337,7 @@ class ConfigEntity extends Equatable {
     this.shareRecentFoods = false,
     this.compactLayout = false,
     this.customTrackersEnabled = false,
+    this.streakRestDays = false,
   });
 
   /// The multiplier the importer actually applies. Falls back to crediting
@@ -474,6 +479,7 @@ class ConfigEntity extends Equatable {
     shareRecentFoods: dbo.shareRecentFoods ?? false,
     compactLayout: dbo.compactLayout ?? false,
     customTrackersEnabled: dbo.customTrackersEnabled ?? false,
+    streakRestDays: dbo.streakRestDays ?? false,
   );
 
   /// The gram macro goals in effect (#642), or null when the percentage
@@ -618,5 +624,6 @@ class ConfigEntity extends Equatable {
     shareRecentFoods,
     compactLayout,
     customTrackersEnabled,
+    streakRestDays,
   ];
 }

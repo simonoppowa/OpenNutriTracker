@@ -288,6 +288,10 @@ class ConfigRepository {
     await _configDataSource.setConfigFoodSourceToggles(toggles);
   }
 
+  Future<void> setConfigStreakRestDays(bool enabled) async {
+    await _configDataSource.setConfigStreakRestDays(enabled);
+  }
+
   Future<void> setConfigCustomTrackersEnabled(bool enabled) async {
     await _configDataSource.setConfigCustomTrackersEnabled(enabled);
   }

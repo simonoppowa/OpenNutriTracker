@@ -680,6 +680,25 @@
     "description": "Read out by screen readers after 'day streak' while the greyed-out streak runs up to yesterday, because today's calorie goal is not met yet."
   },
   "trendsBestStreakLabel": "best",
+  "trendsRestDaysSavedLabel": "Rest days saved: {count}",
+  "@trendsRestDaysSavedLabel": {
+    "description": "Below 'day streak' on the Trends page: how many rest days are saved, 0 to 2. A day without any food logged uses one and the streak goes on.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trendsLastRestDayLabel": "Last rest day: {date}",
+  "@trendsLastRestDayLabel": {
+    "description": "Below 'day streak' on the Trends page: the latest day without food logged that used a rest day in this streak.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "Tue, Jun 9"
+      }
+    }
+  },
   "dayRatingInfoTitle": "Which days count?",
   "@dayRatingInfoTitle": {
     "description": "Title of the dialog, and tooltip of the info icon next to the day streak and the Diary's day total."
@@ -695,6 +714,20 @@
       "over": {
         "type": "String",
         "example": "500 kcal"
+      }
+    }
+  },
+  "dayRatingRestDays": "Rest days: every {days, plural, one{day that counts saves} other{{days} days that count save}} one rest day, up to {max}. A day without any food logged then uses one. The streak goes on, and the rest day is not added to it.",
+  "@dayRatingRestDays": {
+    "description": "Below the rule in the 'Which days count?' dialog, for people who switched on rest days for the streak. Neutral wording: no praise, no blame, no 'cheat day'. {max} is how many can be saved at a time.",
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": "7"
+      },
+      "max": {
+        "type": "int",
+        "example": "2"
       }
     }
   },
@@ -2914,6 +2947,24 @@
       },
       "days": {
         "type": "int"
+      }
+    }
+  },
+  "settingsStreakRestDaysLabel": "Rest days for the streak",
+  "@settingsStreakRestDaysLabel": {
+    "description": "Title of a Settings switch, off by default. Neutral wording: no 'cheat day'."
+  },
+  "settingsStreakRestDaysSubtitle": "Every {days, plural, one{day that counts saves} other{{days} days that count save}} a rest day, up to {max}. A day without any food logged uses one, and the streak goes on.",
+  "@settingsStreakRestDaysSubtitle": {
+    "description": "Subtitle of the 'Rest days for the streak' switch. {max} is how many can be saved at a time.",
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": "7"
+      },
+      "max": {
+        "type": "int",
+        "example": "2"
       }
     }
   },

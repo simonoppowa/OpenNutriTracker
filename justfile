@@ -177,6 +177,7 @@ test_dst:
     test/unit_test/get_nutrient_days_usecase_test.dart \
     test/features/settings/presentation/bloc/day_boundary_logical_day_goals_test.dart \
     test/unit_test/trends_calc_test.dart \
+    test/unit_test/streak_rest_days_test.dart \
     test/unit_test/trends_bloc_test.dart \
     test/unit_test/logical_day_window_test.dart \
     test/unit_test/demo_seeder_weight_log_test.dart \
@@ -185,9 +186,12 @@ test_dst:
     test/features/diary/presentation/widgets/daily_nutrient_panel_week_days_test.dart
   TZ=Africa/Cairo flutter test \
     test/unit_test/skipped_midnight_day_label_test.dart \
+    test/unit_test/streak_rest_days_test.dart \
     test/unit_test/json_meal_importer_test.dart \
     test/features/diary/presentation/widgets/daily_nutrient_panel_week_days_test.dart
   TZ=America/Los_Angeles flutter test \
+    test/unit_test/streak_rest_days_test.dart \
+    test/features/trends/trends_streak_count_test.dart \
     test/unit_test/json_import_day_test.dart \
     test/unit_test/time_zone_travel_water_weight_test.dart \
     test/unit_test/tracked_day_range_time_zone_test.dart \

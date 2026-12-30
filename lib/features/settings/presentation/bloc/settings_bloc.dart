@@ -92,6 +92,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           healthWorkoutKcalMultiplier: userConfig.healthWorkoutKcalMultiplier,
           defaultToRawFoodUnits: userConfig.defaultToRawFoodUnits,
           customTrackersEnabled: userConfig.customTrackersEnabled,
+          streakRestDays: userConfig.streakRestDays,
           energyEquation: userConfig.energyEquation,
         ),
       );
@@ -150,6 +151,10 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
 
   Future<void> setCustomTrackersEnabled(bool enabled) {
     return _addConfigUsecase.setConfigCustomTrackersEnabled(enabled);
+  }
+
+  Future<void> setStreakRestDays(bool enabled) {
+    return _addConfigUsecase.setConfigStreakRestDays(enabled);
   }
 
   Future<void> setHealthImportEnabled(bool enabled) {

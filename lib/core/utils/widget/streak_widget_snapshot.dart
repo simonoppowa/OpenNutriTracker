@@ -11,14 +11,15 @@ typedef StreakWidgetDay = ({int streak, bool counted});
 
 /// The calorie streak for the Android streak widget (#533).
 ///
-/// The rules stay where Trends has them: [streakStats] counts the run and
+/// The rules stay where Trends has them: [StreakHistory] counts the run and
 /// [TrackedDayEntity.isOnTrack] rates a day. The provider
 /// (`StreakWidgetProvider.kt`) knows neither, so [days] holds their answer
 /// for the snapshot's day and, while nothing more is logged, for the two
-/// days after it. Food is only logged in the app, and opening the app
-/// rewrites this. Food logged ahead for those days is left out on purpose:
-/// it would make a day that has just started look done. No later day can
-/// differ from the last one: a streak needs the day itself or the day before.
+/// days after it, plus one for every rest day that can be saved. Food is only
+/// logged in the app, and opening the app rewrites this. Food logged ahead
+/// for those days is left out on purpose: it would make a day that has just
+/// started look done. No later day can differ from the last one: a streak
+/// needs the day itself, the day before, or a rest day for each day between.
 class StreakWidgetSnapshot {
   static const storageKey = 'ont_streak_snapshot';
 
@@ -42,37 +43,29 @@ class StreakWidgetSnapshot {
   });
 
   /// [logicalDay] is the day the load started on, not the one it finishes
-  /// in.
+  /// in. [restDays] is the profile's setting.
   factory StreakWidgetSnapshot.fromTrackedDays(
     Iterable<TrackedDayEntity> trackedDays, {
     required DateTime logicalDay,
     required int offsetMinutes,
+    required bool restDays,
   }) {
-    final onTrack = {
-      for (final day in trackedDays)
-        if (day.isOnTrack) DateTime(day.day.year, day.day.month, day.day.day),
-    };
+    final history = StreakHistory(trackedDays, restDays: restDays);
     StreakWidgetDay on(int daysAhead) {
       final day = DateTime(
         logicalDay.year,
         logicalDay.month,
         logicalDay.day + daysAhead,
       );
-      final first = onTrack.fold(day, (a, b) => b.isBefore(a) ? b : a);
-      final stats = streakStats(
-        onTrack,
-        // One day of slack: a window that starts on the first day of the
-        // streak loses a day when the clocks went forward inside it.
-        DateTime(first.year, first.month, first.day - 1),
-        day,
-      );
-      return (streak: stats.current, counted: onTrack.contains(day));
+      return (streak: history.on(day).current, counted: history.isOnTrack(day));
     }
 
     return StreakWidgetSnapshot(
       dayId: CalorieWidgetSnapshot.formatDayId(logicalDay),
       offsetMinutes: CalorieWidgetSnapshot.sanitiseOffsetMinutes(offsetMinutes),
-      days: [for (var i = 0; i < 3; i++) on(i)],
+      days: [
+        for (var i = 0; i < 3 + (restDays ? maxSavedRestDays : 0); i++) on(i),
+      ],
     );
   }
 

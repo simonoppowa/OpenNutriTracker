@@ -47,11 +47,13 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
     this.accentColor,
     this.useMaterialYou = false,
     this.customTrackersEnabled = false,
+    this.streakRestDays = false,
   });
 
   final int? accentColor;
   final bool useMaterialYou;
   final bool customTrackersEnabled;
+  final bool streakRestDays;
 
   @override
   SettingsState get state => SettingsLoadedState(
@@ -62,6 +64,7 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
     accentColor: accentColor,
     useMaterialYou: useMaterialYou,
     customTrackersEnabled: customTrackersEnabled,
+    streakRestDays: streakRestDays,
   );
 
   @override
@@ -86,6 +89,15 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   Future<void> setCustomTrackersEnabled(bool enabled) {
     savedCustomTrackers.add(enabled);
     return (customTrackersSaved = Completer<void>()).future;
+  }
+
+  final savedStreakRestDays = <bool>[];
+  Completer<void>? streakRestDaysSaved;
+
+  @override
+  Future<void> setStreakRestDays(bool enabled) {
+    savedStreakRestDays.add(enabled);
+    return (streakRestDaysSaved = Completer<void>()).future;
   }
 
   final List<bool> compactLayouts = [];
@@ -133,8 +145,10 @@ class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
 }
 
 class _FakeTrendsBloc extends Fake implements TrendsBloc {
+  final List<TrendsEvent> added = [];
+
   @override
-  void add(TrendsEvent event) {}
+  void add(TrendsEvent event) => added.add(event);
 }
 
 class _FakeImportDiaryHistoryUsecase extends Fake
@@ -703,6 +717,51 @@ void main() {
 
     expect(settingsBloc.savedCustomTrackers, [false]);
   });
+
+  for (final wasOn in [false, true]) {
+    testWidgets('Rest days for the streak go from $wasOn to ${!wasOn}, and '
+        'Home and Trends reload once that is saved (#533)', (tester) async {
+      final settingsBloc = _FakeSettingsBloc(streakRestDays: wasOn);
+      locator.unregister<SettingsBloc>();
+      locator.registerSingleton<SettingsBloc>(settingsBloc);
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      final title = find.text(l10nEn.settingsStreakRestDaysLabel);
+      await tester.scrollUntilVisible(
+        title,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(title);
+      await tester.pumpAndSettle();
+      final tile = find.bySemanticsIdentifier('settings-streak-rest-days');
+      expect(tile, findsOneWidget);
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.ancestor(of: title, matching: find.byType(SwitchListTile)),
+            )
+            .value,
+        wasOn,
+      );
+
+      final homeBloc = locator<HomeBloc>() as _FakeHomeBloc;
+      final trendsBloc = locator<TrendsBloc>() as _FakeTrendsBloc;
+      homeBloc.added.clear();
+      trendsBloc.added.clear();
+      await tester.tap(title);
+      await tester.pumpAndSettle();
+      expect(settingsBloc.savedStreakRestDays, [!wasOn]);
+      expect(homeBloc.added, isEmpty);
+      expect(trendsBloc.added, isEmpty);
+
+      settingsBloc.streakRestDaysSaved!.complete();
+      await tester.pumpAndSettle();
+      expect(homeBloc.added, contains(isA<LoadItemsEvent>()));
+      expect(trendsBloc.added, contains(isA<RefreshTrendsEvent>()));
+    });
+  }
 
   testWidgets('Compact layout is off, and switches Home and the Diary once '
       'it is saved (#1758)', (tester) async {

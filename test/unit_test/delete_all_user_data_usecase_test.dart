@@ -400,6 +400,16 @@ void main() {
     expect(configs.getConfigNow().customTrackersEnabled, isNull);
   });
 
+  test('switches the rest days of the streak off again (#533)', () async {
+    final configs = ConfigDataSource(provider);
+    await configs.initializeConfig();
+    await configs.setConfigStreakRestDays(true);
+
+    await sut.deleteAll();
+
+    expect(configs.getConfigNow().streakRestDays, isNull);
+  });
+
   test('takes the waist measurements with it (#1629)', () async {
     await provider.waist.put(
       '2026-10-04',

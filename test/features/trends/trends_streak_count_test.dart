@@ -57,7 +57,8 @@ class _TrackedDays extends Fake implements GetTrackedDayUsecase {
 
 class _Config extends Fake implements GetConfigUsecase {
   final int dayStartOffsetHours;
-  _Config(this.dayStartOffsetHours);
+  final bool streakRestDays;
+  _Config(this.dayStartOffsetHours, this.streakRestDays);
 
   @override
   Future<ConfigEntity> getConfig() async => ConfigEntity(
@@ -66,6 +67,7 @@ class _Config extends Fake implements GetConfigUsecase {
     false,
     AppThemeEntity.system,
     dayStartOffsetHours: dayStartOffsetHours,
+    streakRestDays: streakRestDays,
   );
 }
 
@@ -94,6 +96,7 @@ Future<void> _pump(
   DateTime? now,
   int dayStartOffsetHours = 0,
   List<WaterIntakeEntity> water = const [],
+  bool restDays = false,
 }) async {
   final clock = now ?? _today.add(const Duration(hours: 12));
   DayBoundaryCalc.clock = () => clock;
@@ -102,7 +105,7 @@ Future<void> _pump(
       _TrackedDays(days),
       _Weight(),
       _User(),
-      _Config(dayStartOffsetHours),
+      _Config(dayStartOffsetHours, restDays),
       _Water(water),
     ),
   );
@@ -287,6 +290,86 @@ void main() {
       dayStartOffsetHours: 4,
     );
     _expectStreak(tester, 15, best: 15, todayOpen: true);
+  });
+
+  group('rest days (#533)', () {
+    final missedTheTenth = [..._run(14, 6), ..._run(4, 0)];
+    String saved(int count) => l10nEn.trendsRestDaysSavedLabel(count);
+    final june10 = l10nEn.trendsLastRestDayLabel('Wed, Jun 10');
+
+    testWidgets('off, a missed day ends the streak and nothing is said about '
+        'rest days', (tester) async {
+      await _pump(tester, missedTheTenth);
+      _expectStreak(tester, 5, best: 9);
+      expect(find.textContaining('est day'), findsNothing);
+
+      await tester.tap(find.bySemanticsIdentifier('trends-streak-info'));
+      await tester.pumpAndSettle();
+      expect(find.text(l10nEn.dayRatingInfoTitle), findsOneWidget);
+      expect(find.textContaining('est day'), findsNothing);
+    });
+
+    testWidgets('on, the missed day is named as a rest day and not counted', (
+      tester,
+    ) async {
+      await _pump(tester, missedTheTenth, restDays: true);
+      for (final range in ['7d', '30d', '90d', l10nEn.allItemsLabel]) {
+        await tester.tap(find.text(range));
+        await tester.pumpAndSettle();
+        _expectStreak(tester, 14, best: 14, reason: range);
+        expect(find.text(saved(1)), findsOneWidget);
+        expect(find.text(june10), findsOneWidget);
+      }
+
+      await tester.tap(find.bySemanticsIdentifier('trends-streak-info'));
+      await tester.pumpAndSettle();
+      expect(find.text(l10nEn.dayRatingRestDays(7, 2)), findsOneWidget);
+    });
+
+    testWidgets('today, not logged yet, uses none', (tester) async {
+      await _pump(tester, _run(14, 1), restDays: true);
+      _expectStreak(tester, 14, best: 14, todayOpen: true);
+      expect(find.text(saved(2)), findsOneWidget);
+      expect(find.textContaining('Last rest day'), findsNothing);
+    });
+
+    testWidgets('a day is over at the changed day start, not at midnight', (
+      tester,
+    ) async {
+      // The 15th has no food. It ends at 04:00 on the 16th.
+      await _pump(
+        tester,
+        _run(7, 1),
+        now: DateTime(2026, 6, 16, 3, 59),
+        dayStartOffsetHours: 4,
+        restDays: true,
+      );
+      _expectStreak(tester, 7, best: 7, todayOpen: true);
+      expect(find.text(saved(1)), findsOneWidget);
+
+      DayBoundaryCalc.clock = () => DateTime(2026, 6, 16, 4);
+      locator<TrendsBloc>().add(const RefreshTrendsEvent());
+      await tester.pumpAndSettle();
+      _expectStreak(tester, 7, best: 7, todayOpen: true);
+      expect(find.text(saved(0)), findsOneWidget);
+      expect(
+        find.text(l10nEn.trendsLastRestDayLabel('Mon, Jun 15')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the card fits a small phone with large text', (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await _pump(tester, missedTheTenth, restDays: true);
+
+      expect(tester.takeException(), isNull);
+      expect(find.text(june10), findsOneWidget);
+    });
   });
 
   // Europe/Berlin springs forward on 2026-03-29 and falls back on 2026-10-25.

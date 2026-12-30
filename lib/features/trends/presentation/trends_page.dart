@@ -98,6 +98,7 @@ class _TrendsView extends StatelessWidget {
               today: state.logicalToday,
               priorWeek: state.priorWeek,
               daysBeforeWindow: state.daysBeforeWindow,
+              restDays: state.streakRestDays,
               palette: palette,
             ),
             const SizedBox(height: Dimens.spacing16),
@@ -220,12 +221,14 @@ class _StreakCard extends StatelessWidget {
   final DateTime today;
   final List<TrackedDayEntity> priorWeek;
   final List<TrackedDayEntity> daysBeforeWindow;
+  final bool restDays;
   final AppPalette palette;
   const _StreakCard({
     required this.days,
     required this.today,
     required this.priorWeek,
     required this.daysBeforeWindow,
+    required this.restDays,
     required this.palette,
   });
 
@@ -246,13 +249,10 @@ class _StreakCard extends StatelessWidget {
     };
     // The whole history, not the picked range: a streak is as long as it is,
     // and so is the best one.
-    final streakDays = <DateTime>{
-      ...onTrackDays,
-      for (final d in daysBeforeWindow)
-        if (onTrack(d)) DateTime(d.day.year, d.day.month, d.day.day),
-    };
-    final firstDay = streakDays.fold(today, (a, b) => b.isBefore(a) ? b : a);
-    final stats = streakStats(streakDays, firstDay, today);
+    final stats = StreakHistory(
+      [...daysBeforeWindow, ...days],
+      restDays: restDays,
+    ).on(today);
     final streakColor = stats.todayOpen ? palette.textMuted : accent;
 
     // Week-over-week on-track delta (this week vs the prior week).
@@ -308,6 +308,23 @@ class _StreakCard extends StatelessWidget {
                             '${S.of(context).trendsStreakTodayOpenLabel}'
                         : null,
                     style: text.bodyMedium?.copyWith(color: palette.textMuted)),
+                if (restDays)
+                  Text(
+                    S.of(context).trendsRestDaysSavedLabel(stats.restDaysSaved),
+                    style: text.bodySmall?.copyWith(color: palette.textMuted),
+                  ),
+                // By its date: a rest day is not one of the days counted.
+                if (stats.lastRestDay case final restDay?)
+                  Text(
+                    S
+                        .of(context)
+                        .trendsLastRestDayLabel(
+                          MaterialLocalizations.of(
+                            context,
+                          ).formatMediumDate(restDay),
+                        ),
+                    style: text.bodySmall?.copyWith(color: palette.textMuted),
+                  ),
                 if (stacked) ...[
                   const SizedBox(height: Dimens.spacing8),
                   ...comparison,
@@ -332,6 +349,11 @@ class _StreakCard extends StatelessWidget {
             date: today,
             today: today,
             pointsToDiary: true,
+            restDaysNote: restDays
+                ? S
+                      .of(context)
+                      .dayRatingRestDays(streakDaysPerRestDay, maxSavedRestDays)
+                : null,
           ),
         ],
       ),

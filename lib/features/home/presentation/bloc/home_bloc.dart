@@ -322,6 +322,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       await _publishStreakWidget(
         logicalDay: loadDay,
         offsetMinutes: configData.dayStartOffsetTotalMinutes,
+        restDays: configData.streakRestDays,
         generation: widgetGeneration,
       );
       await _publishWaterWidget(
@@ -377,6 +378,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   Future<void> _publishStreakWidget({
     required DateTime logicalDay,
     required int offsetMinutes,
+    required bool restDays,
     required int generation,
   }) async {
     try {
@@ -390,6 +392,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           trackedDays,
           logicalDay: logicalDay,
           offsetMinutes: offsetMinutes,
+          restDays: restDays,
         ),
         CalorieWidgetLabels.appStrings(),
         generation: generation,

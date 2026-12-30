@@ -537,6 +537,9 @@ Only goals that belong to a profile are in the file:
   on the new device, and the privacy consents must be given there, not
   carried over in a file. They survive a profile reset; after a reinstall they
   are set once by hand.
+- **Rest days for the streak** (#533), a switch per profile, is left out and
+  off after a restore into a new install. Switched on, it gives the same
+  streak and rest days as before: both follow from the tracked days.
 - **Workout import** settings from Health Connect / Apple Health are left out:
   switching it on needs the system's permission on the new device, and the
   multiplier is suggested again when it is. The workouts you deleted do travel,
