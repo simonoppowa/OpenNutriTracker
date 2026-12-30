@@ -451,10 +451,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     subtitle: S.of(context).settingsCustomTrackersSubtitle,
                     value: state.customTrackersEnabled,
                     onChanged: (bool value) async {
-                      // Both reloads below read the flag back.
+                      // The reloads below read the flag back.
                       await _settingsBloc.setCustomTrackersEnabled(value);
                       _settingsBloc.add(LoadSettingsEvent());
                       _diaryBloc.add(const LoadDiaryYearEvent());
+                      // Trends follows only a Diary that loads, and must not
+                      // go on showing them if it doesn't.
+                      _trendsBloc.add(const RefreshTrendsEvent());
                     },
                   ),
                   if (state.customTrackersEnabled)
@@ -469,6 +472,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           NavigationOptions.manageCustomTrackersRoute,
                         );
                         _diaryBloc.add(const RefreshDiaryTrackersEvent());
+                        _trendsBloc.add(const RefreshTrendsEvent());
                         _calendarDayBloc.add(const RefreshCalendarDayEvent());
                       },
                     ),

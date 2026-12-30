@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/domain/entity/body_fat_log_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/custom_tracker_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/custom_tracker_entity.dart';
@@ -11,6 +12,7 @@ import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/trends_page.dart';
+import 'package:opennutritracker/features/trends/presentation/widgets/body_fat_card.dart';
 import 'package:opennutritracker/features/trends/presentation/widgets/custom_tracker_trend_card.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
@@ -41,6 +43,7 @@ TrendsLoaded _state(
   List<CustomTrackerCountsEntity> trackers, {
   int windowDays = 7,
   int dayStartMinutes = 0,
+  List<BodyFatLogEntity> bodyFat = const [],
 }) => TrendsLoaded(
   rangeDays: windowDays,
   windowDays: windowDays,
@@ -53,6 +56,7 @@ TrendsLoaded _state(
   waterGoalMl: 2000,
   dayStartMinutes: dayStartMinutes,
   customTrackers: trackers,
+  bodyFat: bodyFat,
 );
 
 Future<SeededTrendsBloc> _pump(
@@ -266,6 +270,23 @@ void main() {
       _inCard(find.text(l10nEn.customTrackerPeriodEmptyLabel)),
       findsOneWidget,
     );
+  });
+
+  testWidgets('the pick stays when a card appears above', (tester) async {
+    final trackers = [
+      _tracker('a', {'2026-06-15': 1}, name: 'Coffee'),
+      _tracker('b', {'2026-06-15': 5}, name: 'Tea'),
+    ];
+    final bloc = await _pump(tester, _state(trackers));
+    await _pick(tester, 'Tea');
+    expect(_bars(tester).last, 5);
+
+    bloc.show(
+      _state(trackers, bodyFat: [BodyFatLogEntity(day: _today, percent: 20)]),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(BodyFatCard), findsOneWidget);
+    expect(_bars(tester).last, 5);
   });
 
   testWidgets('one colour for a low and a very high count', (tester) async {

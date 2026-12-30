@@ -133,8 +133,10 @@ class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
 }
 
 class _FakeTrendsBloc extends Fake implements TrendsBloc {
+  final List<TrendsEvent> added = [];
+
   @override
-  void add(TrendsEvent event) {}
+  void add(TrendsEvent event) => added.add(event);
 }
 
 class _FakeImportDiaryHistoryUsecase extends Fake
@@ -675,12 +677,15 @@ void main() {
 
     final settingsBloc = locator<SettingsBloc>() as _FakeSettingsBloc;
     final diaryBloc = locator<DiaryBloc>() as _FakeDiaryBloc;
+    final trendsBloc = locator<TrendsBloc>() as _FakeTrendsBloc;
     expect(settingsBloc.savedCustomTrackers, [true]);
     expect(diaryBloc.added, isEmpty);
+    expect(trendsBloc.added, isEmpty);
 
     settingsBloc.customTrackersSaved!.complete();
     await tester.pumpAndSettle();
     expect(diaryBloc.added, contains(isA<LoadDiaryYearEvent>()));
+    expect(trendsBloc.added, [isA<RefreshTrendsEvent>()]);
   });
 
   testWidgets('switched on, the custom trackers can be managed from the '
@@ -707,6 +712,9 @@ void main() {
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await tester.pumpAndSettle();
     expect(diaryBloc.added, [isA<RefreshDiaryTrackersEvent>()]);
+    expect((locator<TrendsBloc>() as _FakeTrendsBloc).added, [
+      isA<RefreshTrendsEvent>(),
+    ]);
 
     await tester.ensureVisible(find.text(l10nEn.customTrackersLabel));
     await tester.pumpAndSettle();

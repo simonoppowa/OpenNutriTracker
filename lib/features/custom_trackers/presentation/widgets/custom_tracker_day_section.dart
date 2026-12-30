@@ -96,12 +96,20 @@ class _CustomTrackerDaySectionState extends State<CustomTrackerDaySection> {
       builder: (_) => CustomTrackerEventDialog(
         trackerName: tracker.name,
         event: event,
-        onMove: (clock) => _bloc.move(event, clock),
-        onDelete: () => _bloc.delete(event),
+        // Here, not once the dialog has closed: it can be dismissed while the
+        // write is still running.
+        onMove: (clock) async {
+          final moved = await _bloc.move(event, clock);
+          _refreshDiary();
+          return moved;
+        },
+        onDelete: () async {
+          await _bloc.delete(event);
+          _refreshDiary();
+        },
       ),
     );
     if (change == null) return;
-    _refreshDiary();
     messenger.showSnackBar(
       SnackBar(
         content: Text(switch (change) {

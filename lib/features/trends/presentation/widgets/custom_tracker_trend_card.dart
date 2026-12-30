@@ -159,7 +159,7 @@ class _CustomTrackerTrendCardState extends State<CustomTrackerTrendCard>
   /// pixel wide.
   Widget _chart(List<DateTime> window, List<int> counts, int most) {
     final s = S.of(context);
-    final text = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
     const nothing = Colors.transparent;
 
     return LayoutBuilder(
@@ -184,11 +184,12 @@ class _CustomTrackerTrendCardState extends State<CustomTrackerTrendCard>
             touchTooltipData: LineTouchTooltipData(
               fitInsideHorizontally: true,
               fitInsideVertically: true,
+              getTooltipColor: (_) => colors.inverseSurface,
               getTooltipItems: (spots) => [
                 for (final spot in spots)
                   LineTooltipItem(
                     _dayText(s, window[spot.x.toInt()], counts[spot.x.toInt()]),
-                    text.labelMedium ?? const TextStyle(),
+                    TextStyle(color: colors.onInverseSurface),
                   ),
               ],
             ),
@@ -214,7 +215,7 @@ class _CustomTrackerTrendCardState extends State<CustomTrackerTrendCard>
                   show: true,
                   checkToShowSpotLine: (spot) => spot.y > 0,
                   flLineStyle: FlLine(
-                    color: Theme.of(context).colorScheme.primary,
+                    color: colors.primary,
                     strokeWidth: (constraints.maxWidth / window.length * 0.6)
                         .clamp(1, 24),
                   ),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -95,6 +96,19 @@ class _FakeHomeBloc extends Fake implements HomeBloc {
 
 class _FakeUpdateActivity extends Fake implements UpdateUserActivityUsecase {}
 
+/// Can hold a delete back, as a slow disk would.
+class _TrackerRepository extends CustomTrackerRepository {
+  _TrackerRepository(super.dataSource);
+
+  Completer<void>? heldDelete;
+
+  @override
+  Future<void> deleteEvent(String id) async {
+    await heldDelete?.future;
+    await super.deleteEvent(id);
+  }
+}
+
 class _SingleProfile implements GetProfilesUsecase {
   static final _profile = ProfileEntity(
     id: 'p1',
@@ -118,7 +132,7 @@ void main() {
   var boxTag = 0;
 
   late Box<TrackedDayDBO> trackedDayBox;
-  late CustomTrackerRepository trackers;
+  late _TrackerRepository trackers;
   late ConfigDataSource config;
   late FakeHiveDBProvider db;
 
@@ -156,7 +170,7 @@ void main() {
       TrackedDayDBO(day: today, calorieGoal: 2000, caloriesTracked: 500),
     );
 
-    trackers = CustomTrackerRepository(CustomTrackerDataSource(db));
+    trackers = _TrackerRepository(CustomTrackerDataSource(db));
     final configRepository = ConfigRepository(config);
     final intakes = IntakeRepository(IntakeDataSource(db));
     final activities = UserActivityRepository(UserActivityDataSource(db));
@@ -448,6 +462,26 @@ void main() {
       await tap(tester, find.text(l10nEn.dialogDeleteLabel));
       expect(markOf(today), left == 0 ? findsNothing : findsOneWidget);
     }
+  });
+
+  testWidgets('dismissing the dialog while an entry is being deleted leaves '
+      'no mark behind', (tester) async {
+    await setUpDiary();
+    await store('Tea', [now]);
+    await pumpDiary(tester);
+    await tap(tester, find.text('2:05 PM'));
+
+    final write = trackers.heldDelete = Completer<void>();
+    await tester.tap(find.text(l10nEn.dialogDeleteLabel));
+    await tap(tester, find.text(l10nEn.dialogCancelLabel));
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(markOf(today), findsOneWidget);
+    write.complete();
+    await settle(tester);
+
+    expect(section, findsOneWidget);
+    expect(storedTimes(), isEmpty);
+    expect(markOf(today), findsNothing);
   });
 
   testWidgets('deleting the tracker takes its marks from the calendar', (

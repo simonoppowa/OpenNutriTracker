@@ -178,6 +178,8 @@ class _TrendsView extends StatelessWidget {
             if (state.customTrackers.isNotEmpty) ...[
               const SizedBox(height: Dimens.spacing16),
               CustomTrackerTrendCard(
+                // Keeps the picked tracker when a card above comes or goes.
+                key: const ValueKey('custom-trackers'),
                 trackers: state.customTrackers,
                 today: state.logicalToday,
                 windowDays: state.windowDays,
