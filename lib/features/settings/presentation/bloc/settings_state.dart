@@ -30,6 +30,7 @@ class SettingsLoadedState extends SettingsState {
   final BodyWeightUnit bodyWeightUnit;
   final bool showActivityTracking;
   final bool showMealMacros;
+  final bool showBmiCard;
   final bool showMealKcalTargets; // #1642
   final bool notificationsEnabled;
   final int notificationHour;
@@ -75,6 +76,7 @@ class SettingsLoadedState extends SettingsState {
     this.bodyWeightUnit = BodyWeightUnit.kg,
     this.showActivityTracking = true,
     this.showMealMacros = true,
+    this.showBmiCard = true,
     this.showMealKcalTargets = true,
     this.notificationsEnabled = false,
     this.notificationHour = 8,
@@ -108,6 +110,7 @@ class SettingsLoadedState extends SettingsState {
         bodyWeightUnit,
         showActivityTracking,
         showMealMacros,
+        showBmiCard,
         showMealKcalTargets,
         notificationsEnabled,
         notificationHour,

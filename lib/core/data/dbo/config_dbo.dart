@@ -317,6 +317,10 @@ class ConfigDBO extends HiveObject {
   // `DailyTotalsStatusEntity` reads and writes it. Per-profile like the switch.
   @HiveField(75)
   Map<String, String>? dailyTotalsState;
+  // #1753: whether the You tab shows the BMI card. Device-wide like the other
+  // display switches. Null means the user never touched it, which shows it.
+  @HiveField(61)
+  bool? showBmiCard;
   // #538: whether the daily reminder is left out on a day that already has
   // food logged. Device-wide, like the reminder itself. Null means no, so an
   // existing install keeps its reminder every day. Fields 43 to 61 are used
@@ -393,6 +397,7 @@ class ConfigDBO extends HiveObject {
     this.userProteinGoalGrams,
     this.userFatGoalGrams,
     this.weekdayKcalTargets,
+    this.showBmiCard,
     this.reminderSkipsLoggedDays,
     this.userNutrientGoals,
     this.shareRecentFoods,
