@@ -155,6 +155,12 @@ No account, no sign-in, no analytics, no ads. Your profile, diary, activities, w
 | :-- | :-- | :-- |
 | **The address you entered, and nothing else** | When you turn it on, when you press *Send now*, and after a change to today or one of the 6 days before. With several profiles, also when the app starts and when you switch profiles | The totals of that day: date, when your day starts, energy, macros, their goals, and water. No food names, profile name, body data or ID. [The full format](docs/daily-totals-format.md) |
 
+**And your own Mealie server**, if you connect one under **Settings → Recipes from Mealie** to import recipes. There is no connection until you enter an address and an API token, it is set per profile, and the app only reads from the server:
+
+| Destination | When | What is sent |
+| :-- | :-- | :-- |
+| **The address you entered, and nothing else** | When you test the connection, open or search the recipe list, and open a recipe. Never in the background | Your API token, what you type into the recipe search, and which recipe you open. The first request of a test goes without the token, to see whether a Mealie server answers at all. Nothing from your diary or profile. [What is read](docs/recipe-manager-import.md) |
+
 **AI meal assistance is marked Experimental**, and that is a claim about stability rather than accuracy: the feature may change or be removed, and the providers and models offered may change with it. It stops being experimental when two things hold — a model has been screened against a real corpus of photographs containing no food ([#719](https://github.com/simonoppowa/OpenNutriTracker/issues/719) ran on five images, only one of them a photograph), and one release cycle passes with no provider or model dropped from the curated list. Until both are true the label stays, so that removing it is something you can check rather than something that felt right.
 
 **Neither test can be run against a server you run yourself**, so the exit condition above is about the three hosted providers and does not cover that path. The project has never seen the model on your machine and there is no curated list for it to be dropped from. What stands in for a screen there is the setup check in Settings: it asks your server to read one meal line and one sample photograph, and reports what came back — so the camera is offered only after a photograph has actually been read once, and stops being offered when your server says it cannot.

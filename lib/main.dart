@@ -53,7 +53,11 @@ import 'package:opennutritracker/features/profile/presentation/waist_history_scr
 import 'package:opennutritracker/features/profile/presentation/body_fat_history_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/weight_history_screen.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
+import 'package:opennutritracker/features/recipes/data/mealie_client.dart';
+import 'package:opennutritracker/features/recipes/data/mealie_connection_storage.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/import_recipe_scanner_screen.dart';
+import 'package:opennutritracker/features/recipes/presentation/screens/mealie_connection_screen.dart';
+import 'package:opennutritracker/features/recipes/presentation/screens/mealie_recipes_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_file_import_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_import_review_screen.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipe_builder_screen.dart';
@@ -543,6 +547,14 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
             const RecipeFileImportScreen(),
         NavigationOptions.recipeImportReviewRoute: (context) =>
             const RecipeImportReviewScreen(),
+        NavigationOptions.mealieRecipesRoute: (context) =>
+            const MealieRecipesScreen(),
+        NavigationOptions.mealieConnectionRoute: (context) =>
+            MealieConnectionScreen(
+              storage: locator<MealieConnectionStorage>(),
+              client: locator<MealieClient>(),
+              profileId: locator<HiveDBProvider>().activeProfileId,
+            ),
         NavigationOptions.weightHistoryRoute: (context) =>
             const WeightHistoryScreen(),
         NavigationOptions.waistHistoryRoute: (context) =>

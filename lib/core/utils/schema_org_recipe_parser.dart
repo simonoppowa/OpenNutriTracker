@@ -208,7 +208,13 @@ class SchemaOrgRecipeParser {
       );
       return;
     }
-    final ingredients = _ingredients(entry['recipeIngredient']);
+    // Mealie before 3.1 could have amounts switched off for a recipe. It then
+    // stores a quantity of 1 that means nothing.
+    final settings = entry['settings'];
+    final ingredients = _ingredients(
+      entry['recipeIngredient'],
+      ignoreQuantity: settings is Map && settings['disableAmount'] == true,
+    );
     if (ingredients.isEmpty || ingredients.length > maxIngredients) {
       problems.add(
         RecipeFileProblem(
@@ -237,7 +243,10 @@ class SchemaOrgRecipeParser {
 
   // --- ingredients ----------------------------------------------------------
 
-  static List<String> _ingredients(Object? raw) {
+  static List<String> _ingredients(
+    Object? raw, {
+    required bool ignoreQuantity,
+  }) {
     final list = switch (raw) {
       String() => _splitText(raw),
       List() => raw,
@@ -254,7 +263,7 @@ class SchemaOrgRecipeParser {
         continue;
       }
       if (item is Map) {
-        final line = _ingredientObject(item);
+        final line = _ingredientObject(item, ignoreQuantity: ignoreQuantity);
         if (line != null) lines.add(line);
         continue;
       }
@@ -302,8 +311,12 @@ class SchemaOrgRecipeParser {
 
   /// The text of an ingredient object, `''` when nothing in it is readable,
   /// or null for a Mealie section title, which is no ingredient.
-  static String? _ingredientObject(Map item) {
-    final food = _nameOf(item['food']);
+  static String? _ingredientObject(Map item, {required bool ignoreQuantity}) {
+    final ownFood = _nameOf(item['food']);
+    // Mealie since 3.5: another recipe as the ingredient, instead of a food.
+    final food = ownFood.isNotEmpty
+        ? ownFood
+        : _nameOf(item['referencedRecipe']);
     final unit = _nameOf(item['unit']);
     final note = _text(item['note'], _maxIngredientLength);
     final quantity = _number(item['quantity']);
@@ -325,7 +338,7 @@ class SchemaOrgRecipeParser {
       // An ingredient Mealie never split: the whole line is the note, and
       // older versions still set the quantity to 1 beside it.
       final stated = RegExp(r'^[\d¼-¾⅐-⅞]').hasMatch(note);
-      return quantity == null || quantity <= 0 || stated
+      return ignoreQuantity || quantity == null || quantity <= 0 || stated
           ? note
           : _clip('${_formatQuantity(quantity)} $note', _maxIngredientLength);
     }
@@ -506,6 +519,10 @@ class SchemaOrgRecipeParser {
     };
     return number != null && number.isFinite ? number : null;
   }
+
+  /// Text of another app, made fit to be shown: see [_text].
+  static String readText(Object? value, {int max = _maxNameLength}) =>
+      _text(value, max);
 
   /// [value] as one line of at most [max] characters, `''` when it is not
   /// text. A list gives its first element.

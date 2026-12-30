@@ -20,6 +20,7 @@ import 'package:opennutritracker/core/domain/usecase/switch_profile_usecase.dart
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/secure_app_storage_provider.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
+import 'package:opennutritracker/features/recipes/data/mealie_connection_storage.dart';
 import 'package:opennutritracker/features/settings/data/daily_totals_target_storage.dart';
 import 'package:opennutritracker/features/settings/domain/entity/daily_totals_status_entity.dart';
 import 'package:opennutritracker/features/settings/domain/goal_settings_backup.dart';
@@ -674,6 +675,41 @@ void main() {
       expect(await h.targets.read('a'), isNull);
       expect((await h.targets.read('b'))!.secret, 'sb');
       expect(h.service.state.enabled, isTrue);
+    });
+
+    test('deleting a profile removes its Mealie connection only', () async {
+      final mealie = MealieConnectionStorage(h.keystore);
+      for (final id in ['a', 'b']) {
+        await mealie.write(
+          id,
+          MealieConnection(url: Uri.parse('https://$id.example'), token: id),
+        );
+      }
+      final delete = DeleteProfileUsecase(
+        ProfileRepository(ProfileDataSource(h.db)),
+        h.db,
+        switcher,
+        forgetMealieConnection: (profile) => mealie.delete(profile.id),
+      );
+
+      await delete.deleteProfile(testProfile('b'));
+      expect(await mealie.read('b'), isNull);
+      expect((await mealie.read('a'))!.token, 'a');
+    });
+
+    test('a profile stays if its Mealie token cannot be removed', () async {
+      final profiles = ProfileRepository(ProfileDataSource(h.db));
+      final delete = DeleteProfileUsecase(
+        profiles,
+        h.db,
+        switcher,
+        forgetMealieConnection: (_) async => throw Exception('keystore'),
+      );
+      await expectLater(
+        delete.deleteProfile(testProfile('b')),
+        throwsException,
+      );
+      expect(profiles.getAllProfiles(), hasLength(2));
     });
 
     test('a profile stays if its secret cannot be removed', () async {

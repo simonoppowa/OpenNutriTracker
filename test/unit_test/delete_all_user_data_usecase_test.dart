@@ -303,6 +303,56 @@ void main() {
     await Hive.deleteFromDisk();
   });
 
+  group('the Mealie connection (#503)', () {
+    DeleteAllUserDataUsecase usecase({
+      required Future<void> Function() forgetMealie,
+      Future<void> Function()? forgetDailyTotals,
+    }) => DeleteAllUserDataUsecase(
+      provider,
+      DailyReminderScheduler(
+        ConfigRepository(ConfigDataSource(provider)),
+        _SilentNotificationService(),
+      ),
+      credentials,
+      calorieWidgetStore: widgetStore,
+      forgetDailyTotals: forgetDailyTotals,
+      forgetMealieConnection: forgetMealie,
+    );
+
+    test('is removed with everything, and with one profile alone', () async {
+      var removed = 0;
+      final sut = usecase(forgetMealie: () async => removed++);
+      await sut.deleteAll();
+      await sut.clearActiveProfile();
+      expect(removed, 2);
+    });
+
+    test('that cannot be removed shows, and the rest still goes', () async {
+      await provider.trackedDay.put('2026-12-24', _row(DateTime(2026, 12, 24)));
+      await credentials.writeApiKey('test-key');
+      await expectLater(
+        usecase(
+          forgetMealie: () async => throw Exception('keystore'),
+        ).deleteAll(),
+        throwsException,
+      );
+      expect(provider.trackedDay.isEmpty, isTrue);
+      expect(await credentials.readApiKey(), isNull);
+    });
+
+    test('goes even if the daily totals cannot be removed', () async {
+      var removed = false;
+      await expectLater(
+        usecase(
+          forgetMealie: () async => removed = true,
+          forgetDailyTotals: () async => throw Exception('keystore'),
+        ).deleteAll(),
+        throwsException,
+      );
+      expect(removed, isTrue);
+    });
+  });
+
   group('daily totals (#1674)', () {
     DeleteAllUserDataUsecase usecase(Future<void> Function() forget) =>
         DeleteAllUserDataUsecase(

@@ -20,6 +20,8 @@ class NavigationOptions {
   static const importRecipeScannerRoute = "importRecipeScanner";
   static const recipeFileImportRoute = "recipeFileImport";
   static const recipeImportReviewRoute = "recipeImportReview";
+  static const mealieRecipesRoute = "mealieRecipes";
+  static const mealieConnectionRoute = "mealieConnection";
   static const weightHistoryRoute = "weightHistory";
   static const waistHistoryRoute = "waistHistory";
   static const bodyFatHistoryRoute = "bodyFatHistory";

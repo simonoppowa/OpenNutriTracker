@@ -134,6 +134,19 @@ class _RecipesPageState extends State<RecipesPage>
                   ],
                 ),
               ),
+              PopupMenuItem(
+                value: _RecipesAction.mealie,
+                child: Semantics(
+                  identifier: 'recipes-import-mealie',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.dns_outlined),
+                      const SizedBox(width: Dimens.spacing12),
+                      Flexible(child: Text(S.of(context).mealieLabel)),
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
         ],
@@ -190,6 +203,11 @@ class _RecipesPageState extends State<RecipesPage>
         await Navigator.of(context)
             .pushNamed(NavigationOptions.importRecipeScannerRoute);
         _bloc.add(const LoadRecipesEvent());
+      case _RecipesAction.mealie:
+        // Its review reloads the list after a save.
+        await Navigator.of(
+          context,
+        ).pushNamed(NavigationOptions.mealieRecipesRoute);
     }
   }
 
@@ -490,4 +508,4 @@ class _RecipesPageState extends State<RecipesPage>
   }
 }
 
-enum _RecipesAction { newRecipe, newCustomMeal, importRecipe }
+enum _RecipesAction { newRecipe, newCustomMeal, importRecipe, mealie }

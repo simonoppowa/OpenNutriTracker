@@ -177,7 +177,10 @@ import 'package:opennutritracker/features/onboarding/presentation/bloc/onboardin
 import 'package:opennutritracker/features/onboarding/domain/usecase/restore_backup_usecase.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/utils/profile_switch_coordinator.dart';
+import 'package:opennutritracker/features/recipes/data/mealie_client.dart';
+import 'package:opennutritracker/features/recipes/data/mealie_connection_storage.dart';
 import 'package:opennutritracker/features/recipes/domain/usecase/eat_prepared_food_usecase.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/mealie_recipes_cubit.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
 import 'package:opennutritracker/features/quick_snack/domain/usecase/undo_intake_usecase.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_builder_bloc.dart';
@@ -281,6 +284,9 @@ Future<void> initLocator({
       forgetTipRecord: () => locator<TipJarCubit>().forgetTip(),
       stopAutoExport: () => locator<AutoExportService>().forgetActiveProfile(),
       forgetDailyTotals: () => locator<DailyTotalsService>().turnOff(),
+      forgetMealieConnection: () => locator<MealieConnectionStorage>().delete(
+        locator<HiveDBProvider>().activeProfileId,
+      ),
     ),
   );
 
@@ -404,6 +410,16 @@ Future<void> initLocator({
   );
   locator.registerFactory<RecipeBuilderBloc>(
     () => RecipeBuilderBloc(locator(), locator()),
+  );
+  // #503: recipes from the user's own Mealie server.
+  locator.registerLazySingleton(() => MealieConnectionStorage());
+  locator.registerLazySingleton(() => MealieClient());
+  locator.registerFactory(
+    () => MealieRecipesCubit(
+      locator(),
+      locator(),
+      locator<HiveDBProvider>().activeProfileId,
+    ),
   );
   locator.registerFactoryParam<RecipeImportReviewBloc, SchemaOrgRecipe, void>(
     (recipe, _) => RecipeImportReviewBloc(
@@ -648,6 +664,8 @@ Future<void> initLocator({
       stopAutoExport: locator<AutoExportService>().forgetProfile,
       forgetDailyTotals: (profile) =>
           locator<DailyTotalsService>().forgetProfile(profile),
+      forgetMealieConnection: (profile) =>
+          locator<MealieConnectionStorage>().delete(profile.id),
     ),
   );
   locator.registerLazySingleton<SendIntakeToProfilesUsecase>(

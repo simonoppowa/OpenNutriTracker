@@ -113,9 +113,11 @@ class _RecipeImportReviewScreenState extends State<RecipeImportReviewScreen> {
         label: state.useFileNutrition
             ? s.recipeFileImportFileServings
             : s.recipeServingsCountLabel,
-        helper: recipe.yieldText == null
-            ? null
-            : s.recipeFileImportYield(recipe.yieldText!),
+        helper: recipe.yieldText != null
+            ? s.recipeFileImportYield(recipe.yieldText!)
+            : recipe.servings == null
+            ? s.recipeFileImportNoServings
+            : null,
         formatters: [FilteringTextInputFormatter.digitsOnly],
         error: state.servingsAreValid
             ? null

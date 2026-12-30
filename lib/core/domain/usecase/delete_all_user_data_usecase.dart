@@ -46,6 +46,10 @@ class DeleteAllUserDataUsecase {
   /// the secret from the platform keystore (#1674). Safe to call twice.
   final Future<void> Function()? _forgetDailyTotals;
 
+  /// Removes the address and token of the profile's Mealie server from the
+  /// platform keystore (#503).
+  final Future<void> Function()? _forgetMealieConnection;
+
   DeleteAllUserDataUsecase(
     this._hiveDBProvider,
     this._reminders,
@@ -54,11 +58,13 @@ class DeleteAllUserDataUsecase {
     void Function()? forgetTipRecord,
     Future<void> Function()? stopAutoExport,
     Future<void> Function()? forgetDailyTotals,
+    Future<void> Function()? forgetMealieConnection,
   }) : _calorieWidgetStore =
            calorieWidgetStore ?? HomeWidgetCalorieStore(),
        _forgetTipRecord = forgetTipRecord,
        _stopAutoExport = stopAutoExport,
-       _forgetDailyTotals = forgetDailyTotals;
+       _forgetDailyTotals = forgetDailyTotals,
+       _forgetMealieConnection = forgetMealieConnection;
 
   Future<void> deleteAll() => _wipe(keepShared: false);
 
@@ -153,7 +159,11 @@ class DeleteAllUserDataUsecase {
     try {
       await _forgetDailyTotals?.call();
     } finally {
-      if (!keepShared) await _clearShared();
+      try {
+        await _forgetMealieConnection?.call();
+      } finally {
+        if (!keepShared) await _clearShared();
+      }
     }
   }
 

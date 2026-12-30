@@ -26,6 +26,10 @@ class DeleteProfileUsecase {
   /// (#1674). They are in the platform keystore, not in the profile's boxes.
   final Future<void> Function(ProfileEntity profile)? _forgetDailyTotals;
 
+  /// Removes the address and token of the profile's Mealie server (#503),
+  /// which are in the platform keystore too.
+  final Future<void> Function(ProfileEntity profile)? _forgetMealieConnection;
+
   DeleteProfileUsecase(
     this._profileRepository,
     this._hiveDBProvider,
@@ -34,10 +38,12 @@ class DeleteProfileUsecase {
     NotificationService? notificationService,
     Future<void> Function(ProfileEntity profile)? stopAutoExport,
     Future<void> Function(ProfileEntity profile)? forgetDailyTotals,
+    Future<void> Function(ProfileEntity profile)? forgetMealieConnection,
   }) : _calorieWidgetStore = calorieWidgetStore ?? HomeWidgetCalorieStore(),
        _notificationService = notificationService ?? NotificationService(),
        _stopAutoExport = stopAutoExport,
-       _forgetDailyTotals = forgetDailyTotals;
+       _forgetDailyTotals = forgetDailyTotals,
+       _forgetMealieConnection = forgetMealieConnection;
 
   /// Removes [profile] and its entire box-set from disk.
   ///
@@ -53,6 +59,7 @@ class DeleteProfileUsecase {
     // First, so that a keystore that fails leaves a profile the user can
     // delete again rather than a secret nobody can reach.
     await _forgetDailyTotals?.call(profile);
+    await _forgetMealieConnection?.call(profile);
 
     await _stopAutoExport?.call(profile);
     if (_hiveDBProvider.activeProfileId == profile.id) {

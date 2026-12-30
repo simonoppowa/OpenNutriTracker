@@ -5,7 +5,8 @@ kinds of file: the app's own recipe JSON, which carries nutrition per
 ingredient and is saved straight away, and files other recipe managers write,
 which this page describes. The app tells them apart by their content.
 
-It reads a file. It does not connect to a server, open a web page, or keep
+The app can also read recipes straight from [your own Mealie
+server](#from-your-own-mealie-server). It does not open web pages or keep
 recipes in sync.
 
 ## Which files work
@@ -40,6 +41,52 @@ Limits: 10 MB per file, 2,000 recipes per file, 100 ingredients per recipe.
 Longer texts are cut and end in "…". An entry without a name or ingredients is
 listed as a problem, and the rest of the file stays usable.
 
+## From your own Mealie server
+
+**Settings → Recipes from Mealie**, or **+** on the recipes page, lists the
+recipes of a [Mealie](https://github.com/mealie-recipes/mealie) server you run.
+Opening one leads to the same check as a recipe from a file.
+
+You need the server's address and an API token. In Mealie, open your profile,
+then **API Tokens**. The entry is only there with *Show advanced features*
+turned on in the profile settings. Mealie has no read-only tokens: a token can
+do whatever your account can, so make one just for the app and delete it in
+Mealie if you stop using it.
+
+The app only reads, and only when you test the connection, open or search the
+list, or open a recipe:
+
+| Request | When | Token sent |
+| --- | --- | --- |
+| `GET /api/app/about` | First, when you test the connection | No |
+| `GET /api/recipes?page&perPage&orderBy&orderDirection&search` | Testing, opening or searching the list, *Show more* | Yes |
+| `GET /api/recipes/{slug}` | Opening a recipe | Yes |
+
+**Versions:** Mealie 1.0 or newer. The requests and the fields the app reads
+were compared in Mealie's source from v1.0.0 to v3.33.0, not tried against a
+running server. Before 2.3, Mealie stores servings only as text, which the app
+reads if it holds one whole number.
+
+**The search is Mealie's.** It looks at names, descriptions and ingredients,
+and with several words it can find recipes that have only one of them.
+
+**Address and token** are kept in the Android Keystore / iOS Keychain, one entry
+per profile, and are in no export and no log. *Remove address and token*,
+resetting the profile and deleting it remove them. The token is only ever sent
+to the address you entered:
+
+- Redirects are not followed. Enter the final address.
+- `http://` works for private addresses only, such as `192.168.…`, and the app
+  asks first. Everything else needs `https://`.
+- Certificates are checked. A self-signed one is refused, and there is no
+  setting to accept it.
+- A login page in front of Mealie (Authelia, Cloudflare Access) is not
+  supported.
+
+A reply may have 5 MB and take 20 seconds. A recipe that contains another recipe
+gets one row for it, for which you choose a food or leave it out. Photos are not
+imported.
+
 ## Checking a recipe
 
 Nothing is saved until you press **Save Recipe** on a recipe you opened.
@@ -70,9 +117,9 @@ Each row shows the food's name and calories, so look for that.
 What you leave out does not count in the nutrition. It is listed in the saved
 recipe's description under "Not counted in the nutrition".
 
-## Using the figures from the file
+## Using the figures from the recipe
 
-If the file states calories, you can use its figures instead of matching foods.
+If the recipe states calories, you can use its figures instead of matching foods.
 They are the source's own and are labelled that way. The app stores nutrition
 per 100 g, so it asks for the weight of one serving unless the file states it.
 The recipe is saved with a single ingredient that carries the figures, and the

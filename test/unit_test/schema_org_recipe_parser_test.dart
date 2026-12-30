@@ -192,6 +192,43 @@ void main() {
       expect(mealie(10), '10 kg butter');
     });
 
+    test('a Mealie recipe used as an ingredient keeps its name', () {
+      // Mealie's own `display` leaves the name out.
+      const sauce = {'name': 'Berry sauce', 'recipeIngredient': <Object>[]};
+      expect(
+        read([
+          {'quantity': 2.0, 'referencedRecipe': sauce, 'display': '2'},
+        ]).single,
+        '2 Berry sauce',
+      );
+      expect(
+        read([
+          {
+            'quantity': 1.0,
+            'unit': {'name': 'cup'},
+            'food': null,
+            'referencedRecipe': sauce,
+            'note': 'warm',
+          },
+        ]).single,
+        '1 cup Berry sauce, warm',
+      );
+    });
+
+    test('Mealie before 3.1 with amounts off has no quantity', () {
+      String line(bool off) => _parse(
+        jsonEncode({
+          'name': 'X',
+          'settings': {'disableAmount': off},
+          'recipeIngredient': [
+            {'quantity': 1.0, 'note': 'Salt and pepper'},
+          ],
+        }),
+      ).recipes.single.ingredients.single;
+      expect(line(true), 'Salt and pepper');
+      expect(line(false), '1 Salt and pepper');
+    });
+
     test('a fraction in a Mealie note is the amount', () {
       expect(
         read([
