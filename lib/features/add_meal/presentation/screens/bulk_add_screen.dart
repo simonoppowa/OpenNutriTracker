@@ -1339,12 +1339,12 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
   /// serving where it stated none.
   String _estimatedAmountLabel(BuildContext context, BulkAddRow row) {
     final parsed = row.resolved.parsed;
-    final unit = statedBaseAmount(parsed) == null
-        ? UnitDropdownItem.serving.toString()
-        : parsed.unit!;
     final amount = parsed.quantity ?? 1;
+    final unit = statedBaseAmount(parsed) == null
+        ? S.of(context).measureUnitServing(amount)
+        : _fixedUnitLabel(context, parsed.unit!, row);
     return '${amount == amount.roundToDouble() ? amount.round() : amount} '
-        '${_fixedUnitLabel(context, unit, row)}';
+        '$unit';
   }
 
   void _useEstimate(int index, MealEstimate estimate) {

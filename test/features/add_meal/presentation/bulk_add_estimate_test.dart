@@ -257,7 +257,7 @@ void main() {
       findsWidgets,
       reason: 'a screen reader has to hear the mark too',
     );
-    expect(find.text('2 Serving · 520 kcal'), findsOneWidget);
+    expect(find.text('2 servings · 520 kcal'), findsOneWidget);
     expect(_enabled(tester, _submit()), isFalse);
 
     await tester.tap(_rowButton(l10nEn.aiEstimateUseLabel));
