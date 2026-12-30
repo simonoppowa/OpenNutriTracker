@@ -117,6 +117,54 @@ class ChangeRowUnitEvent extends BulkAddEvent {
   List<Object?> get props => [rowIndex, unit];
 }
 
+/// Use [estimate] for a row no database matched: the model's own, or the
+/// user's edit of it. Nothing estimated is logged without this (#1640).
+class UseRowEstimateEvent extends BulkAddEvent {
+  final int rowIndex;
+  final MealEstimate estimate;
+
+  const UseRowEstimateEvent(this.rowIndex, this.estimate);
+
+  @override
+  List<Object?> get props => [rowIndex, estimate];
+}
+
+/// Put a food the user searched for in place of whatever the row holds.
+class ReplaceRowFoodEvent extends BulkAddEvent {
+  final int rowIndex;
+  final MealEntity meal;
+
+  const ReplaceRowFoodEvent(this.rowIndex, this.meal);
+
+  @override
+  List<Object?> get props => [rowIndex, meal];
+}
+
+/// Take back a [ReplaceRowFoodEvent]: the row is a miss again, with its
+/// estimate.
+class UndoReplaceRowFoodEvent extends BulkAddEvent {
+  final int rowIndex;
+
+  const UndoReplaceRowFoodEvent(this.rowIndex);
+
+  @override
+  List<Object?> get props => [rowIndex];
+}
+
+/// Takes the rows that reached the diary off the list when the rest of the
+/// batch did not, so logging again cannot store them twice.
+///
+/// Matched by [BulkAddRow.resolved] rather than by index: the rows can be
+/// edited or matched anew while the batch is written.
+class RemoveLoggedRowsEvent extends BulkAddEvent {
+  final List<BulkAddRow> logged;
+
+  const RemoveLoggedRowsEvent(this.logged);
+
+  @override
+  List<Object?> get props => [logged];
+}
+
 class ToggleRowSkippedEvent extends BulkAddEvent {
   final int rowIndex;
 

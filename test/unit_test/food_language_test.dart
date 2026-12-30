@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
+import 'package:opennutritracker/core/l10n/shipped_locales.dart';
 import 'package:opennutritracker/core/utils/app_locale.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/supported_language.dart';
@@ -16,11 +17,10 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dar
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// #1326: a phone in French got an English UI, because French is not a
-/// shipped UI language, and with it English food searches: "tomate" asked
-/// Open Food Facts for English names only, and the reviewer had to search
-/// in English. Food names now follow the first device language the food
-/// sources carry, when the UI could only fall back to English.
+/// #1326: the app shipped neither French names nor Russian ones, so "tomate"
+/// on a French phone asked Open Food Facts for English names only, and the
+/// reviewer had to search in English. Both are food languages now, as each is
+/// a language of the app.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -49,62 +49,16 @@ void main() {
 
     test('a language the food sources do not carry still reads English', () {
       expect(SupportedLanguage.fromCode('nl_NL'), SupportedLanguage.en);
-      expect(SupportedLanguage.tryFromCode('nl_NL'), isNull);
-      expect(SupportedLanguage.tryFromCode(''), isNull);
+      expect(SupportedLanguage.fromCode(''), SupportedLanguage.en);
     });
   });
 
-  group('AppLocale.foodLocaleName', () {
-    test('a French-only phone reads an English UI and French food names', () {
-      device(const [Locale('fr', 'FR')]);
-      expect(AppLocale.localeName, 'en');
-      expect(AppLocale.foodLocaleName, 'fr_FR');
-    });
-
-    test('French above English: French food names', () {
-      device(const [Locale('fr', 'FR'), Locale('en', 'US')]);
-      expect(AppLocale.localeName, 'en');
-      expect(AppLocale.foodLocaleName, 'fr_FR');
-    });
-
-    test('English above French: English, as the user ranked them', () {
-      device(const [Locale('en', 'GB'), Locale('fr', 'FR')]);
-      expect(AppLocale.foodLocaleName, AppLocale.localeName);
-      expect(
-        SupportedLanguage.fromCode(AppLocale.foodLocaleName),
-        SupportedLanguage.en,
-      );
-    });
-
-    test('French above shipped German: German, as the UI reads it', () {
-      // Unchanged from before #1326: a non-English UI keeps its food names.
-      device(const [Locale('fr', 'FR'), Locale('de', 'DE')]);
-      expect(AppLocale.foodLocaleName, 'de');
-    });
-
-    test('a language neither side carries is skipped, not used', () {
-      device(const [Locale('nl', 'NL'), Locale('fr', 'BE')]);
-      expect(AppLocale.foodLocaleName, 'fr_BE');
-
-      device(const [Locale('nl', 'NL')]);
-      expect(AppLocale.foodLocaleName, 'en');
-    });
-
-    test('a language chosen in the app always wins', () {
-      device(const [Locale('fr', 'FR')]);
-      AppLocale.select('en');
-      expect(AppLocale.foodLocaleName, 'en');
-      AppLocale.select('it');
-      expect(AppLocale.foodLocaleName, 'it');
-    });
-
-    test('Russian, a shipped UI language, names food in Russian', () {
-      device(const [Locale('ru', 'RU')]);
-      expect(
-        SupportedLanguage.fromCode(AppLocale.foodLocaleName),
-        SupportedLanguage.ru,
-      );
-    });
+  // A food language the app does not ship would never be asked for: names
+  // are requested in the language the app is read in.
+  test('every food language is a language of the app', () {
+    expect(shippedLocales.keys, containsAll([
+      for (final language in SupportedLanguage.values) language.name,
+    ]));
   });
 
   group('the Open Food Facts word search', () {
@@ -304,8 +258,13 @@ void main() {
       final results = await SpFoodDataSource().fetchSearchWordResults('pâtes');
 
       expect(results, isEmpty);
-      expect(rpcs(), [SPConst.searchFoodSummaryFn]);
-      expect(jsonDecode(backend.sent.single.body)['term'], 'pâtes');
+      // English first. The other languages in one request after it, as for
+      // any search that found nothing (#1712).
+      expect(rpcs(), [
+        SPConst.searchFoodSummaryFn,
+        SPConst.searchFoodTranslationMultiFn,
+      ]);
+      expect(jsonDecode(backend.sent.first.body)['term'], 'pâtes');
     });
 
     test('German still tries German names before English', () async {
@@ -317,6 +276,7 @@ void main() {
       expect(rpcs(), [
         SPConst.searchFoodTranslationFn,
         SPConst.searchFoodSummaryFn,
+        SPConst.searchFoodTranslationMultiFn,
       ]);
     });
 
