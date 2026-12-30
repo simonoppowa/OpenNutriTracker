@@ -69,6 +69,14 @@ void main() {
       expect(AppLocale.localeName, 'en');
     });
 
+    test('a Portuguese device resolves to Portuguese now that it ships', () {
+      // Brazil and Portugal both land on the one `pt` ARB.
+      AppLocale.preferredLocales = () => const [Locale('pt', 'BR')];
+      expect(AppLocale.localeName, 'pt');
+      AppLocale.preferredLocales = () => const [Locale('pt', 'PT')];
+      expect(AppLocale.localeName, 'pt');
+    });
+
     test('a French device resolves to French now that it ships (#596)', () {
       AppLocale.preferredLocales = () => const [Locale('fr', 'FR')];
       expect(AppLocale.localeName, 'fr');
