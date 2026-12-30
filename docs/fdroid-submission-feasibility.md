@@ -6,7 +6,7 @@ Research notes for [#575](https://github.com/simonoppowa/OpenNutriTracker/issues
 
 This section describes `develop` at `7ef6282c52` (version `2.7.0+69`) and F-Droid's documentation, `fdroiddata` and `fdroidserver` as read on 2026-12-30. Everything from "Verdict" on is the review of 2026-08-05 and describes `2.0.2+61`; where it was wrong or is outdated, a note says so.
 
-**The app can be built without its two proprietary libraries, and there is a [complete recipe](fdroid/README.md). Nothing has been submitted.** What is left are the licence identifier, a Supabase key for F-Droid, a release that contains the recipe, and a run of `fdroid build`.
+**The app can be built without its two proprietary libraries, and there is a [complete recipe](fdroid/README.md). Nothing has been submitted.** Nothing is left to decide. What is left are a Supabase key for F-Droid, a release that contains the recipe, and a run of `fdroid build`.
 
 ### Done
 
@@ -66,22 +66,17 @@ The maintainer decided on 2026-12-30 that F-Droid signs its version of the app. 
 
 F-Droid's merge request form asks for a reason when a build is not reproducible; the first point is that reason.
 
-### Open: the licence identifier
+### Decided: the licence is `GPL-3.0-only`
 
-The recipe says `GPL-3.0-only`; the alternative is `GPL-3.0-or-later`. **The repository supports `GPL-3.0-only`**, but this is for the maintainer to confirm:
-
-- The README says "licensed under the GNU General Public License v3.0", and the app's own label is "GPL-3.0 license".
-- "Or any later version" appears only inside the text of `LICENSE`, which is the same for everyone. Section 14 of it gives that choice when a program says so, and nothing here does: not the README, a file header or the store texts.
-- `GPL-3.0-or-later` would therefore be a new permission. The code has other contributors, so it is not only a change of wording.
+The maintainer decided on 2026-12-30 that the recipe states `GPL-3.0-only`, not `GPL-3.0-or-later`. This is what the repository already says: the README names "the GNU General Public License v3.0" and the app's own label is "GPL-3.0 license". "Or any later version" appears only inside the text of `LICENSE`, which is the same for everyone, and not in the README, a file header or the store texts.
 
 ### What the maintainer has to do
 
-1. Confirm the [licence identifier](#open-the-licence-identifier).
-2. [Create the key for F-Droid](fdroid/README.md#create-the-supabase-key) and [try it in the app](fdroid/README.md#try-the-key-before-submitting).
-3. Release a version that contains `docs/fdroid/`, with its `changelogs/<versionCode>.txt`.
-4. Say on [RFP #2540](https://gitlab.com/fdroid/rfp/-/issues/2540) that you are submitting the app yourself. It needs a GitLab account.
-5. Fork `fdroiddata`, [fill in the recipe](fdroid/README.md#fill-it-in), push it and fix what the pipeline finds. If GitLab asks for a phone number or a card, F-Droid says not to give one; open the merge request and note there that they need to start the pipeline.
-6. Open the merge request "New app: OpenNutriTracker" with `Closes rfp#2540`.
+1. [Create the key for F-Droid](fdroid/README.md#create-the-supabase-key) and [try it in the app](fdroid/README.md#try-the-key-before-submitting).
+2. Release a version that contains `docs/fdroid/`, with its `changelogs/<versionCode>.txt`.
+3. Say on [RFP #2540](https://gitlab.com/fdroid/rfp/-/issues/2540) that you are submitting the app yourself. It needs a GitLab account.
+4. Fork `fdroiddata`, [fill in the recipe](fdroid/README.md#fill-it-in), push it and fix what the pipeline finds. If GitLab asks for a phone number or a card, F-Droid says not to give one; open the merge request and note there that they need to start the pipeline.
+5. Open the merge request "New app: OpenNutriTracker" with `Closes rfp#2540`.
 
 What reviewers may ask, from the current form: an APK per ABI, since this one is large; Flutter as a git submodule instead of a `srclib`; contact details of the author. A translated store listing is still missing and is needed only for F-Droid's "Latest" tab.
 
