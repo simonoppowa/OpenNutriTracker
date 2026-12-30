@@ -69,8 +69,11 @@ F-Droid's own scanner.
 Nothing has to be installed for this: push the filled-in file to a public fork
 of `fdroiddata`, on a branch named after the app id. F-Droid's pipeline then
 runs `fdroid lint`, `fdroid rewritemeta`, `fdroid build` and the APK scan.
+GitLab may ask a new account for a phone number or a card first. F-Droid says to
+give neither and to leave a note in the merge request, so they start it.
 
-Locally it takes Docker, which downloads about 1 GB for the image:
+Locally it takes Docker, about 2 GB of downloads and 5 GB of disk by F-Droid's
+own count, before Flutter:
 
 ```sh
 git clone --depth=1 https://gitlab.com/fdroid/fdroidserver ~/fdroidserver
@@ -87,6 +90,7 @@ and inside the container:
 ```sh
 . /etc/profile
 export PATH="$fdroidserver:$PATH" PYTHONPATH="$fdroidserver"
+export JAVA_HOME=$(java -XshowSettings:properties -version 2>&1 >/dev/null | sed -n 's/.*java.home = //p')
 cd /build
 fdroid lint com.opennutritracker.ont.opennutritracker
 fdroid rewritemeta com.opennutritracker.ont.opennutritracker
@@ -94,5 +98,5 @@ fdroid build -v com.opennutritracker.ont.opennutritracker
 ```
 
 These commands follow F-Droid's
-[quick start guide](https://f-droid.org/docs/Submitting_to_F-Droid_Quick_Start_Guide/)
-and have not been tried for this app.
+[quick start guide](https://f-droid.org/docs/Submitting_to_F-Droid_Quick_Start_Guide/),
+with the image its pipeline uses, and have not been tried for this app.

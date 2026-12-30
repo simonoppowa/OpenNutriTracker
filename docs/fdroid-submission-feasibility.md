@@ -58,7 +58,7 @@ On a Mac, not with `fdroid build`: a script applied the recipe the way `fdroidse
 1. Decide (a) and (b), and whether the licence is `GPL-3.0-only`, as the recipe says, or `GPL-3.0-or-later`; the repository does not say.
 2. Release a version that contains `docs/fdroid/`, with its `changelogs/<versionCode>.txt`.
 3. Say on [RFP #2540](https://gitlab.com/fdroid/rfp/-/issues/2540) that you are submitting the app yourself. It needs a GitLab account.
-4. Fork `fdroiddata`, [fill in the recipe](fdroid/README.md#fill-it-in), push it and fix what the pipeline finds. If GitLab asks for a phone number or a card, F-Droid says not to give one and to leave a note instead.
+4. Fork `fdroiddata`, [fill in the recipe](fdroid/README.md#fill-it-in), push it and fix what the pipeline finds. If GitLab asks for a phone number or a card, F-Droid says not to give one; open the merge request and note there that they need to start the pipeline.
 5. Open the merge request "New app: OpenNutriTracker" with `Closes rfp#2540`.
 
 What reviewers may ask, from the current form: an APK per ABI, since this one is large; Flutter as a git submodule instead of a `srclib`; contact details of the author. A translated store listing is still missing and is needed only for F-Droid's "Latest" tab.
