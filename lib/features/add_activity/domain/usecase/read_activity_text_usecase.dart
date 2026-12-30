@@ -80,7 +80,12 @@ class ReadActivityTextUseCase {
   final AiCredentialStorage _credentials;
 
   /// Built per call, so a key is never held for the life of a singleton.
-  final ActivityTextInterpreter Function(AiSelection selection)
+  /// `stillWanted` is for the client: a rate-limited request is sent a second
+  /// time only while it says true.
+  final ActivityTextInterpreter Function(
+    AiSelection selection,
+    Future<bool> Function() stillWanted,
+  )
   _interpreterFactory;
 
   ReadActivityTextUseCase(this._credentials, this._interpreterFactory);
@@ -109,10 +114,13 @@ class ReadActivityTextUseCase {
         endpoint: destination.endpoint,
       );
 
+  /// [isWanted] turns false once the user cancelled or left. From then on
+  /// nothing is sent.
   Future<ActivityTextReading> read(
     String text,
-    List<PhysicalActivityEntity> activities,
-  ) async {
+    List<PhysicalActivityEntity> activities, {
+    bool Function()? isWanted,
+  }) async {
     if (text.length > maxAiActivityTextLength) {
       return const ActivityTextReading.failed(ActivityAiFailure.tooLong);
     }
@@ -121,8 +129,13 @@ class ReadActivityTextUseCase {
       if (selection == null || !await _hasAgreed(selection)) {
         return const ActivityTextReading.failed(ActivityAiFailure.unavailable);
       }
+      bool isStillAsked() => isWanted?.call() ?? true;
+      if (!isStillAsked()) {
+        return const ActivityTextReading.failed(ActivityAiFailure.unavailable);
+      }
       final items = await _interpreterFactory(
         selection,
+        () async => await _mayStillSend(selection) && isStillAsked(),
       ).interpret(text, activities);
       return items.isEmpty
           ? const ActivityTextReading.failed(ActivityAiFailure.nothingFound)
@@ -139,6 +152,17 @@ class ReadActivityTextUseCase {
       );
       return const ActivityTextReading.failed(ActivityAiFailure.unusableAnswer);
     }
+  }
+
+  /// Whether a request built from [selection] may go out again: AI is still
+  /// on, for the same destination and key, and the agreement still stands.
+  Future<bool> _mayStillSend(AiSelection selection) async {
+    final now = await _credentials.readSelection();
+    return now != null &&
+        now.provider == selection.provider &&
+        now.endpoint == selection.endpoint &&
+        now.apiKey == selection.apiKey &&
+        await _hasAgreed(now);
   }
 
   Future<bool> _hasAgreed(AiSelection selection) =>

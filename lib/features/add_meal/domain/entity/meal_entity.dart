@@ -152,6 +152,15 @@ class MealEntity extends Equatable {
   /// comment already records.
   final bool portionsUnavailable;
 
+  /// True when [name] is a backend name in another language than the app's,
+  /// shown because the query matched it: `糯米饭` in an English app, or an
+  /// English name in a Turkish one (#1712).
+  ///
+  /// The search cache then keeps the name it already has for the food, and
+  /// `scoreMealRelevance` lets a name in the app's language go first. Never
+  /// persisted, as [portionsUnavailable] is not.
+  final bool nameIsForeign;
+
   /// Relative path to a user-attached photo, or null if none is set:
   /// `meal_images/<code>.webp` for a custom meal, `recipe_images/<id>.webp`
   /// for a recipe-derived meal (the recipe's own photo, #675). Resolved
@@ -170,6 +179,21 @@ class MealEntity extends Equatable {
   /// and FDC/custom meals are always full. See [hasServingValues] and the
   /// hydration step in MealDetailBloc.
   final bool detailed;
+
+  /// True for a Quick Add entry saved without a weight (#705): its
+  /// [nutriments] are the totals the user typed, stored per 100 g/ml so an
+  /// intake of [fixedTotalsBasis] adds up to exactly those totals. There is
+  /// no real weight behind it, so the logged entry hides the synthetic
+  /// 100 g/ml and its amount cannot be changed (see
+  /// `IntakeEntity.hasFixedTotals`).
+  ///
+  /// False for everything else, including every Quick Add stored before the
+  /// flag existed: those cannot be told apart from a custom meal logged at
+  /// 100 g, so they keep the 100 g/ml they have always shown.
+  final bool fixedTotals;
+
+  /// The amount a [fixedTotals] meal is logged at.
+  static const double fixedTotalsBasis = 100;
 
   /// Whether Open Food Facts can be asked for this meal again: it came from
   /// there and has a barcode.
@@ -321,8 +345,10 @@ class MealEntity extends Equatable {
     this.servingSizeIsLocalized = false,
     this.portions = const [],
     this.portionsUnavailable = false,
+    this.nameIsForeign = false,
     this.localImagePath,
     this.detailed = false,
+    this.fixedTotals = false,
   }) : servingQuantity =
            servingQuantity != null &&
                servingQuantity > 0 &&
@@ -357,8 +383,10 @@ class MealEntity extends Equatable {
     servingSizeIsLocalized: true,
     portions: portions,
     portionsUnavailable: portionsUnavailable,
+    nameIsForeign: nameIsForeign,
     localImagePath: localImagePath,
     detailed: detailed,
+    fixedTotals: fixedTotals,
   );
 
   /// The same meal under [newCode]; nothing else moves.
@@ -409,8 +437,10 @@ class MealEntity extends Equatable {
     servingSizeIsLocalized: servingSizeIsLocalized,
     portions: found,
     portionsUnavailable: portionsUnavailable,
+    nameIsForeign: nameIsForeign,
     localImagePath: localImagePath,
     detailed: detailed,
+    fixedTotals: fixedTotals,
   );
 
   /// The same meal, recording that its portions could not be looked up.
@@ -437,8 +467,10 @@ class MealEntity extends Equatable {
     servingSizeIsLocalized: servingSizeIsLocalized,
     portions: portions,
     portionsUnavailable: true,
+    nameIsForeign: nameIsForeign,
     localImagePath: localImagePath,
     detailed: detailed,
+    fixedTotals: fixedTotals,
   );
 
   /// The same meal marked as [isCountedInServings], with [nutriments] taken
@@ -488,8 +520,10 @@ class MealEntity extends Equatable {
     servingSizeIsLocalized: servingSizeIsLocalized,
     portions: portions,
     portionsUnavailable: portionsUnavailable,
+    nameIsForeign: nameIsForeign,
     localImagePath: localImagePath,
     detailed: detailed,
+    fixedTotals: fixedTotals,
   );
 
   /// A new custom meal. [code] seeds a known barcode, e.g. one a scan did
@@ -525,6 +559,7 @@ class MealEntity extends Equatable {
     machineTranslatedName: mealDBO.machineTranslatedName ?? false,
     localImagePath: mealDBO.localImagePath,
     detailed: mealDBO.detailed ?? false,
+    fixedTotals: mealDBO.fixedTotals ?? false,
   );
 
   /// [detailed] is true for full-product responses (the v2 barcode endpoint),
@@ -639,6 +674,7 @@ class MealEntity extends Equatable {
       source: MealSourceEntity.fdc,
       backendSource: foodItem.source,
       machineTranslatedName: foodItem.displayNameIsMachineTranslated,
+      nameIsForeign: foodItem.nameIsForeign,
     );
   }
 

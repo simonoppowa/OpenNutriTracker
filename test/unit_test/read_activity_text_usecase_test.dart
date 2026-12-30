@@ -93,7 +93,7 @@ void main() {
 
   ReadActivityTextUseCase useCase() => ReadActivityTextUseCase(
     credentials,
-    (selection) => ModelActivityTextInterpreter(
+    (selection, stillWanted) => ModelActivityTextInterpreter(
       mealItemsApiFor(
         MockClient((request) async {
           requests.add(request);
@@ -101,6 +101,7 @@ void main() {
         }),
         selection,
         timeout: timeout,
+        stillWanted: stillWanted,
       ),
     ),
   );
@@ -202,7 +203,7 @@ void main() {
               ),
               (
                 '429',
-                (_) => http.Response('{}', 429),
+                (_) => http.Response('{}', 429, headers: {'retry-after': '60'}),
                 ActivityAiFailure.rateLimited,
               ),
               (
@@ -363,6 +364,74 @@ void main() {
     expect((run.activity?.code, run.minutes), ('12150', 20));
     expect(kcal.source, 'log 900 kcal');
     expect((kcal.activity, kcal.minutes), (null, null));
+  });
+
+  test('after a rate limit the text goes out once more, unless the user has '
+      'changed their mind', () async {
+    var isWanted = true;
+    for (final (name, change, repeats) in [
+      ('nothing changed', () async {}, true),
+      ('cancelled', () async => isWanted = false, false),
+      ('paused', () => credentials.setEnabled(false), false),
+      ('hidden', () => credentials.setHidden(true), false),
+      (
+        'another key',
+        () => credentials.writeApiKey('other', provider: AiProvider.openai),
+        false,
+      ),
+      (
+        'another provider',
+        () => credentials.setActiveProvider(AiProvider.anthropic),
+        false,
+      ),
+      // Takes the agreement for activities along.
+      ('deleted', () => credentials.clear(provider: AiProvider.openai), false),
+    ]) {
+      await credentials.setHidden(false);
+      await setUpProvider(AiProvider.openai);
+      await agree();
+      isWanted = true;
+      requests.clear();
+      respond = (_) async {
+        if (requests.length > 1) {
+          return http.Response(_answer(AiProvider.openai, _found), 200);
+        }
+        await change();
+        return http.Response('{}', 429, headers: {'retry-after': '0'});
+      };
+      final reading = await useCase().read(
+        'ran 20 min',
+        _activities,
+        isWanted: () => isWanted,
+      );
+      expect(requests, hasLength(repeats ? 2 : 1), reason: name);
+      expect(
+        reading.failure,
+        repeats ? null : ActivityAiFailure.rateLimited,
+        reason: name,
+      );
+    }
+  });
+
+  test(
+    'a withdrawn agreement stops the repeat, also with the same key',
+    () async {
+      await setUpProvider(AiProvider.openai);
+      await agree();
+      respond = (_) async {
+        keystore.store.removeWhere((key, _) => key.contains('ActivityTerms'));
+        return http.Response('{}', 429, headers: {'retry-after': '0'});
+      };
+      await useCase().read('ran 20 min', _activities);
+      expect(requests, hasLength(1));
+    },
+  );
+
+  test('nothing is sent when the user cancelled before', () async {
+    await setUpProvider(AiProvider.openai);
+    await agree();
+    await useCase().read('ran 20 min', _activities, isWanted: () => false);
+    expect(requests, isEmpty);
   });
 
   test('a text that is too long is not sent', () async {

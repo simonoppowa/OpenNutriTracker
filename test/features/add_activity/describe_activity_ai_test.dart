@@ -73,6 +73,9 @@ class _Model implements ActivityTextInterpreter {
   final sent = <String>[];
   FutureOr<List<InterpretedActivity>> Function() answer = () => const [];
 
+  /// What the client asks before it repeats a rate-limited request.
+  late Future<bool> Function() stillWanted;
+
   @override
   Future<List<InterpretedActivity>> interpret(
     String text,
@@ -106,7 +109,13 @@ void main() {
         _FakeGetActivities(),
         _FakeGetUser(),
         diary,
-        readActivityText: ReadActivityTextUseCase(credentials, (_) => model),
+        readActivityText: ReadActivityTextUseCase(credentials, (
+          _,
+          stillWanted,
+        ) {
+          model.stillWanted = stillWanted;
+          return model;
+        }),
       ),
     );
   });
@@ -596,8 +605,11 @@ void main() {
     expect(read, findsNothing);
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
 
+    expect(await model.stillWanted(), isTrue);
+
     await tester.tap(find.text('Cancel'));
     await tester.pump();
+    expect(await model.stillWanted(), isFalse);
     expect(read, findsOneWidget);
     await tester.enterText(find.byType(TextField), '12');
     gate.complete(twoFound);
@@ -615,6 +627,7 @@ void main() {
     await tester.pump();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    expect(await model.stillWanted(), isFalse);
     gate.complete(twoFound);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

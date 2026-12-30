@@ -264,6 +264,13 @@ attribution headers are deliberately not among them: they would put the app on a
 leaderboard as a side effect of somebody saving a key. A photo request differs only where it has
 to, in its own prompt and a picture in place of the line.
 
+**That prompt carries one thing of yours the typed one does not: the names of your saved
+recipes.** A photograph names a regional dish generically — *dumplings* for the *Pelmeni* you
+saved — and the search then never reaches your recipe, so the prompt lists up to 60 names, the
+latest changed first, and asks for one by its exact name only when the photo clearly shows it. The
+names and nothing else: no ingredient, amount or nutrition value of a recipe goes with them. The
+photo sheet says so before the camera opens, and the setup check's sample photograph carries none.
+
 ## A photo, end to end
 
 Reading a photo is the same feature with a camera instead of a keyboard, offered once a key or
@@ -280,12 +287,21 @@ flowchart TD
     Cache --> Enc{"Re-encode in memory<br/>shortest edge 1024 px, quality 80"}
     Enc -->|"succeeded"| Out["WebP to hosted providers<br/>JPEG to a server you run"]
     Enc -->|"no usable encoder on this device"| Raw["The original file at its own resolution<br/>metadata stripped first<br/>only if its format is one the provider takes,<br/>its metadata parses, and it is under 3 MB"]
-    Out --> Send["base64, one request"]
+    Out --> Send["base64, one request<br/>after a brief 429 the same one once more,<br/>from memory"]
     Raw --> Send
     Cache --> Del["Cache copy deleted, encoded or not<br/>best effort: if the delete fails, the OS clears it later"]
     Send --> Gone["Bytes dropped"]
-    Gone -. never .-> Never["documents/ · the export zip · a second send"]
+    Gone -. never .-> Never["documents/ · the export zip"]
 ```
+
+**A photo can go out twice.** When the provider answers with a 429 and asks for at most five
+seconds, or names no wait, the app sends the same photo once more. It goes to the same provider,
+within the read's original time limit, from the request still in memory; nothing is stored for it.
+It is not sent again if you meanwhile turned the AI features off or changed the provider, address
+or key. The retry is
+[`rate_limit_retry_client.dart`](../lib/features/add_meal/data/rate_limit_retry_client.dart), and a
+typed meal line gets the same one. So do described activities, where Cancel, leaving the page and
+withdrawing the agreement stop it too.
 
 The cache deletion is there because of a measurement, not a theory. `image_picker` does not hand
 back the original file — it copies the chosen photo into the app's cache directory and never
@@ -741,7 +757,8 @@ address**. An IPv4-only check would never have seen where the connection actuall
   [the one rule](#the-one-rule-that-shapes-everything). Where none has it, an estimate is
   [offered and marked](#a-food-no-database-has), never logged on its own.
 - **No on-device model.** The local tier is a deterministic parser, not a small model.
-- **No photo kept.** Not in the documents directory, not in an export, not for a retry.
+- **No photo kept.** Not in the documents directory, not in an export. The one retry after a brief
+  429 sends it again from memory, not from a stored copy.
 - **No silent provider substitution.** A provider name this build does not recognise refuses to
   send rather than falling back to a default.
 - **Not on by default.** The feature is inert until a credential is stored, and it carries an

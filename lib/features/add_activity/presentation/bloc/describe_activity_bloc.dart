@@ -147,7 +147,11 @@ class DescribeActivityBloc
         if (run != _aiRun || asked is! DescribeActivityReviewState) return;
         emit(asked.copyWith(ai: ActivityAiState(destination, isReading: true)));
       }
-      reading = await useCase.read(text, activities);
+      reading = await useCase.read(
+        text,
+        activities,
+        isWanted: () => run == _aiRun,
+      );
     } catch (error, stackTrace) {
       // The type alone: a message could quote what the user typed.
       log.severe('Reading with AI: ${error.runtimeType}', null, stackTrace);
@@ -297,6 +301,14 @@ class DescribeActivityBloc
   }
 
   static String _oneLine(String text) => text.replaceAll(_aiSeparator, ', ');
+
+  /// Leaving the page ends a reading like Cancel does. Here and not through
+  /// [isClosed], which stays false until everything pending has wound down.
+  @override
+  Future<void> close() {
+    _aiRun++;
+    return super.close();
+  }
 
   /// Stops waiting. What was sent cannot be called back.
   void _onCancelAi(CancelAiEvent event, Emitter<DescribeActivityState> emit) {
