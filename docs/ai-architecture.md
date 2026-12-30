@@ -36,6 +36,10 @@ of the same — and answer with **food names and amounts**. Nothing else. Every 
 of protein, every microgram of vitamin B12 is then looked up in the same food databases the app
 has always used: Open Food Facts, USDA FoodData Central, the German BLS.
 
+After a typed line the model is also asked which of the search's rows is the food ([the model picks
+among the matches](#the-model-picks-among-the-matches)), and that answer is a row number, never a
+value.
+
 There is one exception, and it starts where the databases end. When every source answered and
 none of them has the food, the app asks for the model's own estimate of its calories and macros
 ([#1640](https://github.com/simonoppowa/OpenNutriTracker/issues/1640)). It is marked as an AI
@@ -269,6 +273,32 @@ saved — and the search then never reaches your recipe, so the prompt lists up 
 latest changed first, and asks for one by its exact name only when the photo clearly shows it. The
 names and nothing else: no ingredient, amount or nutrition value of a recipe goes with them. The
 photo sheet says so before the camera opens, and the setup check's sample photograph carries none.
+
+### The model picks among the matches
+
+The search ranks each item's candidates by how well their names match the query and selects the
+top one. Name matching cannot tell that *"tostada"* in a Spanish meal is toast rather than a
+tostada shell, or that *eggs* means a whole egg rather than the yolk. So after a typed line the
+model read has been resolved, `PickResolvedMatchesUseCase` sends one more request: the line again,
+and for each item up to six candidates — name, source, kcal and macros per 100 g, and the names
+of its portions. The model answers with a candidate number per item, or *none*.
+
+**It picks a row and nothing else.** The answer reuses the same tool and schema as the first
+request, with `query` carrying `"<item>:c<N>"`, and any amount in it is ignored: the row keeps
+the quantity, unit and portion word the first reading found, so an amount still appears only
+where you stated one, and a portion still takes its weight from the picked row. Portion weights
+are left out of the request so there is nothing to work grams out from. A pick starts the row
+settled; *none* keeps the search's choice and flags the row for you to check; any failure keeps
+the search's rows exactly as they were.
+
+**Your own foods and recipes are never in it.** Where the search chose one of yours, that food is
+left out of the request and stays chosen; below a database food, yours are left off its list. What
+the request adds to the line is public database data, not anything about you; the README row for
+each provider says so.
+
+It runs only for a line a model read — the parser's rows were never shown to one — and only when
+some item has more than one database candidate. A food the model answers *none* for gets no estimate:
+it has a match, which is flagged.
 
 ## A photo, end to end
 
@@ -747,6 +777,7 @@ address**. An IPv4-only check would never have seen where the connection actuall
 | [`model_meal_text_interpreter.dart`](../lib/features/add_meal/data/model_meal_text_interpreter.dart) | Prompt and locale handling for text |
 | [`model_meal_photo_interpreter.dart`](../lib/features/add_meal/data/model_meal_photo_interpreter.dart) | The same for photos |
 | [`read_meal_text_usecase.dart`](../lib/features/add_meal/domain/usecase/read_meal_text_usecase.dart) | Model-or-parser policy, and which failures are worth reporting |
+| [`pick_resolved_matches_usecase.dart`](../lib/features/add_meal/domain/usecase/pick_resolved_matches_usecase.dart) | The model choosing among each item's search matches |
 | [`read_meal_photo_usecase.dart`](../lib/features/add_meal/domain/usecase/read_meal_photo_usecase.dart) | The same for photos, plus retracting a stale photo pass |
 | [`probe_ai_endpoint_usecase.dart`](../lib/features/add_meal/domain/usecase/probe_ai_endpoint_usecase.dart) | Running the two setup probes and ruling on each |
 | [`run_ai_endpoint_probe_usecase.dart`](../lib/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart) | Probing and storing the verdict together |
