@@ -3,7 +3,7 @@
 [`com.opennutritracker.ont.opennutritracker.yml`](com.opennutritracker.ont.opennutritracker.yml)
 is the draft of what F-Droid needs to build this app. **It has not been
 submitted, and `fdroid build` has not run with it yet.** The state of the
-submission and the open decisions are in
+submission and the open decision about signing are in
 [`fdroid-submission-feasibility.md`](../fdroid-submission-feasibility.md).
 
 It is kept here so that CI notices when the app changes under it. F-Droid reads
@@ -28,10 +28,72 @@ git show "$tag:docs/fdroid/$id.yml" | sed \
   > "../fdroiddata/metadata/$id.yml"
 ```
 
-Then replace `https://supabase.invalid` and `PLACEHOLDER` in that file, or leave
-them for a build without the Supabase food search. Write the values without
-quotes. `.invalid` is a reserved ending that never resolves, so a build with the
-placeholders sends search terms to nobody.
+Then replace both Supabase placeholders **in that file, never in this
+repository's copy**, without quotes around the values:
+
+- `https://supabase.invalid`: the project's URL.
+- `PLACEHOLDER`: the key made for F-Droid, see below. It begins with
+  `sb_publishable_`.
+
+The recipe also builds with the placeholders, and CI checks it that way, but the
+Food tab of such a build finds nothing. `.invalid` is a reserved ending that
+never resolves, so it sends search terms to nobody.
+
+### Create the Supabase key
+
+1. In the Supabase dashboard, open the project, then **Settings > API Keys** and
+   the tab **Publishable and secret API keys**.
+2. If there is a button **Create new API keys**, the project only has the old
+   keys. Press it; the old keys keep working.
+3. Add a new **publishable** key and name it for F-Droid, for example `fdroid`.
+   Do not use the one called `default`.
+4. Check that it begins with `sb_publishable_`. Never use a key that begins with
+   `sb_secret_`, or the `service_role` key: they get past every protection of
+   the database.
+
+The key can be withdrawn without touching the others: Supabase's
+[Management API](https://supabase.com/docs/reference/api/v1-delete-project-api-key)
+deletes a single key. Its guide describes the same on the dashboard page above,
+but only for secret keys, so look for the delete action when you create the key.
+Withdrawing it stops the food search in every installed F-Droid version until a
+release with a new key is out.
+
+Before the key is public, look at the project's **Security Advisor** once: the
+key's only limits are the rights that the database gives the role `anon`.
+
+Supabase documents the steps under
+[API keys](https://supabase.com/docs/guides/getting-started/api-keys) and
+[Migrating to new API keys](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys).
+
+### Try the key before submitting
+
+This has not been tried with a real publishable key. Use a new folder: after a
+change to `.env`, `build_runner` keeps the old key in an existing one, and the
+test would pass with the wrong key.
+
+1. In this repository:
+
+   ```sh
+   git worktree add --detach ../ont-fdroid-key && cd ../ont-fdroid-key
+   cp .env.example .env
+   ```
+
+2. Put the URL and the new key into that `.env`. It is ignored by git.
+3. Start an emulator and run:
+
+   ```sh
+   fvm flutter pub get
+   fvm dart run build_runner build
+   fvm flutter gen-l10n
+   fvm flutter run --flavor develop
+   ```
+
+4. Add a food, open the **Food** tab and search for `apple raw`, or for any food
+   that was not searched on that emulator before, because old results are cached.
+   Results with a label such as BLS or FDC mean that the key works. "No results
+   found" means that it does not, or that
+   the emulator is offline.
+5. Remove the folder: `cd - && git worktree remove --force ../ont-fdroid-key`
 
 ## What the steps are for
 

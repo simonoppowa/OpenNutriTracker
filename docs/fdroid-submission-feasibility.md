@@ -6,7 +6,7 @@ Research notes for [#575](https://github.com/simonoppowa/OpenNutriTracker/issues
 
 This section describes `develop` at `7ef6282c52` (version `2.7.0+69`) and F-Droid's documentation, `fdroiddata` and `fdroidserver` as read on 2026-12-30. Everything from "Verdict" on is the review of 2026-08-05 and describes `2.0.2+61`; where it was wrong or is outdated, a note says so.
 
-**The app can be built without its two proprietary libraries, and there is a [complete recipe](fdroid/README.md). Nothing has been submitted.** What is left are two decisions, a release that contains the recipe, and a run of `fdroid build`.
+**The app can be built without its two proprietary libraries, and there is a [complete recipe](fdroid/README.md). Nothing has been submitted.** What is left are the decision about signing, a key for F-Droid, a release that contains the recipe, and a run of `fdroid build`.
 
 ### Done
 
@@ -32,16 +32,33 @@ On a Mac, not with `fdroid build`: a script applied the recipe the way `fdroidse
 - `fdroid build`, `fdroid lint` and `fdroid rewritemeta`: `fdroidserver` and Docker are not installed on that Mac.
 - Anything on Linux: that F-Droid's server finds or fetches the NDK, CMake 3.22.1 and Android platform 36, and a first download of Flutter's engine. The Mac had all of them already.
 - The free scanner on a real phone.
-- A build with the real Supabase values.
+- A build with the real Supabase URL and a new-style publishable key, see [below](#does-the-app-work-with-a-publishable-key).
 
-### Two decisions for the maintainer
+### Decided: the Supabase values are published
 
-**(a) Publish the Supabase URL and anon key in the recipe?** Recommended: yes, with a publishable key made only for F-Droid.
+The maintainer decided on 2026-12-30 to publish the Supabase URL in the recipe, with a publishable key made only for F-Droid.
 
-- *Publishing* puts both in a public repository for good. They are no secret today: every released APK contains them, only obfuscated, and Supabase calls a publishable key [safe to expose](https://supabase.com/docs/guides/getting-started/api-keys), source code included. What protects the data is the database's own read-only access for that key. A project can have several publishable keys, so one for F-Droid should be possible to withdraw without breaking the store versions; the app was not tried with such a key. Withdrawing it would break the food search in every installed F-Droid version until F-Droid ships the next one. Never use the `service_role` or a secret key. The label `NonFreeNet` or `TetheredNet` is likely.
-- *Not publishing* works without any change, but on the emulator the Food tab found only the user's own foods, and every search in "All" said "One food source didn't respond" with a Retry that cannot help. The app would need a change to hide that source, and the store description, which promises the reference database, would not fit.
+- **Why**: without them the Food tab finds only the user's own foods, and every search in "All" says "One food source didn't respond" with a Retry that cannot help. Neither value is a secret: every released APK contains the URL and a key, only obfuscated, and Supabase calls a publishable key [safe to expose](https://supabase.com/docs/guides/getting-started/api-keys), source code included. What protects the data is that the key only gets the database role `anon`, which can only read according to the [backend's setup](supabase-self-hosting.md). The live project was not checked.
+- **Why its own key**: a project can have several publishable keys, each with its own name, and Supabase's [Management API](https://supabase.com/docs/reference/api/v1-delete-project-api-key) deletes a single one. The store versions would keep theirs.
+- **What withdrawing it costs**: the food search stops in every installed F-Droid version until F-Droid has published a release with a new key. Older versions never get it back.
+- **What stays public**: both values, for good, in the history of `fdroiddata`. The label `NonFreeNet` or `TetheredNet` is likely.
 
-**(b) Signed by F-Droid, or by us with a reproducible build?** Recommended: by F-Droid. **This cannot be changed later** without every F-Droid user reinstalling.
+This repository's copy of the recipe keeps its placeholders. It still builds with them, which is how the check and the first test ran, but that build is not the one to submit.
+
+#### Does the app work with a publishable key?
+
+By everything that can be read, yes. No request with such a key was sent to a real project.
+
+- `Supabase.initialize` in `lib/core/utils/locator.dart` already passes the value as `publishableKey`. The variable is still called `SUPABASE_PROJECT_ANON_KEY`; its name does not matter.
+- The client is used in one place, `sp_food_data_source.dart`, and only for database functions (`rpc`). The app calls no Edge Function, has no Supabase sign-in, storage or realtime channel, and sets no Supabase header by hand. Edge Functions are where the new keys need changes.
+- `supabase` 2.16.1 sends the key in the `apikey` header and again as `Authorization: Bearer`; a local request with a made-up key showed both. Supabase [allows that](https://github.com/orgs/supabase/discussions/29260) as long as the two are the same, which they are.
+- Without a signed-in user, a publishable key gets the role `anon`, like the old key. The backend's `schema.sql` lets that role run the search functions.
+
+**The old `anon` keys are going away.** Supabase [says](https://supabase.com/docs/guides/getting-started/api-keys) it deprecates them in early 2027; its [announcement](https://github.com/orgs/supabase/discussions/29260) says that apps still using them will break once they are removed. If the store builds still use an `anon` key, which was not looked at here, they need a publishable key of their own, in a release that reaches users before then.
+
+### Open decision for the maintainer
+
+**Signed by F-Droid, or by us with a reproducible build?** Recommended: by F-Droid. **This cannot be changed later** without every F-Droid user reinstalling.
 
 - *Signed by F-Droid* needs no work. Someone who has the app from Google Play or GitHub cannot update to it in place: they export, uninstall, install and import. F-Droid's merge request form asks for a reason; the ones below are enough.
 - *Signed by us* lets people switch between the sources. It costs:
@@ -55,11 +72,12 @@ On a Mac, not with `fdroid build`: a script applied the recipe the way `fdroidse
 
 ### What the maintainer has to do
 
-1. Decide (a) and (b), and whether the licence is `GPL-3.0-only`, as the recipe says, or `GPL-3.0-or-later`; the repository does not say.
-2. Release a version that contains `docs/fdroid/`, with its `changelogs/<versionCode>.txt`.
-3. Say on [RFP #2540](https://gitlab.com/fdroid/rfp/-/issues/2540) that you are submitting the app yourself. It needs a GitLab account.
-4. Fork `fdroiddata`, [fill in the recipe](fdroid/README.md#fill-it-in), push it and fix what the pipeline finds. If GitLab asks for a phone number or a card, F-Droid says not to give one; open the merge request and note there that they need to start the pipeline.
-5. Open the merge request "New app: OpenNutriTracker" with `Closes rfp#2540`.
+1. Decide who signs, and whether the licence is `GPL-3.0-only`, as the recipe says, or `GPL-3.0-or-later`; the repository does not say.
+2. [Create the key for F-Droid](fdroid/README.md#create-the-supabase-key) and [try it in the app](fdroid/README.md#try-the-key-before-submitting).
+3. Release a version that contains `docs/fdroid/`, with its `changelogs/<versionCode>.txt`.
+4. Say on [RFP #2540](https://gitlab.com/fdroid/rfp/-/issues/2540) that you are submitting the app yourself. It needs a GitLab account.
+5. Fork `fdroiddata`, [fill in the recipe](fdroid/README.md#fill-it-in), push it and fix what the pipeline finds. If GitLab asks for a phone number or a card, F-Droid says not to give one; open the merge request and note there that they need to start the pipeline.
+6. Open the merge request "New app: OpenNutriTracker" with `Closes rfp#2540`.
 
 What reviewers may ask, from the current form: an APK per ABI, since this one is large; Flutter as a git submodule instead of a `srclib`; contact details of the author. A translated store listing is still missing and is needed only for F-Droid's "Latest" tab.
 
@@ -86,7 +104,7 @@ The `fdcApiKey` that surfaced in the #575 discussion is a nuisance, not a blocke
 
 The actual blocker is **`mobile_scanner`**, which links `com.google.mlkit:barcode-scanning`. ML Kit is on F-Droid's non-free signature list with `"license": "NonFree"`, and fdroiddata's CI runs a binary scanner over the built APK that fails the pipeline when those classes are found. Barcode scanning is a headline feature of this app — it appears in `full_description.txt`, in the recipe builder, and in three separate import screens — so removing it is a product decision, not a packaging detail. That decision belongs to the maintainer, and #575 cannot be completed until it is made.
 
-A second, smaller decision is also maintainer-only: the Supabase project URL and anon key must be published in the clear in fdroiddata, or the F-Droid build ships with a food-search backend that does not work.
+A second, smaller decision is also maintainer-only: the Supabase project URL and anon key must be published in the clear in fdroiddata, or the F-Droid build ships with a food-search backend that does not work. *Decided on 2026-12-30: they are published.*
 
 Everything else — Flutter buildability, release identity, metadata reuse — is routine and well-precedented.
 
@@ -256,7 +274,7 @@ The maintainer must choose, and only the maintainer can:
 1. **Publish the Supabase URL + anon key in the fdroiddata recipe.** Both are already in every shipped APK, and the anon key is designed to be public (row-level security is the boundary, not secrecy). This is what Energize did with its USDA key. Cost: the values become greppable in a public GitLab repo, which raises the odds of scripted abuse against the free-tier Supabase project.
 2. **Ship stubs and accept an OFF-only F-Droid build.** Cost: a materially worse app on F-Droid, plus a description that has to be rewritten to match.
 
-Option 1 is the right call, but it is a hosting-cost and abuse-surface question, not an engineering one.
+Option 1 is the right call, but it is a hosting-cost and abuse-surface question, not an engineering one. *Decided on 2026-12-30: option 1, with a publishable key made only for F-Droid.*
 
 ---
 
@@ -421,7 +439,7 @@ One thing #575 gets right and is worth repeating: do **not** commit F-Droid buil
 **The decisions only the maintainer can make:**
 
 1. **Barcode scanning.** *Decided on 2026-12-28: neither. The store builds keep `mobile_scanner`, and the F-Droid recipe swaps in [`packages/mobile_scanner_zxing`](../packages/mobile_scanner_zxing/README.md), a package of the same name on `flutter_zxing`, by copying one file before `flutter pub get`. No source file changes and the description stays true. What stood here before:* Replace `mobile_scanner` with `flutter_zxing` everywhere (my recommendation — one dependency swap, no permanent fork, F-Droid gets feature parity), or maintain `.fdroid` source variants and ship a scanner-less F-Droid build with a trimmed description. There is no third option that keeps ML Kit.
-2. **The Supabase credentials.** Publish the project URL and anon key in public fdroiddata metadata (following Energize's precedent), or ship stubs and accept an Open-Food-Facts-only F-Droid build.
+2. **The Supabase credentials.** *Decided on 2026-12-30: published, with a publishable key made only for F-Droid. What stood here before:* Publish the project URL and anon key in public fdroiddata metadata (following Energize's precedent), or ship stubs and accept an Open-Food-Facts-only F-Droid build.
 3. **Sentry**, if a reviewer objects: accept a `Tracking` anti-feature, or strip it from the F-Droid build.
 4. **Signing stance**: F-Droid-signed (simple, but no upgrade path from existing installs) versus reproducible/`Binaries` (preserves the signature, but Flutter build-path reproducibility is a project of its own).
 
