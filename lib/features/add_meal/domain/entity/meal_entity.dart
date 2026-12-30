@@ -176,6 +176,21 @@ class MealEntity extends Equatable {
   bool get hasOffBarcode =>
       source == MealSourceEntity.off && (code ?? '').isNotEmpty;
 
+  /// True when a model estimated the numbers, which every screen that shows
+  /// the food has to say (#1640).
+  bool get isAiEstimate => source == MealSourceEntity.aiEstimate;
+
+  /// An AI estimate of so many pieces or servings, whose weight nobody
+  /// stated (#1640): the estimates among [isCountedInServings], which is what
+  /// decides how such a food is offered and shown.
+  bool get isCountedEstimate =>
+      isAiEstimate &&
+      servingQuantity == countedServing &&
+      mealUnit == _countedEstimateUnit;
+
+  /// Both units of a counted estimate.
+  static const _countedEstimateUnit = 'gml';
+
   bool get isLiquid => liquidUnits.contains(mealUnit);
 
   bool get isSolid => solidUnits.contains(mealUnit);
@@ -187,7 +202,8 @@ class MealEntity extends Equatable {
   /// The [servingUnit] that marks a food counted in servings.
   static const countedServingUnit = 'serving';
 
-  /// True for a custom food saved without the weight of a serving (#1751).
+  /// True for a custom food saved without the weight of a serving (#1751)
+  /// and for a counted AI estimate ([isCountedEstimate]).
   /// Its [nutriments] are the totals of one serving, stored as if that
   /// serving were [countedServing] g/ml, so it is offered and shown in
   /// servings only: that 100 would read as a weight the app does not know.
@@ -196,9 +212,10 @@ class MealEntity extends Equatable {
   /// one: the form wrote the food's own g, ml or g/ml as [servingUnit], and
   /// the JSON import, which takes any unit, wrote the same one as [mealUnit].
   bool get isCountedInServings =>
+      isCountedEstimate ||
       servingUnit == countedServingUnit &&
-      servingQuantity == countedServing &&
-      mealUnit == _countedMealUnit;
+          servingQuantity == countedServing &&
+          mealUnit == _countedMealUnit;
 
   /// The generic unit, as for any food that is neither a solid nor a liquid.
   static const _countedMealUnit = 'g/ml';
@@ -426,7 +443,8 @@ class MealEntity extends Equatable {
 
   /// The same meal marked as [isCountedInServings], with [nutriments] taken
   /// as the totals of one serving. The only place that writes the mark. A
-  /// size goes, because it would be a weight again.
+  /// size goes, because it would be a weight again. An AI estimate keeps the
+  /// units of its own kind.
   MealEntity asCountedInServings() => MealEntity(
     code: code,
     name: name,
@@ -435,9 +453,9 @@ class MealEntity extends Equatable {
     mainImageUrl: mainImageUrl,
     url: url,
     mealQuantity: null,
-    mealUnit: _countedMealUnit,
+    mealUnit: isAiEstimate ? _countedEstimateUnit : _countedMealUnit,
     servingQuantity: countedServing,
-    servingUnit: countedServingUnit,
+    servingUnit: isAiEstimate ? _countedEstimateUnit : countedServingUnit,
     servingSize: null,
     nutriments: nutriments,
     source: source,
@@ -753,7 +771,12 @@ enum MealSourceEntity {
   custom,
   off,
   fdc,
-  recipe;
+  recipe,
+
+  /// Energy and macros a model estimated, accepted by the user, for a food
+  /// no database had (#1640). The only source whose numbers come from a
+  /// model, so everything that shows or passes on such a food says so.
+  aiEstimate;
 
   factory MealSourceEntity.fromMealSourceDBO(MealSourceDBO mealSourceDBO) {
     MealSourceEntity mealSourceEntity;
@@ -772,6 +795,9 @@ enum MealSourceEntity {
         break;
       case MealSourceDBO.recipe:
         mealSourceEntity = MealSourceEntity.recipe;
+        break;
+      case MealSourceDBO.aiEstimate:
+        mealSourceEntity = MealSourceEntity.aiEstimate;
         break;
     }
     return mealSourceEntity;
