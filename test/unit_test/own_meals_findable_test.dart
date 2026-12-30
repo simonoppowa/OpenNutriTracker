@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/intake_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/recipe_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
@@ -33,6 +34,7 @@ void main() {
   late Box<IntakeDBO> otherProfileIntakeBox;
   late Box<MealDBO> cacheBox;
   late Box<RecipeDBO> recipeBox;
+  late Box<DateTime> hiddenRecentBox;
   late CustomMealDataSource library;
 
   setUpAll(() {
@@ -49,6 +51,7 @@ void main() {
     );
     cacheBox = await Hive.openBox<MealDBO>('findable_cache_$tag');
     recipeBox = await Hive.openBox<RecipeDBO>('findable_recipes_$tag');
+    hiddenRecentBox = await Hive.openBox<DateTime>('findable_hidden_$tag');
     library = CustomMealDataSource(
       FakeHiveDBProvider(customMealBox: customMealBox),
     );
@@ -61,6 +64,7 @@ void main() {
       otherProfileIntakeBox,
       cacheBox,
       recipeBox,
+      hiddenRecentBox,
     ]) {
       await box.deleteFromDisk();
     }
@@ -72,10 +76,12 @@ void main() {
     final db = FakeHiveDBProvider(
       intakeBox: otherProfile ? otherProfileIntakeBox : intakeBox,
       recipeBox: recipeBox,
+      hiddenRecentBox: hiddenRecentBox,
     );
     return GetIntakeUsecase(
       IntakeRepository(IntakeDataSource(db)),
       RecipeRepository(RecipeDataSource(db)),
+      HiddenRecentDataSource(db),
     );
   }
 
@@ -174,6 +180,25 @@ void main() {
     expect(resolved.single.candidates.map((meal) => meal.name), [
       'Tomate Nudeln',
     ]);
+  });
+
+  test('a saved meal renamed away from the query is not listed as its older '
+      'logged copy', () async {
+    await save(_meal('uuid-1', 'Stew'));
+    await log(_meal('uuid-1', 'Soup'));
+
+    expect(await search('soup'), isEmpty);
+    expect(await search('stew'), ['Stew']);
+
+    // The AI logger still gets the copy, as above.
+    final resolved = await ResolveParsedMealsUseCase(
+      searchUseCase(),
+    ).resolve([const ParsedMealItem(query: 'soup')]);
+    expect(resolved.single.candidates.map((meal) => meal.name), ['Soup']);
+
+    // Once the meal is no longer saved, the copy is all there is.
+    await library.deleteCustomMeal('uuid-1');
+    expect(await search('soup'), ['Soup']);
   });
 
   test('the Recently list ignores a space after the word and the order of '

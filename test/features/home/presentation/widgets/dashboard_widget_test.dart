@@ -64,6 +64,7 @@ void main() {
     required double totalKcalLeft,
     double fatIntake = 30,
     double proteinIntake = 60,
+    int? kcalTargetWeekday,
   }) {
     return DashboardWidget(
       totalKcalSupplied: 2800,
@@ -76,8 +77,28 @@ void main() {
       totalCarbsGoal: 375,
       totalFatsGoal: 69,
       totalProteinsGoal: 93,
+      kcalTargetWeekday: kcalTargetWeekday,
     );
   }
+
+  testWidgets('names the weekday when the goal is its own target (#749)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        dashboardWidget(
+          totalKcalLeft: 300,
+          kcalTargetWeekday: DateTime.wednesday,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Target for Wednesday'), findsOneWidget);
+
+    await tester.pumpWidget(_wrap(dashboardWidget(totalKcalLeft: 300)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Target for'), findsNothing);
+  });
 
   testWidgets(
     'kcal gauge uses the error color when intake exceeds the daily goal',

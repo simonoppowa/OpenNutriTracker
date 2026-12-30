@@ -1,10 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
-import 'package:opennutritracker/core/utils/user_image_storage.dart';
+import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
 
-/// Round avatar for a profile: shows the profile picture when one is set,
+/// Round avatar for a profile: shows the profile picture when there is one,
 /// otherwise the first letter of the name, falling back to a person icon
 /// for an unnamed profile.
 class ProfileAvatar extends StatelessWidget {
@@ -18,34 +16,27 @@ class ProfileAvatar extends StatelessWidget {
     final theme = Theme.of(context);
     final imagePath = profile.imagePath;
 
-    if (imagePath != null) {
-      return FutureBuilder<String>(
-        future: UserImageStorage.absolutePath(imagePath),
-        builder: (context, snapshot) {
-          if (!snapshot.hasData) {
-            return CircleAvatar(
-              radius: radius,
-              backgroundColor: theme.colorScheme.primaryContainer,
-            );
-          }
-          return CircleAvatar(
-            radius: radius,
-            backgroundColor: theme.colorScheme.primaryContainer,
-            backgroundImage: FileImage(File(snapshot.data!)),
+    final initial = profile.name.trim().isEmpty
+        ? Icon(Icons.person_outline, size: radius)
+        : Text(
+            profile.name.trim().characters.first.toUpperCase(),
+            style: TextStyle(fontSize: radius * 0.9),
           );
-        },
-      );
-    }
 
     return CircleAvatar(
       radius: radius,
       backgroundColor: theme.colorScheme.primaryContainer,
       foregroundColor: theme.colorScheme.onPrimaryContainer,
-      child: profile.name.trim().isEmpty
-          ? Icon(Icons.person_outline, size: radius)
-          : Text(
-              profile.name.trim().characters.first.toUpperCase(),
-              style: TextStyle(fontSize: radius * 0.9),
+      child: imagePath == null
+          ? initial
+          : ClipOval(
+              child: UserImage(
+                storedPath: imagePath,
+                width: radius * 2,
+                height: radius * 2,
+                thumbnail: true,
+                fallback: Center(child: initial),
+              ),
             ),
     );
   }

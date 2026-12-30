@@ -7,11 +7,14 @@ import 'package:opennutritracker/core/domain/entity/recipe_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/recipes/presentation/bloc/prepared_food_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/screens/recipes_page.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
+
+import '../../../../helpers/fake_prepared_food_bloc.dart';
 
 class _LoadedRecipes extends Fake implements RecipesBloc {
   @override
@@ -73,6 +76,7 @@ void main() {
       ..registerSingleton<RecipesBloc>(
         _LoadedRecipes(RecipesLoaded([for (var i = 0; i < 3; i++) _recipe(i)])),
       )
+      ..registerSingleton<PreparedFoodBloc>(FakePreparedFoodBloc())
       ..registerSingleton<CustomMealsBloc>(_NoCustomMeals())
       ..registerSingleton<GetConfigUsecase>(_Config());
 

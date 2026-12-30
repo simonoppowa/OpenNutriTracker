@@ -237,8 +237,9 @@ void main() {
     intakes.last = _logged(_cereal(), 'serving', 60);
     await pumpMealDetail(tester, _cereal(servingQuantity: null));
 
-    expect(bloc!.state.selectedUnit, 'g');
-    expect(quantityField(tester), '100');
+    // The whole 100 g package, the default since #1755.
+    expect(bloc!.state.selectedUnit, 'g#package');
+    expect(quantityField(tester), '1');
     expect(bloc!.state.totalQuantityConverted, '100.0');
   });
 

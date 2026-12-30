@@ -1,7 +1,9 @@
 # Export bundle format
 
 This document describes the structure of the data export that **Settings →
-Export / Import App Data → Export** produces. It exists for the same reason
+Export / Import App Data → Export** produces. The Diary's **Period summary**
+produces the same format for a range of days, see
+[Exporting a period](#exporting-a-period). It exists for the same reason
 issue #40 asked for it: people who want to keep their nutrition history in a
 plaintext format they can sync via Syncthing, open in a spreadsheet, or feed
 into other tooling deserve a stable schema they can read against. Issue #132
@@ -28,9 +30,13 @@ next to its CSV counterpart will not find one.
 | `user_recipes.json`              | Recipes only. Nested-ingredient shape, no CSV counterpart. |
 | `user_custom_meals.json`         | The saved custom meals. See [below](#user_custom_mealsjson). |
 | `weight_log.json`                | Weight history. See [below](#weight_logjson).            |
+| `waist_log.json`                 | Waist history. See [below](#waist_logjson).              |
+| `body_fat_log.json`              | Body fat history. See [below](#body_fat_logjson).        |
 | `custom_activity_templates.json` | Saved custom activities — name and typical kcal.         |
 | `goal_settings.json`             | The profile's goal settings. See [below](#goal_settingsjson). |
 | `user_favourites.json`           | The starred foods and meals, each with a meal snapshot. See [below](#user_favouritesjson). |
+| `custom_trackers.json`           | The user's own trackers. See [below](#custom_trackersjson-and-custom_tracker_eventsjson). |
+| `custom_tracker_events.json`     | What was logged on them. See [below](#custom_trackersjson-and-custom_tracker_eventsjson). |
 | `health_deletions.json`          | The health-store records you deleted, so the health import does not bring them back. Only present when there are any. See [below](#health_deletionsjson). |
 | `tracked_day_boundary.json`      | The day boundary the tracked days are keyed by. See [below](#tracked_day_boundaryjson--tracked_day_boundarycsv). |
 
@@ -66,6 +72,17 @@ tracked day was logged under, as `weightGoal` in `user_tracked_day.json`
 ([#548](https://github.com/simonoppowa/OpenNutriTracker/issues/548)); the latest
 day usually has the profile's current one.
 
+Barcodes kept under **Look up later** are not included either: they are not
+diary entries until they are logged
+([#1692](https://github.com/simonoppowa/OpenNutriTracker/issues/1692)).
+
+**Prepared food** (Recipes → Prepared) is not included either. The portions
+already eaten are ordinary diary entries and are exported as such, but the list
+of what is left stays on the device
+([#745](https://github.com/simonoppowa/OpenNutriTracker/issues/745)). Importing a
+bundle leaves the list on the device in place; an imported entry that was logged
+from it counts as eaten again.
+
 The user can re-import the same zip via **Settings → Import**, in either format.
 On a fresh install the first onboarding page also offers **Restore from backup**
 ([#1355](https://github.com/simonoppowa/OpenNutriTracker/issues/1355)). It runs the
@@ -74,8 +91,11 @@ Import merges into what is on the device: an intake, activity or recipe whose
 `id` is already stored is replaced by the imported row, as is a Custom activity
 template with the same name, a saved custom meal with the same `code` (see
 [`user_custom_meals.json`](#user_custom_mealsjson)), a favourite for the same
-food (see [`user_favourites.json`](#user_favouritesjson)), and tracked days and
-weight-log points replace by day. Entries the zip does not carry are kept, and importing the same zip twice
+food (see [`user_favourites.json`](#user_favouritesjson)), a custom tracker or
+one of its entries with the same `id` (see
+[`custom_trackers.json`](#custom_trackersjson-and-custom_tracker_eventsjson)),
+and tracked days and
+weight-log, body-fat and waist-log points replace by day. Entries the zip does not carry are kept, and importing the same zip twice
 changes nothing. Where the zip holds one `id` (or template name) more than
 once — an install hit by #1357 exports two copies — the copy edited before
 the fix wins: the first row for intakes, the last row for activities and
@@ -91,17 +111,61 @@ row's JSON and CSV copies get the same id; and a derived id never repeats an
 `id` another row in the same file already has. The
 goal settings in `goal_settings.json`, when the zip has one, replace the active
 profile's, except that a weekly weight goal or calorie taper missing from the
-file stays as it is on the device. After
+file stays as it is on the device, and its `extraMeals` are only added to the
+list there. After
 any import, today's kcal and macro goals are worked out again from the
 profile and goal settings now on the device, as Home shows them. This applies
 to today's row whether it was already on the device or came in the zip. Past
 days keep the goals they were logged with. A zip missing a required file, or
 with any file that does not parse, is rejected before anything on the device
 changes; in a CSV file, a number written as `Infinity` or `NaN` counts as not
-parsing. The deletions in `health_deletions.json` are
+parsing, and in a JSON file a date that does not exist, such as `2026-02-30`,
+does too. The deletions in `health_deletions.json` are
 [merged](#health_deletionsjson) with the ones on the device.
 The CSV files also exist so a spreadsheet, a Syncthing-style backup, or external
 tooling can read the same data without going through Hive.
+
+## Exporting a period
+
+**Diary → Period summary → Export** saves the same zip for up to 366 days
+([#694](https://github.com/simonoppowa/OpenNutriTracker/issues/694)), named
+after them: `opennutritracker-export-2026-10-04-to-2026-10-10.zip`. The files
+have the schemas described here, with fewer rows and fewer files:
+
+- `user_intake` and `user_activity` hold the entries the Diary lists on those
+  days, so the day boundary counts: with a day starting at 04:00, a food logged
+  at 02:00 belongs to the day before.
+- `user_tracked_day` holds the rows of the days with an entry or an activity.
+  A day without a row was not logged. A row whose `caloriesTracked` is `0`
+  belongs to a day with only an activity, or only foods without calories.
+- `tracked_day_boundary` is there as in a full export.
+- The JSON bundle carries the photos on those entries. It leaves out what
+  belongs to the profile and not to a day: recipes, saved custom meals,
+  favourites, the weight log, activity templates, goal settings and the
+  deleted health records.
+
+The figures are in kcal and grams, whatever units the app shows. The zip
+imports like any other and leaves other days alone, but it is not a backup.
+
+## Automatic export (Android)
+
+**Settings → Automatic export** keeps one JSON bundle, in exactly the format
+described here, in a folder the user picks
+([#1356](https://github.com/simonoppowa/OpenNutriTracker/issues/1356)). It is off by default.
+
+- **Not encrypted.** Like every export, and unlike the data in the app. Anyone who can read the
+  folder, or a copy of it, can read the file.
+- **One way.** The app writes the file and never reads it back. It is not a sync: restoring it on
+  another device is a normal import there.
+- **One file per profile**, `opennutritracker-export-<8 hex digits>.zip`. The digits are random and
+  made once per profile and install, so two devices that share a folder write two files.
+- **When.** 15 seconds after the last change, or as soon as the app leaves the foreground. Only the
+  active profile is exported. An export with the same content as the last one is not written, unless
+  the user taps **Export now**.
+- **Helper files.** A new export is written to `<name>.part` first. The current file then moves to
+  `<name>.old`, the new one takes its name, and `.old` is deleted. A `.part` or `.old` file that
+  stays behind means the last step was interrupted or failed; the next export cleans it up. A tool that
+  copies the folder can ignore both.
 
 ## JSON schema
 
@@ -121,6 +185,7 @@ Array of intake records:
     "unit": "g",                     // or "ml", "serving", ...
     "amount": 120.0,                 // numeric amount in `unit`
     "type": "breakfast",             // breakfast | lunch | dinner | snack
+    "extraMeal": "Supper",           // only in an extra meal, see below
     "dateTime": "2026-05-13T08:15:00.000",
     "loggedUtcOffsetMinutes": 120,   // see "Entry times" below
     "meal": {
@@ -163,6 +228,9 @@ Array of intake records:
         "vitaminB12100": null,
         "niacin100": null
       },
+      "detailed": true,               // see "Where a food comes from" below
+      "backendSource": null,          // e.g. "bls", with source "fdc"
+      "machineTranslatedName": false,
       "dataVersion": 1                // see "Micronutrient units" below
     }
   }
@@ -179,6 +247,38 @@ Its `*100` nutriments are the totals of **one serving**, and an entry's
 recipe with such an ingredient and no weight of its own is stored the same way. The CSV carries
 the same values in `meal_serving_unit`, `meal_serving_quantity` and
 `meal_unit`.
+
+#### Where a food comes from
+
+- `detailed` is `true` on an Open Food Facts product with its full record, and
+  on one the user corrected. Opening an `off` product without it loads the
+  original record, whose values replace the logged ones.
+- `backendSource` is the food database behind a food with `source` `fdc`, such
+  as `bls` or `fdc_sr_legacy`. Without it the app credits FoodData Central. A
+  code the app does not know is kept.
+- `machineTranslatedName` is `true` when the name is an unreviewed machine
+  translation, which the app marks.
+
+The CSV has them as `meal_detailed`, `meal_backend_source` and
+`meal_machine_translated_name`. Builds up to 2.7.0 neither write these columns
+nor read them, so a CSV from one of those builds does not bring the values back.
+
+#### Extra meals
+
+`extraMeal` (and the `extra_meal` column in the CSV) is the name of the meal
+the user added under Settings → Extra meals
+([#1562](https://github.com/simonoppowa/OpenNutriTracker/issues/1562)). The key
+is left out for an entry in one of the four usual meals. `type` is `snack` on
+every such entry the app writes, so a build that predates extra meals ignores
+the name and lists the entry under Snack. Exporting from that older build loses
+the name; the entry stays. Importing such an export does not move an entry that
+is still in its extra meal on the device: a `snack` row without a name keeps the
+name stored under the same `id`. A row with another `type`, or another name,
+replaces it as usual.
+
+The name is the meal's identity: it is compared without regard to case and
+repeated spaces, and a blank one is the same as none. An entry whose meal is not
+in the list on the device is still shown, in a section of that name.
 
 #### Micronutrient units on Open Food Facts rows
 
@@ -281,10 +381,18 @@ Array of per-day calorie/macro totals:
     "fatTracked": 55.0,
     "proteinGoal": 110.0,
     "proteinTracked": 95.0,
+    "macroGoalsInGrams": false,
     "weightGoal": "gainWeight"
   }
 ]
 ```
+
+`macroGoalsInGrams`
+([#642](https://github.com/simonoppowa/OpenNutriTracker/issues/642)) says
+whether the day's three macro goals were set in grams. An activity raises
+`calorieGoal` either way, but raises the macro goals only when this is not
+`true`, so the importer needs it to move an activity to another day. `null` or
+a missing key, as in older exports, means the percentage split.
 
 `weightGoal` is the weight goal the day was tracked under: `loseWeight`,
 `maintainWeight` or `gainWeight`. It decides how far over or under the calorie
@@ -294,6 +402,10 @@ days from builds that did not store it, and an unknown value reads as `null`.
 Such a row keeps the weight goal already stored for its day on the device, or
 else uses the limits of the other two goals. Importing never changes the goal
 in the profile.
+
+A `calorieGoal` of 0 with no macro goals means that no goal is known for the
+day. Past days that were [imported from MyFitnessPal](diary-import.md) are
+stored like this, and the app does not rate them.
 
 ### `weight_log.json`
 
@@ -328,6 +440,9 @@ keeps its own goals. Those older builds ignore the file when they meet it.
 {
   "version": 1,                     // format version, see below
   "kcalAdjustment": -300.0,         // kcal added to the daily goal, -1000..1000
+  "fixedKcalGoal": 1800.0,          // fixed daily goal in kcal, 500..10000;
+                                    //   replaces the calculated goal (#671)
+  "energyEquation": "iom2005",      // or "mifflinStJeor"; the TDEE equation (#1311)
   "carbGoalPct": 0.4,               // macro split as fractions of the kcal goal:
   "proteinGoalPct": 0.3,            //   all three set and adding up to 1
   "fatGoalPct": 0.3,                //   (± 0.05), or all three null
@@ -338,25 +453,56 @@ keeps its own goals. Those older builds ignore the file when they meet it.
     "snack": 10
   },
   "dailyWaterGoalMl": 2600,         // 100..10000
+  "macroGoalsInGrams": true,        // the gram goals below replace the split
+  "carbGoalGrams": 20.0,            // macro goals in grams, 0..1000 each:
+  "proteinGoalGrams": 120.0,        //   all three set or all three null, and
+  "fatGoalGrams": 140.0,            //   not all 0 when macroGoalsInGrams is true
   "weeklyWeightGoalKg": -0.5,       // weekly weight goal in kg, -1..1; null = none
   "caloriesTaperEnabled": true,     // ease the calorie change near the target weight
   "nutrientGoals": {                // the Nutrient goals new days start with:
     "iron": 30.0,                   //   amounts of 0 or more, in the unit the
     "fibre": 40.0                   //   screen shows; a nutrient left out has
-  }                                 //   no goal of its own
+  },                                //   no goal of its own
+  "weekdayKcalTargets": {           // kcal target of chosen weekdays, 1 = Monday
+    "1": 2400,                      //   to 7 = Sunday, 500..10000; a weekday that
+    "6": 2800                       //   is not listed uses the normal goal
+  },
+  "extraMeals": ["Supper"]          // names of the extra meals, only when there are any
 }
 ```
 
+The gram goals ([#642](https://github.com/simonoppowa/OpenNutriTracker/issues/642))
+came without a version bump: an older build ignores the four keys and restores
+the split. The grams are exported while the split is in use too
+(`macroGoalsInGrams` null), so a switch back to grams after a restore finds
+them, as on the device.
+
 `null`, or a missing key, means the app default — no kcal adjustment, the
-60 / 15 / 25 carbs / protein / fat split, the 30 / 40 / 20 / 10 meal shares,
-the water goal seeded from the profile, the reference value for each
-nutrient — and importing it puts that goal back to the default. A file with
-a value outside the ranges above, or a number that is not finite, is
-rejected, and the whole zip with it, before anything on the device changes.
+IOM 2005 equation, calculated daily goal rather than a fixed one, the 60 / 15 / 25 carbs /
+protein / fat split, no gram goals, the 30 / 40 / 20 / 10 meal shares, the
+water goal seeded from the profile, the reference value for each nutrient,
+no weekday targets — and importing it puts that goal back to the default. A file with a value
+outside the ranges above, or a number that is not finite, is rejected, and
+the whole zip with it, before anything on the device changes.
 The tolerances
-allow for rounding in older builds. `version` goes up only for a change an
+allow for rounding in older builds. `extraMeals` is an exception: its names are
+added to the ones on the device, and a missing key changes nothing, so a restore
+never takes a meal off the list. Extra meals have no share of the kcal goal; the
+four shares above still add up to 100 without them. `version` goes up only for a change an
 older build would misread; a build that meets a newer version skips this file
 and imports the rest. Unknown keys are ignored.
+
+`fixedKcalGoal` came after version 1 without a bump: a build that predates it
+ignores the key and restores the calculated goal with `kcalAdjustment`, and a
+file from such a build has no key, so importing it switches a fixed goal back
+to the calculated one. While a fixed goal is set, `kcalAdjustment` is kept but
+not applied, so switching back in Settings restores it.
+
+`energyEquation` came after version 1 without a bump: a build that predates it
+ignores the key and calculates with IOM 2005, the only equation it has. A file
+from such a build has no key, so importing it switches back to IOM 2005, the
+equation its goals were calculated with. Any other name is rejected like an
+out-of-range number, so a third equation would need a new `version`.
 
 `weeklyWeightGoalKg` and `caloriesTaperEnabled`
 ([#1395](https://github.com/simonoppowa/OpenNutriTracker/issues/1395)) came
@@ -384,8 +530,9 @@ Only goals that belong to a profile are in the file:
   puts the nutrient goals back to the defaults, as a `null` does. After an
   import, today's row takes the goals now stored, if any were ever saved.
 - **Device-wide preferences** — theme, accent colour, language, units, kJ /
-  kcal, reminders, the diary day boundary, view toggles, food sources — are
-  shared by every profile on the device, so a restore into one profile should
+  kcal, reminders, the diary day boundary, view toggles (including the one
+  that hides the per-meal calorie targets), food sources — are shared by
+  every profile on the device, so a restore into one profile should
   not change them for the others. Reminders also need the system's permission
   on the new device, and the privacy consents must be given there, not
   carried over in a file. They survive a profile reset; after a reinstall they
@@ -495,6 +642,53 @@ has none. An imported meal replaces the saved one it matches, so importing the
 same zip twice changes nothing; saved meals the zip does not carry stay. Like
 every other file, it is parsed in full before anything on the device changes.
 
+### `body_fat_log.json`
+
+Array of the active profile's body fat readings
+([#1287](https://github.com/simonoppowa/OpenNutriTracker/issues/1287)), one per
+day at most:
+
+```jsonc
+[
+  {
+    "day": "2026-05-13",  // calendar day, no time or zone
+    "percent": 22.5       // 0–100 scale, not a fraction
+  }
+]
+```
+
+The file is optional on import, so zips from before the log existed still
+restore, and an app version without the log ignores it. It goes into the
+profile that is active when you import. An imported reading replaces the one
+already stored for that day; readings on other days stay. A `day` that is not
+a real date, or a `percent` outside the 3 to 75 the app accepts by hand, makes
+the file unreadable, so the zip is rejected before anything on the device
+changes. The readings are a record only: no goal is worked out from them.
+
+### `waist_log.json`
+
+Array of the active profile's waist measurements
+([#1629](https://github.com/simonoppowa/OpenNutriTracker/issues/1629)), one per
+day at most:
+
+```jsonc
+[
+  {
+    "day": "2026-05-13",  // calendar day, no time or zone
+    "waistCm": 82.5       // always cm, also when the app shows inches
+  }
+]
+```
+
+The file is optional on import, so zips from before the log existed still
+restore, and an app version without the log ignores it. It goes into the
+profile that is active when you import. An imported measurement replaces the
+one already stored for that day; measurements on other days stay. A `day` that
+is not a real date, or a `waistCm` outside the 40 to 300 the app accepts by
+hand, makes the file unreadable, so the zip is rejected before anything on the
+device changes. The waist-to-height ratio is not in the bundle: the app works
+it out from the latest measurement and the profile's height.
+
 ### `user_favourites.json`
 
 Array of the active profile's favourites
@@ -526,18 +720,73 @@ does not carry stay on the list. Where the file lists one food more than once
 (only a hand-edited file can), the last entry wins. Like every other file, it
 is parsed in full before anything on the device changes.
 
+### `custom_trackers.json` and `custom_tracker_events.json`
+
+The active profile's custom trackers and one row for every time one was tapped
+([#1304](https://github.com/simonoppowa/OpenNutriTracker/issues/1304)). Both are
+in the JSON bundle whether or not custom trackers are switched on, and the CSV
+bundle has neither. See `lib/core/data/dbo/custom_tracker_dbo.dart` and
+`lib/core/data/dbo/custom_tracker_event_dbo.dart`.
+
+```jsonc
+// custom_trackers.json
+[
+  {
+    "id": "5b0c…",                             // not blank
+    "name": "Tea",                             // not blank
+    "icon": "cup",                             // an unknown one shows as a star
+    "createdAt": "2026-06-01T08:00:00.000Z"    // orders the list
+  }
+]
+
+// custom_tracker_events.json
+[
+  {
+    "id": "c41e…",                             // not blank
+    "trackerId": "5b0c…",                      // a tracker in custom_trackers.json
+    "dateTime": "2026-06-10T22:30:15.000",     // no "Z" and no offset
+    "loggedUtcOffsetMinutes": -180
+  }
+]
+```
+
+`dateTime` and `loggedUtcOffsetMinutes` follow the rules of
+[`user_intake.json`](#user_intakejson): the time is the one the clock showed
+where the entry was logged.
+
+Both files are optional on import, so older zips still restore and leave the
+trackers on the device alone. A row replaces the stored one with its `id`. A
+tracker with a new `id` but a name already in use (ignoring case and spaces
+around it) is not added: its entries join the stored tracker. Nothing is
+removed, and importing the same zip twice changes nothing. The import does not
+change the switch in Settings, so restored trackers stay hidden until it is on.
+
+A blank `id` or name, a `dateTime` that is not a date with a time of day, or an
+entry whose tracker is not in `custom_trackers.json` rejects the whole zip
+before anything on the device changes.
+
 ## CSV schema
 
 All CSV files use UTF-8, comma as the field separator, `\n` as the line
 terminator, and the same minimal quoting rules as the existing CSV importer
 (`lib/core/utils/csv_row_parser.dart`):
 
-- A cell is wrapped in double quotes when it contains `,`, `"`, `\n`, or `\r`.
+- A cell is wrapped in double quotes when it contains `,`, `"`, `\n`, or `\r`,
+  or has spaces around it.
 - Embedded double quotes inside a quoted cell are escaped by doubling: `""`.
+- A quoted cell is read exactly as written, line breaks included. Spaces around
+  an unquoted one are dropped. Builds up to 2.7.0 cannot read a file with a line
+  break in a cell.
+- A row whose quotes do not pair up counts as not parsing, so the zip is rejected.
 - Empty cells represent `null` for nullable columns.
+- Flags are written as `1` or `0`; `true` and `false` are read too.
 - Numeric cells accept `.` or `,` as the decimal mark; the exporter always
   writes `.`.
-- Date/time cells are ISO-8601 strings (`DateTime.toIso8601String()`).
+  `NaN`, or a number too large to store such as `1e999`, rejects the zip. The
+  exact words `Infinity` and `-Infinity` do not: builds up to 2.4.0 wrote them
+  for a value they had stored that way, so they are read as an empty cell.
+- Date/time cells are ISO-8601 strings (`DateTime.toIso8601String()`). A date
+  that does not exist, such as `2026-02-30`, rejects the zip.
 
 Column **order** in the exported CSV matches the table below, but the parser
 is **header-driven**, so external tooling can re-order columns freely.
@@ -590,6 +839,10 @@ Header lookup is case-insensitive.
 | `niacin_per_100g`               | number | no       | mg (B3).                                       |
 | `meal_data_version`             | number | no       | See [Micronutrient units](#micronutrient-units-on-open-food-facts-rows). |
 | `logged_utc_offset_minutes`     | number | no       | UTC offset of `date_time`, see [Entry times](#entry-times). |
+| `meal_detailed`                 | flag   | no       | `detailed` in the JSON. See [Where a food comes from](#where-a-food-comes-from). |
+| `meal_backend_source`           | string | no       | `backendSource` in the JSON, e.g. `bls`.       |
+| `meal_machine_translated_name`  | flag   | no       | `machineTranslatedName` in the JSON.           |
+| `extra_meal`                    | string | no       | Empty for the four usual meals. See [Extra meals](#extra-meals). |
 
 ### `user_activity.csv`
 
@@ -615,7 +868,7 @@ Header lookup is case-insensitive.
 | Column              | Type   | Required | Notes                                |
 | ------------------- | ------ | -------- | ------------------------------------ |
 | `day`               | string | yes      | ISO-8601 date (start of day).        |
-| `calorie_goal`      | number | yes      |                                      |
+| `calorie_goal`      | number | yes      | 0 = no goal is known for the day.    |
 | `calories_tracked`  | number | yes      |                                      |
 | `carbs_goal`        | number | no       | g.                                   |
 | `carbs_tracked`     | number | no       | g.                                   |
@@ -623,17 +876,37 @@ Header lookup is case-insensitive.
 | `fat_tracked`       | number | no       | g.                                   |
 | `protein_goal`      | number | no       | g.                                   |
 | `protein_tracked`   | number | no       | g.                                   |
+| `macro_goals_in_grams` | number | no    | `1` when the day's macro goals were set in grams, `0` for the percentage split. `true` / `false` are read too. Empty or missing, as in older exports, means the split. |
+
+## Opening a file from another app (Android)
+
+OpenNutriTracker is offered under "Open with" for `.zip` and `.json` files. It
+shows the import dialog for that file, and nothing is imported before you
+confirm. A `.zip` is treated as an export bundle; a `.json` is a
+[meals](../lib/core/utils/json_meal_importer.dart) or
+[recipes](../lib/core/utils/json_recipe_importer.dart) file, and you choose which.
+
+Android goes by the type the other app reports, so the app is offered for every
+zip and JSON file, not only for its own. When an app reports a generic type
+(`application/octet-stream` or `text/plain`), OpenNutriTracker is offered only
+if the file's address ends in `.zip` or `.json`, which many download lists do not
+include.
+
+Files up to 100 MB can be opened this way (10 MB for `.json`), and a `.zip` may
+unpack to at most 200 MB. Larger ones can still be imported from Settings.
 
 ## Round-trip guarantee
 
 Intakes and activities round-trip cleanly through
 `lib/core/utils/csv_data_exporter.dart` — exporting a list of DBOs and parsing
 the resulting CSV yields structurally equal DBOs (modulo
-empty-string-vs-null normalisation on nullable fields). The unit test
-`test/unit_test/csv_data_exporter_test.dart` pins this behaviour.
+empty-string-vs-null normalisation on nullable fields). The one exception is a
+food's `localImagePath`: the CSV bundle has no photos to point to. The unit tests
+`test/unit_test/csv_data_exporter_test.dart` and
+`test/unit_test/csv_food_source_round_trip_test.dart` pin this behaviour.
 
-**Tracked days do not round-trip.** `trackedDayColumns` carries nine columns
-while `TrackedDayDBO` has twenty fields: the ten per-nutrient goals — fibre,
+**Tracked days do not round-trip.** `trackedDayColumns` carries ten columns
+while `TrackedDayDBO` has twenty-one fields: the ten per-nutrient goals — fibre,
 saturated fat, sugars, sodium, calcium, iron, potassium, magnesium, vitamin B12
 and vitamin D — and `weightGoal` have no column and are lost on a CSV export.
 The JSON bundle keeps them. Use JSON if you intend to restore from the bundle

@@ -1,3 +1,4 @@
+import 'package:opennutritracker/core/data/data_source/hidden_recent_data_source.dart';
 import 'package:opennutritracker/core/data/repository/intake_repository.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
@@ -8,8 +9,13 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dar
 class GetIntakeUsecase {
   final IntakeRepository _intakeRepository;
   final RecipeRepository _recipeRepository;
+  final HiddenRecentDataSource _hiddenRecent;
 
-  GetIntakeUsecase(this._intakeRepository, this._recipeRepository);
+  GetIntakeUsecase(
+    this._intakeRepository,
+    this._recipeRepository,
+    this._hiddenRecent,
+  );
 
   /// The day label the `getToday…` reads below filter on. The queries
   /// take a label, so the boundary has to be resolved here rather than
@@ -108,13 +114,61 @@ class GetIntakeUsecase {
           dayStartOffsetHours: dayStartOffsetHours,
           dayStartOffsetMinutes: dayStartOffsetMinutes);
 
+  /// The entries of every extra meal (#1562) on [day], in one list. The four
+  /// reads above leave them out, so a caller that sums a day needs both.
+  Future<List<IntakeEntity>> getExtraMealIntakesByDay(
+    DateTime day, {
+    int dayStartOffsetHours = 0,
+    int dayStartOffsetMinutes = 0,
+  }) => _intakeRepository.getExtraMealIntakesByDate(
+    day,
+    dayStartOffsetHours: dayStartOffsetHours,
+    dayStartOffsetMinutes: dayStartOffsetMinutes,
+  );
+
+  Future<List<IntakeEntity>> getTodayExtraMealIntakes({
+    int dayStartOffsetHours = 0,
+    int dayStartOffsetMinutes = 0,
+  }) => getExtraMealIntakesByDay(
+    _logicalToday(dayStartOffsetHours, dayStartOffsetMinutes),
+    dayStartOffsetHours: dayStartOffsetHours,
+    dayStartOffsetMinutes: dayStartOffsetMinutes,
+  );
+
   /// Recents are built from the meal snapshot each intake stored, which is
   /// right for the diary and wrong for re-logging: after a recipe is edited,
   /// its old name, nutrition and servings kept being offered (#1276). A
   /// recipe that still exists is offered as it is now; a deleted one keeps
   /// its last snapshot, and the intakes themselves are never rewritten.
+  ///
+  /// This is the add-meal Recently list, so a food the user removed from it
+  /// is left out until it is logged again (#1198).
   Future<List<IntakeEntity>> getRecentIntake() async {
-    final recent = await _intakeRepository.getRecentIntake();
+    return _withCurrentRecipes(
+      await _intakeRepository.getRecentIntake(
+        isHidden: _hiddenRecent.hiddenIntakes(),
+      ),
+    );
+  }
+
+  /// Whether a food is one this profile removed from Recently (#1198), so
+  /// that a list which adds foods from elsewhere, such as the foods other
+  /// profiles share (#1250), leaves it out as well.
+  Future<bool Function(MealEntity meal)> getRemovedFromRecent() async {
+    final keys = _intakeRepository.getHiddenRecentKeys(
+      _hiddenRecent.hiddenIntakes(),
+    );
+    if (keys.isEmpty) return (_) => false;
+    return (meal) => keys.contains(IntakeRepository.recentKeyOf(meal));
+  }
+
+  /// [getRecentIntake] with the foods removed from Recently kept in. Search
+  /// draws on this: removing a food from Recently does not unfind it.
+  Future<List<IntakeEntity>> getRecentIntakeIncludingHidden() async {
+    return _withCurrentRecipes(await _intakeRepository.getRecentIntake());
+  }
+
+  List<IntakeEntity> _withCurrentRecipes(List<IntakeEntity> recent) {
     return recent.map((intake) {
       final meal = intake.meal;
       if (meal.source != MealSourceEntity.recipe || meal.code == null) {
