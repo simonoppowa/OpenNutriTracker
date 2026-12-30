@@ -67,6 +67,27 @@ void main() {
     },
   );
 
+  // The app waits two minutes for a step; iOS may suspend it for longer.
+  test('a rename that is done after the app gave up on it leaves a file under '
+      'the real name', () async {
+    await writer.replace('f', 'a.zip', _first);
+    folder.doneTooLate.add('rename a.zip a.zip.old');
+    await expectLater(
+      writer.replace('f', 'a.zip', _second),
+      throwsA(isA<AutoExportFolderException>()),
+    );
+    expect(files(), holdsOnly(_first));
+
+    folder.doneTooLate
+      ..clear()
+      ..add('rename a.zip.part a.zip');
+    await expectLater(
+      writer.replace('f', 'a.zip', _second),
+      throwsA(isA<AutoExportFolderException>()),
+    );
+    expect(files()['a.zip'], _second);
+  });
+
   test('killed after any step: never a broken file, and the next export '
       'recovers', () async {
     // list, create, rename, rename, delete.

@@ -166,6 +166,23 @@ void main() {
     expect(folder.keptRunning, 0);
   });
 
+  test('an export that waits for another one has already asked for its '
+      'time', () async {
+    h.service.start();
+    await h.service.chooseFolder();
+    Future<void>? second;
+    int? running;
+    folder.onCreate = () async {
+      if (second != null) return;
+      second = h.service.exportNow();
+      running = folder.keptRunning;
+    };
+    await h.service.exportNow();
+    await second;
+    expect(running, 2);
+    expect(folder.keptRunning, 0);
+  });
+
   test('a renamed folder shows its new name after the next export', () async {
     h.service.start();
     await h.service.chooseFolder();

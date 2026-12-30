@@ -32,6 +32,7 @@ abstract class AutoExportFolder {
 
   /// Runs [work] and asks the system to let it finish if the user leaves the
   /// app meanwhile. Not a promise: [work] may still be cut off at any point.
+  /// Calls may overlap.
   Future<void> keepRunning(Future<void> Function() work);
 
   /// Which of [names] exist in the folder.

@@ -19,6 +19,9 @@ class FakeAutoExportFolder implements AutoExportFolder {
   /// Fails the steps whose text starts with a key.
   final failures = <String, AutoExportError>{};
 
+  /// Steps that are done but reported as failed, as after a timeout.
+  final doneTooLate = <String>{};
+
   /// Every step after this many more fails, as if the process were gone.
   int? stepsUntilKilled;
 
@@ -105,6 +108,9 @@ class FakeAutoExportFolder implements AutoExportFolder {
       throw const AutoExportFolderException(AutoExportError.writeFailed);
     }
     files[to] = files.remove(from)!;
+    if (doneTooLate.contains('rename $from $to')) {
+      throw const AutoExportFolderException(AutoExportError.writeFailed);
+    }
   }
 
   @override

@@ -11,6 +11,8 @@ final class AutoExportFolderChannel: NSObject {
   private let steps = DispatchQueue(label: "auto_export", qos: .userInitiated)
   private var pendingPick: FlutterResult?
   private var backgroundTask = UIBackgroundTaskIdentifier.invalid
+  /// Exports that run or wait for the one before them.
+  private var exports = 0
 
   /// The messenger keeps the channel alive.
   static func register(with messenger: FlutterBinaryMessenger) {
@@ -115,13 +117,19 @@ final class AutoExportFolderChannel: NSObject {
   /// exports run. This asks for the time to finish one, half a minute or so.
   /// An export cut off after that is repaired by the next one.
   private func keepRunning() {
-    stopRunning()
+    exports += 1
+    guard backgroundTask == .invalid else { return }
     backgroundTask = UIApplication.shared.beginBackgroundTask(
       withName: "Automatic export"
-    ) { [weak self] in self?.stopRunning() }
+    ) { [weak self] in self?.endBackgroundTask() }
   }
 
   private func stopRunning() {
+    exports = max(0, exports - 1)
+    if exports == 0 { endBackgroundTask() }
+  }
+
+  private func endBackgroundTask() {
     guard backgroundTask != .invalid else { return }
     UIApplication.shared.endBackgroundTask(backgroundTask)
     backgroundTask = .invalid
@@ -144,6 +152,12 @@ final class AutoExportFolderChannel: NSObject {
     // Swiping the sheet away is a cancel too.
     picker.presentationController?.delegate = self
     presenter.present(picker, animated: true)
+    // UIKit only logs a refusal, and the page would wait for an answer that
+    // never comes.
+    if picker.presentingViewController == nil {
+      pendingPick = nil
+      result(flutterError(AutoExportFolderError.noFolderPicker))
+    }
   }
 
   private func finishPick(_ folder: URL?) {
@@ -165,7 +179,7 @@ final class AutoExportFolderChannel: NSObject {
       .flatMap { $0.windows }
       .first { $0.isKeyWindow }
     var top = window?.rootViewController
-    while let next = top?.presentedViewController { top = next }
+    while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
     return top
   }
 }

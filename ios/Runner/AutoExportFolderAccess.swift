@@ -16,7 +16,7 @@ enum AutoExportFolderError: String, Error {
       self = known
     } else if error.isStorageFull {
       self = .storageFull
-    } else if error.isNoPermission {
+    } else if error.isAccessGone {
       self = .accessLost
     } else {
       self = .writeFailed
@@ -200,7 +200,7 @@ final class AutoExportFolderAccess {
       )
     } catch where error.isMissingFile {
       throw AutoExportFolderError.folderMissing
-    } catch where !error.isFromFileProvider {
+    } catch where error.isBrokenBookmark {
       throw AutoExportFolderError.accessLost
     }
 
@@ -283,7 +283,9 @@ extension Error {
       || has(NSFileProviderErrorDomain, [NSFileProviderError.insufficientQuota.rawValue])
   }
 
-  fileprivate var isNoPermission: Bool {
+  /// Only what choosing the folder again can solve. Everything unknown may
+  /// pass, such as a server that is offline, and is tried again instead.
+  fileprivate var isAccessGone: Bool {
     has(NSPOSIXErrorDomain, [Int(EACCES), Int(EPERM), Int(EROFS)])
       || has(
         NSCocoaErrorDomain,
@@ -292,10 +294,14 @@ extension Error {
           NSFileWriteVolumeReadOnlyError,
         ]
       )
+      // The folder's app was removed or switched off: providerNotFound,
+      // domainDisabled, providerDomainNotFound, applicationExtensionNotFound.
+      // As numbers, because the names need a newer iOS than the app does.
+      || has(NSFileProviderErrorDomain, [-2001, -2011, -2013, -2014])
   }
 
-  fileprivate var isFromFileProvider: Bool {
-    causes.contains { $0.domain == NSFileProviderErrorDomain }
+  fileprivate var isBrokenBookmark: Bool {
+    has(NSCocoaErrorDomain, [NSFileReadCorruptFileError])
   }
 
   private func has(_ domain: String, _ codes: [Int]) -> Bool {

@@ -364,8 +364,11 @@ class AutoExportService extends ChangeNotifier {
   // --- Exporting ----------------------------------------------------------
 
   /// Never throws; the outcome is in [settings].
-  Future<void> _export({required bool force}) => _running.synchronized(
-    () => _folder.keepRunning(() => _exportOnce(force: force)),
+  ///
+  /// The time to finish is asked for before waiting for an export that runs:
+  /// in between the two, iOS could suspend an app in the background.
+  Future<void> _export({required bool force}) => _folder.keepRunning(
+    () => _running.synchronized(() => _exportOnce(force: force)),
   );
 
   Future<void> _exportOnce({required bool force}) async {
