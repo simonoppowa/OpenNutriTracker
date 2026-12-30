@@ -35,6 +35,15 @@ OFFProductNutrimentsDTO _$OFFProductNutrimentsDTOFromJson(
   vitamin_b6_100g: json['vitamin-b6_100g'],
   vitamin_b12_100g: json['vitamin-b12_100g'],
   niacin_100g: json['vitamin-pp_100g'],
+  vitamin_b1_100g: json['vitamin-b1_100g'],
+  vitamin_b2_100g: json['vitamin-b2_100g'],
+  pantothenic_acid_100g: json['pantothenic-acid_100g'],
+  folates_100g: json['folates_100g'],
+  vitamin_e_100g: json['vitamin-e_100g'],
+  vitamin_k_100g: json['vitamin-k_100g'],
+  copper_100g: json['copper_100g'],
+  manganese_100g: json['manganese_100g'],
+  selenium_100g: json['selenium_100g'],
 );
 
 Map<String, dynamic> _$OFFProductNutrimentsDTOToJson(
@@ -66,4 +75,13 @@ Map<String, dynamic> _$OFFProductNutrimentsDTOToJson(
   'vitamin-b6_100g': instance.vitamin_b6_100g,
   'vitamin-b12_100g': instance.vitamin_b12_100g,
   'vitamin-pp_100g': instance.niacin_100g,
+  'vitamin-b1_100g': instance.vitamin_b1_100g,
+  'vitamin-b2_100g': instance.vitamin_b2_100g,
+  'pantothenic-acid_100g': instance.pantothenic_acid_100g,
+  'folates_100g': instance.folates_100g,
+  'vitamin-e_100g': instance.vitamin_e_100g,
+  'vitamin-k_100g': instance.vitamin_k_100g,
+  'copper_100g': instance.copper_100g,
+  'manganese_100g': instance.manganese_100g,
+  'selenium_100g': instance.selenium_100g,
 };

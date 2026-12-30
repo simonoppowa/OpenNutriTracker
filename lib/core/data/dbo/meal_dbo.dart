@@ -89,7 +89,8 @@ class MealDBO extends HiveObject {
   /// niacin, micrograms for vitamins A, D and B12. Below it (null included)
   /// an Open Food Facts row still holds the raw grams the API sends, which
   /// #775 (`MealNutrimentsEntity.fromOffNutriments`) had copied through
-  /// unconverted.
+  /// unconverted. The nutrients from #1624 came later and are in the app's
+  /// units at every version.
   static const dataVersionOffMicronutrientsInAppUnits = 1;
 
   /// Stamped on every row [fromMealEntity] produces. Bump it, and add a

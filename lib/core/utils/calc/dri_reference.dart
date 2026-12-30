@@ -279,6 +279,88 @@ const Map<String, Map<_LifeStage, DriReference>> _driTable = {
     _LifeStage.f51to70: DriReference(amount: 14, unit: 'mg', basis: 'RDA'),
     _LifeStage.f71plus: DriReference(amount: 14, unit: 'mg', basis: 'RDA'),
   },
+  NutrientPanelKeys.thiamin: {
+    // IOM RDA (1998): men 1.2 mg, women 1.1 mg, all adult ages.
+    _LifeStage.m19to30: DriReference(amount: 1.2, unit: 'mg', basis: 'RDA'),
+    _LifeStage.m31to50: DriReference(amount: 1.2, unit: 'mg', basis: 'RDA'),
+    _LifeStage.m51to70: DriReference(amount: 1.2, unit: 'mg', basis: 'RDA'),
+    _LifeStage.m71plus: DriReference(amount: 1.2, unit: 'mg', basis: 'RDA'),
+    _LifeStage.f19to30: DriReference(amount: 1.1, unit: 'mg', basis: 'RDA'),
+    _LifeStage.f31to50: DriReference(amount: 1.1, unit: 'mg', basis: 'RDA'),
+    _LifeStage.f51to70: DriReference(amount: 1.1, unit: 'mg', basis: 'RDA'),
+    _LifeStage.f71plus: DriReference(amount: 1.1, unit: 'mg', basis: 'RDA'),
+  },
+  NutrientPanelKeys.riboflavin: {
+    // IOM RDA (1998): men 1.3 mg, women 1.1 mg, all adult ages.
+    _LifeStage.m19to30: DriReference(amount: 1.3, unit: 'mg', basis: 'RDA'),
+    _LifeStage.m31to50: DriReference(amount: 1.3, unit: 'mg', basis: 'RDA'),
+    _LifeStage.m51to70: DriReference(amount: 1.3, unit: 'mg', basis: 'RDA'),
+    _LifeStage.m71plus: DriReference(amount: 1.3, unit: 'mg', basis: 'RDA'),
+    _LifeStage.f19to30: DriReference(amount: 1.1, unit: 'mg', basis: 'RDA'),
+    _LifeStage.f31to50: DriReference(amount: 1.1, unit: 'mg', basis: 'RDA'),
+    _LifeStage.f51to70: DriReference(amount: 1.1, unit: 'mg', basis: 'RDA'),
+    _LifeStage.f71plus: DriReference(amount: 1.1, unit: 'mg', basis: 'RDA'),
+  },
+  NutrientPanelKeys.pantothenicAcid: {
+    // IOM AI (1998): 5 mg for all adults. There is no RDA.
+    _LifeStage.m19to30: DriReference(amount: 5, unit: 'mg', basis: 'AI'),
+    _LifeStage.m31to50: DriReference(amount: 5, unit: 'mg', basis: 'AI'),
+    _LifeStage.m51to70: DriReference(amount: 5, unit: 'mg', basis: 'AI'),
+    _LifeStage.m71plus: DriReference(amount: 5, unit: 'mg', basis: 'AI'),
+    _LifeStage.f19to30: DriReference(amount: 5, unit: 'mg', basis: 'AI'),
+    _LifeStage.f31to50: DriReference(amount: 5, unit: 'mg', basis: 'AI'),
+    _LifeStage.f51to70: DriReference(amount: 5, unit: 'mg', basis: 'AI'),
+    _LifeStage.f71plus: DriReference(amount: 5, unit: 'mg', basis: 'AI'),
+  },
+  NutrientPanelKeys.vitaminE: {
+    // IOM RDA (2000): 15 mg of alpha-tocopherol for all adults. EU labels
+    // state alpha-tocopherol equivalents, which also count other forms, so the
+    // panel can overstate a food labelled there.
+    _LifeStage.m19to30: DriReference(amount: 15, unit: 'mg', basis: 'RDA'),
+    _LifeStage.m31to50: DriReference(amount: 15, unit: 'mg', basis: 'RDA'),
+    _LifeStage.m51to70: DriReference(amount: 15, unit: 'mg', basis: 'RDA'),
+    _LifeStage.m71plus: DriReference(amount: 15, unit: 'mg', basis: 'RDA'),
+    _LifeStage.f19to30: DriReference(amount: 15, unit: 'mg', basis: 'RDA'),
+    _LifeStage.f31to50: DriReference(amount: 15, unit: 'mg', basis: 'RDA'),
+    _LifeStage.f51to70: DriReference(amount: 15, unit: 'mg', basis: 'RDA'),
+    _LifeStage.f71plus: DriReference(amount: 15, unit: 'mg', basis: 'RDA'),
+  },
+  NutrientPanelKeys.copper: {
+    // IOM RDA (2001): 900 µg for all adults.
+    _LifeStage.m19to30: DriReference(amount: 0.9, unit: 'mg', basis: 'RDA'),
+    _LifeStage.m31to50: DriReference(amount: 0.9, unit: 'mg', basis: 'RDA'),
+    _LifeStage.m51to70: DriReference(amount: 0.9, unit: 'mg', basis: 'RDA'),
+    _LifeStage.m71plus: DriReference(amount: 0.9, unit: 'mg', basis: 'RDA'),
+    _LifeStage.f19to30: DriReference(amount: 0.9, unit: 'mg', basis: 'RDA'),
+    _LifeStage.f31to50: DriReference(amount: 0.9, unit: 'mg', basis: 'RDA'),
+    _LifeStage.f51to70: DriReference(amount: 0.9, unit: 'mg', basis: 'RDA'),
+    _LifeStage.f71plus: DriReference(amount: 0.9, unit: 'mg', basis: 'RDA'),
+  },
+  NutrientPanelKeys.manganese: {
+    // IOM AI (2001): men 2.3 mg, women 1.8 mg. There is no RDA.
+    _LifeStage.m19to30: DriReference(amount: 2.3, unit: 'mg', basis: 'AI'),
+    _LifeStage.m31to50: DriReference(amount: 2.3, unit: 'mg', basis: 'AI'),
+    _LifeStage.m51to70: DriReference(amount: 2.3, unit: 'mg', basis: 'AI'),
+    _LifeStage.m71plus: DriReference(amount: 2.3, unit: 'mg', basis: 'AI'),
+    _LifeStage.f19to30: DriReference(amount: 1.8, unit: 'mg', basis: 'AI'),
+    _LifeStage.f31to50: DriReference(amount: 1.8, unit: 'mg', basis: 'AI'),
+    _LifeStage.f51to70: DriReference(amount: 1.8, unit: 'mg', basis: 'AI'),
+    _LifeStage.f71plus: DriReference(amount: 1.8, unit: 'mg', basis: 'AI'),
+  },
+  NutrientPanelKeys.selenium: {
+    // IOM RDA (2000): 55 µg for all adults.
+    _LifeStage.m19to30: DriReference(amount: 55, unit: 'µg', basis: 'RDA'),
+    _LifeStage.m31to50: DriReference(amount: 55, unit: 'µg', basis: 'RDA'),
+    _LifeStage.m51to70: DriReference(amount: 55, unit: 'µg', basis: 'RDA'),
+    _LifeStage.m71plus: DriReference(amount: 55, unit: 'µg', basis: 'RDA'),
+    _LifeStage.f19to30: DriReference(amount: 55, unit: 'µg', basis: 'RDA'),
+    _LifeStage.f31to50: DriReference(amount: 55, unit: 'µg', basis: 'RDA'),
+    _LifeStage.f51to70: DriReference(amount: 55, unit: 'µg', basis: 'RDA'),
+    _LifeStage.f71plus: DriReference(amount: 55, unit: 'µg', basis: 'RDA'),
+  },
+  // No rows for folate and vitamin K (#1624). The IOM's folate RDA is in DFE
+  // and its vitamin K AI rests on K1 intakes, while Open Food Facts gives
+  // total folate and all vitamin K.
 };
 
 /// Looks up the IOM reference intake for a given nutrient and user.

@@ -118,7 +118,7 @@ class ComputeRecipeNutritionUseCase {
     // while collapsing 48 traversals into 1.
     final acc = _NutrientAccumulator();
     for (final ingredient in ingredients) {
-      acc.addFrom(ingredient.snapshotMeal.nutriments, ingredient.convertedAmountG);
+      acc.addFrom(ingredient);
     }
 
     final per = acc.toEntityPerHundredG(totalWeightG);
@@ -130,12 +130,16 @@ class ComputeRecipeNutritionUseCase {
   }
 }
 
-/// Single-pass accumulator for the 24 nutrient fields tracked on
+/// Single-pass accumulator for the nutrient fields tracked on
 /// [MealNutrimentsEntity]. Each field has a running sum and a flag for
 /// "did any ingredient ever carry a non-null value for this field?". The
 /// flag drives the existing "hide unknown micros" UI behaviour: if every
 /// ingredient was silent on, say, vitamin B6, the recipe stays silent
 /// too rather than showing a misleading 0.
+///
+/// The nutrients from #1624 are stricter: one ingredient without a value or
+/// a weight leaves the recipe's unknown. Few foods carry them, and a sum of the ones
+/// that do would reach the Diary as a complete value.
 class _NutrientAccumulator {
   double _energyKcal = 0, _carbs = 0, _fat = 0, _protein = 0;
   double _sugars = 0, _satFat = 0, _fiber = 0;
@@ -152,8 +156,20 @@ class _NutrientAccumulator {
   bool _hasVitA = false, _hasVitC = false, _hasVitD = false;
   bool _hasVitB6 = false, _hasVitB12 = false, _hasNiacin = false;
 
-  void addFrom(MealNutrimentsEntity n, double convertedAmountG) {
-    final ratio = convertedAmountG / 100;
+  bool _anyAmount = false;
+  double? _thiamin = 0;
+  double? _riboflavin = 0;
+  double? _pantothenicAcid = 0;
+  double? _folateTotal = 0;
+  double? _vitE = 0;
+  double? _vitK = 0;
+  double? _copper = 0;
+  double? _manganese = 0;
+  double? _selenium = 0;
+
+  void addFrom(RecipeIngredientEntity ingredient) {
+    final n = ingredient.snapshotMeal.nutriments;
+    final ratio = ingredient.convertedAmountG / 100;
 
     if (n.energyKcal100 != null) _hasEnergy = true;
     _energyKcal += (n.energyKcal100 ?? 0) * ratio;
@@ -226,11 +242,33 @@ class _NutrientAccumulator {
 
     if (n.niacin100 != null) _hasNiacin = true;
     _niacin += (n.niacin100 ?? 0) * ratio;
+
+    // None of an ingredient adds nothing, whatever is known about it. An
+    // amount without a weight, as "2 servings" can be, adds an unknown one.
+    final none = ingredient.amount == 0;
+    final hasWeight = ratio > 0;
+    if (hasWeight) _anyAmount = true;
+    double? add(double? sum, double? per100) {
+      if (none) return sum;
+      if (sum == null || per100 == null || !hasWeight) return null;
+      return sum + per100 * ratio;
+    }
+
+    _thiamin = add(_thiamin, n.thiamin100);
+    _riboflavin = add(_riboflavin, n.riboflavin100);
+    _pantothenicAcid = add(_pantothenicAcid, n.pantothenicAcid100);
+    _folateTotal = add(_folateTotal, n.folateTotal100);
+    _vitE = add(_vitE, n.vitaminE100);
+    _vitK = add(_vitK, n.vitaminK100);
+    _copper = add(_copper, n.copper100);
+    _manganese = add(_manganese, n.manganese100);
+    _selenium = add(_selenium, n.selenium100);
   }
 
   MealNutrimentsEntity toEntityPerHundredG(double totalWeightG) {
     double? norm(double sum, bool anyPresent) =>
         anyPresent ? sum * 100 / totalWeightG : null;
+    double? strict(double? sum) => norm(sum ?? 0, _anyAmount && sum != null);
 
     return MealNutrimentsEntity(
       energyKcal100: norm(_energyKcal, _hasEnergy),
@@ -257,6 +295,15 @@ class _NutrientAccumulator {
       vitaminB6100: norm(_vitB6, _hasVitB6),
       vitaminB12100: norm(_vitB12, _hasVitB12),
       niacin100: norm(_niacin, _hasNiacin),
+      thiamin100: strict(_thiamin),
+      riboflavin100: strict(_riboflavin),
+      pantothenicAcid100: strict(_pantothenicAcid),
+      folateTotal100: strict(_folateTotal),
+      vitaminE100: strict(_vitE),
+      vitaminK100: strict(_vitK),
+      copper100: strict(_copper),
+      manganese100: strict(_manganese),
+      selenium100: strict(_selenium),
     );
   }
 }

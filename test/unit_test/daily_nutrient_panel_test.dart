@@ -301,8 +301,8 @@ void main() {
   });
 
   group('NutrientPanelKeys', () {
-    test('exposes all sixteen nutrient identifiers', () {
-      expect(NutrientPanelKeys.all, hasLength(16));
+    test('exposes all 23 nutrient identifiers', () {
+      expect(NutrientPanelKeys.all, hasLength(23));
       expect(
         NutrientPanelKeys.all.toSet(),
         equals(<String>{
@@ -322,6 +322,13 @@ void main() {
           NutrientPanelKeys.vitaminC,
           NutrientPanelKeys.vitaminB6,
           NutrientPanelKeys.niacin,
+          NutrientPanelKeys.thiamin,
+          NutrientPanelKeys.riboflavin,
+          NutrientPanelKeys.pantothenicAcid,
+          NutrientPanelKeys.vitaminE,
+          NutrientPanelKeys.copper,
+          NutrientPanelKeys.manganese,
+          NutrientPanelKeys.selenium,
         }),
       );
     });

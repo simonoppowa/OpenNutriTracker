@@ -192,6 +192,15 @@ class EditMealBloc extends Bloc<EditMealEvent, EditMealState> {
       vitaminC100: oldMealEntity.nutriments.vitaminC100,
       vitaminB6100: oldMealEntity.nutriments.vitaminB6100,
       niacin100: oldMealEntity.nutriments.niacin100,
+      thiamin100: oldMealEntity.nutriments.thiamin100,
+      riboflavin100: oldMealEntity.nutriments.riboflavin100,
+      pantothenicAcid100: oldMealEntity.nutriments.pantothenicAcid100,
+      folateTotal100: oldMealEntity.nutriments.folateTotal100,
+      vitaminE100: oldMealEntity.nutriments.vitaminE100,
+      vitaminK100: oldMealEntity.nutriments.vitaminK100,
+      copper100: oldMealEntity.nutriments.copper100,
+      manganese100: oldMealEntity.nutriments.manganese100,
+      selenium100: oldMealEntity.nutriments.selenium100,
     );
 
     final meal = MealEntity(

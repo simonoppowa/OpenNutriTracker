@@ -445,8 +445,9 @@ void main() {
       final lines = CsvDataExporter.intakesToCsv([
         _dbo('a', type: IntakeTypeDBO.lunch),
       ]).trim().split('\n');
+      final column = lines.first.split(',').indexOf('extra_meal');
       final old = lines
-          .map((line) => line.substring(0, line.lastIndexOf(',')))
+          .map((line) => line.split(',').take(column).join(','))
           .join('\n');
       expect(old, isNot(contains('extra_meal')));
 

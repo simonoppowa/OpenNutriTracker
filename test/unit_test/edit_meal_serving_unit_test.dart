@@ -253,6 +253,15 @@ void main() {
         vitaminC100: 50,
         vitaminB6100: 9,
         niacin100: 11,
+        thiamin100: 12,
+        riboflavin100: 13,
+        pantothenicAcid100: 14,
+        folateTotal100: 15,
+        vitaminE100: 16,
+        vitaminK100: 17,
+        copper100: 18,
+        manganese100: 19,
+        selenium100: 20,
       );
       const juice = MealEntity(
         code: '4061458245067',
@@ -283,6 +292,15 @@ void main() {
         expect(nutriments.vitaminC100, 50);
         expect(nutriments.vitaminB6100, 9);
         expect(nutriments.niacin100, 11);
+        expect(nutriments.thiamin100, 12);
+        expect(nutriments.riboflavin100, 13);
+        expect(nutriments.pantothenicAcid100, 14);
+        expect(nutriments.folateTotal100, 15);
+        expect(nutriments.vitaminE100, 16);
+        expect(nutriments.vitaminK100, 17);
+        expect(nutriments.copper100, 18);
+        expect(nutriments.manganese100, 19);
+        expect(nutriments.selenium100, 20);
       }
     });
   });

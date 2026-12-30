@@ -36,6 +36,15 @@ MealNutrimentsEntity _zeroExcept(String field, double? value) {
     vitaminB6100: of('vitaminB6100'),
     vitaminB12100: of('vitaminB12100'),
     niacin100: of('niacin100'),
+    thiamin100: of('thiamin100'),
+    riboflavin100: of('riboflavin100'),
+    pantothenicAcid100: of('pantothenicAcid100'),
+    folateTotal100: of('folateTotal100'),
+    vitaminE100: of('vitaminE100'),
+    vitaminK100: of('vitaminK100'),
+    copper100: of('copper100'),
+    manganese100: of('manganese100'),
+    selenium100: of('selenium100'),
   );
 }
 
@@ -64,6 +73,15 @@ const _fields = [
   'vitaminB6100',
   'vitaminB12100',
   'niacin100',
+  'thiamin100',
+  'riboflavin100',
+  'pantothenicAcid100',
+  'folateTotal100',
+  'vitaminE100',
+  'vitaminK100',
+  'copper100',
+  'manganese100',
+  'selenium100',
 ];
 
 void main() {

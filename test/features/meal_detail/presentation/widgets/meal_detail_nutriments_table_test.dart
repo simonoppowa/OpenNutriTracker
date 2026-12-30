@@ -114,4 +114,55 @@ void main() {
       expect(find.textContaining(l10nEn.sodiumLabel), findsNothing);
     });
   });
+
+  // #1624
+  testWidgets('lists the newer nutrients, a missing one as unknown', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      nutriments: const MealNutrimentsEntity(
+        energyKcal100: 250,
+        carbohydrates100: 40,
+        fat100: 2,
+        proteins100: 10,
+        sugars100: 1,
+        saturatedFat100: 1,
+        fiber100: 7,
+        thiamin100: 0.31,
+        riboflavin100: 0.32,
+        pantothenicAcid100: 0.33,
+        folateTotal100: 34,
+        vitaminE100: 0.35,
+        vitaminK100: 3.6,
+        copper100: 0.37,
+        manganese100: 2.38,
+      ),
+      showMicronutrients: true,
+    );
+
+    String valueOf(String label) {
+      final table = tester.widget<Table>(
+        find.ancestor(of: find.text(label), matching: find.byType(Table)),
+      );
+      for (final row in table.children) {
+        final [name, value] = [
+          for (final cell in row.children)
+            ((cell as Padding).child! as Text).data!,
+        ];
+        if (name == label) return value;
+      }
+      throw StateError('no row $label');
+    }
+
+    expect(valueOf(l10nEn.thiaminLabel), '0.31mg');
+    expect(valueOf(l10nEn.riboflavinLabel), '0.32mg');
+    expect(valueOf(l10nEn.pantothenicAcidLabel), '0.33mg');
+    expect(valueOf(l10nEn.folateTotalLabel), '34.0µg');
+    expect(valueOf(l10nEn.vitaminELabel), '0.35mg');
+    expect(valueOf(l10nEn.vitaminKLabel), '3.6µg');
+    expect(valueOf(l10nEn.copperLabel), '0.37mg');
+    expect(valueOf(l10nEn.manganeseLabel), '2.38mg');
+    expect(valueOf(l10nEn.seleniumLabel), missingNutrientPlaceholder);
+  });
 }
