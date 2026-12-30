@@ -69,6 +69,14 @@ void main() {
       expect(conflict(500, 0, 0, 0), 0);
     });
 
+    test('is judged the same for an energy that was rounded in kJ', () {
+      // 8 kcal are 33.47 kJ in the form, which is 7.9995 kcal again. The
+      // macros are 13 kcal, exactly the 5 kcal of rounding above it.
+      expect(conflict(8, 1, 1, 0), isNull);
+      expect(conflict(33.47 / 4.184, 1, 1, 0), isNull);
+      expect(conflict(7.9, 1, 1, 0), 13);
+    });
+
     test('is not named within the tolerance of food labels', () {
       expect(conflict(330, 50, 10, 10), isNull);
       // 330 is exactly 25% of 440 below it.

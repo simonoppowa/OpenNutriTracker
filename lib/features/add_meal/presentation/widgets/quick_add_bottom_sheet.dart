@@ -561,6 +561,16 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     );
   }
 
+  Widget _notice(BuildContext context, String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        color: Theme.of(context).colorScheme.error,
+      ),
+    ),
+  );
+
   Widget _form(BuildContext context, S s, bool usesKj) {
     final notAddedMessage = _notAddedMessage;
     final unusedValuesNotice = _unusedValuesNotice(s);
@@ -585,15 +595,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
               ),
             ),
             if (unusedValuesNotice != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Text(
-                  unusedValuesNotice,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                ),
-              ),
+              _notice(context, unusedValuesNotice),
             _field(
               controller: _titleController,
               identifier: 'quick-add-title',
@@ -636,28 +638,12 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
             ..._moreNutrients(context, s),
             const SizedBox(height: 16),
             if (notAddedMessage != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    notAddedMessage,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
+              Semantics(
+                liveRegion: true,
+                child: _notice(context, notAddedMessage),
               ),
             if (macrosMismatchNotice != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Text(
-                  macrosMismatchNotice,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                ),
-              ),
+              _notice(context, macrosMismatchNotice),
             Semantics(
               identifier: 'quick-add-submit',
               child: FilledButton(

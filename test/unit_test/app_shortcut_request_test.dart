@@ -182,6 +182,7 @@ void main() {
 
     // The form converts to kJ by itself, so the action must ask for kcal.
     expect(swift, contains('title: "Energy (kcal)"'));
+    expect(swift, contains('description: "Always in kcal.'));
 
     final meals = RegExp(r'case (\w+(?:, \w+)+)').firstMatch(swift)![1]!;
     expect(meals.split(', '), IntakeTypeEntity.values.map((e) => e.key));
