@@ -19,9 +19,9 @@ typedef StreakWidgetDay = ({int streak, bool counted});
 /// for the snapshot's day and, while nothing more is logged, for the two
 /// days after it. Food is only logged in the app, and opening the app
 /// rewrites this. Food logged ahead for a day is left out on that day on
-/// purpose: it would make a day that has just started look done. No later day
-/// can differ from the last one: a streak needs the day itself or the day
-/// before.
+/// purpose: it would make a day that has just started look done. Without food
+/// logged ahead, no later day can differ from the last one: a streak needs the
+/// day itself or the day before.
 ///
 /// With rest days on, there is one more day for each that can be saved, and
 /// food logged ahead decides about its day once that day is over. Without it,
@@ -39,6 +39,8 @@ class StreakWidgetSnapshot {
       'com.opennutritracker.ont.opennutritracker.StreakWidgetProvider';
 
   /// How many days ahead food logged ahead is looked at with rest days on.
+  /// Food planned later than that is left out: if the app stays closed until
+  /// then, the widget can differ from Trends until it is opened.
   static const _plannedDays = 14;
 
   /// The last day whose tracked days [StreakWidgetSnapshot.fromTrackedDays]
