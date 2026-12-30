@@ -1,10 +1,13 @@
 package com.opennutritracker.ont.opennutritracker
 
 import android.app.LocaleManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.LocaleList
+import android.provider.Settings
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -181,6 +184,7 @@ class MainActivity : FlutterFragmentActivity() {
                     "hasMicrophone" -> result.success(
                         packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE),
                     )
+                    "openAppSettings" -> result.success(openAppSettings())
                     else -> result.notImplemented()
                 }
             }
@@ -240,6 +244,23 @@ class MainActivity : FlutterFragmentActivity() {
         openedFileListener = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
+
+    /**
+     * Opens this app's page in the system settings, where a denied permission
+     * can be allowed again. False when the device has no such page.
+     */
+    private fun openAppSettings(): Boolean =
+        try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", packageName, null),
+                ),
+            )
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
+        }
 
     /**
      * Runs a Health Connect read and answers [result] with its outcome, mapping

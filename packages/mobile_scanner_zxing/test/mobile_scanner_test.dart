@@ -124,6 +124,10 @@ void main() {
       await open(tester);
 
       expect(find.text('Camera permission denied.'), findsOneWidget);
+      expect(
+        controller.value.error!.errorCode,
+        MobileScannerErrorCode.permissionDenied,
+      );
       expect(controller.value.hasCameraPermission, isFalse);
       await close(tester);
     });
@@ -134,6 +138,10 @@ void main() {
       camera.error = PlatformException(code: 'inUse', message: 'Camera in use');
       await open(tester);
       expect(find.text('Camera in use'), findsOneWidget);
+      expect(
+        controller.value.error!.errorCode,
+        MobileScannerErrorCode.genericError,
+      );
       // The screens restart the camera only when this is true.
       expect(controller.value.hasCameraPermission, isTrue);
 

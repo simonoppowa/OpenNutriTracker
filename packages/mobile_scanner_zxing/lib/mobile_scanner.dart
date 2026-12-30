@@ -72,6 +72,21 @@ Barcode _barcodeOf(Code code) {
   };
 }
 
+enum MobileScannerErrorCode { genericError, permissionDenied }
+
+class MobileScannerException implements Exception {
+  const MobileScannerException({required this.errorCode, this.errorDetails});
+
+  final MobileScannerErrorCode errorCode;
+  final MobileScannerErrorDetails? errorDetails;
+}
+
+class MobileScannerErrorDetails {
+  const MobileScannerErrorDetails({this.message});
+
+  final String? message;
+}
+
 class MobileScannerState {
   const MobileScannerState._({
     this.hasCameraPermission = false,
@@ -88,7 +103,7 @@ class MobileScannerState {
   /// Whether the camera should be open while a [MobileScanner] is on screen.
   final bool isRunning;
   final CameraLensDirection lens;
-  final String? error;
+  final MobileScannerException? error;
 }
 
 class MobileScannerController extends ValueNotifier<MobileScannerState> {
@@ -151,11 +166,18 @@ class MobileScannerController extends ValueNotifier<MobileScannerState> {
       MobileScannerState._(
         hasCameraPermission: !isDenied,
         lens: value.lens,
-        error: isDenied
-            ? 'Camera permission denied.'
-            : error is CameraException
-            ? error.description ?? error.code
-            : '$error',
+        error: MobileScannerException(
+          errorCode: isDenied
+              ? MobileScannerErrorCode.permissionDenied
+              : MobileScannerErrorCode.genericError,
+          errorDetails: MobileScannerErrorDetails(
+            message: isDenied
+                ? 'Camera permission denied.'
+                : error is CameraException
+                ? error.description ?? error.code
+                : '$error',
+          ),
+        ),
       ),
     );
   }
@@ -194,14 +216,14 @@ class MobileScanner extends StatelessWidget {
       valueListenable: controller,
       builder: (context, state, _) {
         if (!state.isRunning) return const SizedBox.expand();
-        if (state.error case final error?) {
+        if (state.error?.errorDetails?.message case final message?) {
           return Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               spacing: 16,
               children: [
                 const Icon(Icons.error, color: Colors.white),
-                Text(error, style: const TextStyle(color: Colors.white)),
+                Text(message, style: const TextStyle(color: Colors.white)),
               ],
             ),
           );

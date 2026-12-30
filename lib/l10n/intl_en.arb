@@ -3033,5 +3033,21 @@
       "unit": {"type": "String"}
     }
   },
-  "macroGoalGramsAllZero": "Set at least one macro above 0 g."
+  "macroGoalGramsAllZero": "Set at least one macro above 0 g.",
+  "scannerCameraDeniedTitle": "Camera access is off",
+  "@scannerCameraDeniedTitle": {
+    "description": "Title in place of the camera picture on the barcode scanner while the app may not use the camera."
+  },
+  "scannerCameraDeniedHint": "Allow the camera in the system settings to scan, or type the barcode below.",
+  "@scannerCameraDeniedHint": {
+    "description": "Under 'Camera access is off', above the 'Open settings' button. The 'Type code manually' button is at the bottom of the screen."
+  },
+  "scannerOpenSettingsButton": "Open settings",
+  "@scannerOpenSettingsButton": {
+    "description": "Button that opens this app's page in the phone's system settings."
+  },
+  "scannerOpenSettingsFailed": "Couldn't open the settings.",
+  "@scannerOpenSettingsFailed": {
+    "description": "Shown when the 'Open settings' button on the barcode scanner could not open the phone's system settings."
+  }
 }
