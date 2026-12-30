@@ -342,7 +342,7 @@ Calculation utilities live in `lib/core/utils/calc/`:
 - **TDEE** — `TDEECalc.getTDEEKcal()`: IOM 2005 by default, or Mifflin-St Jeor 1990 × an EFSA activity level if chosen in Settings (`ConfigDBO.energyEquation`; [sources](docs/tdee-mifflin-st-jeor-verification.md)).
 - **Calorie goal** — TDEE + weight-goal adjustment (±500 kcal) + optional user kcal offset + today's burned activity kcal. A fixed goal set in Settings (`ConfigDBO.userFixedKcalGoal`, 500–10000 kcal) replaces the first three terms; activity kcal is still added.
 - **Macro defaults** — 60% carbs / 25% fat / 15% protein of total kcal goal. Per-macro overrides stored in `ConfigEntity`. Gram goals (`MacroGramGoals`, #642) replace the split when set: they ignore the kcal goal, and activities add no macros to them. Each `TrackedDayDBO` records which mode its macro goals were set in (`macroGoalsInGrams`); activity credit follows the row, not the current setting.
-- **Weekday targets** — `ConfigEntity.kcalSchedule.targetOn(day)` (kcal; weekday or date) replaces that day's goal, a fixed one too; activities still add. Unless the day is now, pass it to `getKcalGoal(day:)`.
+- **Weekday targets** — `kcalSchedule.targetOn(day)` (weekday or date) replaces that day's goal, a fixed one too; activities still add. Unless the day is now, pass it to `getKcalGoal(day:)`.
 - **MET** — `MetCalc` converts MET × weight × hours to burned kcal for activities.
 
 ### Data export / import
