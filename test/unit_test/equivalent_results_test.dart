@@ -127,6 +127,30 @@ void main() {
       expect(_all([full, thin]), ['full']);
     });
 
+    test('a search hit, which has no serving, gives way to the full record '
+        'with the same nutrients', () {
+      final full = _food('full', servingQuantity: 150, detailed: true);
+
+      expect(_all([_food('hit'), full]), ['full']);
+      expect(_all([_food('hit'), full], logged: {mealSearchKey(full)}), [
+        'full',
+      ]);
+      expect(_all([_food('hit', nutriments: _fullFat), full]), ['hit', 'full']);
+    });
+
+    test('a variant keeps the place its source gave it', () {
+      expect(
+        _all([
+          _food('a'),
+          _food('milbona', brands: 'Milbona'),
+          _food('a-again'),
+          _food('ehrmann', brands: 'Ehrmann'),
+          _food('fat', nutriments: _fullFat),
+        ]),
+        ['a', 'milbona', 'ehrmann', 'fat'],
+      );
+    });
+
     test('one that knows more stands in for several that differ', () {
       expect(
         _all([
