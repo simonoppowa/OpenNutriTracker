@@ -225,7 +225,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "Bu yemeği kullanan tüm günlük girişleri de kaldırılacak.",
   "customMealsDeleteConfirmTitle": "Özel yemek silinsin mi?",
   "customMealsEmptyLabel": "Henüz özel yemek kaydedilmedi.",
   "dailyKcalAdjustmentLabel": "Günlük Kcal ayarı:",
@@ -269,17 +268,6 @@
   "dialogOKLabel": "TAMAM",
   "diaryFutureDateWarning": "Gelecekteki bir tarihi düzenliyorsunuz",
   "diaryLabel": "Günlük",
-  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} kcal",
-  "@diaryMealKcalConsumedOfTarget": {
-    "placeholders": {
-      "consumed": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
   "diaryNutrientPanelDataDisclaimer": "Yalnızca kaydettiğin öğünlerde takip edilen besinler burada toplanır. Bir değeri eksik olan öğün o besine katkıda bulunmaz — bu nedenle toplamlar olduğundan az görünebilir.",
   "diaryNutrientPanelTitle": "Bugünün besinleri",
   "driPanelInfoTitle": "Referans alım",
@@ -547,15 +535,12 @@
   "onboardingActivityQuestionSubtitle": "Ne kadar aktifsiz? (antrenmanlar hariç)",
   "onboardingAdultEquationNotice": "Kalori hedefleri yetişkin referans denklemleriyle hesaplanır. 19 yaş altındaysanız sonucu bir doktora veya diyetisyene danışın.",
   "onboardingBirthdayHint": "Tarih Girin",
-  "onboardingBirthdayQuestionSubtitle": "Doğum gününüz ne zaman?",
   "onboardingBlockedActivitySnack": "Devam etmek için aktivite seviyenizi seçin",
   "onboardingBlockedBodySnack": "Devam etmek için geçerli bir boy ve kilo girin",
   "onboardingBlockedDemoPolicySnack": "Demoyu denemek için gizlilik politikasını kabul edin",
   "onboardingBlockedGoalSnack": "Devam etmek için kilo hedefinizi seçin",
   "onboardingBlockedOverviewSnack": "Bazı bilgiler eksik. Geri dönüp önceki adımları tamamlayın.",
   "onboardingBlockedPolicySnack": "Devam etmek için gizlilik politikasını kabul edin",
-  "onboardingBlockedProfileSnack": "Devam etmek için cinsiyetinizi seçin ve doğum tarihinizi girin",
-  "onboardingEnterBirthdayLabel": "Doğum Günü",
   "onboardingGenderQuestionSubtitle": "Cinsiyetiniz nedir?",
   "onboardingGoalQuestionSubtitle": "Mevcut kilo hedefiniz nedir?",
   "onboardingFoodSourcesEnabledCount": "{total} kaynaktan {enabled} tanesi etkin",
@@ -1161,17 +1146,6 @@
   "customMealsMergeChooseSurvivorTitle": "Hangisi kalsın?",
   "customMealsMergeContinueAction": "Devam et",
   "customMealsMergeConfirmTitle": "Özel yiyecekler birleştirilsin mi?",
-  "customMealsMergeConfirmContent": "Bu işlem, {loser} ile kaydedilen tüm girdileri değiştirip {winner} olarak gösterir ve {loser} özel yiyeceklerinden kaldırılır. Bu işlem geri alınamaz.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "Birleştir",
   "customMealsMergeSuccessSnackbarOne": "Birleştirildi — {winner} artık 1 kayda sahip.",
   "@customMealsMergeSuccessSnackbarOne": {
@@ -1267,22 +1241,6 @@
   "aiAssistProviderOwnServerLabel": "Kendi sunucunuz",
   "aiAssistEndpointFieldLabel": "Sunucu adresi",
   "aiAssistModelFieldLabel": "Model adı",
-  "aiAssistDisclosureOwnServerSecure": "Adres kaydedildiğinde, çoklu ekleme ekranında yazdığınız metin ve orada okutmayı seçtiğiniz her fotoğraf {host} adresine — kendi işlettiğiniz bir sunucuya — gönderilir. Bunu hiçbir üçüncü taraf almaz; projenin o makineyle bir ilişkisi yoktur ve neyi sakladığı konusunda hiçbir söz veremez. Bağlantı şifrelidir.",
-  "@aiAssistDisclosureOwnServerSecure": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiAssistDisclosureOwnServerPlaintext": "Adres kaydedildiğinde, çoklu ekleme ekranında yazdığınız metin ve orada okutmayı seçtiğiniz her fotoğraf {host} adresine — kendi işlettiğiniz bir sunucuya — gönderilir. Bunu hiçbir üçüncü taraf almaz; projenin o makineyle bir ilişkisi yoktur ve neyi sakladığı konusunda hiçbir söz veremez. Bu adres düz HTTP olduğundan bağlantı şifreli değildir: bu telefonla o sunucu arasındaki ağda bulunan her şey gönderilenleri okuyabilir.",
-  "@aiAssistDisclosureOwnServerPlaintext": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "aiAssistEndpointInvalidLabel": "http:// veya https:// ile başlayan bir adres girin.",
   "aiAssistModelRequiredLabel": "Bu sunucunun kullanacağı model adını girin.",
   "aiAssistEndpointPublicPlaintextLabel": "Bu adres herkese açık ve şifresiz olduğundan oraya giden istekler reddedilir. https veya özel bir adres kullanın.",

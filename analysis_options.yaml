@@ -17,6 +17,8 @@ analyzer:
     - build/**
     - android/**
     - ios/**
+    # Has its own dependencies: `just check_fdroid_scanner` analyzes it.
+    - packages/**
   errors:
     # Flutter 3.50 deprecates package:flutter/material.dart and cupertino.dart
     # for the separate material_ui / cupertino_ui packages. Every screen imports

@@ -75,6 +75,10 @@ class _FakeGetIntakeUsecase implements GetIntakeUsecase {
   Future<List<IntakeEntity>> getRecentIntake() async => _recentIntake;
 
   @override
+  Future<List<IntakeEntity>> getRecentIntakeIncludingHidden() async =>
+      _recentIntake;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('Unexpected call: ${invocation.memberName}');
 }
@@ -499,6 +503,18 @@ void main() {
       await _search(tester, 'banana');
 
       expect(_top(tester, 'Banana'), lessThan(_top(tester, 'Ripe banana')));
+    });
+
+    testWidgets('a generic food ranks above a product of the same name '
+        '(#1326)', (tester) async {
+      await _register();
+      _repository
+        ..offResults = [_meal('BANANA', MealSourceEntity.off)]
+        ..fdcResults = [_meal('Banana, raw', MealSourceEntity.fdc)];
+
+      await _search(tester, 'banana');
+
+      expect(_top(tester, 'Banana, raw'), lessThan(_top(tester, 'BANANA')));
     });
 
     testWidgets('one provider down: the logged food still leads, with the '

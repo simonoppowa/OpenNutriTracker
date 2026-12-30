@@ -67,5 +67,6 @@ Future<void> main() async {
     config.usesKilojoules,
     config.useMaterialYou,
     config.accentColor,
+    compactLayout: config.compactLayout,
   );
 }

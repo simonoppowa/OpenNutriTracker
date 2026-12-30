@@ -8,7 +8,9 @@ import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/utils/calc/logged_time.dart';
 import 'package:opennutritracker/core/utils/csv_row_parser.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
+import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 import 'package:opennutritracker/core/utils/web_url.dart';
+import 'package:opennutritracker/core/utils/strict_import_values.dart';
 
 /// Serializes the three exportable Hive datasets (intakes, user activities,
 /// tracked days) to flat CSV alongside the existing JSON export. The same
@@ -77,6 +79,18 @@ class CsvDataExporter {
     // Mirrors `IntakeDBO.loggedUtcOffsetMinutes`: the zone `date_time` was
     // logged in. Absent from files of builds up to 2.7.0.
     'logged_utc_offset_minutes',
+    // Where the food comes from: `MealDBO.detailed`, without which a
+    // corrected Open Food Facts product is replaced by the original when
+    // opened, `backendSource`, without which every other database is
+    // credited to FoodData Central, and `machineTranslatedName`. Absent
+    // from files of builds up to 2.7.0.
+    'meal_detailed',
+    'meal_backend_source',
+    'meal_machine_translated_name',
+    // Appended last for the same reason. The name of the extra meal the
+    // entry is in (#1562); `type` is then `snack`, which is where a build
+    // without this column lists it.
+    'extra_meal',
   ];
 
   static const userActivityColumns = <String>[
@@ -108,6 +122,8 @@ class CsvDataExporter {
     'fat_tracked',
     'protein_goal',
     'protein_tracked',
+    // Appended for #642, so older readers still find their columns.
+    'macro_goals_in_grams',
   ];
 
   /// Build the intakes CSV string from a list of [IntakeDBO]. Each row
@@ -169,6 +185,10 @@ class CsvDataExporter {
         _num(n.niacin100),
         _num(meal.dataVersion?.toDouble()),
         _offsetCell(intake.dateTime, intake.loggedUtcOffsetMinutes),
+        _flag(meal.detailed),
+        _cell(meal.backendSource),
+        _flag(meal.machineTranslatedName),
+        _cell(ExtraMealName.clean(intake.extraMeal)),
       ];
       buf.writeln(cells.join(','));
     }
@@ -223,6 +243,7 @@ class CsvDataExporter {
         _num(d.fatTracked),
         _num(d.proteinGoal),
         _num(d.proteinTracked),
+        _flag(d.macroGoalsInGrams),
       ];
       buf.writeln(cells.join(','));
     }
@@ -277,9 +298,13 @@ class CsvDataExporter {
         servingUnit: _nullable(row['meal_serving_unit']),
         servingSize: _nullable(row['meal_serving_size']),
         source: _parseMealSource(row['meal_source']),
+        detailed: _parseFlag(row['meal_detailed']),
+        backendSource: _nullable(row['meal_backend_source']),
+        machineTranslatedName: _parseFlag(row['meal_machine_translated_name']),
         nutriments: nutriments,
         dataVersion: _double(row['meal_data_version'])?.toInt(),
       );
+      _checkDate(row, 'date_time');
       final loggedAt = _loggedAt(row, 'date_time');
       out.add(
         IntakeDBO(
@@ -290,6 +315,7 @@ class CsvDataExporter {
           meal: meal,
           dateTime: LoggedTime.momentOfText(loggedAt),
           loggedUtcOffsetMinutes: LoggedTime.offsetOfText(loggedAt),
+          extraMeal: ExtraMealName.clean(row['extra_meal']),
         ),
       );
     }
@@ -316,6 +342,7 @@ class CsvDataExporter {
         tags,
         _parsePhysicalActivityType(row['type']),
       );
+      _checkDate(row, 'date');
       final loggedAt = _loggedAt(row, 'date');
       out.add(
         UserActivityDBO(
@@ -342,9 +369,10 @@ class CsvDataExporter {
     final out = <TrackedDayDBO>[];
     for (var i = 1; i < rows.length; i++) {
       final row = _zip(header, rows[i]);
+      _checkDate(row, 'day');
       out.add(
         TrackedDayDBO(
-          day: DateTime.parse(row['day'] ?? ''),
+          day: DateTime.parse((row['day'] ?? '').trim()),
           calorieGoal: _double(row['calorie_goal']) ?? 0,
           caloriesTracked: _double(row['calories_tracked']) ?? 0,
           carbsGoal: _double(row['carbs_goal']),
@@ -353,6 +381,7 @@ class CsvDataExporter {
           fatTracked: _double(row['fat_tracked']),
           proteinGoal: _double(row['protein_goal']),
           proteinTracked: _double(row['protein_tracked']),
+          macroGoalsInGrams: _parseFlag(row['macro_goals_in_grams']),
         ),
       );
     }
@@ -361,12 +390,12 @@ class CsvDataExporter {
 
   // --- Internals -----------------------------------------------------------
 
-  static List<List<String>> _parseRows(String csv) {
-    final lines = csv.split(RegExp(r'\r?\n')).where((l) => l.trim().isNotEmpty);
-    return lines
-        .map((l) => CsvRowParser.splitRow(l).map((c) => c.trim()).toList())
-        .toList();
-  }
+  /// Throws a [FormatException] for a row whose quotes do not pair up: the
+  /// rows after it may be part of it.
+  static List<List<String>> _parseRows(String csv) => [
+    for (final row in CsvRowParser.splitRows(csv))
+      row ?? (throw const FormatException('Quotes do not pair up')),
+  ];
 
   static String _offsetCell(DateTime stored, int? loggedOffsetMinutes) =>
       '${LoggedTime.exportOffset(stored, loggedOffsetMinutes) ?? ''}';
@@ -374,20 +403,21 @@ class CsvDataExporter {
   /// The time in [column] with the row's offset, for [LoggedTime].
   static String _loggedAt(Map<String, String> row, String column) =>
       LoggedTime.withOffset(
-        row[column] ?? '',
+        (row[column] ?? '').trim(),
         _double(row['logged_utc_offset_minutes']),
       );
 
   static Map<String, String> _zip(List<String> header, List<String> row) {
     final map = <String, String>{};
     for (var i = 0; i < header.length && i < row.length; i++) {
-      map[header[i].toLowerCase()] = row[i];
+      map[header[i].trim().toLowerCase()] = row[i];
     }
     return map;
   }
 
   /// Quote a cell when it contains a character that would break naive CSV
-  /// parsing (`,`, `"`, `\n`, or `\r`). Embedded quotes are escaped by
+  /// parsing (`,`, `"`, `\n`, or `\r`), or has whitespace around it, which
+  /// is only kept inside quotes. Embedded quotes are escaped by
   /// doubling, matching the convention `CsvRowParser` already understands.
   /// Null values render as an empty cell.
   static String _cell(String? value) {
@@ -395,7 +425,8 @@ class CsvDataExporter {
     final needsQuoting = value.contains(',') ||
         value.contains('"') ||
         value.contains('\n') ||
-        value.contains('\r');
+        value.contains('\r') ||
+        value != value.trim();
     if (!needsQuoting) return value;
     final escaped = value.replaceAll('"', '""');
     return '"$escaped"';
@@ -416,11 +447,16 @@ class CsvDataExporter {
   }
 
   /// [CsvRowParser.parseDoubleOrNull], but a value that parses to a
-  /// non-finite number (`Infinity`, `NaN`) is an error rather than a
-  /// number: Dart parses those words, yet no export writes them, and
+  /// non-finite number (`1e999`, `NaN`) is an error rather than a
+  /// number: Dart parses those, yet no export writes them, and
   /// stored on the device one would make the next JSON export throw. The
   /// import rejects the whole archive for it, before writing anything.
+  ///
+  /// `Infinity` is the exception. Builds up to 2.4.0 wrote that word for an
+  /// infinite value they had stored, and their backups must import in full,
+  /// so it reads as the empty cell [_num] writes for one today.
   static double? _double(String? raw) {
+    if (raw == 'Infinity' || raw == '-Infinity') return null;
     final value = CsvRowParser.parseDoubleOrNull(raw);
     if (value != null && !value.isFinite) {
       throw FormatException('Not a finite number', raw);
@@ -428,10 +464,39 @@ class CsvDataExporter {
     return value;
   }
 
+  /// A nullable flag as `1` or `0`: a spreadsheet rewrites `true` in its own
+  /// language (`WAHR`), but leaves a number alone.
+  static String _flag(bool? value) => switch (value) {
+    null => '',
+    true => '1',
+    false => '0',
+  };
+
+  /// Reads [_flag] back, and `true` or `false` from other tools. Null when
+  /// the column or its value is missing.
+  static bool? _parseFlag(String? raw) => switch (raw?.trim().toLowerCase()) {
+    'true' => true,
+    'false' => false,
+    final value => switch (_double(value)) {
+      null => null,
+      final number => number != 0,
+    },
+  };
+
   static String? _nullable(String? cell) {
     if (cell == null) return null;
     if (cell.isEmpty) return null;
     return cell;
+  }
+
+  /// Throws a [FormatException] when [column] holds no date, or one that
+  /// does not exist: `DateTime.parse` reads 2026-02-30 as 2 March. Rejects
+  /// the archive, like [_double].
+  static void _checkDate(Map<String, String> row, String column) {
+    final text = (row[column] ?? '').trim();
+    if (StrictImportValues.tryParseDate(text) == null) {
+      throw FormatException('Not an existing date', text);
+    }
   }
 
   static IntakeTypeDBO _parseIntakeType(String? raw) {

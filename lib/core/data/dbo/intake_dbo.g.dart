@@ -24,13 +24,14 @@ class IntakeDBOAdapter extends TypeAdapter<IntakeDBO> {
       meal: fields[4] as MealDBO,
       dateTime: fields[5] as DateTime,
       loggedUtcOffsetMinutes: (fields[6] as num?)?.toInt(),
+      extraMeal: fields[7] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, IntakeDBO obj) {
     writer
-      ..writeByte(7)
+      ..writeByte(8)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -44,7 +45,9 @@ class IntakeDBOAdapter extends TypeAdapter<IntakeDBO> {
       ..writeByte(5)
       ..write(obj.dateTime)
       ..writeByte(6)
-      ..write(obj.loggedUtcOffsetMinutes);
+      ..write(obj.loggedUtcOffsetMinutes)
+      ..writeByte(7)
+      ..write(obj.extraMeal);
   }
 
   @override
@@ -74,6 +77,7 @@ IntakeDBO _$IntakeDBOFromJson(Map<String, dynamic> json) => IntakeDBO(
   loggedUtcOffsetMinutes: LoggedTime.offsetOfText(
     IntakeDBO._loggedAtText(json, 'loggedUtcOffsetMinutes') as String,
   ),
+  extraMeal: json['extraMeal'] as String?,
 );
 
 Map<String, dynamic> _$IntakeDBOToJson(IntakeDBO instance) => <String, dynamic>{
@@ -83,6 +87,7 @@ Map<String, dynamic> _$IntakeDBOToJson(IntakeDBO instance) => <String, dynamic>{
   'type': _$IntakeTypeDBOEnumMap[instance.type]!,
   'meal': instance.meal,
   'dateTime': instance.dateTime.toIso8601String(),
+  'extraMeal': ?instance.extraMeal,
 };
 
 const _$IntakeTypeDBOEnumMap = {

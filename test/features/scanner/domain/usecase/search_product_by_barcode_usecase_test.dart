@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_
 import 'package:opennutritracker/core/data/data_source/custom_meal_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_nutriments_dbo.dart';
+import 'package:opennutritracker/core/utils/barcode_validator.dart';
 import 'package:opennutritracker/features/add_meal/data/repository/products_repository.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -128,6 +129,17 @@ void main() {
         expect(repo.getOFFProductByBarcodeCalls, 0);
       },
     );
+
+    test('a 12-digit code finds what is stored under its 13-digit form', () {
+      cachedOffMealDataSource.entries.add(
+        _offCacheDbo(code: '0049000006346', name: 'Cached'),
+      );
+
+      expect(useCase.findStored('049000006346')?.name, 'Cached');
+      expect(useCase.findStored('149000006346'), isNull);
+      // Only a UPC-A code is the same code with a zero in front.
+      expect(useCase.findStored('49000006346'), isNull);
+    });
 
     test('caches the OFF result on a successful network lookup', () async {
       repo.barcodeResult = MealEntity(
@@ -317,7 +329,9 @@ class _FakeRemoteSearchCacheDataSource implements RemoteSearchCacheDataSource {
   @override
   MealDBO? getDetailedByBarcode(String barcode) {
     for (final m in entries) {
-      if (m.code == barcode && (m.detailed ?? false)) return m;
+      final code = m.code;
+      if (code == null || !(m.detailed ?? false)) continue;
+      if (barcodeKey(code) == barcodeKey(barcode)) return m;
     }
     return null;
   }

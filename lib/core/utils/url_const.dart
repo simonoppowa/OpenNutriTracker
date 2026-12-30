@@ -48,6 +48,12 @@ class URLConst {
   // can verify each number we show against its peer-reviewed source.
   static const sourceEnergyIomDriURL =
       "https://nap.nationalacademies.org/catalog/10490";
+  // The alternative energy equation (#1311): the resting-energy equation and
+  // the activity levels it is multiplied by.
+  static const sourceEnergyMifflin1990URL =
+      "https://doi.org/10.1093/ajcn/51.2.241";
+  static const sourceEnergyEfsa2013URL =
+      "https://doi.org/10.2903/j.efsa.2013.3005";
   // Per-nutrient reference intakes shown on the diary's daily nutrient
   // panel (fibre, iron, calcium, vitamins, etc.) come from this Summary
   // Report, which covers the broader DRI tables — distinct from the

@@ -49,8 +49,9 @@ class UserDBO extends HiveObject {
   });
 
   /// The direction the calorie goal really has. A weekly rate replaces
-  /// [goal] in `CalorieGoalCalc.getKcalGoalAdjustment`, and nothing keeps the
-  /// two in step: "Maintain Weight" with +0.5 kg a week is a surplus.
+  /// [goal] in `CalorieGoalCalc.getKcalGoalAdjustment`, and the two can
+  /// disagree when the rate was set last: "Maintain Weight" with +0.5 kg a
+  /// week is a surplus.
   UserWeightGoalDBO get effectiveGoal => switch (weeklyWeightGoalKg) {
     null => goal,
     > 0 => UserWeightGoalDBO.gainWeight,
