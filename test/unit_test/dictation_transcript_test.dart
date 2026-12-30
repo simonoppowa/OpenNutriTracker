@@ -37,4 +37,43 @@ void main() {
     expect(t.hasSpeech, isFalse);
     expect(t.text, 'toast');
   });
+
+  group('a line break the user typed', () {
+    String dictate(String typed, [String words = '150 g chicken']) =>
+        (DictationTranscript(prefix: typed)..update(words, isFinal: true)).text;
+
+    test('stays before what is dictated', () {
+      expect(dictate('200 g rice\n'), '200 g rice\n150 g chicken');
+      expect(dictate('200 g rice \n '), '200 g rice\n150 g chicken');
+      expect(dictate('200 g rice\r\n'), '200 g rice\n150 g chicken');
+      expect(dictate('200 g rice\n\n'), '200 g rice\n\n150 g chicken');
+    });
+
+    test('inside the text stays, and dictation goes to the end', () {
+      expect(dictate('200 g rice\n2 eggs'), '200 g rice\n2 eggs 150 g chicken');
+    });
+
+    test('alone in the field adds nothing', () {
+      expect(dictate('\n'), '150 g chicken');
+    });
+
+    test('stays while the recognizer corrects itself', () {
+      final t = DictationTranscript(prefix: '200 g rice\n');
+      expect(t.text, '200 g rice\n');
+      t.update('150 g kitchen', isFinal: false);
+      expect(t.text, '200 g rice\n150 g kitchen');
+      t.update('150 g chicken', isFinal: false);
+      expect(t.text, '200 g rice\n150 g chicken');
+      t.commitPartial();
+      expect(t.text, '200 g rice\n150 g chicken');
+      expect(t.spoken, '150 g chicken');
+    });
+
+    test('stays when nothing is said', () {
+      final t = DictationTranscript(prefix: '200 g rice\n')
+        ..update('  ', isFinal: true);
+      expect(t.hasSpeech, isFalse);
+      expect(t.text, '200 g rice\n');
+    });
+  });
 }

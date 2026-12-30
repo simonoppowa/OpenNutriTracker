@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/scanner/data/product_not_found_exception.dart';
 import 'package:opennutritracker/features/scanner/domain/usecase/search_product_by_barcode_usecase.dart';
@@ -41,11 +45,43 @@ void main() {
       expect(state.type, ScannerFailedStateType.productNotFound);
     });
 
+    test(
+        'a barcode not found because Open Food Facts is switched off says '
+        'so (#946)', () async {
+      final state = await scanFailingWith(OffDisabledException());
+
+      expect(state.type, ScannerFailedStateType.offDisabled);
+    });
+
     test('any other failure reports a generic error', () async {
       final state = await scanFailingWith(Exception('OFF HTTP 500'));
 
       expect(state.type, ScannerFailedStateType.error);
     });
+
+    for (final MapEntry(key: name, value: error) in <String, Object>{
+      'no network': const SocketException('Failed host lookup'),
+      'a dropped connection': http.ClientException('Connection closed'),
+      'a failed TLS handshake': const HandshakeException('reset'),
+      'a timeout': TimeoutException('60 s'),
+    }.entries) {
+      test('$name reports offline', () async {
+        final state = await scanFailingWith(error);
+
+        expect(state.type, ScannerFailedStateType.offline);
+      });
+    }
+
+    for (final MapEntry(key: name, value: error) in <String, Object>{
+      'the rate limit': Exception('OFF HTTP 429'),
+      'an unreadable answer': const FormatException('<html>'),
+    }.entries) {
+      test('$name reports a generic error, not offline', () async {
+        final state = await scanFailingWith(error);
+
+        expect(state.type, ScannerFailedStateType.error);
+      });
+    }
 
     test('a config failure still reports productNotFound, in metric', () async {
       final searchUseCase = FailingBarcodeSearchUseCase(

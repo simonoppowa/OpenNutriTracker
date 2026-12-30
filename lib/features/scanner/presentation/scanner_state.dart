@@ -11,8 +11,13 @@ class ScannerInitial extends ScannerState {
 }
 
 class ScannerLoadingState extends ScannerState {
+  /// Read by the "keep for later" offer of a lookup that takes long.
+  final bool usesImperialUnits;
+
+  const ScannerLoadingState({this.usesImperialUnits = false});
+
   @override
-  List<Object?> get props => [];
+  List<Object?> get props => [usesImperialUnits];
 }
 
 class ScannerLoadedState extends ScannerState {
@@ -31,7 +36,7 @@ class ScannerLoadedState extends ScannerState {
 class ScannerFailedState extends ScannerState {
   final ScannerFailedStateType type;
 
-  /// Read by the "create custom food" action a not-found scan offers.
+  /// Read by the "keep for later" offer and the "create custom food" action.
   final bool usesImperialUnits;
 
   const ScannerFailedState(this.type, {this.usesImperialUnits = false});
@@ -45,4 +50,16 @@ class ScannerFailedState extends ScannerState {
   List<Object?> get props => [type, usesImperialUnits];
 }
 
-enum ScannerFailedStateType { productNotFound, error }
+enum ScannerFailedStateType {
+  productNotFound,
+
+  /// Not among the user's own foods, and Open Food Facts is switched off, so
+  /// nothing else was asked (#946).
+  offDisabled,
+
+  /// The request never got an answer: no connection, or one too slow.
+  offline,
+
+  /// Open Food Facts answered with an error, or with something unreadable.
+  error,
+}

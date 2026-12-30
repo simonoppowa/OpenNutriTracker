@@ -80,9 +80,18 @@ enum BulkAddPhotoError {
   /// The photo itself could not be encoded or was too large to send.
   unreadable,
 
+  /// The provider refused to serve the request, for a reason that is not known
+  /// to be the photo. Sent to settings, where another model or server can be
+  /// picked, and not to another photo.
+  forbidden,
+
   /// The configured model cannot read images at all. Sent to settings rather
   /// than offered a retry: nothing about trying again changes the answer.
   unsupported,
+
+  /// The model reached the cap on its reply before it answered. Sent to
+  /// settings for another model: the cap is the same on the next attempt.
+  cutOff,
 
   /// The app declined to send a photograph in plaintext to a public address.
   /// The fix is the destination or its scheme, not the model or the network.
