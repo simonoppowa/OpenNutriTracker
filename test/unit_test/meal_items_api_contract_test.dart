@@ -7,7 +7,9 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/features/add_meal/data/anthropic_meal_items_api.dart';
 import 'package:opennutritracker/features/add_meal/data/openai_meal_items_api.dart';
 import 'package:opennutritracker/features/add_meal/data/openai_compatible_meal_items_api.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_items_api.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 
 /// The rules every [MealItemsApi] must obey, whatever wire format it speaks.
 ///
@@ -176,6 +178,76 @@ void main() {
           throwsA(isA<MealInterpreterException>()),
         );
       });
+
+      test('a nutrition field on a read food is dropped', () async {
+        final client = _FakeClient(
+          body: contract.toolReply([
+            {'query': 'toast', 'quantity': 2, 'kcal': 999, 'fat_g': 50},
+          ]),
+        );
+
+        final result = await contract.build(client).requestItems(
+          content: const MealTextContent('2 toast'),
+          system: 'system',
+        );
+
+        final item = result.items.single;
+        expect((item.query, item.quantity, item.unit), ('toast', 2, null));
+        expect(jsonDecode(client.sent!).toString(), isNot(contains('kcal')));
+      });
+
+      test('estimates are asked for with their own tool and checked', () async {
+        final client = _FakeClient(
+          body: contract.toolReply([
+            {
+              'item': 1,
+              'food': 'kottu roti',
+              'kcal': 520,
+              'carbs_g': 60,
+              'fat_g': 20,
+              'protein_g': 25,
+            },
+            {'item': 2, 'food': 'stew', 'kcal': -5},
+          ], tool: mealEstimatesToolName),
+        );
+
+        final estimates = await contract.build(client).requestEstimates(const [
+          ParsedMealItem(query: 'kottu roti', quantity: 1, unit: null),
+          ParsedMealItem(query: 'stew', quantity: 1, unit: null),
+        ]);
+
+        expect(estimates, {
+          0: const MealEstimate(kcal: 520, carbs: 60, fat: 20, protein: 25),
+        });
+        expect(client.sent, contains(mealEstimatesToolName));
+        expect(client.sent, isNot(contains(mealItemsToolName)));
+        expect(client.sent, isNot(contains('image')));
+      });
+
+      test('a failed estimate request raises without the food', () async {
+        const foods = [ParsedMealItem(query: _secret, quantity: 1, unit: null)];
+        for (final client in [
+          _FakeClient(body: contract.noToolCall),
+          _FakeClient(status: 500, body: _secret),
+          _FakeClient(throwOnSend: const _LeakyException(_secret)),
+          // The other tool's answer is not an estimate.
+          _FakeClient(body: contract.toolReply(const [])),
+        ]) {
+          final logged = await _logsDuring(
+            () => expectLater(
+              contract.build(client).requestEstimates(foods),
+              throwsA(
+                isA<MealInterpreterException>().having(
+                  (e) => e.toString(),
+                  'toString',
+                  isNot(contains(_secret)),
+                ),
+              ),
+            ),
+          );
+          expect(logged.join(), isNot(contains(_secret)));
+        }
+      });
     });
   }
 }
@@ -193,7 +265,8 @@ class _ClientContract {
 
   /// A 200 body carrying a forced tool call with these raw item maps, in this
   /// provider's own shape.
-  final String Function(List<Map<String, dynamic>> items) toolReply;
+  final String Function(List<Map<String, dynamic>> items, {String tool})
+  toolReply;
 
   /// A well-formed 200 that carries no tool call at all.
   final String noToolCall;
@@ -217,7 +290,7 @@ final _contracts = <_ClientContract>[
     name: 'AnthropicMealItemsApi',
     build: (client, {required timeout}) =>
         AnthropicMealItemsApi(client, () => 'test-key', timeout: timeout),
-    toolReply: (items) => jsonEncode({
+    toolReply: (items, {tool = mealItemsToolName}) => jsonEncode({
       'id': 'msg_1',
       'type': 'message',
       'role': 'assistant',
@@ -225,7 +298,7 @@ final _contracts = <_ClientContract>[
         {
           'type': 'tool_use',
           'id': 'tu_1',
-          'name': mealItemsToolName,
+          'name': tool,
           'input': {'items': items},
         },
       ],
@@ -247,7 +320,7 @@ final _contracts = <_ClientContract>[
       model: 'anthropic/claude-haiku-4.5',
       timeout: timeout,
     ),
-    toolReply: (items) => jsonEncode({
+    toolReply: (items, {tool = mealItemsToolName}) => jsonEncode({
       'id': 'gen_1',
       'choices': [
         {
@@ -259,7 +332,7 @@ final _contracts = <_ClientContract>[
                 'id': 'call_1',
                 'type': 'function',
                 'function': {
-                  'name': mealItemsToolName,
+                  'name': tool,
                   'arguments': jsonEncode({'items': items}),
                 },
               },
@@ -292,7 +365,7 @@ final _contracts = <_ClientContract>[
       toolChoice: ToolChoiceMode.unforced,
       timeout: timeout,
     ),
-    toolReply: (items) => jsonEncode({
+    toolReply: (items, {tool = mealItemsToolName}) => jsonEncode({
       'id': 'gen_1',
       'choices': [
         {
@@ -304,7 +377,7 @@ final _contracts = <_ClientContract>[
                 'id': 'call_1',
                 'type': 'function',
                 'function': {
-                  'name': mealItemsToolName,
+                  'name': tool,
                   'arguments': jsonEncode({'items': items}),
                 },
               },
@@ -334,7 +407,7 @@ final _contracts = <_ClientContract>[
     // Responses returns a list to search rather than a slot to index, and
     // the reasoning entry is here on purpose: the client must find the tool
     // call past it, not assume it is first.
-    toolReply: (items) => jsonEncode({
+    toolReply: (items, {tool = mealItemsToolName}) => jsonEncode({
       'id': 'resp_1',
       'object': 'response',
       'status': 'completed',
@@ -344,7 +417,7 @@ final _contracts = <_ClientContract>[
           'type': 'function_call',
           'id': 'fc_1',
           'call_id': 'call_1',
-          'name': mealItemsToolName,
+          'name': tool,
           'arguments': jsonEncode({'items': items}),
         },
       ],
@@ -415,6 +488,9 @@ class _FakeClient extends http.BaseClient {
   final Object? throwOnSend;
   final bool hangs;
 
+  /// The body of the last request.
+  String? sent;
+
   _FakeClient({
     this.status = 200,
     this.body = '{}',
@@ -424,6 +500,7 @@ class _FakeClient extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request is http.Request) sent = request.body;
     if (throwOnSend != null) throw throwOnSend!;
     if (hangs) return Completer<http.StreamedResponse>().future;
     return http.StreamedResponse(
