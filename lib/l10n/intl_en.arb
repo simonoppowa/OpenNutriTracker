@@ -918,6 +918,23 @@
   "importRecipeErrorLabel": "Could not parse recipe code",
   "importRecipeLabel": "Import recipe",
   "importRecipeSuccessLabel": "Recipe imported",
+  "importRecipePhotoFailedReason": "The photo could not be downloaded or saved.",
+  "importRecipePhotoInvalidUrlReason": "The photo link, or the page it leads to, is not a complete https:// address, or has special characters in the server name.",
+  "importRecipePhotoNotAnImageReason": "The photo link does not lead to a JPEG, PNG, WebP or GIF image.",
+  "importRecipePhotoPrivateAddressReason": "The photo link leads to a private or local network address.",
+  "importRecipePhotoTimedOutReason": "The photo took too long to download.",
+  "importRecipePhotoTooLargeReason": "The photo is too large.",
+  "importRecipePhotosContent": "This file links to recipe photos on the servers below. Downloading them shows your IP address to these servers and to any they redirect to. Each photo is downloaded once and kept on this device.",
+  "@importRecipePhotosContent": {
+    "description": "Asked before a recipe JSON import downloads photos. A list of server names follows."
+  },
+  "importRecipePhotosDownloadAction": "Download photos",
+  "importRecipePhotosMissingLabel": "Imported without a photo:",
+  "@importRecipePhotosMissingLabel": {
+    "description": "Heading over a list of imported recipes, each with the reason its photo is missing."
+  },
+  "importRecipePhotosSkipAction": "Import without photos",
+  "importRecipePhotosTitle": "Download recipe photos?",
   "recipeFileImportHint": "\"{action}\" also reads recipes from Mealie, Nextcloud Cookbook, RecipeSage and other apps that write schema.org recipe files.",
   "@recipeFileImportHint": {"description": "Import dialog. {action} is the label of the import button.", "placeholders": {"action": {"type": "String"}}},
   "recipeFileImportFound": "{count, plural, =1{Found 1 recipe from another app.} other{Found {count} recipes from another app.}} Nothing is saved yet.",
