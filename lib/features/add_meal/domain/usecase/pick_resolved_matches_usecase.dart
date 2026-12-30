@@ -26,6 +26,10 @@ import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 /// `"<item>:none"` when no candidate is the food. Any failure returns the
 /// resolver's rows unchanged, so this pass can only change which row is
 /// selected, never block the screen.
+///
+/// **The user's own foods and recipes are never sent.** A food the resolver
+/// answered with one of them is left out and keeps it, and they are left off
+/// the list of any other food.
 class PickResolvedMatchesUseCase {
   static final _log = Logger('PickResolvedMatchesUseCase');
 
@@ -47,7 +51,8 @@ The user message holds the meal exactly as the user wrote it, then numbered
 items. Each item lists candidate rows as
   c<N>: name [source] | kcal, protein, fat, carbs per 100 g | portions
 
-Return exactly one entry per item, in item order, with only "query":
+Return exactly one entry per listed item, under its own number, with only
+"query":
 - "<item number>:c<N>" for the candidate that is the food the user ate,
   matching the preparation when it matters (raw or cooked, whole or
   skimmed, plain or sweetened). Prefer a generic food over a brand unless
@@ -62,7 +67,7 @@ items.''';
     String text,
     List<ResolvedMealItem> items,
   ) async {
-    if (!items.any((item) => item.candidates.length > 1)) return items;
+    if (!items.any((item) => _choicesOf(item).length > 1)) return items;
     final selection = await _credentials.readSelection();
     if (selection == null) return items;
 
@@ -85,28 +90,38 @@ items.''';
   /// The user message: the meal, then each item with its candidates.
   static String buildRequest(String text, List<ResolvedMealItem> items) {
     final out = StringBuffer('Meal: "${text.trim()}"\n');
-    for (var i = 0; i < items.length; i++) {
-      final item = items[i];
+    for (final (i, item) in items.indexed) {
+      final choices = _choicesOf(item);
+      if (choices.isEmpty) continue;
       out.writeln('\nItem ${i + 1}: "${item.parsed.query}"');
-      final shown = _candidateIndexes(item);
-      if (shown.isEmpty) out.writeln('  (no candidates)');
-      for (final c in shown) {
+      for (final c in choices) {
         out.writeln('  c$c: ${_describe(item.candidates[c])}');
       }
     }
     return out.toString();
   }
 
-  /// The first [maxCandidates], plus the resolver's own pick if it ranked
-  /// lower, so the model can always confirm it.
-  static List<int> _candidateIndexes(ResolvedMealItem item) {
-    final count = item.candidates.length;
-    final shown = [for (var i = 0; i < count && i < maxCandidates; i++) i];
-    if (item.isResolved && !shown.contains(item.selectedIndex)) {
-      shown.add(item.selectedIndex);
-    }
-    return shown;
+  /// The candidates of [item] the model may choose from, as indexes: the
+  /// first [maxCandidates] database foods, plus the resolver's own pick if it
+  /// ranked lower, so the model can always confirm it.
+  ///
+  /// None when nothing was found, or when the resolver chose one of the
+  /// user's own foods: that is the better match, and not for sending.
+  static List<int> _choicesOf(ResolvedMealItem item) {
+    final selected = item.selected;
+    if (selected == null || !_isPublic(selected)) return const [];
+    final public = [
+      for (final (i, meal) in item.candidates.indexed)
+        if (_isPublic(meal)) i,
+    ];
+    return {...public.take(maxCandidates), item.selectedIndex}.toList();
   }
+
+  /// Whether [meal] is a row of a public food database. Everything else, a
+  /// custom food, a recipe or an estimate, holds what the user entered.
+  static bool _isPublic(MealEntity meal) =>
+      meal.source == MealSourceEntity.off ||
+      meal.source == MealSourceEntity.fdc;
 
   static String _describe(MealEntity meal) {
     final n = meal.nutriments;
@@ -151,7 +166,8 @@ items.''';
       final index = int.parse(match.group(1)!) - 1;
       if (index < 0 || index >= items.length) continue;
       final item = items[index];
-      if (!item.isResolved) continue;
+      final choices = _choicesOf(item);
+      if (choices.isEmpty) continue;
 
       if (match.group(3) != null) {
         picked[index] = ResolvedMealItem(
@@ -164,7 +180,7 @@ items.''';
       }
 
       final candidate = int.parse(match.group(2)!);
-      if (candidate >= item.candidates.length) continue;
+      if (!choices.contains(candidate)) continue;
       picked[index] = ResolvedMealItem(
         parsed: item.parsed,
         candidates: item.candidates,

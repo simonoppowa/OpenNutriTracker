@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/url_const.dart';
@@ -22,11 +23,22 @@ class SourcesScreen extends StatelessWidget {
         description: l10n.sourcesEnergyDescription,
         sources: const [
           _SourceLink(
-            citation:
-                'Institute of Medicine (2005). Dietary Reference Intakes for '
-                'Energy, Carbohydrate, Fiber, Fat, Fatty Acids, Cholesterol, '
-                'Protein, and Amino Acids. National Academies Press.',
+            citation: EnergyEquationEntity.citationIom2005,
             url: URLConst.sourceEnergyIomDriURL,
+          ),
+        ],
+      ),
+      _SourceEntry(
+        title: l10n.sourcesEnergyMifflinTitle,
+        description: l10n.sourcesEnergyMifflinDescription,
+        sources: const [
+          _SourceLink(
+            citation: EnergyEquationEntity.citationMifflin1990,
+            url: URLConst.sourceEnergyMifflin1990URL,
+          ),
+          _SourceLink(
+            citation: EnergyEquationEntity.citationEfsa2013,
+            url: URLConst.sourceEnergyEfsa2013URL,
           ),
         ],
       ),

@@ -86,14 +86,7 @@ class _RecordingNotificationService extends NotificationService {
   }
 
   @override
-  Future<void> scheduleDailyReminder({
-    required int hour,
-    required int minute,
-    required String title,
-    required String body,
-    required String channelName,
-    required String channelDescription,
-  }) async {
+  Future<void> scheduleDailyReminder(DailyReminder reminder) async {
     if (failNextSchedule) {
       failNextSchedule = false;
       throw StateError('exact alarms not permitted');
@@ -102,11 +95,11 @@ class _RecordingNotificationService extends NotificationService {
     await Future<void>.delayed(Duration.zero);
     scheduled.add(
       pending = {
-        'hour': hour,
-        'minute': minute,
-        'title': title,
-        'body': body,
-        'channelName': channelName,
+        'hour': reminder.hour,
+        'minute': reminder.minute,
+        'title': reminder.title,
+        'body': reminder.body,
+        'channelName': reminder.channelName,
       },
     );
   }
@@ -164,14 +157,15 @@ void main() {
     });
 
     test('"System default" follows the device, as the UI does', () async {
-      // An unshipped first preference falls through to the next one, the
-      // same resolution MaterialApp makes for the UI.
+      // An unshipped first preference (Dutch, still filling on Weblate)
+      // falls through to the next one, the same resolution MaterialApp
+      // makes for the UI.
       await DailyReminderScheduler(
         _Config(_config(enabled: true)),
         notifications,
       ).reschedule(
         locale: null,
-        deviceLocales: const [Locale('fr'), Locale('de')],
+        deviceLocales: const [Locale('nl'), Locale('de')],
       );
 
       expect(

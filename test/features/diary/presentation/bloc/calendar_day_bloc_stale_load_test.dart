@@ -64,6 +64,13 @@ class _NoIntakes extends Fake implements GetIntakeUsecase {
     int dayStartOffsetHours = 0,
     int dayStartOffsetMinutes = 0,
   }) async => [];
+
+  @override
+  Future<List<IntakeEntity>> getExtraMealIntakesByDay(
+    DateTime day, {
+    int dayStartOffsetHours = 0,
+    int dayStartOffsetMinutes = 0,
+  }) async => [];
 }
 
 /// Names the day each load read, so the emitted state says which it is.

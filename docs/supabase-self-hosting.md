@@ -19,19 +19,22 @@ The backend aggregates several national food databases into one canonical schema
 | `bls` | Bundeslebensmittelschlüssel 4.0 | CC BY 4.0 (attribute Max Rubner-Institut) |
 | `indb` | [Anuvaad INDB](https://anuvaad.org.in) | CC BY 4.0 |
 | `tbca` | [TBCA Brazil](https://www.tbca.net.br) | free with attribution (USP/FoRC) |
+| `tfda` *(opt-in)* | [Taiwan TFDA food composition dataset](https://data.gov.tw/dataset/8543) | [Open Government Data License 1.0](https://data.gov.tw/license) (statement required) |
+| `taco` *(opt-in)* | [TACO Brazil](https://www.nepa.unicamp.br/publicacoes/tabela-taco-pdf/), 4th edition, 2011 | reproduction permitted provided the source is cited (NEPA/UNICAMP) |
 
-Users pick which sources they want to search in **Settings → Food databases**. The source list the app offers is `SPConst.settingsSelectableFoodSources` in `lib/features/add_meal/data/dto/sp/sp_const.dart` — INDB and TBCA exist in the schema but are not selectable until their imports carry data.
+Users pick which sources they want to search in **Settings → Food databases**. The source list the app offers is `SPConst.settingsSelectableFoodSources` in `lib/features/add_meal/data/dto/sp/sp_const.dart` — INDB and TBCA exist in the schema but are not selectable until their imports carry data. `tfda` and `taco` are not selectable either: once imported, a search finds their foods only while every selectable database is switched on, and onboarding starts with one switched off (BLS or FDC Branded, by country).
 
 ## What the app reads
 
 **The app does not query tables directly.** Every read goes through a Postgres function, called over RPC — there is not a single `.from(` left in `sp_food_data_source.dart`. That changed for privacy (#882): a PostgREST `GET` puts the search term in the URL, where the API gateway logs it, while an RPC carries it in the body.
 
-Five functions are the whole of the app's required surface, all named in `SPConst` (`lib/features/add_meal/data/dto/sp/sp_const.dart`):
+Five functions are the whole of the app's required surface, and a sixth is optional. All are named in `SPConst` (`lib/features/add_meal/data/dto/sp/sp_const.dart`):
 
 | Function | What it is for |
 |---|---|
 | `search_food_summary` | English name search |
 | `search_food_translation` | Localised name search |
+| `search_food_translation_multi` *(optional)* | The same search in several languages at once, for a query in another language than the app's (#1712). Without it such a search finds less |
 | `food_summary_by_ids` | Hydrate results, and re-read a saved food |
 | `portion_labels_by_food_ids` | Verified portion label in the reader's language (#864) |
 | `portions_by_food_ids` | Every usable portion, for the unit dropdown (#864) |
@@ -107,4 +110,4 @@ To sanity-check the wiring, search for a common English food name (something lik
 
 ## Attribution
 
-All the bundled sources permit reuse, but the attribution requirements differ — CC0 for FDC, CC BY 4.0 for BLS (Max Rubner-Institut) and INDB, attribution to USP/FoRC for TBCA. If you serve the data to anyone beyond yourself, attribute each source per the table above, as the app's own Acknowledgments do.
+All the bundled sources permit reuse, but the attribution requirements differ — CC0 for FDC, CC BY 4.0 for BLS (Max Rubner-Institut) and INDB, attribution to USP/FoRC for TBCA, a fixed statement for TFDA, and a citation for TACO. The app shows the last two on the food's page (`SPConst.foodSourceAttributions`); the year and version date in the TFDA statement must match the release you imported. If you serve the data to anyone beyond yourself, attribute each source per the table above, as the app's own Acknowledgments do.
