@@ -25,6 +25,7 @@ void main() {
         false,
         false,
         null,
+        showEnergyAndMacros: true,
         compactLayout: saved,
       );
       await tester.pump();

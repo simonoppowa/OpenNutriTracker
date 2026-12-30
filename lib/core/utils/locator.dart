@@ -669,6 +669,7 @@ Future<void> initLocator({
       locator(),
       locator(),
       locator<ToggleFavouriteMealUsecase>(),
+      locator<GetConfigUsecase>(),
     ),
   );
   locator.registerLazySingleton<GetIntakeUsecase>(
@@ -1190,6 +1191,8 @@ void registerMealReaders() {
           selection,
           stillWanted: () => _aiStillWanted(selection),
         ),
+        savedDishes: () =>
+            locator<RecipeRepository>().getRecipeNamesLatestFirst(),
       ),
     ),
   );

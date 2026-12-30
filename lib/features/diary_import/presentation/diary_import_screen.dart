@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/day_boundary_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
@@ -220,11 +221,14 @@ class _PreviewView extends StatelessWidget {
                     days.length,
                   ),
                 ),
-                Text(
-                  s.diaryImportAverageLabel(
-                    EnergyDisplay.formatWithUnit(context, kcal / days.length),
+                // The kilojoule warning below asks to check this figure.
+                if (showsEnergyAndMacros(context) ||
+                    preview.file.looksLikeKilojoules)
+                  Text(
+                    s.diaryImportAverageLabel(
+                      EnergyDisplay.formatWithUnit(context, kcal / days.length),
+                    ),
                   ),
-                ),
               ],
               if (plan.skippedDays > 0)
                 Text(s.diaryImportSkippedDaysLabel(plan.skippedDays)),

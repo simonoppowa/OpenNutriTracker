@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
@@ -112,6 +113,7 @@ void main() {
     WidgetTester tester, {
     PickDiaryFile? pickFile,
     Locale? locale,
+    bool showsEnergy = true,
     required MfpNutritionFile Function() read,
   }) async {
     locator.allowReassignment = true;
@@ -125,8 +127,13 @@ void main() {
     tester.view.physicalSize = const Size(1080, 9000);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      ChangeNotifierProvider(
-        create: (_) => EnergyUnitProvider(),
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => EnergyUnitProvider()),
+          ChangeNotifierProvider(
+            create: (_) => EnergyMacrosVisibilityProvider(shown: showsEnergy),
+          ),
+        ],
         child: MaterialApp(
           localizationsDelegates: const [
             S.delegate,
@@ -384,6 +391,29 @@ void main() {
       read: () => file([mfpLine('2024-03-04', 'Lunch', kcal: '2050.0')]),
     );
     expect(find.text(l10nEn.diaryImportKilojoulesWarning), findsOneWidget);
+  });
+
+  testWidgets('with calories hidden, names the average only where the '
+      'kilojoule warning asks to check it (#1312)', (tester) async {
+    await open(
+      tester,
+      showsEnergy: false,
+      read: () => file([mfpLine('2024-03-04', 'Lunch', kcal: '400.0')]),
+    );
+    expect(find.text(l10nEn.diaryImportEntriesLabel(1, 1)), findsOneWidget);
+    expect(find.textContaining('kcal'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+
+    await open(
+      tester,
+      showsEnergy: false,
+      read: () => file([mfpLine('2024-03-04', 'Lunch', kcal: '2050.0')]),
+    );
+    expect(find.text(l10nEn.diaryImportKilojoulesWarning), findsOneWidget);
+    expect(
+      find.text(l10nEn.diaryImportAverageLabel('2050 kcal')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('says that days before the calendar starts cannot be seen '

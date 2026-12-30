@@ -111,8 +111,9 @@ class HomeWidgetCalorieStore implements CalorieWidgetStore {
     await _saveStreak({
       StreakWidgetSnapshot.labelsStorageKey: StreakWidgetSnapshot.encodeLabels(
         s,
+        hidden: streak.hidden,
       ),
-      StreakWidgetSnapshot.storageKey: streak.encode(s),
+      StreakWidgetSnapshot.storageKey: streak.hidden ? null : streak.encode(s),
     });
   });
 
@@ -145,11 +146,13 @@ class HomeWidgetCalorieStore implements CalorieWidgetStore {
 
   Future<void> _relabel(S s) async {
     final group = await _enterAppGroup();
-    final stored = await _readSnapshot(group);
+    final stored = await _readJson(CalorieWidgetSnapshot.storageKey, group);
+    final language = await _readJson(CalorieWidgetLabels.storageKey, group);
     final labels = CalorieWidgetLabels.forFigures(
       s,
       consumedKcal: (stored?['consumed'] as int?) ?? 0,
       goalKcal: (stored?['goal'] as int?) ?? 0,
+      figuresHidden: language?['figuresHidden'] == true,
     );
     await _save({
       CalorieWidgetLabels.storageKey: labels.encodeLanguage(),
@@ -171,9 +174,9 @@ class HomeWidgetCalorieStore implements CalorieWidgetStore {
     return group;
   }
 
-  Future<Map<String, Object?>?> _readSnapshot(String group) async {
+  Future<Map<String, Object?>?> _readJson(String key, String group) async {
     final value = await HomeWidget.getWidgetData<String>(
-      CalorieWidgetSnapshot.storageKey,
+      key,
       appGroupId: group,
     );
     if (value == null) return null;
@@ -212,9 +215,13 @@ class HomeWidgetCalorieStore implements CalorieWidgetStore {
     final stored = StreakWidgetSnapshot.decode(
       await HomeWidget.getWidgetData<String>(StreakWidgetSnapshot.storageKey),
     );
+    final labels = await HomeWidget.getWidgetData<String>(
+      StreakWidgetSnapshot.labelsStorageKey,
+    );
     await _saveStreak({
       StreakWidgetSnapshot.labelsStorageKey: StreakWidgetSnapshot.encodeLabels(
         s,
+        hidden: StreakWidgetSnapshot.labelsAreHidden(labels),
       ),
       if (stored != null) StreakWidgetSnapshot.storageKey: stored.encode(s),
     });

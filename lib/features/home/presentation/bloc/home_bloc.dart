@@ -324,6 +324,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         logicalDay: loadDay,
         offsetMinutes: configData.dayStartOffsetTotalMinutes,
         generation: widgetGeneration,
+        hidden: !configData.showEnergyAndMacros,
       );
       await _publishWaterWidget(
         WaterWidgetSnapshot.fromHome(
@@ -345,6 +346,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         offsetMinutes: configData.dayStartOffsetTotalMinutes,
         logicalDay: loadDay,
         generation: widgetGeneration,
+        figuresHidden: !configData.showEnergyAndMacros,
         macros: CalorieWidgetMacros(
           proteinIntakeG: totalProteinsIntake.round(),
           proteinGoalG: totalProteinsGoal.round(),
@@ -379,8 +381,17 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     required DateTime logicalDay,
     required int offsetMinutes,
     required int generation,
+    required bool hidden,
   }) async {
     try {
+      if (hidden) {
+        await _calorieWidgetStore.writeStreak(
+          const StreakWidgetSnapshot.hidden(),
+          CalorieWidgetLabels.appStrings(),
+          generation: generation,
+        );
+        return;
+      }
       final trackedDays = await _getTrackedDayUsecase?.getTrackedDaysByRange(
         DateTime(2000),
         DateTime(logicalDay.year, logicalDay.month, logicalDay.day, 23, 59, 59),
@@ -447,6 +458,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     required int offsetMinutes,
     required DateTime logicalDay,
     required int generation,
+    required bool figuresHidden,
     CalorieWidgetMacros? macros,
   }) async {
     final snapshot = CalorieWidgetSnapshot.fromHome(
@@ -455,6 +467,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       offsetMinutes: offsetMinutes,
       logicalDay: logicalDay,
       macros: macros,
+      figuresHidden: figuresHidden,
     );
     try {
       await _calorieWidgetStore.write(

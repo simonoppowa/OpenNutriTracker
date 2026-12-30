@@ -12,6 +12,7 @@ import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/extra_meal_name.dart';
+import 'package:opennutritracker/core/utils/off_const.dart';
 
 class ConfigEntity extends Equatable {
   // #150: keys for the per-meal kcal share map. Kept as plain strings rather
@@ -62,6 +63,7 @@ class ConfigEntity extends Equatable {
   final bool showActivityTracking;
   final bool showMealMacros;
   final bool showBmiCard; // #1753
+  final bool showEnergyAndMacros; // #1312
   final bool showMealKcalTargets; // #1642
   final bool notificationsEnabled;
   final int notificationHour;
@@ -127,8 +129,8 @@ class ConfigEntity extends Equatable {
   final bool? scannerPortraitLock;
   // Per-source enable flags for the food search, keyed by backend
   // food_source code (see SPConst.foodSourceDisplayNames). A source not in
-  // the map is enabled — see [isFoodSourceEnabled]. Open Food Facts is
-  // always enabled and never appears here.
+  // the map is enabled — see [isFoodSourceEnabled]. Open Food Facts has
+  // its own entry under [OFFConst.offSourceCode] — see [isOffEnabled].
   final Map<String, bool> foodSourceToggles;
 
   /// True only when the active profile holds sample data seeded from the
@@ -307,6 +309,7 @@ class ConfigEntity extends Equatable {
     this.showActivityTracking = true,
     this.showMealMacros = true,
     this.showBmiCard = true,
+    this.showEnergyAndMacros = true,
     this.showMealKcalTargets = true,
     this.notificationsEnabled = false,
     this.notificationHour = 8,
@@ -405,6 +408,11 @@ class ConfigEntity extends Equatable {
   bool isFoodSourceEnabled(String sourceCode) =>
       foodSourceToggles[sourceCode] ?? true;
 
+  /// Whether product search and barcode scans may use Open Food Facts.
+  /// On unless the user switched it off in Settings → Food databases, so
+  /// every install from before #946 keeps searching it.
+  bool get isOffEnabled => isFoodSourceEnabled(OFFConst.offSourceCode);
+
   /// The combined day-start offset in minutes — what callers actually need
   /// when comparing two `DateTime`s under the configured boundary. Hours and
   /// minutes compose additively, so 4 h + 30 m and 0 h + 270 m both resolve
@@ -442,6 +450,7 @@ class ConfigEntity extends Equatable {
     showActivityTracking: dbo.showActivityTracking ?? true,
     showMealMacros: dbo.showMealMacros ?? true,
     showBmiCard: dbo.showBmiCard ?? true,
+    showEnergyAndMacros: dbo.showEnergyAndMacros ?? true,
     showMealKcalTargets: dbo.showMealKcalTargets ?? true,
     notificationsEnabled: dbo.notificationsEnabled ?? false,
     notificationHour: dbo.notificationHour ?? 8,
@@ -600,6 +609,7 @@ class ConfigEntity extends Equatable {
     showActivityTracking,
     showMealMacros,
     showBmiCard,
+    showEnergyAndMacros,
     showMealKcalTargets,
     notificationsEnabled,
     notificationHour,

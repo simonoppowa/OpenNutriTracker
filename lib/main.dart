@@ -35,6 +35,7 @@ import 'package:opennutritracker/core/utils/sentry_config.dart';
 import 'package:opennutritracker/core/utils/startup_failure.dart';
 import 'package:opennutritracker/core/utils/navigation_options.dart';
 import 'package:opennutritracker/core/utils/compact_layout_provider.dart';
+import 'package:opennutritracker/core/utils/energy_macros_visibility.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locale_provider.dart';
 import 'package:opennutritracker/core/utils/theme_mode_provider.dart';
@@ -252,6 +253,7 @@ Future<void> _startApp() async {
   final savedUsesKilojoules = config.usesKilojoules;
   final savedUseMaterialYou = config.useMaterialYou;
   final savedAccentColor = config.accentColor;
+  final savedShowEnergyAndMacros = config.showEnergyAndMacros;
   final savedCompactLayout = config.compactLayout;
 
   // If the user has accepted anonymous data collection, run the app with
@@ -265,6 +267,7 @@ Future<void> _startApp() async {
       savedUsesKilojoules,
       savedUseMaterialYou,
       savedAccentColor,
+      showEnergyAndMacros: savedShowEnergyAndMacros,
       compactLayout: savedCompactLayout,
     );
   } else {
@@ -276,6 +279,7 @@ Future<void> _startApp() async {
       savedUsesKilojoules,
       savedUseMaterialYou,
       savedAccentColor,
+      showEnergyAndMacros: savedShowEnergyAndMacros,
       compactLayout: savedCompactLayout,
     );
   }
@@ -288,6 +292,7 @@ Future<void> _runAppWithSentryReporting(
   bool savedUsesKilojoules,
   bool savedUseMaterialYou,
   int? savedAccentColor, {
+  required bool showEnergyAndMacros,
   required bool compactLayout,
 }) async {
   await SentryFlutter.init(
@@ -299,6 +304,7 @@ Future<void> _runAppWithSentryReporting(
       savedUsesKilojoules,
       savedUseMaterialYou,
       savedAccentColor,
+      showEnergyAndMacros: showEnergyAndMacros,
       compactLayout: compactLayout,
     ),
   );
@@ -311,6 +317,8 @@ void runAppWithChangeNotifiers(
   bool savedUsesKilojoules,
   bool savedUseMaterialYou,
   int? savedAccentColor, {
+  // Required, so no caller can start the app with hidden figures showing.
+  required bool showEnergyAndMacros,
   required bool compactLayout,
 }) => runApp(
   MultiProvider(
@@ -332,6 +340,10 @@ void runAppWithChangeNotifiers(
       ),
       ChangeNotifierProvider(
         create: (_) => EnergyUnitProvider(usesKilojoules: savedUsesKilojoules),
+      ),
+      ChangeNotifierProvider(
+        create: (_) =>
+            EnergyMacrosVisibilityProvider(shown: showEnergyAndMacros),
       ),
       ChangeNotifierProvider(
         create: (_) => CompactLayoutProvider(isCompact: compactLayout),
