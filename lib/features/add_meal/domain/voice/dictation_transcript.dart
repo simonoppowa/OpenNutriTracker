@@ -10,13 +10,21 @@
 /// one final result, which is committed.
 class DictationTranscript {
   /// Text that was in the field before dictation started. Dictation appends
-  /// to it rather than replacing what the user typed.
+  /// to it rather than replacing what the user typed. It keeps the line
+  /// breaks at its end: they separate the food typed from the one dictated.
   final String prefix;
 
   final List<String> _committed = [];
   String _partial = '';
 
-  DictationTranscript({String prefix = ''}) : prefix = prefix.trim();
+  DictationTranscript({String prefix = ''}) : prefix = _tidied(prefix);
+
+  static String _tidied(String typed) {
+    final text = typed.trim();
+    if (text.isEmpty) return '';
+    final gap = typed.trimLeft().substring(text.length);
+    return text + '\n' * '\n'.allMatches(gap).length;
+  }
 
   /// Records a recognizer result for the current segment.
   void update(String words, {required bool isFinal}) {
@@ -40,7 +48,9 @@ class DictationTranscript {
   bool get hasSpeech => spoken.isNotEmpty;
 
   /// What the text field should show.
-  String get text => [prefix, spoken].where(_notEmpty).join(' ');
+  String get text => prefix.endsWith('\n')
+      ? '$prefix$spoken'
+      : [prefix, spoken].where(_notEmpty).join(' ');
 
   static bool _notEmpty(String s) => s.isNotEmpty;
 }
