@@ -1,5 +1,6 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
+import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
@@ -154,6 +155,7 @@ class _LogTrayRow extends StatelessWidget {
                         color: palette.textMuted,
                       ),
                     ),
+                    if (item.meal.isAiEstimate) const AiEstimateLabel(),
                   ],
                 ),
               ),
