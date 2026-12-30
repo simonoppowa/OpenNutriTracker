@@ -42,6 +42,9 @@ class DeleteAllUserDataUsecase {
   /// Switches off the profile's automatic export and gives up its folder,
   /// leaving the exported file alone (#1356). Must not throw.
   final Future<void> Function()? _stopAutoExport;
+  /// Stops sending the profile's daily totals and removes the address and
+  /// the secret from the platform keystore (#1674). Safe to call twice.
+  final Future<void> Function()? _forgetDailyTotals;
 
   DeleteAllUserDataUsecase(
     this._hiveDBProvider,
@@ -50,10 +53,12 @@ class DeleteAllUserDataUsecase {
     CalorieWidgetStore? calorieWidgetStore,
     void Function()? forgetTipRecord,
     Future<void> Function()? stopAutoExport,
+    Future<void> Function()? forgetDailyTotals,
   }) : _calorieWidgetStore =
            calorieWidgetStore ?? HomeWidgetCalorieStore(),
        _forgetTipRecord = forgetTipRecord,
-       _stopAutoExport = stopAutoExport;
+       _stopAutoExport = stopAutoExport,
+       _forgetDailyTotals = forgetDailyTotals;
 
   Future<void> deleteAll() => _wipe(keepShared: false);
 
@@ -78,6 +83,18 @@ class DeleteAllUserDataUsecase {
     // Before the boxes too, or the emptied diary would replace the last
     // export, which may be the only copy left.
     await _stopAutoExport?.call();
+
+    // Before the boxes as well, or the emptied days would still be sent. A
+    // failure may not keep the data; the second call below reports it.
+    try {
+      await _forgetDailyTotals?.call();
+    } catch (error, stackTrace) {
+      _log.severe(
+        'Could not fully stop sending daily totals (${error.runtimeType})',
+        null,
+        stackTrace,
+      );
+    }
 
     // Closing Sentry before the clear stops any in-flight queue from
     // referencing boxes mid-clear. The user can re-enable crash reporting later from
@@ -130,8 +147,17 @@ class DeleteAllUserDataUsecase {
       );
     }
 
-    if (keepShared) return;
+    // Nothing to do unless the call above failed. Not caught here: a reset
+    // may not report success while the address and the secret are still
+    // stored. The AI credentials next go all the same.
+    try {
+      await _forgetDailyTotals?.call();
+    } finally {
+      if (!keepShared) await _clearShared();
+    }
+  }
 
+  Future<void> _clearShared() async {
     // The device-wide exception. This store is keyed by provider, not by
     // profile, so clearing it takes a credential the other profiles share —
     // which is why the confirmation dialog names it.

@@ -65,10 +65,12 @@ import 'package:opennutritracker/features/scanner/scanner_screen.dart';
 import 'package:opennutritracker/features/kept_barcodes/presentation/kept_barcodes_screen.dart';
 import 'package:opennutritracker/features/meal_detail/meal_detail_screen.dart';
 import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/tip_jar_cubit.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/accent_colour_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/auto_export_screen.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/daily_totals_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/health_sync_screen.dart';
 import 'package:opennutritracker/features/settings/settings_screen.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -192,6 +194,9 @@ Future<void> _startApp() async {
 
   // Resumes an automatic export the last run did not get to (#1356).
   if (AutoExportService.isSupported) locator<AutoExportService>().start();
+  // Sends daily totals the last run did not get to, if the user set an
+  // address for them (#1674).
+  locator<DailyTotalsService>().start();
 
   // Drop cached remote-search results that haven't been touched in 90
   // days. Done once per app start; no need to schedule a recurring task.
@@ -507,6 +512,8 @@ class _OpenNutriTrackerAppState extends State<OpenNutriTrackerApp>
         NavigationOptions.healthSyncRoute: (context) => const HealthSyncScreen(),
         NavigationOptions.autoExportRoute: (context) =>
             AutoExportScreen(service: locator<AutoExportService>()),
+        NavigationOptions.dailyTotalsRoute: (context) =>
+            DailyTotalsScreen(service: locator<DailyTotalsService>()),
         NavigationOptions.addMealRoute: (context) => const AddMealScreen(),
         NavigationOptions.bulkAddRoute: (context) => const BulkAddScreen(),
         NavigationOptions.scannerRoute: (context) => const ScannerScreen(),

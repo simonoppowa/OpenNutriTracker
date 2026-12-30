@@ -27,9 +27,11 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   trackers and the switch that shows them. So is `isDemoData`:
 ///   it says whether *this* profile holds sample data, and onboarding a
 ///   second profile must not take the demo-mode banner off the first. So
-///   is the automatic export, whose folder belongs to one profile (#1356).
-///   The choice to share recent foods is here too, which each profile makes
-///   for itself (#1250), and so is whether its streak uses rest days (#533).
+  ///   is the automatic export, whose folder belongs to one profile (#1356),
+  ///   and whether the profile sends its daily totals to an address of its
+  ///   own (#1674). The choice to share recent foods is here too, which each
+  ///   profile makes for itself (#1250), and so is whether its streak uses
+  ///   rest days (#533).
 ///
 /// Reads merge the two — shared fields from the app box, personal fields
 /// from the active profile's box. Writes store a detached copy of the merged
@@ -87,6 +89,8 @@ class ConfigDataSource {
       merged.autoExportState = profile.autoExportState;
       merged.customTrackersEnabled = profile.customTrackersEnabled;
       merged.shareRecentFoods = profile.shareRecentFoods;
+      merged.dailyTotalsEnabled = profile.dailyTotalsEnabled;
+      merged.dailyTotalsState = profile.dailyTotalsState;
       merged.streakRestDays = profile.streakRestDays;
     } else {
       // Explicitly clear personal fields so they don't leak from the
@@ -119,6 +123,8 @@ class ConfigDataSource {
       merged.autoExportState = null;
       merged.customTrackersEnabled = null;
       merged.shareRecentFoods = null;
+      merged.dailyTotalsEnabled = null;
+      merged.dailyTotalsState = null;
       merged.streakRestDays = null;
     }
     return merged;
@@ -534,6 +540,14 @@ class ConfigDataSource {
   Future<void> setConfigTrackedDaysOffsetMinutes(int minutes) async {
     await _update((c) => c.trackedDaysOffsetMinutes = minutes);
   }
+
+  /// Records whether the active profile sends its daily totals, and how that
+  /// is going (#1674). See [ConfigDBO.dailyTotalsEnabled].
+  Future<void> setDailyTotals(bool? enabled, Map<String, String>? state) =>
+      _update((c) {
+        c.dailyTotalsEnabled = enabled;
+        c.dailyTotalsState = state;
+      });
 
   /// Records the active profile's automatic export (#1356). See
   /// [ConfigDBO.autoExportFolder].
