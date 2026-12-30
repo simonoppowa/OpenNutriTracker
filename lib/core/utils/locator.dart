@@ -197,8 +197,10 @@ import 'package:opennutritracker/features/settings/domain/usecase/import_recipes
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
+import 'package:opennutritracker/features/settings/data/auto_export_folder.dart';
 import 'package:opennutritracker/features/settings/data/in_app_purchase_tip_store.dart';
 import 'package:opennutritracker/features/settings/data/tip_store.dart';
+import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/tip_jar_cubit.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -267,6 +269,7 @@ Future<void> initLocator({
       locator<AiCredentialStorage>(),
       calorieWidgetStore: locator<CalorieWidgetStore>(),
       forgetTipRecord: () => locator<TipJarCubit>().forgetTip(),
+      stopAutoExport: () => locator<AutoExportService>().forgetActiveProfile(),
     ),
   );
 
@@ -610,6 +613,7 @@ Future<void> initLocator({
         locator(),
         locator(),
       ),
+      beforeSwitch: () => locator<AutoExportService>().beforeProfileSwitch(),
     ),
   );
   locator.registerLazySingleton<UpdateProfileUsecase>(
@@ -622,6 +626,7 @@ Future<void> initLocator({
       locator(),
       calorieWidgetStore: locator<CalorieWidgetStore>(),
       notificationService: locator(),
+      stopAutoExport: locator<AutoExportService>().forgetProfile,
     ),
   );
   locator.registerLazySingleton<SendIntakeToProfilesUsecase>(
@@ -840,6 +845,28 @@ Future<void> initLocator({
       customTrackerRepository: locator(),
     ),
   );
+  // #1356: the export of Settings → Export in its JSON format, under the
+  // same entry names, kept up to date in a folder the user picked.
+  locator.registerLazySingleton<AutoExportService>(
+    () => AutoExportService(
+      locator(),
+      locator(),
+      locator(),
+      const AndroidAutoExportFolder(),
+      () => locator<ExportDataUsecase>().assembleArchive(
+        format: ExportFormat.json,
+        userActivityJsonFileName: ExportImportBloc.userActivityJsonFileName,
+        userIntakeJsonFileName: ExportImportBloc.userIntakeJsonFileName,
+        trackedDayJsonFileName: ExportImportBloc.trackedDayJsonFileName,
+        recipeJsonFileName: ExportImportBloc.recipeJsonFileName,
+        weightLogJsonFileName: ExportImportBloc.weightLogJsonFileName,
+        customActivityTemplateJsonFileName:
+            ExportImportBloc.customActivityTemplateJsonFileName,
+        goalSettingsJsonFileName: ExportImportBloc.goalSettingsJsonFileName,
+        favouriteJsonFileName: ExportImportBloc.favouriteJsonFileName,
+      ),
+      ),
+    );
   // #1355: restoring a backup from the first onboarding page.
   locator.registerLazySingleton(
     () => RestoreBackupUsecase(

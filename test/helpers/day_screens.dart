@@ -120,13 +120,13 @@ Future<void> loadAppFont() async {
 
 IntakeEntity _intake(IntakeTypeEntity type, int index, String name) =>
     IntakeEntity(
-      id: '${type.name}-$index',
+      id: '${type.key}-$index',
       unit: 'g',
       amount: 150,
       type: type,
       dateTime: _day,
       meal: MealEntity(
-        code: '${type.name}-$index',
+        code: '${type.key}-$index',
         name: name,
         url: null,
         mealQuantity: null,

@@ -37,6 +37,8 @@ import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart'
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
+import 'package:opennutritracker/features/settings/domain/auto_export_service.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/auto_export_screen.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/import_custom_food_data_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/food_sources_screen.dart';
@@ -59,6 +61,7 @@ import 'package:opennutritracker/features/settings/presentation/widgets/weekday_
 import 'package:opennutritracker/features/settings/presentation/widgets/macro_split_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/notifications_blocked_builder.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/nutrient_goals_screen.dart';
+import 'package:opennutritracker/features/settings/presentation/widgets/extra_meals_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/per_meal_kcal_share_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/settings_rows.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/trends_chart_order_screen.dart';
@@ -389,6 +392,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: Icons.restaurant_menu_rounded,
                     title: S.of(context).settingsPerMealKcalShareLabel,
                     onTap: () => _showPerMealKcalShareDialog(context),
+                  ),
+                  SettingsTile(
+                    identifier: 'settings-extra-meals',
+                    palette: palette,
+                    icon: Icons.playlist_add_rounded,
+                    title: S.of(context).settingsExtraMealsLabel,
+                    onTap: () => _showExtraMealsDialog(context),
                   ),
                   SettingsTile(
                     identifier: 'settings-nutrient-goals',
@@ -725,6 +735,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     title: S.of(context).exportImportAppDataLabel,
                     onTap: () => _showExportImportDialog(context),
                   ),
+                  if (AutoExportService.isSupported)
+                    AutoExportTile(
+                      service: locator<AutoExportService>(),
+                      palette: palette,
+                    ),
                   SettingsTile(
                     identifier: 'settings-diary-import',
                     palette: palette,
@@ -1260,6 +1275,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showDialog(
       context: context,
       builder: (context) => PerMealKcalShareDialog(
+        settingsBloc: _settingsBloc,
+        homeBloc: _homeBloc,
+        calendarDayBloc: _calendarDayBloc,
+      ),
+    );
+  }
+
+  void _showExtraMealsDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => ExtraMealsDialog(
         settingsBloc: _settingsBloc,
         homeBloc: _homeBloc,
         calendarDayBloc: _calendarDayBloc,

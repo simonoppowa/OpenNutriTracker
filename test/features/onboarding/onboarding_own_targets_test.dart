@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:introduction_screen/introduction_screen.dart';
@@ -370,6 +371,48 @@ void main() {
     expectNoBodyData();
     // A user without a goal must never be what a crash leaves behind.
     expect(store.log, ['kcal', 'inGrams', 'user']);
+  });
+
+  // The full path has the same test in app_shortcut_opener_test.dart.
+  testWidgets('a shortcut run on the targets page is dropped, and what was '
+      'typed stays (#1414)', (tester) async {
+    const channel = MethodChannel('com.opennutritracker/app_shortcuts');
+    const request = {
+      'action': 'quickAdd',
+      'name': 'Bagel',
+      'energyKcal': 350.0,
+    };
+    final messenger = tester.binding.defaultBinaryMessenger;
+    var pending = <Object?>[request];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      final taken = pending;
+      pending = [];
+      return taken;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await openAboutYou(tester);
+    expect(pending, isEmpty);
+    await knowTargets(tester);
+    await type(tester, 'kcal', '1900');
+
+    pending = [request];
+    unawaited(
+      messenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(const MethodCall('requestArrived')),
+        (_) {},
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(pending, isEmpty);
+    expect(find.byType(OnboardingTargetsPageBody), findsOneWidget);
+    expect(tester.widget<TextField>(field('kcal')).controller!.text, '1900');
+
+    await tapButton(tester, l10nEn.buttonStartLabel);
+    expect(find.text('Main screen'), findsOneWidget);
+    expect(store.config.userFixedKcalGoal, 1900);
+    expectNoBodyData();
   });
 
   testWidgets('macros are saved in grams', (tester) async {

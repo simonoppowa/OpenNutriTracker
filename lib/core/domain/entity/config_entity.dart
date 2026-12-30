@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
+import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 
 class ConfigEntity extends Equatable {
   // #150: keys for the per-meal kcal share map. Kept as plain strings rather
@@ -70,6 +71,9 @@ class ConfigEntity extends Equatable {
   final bool showMicronutrients; // #237
   final bool usesKilojoules; // #177
   final Map<String, int> mealKcalSharesPct; // #150
+  /// The meals the user added next to the four usual ones (#1562), in the
+  /// order they are listed. Empty, the default, means none.
+  final List<String> extraMeals;
   final Map<String, int>? diarySortPreferences;
   // #160 follow-up: per-nutrient show/hide overrides for the daily panel.
   // Keys are nutrient identifiers (see `DailyNutrientPanel.nutrientKeys`),
@@ -325,6 +329,7 @@ class ConfigEntity extends Equatable {
     this.legacyHealthDeletedExternalIds = const <String>{},
     this.policyNoticeRevisionSeen = 0,
     this.defaultToRawFoodUnits = false,
+    this.extraMeals = const <String>[],
     this.shareRecentFoods = false,
     this.compactLayout = false,
     this.customTrackersEnabled = false,
@@ -468,6 +473,7 @@ class ConfigEntity extends Equatable {
         ? Set<String>.from(dbo.healthDeletedExternalIds!)
         : const <String>{},
     defaultToRawFoodUnits: dbo.defaultToRawFoodUnits ?? false,
+    extraMeals: ExtraMealName.cleanAll(dbo.extraMeals ?? const []),
     shareRecentFoods: dbo.shareRecentFoods ?? false,
     compactLayout: dbo.compactLayout ?? false,
     customTrackersEnabled: dbo.customTrackersEnabled ?? false,
@@ -611,6 +617,7 @@ class ConfigEntity extends Equatable {
     legacyHealthDeletedExternalIds,
     policyNoticeRevisionSeen,
     defaultToRawFoodUnits,
+    extraMeals,
     shareRecentFoods,
     compactLayout,
     customTrackersEnabled,

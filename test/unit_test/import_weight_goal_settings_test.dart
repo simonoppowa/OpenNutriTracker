@@ -781,18 +781,15 @@ void main() {
 
     Future<void> expectNoBodyData() async {
       final user = await users.getUserData();
-      expect(
-        [
-          user.birthday,
-          user.heightCM,
-          user.weightKG,
-          user.gender,
-          user.goal,
-          user.pal,
-          user.targetWeightKg,
-        ],
-        everyElement(isNull),
-      );
+      expect([
+        user.birthday,
+        user.heightCM,
+        user.weightKG,
+        user.gender,
+        user.goal,
+        user.pal,
+        user.targetWeightKg,
+      ], everyElement(isNull));
     }
 
     test('is stored and read back without any', () async {
@@ -903,8 +900,10 @@ void main() {
         await config.setConfigFixedKcalGoal(1900);
         await config.setConfigEnergyEquation(equation.key);
         await config.setConfigWeekdayKcalTargets({1: 2400});
+        await config.setConfigExtraMeals(['Supper']);
         writeArchive(await export());
 
+        await config.setConfigExtraMeals([]);
         await config.setConfigFixedKcalGoal(2000);
         await config.setConfigEnergyEquation(null);
         await config.setConfigWeekdayKcalTargets({2: 1700});
@@ -914,6 +913,7 @@ void main() {
         expect(stored.userFixedKcalGoal, 1900);
         expect(stored.energyEquation, equation.key);
         expect(stored.weekdayKcalTargets, {1: 2400});
+        expect(stored.extraMeals, ['Supper']);
         expect(await kcalGoal.getKcalGoal(day: monday), 2400);
         expect(await kcalGoal.getKcalGoal(day: tuesday), 1900);
         await expectNoBodyData();

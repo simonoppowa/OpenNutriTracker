@@ -140,6 +140,9 @@ class AddConfigUsecase {
     await _configRepository.setConfigWeekdayKcalTargets(targets);
   }
 
+  Future<void> setConfigExtraMeals(List<String> names) =>
+      _configRepository.setConfigExtraMeals(names);
+
   Future<void> setDiarySortPreference(String mealKey, int sortIndex) async {
     await _configRepository.setDiarySortPreference(mealKey, sortIndex);
   }

@@ -2,6 +2,7 @@ import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show toBeginningOfSentenceCase;
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/utils/app_shortcut/app_shortcut_request.dart';
 import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
@@ -20,6 +21,7 @@ import 'package:opennutritracker/core/utils/navigation_predicates.dart';
 import 'package:opennutritracker/core/utils/reload_diary_and_trends.dart';
 import 'package:opennutritracker/core/utils/sheet_bottom_inset.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
+import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
 import 'package:opennutritracker/features/add_meal/presentation/log_tray.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
@@ -36,6 +38,8 @@ Future<void> showQuickAddBottomSheet(
   required DateTime day,
   LogTray? logTray,
   bool addsToListOnly = false,
+  bool returnsToCaller = false,
+  QuickAddShortcutRequest? prefill,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -47,6 +51,8 @@ Future<void> showQuickAddBottomSheet(
     day: day,
     logTray: logTray,
     addsToListOnly: addsToListOnly,
+    returnsToCaller: returnsToCaller,
+    prefill: prefill,
   ),
 );
 
@@ -62,11 +68,18 @@ class QuickAddBottomSheet extends StatefulWidget {
   /// way onto the list counts as an item (see [LogTray.collects]).
   final LogTray? logTray;
 
-  /// Always put the entry on [logTray], never log it on its own. For a
+  /// With a [logTray], always put the entry on it, never log it alone. For a
   /// caller with unsaved foods of its own that are not on the list yet —
   /// the review screen, whose batch joins the list only when confirmed —
   /// which logging on its own would leave and lose.
   final bool addsToListOnly;
+
+  /// Close only this sheet after logging, instead of leaving for home.
+  final bool returnsToCaller;
+
+  /// What a shortcut filled in (#1414). The title then names the meal too,
+  /// which no screen before this one has.
+  final QuickAddShortcutRequest? prefill;
 
   const QuickAddBottomSheet({
     super.key,
@@ -74,6 +87,8 @@ class QuickAddBottomSheet extends StatefulWidget {
     required this.day,
     this.logTray,
     this.addsToListOnly = false,
+    this.returnsToCaller = false,
+    this.prefill,
   });
 
   @override
@@ -128,6 +143,8 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   @override
   void initState() {
     super.initState();
+    final prefill = widget.prefill;
+    if (prefill != null) _fillIn(prefill);
     for (final controller in _controllers) {
       controller.addListener(_onFieldChanged);
     }
@@ -144,6 +161,23 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     }
     super.dispose();
   }
+
+  void _fillIn(QuickAddShortcutRequest prefill) {
+    final usesKj = context.read<EnergyUnitProvider>().usesKilojoules;
+    final kcal = prefill.energyKcal;
+    _titleController.text = prefill.name;
+    _energyController.text = _fieldText(
+      kcal != null && usesKj ? UnitCalc.kcalToKj(kcal) : kcal,
+    );
+    _carbsController.text = _fieldText(prefill.carbs);
+    _fatController.text = _fieldText(prefill.fat);
+    _proteinController.text = _fieldText(prefill.protein);
+  }
+
+  /// With at most the two decimals the fields accept, and no trailing zeros.
+  static String _fieldText(double? value) => value == null
+      ? ''
+      : value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
 
   void _onFieldChanged() => setState(() {});
 
@@ -226,7 +260,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     // Resolved now: the sheet can be closed while the save runs.
     final messenger = ScaffoldMessenger.of(context);
     final s = S.of(context);
-    final mealTypeLabel = _intakeTypeLabel(context, widget.intakeType);
+    final mealTypeLabel = AddMealType(widget.intakeType).getTypeName(context);
 
     final usesKj = context.read<EnergyUnitProvider>().usesKilojoules;
     final enteredEnergy = _parsed(_energyController)!;
@@ -280,12 +314,16 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     // Outside the try: the food is stored, so an error from here on must not
     // read as "Not added".
     if (mounted && _isOpen) {
-      // Back to the main screen that is there, not a new one: the Diary page
-      // on it holds the day the user picked.
-      Navigator.of(
-        context,
-        rootNavigator: true,
-      ).popUntil(namedRouteOrFirst(NavigationOptions.mainRoute));
+      if (widget.returnsToCaller) {
+        closeOwnRoute(context);
+      } else {
+        // Back to the main screen that is there, not a new one: the Diary
+        // page on it holds the day the user picked.
+        Navigator.of(
+          context,
+          rootNavigator: true,
+        ).popUntil(namedRouteOrFirst(NavigationOptions.mainRoute));
+      }
     }
     messenger.showSnackBar(
       SnackBar(content: Text(s.quickAddAddedSnack(mealTypeLabel))),
@@ -423,19 +461,6 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     }
   }
 
-  String _intakeTypeLabel(BuildContext context, IntakeTypeEntity type) {
-    switch (type) {
-      case IntakeTypeEntity.breakfast:
-        return S.of(context).breakfastLabel;
-      case IntakeTypeEntity.lunch:
-        return S.of(context).lunchLabel;
-      case IntakeTypeEntity.dinner:
-        return S.of(context).dinnerLabel;
-      case IntakeTypeEntity.snack:
-        return S.of(context).snackLabel;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final usesKj = context.watch<EnergyUnitProvider>().usesKilojoules;
@@ -495,9 +520,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   Widget _form(BuildContext context, S s, bool usesKj) {
     final notAddedMessage = _notAddedMessage;
     return Padding(
-      padding: EdgeInsets.only(
-        bottom: sheetBottomInset(context),
-      ),
+      padding: EdgeInsets.only(bottom: sheetBottomInset(context)),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
         child: Column(
@@ -507,23 +530,39 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: Text(
-                s.quickAddBottomSheetTitle,
+                widget.prefill == null
+                    ? s.quickAddBottomSheetTitle
+                    : '${AddMealType(widget.intakeType).getTypeName(context)} · '
+                          '${s.quickAddBottomSheetTitle}',
                 style: Theme.of(context).textTheme.titleLarge,
                 textAlign: TextAlign.center,
               ),
             ),
+            if (widget.prefill?.hasUnusedValues ?? false)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Text(
+                  s.shortcutValuesUnusedNotice,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ),
             _field(
               controller: _titleController,
               identifier: 'quick-add-title',
               label: s.quickAddTitleHint,
               isRequired: true,
               numeric: false,
-              autofocus: true,
+              // Filled in, there is something to read before typing.
+              autofocus: widget.prefill == null,
             ),
             _field(
               controller: _energyController,
               identifier: 'quick-add-energy',
-              label: usesKj ? s.quickAddEnergyLabelKj : s.quickAddEnergyLabelKcal,
+              label: usesKj
+                  ? s.quickAddEnergyLabelKj
+                  : s.quickAddEnergyLabelKcal,
               isRequired: true,
               numeric: true,
             ),
@@ -657,7 +696,9 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
           keyboardType: numeric
               ? const TextInputType.numberWithOptions(decimal: true)
               : TextInputType.text,
-          inputFormatters: numeric ? CustomTextInputFormatter.doubleOnly() : null,
+          inputFormatters: numeric
+              ? CustomTextInputFormatter.doubleOnly()
+              : null,
           decoration: InputDecoration(
             labelText: isRequired ? '$label *' : label,
             border: const OutlineInputBorder(),

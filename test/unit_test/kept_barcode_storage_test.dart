@@ -42,14 +42,18 @@ void main() {
     await dir.delete(recursive: true);
   });
 
-  Future<void> keep(DateTime day, {double? amount, bool ounces = false}) =>
-      kept.keep(
-        barcode: code,
-        day: day,
-        intakeType: IntakeTypeEntity.dinner,
-        amount: amount,
-        amountInOunces: ounces,
-      );
+  Future<void> keep(
+    DateTime day, {
+    IntakeTypeEntity intakeType = IntakeTypeEntity.dinner,
+    double? amount,
+    bool ounces = false,
+  }) => kept.keep(
+    barcode: code,
+    day: day,
+    intakeType: intakeType,
+    amount: amount,
+    amountInOunces: ounces,
+  );
 
   test('a kept barcode survives the app being killed, day and time '
       'unchanged', () async {
@@ -76,6 +80,20 @@ void main() {
     expect(rows.first.amount, 5);
     expect(rows.first.amountInOunces, isTrue);
     expect(rows.last.amount, isNull);
+  });
+
+  test('a barcode kept for an extra meal stays in it (#1562)', () async {
+    final supper = IntakeTypeEntity.extra('Supper');
+    await keep(DateTime(2026, 12, 24), intakeType: supper);
+    await keep(DateTime(2026, 12, 24), intakeType: IntakeTypeEntity.snack);
+
+    await Hive.close();
+    await start();
+
+    expect(
+      [for (final row in kept.getAll()) row.intakeType],
+      [supper, IntakeTypeEntity.snack],
+    );
   });
 
   test('the same code twice is two rows, removed one at a time', () async {

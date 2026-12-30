@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/repository/kept_barcode_repository.dart';
 import 'package:opennutritracker/core/presentation/widgets/bottom_sheet_safe_area.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
@@ -639,17 +640,24 @@ class _MealDetailBottomSheetState extends State<MealDetailBottomSheet> {
       DayBoundaryCalc.totalMinutesOf(hours, minutes),
     );
 
-    final getIntakeByDay = switch (widget.intakeTypeEntity) {
-      IntakeTypeEntity.breakfast => getIntakeUsecase.getBreakfastIntakeByDay,
-      IntakeTypeEntity.lunch => getIntakeUsecase.getLunchIntakeByDay,
-      IntakeTypeEntity.dinner => getIntakeUsecase.getDinnerIntakeByDay,
-      IntakeTypeEntity.snack => getIntakeUsecase.getSnackIntakeByDay,
-    };
-    final dayIntakes = await getIntakeByDay(
-      day,
-      dayStartOffsetHours: hours,
-      dayStartOffsetMinutes: minutes,
-    );
+    final type = widget.intakeTypeEntity;
+    final getIntakeByDay = type.isExtra
+        ? getIntakeUsecase.getExtraMealIntakesByDay
+        : switch (type.storedType) {
+            IntakeTypeDBO.breakfast => getIntakeUsecase.getBreakfastIntakeByDay,
+            IntakeTypeDBO.lunch => getIntakeUsecase.getLunchIntakeByDay,
+            IntakeTypeDBO.dinner => getIntakeUsecase.getDinnerIntakeByDay,
+            IntakeTypeDBO.snack => getIntakeUsecase.getSnackIntakeByDay,
+          };
+    final dayIntakes = [
+      for (final intake in await getIntakeByDay(
+        day,
+        dayStartOffsetHours: hours,
+        dayStartOffsetMinutes: minutes,
+      ))
+        // The extra meals come in one list.
+        if (!type.isExtra || intake.type == type) intake,
+    ];
 
     // Check if meal with same code or name already exists
     final isDuplicate = dayIntakes.any(

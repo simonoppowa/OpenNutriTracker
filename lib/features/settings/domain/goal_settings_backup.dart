@@ -5,18 +5,19 @@ import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart'
 import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
+import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 
 /// The active profile's goal settings as they travel in a JSON backup, as
 /// `goal_settings.json` (#1363).
 ///
 /// Only the goals the config keeps per profile (see `ConfigDataSource`):
 /// the kcal adjustment, the energy equation (#1311), the fixed daily kcal
-/// goal (#671), the macro split,
-/// the gram macro goals (#642), the per-meal kcal shares, the
-/// weekday calorie targets, the daily water goal and the nutrient goals new
-/// days start with (#1316). Device-wide preferences (theme, language, units, notifications, consents) and the
-/// health-import state are left out; see `docs/export-format.md` for why.
-/// The goals each past day was logged with stay on that day, in
+/// goal (#671), the macro split, the gram macro goals (#642), the per-meal
+/// kcal shares, the weekday calorie targets, the daily water goal and the
+/// nutrient goals new days start with (#1316), plus the extra meals (#1562).
+/// Device-wide preferences (theme, language, units, notifications, consents)
+/// and the health-import state are left out; see `docs/export-format.md` for
+/// why. The goals each past day was logged with stay on that day, in
 /// `user_tracked_day.json`.
 ///
 /// The weekly weight-goal pace and the calorie taper are stored on the
@@ -25,7 +26,9 @@ import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
 ///
 /// A null field means "no override, use the app's default", except for
 /// [weeklyWeightGoal] and [caloriesTaperEnabled], where it means the backup
-/// does not carry the setting and the device keeps its own.
+/// does not carry the setting and the device keeps its own. [extraMeals] is
+/// an exception too: a restore only adds to that list, so a backup without
+/// it takes no meal away.
 class GoalSettingsBackup {
   /// Bumped only for a change an older reader would misread. A reader
   /// that meets a newer version skips the file rather than guess.
@@ -72,6 +75,7 @@ class GoalSettingsBackup {
   final double? fatGoalPct;
   final Map<String, int>? mealKcalSharesPct;
   final int? dailyWaterGoalMl;
+  final List<String> extraMeals;
 
   /// #642: whether the gram goals below are in effect. Null or false means
   /// the macro split applies. An older build ignores these four keys and
@@ -110,6 +114,7 @@ class GoalSettingsBackup {
     this.caloriesTaperEnabled,
     this.nutrientGoals,
     this.weekdayKcalTargets,
+    this.extraMeals = const [],
   });
 
   /// The goals stored in [config] and [user], with any value [fromJson]
@@ -180,6 +185,7 @@ class GoalSettingsBackup {
           ? null
           : NutrientGoalKeys.sanitise(nutrients),
       weekdayKcalTargets: weekdayTargets.isEmpty ? null : weekdayTargets,
+      extraMeals: ExtraMealName.cleanAll(config.extraMeals ?? const []),
     );
   }
 
@@ -221,6 +227,7 @@ class GoalSettingsBackup {
     final pace = _optionalDouble(json, _weeklyWeightGoalKey);
     final nutrients = _optionalNutrientGoals(json, 'nutrientGoals');
     final weekdayTargets = _optionalWeekdayTargets(json, 'weekdayKcalTargets');
+    final extraMeals = _extraMeals(json, 'extraMeals');
 
     final error =
         _kcalAdjustmentError(kcal) ??
@@ -255,6 +262,7 @@ class GoalSettingsBackup {
           : null,
       nutrientGoals: nutrients,
       weekdayKcalTargets: weekdayTargets,
+      extraMeals: extraMeals,
     );
   }
 
@@ -279,6 +287,7 @@ class GoalSettingsBackup {
     'weekdayKcalTargets': weekdayKcalTargets?.map(
       (weekday, kcal) => MapEntry('$weekday', kcal),
     ),
+    if (extraMeals.isNotEmpty) 'extraMeals': extraMeals,
   };
 
   static bool _boolOrFalse(Map<String, dynamic> json, String key) {
@@ -330,6 +339,15 @@ class GoalSettingsBackup {
       throw FormatException('$key must be a whole number, got $value');
     }
     return value;
+  }
+
+  static List<String> _extraMeals(Map<String, dynamic> json, String key) {
+    final value = json[key];
+    if (value == null) return const [];
+    if (value is! List || value.any((name) => name is! String)) {
+      throw FormatException('$key must be a list of meal names, got $value');
+    }
+    return ExtraMealName.cleanAll(value.cast<String>());
   }
 
   static Map<String, int>? _optionalShares(

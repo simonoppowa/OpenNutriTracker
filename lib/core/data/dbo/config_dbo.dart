@@ -220,6 +220,12 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // #1562: the names of the meals the user added next to breakfast, lunch,
+  // dinner and snack, in the order they are listed. Null or empty, the
+  // default, means none. Per profile, like the per-meal kcal shares. Fields
+  // 43 to 55 are in use by open PRs.
+  @HiveField(56)
+  List<String>? extraMeals;
   // #1311: the equation the TDEE is estimated with, as an
   // `EnergyEquationEntity.key`. Personal, like the kcal adjustment, so it is
   // overlaid per profile in `ConfigDataSource._readMerged`. Null means the
@@ -286,6 +292,19 @@ class ConfigDBO extends HiveObject {
   // other goals.
   @HiveField(70)
   Map<int, int>? weekdayKcalTargets;
+  // #1356: the folder this profile's automatic export writes to, as the URI
+  // the system's folder picker returned. Null means the export is off, which
+  // is every profile that predates the field. Per-profile, so one profile's
+  // diary never reaches a folder another profile picked. Not in the backup:
+  // the access behind the URI ends with the install. (43 to 70 are taken by
+  // open pull requests.)
+  @HiveField(71)
+  String? autoExportFolder;
+  // #1356: how that export is doing (file name, last success, last error,
+  // whether a change still waits), as `AutoExportSettingsEntity` reads and writes
+  // it. Per-profile and not in the backup, like the folder.
+  @HiveField(72)
+  Map<String, String>? autoExportState;
   // #538: whether the daily reminder is left out on a day that already has
   // food logged. Device-wide, like the reminder itself. Null means no, so an
   // existing install keeps its reminder every day. Fields 43 to 61 are used
@@ -352,6 +371,7 @@ class ConfigDBO extends HiveObject {
     this.trackedDaysOffsetMinutes,
     this.localeSyncSeeded,
     this.hasLeftTip,
+    this.extraMeals,
     this.energyEquation,
     this.showMealKcalTargets,
     this.trendsChartOrder,
@@ -366,6 +386,8 @@ class ConfigDBO extends HiveObject {
     this.shareRecentFoods,
     this.compactLayout,
     this.customTrackersEnabled,
+    this.autoExportFolder,
+    this.autoExportState,
   });
 
   factory ConfigDBO.empty() =>

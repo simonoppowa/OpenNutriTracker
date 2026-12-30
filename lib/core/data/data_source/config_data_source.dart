@@ -3,6 +3,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/data/dbo/app_theme_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/utils/demo/demo_profile_name.dart';
+import 'package:opennutritracker/core/utils/extra_meal_name.dart';
 import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 
 /// Reads and writes the app config, which is split across two boxes:
@@ -14,18 +15,19 @@ import 'package:opennutritracker/core/utils/hive_db_provider.dart';
 ///   active;
 /// - the **per-profile** [HiveDBProvider.configBox] holds the personal
 ///   nutrition goals (kcal adjustment, energy equation, macro split, per-meal
-///   kcal shares, weekday calorie targets and the daily water goal) plus the
-///   health-import settings (opt-in flag, calorie-credit multiplier, import
-///   watermark), which differ
-///   from one profile to the next. The health settings belong here because the
-///   activity box they write into is itself per-profile
+///   kcal shares, weekday calorie targets and the daily water goal), the extra
+///   meals (#1562), plus the health-import settings (opt-in flag,
+///   calorie-credit multiplier, import watermark), which differ from one
+///   profile to the next. The health settings belong here because the activity
+///   box they write into is itself per-profile
 ///   ([HiveDBProvider.perProfileBoxNames]): each profile opts in for itself,
 ///   imports its own copy of a workout, and tracks its own watermark.
 ///   The boundary the profile's tracked-day rows are keyed by is here for
 ///   the same reason: the rows are per-profile too, as are the custom
 ///   trackers and the switch that shows them. So is `isDemoData`:
 ///   it says whether *this* profile holds sample data, and onboarding a
-///   second profile must not take the demo-mode banner off the first.
+///   second profile must not take the demo-mode banner off the first. So
+///   is the automatic export, whose folder belongs to one profile (#1356).
 ///   The choice to share recent foods is here too, which each profile makes
 ///   for itself (#1250).
 ///
@@ -66,6 +68,7 @@ class ConfigDataSource {
       merged.userProteinGoalPct = profile.userProteinGoalPct;
       merged.userFatGoalPct = profile.userFatGoalPct;
       merged.mealKcalSharesPct = profile.mealKcalSharesPct;
+      merged.extraMeals = profile.extraMeals;
       merged.dailyWaterGoalMl = profile.dailyWaterGoalMl;
       merged.weekdayKcalTargets = profile.weekdayKcalTargets;
       merged.healthImportEnabled = profile.healthImportEnabled;
@@ -80,6 +83,8 @@ class ConfigDataSource {
       merged.userFatGoalGrams = profile.userFatGoalGrams;
       merged.isDemoData = profile.isDemoData;
       merged.userNutrientGoals = profile.userNutrientGoals;
+      merged.autoExportFolder = profile.autoExportFolder;
+      merged.autoExportState = profile.autoExportState;
       merged.customTrackersEnabled = profile.customTrackersEnabled;
       merged.shareRecentFoods = profile.shareRecentFoods;
     } else {
@@ -94,6 +99,7 @@ class ConfigDataSource {
       merged.userProteinGoalPct = null;
       merged.userFatGoalPct = null;
       merged.mealKcalSharesPct = null;
+      merged.extraMeals = null;
       merged.dailyWaterGoalMl = null;
       merged.weekdayKcalTargets = null;
       merged.healthImportEnabled = null;
@@ -108,6 +114,8 @@ class ConfigDataSource {
       merged.userFatGoalGrams = null;
       merged.isDemoData = null;
       merged.userNutrientGoals = null;
+      merged.autoExportFolder = null;
+      merged.autoExportState = null;
       merged.customTrackersEnabled = null;
       merged.shareRecentFoods = null;
     }
@@ -441,6 +449,21 @@ class ConfigDataSource {
     await _update((c) => c.mealKcalSharesPct = Map<String, int>.from(shares));
   }
 
+  /// Replaces the extra meals (#1562) with [names], cleaned. Touches no
+  /// entry: one in a meal that is no longer listed keeps that meal's name.
+  Future<void> setConfigExtraMeals(List<String> names) async {
+    await _update((c) => c.extraMeals = ExtraMealName.cleanAll(names));
+  }
+
+  /// Adds the [names] that are not extra meals yet, as a restore from a
+  /// backup does. In one write, so it cannot drop one added in between.
+  Future<void> addConfigExtraMeals(List<String> names) async {
+    await _update(
+      (c) =>
+          c.extraMeals = ExtraMealName.cleanAll([...?c.extraMeals, ...names]),
+    );
+  }
+
   Future<String?> getCustomMealFormMode() async =>
       _readMerged().customMealFormMode;
 
@@ -509,6 +532,14 @@ class ConfigDataSource {
   Future<void> setConfigTrackedDaysOffsetMinutes(int minutes) async {
     await _update((c) => c.trackedDaysOffsetMinutes = minutes);
   }
+
+  /// Records the active profile's automatic export (#1356). See
+  /// [ConfigDBO.autoExportFolder].
+  Future<void> setAutoExport(String? folder, Map<String, String>? state) =>
+      _update((c) {
+        c.autoExportFolder = folder;
+        c.autoExportState = state;
+      });
 
   Future<void> setConfigDailyWaterGoalMl(int goalMl) async {
     await _update((c) => c.dailyWaterGoalMl = goalMl);
