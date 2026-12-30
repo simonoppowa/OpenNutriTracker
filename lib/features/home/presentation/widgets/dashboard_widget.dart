@@ -49,11 +49,9 @@ class DashboardWidget extends StatefulWidget {
 
 class _DashboardWidgetState extends State<DashboardWidget> {
   void _openKcalGoalInfoScreen() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const KcalGoalInfoScreen(),
-      ),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const KcalGoalInfoScreen()));
   }
 
   @override
@@ -77,9 +75,12 @@ class _DashboardWidgetState extends State<DashboardWidget> {
     } else {
       kcalValue = widget.totalKcalLeft;
       gaugeValue =
-          (widget.totalKcalDaily - widget.totalKcalLeft) / widget.totalKcalDaily;
+          (widget.totalKcalDaily - widget.totalKcalLeft) /
+          widget.totalKcalDaily;
     }
-    final displayValue = usesKilojoules ? UnitCalc.kcalToKj(kcalValue) : kcalValue;
+    final displayValue = usesKilojoules
+        ? UnitCalc.kcalToKj(kcalValue)
+        : kcalValue;
     final displaySupplied = usesKilojoules
         ? UnitCalc.kcalToKj(widget.totalKcalSupplied)
         : widget.totalKcalSupplied;
@@ -98,6 +99,9 @@ class _DashboardWidgetState extends State<DashboardWidget> {
         : Theme.of(context).colorScheme.primary;
 
     return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Dimens.spacing16,
+        Dimens.spacing8,
       padding: EdgeInsets.fromLTRB(
         Dimens.spacing16,
         spacing.overviewTop,
@@ -107,6 +111,11 @@ class _DashboardWidgetState extends State<DashboardWidget> {
       child: Column(
         children: [
           AppCard(
+            padding: const EdgeInsets.fromLTRB(
+              Dimens.spacing24,
+              Dimens.spacing20,
+              Dimens.spacing24,
+              Dimens.spacing24,
             // Less below: the link there brings its own space, being as high
             // as a finger needs. On a common phone these pixels decide whether
             // the water button still fits under the dashboard (#530).
@@ -179,6 +188,25 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                         curve: AppMotion.emphasized,
                         backgroundColor: palette.surfaceMuted,
                         progressColor: progressColor,
+                        center: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AnimatedFlipCounter(
+                              duration: const Duration(milliseconds: 800),
+                              curve: AppMotion.emphasized,
+                              value: displayValue.round(),
+                              textStyle: textTheme.displaySmall?.copyWith(
+                                height: 1,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              kcalLabelText,
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: palette.textMuted,
+                              ),
+                            ),
+                          ],
                         // The ring keeps its size while the text follows
                         // the font setting, so a large font is scaled down
                         // to stay clear of the ring. The padding is the
@@ -309,18 +337,31 @@ class _MiniStat extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     return Column(
-      crossAxisAlignment: trailing ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      crossAxisAlignment: trailing
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
       children: [
         Container(
           padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(color: color.withValues(alpha: 0.16), shape: BoxShape.circle),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.16),
+            shape: BoxShape.circle,
+          ),
           child: Icon(icon, color: color, size: 20),
         ),
         const SizedBox(height: 6),
-        Text(value,
-            maxLines: 1, overflow: TextOverflow.ellipsis, style: textTheme.titleMedium),
-        Text(label,
-            maxLines: 1, overflow: TextOverflow.ellipsis, style: textTheme.labelSmall),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: textTheme.titleMedium,
+        ),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: textTheme.labelSmall,
+        ),
       ],
     );
   }
@@ -346,8 +387,18 @@ class _MacroTile extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final spacing = DaySpacing.of(context);
     final pct = (goal <= 0) ? 0.0 : (intake / goal).clamp(0.0, 1.0);
+    final remaining = goal.toInt() - intake.toInt();
+    final remainingLabel = remaining <= 0
+        ? S.of(context).macroGoalMetLabel
+        : S.of(context).macroRemainingLabel(remaining);
+
     return AppCard(
       borderRadius: Dimens.radiusM,
+      padding: const EdgeInsets.fromLTRB(
+        Dimens.spacing16,
+        Dimens.spacing16,
+        Dimens.spacing16,
+        Dimens.spacing16,
       padding: EdgeInsets.symmetric(
         horizontal: Dimens.spacing16,
         vertical: spacing.tilePadding,
@@ -357,7 +408,11 @@ class _MacroTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(width: 9, height: 9, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+              Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
               const SizedBox(width: 6),
               // #589: three tiles share a phone's width, so a long label
               // (German "Kohlenhydrate") or a large font broke mid-word over
@@ -383,6 +438,24 @@ class _MacroTile extends StatelessWidget {
               valueColor: AlwaysStoppedAnimation(color),
             ),
           ),
+          const SizedBox(height: Dimens.spacing12),
+          // Keep each value and its unit together on narrow tiles (#589).
+          for (final value in [
+            '${intake.toInt()}/${goal.toInt()} g',
+            remainingLabel,
+          ])
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: textTheme.bodySmall?.copyWith(
+                  color: palette.textStrong,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           SizedBox(height: spacing.tileGap),
           // Scale the total down rather than wrap or ellipsize it: a lone
           // "g" on a second line or "1234/12…" misreads the same way the
