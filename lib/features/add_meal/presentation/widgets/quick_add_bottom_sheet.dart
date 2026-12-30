@@ -633,16 +633,6 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
               isRequired: false,
               numeric: true,
             ),
-            if (macrosMismatchNotice != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
-                  macrosMismatchNotice,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                ),
-              ),
             ..._moreNutrients(context, s),
             const SizedBox(height: 16),
             if (notAddedMessage != null)
@@ -655,6 +645,16 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Theme.of(context).colorScheme.error,
                     ),
+                  ),
+                ),
+              ),
+            if (macrosMismatchNotice != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Text(
+                  macrosMismatchNotice,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
                   ),
                 ),
               ),
