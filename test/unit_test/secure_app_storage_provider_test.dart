@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
@@ -9,6 +10,7 @@ import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
 import 'package:opennutritracker/core/utils/hive_storage_integrity_exception.dart';
 import 'package:opennutritracker/core/utils/secure_app_storage_provider.dart';
+import 'package:opennutritracker/core/utils/startup_failure.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
@@ -93,7 +95,9 @@ class _StoresByNamePlatform extends FlutterSecureStoragePlatform {
 
   void _record(String method, Map<String, String> options) {
     calls.add((method: method, options: options));
-    if (unavailable) throw Exception('errSecInteractionNotAllowed');
+    if (unavailable) {
+      throw PlatformException(code: 'Unexpected security result code');
+    }
     if (legacyCannotStart && _name(options) == _legacyName) {
       throw Exception('NullPointerException');
     }
@@ -676,6 +680,20 @@ void main() {
       expect(legacyStore(), isEmpty);
     });
 
+    test('reading the key for a copy of the data files copies it first, and '
+        'creates none', () async {
+      expect(await SecureAppStorageProvider().readHiveEncryptionKey(), isNull);
+      expect(namespacedStore(), isEmpty);
+
+      platform.stores[_legacyName] = {_hiveTag: validKey};
+
+      expect(
+        await SecureAppStorageProvider().readHiveEncryptionKey(),
+        base64Url.decode(validKey),
+      );
+      expect(namespacedStore(), {_hiveTag: validKey});
+    });
+
     test('does nothing off Android', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       platform.stores[''] = {_hiveTag: validKey};
@@ -977,7 +995,7 @@ void main() {
   });
 
   // main() shows the recovery screen, with Retry, for typed errors only.
-  group('secure storage failing during startup is a typed error', () {
+  group('secure storage failing during startup reaches the caller', () {
     Future<Directory> emptyDocs() async {
       final docs = await Directory.systemTemp.createTemp('ont-docs-');
       addTearDown(() => docs.delete(recursive: true));
@@ -992,7 +1010,11 @@ void main() {
       platform.unavailable = true;
       await expectLater(
         SecureAppStorageProvider().getHiveEncryptionKey(),
-        throwsIntegrityError('secure_storage_unavailable'),
+        throwsA(
+          predicate(
+            (e) => StartupFailure.of(e!) == StartupFailure.secureStorage,
+          ),
+        ),
       );
 
       platform.unavailable = false;
@@ -1006,10 +1028,7 @@ void main() {
     test('when a new key cannot be saved', () async {
       await emptyDocs();
       platform.failNamespaceWriteAt = 1;
-      await expectLater(
-        launch(),
-        throwsIntegrityError('secure_storage_unavailable'),
-      );
+      await expectLater(launch(), throwsStateError);
       expect(namespacedStore(), isEmpty);
 
       expect(base64UrlEncode(await launch()), namespacedStore()[_hiveTag]);
@@ -1020,7 +1039,7 @@ void main() {
       platform.failNamespaceWriteAt = 1;
       await expectLater(
         SecureAppStorageProvider().setActiveProfileId('q'),
-        throwsIntegrityError('secure_storage_unavailable'),
+        throwsStateError,
       );
       expect(namespacedStore(), {_hiveTag: validKey, _profileTag: 'p'});
     });

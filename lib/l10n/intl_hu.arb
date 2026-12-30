@@ -246,7 +246,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "A profilban található összes olyan naplóbejegyzés is törlésre kerül, amely ezt az étkezést tartalmazza.",
   "customMealsDeleteConfirmTitle": "Törli az egyéni étkezést?",
   "customMealsEmptyLabel": "Még nincs elmentett egyéni étkezés.",
   "dailyKcalAdjustmentLabel": "Napi kalória beállítás:",
@@ -284,17 +283,6 @@
   "dialogOKLabel": "OK",
   "diaryFutureDateWarning": "Egy jövőbeli dátumot szerkeszt",
   "diaryLabel": "Napló",
-  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} kcal",
-  "@diaryMealKcalConsumedOfTarget": {
-    "placeholders": {
-      "consumed": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
   "diaryNutrientPanelDataDisclaimer": "Itt csak azok a tápanyagok kerülnek összeadásra, amelyekről a rögzített étkezésekben adatot adott meg. Ha egy étkezésnél hiányzik az érték, az nem adódik hozzá az adott tápanyaghoz – ezért előfordulhat, hogy ezek az összegek alacsonyabbak a valóságosnál.",
   "diaryNutrientPanelTitle": "A mai tápanyagok",
   "driPanelInfoTitle": "Ajánlott bevitel",
@@ -579,8 +567,6 @@
   "offDisclaimer": "Az alkalmazás által Önnek rendelkezésre bocsátott adatok az Open Food Facts adatbázisból származnak. A rendelkezésre bocsátott információk pontosságára, teljességére vagy megbízhatóságára vonatkozóan semmiféle garancia nem vállalható. Az adatok „adott állapotban” kerülnek rendelkezésre bocsátásra, és az adatok eredeti forrása (Open Food Facts) nem vállal felelősséget az adatok használatából eredő károkért.",
   "onboardingActivityQuestionSubtitle": "Mennyire aktív Ön? (edzések nélkül)",
   "onboardingBirthdayHint": "Dátum megadása",
-  "onboardingBirthdayQuestionSubtitle": "Mikor van a születésnapja?",
-  "onboardingEnterBirthdayLabel": "Születésnap",
   "onboardingGenderQuestionSubtitle": "Milyen nemű Ön?",
   "onboardingGoalQuestionSubtitle": "Mi a jelenlegi súlycélja?",
   "onboardingHeightExampleHintCm": "pl. 170",
@@ -1203,17 +1189,6 @@
   "customMealsMergeChooseSurvivorTitle": "Melyik maradjon?",
   "customMealsMergeContinueAction": "Tovább",
   "customMealsMergeConfirmTitle": "Összevonjuk az egyéni ételeket?",
-  "customMealsMergeConfirmContent": "Ezzel az összes {loser} kifejezéssel rögzített bejegyzés helyébe {winner} kerül, és a {loser} kifejezés eltávolításra kerül az egyéni ételei közül. Ez a művelet visszafordíthatatlan.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "Egyesítés",
   "customMealsMergeSuccessSnackbarOne": "Egyesítve — A(z) {winner} bejegyzéshez mostantól 1 naplózott bejegyzés tartozik.",
   "@customMealsMergeSuccessSnackbarOne": {
@@ -1289,7 +1264,6 @@
   "onboardingBlockedGoalSnack": "Válassza ki a kívánt testsúlyt a folytatáshoz",
   "onboardingBlockedOverviewSnack": "Néhány adat még hiányzik. Menjen vissza, és hajtsa végre az előző lépéseket.",
   "onboardingBlockedPolicySnack": "A folytatáshoz fogadja el az adatvédelmi szabályzatot.",
-  "onboardingBlockedProfileSnack": "A folytatáshoz válassza ki a nemét, és adja meg a születési dátumát",
   "onboardingFoodSourcesEnabledCount": "{enabled} / {total} engedélyezett",
   "@onboardingFoodSourcesEnabledCount": {
     "placeholders": {
@@ -1415,22 +1389,6 @@
   "aiAssistProviderOwnServerLabel": "Saját szerver",
   "aiAssistEndpointFieldLabel": "Kiszolgáló címe",
   "aiAssistModelFieldLabel": "Modellnév",
-  "aiAssistDisclosureOwnServerSecure": "Ha egy címet elmentett, a többelemű hozzáadási képernyőn beírt szöveg, valamint az ott megtekintésre kiválasztott fotók a(z) {host} szerverre kerülnek – amely az Ön szervere. Harmadik fél nem kapja meg ezeket, és a projektnek nincs kapcsolata azzal a géppel, így nem tud semmilyen garanciát vállalni arra vonatkozóan, hogy mit tárol az adott szerver. A kapcsolat titkosított.",
-  "@aiAssistDisclosureOwnServerSecure": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiAssistDisclosureOwnServerPlaintext": "Ha egy címet elmentett, a többelemű hozzáadási képernyőn beírt szöveg, valamint az ott megtekintésre kiválasztott fotók a(z) {host} címre kerülnek elküldésre — ez egy általad üzemeltetett szerver. Harmadik fél nem kapja meg ezeket, és a projektnek nincs kapcsolata azzal a géppel, így nem tud semmiféle garanciát vállalni arra vonatkozóan, hogy mit tárol az adott szerver. Ez a cím egyszerű HTTP-cím, így a kapcsolat nem titkosított: a telefon és a szerver közötti hálózaton bárki elolvashatja az elküldött adatokat.",
-  "@aiAssistDisclosureOwnServerPlaintext": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "aiAssistEndpointInvalidLabel": "Adjon meg egy http:// vagy https:// kezdetű címet",
   "aiAssistModelRequiredLabel": "Adja meg a szerver által használandó modell nevét.",
   "aiAssistEndpointPublicPlaintextLabel": "Ez a cím nyilvános és titkosítatlan, ezért az oda érkező kéréseket elutasítja a rendszer. Használjon https-t vagy egy privát címet.",
@@ -1755,5 +1713,158 @@
   },
   "logTrayRemoveLabel": "Törlés a listából",
   "logTrayAddedLabel": "Hozzáadva a listához",
-  "logTrayLogFailedLabel": "Nem sikerült rögzíteni ezeket az elemeket. Próbálja meg újra."
+  "logTrayLogFailedLabel": "Nem sikerült rögzíteni ezeket az elemeket. Próbálja meg újra.",
+  "addToSectionLabel": "Hozzáadás ehhez: {section}",
+  "@addToSectionLabel": {
+    "description": "Screen reader label of the plus at the foot of a meal or activity list, e.g. 'Add to Breakfast'.",
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "hourShortLabel": "ó",
+  "@hourShortLabel": {
+    "description": "Short unit after a number of hours, e.g. '4 h', read by a screen reader on the day boundary slider."
+  },
+  "onboardingPageProgressSemantic": "{current} / {total} oldal",
+  "@onboardingPageProgressSemantic": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingMacrosChangeLaterHint": "Ezeket később módosíthatja a Beállítások → {category} → {item} menüpontban.",
+  "@onboardingMacrosChangeLaterHint": {
+    "description": "Under the macro gram targets on the onboarding overview. Says the values are not edited here and where they can be changed. {category} is the Settings group name and {item} the row name, both filled in from their own strings.",
+    "placeholders": {
+      "category": {
+        "type": "String",
+        "example": "Goals & nutrition"
+      },
+      "item": {
+        "type": "String",
+        "example": "Macro split"
+      }
+    }
+  },
+  "settingsShowAiFeaturesLabel": "AI-funkciók megjelenítése",
+  "@settingsShowAiFeaturesLabel": {
+    "description": "Settings switch (#1518). Off hides Snap meal, the AI badges and AI meal assistance, and stops anything being sent to an AI model."
+  },
+  "settingsShowAiFeaturesSubtitle": "Étel lefotózása és AI alapú étkezési támogatás. Kikapcsolt állapotban semmilyen adat nem kerül továbbításra egy AI-modell felé.",
+  "shareCodeErrorLabel": "Nem sikerült megosztani a kódot. Próbálja meg újra, vagy inkább másolja ki.",
+  "shareFoodLabel": "Ételmegosztás",
+  "shareQrTooLargeLabel": "Ez a kód túl nagy ahhoz, hogy QR-kódként jelenjen meg. Ehelyett másolja ki vagy ossza meg a kódot szövegként.",
+  "shareQrUnavailableLabel": "Nem sikerült létrehozni a QR-képet. Ehelyett másolja ki vagy ossza meg a kódot szövegként.",
+  "logWaterAmountLabelFlOz": "{amount} fl.oz hozzáadása",
+  "@logWaterAmountLabelFlOz": {
+    "placeholders": {
+      "amount": {
+        "type": "int"
+      }
+    }
+  },
+  "waterChipLabelFlOz": "{current} / {goal} fl.oz",
+  "@waterChipLabelFlOz": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "goal": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceInputStartTooltip": "Mondja el, mit szeretne enni",
+  "voiceInputStopTooltip": "Ne hallgasson tovább",
+  "voiceInputLanguageTooltip": "Diktálás nyelve: {language}. Érintse meg a váltáshoz.",
+  "@voiceInputLanguageTooltip": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceInputPermissionDenied": "Engedélyezze a mikrofon és a beszédfelismerés használatát az étel lediktálásához.",
+  "voiceInputUnavailable": "Ezen a készüléken a beszédfelismerés nem érhető el.",
+  "aiAssistDisclosureOwnServerGemini": "Cím megadása esetén a „több elemes hozzáadás” képernyőn beírt szöveg, valamint az ott kiválasztott és beolvasott fénykép továbbításra kerül a Google Gemini API-jához a {host} címen. Ez nem egy Ön által üzemeltetett szerver: az adatokat a Google kapja meg, és a jelen projektnek nincs kapcsolata a Google-lal. A Gemini API ingyenes használata esetén a Google felhasználhatja a beküldött adatokat termékei és gépi tanulási modelljei fejlesztésére, és azokat emberi értékelők is elolvashatják. Fizetős használat, valamint az EGT-ben, Svájcban és az Egyesült Királyságban történő bármilyen használat esetén a Google nem használja fel az adatokat termékfejlesztésre, de a visszaélések észlelése érdekében korlátozott ideig naplózza azokat.",
+  "@aiAssistDisclosureOwnServerGemini": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "aiAssistModelCheaperThanRecommendedLabel": "Olcsóbb, mint az ajánlott modell",
+  "@aiAssistModelCheaperThanRecommendedLabel": {
+    "description": "Note under a model in the AI settings: it costs less than the first (recommended) model. A price fact only, no claim about quality."
+  },
+  "logTrayEditAmountLabel": "Összeg módosítása",
+  "settingsSupportLabel": "Az OpenNutriTracker támogatása",
+  "settingsSupportSubtitle": "Javaslat, fordítás, kódolás, értékelés",
+  "supportHeader": "Az OpenNutriTracker ingyenes, reklámmentes és nyílt forráskódú, önkéntesek hozták létre. Ha hasznosnak találja, íme néhány mód, ahogyan Ön is segíthet.",
+  "supportGroupSpreadWord": "Hírek megosztása",
+  "supportGroupSkills": "Ajánlja fel a tudását",
+  "supportGroupMoney": "Támogatás pénzzel",
+  "supportRateTitle": "Alkalmazás értékelése",
+  "supportRateSubtitle": "Az értékelés segít másoknak megtalálni az OpenNutriTracker alkalmazást.",
+  "supportShareTitle": "Ossza meg egy barátjával",
+  "supportShareSubtitle": "Küldjön el egy linket bármelyik alkalmazáson keresztül.",
+  "supportStarTitle": "Követés a GitHubon",
+  "supportStarSubtitle": "Figyeljen a projektre ott, ahol a fejlesztők is megfordulnak.",
+  "supportTranslateTitle": "Segítsen a fordításban",
+  "supportTranslateSubtitle": "Fordítsa le a böngészőjében a Weblate segítségével. Nincs szükség programozásra.",
+  "supportReportTitle": "Hiba vagy ötlet bejelentése",
+  "supportReportSubtitle": "Nyisson meg egy hibajelentést a GitHubon! Mások is láthatják és szavazhatnak rá.",
+  "supportCodeTitle": "Kód beküldése",
+  "supportCodeSubtitle": "Flutter és Dart. Kezdje a közreműködői útmutatóval.",
+  "supportTipTitle": "Borravaló adása",
+  "supportTipSubtitle": "Egyszeri adomány az áruházon keresztül. Nem nyit meg semmit — csupán segítséget jelent.",
+  "supportTipSmall": "Egy kis apró",
+  "supportTipMedium": "Közepes borravaló",
+  "supportTipLarge": "Nagyobb támogatás",
+  "supportTipThanksTitle": "Köszönöm!",
+  "supportTipThanksBody": "A(z) {tipName} ({price}) hozzájárul ahhoz, hogy az OpenNutriTracker ingyenes maradjon.",
+  "@supportTipThanksBody": {
+    "placeholders": {
+      "tipName": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "supportTipLeft": "Borravalót adott – köszönöm!",
+  "supportTipLoadFailed": "A borravalók nem tölthetők be. Ezek az alkalmazás App Store-os és Google Play-es verzióiban működnek.",
+  "supportTipPending": "A borravalója a fizetés feldolgozására vár.",
+  "supportTipFailed": "A borravaló nem került átutalásra.",
+  "supportShareLinks": "App Store: {appStoreUrl}\nGoogle Play: {playStoreUrl}",
+  "@supportShareLinks": {
+    "placeholders": {
+      "appStoreUrl": {
+        "type": "String"
+      },
+      "playStoreUrl": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarPreviousMonthLabel": "Előző hónap",
+  "@calendarPreviousMonthLabel": {
+    "description": "Screen reader label of the Diary calendar's left arrow."
+  },
+  "calendarNextMonthLabel": "Következő hónap",
+  "@calendarNextMonthLabel": {
+    "description": "Screen reader label of the Diary calendar's right arrow."
+  },
+  "removeIngredientLabel": "Hozzávaló eltávolítása",
+  "@removeIngredientLabel": {
+    "description": "Tooltip and screen reader label of the delete button on a recipe ingredient row."
+  }
 }

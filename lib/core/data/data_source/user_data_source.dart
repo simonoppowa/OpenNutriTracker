@@ -17,6 +17,10 @@ class UserDataSource {
     await _userBox.put(_userKey, userDBO);
   }
 
+  /// The stored user, or null before onboarding saved one. Synchronous, so a
+  /// caller can read it without giving up the isolate between two box calls.
+  UserDBO? get userDataOrNull => _userBox.get(_userKey);
+
   Future<bool> hasUserData() async => _userBox.containsKey(_userKey);
 
   Future<UserDBO> getUserData() async {

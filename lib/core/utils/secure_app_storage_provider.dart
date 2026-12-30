@@ -411,31 +411,36 @@ class SecureAppStorageProvider {
     }
   }
 
-  Future<Uint8List> getHiveEncryptionKey() async {
+  /// The stored key, or null when there is none. Unlike
+  /// [getHiveEncryptionKey] it never creates one.
+  Future<Uint8List?> readHiveEncryptionKey() async {
     await _migrateLegacyAndroidEntries();
 
-    if (await _orUnavailable(
-      () => _secureStorage.containsKey(key: _hiveEncryptionTag),
-    )) {
-      final String? raw;
-      try {
-        raw = await _secureStorage.read(key: _hiveEncryptionTag);
-      } catch (error, stackTrace) {
-        final legacyKey = await _legacyHiveKeyInUse();
-        if (legacyKey != null) {
-          _log.warning('Hive key unreadable, using the kept legacy key');
-          return legacyKey;
-        }
-        Error.throwWithStackTrace(
-          HiveStorageIntegrityException.unreadableKey(error),
-          stackTrace,
-        );
+    if (!await _secureStorage.containsKey(key: _hiveEncryptionTag)) return null;
+
+    final String? raw;
+    try {
+      raw = await _secureStorage.read(key: _hiveEncryptionTag);
+    } catch (error, stackTrace) {
+      final legacyKey = await _legacyHiveKeyInUse();
+      if (legacyKey != null) {
+        _log.warning('Hive key unreadable, using the kept legacy key');
+        return legacyKey;
       }
-      if (raw == null || raw.isEmpty) {
-        throw HiveStorageIntegrityException.emptyKey();
-      }
-      return _decodeHiveKey(raw);
+      Error.throwWithStackTrace(
+        HiveStorageIntegrityException.unreadableKey(error),
+        stackTrace,
+      );
     }
+    if (raw == null || raw.isEmpty) {
+      throw HiveStorageIntegrityException.emptyKey();
+    }
+    return _decodeHiveKey(raw);
+  }
+
+  Future<Uint8List> getHiveEncryptionKey() async {
+    final storedKey = await readHiveEncryptionKey();
+    if (storedKey != null) return storedKey;
 
     // Key missing. Only mint a fresh key on a true first install. If any
     // encrypted Hive files already exist on disk, creating a new key would
@@ -448,26 +453,11 @@ class SecureAppStorageProvider {
 
     final newKeyList = HiveDBProvider.generateNewHiveEncryptionKey();
     final encryptionKey = Uint8List.fromList(newKeyList);
-    await _orUnavailable(
-      () => _secureStorage.write(
-        key: _hiveEncryptionTag,
-        value: base64UrlEncode(newKeyList),
-      ),
+    await _secureStorage.write(
+      key: _hiveEncryptionTag,
+      value: base64UrlEncode(newKeyList),
     );
     return encryptionKey;
-  }
-
-  /// Runs [call], reporting a plugin error as the typed error that leads to
-  /// the recovery screen. Untyped, it would leave the app without a screen.
-  static Future<T> _orUnavailable<T>(Future<T> Function() call) async {
-    try {
-      return await call();
-    } catch (error, stackTrace) {
-      Error.throwWithStackTrace(
-        HiveStorageIntegrityException.storageUnavailable(error),
-        stackTrace,
-      );
-    }
   }
 
   static Uint8List _decodeHiveKey(String raw) {
@@ -525,8 +515,6 @@ class SecureAppStorageProvider {
 
   Future<void> setActiveProfileId(String profileId) async {
     await _migrateLegacyAndroidEntries();
-    await _orUnavailable(
-      () => _secureStorage.write(key: _activeProfileTag, value: profileId),
-    );
+    await _secureStorage.write(key: _activeProfileTag, value: profileId);
   }
 }

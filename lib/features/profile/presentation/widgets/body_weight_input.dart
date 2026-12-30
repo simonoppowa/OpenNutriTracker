@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/utils/bounds/validator.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
+import 'package:opennutritracker/core/utils/custom_text_input_formatter.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 /// A body-weight text input that adapts to the user's chosen unit and always
@@ -145,9 +146,7 @@ class _BodyWeightInputState extends State<BodyWeightInput> {
         controller: _singleController,
         autofocus: widget.autofocus,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: [
-          FilteringTextInputFormatter.allow(RegExp(r'^\d+([.,]\d{0,1})?$')),
-        ],
+        inputFormatters: CustomTextInputFormatter.doubleAsTyped(maxDecimals: 1),
         decoration: InputDecoration(
           labelText: label,
           errorText: widget.errorText,
@@ -202,11 +201,9 @@ class _BodyWeightInputState extends State<BodyWeightInput> {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(
-                  RegExp(r'^\d+([.,]\d{0,1})?$'),
-                ),
-              ],
+              inputFormatters: CustomTextInputFormatter.doubleAsTyped(
+                maxDecimals: 1,
+              ),
               decoration: InputDecoration(labelText: S.of(context).lbsLabel),
               onChanged: (_) => _emitStLb(),
             ),
