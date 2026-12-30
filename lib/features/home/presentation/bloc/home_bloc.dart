@@ -271,8 +271,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         HomeLoadedState(
           showDisclaimerDialog: showDisclaimerDialog,
           totalKcalDaily: totalKcalGoal,
-          kcalTargetWeekday:
-              configData.weekdayKcalTargets.containsKey(dayLabel.weekday)
+          kcalTargetWeekday: configData.kcalSchedule.targetOn(dayLabel) != null
               ? dayLabel.weekday
               : null,
           totalKcalLeft: totalKcalLeft,

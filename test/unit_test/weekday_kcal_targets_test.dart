@@ -22,6 +22,7 @@ import 'package:opennutritracker/core/data/repository/user_activity_repository.d
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/kcal_schedule_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
@@ -458,7 +459,9 @@ void main() {
       await putRow(DateTime.utc(2026, 10, 8), 1888);
       await logWalk(wednesdays['next']!);
 
-      await settingsBloc.setWeekdayKcalTargets({3: 2400});
+      await settingsBloc.setKcalSchedule(
+        const KcalScheduleEntity(weekdayTargets: {3: 2400}),
+      );
 
       expect(row(wednesdays['last']!)!.calorieGoal, 1999);
       expect(row(wednesdays['today']!)!.calorieGoal, 2400);
@@ -474,14 +477,16 @@ void main() {
 
     test('back to none restores the normal goal from today on', () async {
       final normal = await normalGoal();
-      await settingsBloc.setWeekdayKcalTargets({3: 2400});
+      await settingsBloc.setKcalSchedule(
+        const KcalScheduleEntity(weekdayTargets: {3: 2400}),
+      );
       await putRow(DateTime.utc(2026, 9, 30), 2400);
       await putRow(DateTime.utc(2026, 10, 7), 2400);
       await putRow(DateTime.utc(2026, 10, 14), 2400);
 
-      await settingsBloc.setWeekdayKcalTargets({});
+      await settingsBloc.setKcalSchedule(KcalScheduleEntity.none);
 
-      expect(await settingsBloc.getWeekdayKcalTargets(), isEmpty);
+      expect((await settingsBloc.getKcalSchedule()).weekdayTargets, isEmpty);
       expect(row(DateTime.utc(2026, 9, 30))!.calorieGoal, 2400);
       expect(row(DateTime.utc(2026, 10, 7))!.calorieGoal, normal);
       expect(row(DateTime.utc(2026, 10, 14))!.calorieGoal, normal);
@@ -493,9 +498,152 @@ void main() {
       DayBoundaryCalc.clock = () => DateTime(2026, 10, 8, 2);
       await putRow(DateTime.utc(2026, 10, 7), 1999);
 
-      await settingsBloc.setWeekdayKcalTargets({3: 2400});
+      await settingsBloc.setKcalSchedule(
+        const KcalScheduleEntity(weekdayTargets: {3: 2400}),
+      );
 
       expect(row(DateTime.utc(2026, 10, 7))!.calorieGoal, 2400);
+    });
+  });
+
+  group('pausing the schedule', () {
+    // Today is Wednesday, 2026-10-07.
+    const active = KcalScheduleEntity(weekdayTargets: {3: 2400, 4: 1800});
+    const paused = KcalScheduleEntity(
+      weekdayTargets: {3: 2400, 4: 1800},
+      paused: true,
+    );
+    final lastWednesday = DateTime.utc(2026, 9, 30);
+    final today = DateTime.utc(2026, 10, 7);
+    final tomorrow = DateTime.utc(2026, 10, 8);
+    final friday = DateTime.utc(2026, 10, 9);
+    // A row keyed from a local label.
+    final nextWednesday = DateTime(2026, 10, 14);
+
+    test('in the middle of a day gives today and days logged ahead the '
+        'normal goal, resuming gives the target back, and past days '
+        'keep theirs', () async {
+      final normal = await normalGoal();
+      await settingsBloc.setKcalSchedule(active);
+      await putRow(lastWednesday, 2400);
+      await logToast(today);
+      await logWalk(today);
+      await logToast(tomorrow);
+      await logToast(nextWednesday);
+      await putRow(friday, 1888);
+      expect(row(today)!.calorieGoal, 2550);
+
+      await settingsBloc.setKcalSchedule(paused);
+
+      expect(await settingsBloc.getKcalSchedule(), paused);
+      expect(row(lastWednesday)!.calorieGoal, 2400);
+      expect(row(today)!.calorieGoal, normal + 150);
+      expect(
+        row(today)!.proteinGoal,
+        await macroGoal.getProteinsGoal(normal + 150),
+      );
+      expect(row(today)!.caloriesTracked, 200);
+      expect(row(tomorrow)!.calorieGoal, normal);
+      expect(row(nextWednesday)!.calorieGoal, normal);
+      expect(await kcalGoal.getKcalGoal(), normal + 150);
+
+      await putRow(DateTime.utc(2026, 10, 6), 1777);
+      await settingsBloc.setKcalSchedule(active);
+
+      expect(row(lastWednesday)!.calorieGoal, 2400);
+      expect(row(DateTime.utc(2026, 10, 6))!.calorieGoal, 1777);
+      expect(row(today)!.calorieGoal, 2550);
+      expect(row(tomorrow)!.calorieGoal, 1800);
+      expect(row(nextWednesday)!.calorieGoal, 2400);
+      expect(
+        row(friday)!.calorieGoal,
+        1888,
+        reason: 'Friday has no target before or after',
+      );
+    });
+
+    test('creates no row for a day without entries, and one logged while '
+        'paused gets the normal goal', () async {
+      final normal = await normalGoal();
+      await settingsBloc.setKcalSchedule(active);
+      await settingsBloc.setKcalSchedule(paused);
+      expect(trackedDayBox, isEmpty);
+
+      await logToast(today);
+      await logToast(tomorrow);
+      expect(row(today)!.calorieGoal, normal);
+      expect(row(tomorrow)!.calorieGoal, normal);
+    });
+
+    test('counts from the logical today', () async {
+      // 02:00 on Thursday with a 04:00 boundary is still Wednesday.
+      final normal = await normalGoal();
+      await config.setConfigDayStartOffset(4, 0);
+      DayBoundaryCalc.clock = () => DateTime(2026, 10, 8, 2);
+      await settingsBloc.setKcalSchedule(active);
+      await putRow(DateTime.utc(2026, 10, 6), 1777);
+      await putRow(today, 2400);
+
+      await settingsBloc.setKcalSchedule(paused);
+
+      expect(row(DateTime.utc(2026, 10, 6))!.calorieGoal, 1777);
+      expect(row(today)!.calorieGoal, normal);
+      expect(await kcalGoal.getKcalGoal(), normal);
+    });
+
+    test(
+      'brings back a fixed goal, or the goal of the chosen equation',
+      () async {
+        await settingsBloc.setKcalSchedule(paused);
+        final iom = await kcalGoal.getKcalGoal();
+        await config.setConfigEnergyEquation('mifflinStJeor');
+        final mifflin = await kcalGoal.getKcalGoal();
+        expect(mifflin, isNot(iom));
+        expect(mifflin, await normalGoal());
+
+        await config.setConfigFixedKcalGoal(1750);
+        expect(await kcalGoal.getKcalGoal(), 1750);
+        await settingsBloc.setKcalSchedule(active);
+        expect(await kcalGoal.getKcalGoal(), 2400);
+      },
+    );
+
+    test('leaves gram macro goals as they are', () async {
+      await config.setConfigMacroGoalGrams(200, 120, 60);
+      await settingsBloc.setKcalSchedule(active);
+      await logToast(today);
+      await settingsBloc.setKcalSchedule(paused);
+
+      expect(row(today)!.calorieGoal, await normalGoal());
+      expect(row(today)!.carbsGoal, 200);
+      expect(row(today)!.proteinGoal, 120);
+      expect(row(today)!.fatGoal, 60);
+    });
+
+    test('is what the breakdown explains', () async {
+      await settingsBloc.setKcalSchedule(paused);
+      final result = await breakdown.getBreakdown();
+      expect(result.scheduledKcalTarget, isNull);
+      expect(result.scheduledWeekday, isNull);
+      expect(result.totalKcalGoal, await normalGoal());
+    });
+
+    test('that fails leaves the targets in effect, and a retry reaches '
+        'every row', () async {
+      final normal = await normalGoal();
+      await settingsBloc.setKcalSchedule(active);
+      await putRow(today, 2400);
+      await putRow(nextWednesday, 2400);
+
+      addTrackedDay.failsOn = nextWednesday;
+      await expectLater(settingsBloc.setKcalSchedule(paused), throwsStateError);
+      expect(await settingsBloc.getKcalSchedule(), active);
+      expect(row(today)!.calorieGoal, 2400);
+
+      addTrackedDay.failsOn = null;
+      await settingsBloc.setKcalSchedule(paused);
+      expect(row(today)!.calorieGoal, normal);
+      expect(row(nextWednesday)!.calorieGoal, normal);
     });
   });
 
@@ -504,24 +652,31 @@ void main() {
     final normal = await normalGoal();
     final today = DateTime.utc(2026, 10, 7);
     final nextWednesday = DateTime.utc(2026, 10, 14);
-    await settingsBloc.setWeekdayKcalTargets({3: 2400});
+    await settingsBloc.setKcalSchedule(
+      const KcalScheduleEntity(weekdayTargets: {3: 2400}),
+    );
     await putRow(today, 2400);
     await putRow(nextWednesday, 2400);
 
     addTrackedDay.failsOn = nextWednesday;
-    await expectLater(settingsBloc.setWeekdayKcalTargets({}), throwsStateError);
-    expect(await settingsBloc.getWeekdayKcalTargets(), {3: 2400});
+    await expectLater(
+      settingsBloc.setKcalSchedule(KcalScheduleEntity.none),
+      throwsStateError,
+    );
+    expect((await settingsBloc.getKcalSchedule()).weekdayTargets, {3: 2400});
     expect(row(today)!.calorieGoal, 2400);
 
     addTrackedDay.failsOn = null;
-    await settingsBloc.setWeekdayKcalTargets({});
+    await settingsBloc.setKcalSchedule(KcalScheduleEntity.none);
     expect(row(today)!.calorieGoal, normal);
     expect(row(nextWednesday)!.calorieGoal, normal);
   });
 
   test('a profile change that raises the minimum also raises the target of '
       'a day logged ahead, and of no past day', () async {
-    await settingsBloc.setWeekdayKcalTargets({5: 1200});
+    await settingsBloc.setKcalSchedule(
+      const KcalScheduleEntity(weekdayTargets: {5: 1200}),
+    );
     await putRow(DateTime.utc(2026, 10, 2), 1200);
     await putRow(DateTime.utc(2026, 10, 9), 1200);
 
@@ -535,7 +690,7 @@ void main() {
 
   group('storage', () {
     test('keeps the targets with the profile', () async {
-      await config.setConfigWeekdayKcalTargets({1: 2600});
+      await config.setConfigWeekdayKcalTargets({1: 2600}, paused: true);
       final other = ConfigDataSource(
         FakeHiveDBProvider(
           appConfigBox: appConfigBox,
@@ -543,15 +698,20 @@ void main() {
         ),
       );
       expect((await other.getConfig()).weekdayKcalTargets, isNull);
+      expect((await other.getConfig()).weekdayKcalTargetsPaused, isNull);
       await other.initializeConfig();
       await other.setConfigWeekdayKcalTargets({2: 2000});
       expect((await config.getConfig()).weekdayKcalTargets, {1: 2600});
+      expect((await config.getConfig()).weekdayKcalTargetsPaused, isTrue);
     });
 
     test(
       'survives closing the box, and other settings do not drop it',
       () async {
-        await config.setConfigWeekdayKcalTargets({1: 2600, 7: 1900});
+        await config.setConfigWeekdayKcalTargets({
+          1: 2600,
+          7: 1900,
+        }, paused: true);
         await config.setConfigKcalAdjustment(100);
         await configBox.close();
         configBox = await Hive.openBox<ConfigDBO>(configBox.name);
@@ -563,6 +723,7 @@ void main() {
           1: 2600,
           7: 1900,
         });
+        expect((await reopened.getConfig()).weekdayKcalTargetsPaused, isTrue);
       },
     );
   });

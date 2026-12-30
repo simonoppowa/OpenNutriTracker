@@ -698,6 +698,20 @@ void main() {
       },
     );
 
+    test('does not spread either while the targets are paused: the '
+        'neighbour can be from before', () async {
+      await ConfigDataSource(
+        db,
+      ).setConfigWeekdayKcalTargets({1: 2600}, paused: true);
+      await addRow(DateTime.utc(2026, 10, 2), 2000);
+      await addRow(DateTime.utc(2026, 10, 5), 2600);
+      await addLoggedIntake('tuesday', DateTime.utc(2026, 10, 6));
+
+      await reconcile();
+
+      expect(trackedDayBox.get('2026-10-06')!.calorieGoal, 2000);
+    });
+
     test('is what a missing row of that weekday starts from', () async {
       await ConfigDataSource(db).setConfigWeekdayKcalTargets({1: 2600});
       await addRow(DateTime.utc(2026, 10, 5), 2600);

@@ -15,6 +15,7 @@ import 'package:opennutritracker/core/data/repository/config_repository.dart';
 import 'package:opennutritracker/core/data/repository/tracked_day_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_activity_repository.dart';
 import 'package:opennutritracker/core/data/repository/user_repository.dart';
+import 'package:opennutritracker/core/domain/entity/kcal_schedule_entity.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
@@ -375,7 +376,7 @@ class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
 
 class _FakeSettingsBloc extends Fake implements SettingsBloc {
   @override
-  Future<void> updateDaysWithWeekdayTargets(Map<int, int> previous) async {}
+  Future<void> updateDaysWithKcalTargets(KcalScheduleEntity previous) async {}
 }
 
 class _FakeTrendsBloc extends Fake implements TrendsBloc {

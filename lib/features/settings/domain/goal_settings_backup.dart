@@ -47,6 +47,7 @@ class GoalSettingsBackup {
 
   static const _weeklyWeightGoalKey = 'weeklyWeightGoalKg';
   static const _caloriesTaperKey = 'caloriesTaperEnabled';
+  static const _targetsPausedKey = 'weekdayKcalTargetsPaused';
 
   static const _mealKeys = [
     ConfigEntity.mealKeyBreakfast,
@@ -97,6 +98,11 @@ class GoalSettingsBackup {
   /// Keyed by ISO weekday, 1 = Monday (#749).
   final Map<int, int>? weekdayKcalTargets;
 
+  /// Whether [weekdayKcalTargets] are paused. Added without a
+  /// [formatVersion] bump: an older reader ignores the key and restores the
+  /// targets as in effect, where a bump would make it skip every goal.
+  final bool? weekdayKcalTargetsPaused;
+
   const GoalSettingsBackup({
     this.kcalAdjustment,
     this.fixedKcalGoal,
@@ -114,6 +120,7 @@ class GoalSettingsBackup {
     this.caloriesTaperEnabled,
     this.nutrientGoals,
     this.weekdayKcalTargets,
+    this.weekdayKcalTargetsPaused,
     this.extraMeals = const [],
   });
 
@@ -185,6 +192,7 @@ class GoalSettingsBackup {
           ? null
           : NutrientGoalKeys.sanitise(nutrients),
       weekdayKcalTargets: weekdayTargets.isEmpty ? null : weekdayTargets,
+      weekdayKcalTargetsPaused: config.weekdayKcalTargetsPaused,
       extraMeals: ExtraMealName.cleanAll(config.extraMeals ?? const []),
     );
   }
@@ -262,6 +270,7 @@ class GoalSettingsBackup {
           : null,
       nutrientGoals: nutrients,
       weekdayKcalTargets: weekdayTargets,
+      weekdayKcalTargetsPaused: _optionalBool(json, _targetsPausedKey),
       extraMeals: extraMeals,
     );
   }
@@ -287,6 +296,7 @@ class GoalSettingsBackup {
     'weekdayKcalTargets': weekdayKcalTargets?.map(
       (weekday, kcal) => MapEntry('$weekday', kcal),
     ),
+    if (weekdayKcalTargetsPaused == true) _targetsPausedKey: true,
     if (extraMeals.isNotEmpty) 'extraMeals': extraMeals,
   };
 

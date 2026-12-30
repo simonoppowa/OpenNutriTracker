@@ -229,6 +229,7 @@ void main() {
     int? waterGoalMl,
     bool showMealKcalTargets = true,
     Map<int, int> weekdayKcalTargets = const {},
+    bool targetsPaused = false,
   }) async {
     final db = FakeHiveDBProvider(
       configBox: await Hive.openBox<ConfigDBO>(
@@ -243,7 +244,10 @@ void main() {
       await configs.setConfigDailyWaterGoalMl(waterGoalMl);
     }
     await configs.setConfigShowMealKcalTargets(showMealKcalTargets);
-    await configs.setConfigWeekdayKcalTargets(weekdayKcalTargets);
+    await configs.setConfigWeekdayKcalTargets(
+      weekdayKcalTargets,
+      paused: targetsPaused,
+    );
     final configRepository = ConfigRepository(configs);
 
     final bloc = HomeBloc(
@@ -377,6 +381,19 @@ void main() {
       expect(kcalGoal.requestedDays, [DateTime.utc(2026, 10, 4)]);
       expect((bloc.state as HomeLoadedState).kcalTargetWeekday, weekday);
     }
+  });
+
+  test('names no weekday while the targets are paused (#749)', () async {
+    DayBoundaryCalc.clock = () => DateTime(2026, 10, 5, 12);
+    final bloc = await home(
+      _RecordingStore(),
+      weekdayKcalTargets: {DateTime.monday: 2000},
+      targetsPaused: true,
+    );
+
+    await load(bloc);
+
+    expect((bloc.state as HomeLoadedState).kcalTargetWeekday, isNull);
   });
 
   test('a load that read its figures before the widget was cleared does '

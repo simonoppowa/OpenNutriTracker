@@ -197,6 +197,7 @@ class _Config extends ConfigRepository {
     required double? fatGoalGrams,
     required Map<String, double>? nutrientGoals,
     required Map<int, int>? weekdayKcalTargets,
+    required bool? weekdayKcalTargetsPaused,
   }) async {
     disk.write('goalSettings');
     await super.setConfigGoalSettings(
@@ -214,6 +215,7 @@ class _Config extends ConfigRepository {
       fatGoalGrams: fatGoalGrams,
       nutrientGoals: nutrientGoals,
       weekdayKcalTargets: weekdayKcalTargets,
+      weekdayKcalTargetsPaused: weekdayKcalTargetsPaused,
     );
   }
 }

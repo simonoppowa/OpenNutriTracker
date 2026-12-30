@@ -3,6 +3,7 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
+import 'package:opennutritracker/core/domain/entity/kcal_schedule_entity.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 
 class AddConfigUsecase {
@@ -136,8 +137,8 @@ class AddConfigUsecase {
     await _configRepository.setConfigMealKcalSharesPct(shares);
   }
 
-  Future<void> setConfigWeekdayKcalTargets(Map<int, int> targets) async {
-    await _configRepository.setConfigWeekdayKcalTargets(targets);
+  Future<void> setConfigKcalSchedule(KcalScheduleEntity schedule) async {
+    await _configRepository.setConfigKcalSchedule(schedule);
   }
 
   Future<void> setConfigExtraMeals(List<String> names) =>

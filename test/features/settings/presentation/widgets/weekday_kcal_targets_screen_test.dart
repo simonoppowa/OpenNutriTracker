@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opennutritracker/core/domain/entity/kcal_schedule_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/low_kcal_warning_card.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
@@ -18,8 +19,8 @@ import '../../../../fixture/user_entity_fixtures.dart';
 import '../../../../helpers/fake_reload_blocs.dart';
 
 class _FakeSettingsBloc extends Fake implements SettingsBloc {
-  final Map<int, int> stored;
-  final saved = <Map<int, int>>[];
+  final KcalScheduleEntity stored;
+  final savedSchedules = <KcalScheduleEntity>[];
   bool fails = false;
 
   /// Holds the write open while a test leaves the screen mid-save.
@@ -28,14 +29,18 @@ class _FakeSettingsBloc extends Fake implements SettingsBloc {
   _FakeSettingsBloc(this.stored);
 
   @override
-  Future<Map<int, int>> getWeekdayKcalTargets() async => stored;
+  Future<KcalScheduleEntity> getKcalSchedule() async => stored;
 
   @override
-  Future<void> setWeekdayKcalTargets(Map<int, int> targets) async {
+  Future<void> setKcalSchedule(KcalScheduleEntity schedule) async {
     await writeGate?.future;
     if (fails) throw StateError('disk full');
-    saved.add(targets);
+    savedSchedules.add(schedule);
   }
+
+  List<Map<int, int>> get saved => [
+    for (final schedule in savedSchedules) schedule.weekdayTargets,
+  ];
 }
 
 /// A male profile, so the recommended minimum is 1500 kcal.
@@ -65,6 +70,7 @@ void main() {
   Future<_FakeSettingsBloc> open(
     WidgetTester tester, {
     Map<int, int> stored = const {},
+    bool paused = false,
     bool usesKilojoules = false,
     double textScale = 1,
     Locale locale = const Locale('en'),
@@ -72,7 +78,9 @@ void main() {
     tester.view.physicalSize = const Size(400, 1800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final settingsBloc = _FakeSettingsBloc(stored);
+    final settingsBloc = _FakeSettingsBloc(
+      KcalScheduleEntity(weekdayTargets: stored, paused: paused),
+    );
     await tester.pumpWidget(
       ChangeNotifierProvider(
         create: (_) => EnergyUnitProvider(usesKilojoules: usesKilojoules),
@@ -183,6 +191,53 @@ void main() {
     await tester.pumpAndSettle();
     await save(tester);
     expect(bloc.saved, [<int, int>{}]);
+  });
+
+  Finder pauseSwitch() => find.widgetWithText(SwitchListTile, 'Pause targets');
+  bool isPaused(WidgetTester tester) =>
+      tester.widget<SwitchListTile>(pauseSwitch()).value;
+
+  testWidgets('pausing keeps the targets and is stored with Save', (
+    tester,
+  ) async {
+    final bloc = await open(tester, stored: {1: 2400});
+    expect(isPaused(tester), isFalse);
+
+    await tester.tap(pauseSwitch());
+    await tester.pump();
+    expect(bloc.savedSchedules, isEmpty);
+    expect(textOf(tester, 'Monday'), '2400');
+    await save(tester);
+
+    expect(bloc.savedSchedules, [
+      const KcalScheduleEntity(weekdayTargets: {1: 2400}, paused: true),
+    ]);
+  });
+
+  testWidgets('shows a paused schedule, and resumes it', (tester) async {
+    final bloc = await open(tester, stored: {1: 2400}, paused: true);
+    expect(isPaused(tester), isTrue);
+    expect(textOf(tester, 'Monday'), '2400');
+
+    // Another edit does not resume it.
+    await tester.enterText(field('Tuesday'), '2000');
+    await tester.pump();
+    expect(isPaused(tester), isTrue);
+
+    await tester.tap(pauseSwitch());
+    await save(tester);
+    expect(bloc.savedSchedules, [
+      const KcalScheduleEntity(weekdayTargets: {1: 2400, 2: 2000}),
+    ]);
+  });
+
+  testWidgets('Reset also ends the pause', (tester) async {
+    final bloc = await open(tester, stored: {1: 2400}, paused: true);
+    await tester.tap(find.text('Reset'));
+    await tester.pump();
+    expect(isPaused(tester), isFalse);
+    await save(tester);
+    expect(bloc.savedSchedules, [KcalScheduleEntity.none]);
   });
 
   testWidgets('does not accept a target below the recommended minimum and '

@@ -330,6 +330,12 @@ class ConfigDBO extends HiveObject {
   @HiveField(76)
   bool? customTrackersEnabled;
 
+  // #749: whether [weekdayKcalTargets] are paused, so that the normal goal
+  // applies on every day while they are kept. Per profile, like them. Null
+  // means they are in effect.
+  @HiveField(89)
+  bool? weekdayKcalTargetsPaused;
+
   ConfigDBO(
     this.hasAcceptedDisclaimer,
     this.hasAcceptedPolicy,
@@ -388,6 +394,7 @@ class ConfigDBO extends HiveObject {
     this.customTrackersEnabled,
     this.autoExportFolder,
     this.autoExportState,
+    this.weekdayKcalTargetsPaused,
   });
 
   factory ConfigDBO.empty() =>

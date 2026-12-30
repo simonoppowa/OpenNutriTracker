@@ -4,6 +4,7 @@ import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/calories_profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
+import 'package:opennutritracker/core/domain/entity/kcal_schedule_entity.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/entity/trends_chart.dart';
 import 'package:opennutritracker/core/domain/entity/user_gender_entity.dart';
@@ -100,6 +101,10 @@ class ConfigEntity extends Equatable {
   /// (1 = Monday), as stored (#749). A weekday without an entry uses the
   /// normal goal; empty means no schedule.
   final Map<int, int> weekdayKcalTargets;
+
+  /// Whether [weekdayKcalTargets] are paused (#749). Read the target of a
+  /// day from [kcalSchedule], which applies this.
+  final bool weekdayKcalTargetsPaused;
   // #84: whether the user has acknowledged the one-time content warning
   // shown before the fasting timer becomes usable. Defaults to false; the
   // warning is shown until the user explicitly taps "I understand, enable
@@ -316,6 +321,7 @@ class ConfigEntity extends Equatable {
     this.dailyWaterGoalMl,
     this.userNutrientGoals,
     this.weekdayKcalTargets = const <int, int>{},
+    this.weekdayKcalTargetsPaused = false,
     this.fastingWarningAcknowledged = false,
     this.useMaterialYou = true,
     this.accentColor,
@@ -449,6 +455,7 @@ class ConfigEntity extends Equatable {
         ? null
         : NutrientGoalKeys.sanitise(dbo.userNutrientGoals),
     weekdayKcalTargets: validWeekdayKcalTargets(dbo.weekdayKcalTargets),
+    weekdayKcalTargetsPaused: dbo.weekdayKcalTargetsPaused ?? false,
     fastingWarningAcknowledged: dbo.fastingWarningAcknowledged ?? false,
     useMaterialYou: dbo.useMaterialYou ?? true,
     accentColor: _normaliseAccentColor(dbo.accentColor),
@@ -483,6 +490,12 @@ class ConfigEntity extends Equatable {
     carbs: userCarbGoalGrams,
     protein: userProteinGoalGrams,
     fat: userFatGoalGrams,
+  );
+
+  /// The calorie targets of chosen days, as they apply (#749).
+  KcalScheduleEntity get kcalSchedule => KcalScheduleEntity(
+    weekdayTargets: weekdayKcalTargets,
+    paused: weekdayKcalTargetsPaused,
   );
 
   /// Returns the recommended kcal target for [mealKey] given a daily goal.
@@ -601,6 +614,7 @@ class ConfigEntity extends Equatable {
     dailyWaterGoalMl,
     userNutrientGoals,
     weekdayKcalTargets,
+    weekdayKcalTargetsPaused,
     fastingWarningAcknowledged,
     useMaterialYou,
     accentColor,

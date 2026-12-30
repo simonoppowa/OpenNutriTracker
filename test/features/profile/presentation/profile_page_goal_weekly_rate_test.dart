@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:opennutritracker/core/domain/entity/kcal_schedule_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
@@ -66,7 +67,7 @@ class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
 
 class _FakeSettingsBloc extends Fake implements SettingsBloc {
   @override
-  Future<void> updateDaysWithWeekdayTargets(Map<int, int> previous) async {}
+  Future<void> updateDaysWithKcalTargets(KcalScheduleEntity previous) async {}
 }
 
 class _FakeTrendsBloc extends Fake implements TrendsBloc {

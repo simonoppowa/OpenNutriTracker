@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/domain/entity/kcal_schedule_entity.dart';
 import 'package:opennutritracker/core/presentation/widgets/low_kcal_warning_card.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/bounds/ranges_const.dart';
@@ -20,7 +21,8 @@ import 'package:provider/provider.dart';
 ///
 /// One field per weekday; an empty one means the normal goal, so an empty
 /// screen is no schedule. A target below the recommended daily minimum is
-/// not accepted, and trying one shows the low-calorie warning.
+/// not accepted, and trying one shows the low-calorie warning. A switch
+/// pauses the targets without clearing them. Everything is stored with Save.
 class WeekdayKcalTargetsScreen extends StatefulWidget {
   final SettingsBloc settingsBloc;
   final ProfileBloc profileBloc;
@@ -49,6 +51,7 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
   /// What the untouched fields stand for. Their text can be a rounded kJ
   /// figure, so it is never read back (#1371).
   Map<int, int> _targets = {};
+  bool _paused = false;
   final _editedDays = <int>{};
   final _invalidDays = <int>{};
 
@@ -75,7 +78,7 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
   }
 
   Future<void> _load() async {
-    final stored = await widget.settingsBloc.getWeekdayKcalTargets();
+    final stored = await widget.settingsBloc.getKcalSchedule();
     final user = await widget.profileBloc.getUser();
     if (!mounted) return;
     setState(() {
@@ -85,7 +88,8 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
       );
       // The figures in effect: a stored target can lie below the minimum
       // after a profile change or a restore.
-      _targets = stored.map(
+      _paused = stored.paused;
+      _targets = stored.weekdayTargets.map(
         (day, kcal) => MapEntry(
           day,
           CalorieGoalCalc.effectiveScheduledKcalTarget(
@@ -110,6 +114,7 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
         controller.clear();
       }
       _targets = {};
+      _paused = false;
       _editedDays.clear();
       _invalidDays.clear();
       _belowMinimumDays.clear();
@@ -159,7 +164,9 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
     if (targets == null) return;
     setState(() => _saving = true);
     try {
-      await widget.settingsBloc.setWeekdayKcalTargets(targets);
+      await widget.settingsBloc.setKcalSchedule(
+        KcalScheduleEntity(weekdayTargets: targets, paused: _paused),
+      );
       widget.homeBloc.add(const LoadItemsEvent());
       reloadDiaryAndTrends();
       // Back during the save has closed this screen already, and it stays
@@ -217,6 +224,19 @@ class _WeekdayKcalTargetsScreenState extends State<WeekdayKcalTargetsScreen> {
                     Text(
                       s.weekdayKcalTargetsScopeNote,
                       style: textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: Dimens.spacing8),
+                    Semantics(
+                      identifier: 'weekday-kcal-targets-pause',
+                      child: SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(s.weekdayKcalTargetsPauseLabel),
+                        subtitle: Text(s.weekdayKcalTargetsPauseDescription),
+                        value: _paused,
+                        onChanged: _saving
+                            ? null
+                            : (paused) => setState(() => _paused = paused),
+                      ),
                     ),
                     const SizedBox(height: Dimens.spacing16),
                     for (final day in _controllers.keys)

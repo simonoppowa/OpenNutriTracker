@@ -5,6 +5,7 @@ import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_
 import 'package:opennutritracker/core/domain/entity/app_theme_entity.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
 import 'package:opennutritracker/core/domain/entity/energy_equation_entity.dart';
+import 'package:opennutritracker/core/domain/entity/kcal_schedule_entity.dart';
 import 'package:opennutritracker/core/domain/entity/nutrient_goal_keys.dart';
 import 'package:opennutritracker/core/domain/usecase/add_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
@@ -357,27 +358,28 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   }
 
   // #749: calorie targets of chosen weekdays
-  Future<Map<int, int>> getWeekdayKcalTargets() async {
+  Future<KcalScheduleEntity> getKcalSchedule() async {
     final config = await _getConfigUsecase.getConfig();
-    return config.weekdayKcalTargets;
+    return config.kcalSchedule;
   }
 
-  /// Stores the calorie targets of chosen weekdays and brings the days that
-  /// already have a row in line with them, from today on.
+  /// Stores the calorie targets of chosen weekdays, and whether they are
+  /// paused, and brings the days that already have a row in line with them,
+  /// from today on.
   ///
-  /// When a row cannot be written, the previous targets come back before the
+  /// When a row cannot be written, the previous schedule comes back before the
   /// error is passed on. The caller reports a failed save, and a retry then
   /// still sees which weekdays had a target.
-  Future<void> setWeekdayKcalTargets(Map<int, int> targets) =>
+  Future<void> setKcalSchedule(KcalScheduleEntity schedule) =>
       withTrackedDayLockOnProfile(() async {
-        final previous = await getWeekdayKcalTargets();
+        final previous = await getKcalSchedule();
         try {
-          await _addConfigUsecase.setConfigWeekdayKcalTargets(targets);
-          await updateDaysWithWeekdayTargets(previous);
+          await _addConfigUsecase.setConfigKcalSchedule(schedule);
+          await updateDaysWithKcalTargets(previous);
         } catch (_) {
           try {
-            await _addConfigUsecase.setConfigWeekdayKcalTargets(previous);
-            await updateDaysWithWeekdayTargets(targets);
+            await _addConfigUsecase.setConfigKcalSchedule(previous);
+            await updateDaysWithKcalTargets(schedule);
           } catch (e, stackTrace) {
             log.warning('Could not undo the weekday targets', e, stackTrace);
           }
@@ -385,16 +387,16 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         }
       });
 
-  /// Rewrites the stored goals of today and of every later day whose
-  /// weekday has a target now or had one in [previous] (#749).
+  /// Rewrites the stored goals of today and of every later day that has a
+  /// target in effect now or had one in [previous] (#749).
   ///
   /// A later day has a row once something is logged on it ahead of time,
-  /// with the goal it had then. Past days keep theirs, and so do weekdays
-  /// that use the normal goal before and after. No row is created.
-  Future<void> updateDaysWithWeekdayTargets(Map<int, int> previous) =>
+  /// with the goal it had then. Past days keep theirs, and so do days that
+  /// use the normal goal before and after. No row is created.
+  Future<void> updateDaysWithKcalTargets(KcalScheduleEntity previous) =>
       withTrackedDayLockOnProfile(() async {
-        final current = await getWeekdayKcalTargets();
-        if (previous.isEmpty && current.isEmpty) return;
+        final current = await getKcalSchedule();
+        if (!previous.isActive && !current.isActive) return;
         // Rows are labelled in UTC or in local time, depending on what logged
         // them first, so only the calendar date can be compared.
         DateTime dateOf(DateTime day) =>
@@ -407,8 +409,8 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         for (final row in rows) {
           final day = dateOf(row.day);
           if (day.isBefore(today) ||
-              !(previous.containsKey(day.weekday) ||
-                  current.containsKey(day.weekday))) {
+              (previous.targetOn(day) == null &&
+                  current.targetOn(day) == null)) {
             continue;
           }
           await updateTrackedDay(day);
