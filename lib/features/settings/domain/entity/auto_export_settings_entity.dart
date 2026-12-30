@@ -37,7 +37,8 @@ enum AutoExportError {
 
 /// One profile's automatic export (#1356): the folder, and how it is doing.
 class AutoExportSettingsEntity extends Equatable {
-  /// The folder's URI; null while the export is off.
+  /// The platform's handle for the folder, a URI on Android and an id on
+  /// iOS; null while the export is off.
   final String? folder;
 
   /// What the system calls the folder, for the settings page.
@@ -135,13 +136,15 @@ class AutoExportSettingsEntity extends Equatable {
         contentId: contentId,
       );
 
+  /// [folderName] is what the folder is called by now, if that is known.
   AutoExportSettingsEntity succeeded({
     required DateTime at,
     required String contentId,
     required bool pending,
+    String? folderName,
   }) => AutoExportSettingsEntity(
     folder: folder,
-    folderName: folderName,
+    folderName: folderName ?? this.folderName,
     fileName: fileName,
     lastSuccess: at,
     pending: pending,

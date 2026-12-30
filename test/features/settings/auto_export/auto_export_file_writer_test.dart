@@ -103,12 +103,12 @@ void main() {
     }
   });
 
-  group('AndroidAutoExportFolder', () {
+  group('PlatformAutoExportFolder', () {
     TestWidgetsFlutterBinding.ensureInitialized();
     const channel = MethodChannel('com.opennutritracker/auto_export');
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    const android = AndroidAutoExportFolder();
+    const folder = PlatformAutoExportFolder();
 
     tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
@@ -126,7 +126,7 @@ void main() {
           (_) async => throw PlatformException(code: code),
         );
         await expectLater(
-          android.delete('f', 'a'),
+          folder.delete('f', 'a'),
           throwsA(
             isA<AutoExportFolderException>().having(
               (e) => e.error,
@@ -140,12 +140,12 @@ void main() {
 
     test('a cancelled picker is no folder', () async {
       messenger.setMockMethodCallHandler(channel, (_) async => null);
-      expect(await android.pick(), isNull);
+      expect(await folder.pick(), isNull);
     });
 
     test('a platform without the channel fails cleanly', () async {
       await expectLater(
-        android.list('f', {'a'}),
+        folder.list('f', {'a'}),
         throwsA(isA<AutoExportFolderException>()),
       );
     });

@@ -147,7 +147,7 @@ have the schemas described here, with fewer rows and fewer files:
 The figures are in kcal and grams, whatever units the app shows. The zip
 imports like any other and leaves other days alone, but it is not a backup.
 
-## Automatic export (Android)
+## Automatic export
 
 **Settings → Automatic export** keeps one JSON bundle, in exactly the format
 described here, in a folder the user picks
@@ -166,6 +166,10 @@ described here, in a folder the user picks
   `<name>.old`, the new one takes its name, and `.old` is deleted. A `.part` or `.old` file that
   stays behind means the last step was interrupted or failed; the next export cleans it up. A tool that
   copies the folder can ignore both.
+- **A folder that was renamed or moved.** On iOS the export follows it, unless it was moved to
+  Recently Deleted. On Android it counts as missing, and the user picks it again.
+- **Removing the app** removes the setting and the access, not the file. After installing it again the
+  user picks a folder again, and the export starts a new file next to the old one.
 
 ## JSON schema
 

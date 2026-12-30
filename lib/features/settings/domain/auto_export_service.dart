@@ -44,8 +44,7 @@ import 'package:synchronized/synchronized.dart';
 class AutoExportService extends ChangeNotifier {
   static final _log = Logger('AutoExportService');
 
-  /// iOS needs its own folder access (security-scoped bookmarks).
-  static bool get isSupported => Platform.isAndroid;
+  static bool get isSupported => Platform.isAndroid || Platform.isIOS;
 
   static const _switchPatience = Duration(seconds: 5);
 
@@ -246,7 +245,7 @@ class AutoExportService extends ChangeNotifier {
   );
 
   /// Two profiles may have picked the same folder, and Android keeps one
-  /// access per folder rather than one per profile.
+  /// access per folder rather than one per profile. iOS keeps one per pick.
   Future<void> _releaseIfUnused(String folder, {String? except}) async {
     try {
       final inUse = await withTrackedDayLock(() async {
@@ -365,15 +364,18 @@ class AutoExportService extends ChangeNotifier {
   // --- Exporting ----------------------------------------------------------
 
   /// Never throws; the outcome is in [settings].
-  Future<void> _export({
-    required bool force,
-  }) => _running.synchronized(() async {
+  Future<void> _export({required bool force}) => _running.synchronized(
+    () => _folder.keepRunning(() => _exportOnce(force: force)),
+  );
+
+  Future<void> _exportOnce({required bool force}) async {
     _timer?.cancel();
     final stamp = ProfileStamp.now();
     // A switch is under way: the profile it opens schedules its own export.
     if (!stamp.isCurrent) return;
     final profileId = _hive.activeProfileId;
     String? folder;
+    String? folderName;
     int? seen;
     try {
       _setExporting(true);
@@ -404,6 +406,7 @@ class AutoExportService extends ChangeNotifier {
         // Turned off, reset, or moved to another folder in the meantime.
         if (!_isCurrent(profileId, folder)) return;
         await _writer.replace(folder!, name, bytes);
+        folderName = await _currentName(folder);
       }
       await _save(profileId, (current) {
         if (current.folder != folder) return current;
@@ -413,6 +416,7 @@ class AutoExportService extends ChangeNotifier {
               : DateTime.now(),
           contentId: packed.contentId,
           pending: _changes != seen,
+          folderName: folderName,
         );
       });
       // A change while that was being stored found the export still marked.
@@ -426,7 +430,16 @@ class AutoExportService extends ChangeNotifier {
     } finally {
       _setExporting(false);
     }
-  });
+  }
+
+  /// Null when it is unknown, which is no reason to fail a finished export.
+  Future<String?> _currentName(String folder) async {
+    try {
+      return await _folder.currentName(folder);
+    } on AutoExportFolderException {
+      return null;
+    }
+  }
 
   Future<void> _saveFailure(
     String profileId,

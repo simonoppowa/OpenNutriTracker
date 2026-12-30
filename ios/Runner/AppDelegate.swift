@@ -12,6 +12,9 @@ import UserNotifications
     if let registrar = registrar(forPlugin: "AppShortcutRequests") {
       AppShortcutRequests.shared.connect(to: registrar.messenger())
     }
+    if let registrar = registrar(forPlugin: "AutoExportFolder") {
+      AutoExportFolderChannel.register(with: registrar.messenger())
+    }
     // Required by flutter_local_notifications so foreground notifications
     // are displayed instead of being silently dropped (#312).
     // FlutterAppDelegate already conforms to UNUserNotificationCenterDelegate,
