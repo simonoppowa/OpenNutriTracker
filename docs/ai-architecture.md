@@ -19,15 +19,16 @@ pays no provider.
 4. [Where a request goes](#where-a-request-goes)
 5. [Choosing a provider](#choosing-a-provider)
 6. [A server you run: the probe](#a-server-you-run-the-probe)
-7. [The guardrails](#the-guardrails)
-8. [What it deliberately does not do](#what-it-deliberately-does-not-do)
-9. [Code map](#code-map)
+7. [A food no database has](#a-food-no-database-has)
+8. [The guardrails](#the-guardrails)
+9. [What it deliberately does not do](#what-it-deliberately-does-not-do)
+10. [Code map](#code-map)
 
 ---
 
 ## The one rule that shapes everything
 
-**A model is never allowed to tell the app a nutrition number.**
+**A model is never allowed to tell the app a nutrition number for a food a database has.**
 
 This is the opposite of what most people expect from an "AI food logger", so it is worth stating
 plainly. The model's entire job is to read *"2 eggs, 100g toast, black coffee"* — or a photograph
@@ -35,12 +36,17 @@ of the same — and answer with **food names and amounts**. Nothing else. Every 
 of protein, every microgram of vitamin B12 is then looked up in the same food databases the app
 has always used: Open Food Facts, USDA FoodData Central, the German BLS.
 
-So the app's older claim — *every number is cited* — survives the feature intact. The model
-changes how a food is **found**, never what it **contains**.
+There is one exception, and it starts where the databases end. When every source answered and
+none of them has the food, the app asks for the model's own estimate of its calories and macros
+([#1640](https://github.com/simonoppowa/OpenNutriTracker/issues/1640)). It is marked as an AI
+estimate, it is logged only if you accept it, and the mark stays on the entry. That is a second
+request with a schema of its own, described under
+[A food no database has](#a-food-no-database-has); everything in this section holds for the
+request that reads a meal, which still has nowhere to put a number.
 
 The rule is enforced structurally rather than by convention. The schema every provider is held to
 is a single top-level constant with no nutrition fields in it, so adding a provider cannot
-introduce a second schema:
+introduce a different one:
 
 ```dart
 /// The schema every provider is held to. **No nutrition fields, by construction.**
@@ -58,11 +64,13 @@ decoding that would guarantee the reply matches the schema. The app does not rel
 guarantee is re-checked in Dart against a reply that ignored the schema entirely — because a
 guarantee you cannot verify locally is a guarantee held by somebody else.
 
-The permitted fields are exactly four: `query` (the food name, in your language), and optionally
-`quantity`, `unit` — the latter constrained to a fixed list — and `portion`. That list includes
-`l`, `kg` and `lb` for a measured reason recorded in the source: omitting them did not stop the
-model answering, it made the model map a litre onto `ml` and keep the number, turning 1.5 l of milk
-into 1.5 ml. A thousandfold undercount that nothing flagged, because a unit *had* been stated.
+The permitted fields are exactly five: `query` (the food name, in the language the food search
+reads), and optionally `user_query` (the same name in your own words, where `query` is not in
+them), `quantity`, `unit` — the latter constrained to a fixed list — and `portion`. That list
+includes `l`, `kg` and `lb` for a measured reason recorded in the source:
+omitting them did not stop the model answering, it made the model map a litre onto `ml` and keep
+the number, turning 1.5 l of milk into 1.5 ml. A thousandfold undercount that nothing flagged,
+because a unit *had* been stated.
 
 Adding them opened the failure on the other side: a model answering with a unit nobody typed.
 *"ein Glas Milch"* states no amount at all — Anthropic answered `1 l`, OpenAI answered
@@ -70,30 +78,54 @@ Adding them opened the failure on the other side: a model answering with a unit 
 spell. The litre was recognised, multiplied by a thousand, and logged as 470 kcal for a glass of
 milk; `Glas` was dropped as unrecognised and came out right.
 
-**So a unit in a reply is now corroborated against the text the model was given.**
-`textStatesAUnit` runs the parser's own segmentation and extraction over that text and asks
-whether any segment carries a number with a unit against it. If none does, every unit in the
-batch is dropped — before the kg/l conversion, because after it `1 l` is already 1000 ml and the
-number cannot be put back. The quantities survive, so each row arrives as a bare count, which the
-review screen resolves against the food's own serving: that is how the `Glas` answer reaches the
-right figure today, by being unrecognised rather than by being right.
+**So a unit in a reply is now corroborated against the text the model was given.** A weight or
+volume is kept only if the line states that amount, in that unit or in one it converts to: 2000 g
+answers *"2 kg potatoes"*, and *"3 x 330 ml"* is 990 ml. A unit elsewhere in the line is not enough
+— the toast in *"ein Glas Milch, 100g Toast"* once let a litre of milk through (#1759). Nor does one
+stated amount answer for two rows: with a litre in both and once in the line, one of them is made
+up. Nor is a pack size the total: 330 ml for *"2 Dosen Cola 330 ml"* is one can, so a count beside
+the amount has to turn up in a row of its own. The same goes for both parts of *"1 kg 200 g"*. And
+an amount the parser can read is kept only if `textStatesAUnit` sees a unit in the line.
+That runs the parser's own segmentation and extraction rather than looking for the unit, because
+`l` occurs inside `Glas`. The parser only looks at either end of a segment, so the middle of one
+(*"a 330 ml can of coke"*) is read by a pattern of its own, which takes a unit only as a whole word
+with a number against it. What neither can read, *"500 mg salt"*, is kept where the parser
+would look for it, at the start or end of its part of the line.
 
-It reuses the parser rather than scanning for the symbols because `l` occurs inside `Glas`, so a
-substring test would report a unit in exactly the phrase this exists to catch. And it asks the
-question of the whole input rather than of each row, because a model's rows do not map onto the
-input's segments reliably enough to ask per row — *"100g Toast, 2 Eier"* states a unit, so nothing
-in that batch is touched. Only the typed path corroborates: a photograph states nothing, and the
-photo path's counts-only rule already drops every unit it gets.
+A weight or volume that is not confirmed loses its unit — before the kg/l conversion, because after
+it `1 l` is already 1000 ml and the number cannot be put back. The number stays, but it is not a
+count, so the item is marked `unitUnconfirmed` and its row says *check the unit* and is held out of
+the batch until you pick one. The same goes for a number that came back without the unit it had in
+the line, which is what the prompt asks for when a unit is not on the list: the 2 of *"2 dl milk"*.
+Right answers are held back too where the check cannot read the amount (*"two kg"*, *"half a
+litre"*): that costs a tap, where a wrong one would go unnoticed. Any other unit, like `Glas`, still
+leaves a plain count, which the review screen resolves against the food's own serving.
+
+One wrong answer still passes: a pack size beside a count in words, 330 ml for *"zwei Dosen Cola
+330 ml"*. Seeing that count would take a list of number words for every language.
+
+The check knows the usual unit names in the languages the app ships
+([`stated_amounts.dart`](../lib/features/add_meal/util/stated_amounts.dart)); a name it lacks is
+taken for a count. The parser reads amounts by the same list, so *"2 dl milk"* is 200 ml on both
+paths. It leaves out the names that differ by country, like *libra*, and has no number words. Only the typed path corroborates: a photograph states nothing, and the photo
+path's counts-only rule already drops every unit it gets.
 
 `portion` is a word, never a number — the schema says so in as many words: *"one English word
 whatever language the user wrote in … Never a weight, a count, or a unit from the unit list."* It
 is a lookup key into the matched food's own portion list ("slice", "cup"), matched against the
 English label the backend sends beside the translated one, so the gram weight still comes from
 the database row. On the typed path a key that matches no row — neither it nor the user's own
-words — raises the row's existing *check the amount* flag when the food has rows to choose from:
-the word was discarded and a default took its place looking settled, and the dropdown holds the
-answer. On the photo path the key is only ever `small`, `medium` or `large` riding on a count, and
-a miss stays quiet — the batch banner is the marker there.
+words — leaves the row out of the batch, and it says *not included yet*, when the food has rows to
+choose from: the word was discarded and a default took its place looking settled, and the dropdown
+holds the answer. A food with no portion rows — every Open Food Facts product — can only count in the serving
+its label declares, so the label has to say that one serving is one of what was counted: the portion
+that was named, or for a plain count the food itself, a slice, a piece or a size. *"1 slice (20 g)"*
+does that for two slices of cheese; *"100 g"* and *"1 pack (250 g)"* do not, and the row then
+carries the *check the unit* line but stays in the batch, until you set an amount or a unit.
+Picking a different food asks the question again. The label's words are only known in English and
+German, so a label in another language can mark a row that was right. On the photo path the key is
+only ever `small`, `medium` or `large` riding on a count, and a miss stays quiet — the batch banner
+is the marker there. A photo's count is held against the label like a typed one.
 
 ## A typed meal, end to end
 
@@ -118,6 +150,11 @@ sequenceDiagram
     S->>DB: search each name
     DB-->>S: candidates, with real nutrition data
     S-->>U: review screen — edit, re-match, or skip any row
+    opt a model read the input, and no database has a food
+        S->>M: that food's name and amount, second tool
+        M-->>S: an estimate — kcal, carbs, fat, protein
+        S-->>U: offered on that row, marked, not yet accepted
+    end
     U->>S: confirm
     S->>S: log one intake per row
 ```
@@ -145,19 +182,34 @@ judgement had suppressed.
 
 That refusal is transient, and so is a body that will not decode, an `items` that is not an array,
 and arguments that are not JSON: nothing about one garbled reply says the next one will be. A
-reply with no tool call in it at all is the exception and lands on `unsupported` instead, because
-a model that answers in prose will answer in prose again. On the typed path a transient failure
+finished reply with no tool call in it at all is the exception and lands on `unsupported` instead,
+because a model that answers in prose will answer in prose again. On the typed path a transient failure
 means the parser's rows, with no notice and not even the read-by-AI banner — the screen the user
 would have had with the feature switched off. On the photo path there is nothing underneath, so
 it becomes the one line the screen has for it: *Couldn't read the photo. Check your connection and
 try again.* Right for the common cause of a transient failure, and wrong for this one.
 
-**Being cut off is not a case the app recognises.** The answer is capped at 1024 tokens, which is
-roomy for a short list of short strings and short enough that a runaway is stopped early, and no
-client reads the flag a provider sets when that cap is reached. A truncated reply is therefore
-judged only on whether what arrived still parses: losing a closing brace makes it malformed and
-lands it with everything above, while a partial list that parses is believed as though it were the
-whole answer.
+**Being cut off is not a refusal.** The answer is capped at 1024 tokens, which is roomy
+for a short list of short strings and short enough that a runaway is stopped early. A model that
+thinks first spends the cap on thinking, so two requests get more: 4096 for an OpenRouter model
+that is not forced to call the tool, and 8192 for Mistral's hosted API reached as your own server
+(#1723), at its global address and its two regional ones. Other servers of yours keep 1024, because
+vLLM refuses a cap larger than the context it was started with. When the chat-completions client gets
+a reply that stopped at the cap with no tool call in it, it reports `cutOff`, and not a model that
+will not call the tool. Half a tool call that does not parse is `cutOff` there too, while a partial
+list that parses is believed as though it were the whole answer. A cut-off reply is not transient
+either: the connection was fine and the cap is the same next time, so both paths say the reply was
+cut off and offer Settings, where another model can be picked.
+
+The direct clients read it from their own fields. OpenAI's says `status: "incomplete"` with the
+reason `max_output_tokens`, and marks a tool call it did not finish, so there a list from an
+unfinished call is not believed even where it parses. Anthropic's says `stop_reason: "max_tokens"`
+(or `model_context_window_exceeded`) and hands over the tool input as an object either way, so a
+short list cannot be told from a whole one and no cut-off reply is used at all.
+
+A reply that a content filter stopped, or that the provider marks as refused, is a third thing. All
+three clients report it as `rejected`, a refusal of this request, so one blocked photo is not taken
+for a model that cannot read any. On a server of yours that would take the camera away.
 
 **None of the three clients puts what you typed, or your photograph, into a log or an error
 string.** A socket error can carry the request URL and, on some platforms, part of the payload,
@@ -166,13 +218,22 @@ reaches the log as a status code. One path above them is narrower: an interprete
 something no client constructs is a bug, and the use case logs that object and its stack trace
 before falling back to the parser.
 
+**A 403 from OpenRouter is several different answers.** Flagged input, a spent budget, a missing
+permission and a workspace rule all arrive as one, and users report a region block that does too
+(#1710). The chat-completions client reads the documented fields of the error body, never its
+message: flagged input is `rejected`, a spent budget is `billing`, and everything else, a body that
+cannot be read included, is `forbidden`. Its sentence names the region, the account and the key as
+possible causes and never the photo. On the typed path it shows the `unsupported` notice. The direct OpenAI
+client reports `forbidden` for every 403, which OpenAI documents as an unsupported region. The
+direct Anthropic client keeps `auth`, because Anthropic documents a key without permission.
+
 Not every failure is worth interrupting for. `auth`, `unsupported`, `billing`, `timeout` and
 `insecureDestination` produce a notice, because they are permanent until something changes — a
 mistyped key that fails silently forever is a bad afternoon, and it was found exactly that way on
 a device. A dropped connection or a rate limit produces nothing, because a notice that fires for
 blips is a notice people learn to ignore.
 
-**What travels with a request is a short list, and it is the same list every time.** The model id
+**What travels with that request is a short list, and it is the same list every time.** The model id
 you picked; the system prompt; the line you typed, with the surrounding whitespace off; the tool —
 its name, its one-line description and the schema above — together with the instruction to call
 it; and the cap on the answer. That is the whole body. Two destinations add a field of their own
@@ -183,7 +244,14 @@ The system prompt is about two hundred words, and it is rules rather than data: 
 food, `query` is the food name alone in the language you wrote in, an amount only where you stated
 one, never converted between units, and an empty list when the input holds no food. Your app
 language is appended to it as a single sentence — *The user's app language is "de"* — and that is
-the bare language code, with no region and nothing else about the device it came from.
+the bare language code, with no region and nothing else about the device it came from. Where the
+food search has no translated names for that language (`SPConst.translationLocaleOf` returns null:
+English, Spanish, Hungarian and Russian today) a second sentence asks for `query` in English,
+because that search matches English names only and a query in Spanish finds no generic food. A
+third asks for `user_query` beside it: your own meals and recipes are saved under the names you
+gave them, so they are looked up by that one as well. That lookup stays on the device, and
+`user_query` goes to no food database. Both sentences are derived from the same code, so nothing
+more about you is sent.
 
 **Nothing else is attached, and there is nowhere for it to be attached.** Not a diary entry, a
 past meal, a goal, a weight, an age or anything else from your profile; not an earlier request or
@@ -304,6 +372,14 @@ the field's own example is `http://192.168.1.5:11434`, and the dialog carries a 
 disclosure sentence for an unencrypted address precisely because that is what people save. So the
 guard is not deciding *whether* plaintext happens but *where it may go* — see
 [the guardrails](#the-guardrails).
+
+**"A server you run" is what that option is for, not something the app checks.** The field takes
+any `https://` address, a company's hosted API included, and a machine at home may forward to one.
+The app does not try to tell these apart, so the disclosure names the address, says that whoever
+runs that server receives what is sent, and does not say who that is. Google's Gemini address is
+the one exception: there the disclosure names Google. Mistral's own hosts are recognised too, but
+only to set request limits (`mistral_endpoint.dart`); the disclosure treats them like any other
+address.
 
 **Two requests reach a server you run before any meal does.** One is the setup check described
 [below](#a-server-you-run-the-probe), which OK starts. The other is a `GET` to `/v1/models` on
@@ -434,7 +510,7 @@ through the same encoder your own photo would go through, and deleted the same w
 screen puts it in those words before you agree: a fixed example line and a sample photograph of
 ours, never anything of yours.
 
-The verdict has three states, and the third is the interesting one.
+The verdict has four states, and the two inconclusive ones are the interesting ones.
 
 ```mermaid
 stateDiagram-v2
@@ -442,20 +518,42 @@ stateDiagram-v2
     unknown --> passed: a parseable tool call with at least one item
     unknown --> failed: answered, but unusable
     unknown --> unknown: timeout, auth, billing, transient, refused plaintext
+    unknown --> cutOff: the reply hit its length limit
+    cutOff --> passed: a fresh check came back with items
+    cutOff --> failed: answered, but unusable
+    cutOff --> unknown: a fresh check got no answer, or endpoint or model changed
     passed --> failed: a photo came back unsupported
     passed --> unknown: endpoint or model changed
 
     failed --> passed: a fresh check came back with items
+    failed --> cutOff: a fresh check hit the length limit
     failed --> unknown: endpoint or model changed
 ```
 
 **A timeout does not mean the endpoint failed.** It means the app stopped waiting. Recording that
 as `failed` would hide a working camera; recording an unproven guess as `passed` would offer a
-dead end. So every ambiguous outcome lands on `unknown`, and only two failure kinds are conclusive
+dead end. So no ambiguous outcome closes a capability, and only three failure kinds are conclusive
 enough to close a capability: `unsupported` (nothing on the other end can serve this kind of
-request) and `rejected` (the provider refused the request itself — on the photo leg that means the
-picture, which will be refused again tomorrow). A refusal by the app's own plaintext guard is not
+request), `rejected` (the provider refused the request itself — on the photo leg that means the
+picture, which will be refused again tomorrow) and `forbidden` (a 403 that does not say the content
+is why, see above). A refusal by the app's own plaintext guard is not
 one of these: nothing was sent, so nothing was learned, and it lands on `unknown` like a timeout.
+
+**A reply that ran into the token cap before the tool call is `cutOff`.** It proves as little as a
+timeout, and calling it `failed` can report a model that takes photographs as one that reads only
+text (#1723). It is stored apart from `unknown` because the advice is different: the server is awake,
+so the row suggests another model and not another try. It never replaces a stored pass. It does
+replace a stored `failed`, because builds before #1723 recorded this same outcome as `failed`.
+
+**Two hosts have old failures that no longer count.** The app used to ask Google's Gemini API
+(#1257) and Mistral's (#1723) in a way that could fail a model that works. A verdict recorded there
+since carries a mark. One without it keeps its passes, and its failures read as `unknown` until the
+next check. On Mistral a marked `failed` is known to be a real one, so a cut-off reply leaves it.
+
+`failed` does not say which of its causes it was. A model that takes no images, an image the
+provider refused and a photo answered with no items all read the same in Settings, and the wording
+there names all of them. The text row is the clue: a request the provider refuses for its shape
+fails both rows, and a model without eyes fails only the photo.
 
 A stored `passed` is a fact about one `(endpoint, model)` pair, and it can stop being true without
 the user touching anything — pull a different model under the same tag and the camera is still
@@ -482,13 +580,95 @@ two full timeouts long. The wait quoted to you in Settings is derived from that 
 written beside it, rounded up, because a second hardcoded figure is a second thing to forget when
 the timeout moves.
 
+## A food no database has
+
+Some meals are in no food database: a dish from one restaurant, a relative's stew. The row for such
+a food used to be a dead end. It now offers the model's own estimate of four numbers — energy,
+carbohydrates, fat and protein — which you can accept, edit, replace by searching for a food
+yourself, or skip.
+
+**What counts as no match.** Every source you have switched on answered, and none of them returned
+anything. Both halves matter:
+
+- A source that failed or was offline has not said it lacks the food, so the row stays an ordinary
+  unmatched row. Otherwise losing the backend for a minute would turn known foods into estimates.
+- A weak match is a match. The row flags it, and its list may hold the right food. A name-similarity
+  score is not evidence that the databases lack something, so it does not open the door to an
+  estimate. The cost is that a food matched to something quite wrong gets no estimate; you correct
+  it by hand, as before.
+
+**It is a second request, made only after a miss.** Asking for the numbers along with the names
+would have been one round trip fewer, and it was rejected for three reasons. The model answers
+before any database has been searched, so it would have to estimate every food and the app would
+throw nearly all of it away: more output to pay for on every meal, and more room for a small model
+on your own server to get the food list itself wrong. And the schema that reads a meal would need
+nutrition fields, which is the one thing this design rests on not having.
+
+The second request goes to the same provider and model as the first. It carries the names and
+amounts of the missed foods and nothing else — **not the photograph**, not the line you typed, not
+the foods that matched. One request covers all of a meal's misses, up to twelve. The rows are on
+screen before it is sent, so waiting for it never delays the meal. If it fails, times out or
+answers with nothing usable, the row is a plain miss again, with no notice. It is sent only where a
+model read the input: when the offline parser did, whether because AI is off or because the model
+failed, no estimate is asked for. Nor is one for a weight or volume the line you typed does not
+confirm (`unitUnconfirmed`): without its unit that number would be estimated, and logged, as a count.
+
+**The app checks the numbers itself** and shows nothing if any of these fails, in
+[`meal_estimate.dart`](../lib/features/add_meal/domain/meal_estimate.dart):
+
+| Check | Why |
+|---|---|
+| all four numbers are there, are numbers, are finite and are not negative | a missing value would have to be stored as unknown or invented as 0 |
+| energy is above 0 and at most 5000 kcal, and no macro is above 5000 g | the amount of one food in one meal |
+| energy agrees with 4 × carbohydrates + 4 × protein + 9 × fat, within 25 % or 10 kcal | numbers that contradict each other are not an estimate |
+| with a stated weight, the macros weigh no more than the food and the energy is no more than pure fat has | the same, against the amount you gave |
+| the entry repeats the food's number and its name | an answer for the wrong row looks exactly like a right one |
+
+The third check has a known cost: alcohol carries energy that is in none of the three macros, so
+beer, wine and spirits get no estimate. The checks catch impossible numbers, not wrong ones. A
+plausible figure that is off by a third passes, which is why the row says estimate and waits.
+
+**Only four numbers are asked for, and everything else stays unknown.** Sugars, saturated fat, fibre
+and all micronutrients are stored as absent, never as 0, so a day's nutrient panel treats the entry
+like any other food with gaps.
+
+**A food you only counted is stored per serving.** You typed "2 kottu roti" and nobody weighed
+anything, so the app does not invent a weight: the entry is logged and edited in servings, and no
+screen offers it in grams. Typing the weight of one serving in the food editor lifts that, and the
+estimate keeps its mark.
+
+**A food you search for replaces the estimate**, and takes its numbers from the database like any
+other. If you picked the wrong one, *Undo* on the row brings the estimate back.
+
+**The mark is the entry's source.** `MealSourceEntity.aiEstimate` is stored with the food, and every
+place that shows the entry reads it from there: the review row, the *To log* list, the Diary,
+Recents, Favourites, the food's own page and the preview of a shared meal. It is text with an icon,
+so a screen reader says it. Editing the numbers does not remove it, because what you edited was
+still an estimate. Day totals add estimates in without a mark of their own.
+
+| Where the entry goes | How the mark travels |
+|---|---|
+| Diary database | a new value of the stored source; an older build reads it as `unknown` |
+| JSON backup | `"source": "unknown"` with `"aiEstimate": true` beside it. An older build refuses a whole backup over a source name it does not know, and ignores a key it does not know |
+| CSV export | `aiEstimate` in `meal_source`; an older build reads it as `unknown` |
+| Shared code (QR) | `ai` as the item's source; an older build reads it as a custom food |
+
+So an older app keeps the entry and its numbers in each case, and loses the mark. Two things an
+estimate never does: it is not offered as a match the next time you search, and it cannot be picked
+from Recents as a recipe ingredient, because a recipe adds its ingredients up into one food that
+could not say part of it was estimated.
+
 ## The guardrails
 
 Independent checks, not a sequence. Each one is pinned by a test that fails if it stops holding.
 
 | Gate | What it stops | Enforced in | Pinned by |
 |---|---|---|---|
-| Schema with no nutrition fields | a model supplying a calorie count | [`meal_items_api.dart`](../lib/features/add_meal/domain/meal_items_api.dart) | [`openrouter_meal_items_api_test.dart`](../test/unit_test/openrouter_meal_items_api_test.dart) — *the schema exposes only query, quantity, unit and portion* |
+| Meal schema with no nutrition fields | a model supplying a calorie count for a food a database has | [`meal_items_api.dart`](../lib/features/add_meal/domain/meal_items_api.dart) | [`openrouter_meal_items_api_test.dart`](../test/unit_test/openrouter_meal_items_api_test.dart) — *the schema exposes only the two names, quantity, unit and portion* |
+| Estimates only on a miss | an estimate standing in for a database value, or for a lookup that failed | [`bulk_add_bloc.dart`](../lib/features/add_meal/presentation/bloc/bulk_add_bloc.dart), [`resolve_parsed_meals_usecase.dart`](../lib/features/add_meal/domain/usecase/resolve_parsed_meals_usecase.dart) | [`bulk_add_bloc_test.dart`](../test/unit_test/bulk_add_bloc_test.dart) — *is asked for the misses alone, after the rows are shown*; *is not asked for when a food source was down* |
+| Estimate checks | missing, negative, absurd or contradictory numbers | [`meal_estimate.dart`](../lib/features/add_meal/domain/meal_estimate.dart) | [`meal_estimate_test.dart`](../test/unit_test/meal_estimate_test.dart) |
+| Acceptance before logging | an estimate reaching the diary unseen | [`bulk_add_bloc.dart`](../lib/features/add_meal/presentation/bloc/bulk_add_bloc.dart) | [`bulk_add_estimate_test.dart`](../test/features/add_meal/presentation/bulk_add_estimate_test.dart) — *an estimate is marked, and waits to be accepted* |
+| The mark is stored | an estimate passing for a database value later | [`meal_dbo.dart`](../lib/core/data/dbo/meal_dbo.dart) | [`ai_estimate_storage_test.dart`](../test/unit_test/ai_estimate_storage_test.dart) |
 | Dart-side re-validation | a reply that ignored the schema | [`meal_text_parser.dart`](../lib/features/add_meal/util/meal_text_parser.dart) | [`meal_text_parser_test.dart`](../test/unit_test/meal_text_parser_test.dart) |
 | Counts only from a photo | an amount nobody stated arriving as if somebody had | [`model_meal_photo_interpreter.dart`](../lib/features/add_meal/data/model_meal_photo_interpreter.dart) | [`model_meal_photo_interpreter_test.dart`](../test/unit_test/model_meal_photo_interpreter_test.dart) — *a measured amount loses both its unit and its number*; *a fractional amount is not a count, so it goes too* |
 | Payload never logged by a client | the meal you typed, or a photo, reaching a log or an error string from a failed send | all three clients | contract test — *a failing send puts the payload in neither the error nor the log*; *a photo never reaches the error or the log either* |
@@ -531,7 +711,9 @@ address**. An IPv4-only check would never have seen where the connection actuall
 
 - **No inference the project runs, and no key the project holds.** You bring a credential or an
   address. The project pays nothing and is not in the request path.
-- **No nutrition number from a model**, ever — see [the one rule](#the-one-rule-that-shapes-everything).
+- **No nutrition number from a model for a food a database has** — see
+  [the one rule](#the-one-rule-that-shapes-everything). Where none has it, an estimate is
+  [offered and marked](#a-food-no-database-has), never logged on its own.
 - **No on-device model.** The local tier is a deterministic parser, not a small model.
 - **No photo kept.** Not in the documents directory, not in an export. The one retry after a brief
   429 sends it again from memory, not from a stored copy.
@@ -545,6 +727,9 @@ address**. An IPv4-only check would never have seen where the connection actuall
 | File | Responsibility |
 |---|---|
 | [`meal_items_api.dart`](../lib/features/add_meal/domain/meal_items_api.dart) | The schema, the tool contract, and reading `items` back |
+| [`meal_estimate.dart`](../lib/features/add_meal/domain/meal_estimate.dart) | The second tool, its prompt, and the checks an estimate has to pass |
+| [`estimate_missed_meals_usecase.dart`](../lib/features/add_meal/domain/usecase/estimate_missed_meals_usecase.dart) | Asking for estimates, and treating every failure as none |
+| [`estimated_meal.dart`](../lib/features/add_meal/util/estimated_meal.dart) | Turning an accepted estimate into a marked food |
 | [`meal_text_interpreter.dart`](../lib/features/add_meal/domain/meal_text_interpreter.dart) | What "read this text" means, independent of provider |
 | [`meal_photo_interpreter.dart`](../lib/features/add_meal/domain/meal_photo_interpreter.dart) | The same for a photograph |
 | [`meal_interpreter_exception.dart`](../lib/features/add_meal/domain/meal_interpreter_exception.dart) | The failure kinds every client classifies into |

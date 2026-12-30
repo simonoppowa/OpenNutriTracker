@@ -11,8 +11,13 @@ class ScannerInitial extends ScannerState {
 }
 
 class ScannerLoadingState extends ScannerState {
+  /// Read by the "keep for later" offer of a lookup that takes long.
+  final bool usesImperialUnits;
+
+  const ScannerLoadingState({this.usesImperialUnits = false});
+
   @override
-  List<Object?> get props => [];
+  List<Object?> get props => [usesImperialUnits];
 }
 
 class ScannerLoadedState extends ScannerState {
@@ -31,7 +36,10 @@ class ScannerLoadedState extends ScannerState {
 class ScannerFailedState extends ScannerState {
   final ScannerFailedStateType type;
 
-  const ScannerFailedState(this.type);
+  /// Read by the "keep for later" offer.
+  final bool usesImperialUnits;
+
+  const ScannerFailedState(this.type, {this.usesImperialUnits = false});
 
   // The type has to be part of equality. `emit` drops a state equal to the
   // current one, so leaving it out means a scan that fails a different way
@@ -39,7 +47,15 @@ class ScannerFailedState extends ScannerState {
   // because a loading state always separates two failures, but it is a quiet
   // trap to leave lying in the way of the next person here.
   @override
-  List<Object?> get props => [type];
+  List<Object?> get props => [type, usesImperialUnits];
 }
 
-enum ScannerFailedStateType { productNotFound, error }
+enum ScannerFailedStateType {
+  productNotFound,
+
+  /// The request never got an answer: no connection, or one too slow.
+  offline,
+
+  /// Open Food Facts answered with an error, or with something unreadable.
+  error,
+}

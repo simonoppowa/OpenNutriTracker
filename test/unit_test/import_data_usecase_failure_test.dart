@@ -230,5 +230,25 @@ void main() {
         ),
       );
     });
+
+    test('a CSV entry with an unclosed quote is wrong format', () async {
+      final zip = write(
+        'backup.zip',
+        zipWith({
+          'user_activity.csv': 'id,date\n',
+          'user_intake.csv':
+              'id,date_time,meal_name\n'
+              'a,2026-05-13T08:15:00.000,"Soup\n'
+              'b,2026-05-13T09:15:00.000,Apple\n',
+          'user_tracked_day.csv': 'day,calorie_goal\n',
+        }),
+      );
+      final usecase = _usecase(() async => _PickedFile('backup.zip', zip.uri));
+
+      await expectLater(
+        usecase.importDataCsv(),
+        _failsWith(ExportImportFailureReason.unreadableOrWrongFormat),
+      );
+    });
   });
 }

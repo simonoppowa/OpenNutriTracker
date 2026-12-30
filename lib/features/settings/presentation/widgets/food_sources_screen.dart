@@ -57,11 +57,6 @@ class _FoodSourcesScreenState extends State<FoodSourcesScreen> {
     messenger.showSnackBar(SnackBar(content: Text(errorText)));
   }
 
-  Widget _infoButton(String url) => IconButton(
-        icon: const Icon(Icons.info_outline_rounded),
-        onPressed: () => _openSourceInfo(url),
-      );
-
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
@@ -79,26 +74,91 @@ class _FoodSourcesScreenState extends State<FoodSourcesScreen> {
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
-                SwitchListTile(
-                  secondary: _infoButton(OFFConst.offWebsiteUrl),
-                  title: const Text(OFFConst.offSourceName),
-                  subtitle: Text(s.foodSourcesAlwaysEnabledLabel),
+                _FoodSourceRow(
+                  name: OFFConst.offSourceName,
+                  subtitle: s.foodSourcesAlwaysEnabledLabel,
+                  onInfo: () => _openSourceInfo(OFFConst.offWebsiteUrl),
                   value: true,
                   onChanged: null,
                 ),
                 for (final sourceCode in SPConst.settingsSelectableFoodSources)
-                  SwitchListTile(
-                    secondary: _infoButton(
+                  _FoodSourceRow(
+                    name:
+                        SPConst.foodSourceDisplayNames[sourceCode] ??
+                        sourceCode,
+                    onInfo: () => _openSourceInfo(
                       SPConst.foodSourceWebsites[sourceCode]!,
-                    ),
-                    title: Text(
-                      SPConst.foodSourceDisplayNames[sourceCode] ?? sourceCode,
                     ),
                     value: _toggles[sourceCode] ?? true,
                     onChanged: (value) => _toggle(sourceCode, value),
                   ),
               ],
             ),
+    );
+  }
+}
+
+/// A database with its switch and a button that opens its website.
+///
+/// [SwitchListTile] merges all it contains into one element for screen
+/// readers, which left a button in its `secondary` slot out of their reach.
+/// So the slot only keeps the space, and the button lies on top of it.
+class _FoodSourceRow extends StatelessWidget {
+  final String name;
+  final String? subtitle;
+  final VoidCallback onInfo;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  const _FoodSourceRow({
+    required this.name,
+    required this.onInfo,
+    required this.value,
+    required this.onChanged,
+    this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final subtitle = this.subtitle;
+    return Stack(
+      children: [
+        SwitchListTile(
+          secondary: const SizedBox.square(dimension: kMinInteractiveDimension),
+          title: Text(name),
+          subtitle: subtitle == null ? null : Text(subtitle),
+          value: value,
+          onChanged: onChanged,
+        ),
+        Positioned.fill(
+          // The same insets as inside the tile, also next to a display cutout.
+          child: SafeArea(
+            top: false,
+            bottom: false,
+            minimum: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Semantics(
+                identifier: 'food-sources-info',
+                child: IconButton(
+                  // The tile greys out the icon of a row that can't be
+                  // switched; the button still works there.
+                  color: onChanged == null
+                      ? Theme.of(context).disabledColor
+                      : null,
+                  // The text has a line break for the food page's button.
+                  tooltip: S
+                      .of(context)
+                      .additionalInfoLabelSource(name)
+                      .replaceAll('\n', ' '),
+                  icon: const Icon(Icons.info_outline_rounded),
+                  onPressed: onInfo,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

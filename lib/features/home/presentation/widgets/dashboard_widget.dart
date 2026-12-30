@@ -1,12 +1,15 @@
 import 'package:animated_flip_counter/animated_flip_counter.dart';
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:opennutritracker/core/presentation/widgets/app_card.dart';
+import 'package:opennutritracker/core/presentation/widgets/progress_ring.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
+import 'package:opennutritracker/core/styles/day_spacing.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
+import 'package:opennutritracker/core/utils/weekday_name.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_goal_info_screen.dart';
-import 'package:percent_indicator/circular_percent_indicator.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
@@ -22,6 +25,9 @@ class DashboardWidget extends StatefulWidget {
   final double totalFatsGoal;
   final double totalProteinsGoal;
 
+  /// The ISO weekday whose own target [totalKcalDaily] is, or null (#749).
+  final int? kcalTargetWeekday;
+
   const DashboardWidget({
     super.key,
     required this.totalKcalSupplied,
@@ -34,6 +40,7 @@ class DashboardWidget extends StatefulWidget {
     required this.totalCarbsGoal,
     required this.totalFatsGoal,
     required this.totalProteinsGoal,
+    this.kcalTargetWeekday,
   });
 
   @override
@@ -79,20 +86,36 @@ class _DashboardWidgetState extends State<DashboardWidget> {
     final displayBurned = usesKilojoules
         ? UnitCalc.kcalToKj(widget.totalKcalBurned)
         : widget.totalKcalBurned;
+    final stackMacros = MediaQuery.textScalerOf(context).scale(10) > 13;
+    Widget fit(Widget tile) => stackMacros ? tile : Expanded(child: tile);
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     final textTheme = Theme.of(context).textTheme;
+    final spacing = DaySpacing.of(context);
     final progressColor = widget.totalKcalLeft < 0
         ? Theme.of(context).colorScheme.error
         : Theme.of(context).colorScheme.primary;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Dimens.spacing16, Dimens.spacing8, Dimens.spacing16, Dimens.spacing4),
+      padding: EdgeInsets.fromLTRB(
+        Dimens.spacing16,
+        spacing.overviewTop,
+        Dimens.spacing16,
+        Dimens.spacing4,
+      ),
       child: Column(
         children: [
           AppCard(
-            padding: const EdgeInsets.fromLTRB(Dimens.spacing24, Dimens.spacing20, Dimens.spacing24, Dimens.spacing24),
+            // Less below: the link there brings its own space, being as high
+            // as a finger needs. On a common phone these pixels decide whether
+            // the water button still fits under the dashboard (#530).
+            padding: EdgeInsets.fromLTRB(
+              Dimens.spacing24,
+              spacing.cardTop,
+              Dimens.spacing24,
+              spacing.cardBottom,
+            ),
             child: Column(
               children: [
                 Row(
@@ -120,7 +143,7 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                     ),
                   ],
                 ),
-                const SizedBox(height: Dimens.spacing16),
+                SizedBox(height: spacing.cardGap),
                 Semantics(
                   identifier: 'home-kcal-gauge',
                   label: '${displayValue.round()} $kcalLabelText',
@@ -140,50 +163,98 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: _openKcalGoalInfoScreen,
-                      child: CircularPercentIndicator(
+                      child: ProgressRing(
                         radius: 90,
                         lineWidth: 16,
                         percent: gaugeValue.clamp(0.0, 1.0),
-                        animation: true,
                         // The dashboard's first-ever build of a session (a
                         // cold start, or landing on Home right after
                         // seeding/onboarding) must show the real value
                         // immediately — animating up from 0% every time
                         // reads as the data being wrong for a beat, not as
-                        // a nice reveal. Later rebuilds (e.g. logging a
-                        // meal) still animate from the old percent, since
-                        // that's a real, visible change worth animating.
+                        // a nice reveal. A later change (e.g. logging a
+                        // meal) does fill the ring again from 0%.
                         animateToInitialPercent: false,
-                        animationDuration: 800,
+                        animationDuration: const Duration(milliseconds: 800),
                         curve: AppMotion.emphasized,
-                        circularStrokeCap: CircularStrokeCap.round,
                         backgroundColor: palette.surfaceMuted,
                         progressColor: progressColor,
-                        center: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            AnimatedFlipCounter(
-                              duration: const Duration(milliseconds: 800),
-                              curve: AppMotion.emphasized,
-                              value: displayValue.round(),
-                              textStyle: textTheme.displaySmall?.copyWith(height: 1),
+                        // The ring keeps its size while the text follows
+                        // the font setting, so a large font is scaled down
+                        // to stay clear of the ring. The padding is the
+                        // ring's 16 and a gap of 8; at normal text size
+                        // everything fits and nothing is scaled.
+                        center: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Dimens.spacing24,
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                AnimatedFlipCounter(
+                                  duration: const Duration(milliseconds: 800),
+                                  curve: AppMotion.emphasized,
+                                  value: displayValue.round(),
+                                  textStyle: textTheme.displaySmall?.copyWith(
+                                    height: 1,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  kcalLabelText,
+                                  style: textTheme.bodyMedium?.copyWith(
+                                    color: palette.textMuted,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 2),
-                            Text(kcalLabelText, style: textTheme.bodyMedium?.copyWith(color: palette.textMuted)),
-                          ],
+                          ),
                         ),
                       ),
+                    ),
+                  ),
+                ),
+                if (widget.kcalTargetWeekday case final weekday?) ...[
+                  const SizedBox(height: Dimens.spacing12),
+                  Text(
+                    S.of(context).homeWeekdayKcalTargetLabel(
+                          weekdayName(context, weekday),
+                        ),
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodySmall
+                        ?.copyWith(color: palette.textMuted),
+                  ),
+                ],
+                // The gauge tap above is easy to miss, and users who pick
+                // "lose weight" keep asking where the target comes from
+                // (#1308), so the same screen also gets a visible link.
+                Semantics(
+                  identifier: 'home-kcal-goal-info',
+                  child: TextButton.icon(
+                    onPressed: _openKcalGoalInfoScreen,
+                    icon: const Icon(Icons.info_outline_rounded, size: 18),
+                    label: Text(
+                      S.of(context).settingsKcalGoalInfoLabel,
+                      textAlign: TextAlign.center,
                     ),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: Dimens.spacing12),
-          Row(
+          SizedBox(height: spacing.tilesTop),
+          // At a large font the tiles stack, so their labels and values are
+          // not broken mid-word.
+          Flex(
+            direction: stackMacros ? Axis.vertical : Axis.horizontal,
+            crossAxisAlignment: stackMacros
+                ? CrossAxisAlignment.stretch
+                : CrossAxisAlignment.center,
             children: [
-              Expanded(
-                child: _MacroTile(
+              fit(
+                _MacroTile(
                   label: S.of(context).carbsLabel,
                   intake: widget.totalCarbsIntake,
                   goal: widget.totalCarbsGoal,
@@ -191,9 +262,9 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                   palette: palette,
                 ),
               ),
-              const SizedBox(width: Dimens.spacing12),
-              Expanded(
-                child: _MacroTile(
+              const SizedBox(width: Dimens.spacing12, height: Dimens.spacing12),
+              fit(
+                _MacroTile(
                   label: S.of(context).fatLabel,
                   intake: widget.totalFatsIntake,
                   goal: widget.totalFatsGoal,
@@ -201,9 +272,9 @@ class _DashboardWidgetState extends State<DashboardWidget> {
                   palette: palette,
                 ),
               ),
-              const SizedBox(width: Dimens.spacing12),
-              Expanded(
-                child: _MacroTile(
+              const SizedBox(width: Dimens.spacing12, height: Dimens.spacing12),
+              fit(
+                _MacroTile(
                   label: S.of(context).proteinLabel,
                   intake: widget.totalProteinsIntake,
                   goal: widget.totalProteinsGoal,
@@ -273,10 +344,14 @@ class _MacroTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final spacing = DaySpacing.of(context);
     final pct = (goal <= 0) ? 0.0 : (intake / goal).clamp(0.0, 1.0);
     return AppCard(
       borderRadius: Dimens.radiusM,
-      padding: const EdgeInsets.fromLTRB(Dimens.spacing16, Dimens.spacing16, Dimens.spacing16, Dimens.spacing16),
+      padding: EdgeInsets.symmetric(
+        horizontal: Dimens.spacing16,
+        vertical: spacing.tilePadding,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -284,10 +359,21 @@ class _MacroTile extends StatelessWidget {
             children: [
               Container(width: 9, height: 9, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
               const SizedBox(width: 6),
-              Flexible(child: Text(label, style: textTheme.labelMedium)),
+              // #589: three tiles share a phone's width, so a long label
+              // (German "Kohlenhydrate") or a large font broke mid-word over
+              // several lines. Shrink it onto one line instead.
+              Expanded(
+                child: AutoSizeText(
+                  label,
+                  style: textTheme.labelMedium,
+                  maxLines: 1,
+                  minFontSize: 9,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: Dimens.spacing12),
+          SizedBox(height: spacing.tileGap),
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: LinearProgressIndicator(
@@ -297,10 +383,25 @@ class _MacroTile extends StatelessWidget {
               valueColor: AlwaysStoppedAnimation(color),
             ),
           ),
-          const SizedBox(height: Dimens.spacing12),
-          Text(
-            '${intake.toInt()}/${goal.toInt()} g',
-            style: textTheme.bodySmall?.copyWith(color: palette.textStrong, fontWeight: FontWeight.w700),
+          SizedBox(height: spacing.tileGap),
+          // Scale the total down rather than wrap or ellipsize it: a lone
+          // "g" on a second line or "1234/12…" misreads the same way the
+          // clipped leading digit did (#589). Always as high as an unscaled
+          // line, so that logging food does not move what is below (#530).
+          IndexedStack(
+            alignment: AlignmentDirectional.centerStart,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  '${intake.toInt()}/${goal.toInt()} g',
+                  maxLines: 1,
+                  style: textTheme.bodySmall?.copyWith(color: palette.textStrong, fontWeight: FontWeight.w700),
+                ),
+              ),
+              Text('0', maxLines: 1, style: textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
+            ],
           ),
         ],
       ),
