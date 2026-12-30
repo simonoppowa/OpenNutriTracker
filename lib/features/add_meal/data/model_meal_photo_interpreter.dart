@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/features/add_meal/data/app_language_note.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_items_api.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_photo_interpreter.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
@@ -68,7 +69,8 @@ Rules:
   log as one thing ("lasagne", "chicken curry") is one entry, not a list of
   its ingredients.
 - "query" is the food name alone, with no amount in it, in the user's app
-  language. Keep a brand only if it is legible in the photo.
+  language unless a line below names another. Keep a brand only if it is
+  legible in the photo.
 - Include "quantity" whenever you can count discrete items, and count
   them: 2 eggs, 3 sausages, 1 banana, 14 dumplings, 1 whole pizza. A dish
   served as pieces (dumplings, pancakes, tarts, rolls) is counted, roughly
@@ -99,7 +101,7 @@ Rules:
       system:
           (localeCode == null
               ? _systemPrompt
-              : '$_systemPrompt\nThe user\'s app language is "$localeCode".') +
+              : '$_systemPrompt\n${appLanguageNote(localeCode)}') +
           (saved == null ? '' : '\n$saved'),
     );
 
@@ -145,7 +147,12 @@ Rules:
             if (item.unit == null && _isWholeCount(item.quantity))
               item
             else
-              ParsedMealItem(query: item.query, quantity: null, unit: null),
+              ParsedMealItem(
+                query: item.query,
+                userQuery: item.userQuery,
+                quantity: null,
+                unit: null,
+              ),
         ],
         errors: result.errors,
       );
@@ -181,6 +188,7 @@ Rules:
           for (final item in result.items)
             ParsedMealItem(
               query: item.query,
+              userQuery: item.userQuery,
               quantity: item.quantity,
               unit: item.unit,
               portion: _sizeOfOne(item),
@@ -215,6 +223,6 @@ String? savedDishesPrompt(List<String> names) {
   if (unique.isEmpty) return null;
   return 'The user has saved these dishes: '
       '${unique.map(jsonEncode).join(', ')}. When the photo clearly shows one '
-      'of them, use its name exactly as the query; otherwise name the food '
-      'as usual.';
+      'of them, use its name exactly as the query, untranslated; otherwise '
+      'name the food as usual.';
 }

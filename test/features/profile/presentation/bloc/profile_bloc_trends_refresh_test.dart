@@ -9,12 +9,14 @@ import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dar
 import 'package:opennutritracker/core/domain/usecase/add_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
 
 import '../../../../fixture/user_entity_fixtures.dart';
@@ -47,6 +49,8 @@ class _FakeGetConfigUsecase extends Fake implements GetConfigUsecase {
 
 class _FakeGetKcalGoalUsecase extends Fake implements GetKcalGoalUsecase {}
 
+class _FakeGetMacroGoalUsecase extends Fake implements GetMacroGoalUsecase {}
+
 class _FakeHomeBloc extends Fake implements HomeBloc {
   @override
   void add(HomeEvent event) {}
@@ -60,6 +64,11 @@ class _FakeDiaryBloc extends Fake implements DiaryBloc {
 class _FakeCalendarDayBloc extends Fake implements CalendarDayBloc {
   @override
   void add(CalendarDayEvent event) {}
+}
+
+class _FakeSettingsBloc extends Fake implements SettingsBloc {
+  @override
+  Future<void> updateDaysWithWeekdayTargets(Map<int, int> previous) async {}
 }
 
 class _FakeTrendsBloc extends Fake implements TrendsBloc {
@@ -78,6 +87,8 @@ class _FakeTrendsBloc extends Fake implements TrendsBloc {
 void main() {
   late _FakeTrendsBloc trendsBloc;
 
+  setUp(() => locator.registerSingleton<SettingsBloc>(_FakeSettingsBloc()));
+
   ProfileBloc buildProfileBloc(UserEntity user) {
     return ProfileBloc(
       _FakeGetUserUsecase(user),
@@ -85,6 +96,7 @@ void main() {
       _FakeAddTrackedDayUsecase(),
       _FakeGetConfigUsecase(),
       _FakeGetKcalGoalUsecase(),
+      _FakeGetMacroGoalUsecase(),
     );
   }
 

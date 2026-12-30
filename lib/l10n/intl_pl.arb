@@ -225,7 +225,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "Wszystkie wpisy w dzienniku używające tego posiłku zostaną również usunięte.",
   "customMealsDeleteConfirmTitle": "Usunąć własny posiłek?",
   "customMealsEmptyLabel": "Brak zapisanych własnych posiłków.",
   "dailyKcalAdjustmentLabel": "Dzienna korekta Kcal:",
@@ -269,17 +268,6 @@
   "dialogOKLabel": "OK",
   "diaryFutureDateWarning": "Edytujesz przyszłą datę",
   "diaryLabel": "Dziennik",
-  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} kcal",
-  "@diaryMealKcalConsumedOfTarget": {
-    "placeholders": {
-      "consumed": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
   "diaryNutrientPanelDataDisclaimer": "Sumowane są tylko składniki odżywcze zapisane na zalogowanych posiłkach. Posiłek bez wartości nie wnosi nic do danego składnika — sumy mogą być więc zaniżone.",
   "diaryNutrientPanelTitle": "Dzisiejsze składniki odżywcze",
   "driPanelInfoTitle": "Spożycie referencyjne",
@@ -537,15 +525,12 @@
   "onboardingActivityQuestionSubtitle": "Jak aktywny jesteś? (bez treningów)",
   "onboardingAdultEquationNotice": "Cele kaloryczne są obliczane na podstawie równań referencyjnych dla dorosłych. Poniżej 19 lat skonsultuj wynik z lekarzem lub dietetykiem.",
   "onboardingBirthdayHint": "Wprowadź datę",
-  "onboardingBirthdayQuestionSubtitle": "Kiedy się urodziłeś?",
   "onboardingBlockedActivitySnack": "Wybierz poziom aktywności, aby kontynuować",
   "onboardingBlockedBodySnack": "Podaj prawidłowy wzrost i wagę, aby kontynuować",
   "onboardingBlockedDemoPolicySnack": "Zaakceptuj politykę prywatności, aby wypróbować demo",
   "onboardingBlockedGoalSnack": "Wybierz swój cel wagowy, aby kontynuować",
   "onboardingBlockedOverviewSnack": "Brakuje niektórych danych. Wróć i uzupełnij poprzednie kroki.",
   "onboardingBlockedPolicySnack": "Zaakceptuj politykę prywatności, aby kontynuować",
-  "onboardingBlockedProfileSnack": "Wybierz płeć i podaj datę urodzenia, aby kontynuować",
-  "onboardingEnterBirthdayLabel": "Data urodzenia",
   "onboardingGenderQuestionSubtitle": "Jaka jest Twoja płeć?",
   "onboardingGoalQuestionSubtitle": "Jaki jest Twój obecny cel wagowy?",
   "onboardingFoodSourcesEnabledCount": "Włączone: {enabled} z {total}",
@@ -1130,17 +1115,6 @@
   "customMealsMergeChooseSurvivorTitle": "Który zostaje?",
   "customMealsMergeContinueAction": "Kontynuuj",
   "customMealsMergeConfirmTitle": "Połączyć własne produkty?",
-  "customMealsMergeConfirmContent": "Spowoduje to zastąpienie wszystkich wpisów zarejestrowanych z {loser}, tak by pokazywały {winner}, oraz usunie {loser} z Twoich własnych produktów. Tej operacji nie można cofnąć.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "Połącz",
   "customMealsMergeSuccessSnackbarOne": "Połączono — {winner} ma teraz 1 wpis.",
   "@customMealsMergeSuccessSnackbarOne": {
@@ -1229,29 +1203,12 @@
   "aiConsentChangeProviderNote": "Dostawcę możesz zmienić później. Warunki każdego dostawcy znajdziesz w ustawieniach, a nic z tego, co wpiszesz lub sfotografujesz, nie jest wysyłane, dopóki nie użyjesz funkcji.",
   "aiConsentOwnServerCheckNote": "Po zapisaniu adresu twojego serwera aplikacja pyta go też, jakie modele oferuje, i przeprowadza jedno sprawdzenie konfiguracji — wysyła przy tym zawsze tę samą przykładową linijkę tekstu i nasze przykładowe zdjęcie, nigdy nic twojego.",
   "aiConsentAgreeLabel": "ROZUMIEM",
-  "aiAssistDisclosureCommon": "Twój dziennik i twój profil nigdy nie są wysyłane. Wartości odżywcze zawsze pochodzą z baz danych produktów, nigdy od modelu. Klucz jest przechowywany tylko na tym urządzeniu: OpenNutriTracker nigdy go nie widzi i nie płaci za jego użycie.",
   "aiAssistDisclosureAnthropic": "Po zapisaniu klucza tekst wpisywany na ekranie dodawania wielu pozycji — i każde zdjęcie, które tam odczytasz — jest wysyłany do Anthropic. Zdjęcia są wysyłane tylko na potrzeby tego jednego żądania i nigdy nie są zapisywane.",
   "aiAssistDisclosureOpenRouter": "Po zapisaniu klucza tekst wpisywany na ekranie dodawania wielu pozycji — i każde zdjęcie, które tam odczytasz — jest wysyłany do OpenRouter, który przekazuje go dostawcy obsługującemu wybrany model. Przy każdym żądaniu OpenRouter przekazuje temu dostawcy również identyfikator konta i nie można tego wyłączyć. Twoje treści nie są przechowywane dłużej, niż wymaga tego przekierowanie żądania, z wyjątkiem tego, co jest niezbędne do wykrywania nadużyć, bezpieczeństwa, rozliczeń lub spełnienia wymogów prawa. Dostawca obsługujący Twój model przechowuje otrzymane dane zgodnie z własną polityką.",
   "aiAssistDisclosureOpenAI": "Po zapisaniu klucza tekst wpisywany na ekranie dodawania wielu pozycji — i każde zdjęcie, które tam odczytasz — jest wysyłany do OpenAI. OpenAI przechowuje przesłane treści do 30 dni w celu wykrywania nadużyć, a dłużej, jeśli wymaga tego prawo lub jest to racjonalnie niezbędne do ochrony jej usług albo osób trzecich przed szkodą.",
   "aiAssistProviderOwnServerLabel": "Twój własny serwer",
   "aiAssistEndpointFieldLabel": "Adres serwera",
   "aiAssistModelFieldLabel": "Nazwa modelu",
-  "aiAssistDisclosureOwnServerSecure": "Po zapisaniu adresu tekst wpisywany na ekranie dodawania wielu pozycji oraz każde zdjęcie, które każesz tam odczytać, jest wysyłany do {host} — serwera, który sam prowadzisz. Nie otrzymuje go żadna strona trzecia, a projekt nie ma relacji z tą maszyną i nie może niczego obiecać co do tego, co ona przechowuje. Połączenie jest szyfrowane.",
-  "@aiAssistDisclosureOwnServerSecure": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiAssistDisclosureOwnServerPlaintext": "Po zapisaniu adresu tekst wpisywany na ekranie dodawania wielu pozycji oraz każde zdjęcie, które każesz tam odczytać, jest wysyłany do {host} — serwera, który sam prowadzisz. Nie otrzymuje go żadna strona trzecia, a projekt nie ma relacji z tą maszyną i nie może niczego obiecać co do tego, co ona przechowuje. Ten adres to zwykły HTTP, więc połączenie nie jest szyfrowane: wszystko w sieci między tym telefonem a tym serwerem może odczytać to, co jest wysyłane.",
-  "@aiAssistDisclosureOwnServerPlaintext": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "aiAssistEndpointInvalidLabel": "Podaj adres zaczynający się od http:// lub https://",
   "aiAssistModelRequiredLabel": "Podaj nazwę modelu, którego ma użyć ten serwer.",
   "aiAssistEndpointPublicPlaintextLabel": "Ten adres jest publiczny i nieszyfrowany, więc żądania do niego są odrzucane. Użyj https albo adresu prywatnego.",

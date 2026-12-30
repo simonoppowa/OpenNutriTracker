@@ -15,8 +15,16 @@ class ExportImportLoadingState extends ExportImportState {
 }
 
 class ExportImportSuccess extends ExportImportState {
+  /// The name an export was saved under, when the platform reported one.
+  /// It can differ from the name offered in the save dialog, because
+  /// Android renames a file that would replace an existing one (#763).
+  /// Null for imports and sample downloads.
+  final String? savedFileName;
+
+  const ExportImportSuccess({this.savedFileName});
+
   @override
-  List<Object?> get props => [];
+  List<Object?> get props => [savedFileName];
 }
 
 /// An export, import or sample download failed, for [reason].
@@ -37,47 +45,55 @@ class ExportImportError extends ExportImportState {
   List<Object?> get props => [reason];
 }
 
-/// CSV import finished. [imported] is the number of meals saved;
-/// [skipped] is the number of rows that failed validation;
+/// CSV import finished with at least one meal saved. [imported] is the
+/// number of meals saved; [skipped] is the number of rows that failed
+/// validation, and [errorMessages] says why for each of them;
 /// [anyHadBarcode] is true when at least one imported meal had a barcode
 /// (used to nudge the user to contribute back to Open Food Facts).
 class CsvImportResultState extends ExportImportState {
   final int imported;
   final int skipped;
+  final List<String> errorMessages;
   final bool anyHadBarcode;
 
   const CsvImportResultState({
     required this.imported,
     required this.skipped,
+    required this.errorMessages,
     required this.anyHadBarcode,
   });
 
   @override
-  List<Object?> get props => [imported, skipped, anyHadBarcode];
+  List<Object?> get props => [imported, skipped, errorMessages, anyHadBarcode];
 }
 
+/// A meal or recipe CSV import saved nothing. [errorMessages] says why, and
+/// is empty when the file could not be read or has no rows under its header.
 class CsvImportErrorState extends ExportImportState {
-  final String message;
+  final List<String> errorMessages;
 
-  const CsvImportErrorState(this.message);
+  const CsvImportErrorState(this.errorMessages);
 
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [errorMessages];
 }
 
-/// Result of a recipe CSV import. [imported] is the number of recipes saved;
-/// [skipped] is the number of rows that failed validation.
+/// Result of a recipe CSV import that saved at least one recipe. [imported]
+/// is the number of recipes saved; [skipped] is the number of rows that
+/// failed validation, and [errorMessages] says why for each of them.
 class RecipeCsvImportResultState extends ExportImportState {
   final int imported;
   final int skipped;
+  final List<String> errorMessages;
 
   const RecipeCsvImportResultState({
     required this.imported,
     required this.skipped,
+    required this.errorMessages,
   });
 
   @override
-  List<Object?> get props => [imported, skipped];
+  List<Object?> get props => [imported, skipped, errorMessages];
 }
 
 /// JSON meals import finished with at least one entry written (#181).
@@ -118,14 +134,18 @@ class RecipeJsonImportResultState extends ExportImportState {
   final int skipped;
   final List<String> errorMessages;
 
+  /// Recipes that were imported without the photo they link to (#1140).
+  final List<MissingRecipePhoto> missingPhotos;
+
   const RecipeJsonImportResultState({
     required this.imported,
     required this.skipped,
     required this.errorMessages,
+    this.missingPhotos = const [],
   });
 
   @override
-  List<Object?> get props => [imported, skipped, errorMessages];
+  List<Object?> get props => [imported, skipped, errorMessages, missingPhotos];
 }
 
 /// Recipe JSON import produced no successful recipes.
@@ -136,4 +156,15 @@ class RecipeJsonImportErrorState extends ExportImportState {
 
   @override
   List<Object?> get props => [errorMessages];
+}
+
+/// The picked file holds recipes from another app. None is saved; the user
+/// opens them to match their ingredients (#503).
+class RecipeFileReviewState extends ExportImportState {
+  final RecipeFileContent content;
+
+  const RecipeFileReviewState(this.content);
+
+  @override
+  List<Object?> get props => [content];
 }
