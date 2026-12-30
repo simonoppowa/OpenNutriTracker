@@ -11,6 +11,7 @@ import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dar
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
+import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_meal_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_toggle_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/food_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/products_bloc.dart';
@@ -68,6 +69,9 @@ class _Recent extends Fake implements RecipeIngredientRecentBloc {
 
   @override
   void add(RecentMealEvent event) {}
+
+  @override
+  Future<void> close() async {}
 }
 
 class _Products extends Fake implements ProductsBloc {
@@ -79,6 +83,9 @@ class _Products extends Fake implements ProductsBloc {
 
   @override
   void add(ProductsEvent event) {}
+
+  @override
+  Future<void> close() async {}
 }
 
 class _Foods extends Fake implements FoodBloc {
@@ -90,6 +97,14 @@ class _Foods extends Fake implements FoodBloc {
 
   @override
   void add(FoodEvent event) {}
+
+  @override
+  Future<void> close() async {}
+}
+
+class _Favourites extends Fake implements FavouriteMealBloc {
+  @override
+  Future<void> close() async {}
 }
 
 Future<void> _pump(WidgetTester tester, Widget child) => tester.pumpWidget(
@@ -181,12 +196,12 @@ void main() {
   });
 
   testWidgets('its logged amount is edited in servings', (tester) async {
-    double? result;
+    IntakeEdit? result;
     await _pump(
       tester,
       Builder(
         builder: (context) => TextButton(
-          onPressed: () async => result = await showDialog<double>(
+          onPressed: () async => result = await showDialog<IntakeEdit>(
             context: context,
             builder: (_) => EditDialog(
               intakeEntity: _intake(_estimate),
@@ -199,11 +214,12 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    expect(find.text('2.00'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField), '1,5');
     await tester.tap(find.text(l10nEn.dialogOKLabel));
     await tester.pumpAndSettle();
-    expect(result, 150);
+    expect(result?.amount, 150);
+    expect(result?.unit, 'serving');
   });
 
   testWidgets('a recipe is not offered one as an ingredient', (tester) async {
@@ -211,6 +227,7 @@ void main() {
     getIt.registerSingleton<RecipeIngredientRecentBloc>(_Recent());
     getIt.registerSingleton<ProductsBloc>(_Products());
     getIt.registerSingleton<FoodBloc>(_Foods());
+    getIt.registerSingleton<FavouriteMealBloc>(_Favourites());
     await _pump(tester, FoodSearchTabView(onMealSelected: (_) {}));
     await tester.tap(find.text(l10nEn.recentlyAddedLabel));
     await tester.pumpAndSettle();

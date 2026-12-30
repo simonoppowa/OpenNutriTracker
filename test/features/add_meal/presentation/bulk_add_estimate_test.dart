@@ -15,6 +15,8 @@ import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_phot
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_text_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/resolve_parsed_meals_usecase.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/bulk_add_bloc.dart';
+import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_meal_bloc.dart';
+import 'package:opennutritracker/features/add_meal/presentation/bloc/favourite_toggle_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/food_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/products_bloc.dart';
 import 'package:opennutritracker/features/add_meal/presentation/bloc/recent_meal_bloc.dart';
@@ -25,6 +27,7 @@ import 'package:opennutritracker/features/recipes/presentation/bloc/recipe_ingre
 import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
+import '../../../helpers/fake_favourites.dart';
 import '../../../helpers/test_l10n.dart';
 
 const _estimate = MealEstimate(kcal: 520, carbs: 60, fat: 20, protein: 25);
@@ -115,6 +118,9 @@ class _Recent extends Fake implements RecipeIngredientRecentBloc {
 
   @override
   void add(RecentMealEvent event) {}
+
+  @override
+  Future<void> close() async {}
 }
 
 class _Products extends Fake implements ProductsBloc {
@@ -126,6 +132,9 @@ class _Products extends Fake implements ProductsBloc {
 
   @override
   void add(ProductsEvent event) {}
+
+  @override
+  Future<void> close() async {}
 }
 
 class _Foods extends Fake implements FoodBloc {
@@ -137,6 +146,14 @@ class _Foods extends Fake implements FoodBloc {
 
   @override
   void add(FoodEvent event) {}
+
+  @override
+  Future<void> close() async {}
+}
+
+class _Favourites extends Fake implements FavouriteMealBloc {
+  @override
+  Future<void> close() async {}
 }
 
 /// Opens the review screen on one missed food and returns the list its
@@ -328,6 +345,8 @@ void main() {
       tester,
       item: const ParsedMealItem(query: 'stew', quantity: 300, unit: 'g'),
     );
+    final favourites = FakeFavourites();
+    addTearDown(favourites.dispose);
     GetIt.instance
       ..registerSingleton<RecipeIngredientRecentBloc>(
         _Recent(
@@ -340,13 +359,25 @@ void main() {
             servingQuantity: null,
             servingUnit: null,
             servingSize: null,
-            nutriments: MealNutrimentsEntity.empty(),
+            nutriments: const MealNutrimentsEntity(
+              energyKcal100: 60,
+              carbohydrates100: 8,
+              fat100: 1,
+              proteins100: 4,
+              sugars100: null,
+              saturatedFat100: null,
+              fiber100: null,
+            ),
             source: MealSourceEntity.fdc,
           ),
         ),
       )
       ..registerSingleton<ProductsBloc>(_Products())
-      ..registerSingleton<FoodBloc>(_Foods());
+      ..registerSingleton<FoodBloc>(_Foods())
+      ..registerSingleton<FavouriteMealBloc>(_Favourites())
+      ..registerFactory<FavouriteToggleBloc>(
+        () => FavouriteToggleBloc(favourites.get, favourites.toggle),
+      );
 
     // Backing out of the search changes nothing.
     await tester.tap(_rowButton(l10nEn.searchLabel));

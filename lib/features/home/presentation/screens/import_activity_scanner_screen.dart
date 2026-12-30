@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_physical_activity_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/presentation/scanner_orientation_mixin.dart';
@@ -11,6 +12,7 @@ import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/met_calc.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
+import 'package:opennutritracker/core/utils/try_camera.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
@@ -20,8 +22,9 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 /// How an import ended. `failed` leaves something to try again; after
-/// `profileChanged` the switch is about to replace the screen.
-enum _ImportOutcome { stored, profileChanged, failed }
+/// `profileChanged` the switch is about to replace the screen; `allSkipped`
+/// is a workout with nothing this app can store.
+enum _ImportOutcome { stored, allSkipped, profileChanged, failed }
 
 class ImportActivityScannerArguments {
   /// QR text already captured by the standard barcode scanner. When set,
@@ -67,7 +70,7 @@ class _ImportActivityScannerScreenState
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    unawaited(_cameraController.dispose());
+    unawaited(tryCamera(_cameraController.dispose, _log));
     super.dispose();
   }
 
@@ -78,9 +81,12 @@ class _ImportActivityScannerScreenState
       case AppLifecycleState.detached:
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
-        unawaited(_cameraController.stop());
+        unawaited(tryCamera(_cameraController.stop, _log));
       case AppLifecycleState.resumed:
-        unawaited(_cameraController.start());
+        // Not a screen that is already closing, for example after a scan.
+        if (ModalRoute.of(context)?.isActive != false) {
+          unawaited(tryCamera(_cameraController.start, _log));
+        }
       case AppLifecycleState.inactive:
         break;
     }
@@ -124,6 +130,9 @@ class _ImportActivityScannerScreenState
 
   void _onDetect(BarcodeCapture capture) async {
     if (_isProcessing) return;
+    // Back has left this screen, but the camera runs until it has slid out:
+    // a dialog would open over the screen below.
+    if (ModalRoute.of(context)?.isActive == false) return;
     final raw = capture.barcodes.firstOrNull?.rawValue;
     if (raw == null) return;
     // Flip the flag synchronously, before any await, so a second
@@ -137,6 +146,10 @@ class _ImportActivityScannerScreenState
   }
 
   Future<void> _showPasteCodeDialog() async {
+    if (_isProcessing) return;
+    // The camera keeps running behind the dialog, so what it sees there must
+    // not open a second one on top.
+    setState(() => _isProcessing = true);
     final controller = TextEditingController();
     final code = await showDialog<String>(
       context: context,
@@ -164,17 +177,15 @@ class _ImportActivityScannerScreenState
         ],
       ),
     );
-    if (code != null && code.isNotEmpty) {
-      await _processCode(code);
+    if (!mounted) return;
+    if (code == null || code.isEmpty) {
+      setState(() => _isProcessing = false);
+      return;
     }
+    await _processCode(code);
   }
 
   Future<void> _processCode(String raw) async {
-    // Idempotent set — _onDetect flips the flag synchronously before
-    // calling here, but the paste-code dialog path doesn't, so this
-    // still needs to set it.
-    setState(() => _isProcessing = true);
-
     var didPop = false;
     try {
       var payload = SharedActivityPayload.fromJsonString(raw);
@@ -203,7 +214,8 @@ class _ImportActivityScannerScreenState
           notice = s.infoIntakeNotSavedLabel;
           continue;
         }
-        if (outcome != _ImportOutcome.stored) {
+        if (outcome == _ImportOutcome.failed ||
+            outcome == _ImportOutcome.profileChanged) {
           messenger
             ..removeCurrentSnackBar()
             ..showSnackBar(
@@ -225,10 +237,12 @@ class _ImportActivityScannerScreenState
             Navigator.of(context).pop();
           }
           didPop = true;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-                content: Text(S.of(context).importActivitySuccessLabel)),
-          );
+          if (outcome == _ImportOutcome.stored) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                  content: Text(S.of(context).importActivitySuccessLabel)),
+            );
+          }
         }
         return;
       }
@@ -301,6 +315,7 @@ class _ImportActivityScannerScreenState
     List<SharedActivityItem> stored,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
     // One stamp for the whole workout: `persistActivity` takes its own per
     // activity, so after a switch the rest would go to the other profile.
     final startedOn = ProfileStamp.now();
@@ -313,22 +328,26 @@ class _ImportActivityScannerScreenState
       final today = DateTime.now();
 
       for (final item in payload.items) {
-        final activity = allActivities.firstWhereOrNull(
-          (a) => a.code == item.code,
-        );
-        if (activity == null) {
+        // The list leaves Custom out on purpose, so [item] says what it is.
+        final activity = item.isCustom
+            ? PhysicalActivityEntity.custom.withCustomName(item.name)
+            : allActivities.firstWhereOrNull((a) => a.code == item.code);
+        final burnedKcal = switch (activity) {
+          null => null,
+          _ when item.isCustom => item.kcal,
+          _ => SharedActivityItem.validKcal(
+            METCalc.getTotalBurnedKcal(user, activity, item.duration),
+          ),
+        };
+        if (activity == null || burnedKcal == null) {
           skipped++;
           continue;
         }
-        final burnedKcal = METCalc.getTotalBurnedKcal(
-          user,
-          activity,
-          item.duration,
-        );
         try {
           if (!startedOn.isCurrent ||
               !await _activityDetailBloc.persistActivity(
-                item.duration.toString(),
+                // A Custom activity is stored by its kcal, not its minutes.
+                (item.isCustom ? burnedKcal : item.duration).toString(),
                 burnedKcal,
                 activity,
                 today,
@@ -352,12 +371,10 @@ class _ImportActivityScannerScreenState
 
     if (skipped > 0) {
       messenger.showSnackBar(
-        SnackBar(
-          content: Text('$skipped activity/activities could not be imported.'),
-        ),
+        SnackBar(content: Text(s.importActivitySkippedLabel(skipped))),
       );
     }
-    return _ImportOutcome.stored;
+    return stored.isEmpty ? _ImportOutcome.allSkipped : _ImportOutcome.stored;
   }
 
   void _refreshPages() {

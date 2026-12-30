@@ -1,9 +1,13 @@
 import 'dart:convert';
 import 'dart:io' show gzip;
 
+import 'package:flutter/foundation.dart' show listEquals, mapEquals;
+import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/meal_nutriments_dbo.dart';
 import 'package:opennutritracker/core/data/repository/recipe_repository.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/utils/id_generator.dart';
+import 'package:opennutritracker/core/utils/strict_import_values.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
 import 'package:opennutritracker/features/recipes/domain/entity/shared_recipe_payload.dart';
@@ -307,6 +311,11 @@ class SharedMealPayload {
   /// Build a payload from a list of diary intakes. Each intake routes by
   /// `meal.source`:
   ///   - off + code      → offRef (barcode-only; receiver fetches + caches)
+  ///                       while the logged values are still those of
+  ///                       [offProduct], this phone's copy of the record. A
+  ///                       corrected food, or one without a copy to compare
+  ///                       with, goes as a custom SharedMealItem: the
+  ///                       receiver would look up the original values.
   ///   - fdc             → SharedMealItem with source='fdc' (snapshot;
   ///                       receiver caches in RemoteSearchCacheDataSource)
   ///   - recipe + code   → recipes bucket (full embedded recipe via
@@ -321,6 +330,7 @@ class SharedMealPayload {
   factory SharedMealPayload.fromIntakeList(
     List<IntakeEntity> intakes, {
     RecipeRepository? recipeRepository,
+    MealDBO? Function(String barcode)? offProduct,
   }) {
     final offRefs = <SharedMealOffRef>[];
     final items = <SharedMealItem>[];
@@ -328,7 +338,9 @@ class SharedMealPayload {
 
     for (final intake in intakes) {
       final meal = intake.meal;
-      if (meal.source == MealSourceEntity.off && meal.code != null) {
+      if (meal.source == MealSourceEntity.off &&
+          meal.code != null &&
+          _hasValuesOf(meal, offProduct?.call(meal.code!))) {
         offRefs.add(SharedMealOffRef.fromIntakeEntity(intake));
       } else if (meal.source == MealSourceEntity.recipe &&
           meal.code != null &&
@@ -357,6 +369,31 @@ class SharedMealPayload {
     );
   }
 
+  /// Whether [meal] was logged with the nutrition values of [product].
+  static bool _hasValuesOf(MealEntity meal, MealDBO? product) {
+    if (product == null || product.source != MealSourceDBO.off) return false;
+    final logged = meal.nutriments;
+    final original = MealEntity.fromMealDBO(product).nutriments;
+    // Field by field: MealNutrimentsEntity's == only looks at the energy,
+    // carbs, fat and protein.
+    List<double?> main(MealNutrimentsEntity n) => [
+      n.energyKcal100,
+      n.carbohydrates100,
+      n.fat100,
+      n.proteins100,
+      n.sugars100,
+      n.saturatedFat100,
+      n.fiber100,
+    ];
+    if (!listEquals(main(logged), main(original))) return false;
+    // A plain search hit never had the other nutrients, so nobody removed
+    // them.
+    if (!meal.detailed && !logged.hasMicronutrientData) return true;
+    Map<String, dynamic> all(MealNutrimentsEntity n) =>
+        MealNutrimentsDBO.fromProductNutrimentsEntity(n).toJson();
+    return mapEquals(all(logged), all(original));
+  }
+
   factory SharedMealPayload.fromJsonString(String input) {
     try {
       String jsonString;
@@ -376,7 +413,7 @@ class SharedMealPayload {
         jsonString = input;
       }
 
-      final decoded = jsonDecode(jsonString);
+      final decoded = StrictImportValues.decodeJson(jsonString);
       if (decoded is! List) {
         throw SharedMealParseException('Invalid payload format');
       }

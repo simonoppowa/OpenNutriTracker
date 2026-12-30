@@ -24,6 +24,8 @@ Future<void> showAddItemBottomSheet(
   bool showActivityTracking = true,
   bool usesImperialUnits = false,
   IntakeTypeEntity? suggestedType,
+  VoidCallback? onAddWeight,
+  List<String> extraMeals = const [],
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -33,6 +35,8 @@ Future<void> showAddItemBottomSheet(
     showActivityTracking: showActivityTracking,
     usesImperialUnits: usesImperialUnits,
     suggestedType: suggestedType,
+    onAddWeight: onAddWeight,
+    extraMeals: extraMeals,
   ),
 );
 
@@ -47,12 +51,21 @@ class AddItemBottomSheet extends StatelessWidget {
   /// already committed to a meal type.
   final IntakeTypeEntity? suggestedType;
 
+  /// Opens the weight entry. When set, a Weight tile leads the list; the
+  /// sheet closes before this is called. Set only on the Trends tab (#531).
+  final VoidCallback? onAddWeight;
+
+  /// The names of the meals the user added in Settings (#1562).
+  final List<String> extraMeals;
+
   const AddItemBottomSheet({
     super.key,
     required this.day,
     this.showActivityTracking = true,
     this.usesImperialUnits = false,
     this.suggestedType,
+    this.onAddWeight,
+    this.extraMeals = const [],
   });
 
   @override
@@ -94,6 +107,25 @@ class AddItemBottomSheet extends StatelessWidget {
                 ],
               ),
             ),
+            if (onAddWeight != null) ...[
+              Semantics(
+                identifier: 'add-item-weight',
+                child: ListTile(
+                  title: Text(
+                    S.of(context).weightHistoryWeightLabel,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                  ),
+                  leading: const Icon(Icons.monitor_weight_outlined),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    onAddWeight!();
+                  },
+                ),
+              ),
+              const Divider(indent: 16, endIndent: 16),
+            ],
             _buildRecentSection(context),
           if (showActivityTracking) ...[
             Semantics(
@@ -240,6 +272,23 @@ class AddItemBottomSheet extends StatelessWidget {
               },
             ),
           ),
+          for (final (index, type)
+              in extraMeals.map(IntakeTypeEntity.extra).indexed)
+            Semantics(
+              identifier: 'add-item-extra-meal-${index + 1}',
+              child: ListTile(
+                title: Text(
+                  type.extraMeal!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                ),
+                leading: Icon(type.getIconData()),
+                onTap: () => _showAddItemScreen(context, AddMealType(type)),
+              ),
+            ),
           const Divider(indent: 16, endIndent: 16),
           Semantics(
             identifier: 'add-item-recipes',
@@ -306,8 +355,7 @@ class AddItemBottomSheet extends StatelessWidget {
                 child: MealItemCard(
                   day: day,
                   mealEntity: intake.meal,
-                  addMealType:
-                      AddMealExtension.fromIntakeTypeEntity(intake.type),
+                  addMealType: _recentMealType(intake.type),
                   usesImperialUnits: usesImperialUnits,
                   favouriteSemanticsIdentifier:
                       'add-item-recent-favourite-${index + 1}',
@@ -317,6 +365,17 @@ class AddItemBottomSheet extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+
+  /// The meal a recent food is logged to: the one it was last in, except for
+  /// an extra meal that is no longer in Settings, which would come back on
+  /// today's lists.
+  AddMealType _recentMealType(IntakeTypeEntity lastType) {
+    final isGone = lastType.isExtra &&
+        !extraMeals.map(IntakeTypeEntity.extra).contains(lastType);
+    return AddMealType(
+      isGone ? suggestedType ?? IntakeTypeEntity.snack : lastType,
     );
   }
 

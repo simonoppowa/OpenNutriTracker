@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_physical_activity_usecase.dart';
+import 'package:opennutritracker/core/utils/search_text.dart';
 
 part 'activities_event.dart';
 
@@ -33,23 +34,21 @@ class ActivitiesBloc extends Bloc<ActivitiesEvent, ActivitiesState> {
     on<SearchActivitiesEvent>((event, emit) async {
       emit(ActivitiesLoadingState());
       try {
-        final query = event.searchString;
+        // Keyboards add a space after a suggested word.
+        final query =
+            event.searchString.trim().replaceAll(RegExp(r'\s+'), ' ');
         List<PhysicalActivityEntity> activitySuggestions = [];
-        if (query == "") {
+        final typed = SearchText(query);
+        if (typed.isEmpty) {
           activitySuggestions = physicalActivities;
         } else {
-          final formattedQuery = query.toLowerCase();
-          activitySuggestions = physicalActivities.where((activity) {
-            final formattedActivityName =
-                activity.getName(event.context).toLowerCase();
-            final formattedActivityDescription =
-                activity.getDescription(event.context).toLowerCase();
-            final containsQuery =
-                formattedActivityName.contains(formattedQuery) ||
-                    formattedActivityDescription.contains(formattedQuery);
-
-            return containsQuery;
-          }).toList();
+          activitySuggestions = exactFirst(
+            physicalActivities,
+            (activity) => SearchText(activity.getName(event.context))
+                .contains(typed)
+                .or(SearchText(activity.getDescription(event.context))
+                    .contains(typed)),
+          );
         }
         emit(ActivitiesLoadedState(activities: activitySuggestions));
       } catch (error) {

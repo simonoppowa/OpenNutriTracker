@@ -63,6 +63,15 @@ void main() {
     expect(_day(2500).isOnTrack, isFalse);
   });
 
+  test('without calories no goal makes a day count', () {
+    for (final goal in [0.0, 800.0, 999.0, 1000.0, 2000.0]) {
+      expect(_day(0, goal: goal).isOnTrack, isFalse, reason: '$goal');
+    }
+    // What deleting the only entry can leave behind.
+    expect(_day(0.1 + 0.2 - 0.3, goal: 800).isOnTrack, isFalse);
+    expect(_day(1, goal: 800).isOnTrack, isTrue);
+  });
+
   testWidgets('a past day below the goal: figures, rule, no word on today', (
     tester,
   ) async {
@@ -120,6 +129,19 @@ void main() {
     await _open(tester, day: _day(0, goal: 800), today: _dayAfter);
     expect(find.text(l10nEn.nothingAddedLabel), findsOneWidget);
     expect(find.textContaining('Counts'), findsNothing);
+  });
+
+  // #1641: what the goal of an imported day was is not known.
+  testWidgets('a day without a goal is not rated', (tester) async {
+    for (final kcal in [100.0, 2000.0]) {
+      expect(_day(kcal, goal: 0).isOnTrack, isFalse);
+      await _open(tester, day: _day(kcal, goal: 0), today: _dayAfter);
+      expect(find.text(l10nEn.diaryNoGoalForDayLabel), findsOneWidget);
+      expect(find.textContaining('count: '), findsNothing);
+      expect(find.textContaining('Counts: '), findsNothing);
+      await tester.tap(find.text(l10nEn.dialogOKLabel));
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('nothing logged at all still gives the rule', (tester) async {
