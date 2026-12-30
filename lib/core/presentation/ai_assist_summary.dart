@@ -32,9 +32,14 @@ String? aiAssistSubtitle(
   null => null,
   false => s.settingsAiAssistNotConfiguredLabel,
   true when enabled && provider != null =>
-    // Brand names are not localized, and the em-dash slot is free in this
-    // state.
-    '${s.settingsAiAssistOnLabel} — ${switch (provider) {
+    // The em-dash slot is free in this state.
+    '${s.settingsAiAssistOnLabel} — ${aiDestinationName(provider, endpoint)}',
+  true => s.settingsAiAssistPausedLabel,
+};
+
+/// Who a request goes to, in a word or two. Brand names are not localized.
+String aiDestinationName(AiProvider provider, String? endpoint) =>
+    switch (provider) {
       AiProvider.anthropic => 'Anthropic',
       AiProvider.openrouter => 'OpenRouter',
       AiProvider.openai => 'OpenAI',
@@ -46,10 +51,7 @@ String? aiAssistSubtitle(
       // auth, which would put a password on the settings row.
       AiProvider.ownServer =>
         AiCredentialStorage.displayHost(endpoint ?? '') ?? '',
-    }}',
-  true => s.settingsAiAssistPausedLabel,
-};
-
+    };
 
 /// The paragraph naming where a user's typing and photos go for [provider].
 ///

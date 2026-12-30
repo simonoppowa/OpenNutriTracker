@@ -2132,6 +2132,68 @@
   "describeActivityTimeUnclearLabel": "Couldn't read the time. Enter the minutes.",
   "describeActivityClockLabel": "Read as hours:minutes. Check the time.",
   "describeActivityOpenRowsLabel": "Complete or remove the open rows first.",
+  "describeActivityStatedLabel": "Also in your text: {details}. The calories use only the activity and the time.",
+  "@describeActivityStatedLabel": {
+    "description": "Under an activity AI read from typed text. The details are the user's own words for a distance or intensity, such as '5 km, easy'.",
+    "placeholders": {
+      "details": {
+        "type": "String"
+      }
+    }
+  },
+  "describeActivityAiTimeLabel": "AI worked out this time. Check it.",
+  "describeActivityAiReadLabel": "Read with AI",
+  "@describeActivityAiReadLabel": {
+    "description": "Button that sends the typed activities to the user's own AI provider."
+  },
+  "describeActivityAiSendsLabel": "Sends to {destination}: “{text}”",
+  "@describeActivityAiSendsLabel": {
+    "description": "Under the button describeActivityAiReadLabel: who receives the text, and exactly what is sent.",
+    "placeholders": {
+      "destination": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "describeActivityAiWaitingLabel": "Waiting for {destination}",
+  "@describeActivityAiWaitingLabel": {
+    "placeholders": {
+      "destination": {
+        "type": "String"
+      }
+    }
+  },
+  "describeActivityAiNoAnswerLabel": "AI didn't answer. Check your connection and try again.",
+  "describeActivityAiRateLimitedLabel": "AI didn't run: too many requests. Wait a moment and try again.",
+  "describeActivityAiRefusedLabel": "AI didn't run: your provider refused this request.",
+  "describeActivityAiUnusableLabel": "AI's answer couldn't be used. Try again.",
+  "describeActivityAiNothingLabel": "AI found no activity in this text.",
+  "describeActivityAiTooLongLabel": "Nothing was sent: AI reads up to {max} characters at once. Describe fewer activities.",
+  "@describeActivityAiTooLongLabel": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "describeActivityAiUnavailableLabel": "Nothing was sent: AI is off or not fully set up. Check it in Settings.",
+  "activityAiConsentTitle": "Before AI reads your activities",
+  "activityAiConsentSentLabel": "When you tap Read with AI, the activity text you typed is sent to {destination}, with the app's list of activities to choose from. Agreeing to AI for meals did not cover this.",
+  "@activityAiConsentSentLabel": {
+    "description": "'Read with AI' is the button describeActivityAiReadLabel.",
+    "placeholders": {
+      "destination": {
+        "type": "String"
+      }
+    }
+  },
+  "activityAiConsentNotSentLabel": "Your weight, height, age, goals and diary are not sent. AI only finds the activity and the time. The app works out the calories itself, and nothing is logged before you check it.",
+  "activityAiConsentHealthLabel": "What you write about exercise can say something about your health. Leave out what you don't want to share.",
+  "activityAiConsentProviderLabel": "This is what the app says about your provider for meals. What it says about keeping and using your text applies here too:",
+  "activityAiConsentAgainLabel": "The app asks again if you change to another provider or server.",
   "describeActivitySavedLabel": "Saved",
   "@describeActivitySavedLabel": {
     "description": "Marks an activity that is already in the diary while others of the same list are not."
@@ -2226,6 +2288,10 @@
   "aiConsentOwnServerCheckNote": "Saving your server's address also asks it which models it offers, and runs one setup check \u2014 a fixed example line and a sample photograph of ours, never anything of yours.",
   "aiConsentAgreeLabel": "I UNDERSTAND",
   "aiAssistDisclosureShared": "Your diary and your profile are never sent. Nutrition values come from the food databases. If they do not have a food, its name and amount are sent again so the model can estimate its calories and macros. The estimate is marked, and logged only if you accept it. The key is stored on this device only: OpenNutriTracker never sees it and does not pay for its use.",
+  "aiAssistDisclosureActivitiesNote": "AI can also read activities you describe. That text is sent only when you tap Read with AI, and the app asks you separately before the first time.",
+  "@aiAssistDisclosureActivitiesNote": {
+    "description": "In the AI settings and on the agreement for meals. 'Read with AI' is the button describeActivityAiReadLabel."
+  },
   "aiAssistDisclosureAnthropic": "With a key saved, the text you type on the multi-item add screen — and any photo you choose to read there — is sent to Anthropic. Photos are sent for that one request and never saved.",
   "aiAssistDisclosureOpenRouter": "With a key saved, the text you type on the multi-item add screen — and any photo you choose to read there — is sent to OpenRouter, which forwards it to the provider serving your chosen model. OpenRouter also forwards an account-level identity to that provider on every request, and this cannot be switched off. It does not keep your content beyond routing the request, except as required for abuse detection, security, billing or legal compliance. The vendor serving your model keeps what it receives under its own policy.",
   "aiAssistDisclosureOpenAI": "With a key saved, the text you type on the multi-item add screen — and any photo you choose to read there — is sent to OpenAI. OpenAI keeps what you send for up to 30 days to monitor for abuse, and longer if the law requires it or it is reasonably necessary to protect its services or a third party from harm.",

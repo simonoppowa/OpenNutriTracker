@@ -93,6 +93,24 @@ enum MealInterpreterFailure {
   insecureDestination,
 }
 
+/// What is known about a [MealInterpreterFailure.transient] failure.
+///
+/// Meals need no more than "try again" for all of these. Describing an
+/// activity tells them apart, because there the user asked for the model and
+/// waits for its answer (#1757).
+enum MealTransientCause {
+  /// Nothing came back: no connection, or no answer in time.
+  noAnswer,
+
+  /// HTTP 429. The clients report an empty balance, which one provider also
+  /// sends as 429, as [MealInterpreterFailure.billing].
+  rateLimited,
+
+  /// An answer came and could not be used: a server error, or a reply that
+  /// is not what was asked for.
+  unusableAnswer,
+}
+
 /// Raised when an interpreter cannot produce a result. Carries no response
 /// body: provider payloads can echo the submitted text, and this ends up in
 /// logs.
@@ -114,16 +132,28 @@ class MealInterpreterException implements Exception {
 
   /// The provider's HTTP status, when there was one. **Diagnostic only.**
   ///
-  /// Nothing decides anything from this: a raw number is what a reader of a
+  /// No caller decides anything from this: a raw number is what a reader of a
   /// log wants, and what a caller must not have, because interpreting it
-  /// correctly needs to know which provider answered.
+  /// correctly needs to know which provider answered. [transientCause] reads
+  /// the one code that means the same to all of them.
   final int? statusCode;
+
+  /// False when the provider sent nothing back at all.
+  final bool hasAnswer;
 
   const MealInterpreterException(
     this.reason, {
     this.failure = MealInterpreterFailure.transient,
     this.statusCode,
+    this.hasAnswer = true,
   });
+
+  /// More about a transient [failure]; meaningless for the others.
+  MealTransientCause get transientCause => !hasAnswer
+      ? MealTransientCause.noAnswer
+      : statusCode == 429
+      ? MealTransientCause.rateLimited
+      : MealTransientCause.unusableAnswer;
 
   @override
   String toString() =>

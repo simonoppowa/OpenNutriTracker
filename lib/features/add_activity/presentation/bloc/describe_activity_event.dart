@@ -57,6 +57,27 @@ class RemoveRowEvent extends DescribeActivityEvent {
   List<Object?> get props => [rowId];
 }
 
+/// Sends the words of the open rows to the user's AI provider. Only ever
+/// added after a tap.
+class ReadWithAiEvent extends DescribeActivityEvent {
+  /// The user has just agreed to it. Recorded before anything is sent.
+  final bool hasJustAgreed;
+
+  const ReadWithAiEvent({this.hasJustAgreed = false});
+
+  @override
+  List<Object?> get props => [hasJustAgreed];
+}
+
+class CancelAiEvent extends DescribeActivityEvent {
+  const CancelAiEvent();
+}
+
+/// Puts back the rows from before the AI reading.
+class UndoAiEvent extends DescribeActivityEvent {
+  const UndoAiEvent();
+}
+
 /// Logs every row that is not saved yet.
 class SaveRowsEvent extends DescribeActivityEvent {
   final DateTime day;

@@ -112,7 +112,10 @@ class OpenAiMealItemsApi with MealToolCalls {
       // Not logging `e`, matching both other clients: a socket error can
       // carry part of the request, and on the photo path the request is the
       // photograph.
-      throw const MealInterpreterException('request failed');
+      throw const MealInterpreterException(
+        'request failed',
+        hasAnswer: false,
+      );
     }
 
     if (response.statusCode != 200) {

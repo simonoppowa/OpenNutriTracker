@@ -1,4 +1,3 @@
-import 'package:meta/meta.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_interpreter_exception.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_tool.dart';
@@ -146,6 +145,7 @@ const mealItemsTool = MealTool(
   name: mealItemsToolName,
   description: mealItemsToolDescription,
   schema: mealItemsToolSchema,
+  check: mealItemsFromJson,
 );
 
 /// Reads the `items` array a forced tool call returned.
@@ -250,19 +250,22 @@ abstract interface class MealItemsApi {
   /// else, so a photograph is never sent a second time. Raises as
   /// [requestItems] does.
   Future<Map<int, MealEstimate>> requestEstimates(List<ParsedMealItem> foods);
-}
 
-/// Both requests of a [MealItemsApi] over one forced tool call, which is all
-/// that differs between the providers.
-mixin MealToolCalls implements MealItemsApi {
-  /// Makes one forced call of [tool] and returns its raw `items`.
-  @protected
+  /// Makes one forced call of [tool] and returns its raw `items`, unchecked.
+  ///
+  /// For a feature that brings a schema of its own, such as describing an
+  /// activity (#1757): its tool and the check of the reply live there. Raises
+  /// as [requestItems] does.
   Future<Object?> callTool({
     required MealTool tool,
     required MealContent content,
     required String system,
   });
+}
 
+/// Both requests of a [MealItemsApi] over one forced tool call, which is all
+/// that differs between the providers.
+mixin MealToolCalls implements MealItemsApi {
   @override
   Future<MealTextParseResult> requestItems({
     required MealContent content,

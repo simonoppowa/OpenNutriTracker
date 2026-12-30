@@ -137,7 +137,9 @@ import 'package:opennutritracker/core/utils/widget/calorie_widget_writer.dart';
 import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 import 'package:opennutritracker/features/trends/domain/usecase/get_nutrient_days_usecase.dart';
 import 'package:opennutritracker/features/trends/presentation/bloc/trends_bloc.dart';
+import 'package:opennutritracker/features/add_activity/data/model_activity_text_interpreter.dart';
 import 'package:opennutritracker/features/add_activity/domain/usecase/log_described_activities_usecase.dart';
+import 'package:opennutritracker/features/add_activity/domain/usecase/read_activity_text_usecase.dart';
 import 'package:opennutritracker/features/add_activity/presentation/bloc/activities_bloc.dart';
 import 'package:opennutritracker/features/add_activity/presentation/bloc/describe_activity_bloc.dart';
 import 'package:opennutritracker/features/add_activity/presentation/bloc/recent_activities_bloc.dart';
@@ -241,6 +243,13 @@ Future<void> initLocator({
       locator<AiCredentialStorage>(),
       (selection) =>
           ModelMealTextInterpreter(mealItemsApiFor(locator(), selection)),
+    ),
+  );
+  locator.registerLazySingleton<ReadActivityTextUseCase>(
+    () => ReadActivityTextUseCase(
+      locator<AiCredentialStorage>(),
+      (selection) =>
+          ModelActivityTextInterpreter(mealItemsApiFor(locator(), selection)),
     ),
   );
   locator.registerLazySingleton<EstimateMissedMealsUseCase>(
@@ -465,7 +474,12 @@ Future<void> initLocator({
 
   locator.registerFactory<ActivitiesBloc>(() => ActivitiesBloc(locator()));
   locator.registerFactory<DescribeActivityBloc>(
-    () => DescribeActivityBloc(locator(), locator(), locator()),
+    () => DescribeActivityBloc(
+      locator(),
+      locator(),
+      locator(),
+      readActivityText: locator<ReadActivityTextUseCase>(),
+    ),
   );
   locator.registerFactory<RecentActivitiesBloc>(
     () => RecentActivitiesBloc(locator()),
