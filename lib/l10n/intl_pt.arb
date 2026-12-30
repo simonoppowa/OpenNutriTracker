@@ -284,7 +284,6 @@
       }
     }
   },
-  "customMealsDeleteConfirmContent": "Todas as entradas do diário neste perfil que usam esta refeição também serão removidas.",
   "customMealsDeleteConfirmTitle": "Excluir refeição personalizada?",
   "customMealsEmptyLabel": "Nenhuma refeição personalizada salva ainda.",
   "dailyKcalAdjustmentLabel": "Ajuste diário de Kcal:",
@@ -328,17 +327,6 @@
   "dialogOKLabel": "OK",
   "diaryFutureDateWarning": "Você está editando uma data futura",
   "diaryLabel": "Diário",
-  "diaryMealKcalConsumedOfTarget": "{consumed} / {target} kcal",
-  "@diaryMealKcalConsumedOfTarget": {
-    "placeholders": {
-      "consumed": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
   "diaryNutrientPanelDataDisclaimer": "Apenas os nutrientes rastreados nas refeições que você registrou são somados aqui. Uma refeição sem um valor não contribui para aquele nutriente — portanto, esses totais podem estar subestimados.",
   "diaryNutrientPanelTitle": "Nutrientes de hoje",
   "driPanelInfoTitle": "Ingestão de referência",
@@ -663,15 +651,12 @@
   "onboardingActivityQuestionSubtitle": "Quão ativo(a) você é? (sem treinos)",
   "onboardingAdultEquationNotice": "As metas calóricas são calculadas com equações de referência para adultos. Com menos de 19 anos, verifique o resultado com um médico ou nutricionista.",
   "onboardingBirthdayHint": "Inserir Data",
-  "onboardingBirthdayQuestionSubtitle": "Quando é seu aniversário?",
   "onboardingBlockedActivitySnack": "Selecione seu nível de atividade para continuar",
   "onboardingBlockedBodySnack": "Insira uma altura e peso válidos para continuar",
   "onboardingBlockedDemoPolicySnack": "Aceite a política de privacidade para experimentar a demonstração",
   "onboardingBlockedGoalSnack": "Selecione sua meta de peso para continuar",
   "onboardingBlockedOverviewSnack": "Alguns detalhes estão faltando. Volte e complete as etapas anteriores.",
   "onboardingBlockedPolicySnack": "Aceite a política de privacidade para continuar",
-  "onboardingBlockedProfileSnack": "Selecione seu gênero e insira seu aniversário para continuar",
-  "onboardingEnterBirthdayLabel": "Aniversário",
   "onboardingGenderQuestionSubtitle": "Qual é o seu gênero?",
   "onboardingGoalQuestionSubtitle": "Qual é sua meta de peso atual?",
   "onboardingFoodSourcesEnabledCount": "{enabled} de {total} ativadas",
@@ -1430,17 +1415,6 @@
   "customMealsMergeChooseSurvivorTitle": "Qual permanece?",
   "customMealsMergeContinueAction": "Continuar",
   "customMealsMergeConfirmTitle": "Mesclar alimentos personalizados?",
-  "customMealsMergeConfirmContent": "Isso substituirá todas as entradas registradas com {loser} para que mostrem {winner} em vez disso, e removerá {loser} dos seus alimentos personalizados. Isso não pode ser desfeito.",
-  "@customMealsMergeConfirmContent": {
-    "placeholders": {
-      "loser": {
-        "type": "String"
-      },
-      "winner": {
-        "type": "String"
-      }
-    }
-  },
   "customMealsMergeConfirmAction": "Mesclar",
   "customMealsMergeSuccessSnackbarOne": "Mesclado — {winner} agora tem 1 entrada registrada.",
   "@customMealsMergeSuccessSnackbarOne": {
@@ -1579,29 +1553,12 @@
   "aiConsentChangeProviderNote": "Você pode trocar de provedor depois. Os termos de cada provedor são mostrados em Configurações, e nada que você digita ou fotografa é enviado até você usar o recurso.",
   "aiConsentOwnServerCheckNote": "Salvar o endereço do seu servidor também solicita a ele quais modelos ele oferece e executa uma verificação de configuração — uma linha de exemplo fixa e uma foto de amostra nossa, nunca nada seu.",
   "aiConsentAgreeLabel": "ENTENDO",
-  "aiAssistDisclosureCommon": "Seu diário e seu perfil nunca são enviados. Os valores nutricionais sempre vêm das bases de alimentos, nunca do modelo. A chave é armazenada apenas neste dispositivo: o OpenNutriTracker nunca a vê e não paga pelo seu uso.",
   "aiAssistDisclosureAnthropic": "Com uma chave salva, o texto que você digita na tela de adição de múltiplos itens — e qualquer foto que você escolher ler lá — é enviado para a Anthropic. As fotos são enviadas para aquela solicitação e nunca são salvas.",
   "aiAssistDisclosureOpenRouter": "Com uma chave salva, o texto que você digita na tela de adição de múltiplos itens — e qualquer foto que você escolher ler lá — é enviado para o OpenRouter, que o encaminha ao provedor que serve seu modelo escolhido. O OpenRouter também encaminha uma identidade em nível de conta a esse provedor em cada solicitação, e isso não pode ser desativado. Ele não mantém seu conteúdo além do roteamento da solicitação, exceto conforme exigido para detecção de abuso, segurança, faturamento ou conformidade legal. O fornecedor que serve seu modelo mantém o que recebe sob sua própria política.",
   "aiAssistDisclosureOpenAI": "Com uma chave salva, o texto que você digita na tela de adição de múltiplos itens — e qualquer foto que você escolher ler lá — é enviado para a OpenAI. A OpenAI mantém o que você envia por até 30 dias para monitorar abusos, e por mais tempo se a lei exigir ou for razoavelmente necessário para proteger seus serviços ou terceiros de danos.",
   "aiAssistProviderOwnServerLabel": "Seu próprio servidor",
   "aiAssistEndpointFieldLabel": "Endereço do servidor",
   "aiAssistModelFieldLabel": "Nome do modelo",
-  "aiAssistDisclosureOwnServerSecure": "Com um endereço salvo, o texto que você digita na tela de adição de múltiplos itens e qualquer foto que você escolher ler lá é enviado para {host} — um servidor que você opera. Nenhum terceiro o recebe, e o projeto não tem relação com essa máquina e não pode prometer nada sobre o que ela mantém. A conexão é criptografada.",
-  "@aiAssistDisclosureOwnServerSecure": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "aiAssistDisclosureOwnServerPlaintext": "Com um endereço salvo, o texto que você digita na tela de adição de múltiplos itens e qualquer foto que você escolher ler lá é enviado para {host} — um servidor que você opera. Nenhum terceiro o recebe, e o projeto não tem relação com essa máquina e não pode prometer nada sobre o que ela mantém. Este endereço é HTTP simples, portanto a conexão não é criptografada: qualquer coisa na rede entre este telefone e esse servidor pode ler o que é enviado.",
-  "@aiAssistDisclosureOwnServerPlaintext": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "aiAssistDisclosureOwnServerGemini": "Com um endereço salvo, o texto que você digita na tela de adição de múltiplos itens e qualquer foto que você escolher ler lá é enviado para a API Gemini do Google em {host}. Este não é um servidor que você opera: o Google o recebe, e o projeto não tem relação com o Google. No uso não pago da API Gemini, o Google pode usar o que você envia para melhorar seus produtos e modelos de aprendizado de máquina, e revisores humanos podem lê-lo. No uso pago, e em todo uso no EEE, Suíça e Reino Unido, o Google não o usa para melhorar seus produtos, mas o registra por um tempo limitado para detectar uso indevido.",
   "@aiAssistDisclosureOwnServerGemini": {
     "placeholders": {

@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:opennutritracker/core/domain/entity/user_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/add_user_activities_usecase.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/tracked_day_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/user_activity_data_source.dart';
@@ -34,6 +36,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../../fixture/physical_activity_entity_fixtures.dart';
+import '../../fixture/user_entity_fixtures.dart';
 import '../../helpers/fake_hive_db_provider.dart';
 import '../../helpers/fake_reload_blocs.dart';
 import '../../helpers/hive_test_setup.dart';
@@ -49,6 +52,7 @@ void main() {
     late Box<TrackedDayDBO> days;
     late _FailingAddTrackedDay addTrackedDay;
     late _FailingDelete deleteActivity;
+    late ConfigDataSource config;
     late ActivityDetailBloc bloc;
 
     setUpAll(registerHiveAdaptersOnce);
@@ -79,9 +83,10 @@ void main() {
       );
       final dayRepository = TrackedDayRepository(TrackedDayDataSource(db));
       addTrackedDay = _FailingAddTrackedDay(dayRepository);
+      config = ConfigDataSource(db);
       deleteActivity = _FailingDelete(
         activityRepository,
-        ConfigRepository(ConfigDataSource(db)),
+        ConfigRepository(config),
       );
       bloc = ActivityDetailBloc(
         _FakeGetUser(),
@@ -91,6 +96,7 @@ void main() {
         _FakeGetMacroGoal(),
         _FakeAddTemplate(),
         _FakeGetTemplates(),
+        addUserActivities: AddUserActivitiesUsecase(activityRepository),
         getTrackedDay: GetTrackedDayUsecase(dayRepository),
         deleteUserActivity: deleteActivity,
       );
@@ -108,6 +114,33 @@ void main() {
       PhysicalActivityFixtures.moderateBicycling,
       day,
     );
+
+    // What Apple Health or Health Connect measured is never sent anywhere,
+    // so a copy has to stay known as theirs. Not under the record's own id:
+    // the importer would take the copy for the record.
+    test('a copy of an imported workout keeps what was reported', () async {
+      UserActivityEntity workout({double? reported}) => UserActivityEntity(
+        'w',
+        30,
+        200,
+        day,
+        PhysicalActivityFixtures.moderateBicycling,
+        externalId: reported == null ? null : 'hc-1',
+        sourceReportedKcal: reported,
+      );
+      await bloc.copyActivities([workout(reported: 400), workout()], day);
+      await bloc.persistActivity(
+        '30',
+        300,
+        PhysicalActivityFixtures.moderateBicycling,
+        day,
+        sourceReportedKcal: 500,
+      );
+
+      final stored = activities.values;
+      expect(stored.map((a) => a.sourceReportedKcal), [400, null, 500]);
+      expect(stored.map((a) => a.externalId), [null, null, null]);
+    });
 
     test('completes with true once it is stored', () async {
       expect(await persist(), isTrue);
@@ -172,6 +205,35 @@ void main() {
       });
     }
 
+    // The day keeps the mode its goals were set in, or a later delete would
+    // take off the wrong share (#642).
+    test('a percentage day stays one after a failed save under gram '
+        'goals', () async {
+      await config.setConfigMacroGoalGrams(20, 120, 140);
+      addTrackedDay.failCalories = true;
+
+      await expectLater(persist(), throwsStateError);
+
+      expect(days.values.single.macroGoalsInGrams, isNot(true));
+      expect(days.values.single.carbsGoal, 200);
+    });
+
+    test('macro goals the day never had stay unset after a failed '
+        'save', () async {
+      final row = days.values.single
+        ..carbsGoal = null
+        ..fatGoal = null
+        ..proteinGoal = null;
+      await row.save();
+      addTrackedDay.failMacros = true;
+
+      await expectLater(persist(), throwsStateError);
+
+      expect(days.values.single.carbsGoal, isNull);
+      expect(days.values.single.fatGoal, isNull);
+      expect(days.values.single.proteinGoal, isNull);
+    });
+
     test('the macro goals go back even if the calorie goal cannot', () async {
       addTrackedDay
         ..failMacros = true
@@ -225,6 +287,13 @@ void main() {
       // The page keeps its spinner, so this never settles.
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
+      await tester.enterText(
+        find.descendant(
+          of: find.bySemanticsIdentifier('activity-detail-quantity-input'),
+          matching: find.byType(EditableText),
+        ),
+        '30',
+      );
     }
 
     Future<void> tapAdd(WidgetTester tester) async {
@@ -330,18 +399,8 @@ class _FailingAddTrackedDay extends AddTrackedDayUsecase {
   }
 
   @override
-  Future<void> increaseDayMacroGoals(
-    DateTime day, {
-    double? carbsAmount,
-    double? fatAmount,
-    double? proteinAmount,
-  }) async {
-    await super.increaseDayMacroGoals(
-      day,
-      carbsAmount: carbsAmount,
-      fatAmount: fatAmount,
-      proteinAmount: proteinAmount,
-    );
+  Future<void> addDayActivityMacroGoals(DateTime day, double burnedKcal) async {
+    await super.addDayActivityMacroGoals(day, burnedKcal);
     if (failMacros) {
       failMacros = false;
       throw StateError('disk full');
@@ -363,7 +422,11 @@ class _FailingDelete extends DeleteUserActivityUsecase {
   }
 }
 
-class _FakeGetUser extends Fake implements GetUserUsecase {}
+class _FakeGetUser extends Fake implements GetUserUsecase {
+  @override
+  Future<UserEntity> getUserData() async =>
+      UserEntityFixtures.youngSedentaryMaleWantingToMaintainWeight;
+}
 
 class _FakeAddTemplate extends Fake
     implements AddCustomActivityTemplateUsecase {}
@@ -393,8 +456,9 @@ class _FakeActivityDetailBloc extends Fake implements ActivityDetailBloc {
     String quantityText,
     double totalKcalBurned,
     PhysicalActivityEntity activityEntity,
-    DateTime day,
-  ) async {
+    DateTime day, {
+    double? sourceReportedKcal,
+  }) async {
     final written = await withTrackedDayLockOnProfile(() async {
       if (fail) throw StateError('disk full');
       stored++;

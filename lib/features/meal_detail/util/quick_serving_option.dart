@@ -1,5 +1,6 @@
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/bloc/meal_detail_bloc.dart';
+import 'package:opennutritracker/features/meal_detail/util/package_portion.dart';
 
 /// One preset a user can tap in the meal-detail sheet to jump the
 /// quantity + unit inputs to a common portion without typing.
@@ -25,11 +26,13 @@ class QuickServingOption {
 /// can hide the row entirely rather than show a chip that rounds to
 /// nothing meaningful.
 ///
-/// [gramUnitLabel] is passed in so this helper stays context-free.
+/// [gramUnitLabel] is passed in so this helper stays context-free, and so is
+/// [packageLabel], the text of [packageLabelFor]: null leaves the package out.
 List<QuickServingOption> quickServingOptionsFor(
   MealEntity product,
-  String gramUnitLabel,
-) {
+  String gramUnitLabel, {
+  String? packageLabel,
+}) {
   final servingUnit = UnitDropdownItem.serving.toString();
   final gramUnit = UnitDropdownItem.g.toString();
   final options = <QuickServingOption>[];
@@ -55,6 +58,16 @@ List<QuickServingOption> quickServingOptionsFor(
         label: '2×',
       ),
     ]);
+  }
+  if (packageLabel != null) {
+    options.add(
+      QuickServingOption(
+        id: 'one-package',
+        quantity: 1,
+        unit: packageUnitFor(product),
+        label: packageLabel,
+      ),
+    );
   }
   // Mirror the unit dropdown's gate at meal_detail_bottom_sheet.dart:167-170,
   // so quick-add custom meals (mealUnit == 'g/ml') and liquids with no

@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_photo_interpreter.dart';
 import 'package:opennutritracker/features/add_meal/domain/meal_text_interpreter.dart';
+import 'package:opennutritracker/features/add_meal/domain/usecase/estimate_missed_meals_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_photo_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/read_meal_text_usecase.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
@@ -15,6 +18,18 @@ import 'package:opennutritracker/features/add_meal/domain/usecase/search_product
 import 'package:opennutritracker/features/add_meal/presentation/bloc/bulk_add_bloc.dart';
 import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 
+/// What a food needs to be logged; which of it a food lacks matters only to
+/// the tests about that.
+const _values = MealNutrimentsEntity(
+  energyKcal100: 100,
+  carbohydrates100: 10,
+  fat100: 5,
+  proteins100: 5,
+  sugars100: null,
+  saturatedFat100: null,
+  fiber100: null,
+);
+
 MealEntity meal(
   String name, {
   double? servingQuantity,
@@ -22,7 +37,9 @@ MealEntity meal(
   String? servingSize,
   String? mealUnit,
   List<MealPortionEntity> portions = const [],
+  bool detailed = true,
   MealSourceEntity source = MealSourceEntity.off,
+  MealNutrimentsEntity nutriments = _values,
 }) => MealEntity(
   code: name,
   name: name,
@@ -33,8 +50,9 @@ MealEntity meal(
   servingUnit: servingUnit,
   servingSize: servingSize,
   portions: portions,
+  detailed: detailed,
   source: source,
-  nutriments: MealNutrimentsEntity.empty(),
+  nutriments: nutriments,
 );
 
 class _FakeSearch implements SearchProductsUseCase {
@@ -45,7 +63,15 @@ class _FakeSearch implements SearchProductsUseCase {
   /// unless a test is about that lookup (#1472).
   final Map<String, MealEntity> fullRecords;
 
-  _FakeSearch(this.results, {this.throws = false, this.fullRecords = const {}});
+  /// Holds [fetchFullOffRecord] back until it completes.
+  final Future<void>? fullRecordGate;
+
+  _FakeSearch(
+    this.results, {
+    this.throws = false,
+    this.fullRecords = const {},
+    this.fullRecordGate,
+  });
 
   @override
   Future<SearchProductsResult> searchOFFProductsByString(
@@ -67,8 +93,10 @@ class _FakeSearch implements SearchProductsUseCase {
   }) async => const SearchProductsResult(meals: [], remoteSourceEmpty: false);
 
   @override
-  Future<MealEntity?> fetchFullOffRecord(MealEntity meal) async =>
-      fullRecords[meal.code];
+  Future<MealEntity?> fetchFullOffRecord(MealEntity meal) async {
+    await fullRecordGate;
+    return fullRecords[meal.code];
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -199,7 +227,469 @@ Future<BulkAddLoadedState> parse(
       as BulkAddLoadedState;
 }
 
+const _estimate = MealEstimate(kcal: 520, carbs: 60, fat: 20, protein: 25);
+
+/// Answers when [gate] completes, and records what it was asked.
+class _FakeEstimates extends Fake implements EstimateMissedMealsUseCase {
+  final gate = Completer<Map<int, MealEstimate>>();
+  final asked = <List<String>>[];
+
+  @override
+  Future<Map<int, MealEstimate>> estimate(List<ParsedMealItem> foods) {
+    asked.add([for (final food in foods) food.query]);
+    return gate.future;
+  }
+}
+
+/// A bloc whose model read [items] and whose estimates wait on [estimates].
+BulkAddBloc _blocEstimating(
+  _FakeEstimates estimates,
+  List<ParsedMealItem> items, {
+  Map<String, List<MealEntity>> results = const {},
+}) => BulkAddBloc(
+  ResolveParsedMealsUseCase(_FakeSearch(results)),
+  readerReturning(items),
+  photoReaderWithoutKey(),
+  estimateMissedMeals: estimates,
+);
+
+const _toast = ParsedMealItem(query: 'toast', quantity: 1, unit: null);
+const _roti = ParsedMealItem(query: 'kottu roti', quantity: 2, unit: null);
+
 void main() {
+  group('an estimate for a food no database has (#1640)', () {
+    Future<BulkAddRow> estimatedRow(
+      BulkAddBloc bloc,
+      _FakeEstimates estimates, {
+      int index = 0,
+    }) async {
+      await parse(bloc, 'x');
+      estimates.gate.complete({0: _estimate});
+      final state = await bloc.stream.first as BulkAddLoadedState;
+      return state.rows[index];
+    }
+
+    Future<BulkAddRow> after(BulkAddBloc bloc, BulkAddEvent event) async {
+      bloc.add(event);
+      return (await bloc.stream.first as BulkAddLoadedState).rows.first;
+    }
+
+    test('is asked for the misses alone, after the rows are shown', () async {
+      final estimates = _FakeEstimates();
+      final bloc = _blocEstimating(
+        estimates,
+        [_toast, _roti],
+        results: {
+          'toast': [meal('Toast')],
+        },
+      );
+      final first = await parse(bloc, 'x');
+      expect(first.rows.map((r) => r.estimatePending), [false, true]);
+
+      estimates.gate.complete({0: _estimate});
+      final second = await bloc.stream.first as BulkAddLoadedState;
+      expect(estimates.asked, [
+        ['kottu roti'],
+      ]);
+      expect(second.rows[0].estimate, isNull);
+      expect(second.rows[1].estimate, _estimate);
+      expect(second.rows[1].estimatePending, isFalse);
+    });
+
+    test('is not asked for when everything matched', () async {
+      final estimates = _FakeEstimates();
+      await parse(
+        _blocEstimating(
+          estimates,
+          [_toast],
+          results: {
+            'toast': [meal('Toast')],
+          },
+        ),
+        'x',
+      );
+      expect(estimates.asked, isEmpty);
+    });
+
+    test('is not asked for when the parser read the text', () async {
+      final estimates = _FakeEstimates();
+      for (final reader in [
+        parserOnlyReader(),
+        readerFailingWith(const MealInterpreterException('down')),
+      ]) {
+        final state = await parse(
+          BulkAddBloc(
+            ResolveParsedMealsUseCase(_FakeSearch(const {})),
+            reader,
+            photoReaderWithoutKey(),
+            estimateMissedMeals: estimates,
+          ),
+          'kottu roti',
+        );
+        expect(state.rows.single.estimatePending, isFalse);
+      }
+      expect(estimates.asked, isEmpty);
+    });
+
+    test('is not asked for when a food source was down', () async {
+      final estimates = _FakeEstimates();
+      final bloc = BulkAddBloc(
+        ResolveParsedMealsUseCase(_FakeSearch(const {}, throws: true)),
+        readerReturning([_roti]),
+        photoReaderWithoutKey(),
+        estimateMissedMeals: estimates,
+      );
+      final state = await parse(bloc, 'x');
+      expect(state.rows.single.estimatePending, isFalse);
+      expect(estimates.asked, isEmpty);
+    });
+
+    // The 2 of "2 dl kottu roti" is no count. An estimate for it would be one
+    // for two servings, and accepting it would settle the amount (#1759).
+    test('is not asked for when the line does not confirm the amount', () async {
+      final estimates = _FakeEstimates();
+      final bloc = _blocEstimating(estimates, const [
+        ParsedMealItem(
+          query: 'kottu roti',
+          quantity: 2,
+          unit: null,
+          unitUnconfirmed: true,
+        ),
+        _toast,
+      ]);
+      final state = await parse(bloc, 'x');
+      expect(state.rows.map((r) => r.estimatePending), [false, true]);
+      expect(estimates.asked, [
+        ['toast'],
+      ]);
+    });
+
+    test('a miss the model has no estimate for stays a plain miss', () async {
+      final estimates = _FakeEstimates();
+      final bloc = _blocEstimating(estimates, [_roti]);
+      await parse(bloc, 'x');
+      estimates.gate.complete(const {});
+      final row = (await bloc.stream.first as BulkAddLoadedState).rows.single;
+      expect(row.estimatePending, isFalse);
+      expect(row.estimate, isNull);
+      expect(row.isResolved, isFalse);
+    });
+
+    test('is not logged until it is accepted', () async {
+      final estimates = _FakeEstimates();
+      final bloc = _blocEstimating(estimates, [_roti]);
+      final row = await estimatedRow(bloc, estimates);
+      expect(row.willBeLogged, isFalse);
+
+      final used = await after(bloc, const UseRowEstimateEvent(0, _estimate));
+      expect(used.willBeLogged, isTrue);
+      expect(used.usesEstimate, isTrue);
+      expect((used.amountText, used.effectiveUnit), ('2', 'serving'));
+      expect(used.allowedUnits, ['serving']);
+      expect(used.amountNeedsCheck, isFalse);
+      expect(used.isLowConfidence, isFalse);
+    });
+
+    test('a stated weight and a missing amount keep their meaning', () async {
+      for (final (parsed, amount, unit) in [
+        (
+          const ParsedMealItem(query: 'a', quantity: 300, unit: 'g'),
+          '300',
+          'g',
+        ),
+        (
+          const ParsedMealItem(query: 'a', quantity: null, unit: null),
+          '1',
+          'serving',
+        ),
+      ]) {
+        final estimates = _FakeEstimates();
+        final bloc = _blocEstimating(estimates, [parsed]);
+        await estimatedRow(bloc, estimates);
+        final row = await after(bloc, const UseRowEstimateEvent(0, _estimate));
+        expect((row.amountText, row.effectiveUnit), (amount, unit));
+        expect(row.amountIsProvisional, isFalse);
+      }
+    });
+
+    test('an edit after accepting changes the food, not the amount', () async {
+      final estimates = _FakeEstimates();
+      final bloc = _blocEstimating(estimates, [_roti]);
+      await estimatedRow(bloc, estimates);
+      await after(bloc, const UseRowEstimateEvent(0, _estimate));
+      await after(bloc, const ChangeRowAmountEvent(0, '3'));
+      final row = await after(
+        bloc,
+        const UseRowEstimateEvent(
+          0,
+          MealEstimate(kcal: 600, carbs: 60, fat: 20, protein: 45),
+        ),
+      );
+      expect(row.amountText, '3');
+      expect(row.meal!.nutriments.energyKcal100, 300);
+      expect(row.meal!.source, MealSourceEntity.aiEstimate);
+    });
+
+    test('a searched food replaces it, with defaults of its own', () async {
+      final estimates = _FakeEstimates();
+      final bloc = _blocEstimating(estimates, [_roti]);
+      await estimatedRow(bloc, estimates);
+      await after(bloc, const UseRowEstimateEvent(0, _estimate));
+      await after(bloc, const ChangeRowAmountEvent(0, '3'));
+      final row = await after(
+        bloc,
+        ReplaceRowFoodEvent(0, meal('Roti', mealUnit: 'g')),
+      );
+      expect(row.meal!.name, 'Roti');
+      expect(row.usesEstimate, isFalse);
+      expect(row.estimate, isNull);
+      // "3 servings" must not become 3 g; the count is held back instead.
+      expect(row.amountText, '2');
+      expect(row.willBeLogged, isFalse);
+    });
+
+    test('is asked for no more foods than one reply can hold', () async {
+      final estimates = _FakeEstimates();
+      final bloc = _blocEstimating(estimates, [
+        for (var i = 0; i < maxEstimatedFoods + 5; i++)
+          ParsedMealItem(query: 'dish $i', quantity: 1, unit: null),
+      ]);
+      final state = await parse(bloc, 'x');
+      expect(estimates.asked.single, hasLength(maxEstimatedFoods));
+      expect(
+        state.rows.where((row) => row.estimatePending),
+        hasLength(maxEstimatedFoods),
+      );
+    });
+
+    test('a wrong pick can be taken back, estimate and all', () async {
+      final estimates = _FakeEstimates();
+      final bloc = _blocEstimating(estimates, [_roti]);
+      await estimatedRow(bloc, estimates);
+      await after(bloc, const UseRowEstimateEvent(0, _estimate));
+      final accepted = await after(bloc, const ChangeRowAmountEvent(0, '3'));
+      await after(bloc, ReplaceRowFoodEvent(0, meal('Rotini')));
+      await after(bloc, const ChangeRowAmountEvent(0, '80'));
+      final row = await after(bloc, const UndoReplaceRowFoodEvent(0));
+      expect(row, accepted);
+      expect((row.amountText, row.effectiveUnit), ('3', 'serving'));
+      expect(row.meal!.isAiEstimate, isTrue);
+      expect(row.beforeReplace, isNull);
+    });
+
+    test('taken back while the full record loads, it stays so', () async {
+      final gate = Completer<void>();
+      final estimates = _FakeEstimates();
+      final bloc = BulkAddBloc(
+        ResolveParsedMealsUseCase(
+          _FakeSearch(
+            const {},
+            fullRecords: {'Rotini': meal('Rotini', servingQuantity: 90)},
+            fullRecordGate: gate.future,
+          ),
+        ),
+        readerReturning([_roti]),
+        photoReaderWithoutKey(),
+        estimateMissedMeals: estimates,
+      );
+      await estimatedRow(bloc, estimates);
+      await after(
+        bloc,
+        ReplaceRowFoodEvent(0, meal('Rotini', detailed: false)),
+      );
+      await after(bloc, const UndoReplaceRowFoodEvent(0));
+      gate.complete();
+      await pumpEventQueue();
+      final row = (bloc.state as BulkAddLoadedState).rows.single;
+      expect(row.isResolved, isFalse);
+      expect(row.estimate, _estimate);
+    });
+
+    test('there is nothing to take back on a row nobody replaced', () async {
+      final estimates = _FakeEstimates();
+      final bloc = _blocEstimating(estimates, [_roti]);
+      final row = await estimatedRow(bloc, estimates);
+      bloc.add(const UndoReplaceRowFoodEvent(0));
+      await pumpEventQueue();
+      expect((bloc.state as BulkAddLoadedState).rows.single, row);
+    });
+
+    group('a searched Open Food Facts food gets its full record', () {
+      final hit = meal('Roti', mealUnit: 'g', detailed: false);
+      final full = meal('Roti', mealUnit: 'g', servingQuantity: 180);
+
+      Future<(BulkAddBloc, Completer<void>)> replaced({
+        Map<String, MealEntity>? records,
+      }) async {
+        final gate = Completer<void>();
+        final estimates = _FakeEstimates();
+        final bloc = BulkAddBloc(
+          ResolveParsedMealsUseCase(
+            _FakeSearch(
+              const {},
+              fullRecords: records ?? {'Roti': full},
+              fullRecordGate: gate.future,
+            ),
+          ),
+          readerReturning([_roti]),
+          photoReaderWithoutKey(),
+          estimateMissedMeals: estimates,
+        );
+        await estimatedRow(bloc, estimates);
+        await after(bloc, const UseRowEstimateEvent(0, _estimate));
+        await after(bloc, const ChangeRowAmountEvent(0, '3'));
+        final row = await after(bloc, ReplaceRowFoodEvent(0, hit));
+        expect(row.willBeLogged, isFalse);
+        return (bloc, gate);
+      }
+
+      Future<BulkAddRow> settled(BulkAddBloc bloc) async {
+        await pumpEventQueue();
+        return (bloc.state as BulkAddLoadedState).rows.single;
+      }
+
+      test('so a count can be logged in its servings', () async {
+        final (bloc, gate) = await replaced();
+        gate.complete();
+        final row = await settled(bloc);
+        expect(row.meal!.servingQuantity, 180);
+        expect((row.amountText, row.effectiveUnit), ('3', 'serving'));
+        expect(row.willBeLogged, isTrue);
+        expect(row.usesEstimate, isFalse);
+      });
+
+      test('without undoing what the user did meanwhile', () async {
+        final (bloc, gate) = await replaced();
+        await after(bloc, const ChangeRowUnitEvent(0, 'g'));
+        await after(bloc, const ChangeRowAmountEvent(0, '250'));
+        gate.complete();
+        final row = await settled(bloc);
+        expect(row.meal!.servingQuantity, 180);
+        expect((row.amountText, row.effectiveUnit), ('250', 'g'));
+      });
+
+      test('unless the row has another food by then', () async {
+        final (bloc, gate) = await replaced();
+        final other = meal('Naan', mealUnit: 'g', servingQuantity: 90);
+        await after(bloc, ReplaceRowFoodEvent(0, other));
+        gate.complete();
+        expect((await settled(bloc)).meal!.name, 'Naan');
+      });
+
+      test('unless another search has started', () async {
+        final (bloc, gate) = await replaced();
+        await parse(bloc, 'y');
+        gate.complete();
+        expect((await settled(bloc)).meal, isNull);
+      });
+
+      test('and keeps the hit when there is none', () async {
+        final (bloc, gate) = await replaced(records: const {});
+        gate.complete();
+        final row = await settled(bloc);
+        expect(row.meal, same(hit));
+        expect(row.willBeLogged, isFalse);
+      });
+    });
+
+    test('an amount the new food can hold is kept', () async {
+      final estimates = _FakeEstimates();
+      final bloc = _blocEstimating(estimates, const [
+        ParsedMealItem(query: 'stew', quantity: 300, unit: 'g'),
+      ]);
+      await estimatedRow(bloc, estimates);
+      await after(bloc, const UseRowEstimateEvent(0, _estimate));
+      await after(bloc, const ChangeRowAmountEvent(0, '250'));
+      final row = await after(
+        bloc,
+        ReplaceRowFoodEvent(0, meal('Stew', mealUnit: 'g')),
+      );
+      expect((row.amountText, row.effectiveUnit), ('250', 'g'));
+      expect(row.willBeLogged, isTrue);
+    });
+
+    test('a weight is not logged as servings of a food without one', () async {
+      final estimates = _FakeEstimates();
+      final bloc = _blocEstimating(estimates, const [
+        ParsedMealItem(query: 'stew', quantity: 300, unit: 'g'),
+      ]);
+      await estimatedRow(bloc, estimates);
+      await after(bloc, const UseRowEstimateEvent(0, _estimate));
+      await after(bloc, const ChangeRowAmountEvent(0, '250'));
+      final row = await after(
+        bloc,
+        ReplaceRowFoodEvent(0, meal('Stew').asCountedInServings()),
+      );
+      expect(row.allowedUnits, ['serving']);
+      expect(row.amountNeedsCheck, isTrue);
+      expect(row.willBeLogged, isFalse);
+    });
+
+    test('skipping an accepted estimate leaves it out', () async {
+      final estimates = _FakeEstimates();
+      final bloc = _blocEstimating(estimates, [_roti]);
+      await estimatedRow(bloc, estimates);
+      await after(bloc, const UseRowEstimateEvent(0, _estimate));
+      final row = await after(bloc, const ToggleRowSkippedEvent(0));
+      expect(row.willBeLogged, isFalse);
+    });
+
+    test('never overwrites a database food', () async {
+      final bloc = _blocEstimating(
+        _FakeEstimates(),
+        [_toast],
+        results: {
+          'toast': [meal('Toast', servingQuantity: 30)],
+        },
+      );
+      await parse(bloc, 'x');
+      bloc.add(const UseRowEstimateEvent(0, _estimate));
+      await pumpEventQueue();
+      final row = (bloc.state as BulkAddLoadedState).rows.single;
+      expect(row.meal!.name, 'Toast');
+    });
+
+    test('arriving late, it leaves alone what the user did', () async {
+      final estimates = _FakeEstimates();
+      final bloc = _blocEstimating(estimates, [
+        _roti,
+        const ParsedMealItem(query: 'stew', quantity: 1, unit: null),
+      ]);
+      await parse(bloc, 'x');
+      await after(bloc, ReplaceRowFoodEvent(0, meal('Roti')));
+      bloc.add(const ToggleRowSkippedEvent(1));
+      await bloc.stream.first;
+      estimates.gate.complete({0: _estimate, 1: _estimate});
+      final state = await bloc.stream.first as BulkAddLoadedState;
+      expect(state.rows[0].meal!.name, 'Roti');
+      expect(state.rows[0].estimate, isNull);
+      expect(state.rows[1].skipped, isTrue);
+      expect(state.rows[1].estimate, _estimate);
+    });
+
+    test('for an earlier search, it is dropped', () async {
+      final estimates = _FakeEstimates();
+      final bloc = _blocEstimating(estimates, [_roti]);
+      await parse(bloc, 'x');
+      bloc.add(
+        const ReadMealPhotoFailedEvent(BulkAddPhotoError.camera),
+      );
+      await bloc.stream.first;
+      estimates.gate.complete({0: _estimate});
+      await pumpEventQueue();
+      expect(bloc.state, isA<BulkAddPhotoErrorState>());
+    });
+
+    test('arriving after the screen closed, it does nothing', () async {
+      final estimates = _FakeEstimates();
+      final bloc = _blocEstimating(estimates, [_roti]);
+      await parse(bloc, 'x');
+      final closing = bloc.close();
+      estimates.gate.complete({0: _estimate});
+      await closing;
+    });
+  });
+
   test('a parsed line becomes one row per item', () async {
     final bloc = blocWith({
       'toast': [meal('Toast')],
@@ -251,13 +741,10 @@ void main() {
     expect(state.rows.single.unit, 'g');
   });
 
-  // The amount field accepts at most two decimals, and the same anchored
-  // pattern is both the submit check and the field's input formatter. A
-  // prefill it refuses is a row that cannot be logged and cannot be edited
-  // back into shape — the field blanks on the first keystroke — and the
-  // submit check aborts the whole batch on it. The pattern itself rather
-  // than a copy of it: a copy is a test that can pass while the check it
-  // claims to speak for says something else.
+  // The submit check accepts at most two decimals. A prefill it refuses is a
+  // row that cannot be logged as it stands, and the check aborts the whole
+  // batch on it. The pattern itself rather than a copy of it: a copy is a test
+  // that can pass while the check it claims to speak for says something else.
   final fieldPattern = bulkAddQuantityPattern;
 
   test(
@@ -424,7 +911,7 @@ void main() {
         servingUnit: 'g',
         servingSize: '$servings servings',
         source: MealSourceEntity.recipe,
-        nutriments: MealNutrimentsEntity.empty(),
+        nutriments: _values,
       );
       final bloc = blocWith({
         'pelmeni': [recipe('Pelmeni', 6)],
@@ -455,7 +942,7 @@ void main() {
         servingUnit: 'g',
         servingSize: '6 servings',
         source: MealSourceEntity.recipe,
-        nutriments: MealNutrimentsEntity.empty(),
+        nutriments: _values,
       );
       final bloc = blocWith({
         'pelmeni': [pelmeni],
@@ -828,6 +1315,354 @@ void main() {
       final state = await bloc.stream.first as BulkAddLoadedState;
 
       expect(state.rows.single.amountNeedsCheck, isFalse);
+    });
+  });
+
+  group('another food without the unit', () {
+    MealPortionEntity portion(String label, double grams, {String? english}) =>
+        MealPortionEntity(
+          label: label,
+          gramWeight: grams,
+          localized: english != null,
+          englishLabel: english,
+        );
+    final large = portion('1 large', 50);
+    final medium = portion('1 medium', 44);
+    final cup = portion('1 cup', 240);
+    MealEntity withPortions(String name, List<MealPortionEntity> portions) =>
+        meal(
+          name,
+          servingQuantity: portions.first.gramWeight,
+          portions: portions,
+        );
+
+    /// Eggs with [medium, large], and [other] to switch to.
+    Future<(BulkAddBloc, BulkAddRow)> eggsAnd(
+      MealEntity other, {
+      String text = '2 eggs',
+    }) async {
+      final bloc = blocWith({
+        'eggs': [
+          withPortions('Eggs', [medium, large]),
+          other,
+        ],
+      });
+      return (bloc, (await parse(bloc, text)).rows.single);
+    }
+
+    Future<BulkAddRow> switchTo(
+      BulkAddBloc bloc,
+      BulkAddRow row,
+      String name,
+    ) => rowAfter(bloc, ChangeRowCandidateEvent(0, _indexOf(row, name)));
+
+    test('a portion follows its name, not its position', () async {
+      final (bloc, row) = await eggsAnd(
+        withPortions('Eggs boxed', [cup, portion('1 Large', 56), medium]),
+      );
+      await rowAfter(bloc, const ChangeRowUnitEvent(0, 'serving#1'));
+
+      final after = await switchTo(bloc, row, 'Eggs boxed');
+
+      expect(after.meal!.portions[1].gramWeight, 56);
+      expect(after.effectiveUnit, 'serving#1');
+      expect(after.unitChosenByUser, isTrue);
+      expect(after.willBeLogged, isTrue);
+
+      // And from the first place to another one.
+      await rowAfter(bloc, const ChangeRowUnitEvent(0, 'serving#2'));
+      expect((await switchTo(bloc, row, 'Eggs')).effectiveUnit, 'serving');
+    });
+
+    test('a translated name is compared in English', () async {
+      final (bloc, row) = await eggsAnd(
+        withPortions('Eggs boxed', [
+          portion('1 großes', 56, english: '1 large'),
+          portion('1 Tasse', 240, english: '1 cup'),
+        ]),
+      );
+      await rowAfter(bloc, const ChangeRowUnitEvent(0, 'serving#1'));
+
+      final after = await switchTo(bloc, row, 'Eggs boxed');
+
+      expect(after.effectiveUnit, 'serving');
+      expect(after.unitChosenByUser, isTrue);
+    });
+
+    test('a portion the food lacks starts the row over', () async {
+      final (bloc, row) = await eggsAnd(
+        withPortions('Eggs boxed', [cup, portion('1 carton', 300)]),
+      );
+      await rowAfter(bloc, const ChangeRowUnitEvent(0, 'serving#1'));
+
+      final after = await switchTo(bloc, row, 'Eggs boxed');
+
+      // As a row nobody touched: the food's own first portion, not the
+      // carton that stands where "1 large" stood.
+      expect(after.effectiveUnit, 'serving');
+      expect(after.amountText, '2');
+      expect(after.isPristine, isTrue);
+    });
+
+    test('and is held back where the count has nothing to count', () async {
+      final (bloc, row) = await eggsAnd(meal('Eggs loose'));
+      await rowAfter(bloc, const ChangeRowUnitEvent(0, 'serving#1'));
+
+      final after = await switchTo(bloc, row, 'Eggs loose');
+
+      expect(after.amountNeedsCheck, isTrue);
+      expect(after.willBeLogged, isFalse);
+    });
+
+    test('an amount typed for it is kept and asks for the unit', () async {
+      for (final other in [
+        meal('Eggs other'),
+        meal('Eggs other', servingQuantity: 60),
+        withPortions('Eggs other', [cup, portion('1 carton', 300)]),
+      ]) {
+        // "eggs" states no amount, so nothing in the line can hold it back.
+        for (final text in ['eggs', '2 eggs', '200g eggs']) {
+          final (bloc, row) = await eggsAnd(other, text: text);
+          await rowAfter(bloc, const ChangeRowUnitEvent(0, 'serving#1'));
+          await rowAfter(bloc, const ChangeRowAmountEvent(0, '3'));
+
+          final after = await switchTo(bloc, row, 'Eggs other');
+
+          expect(after.amountText, '3', reason: text);
+          expect(after.amountNeedsCheck, isTrue, reason: text);
+          expect(after.willBeLogged, isFalse, reason: text);
+          expect(after.countIsPastRecipe, isFalse, reason: text);
+          expect(after.allowedUnits, contains(after.effectiveUnit));
+
+          // Another amount does not say what it counts, a unit does.
+          expect(
+            (await rowAfter(
+              bloc,
+              const ChangeRowAmountEvent(0, '4'),
+            )).willBeLogged,
+            isFalse,
+          );
+          final settled = await rowAfter(
+            bloc,
+            const ChangeRowUnitEvent(0, 'g'),
+          );
+          expect(settled.effectiveUnit, 'g');
+          expect(settled.willBeLogged, isTrue);
+        }
+      }
+    });
+
+    test('also when the app chose the portion', () async {
+      // "2 slices of bread" starts on the slice, and only the 3 is typed.
+      final slice = portion('1 slice', 28);
+      final bloc = blocWith({
+        'slices of bread': [
+          withPortions('Bread', [cup, slice]),
+          withPortions('Bread rye', [cup, portion('1 loaf', 800)]),
+        ],
+      });
+      final row = (await parse(bloc, '2 slices of bread')).rows.single;
+      final other = row.meal!.name == 'Bread' ? 'Bread rye' : 'Bread';
+      expect(row.meal!.name, 'Bread');
+      expect(row.effectiveUnit, 'serving#1');
+      await rowAfter(bloc, const ChangeRowAmountEvent(0, '3'));
+
+      expect((await switchTo(bloc, row, other)).willBeLogged, isFalse);
+    });
+
+    test('going back to the food that has it restores the unit', () async {
+      final (bloc, row) = await eggsAnd(
+        withPortions('Eggs boxed', [cup, portion('1 carton', 300)]),
+      );
+      await rowAfter(bloc, const ChangeRowUnitEvent(0, 'serving#1'));
+      await rowAfter(bloc, const ChangeRowAmountEvent(0, '3'));
+      await switchTo(bloc, row, 'Eggs boxed');
+
+      final back = await switchTo(bloc, row, 'Eggs');
+
+      expect(back.effectiveUnit, 'serving#1');
+      expect(back.amountText, '3');
+      expect(back.willBeLogged, isTrue);
+    });
+
+    test('a third food is searched for the unit of the first', () async {
+      final bloc = blocWith({
+        'eggs': [
+          withPortions('Eggs', [medium, large]),
+          withPortions('Eggs boxed', [cup, portion('1 carton', 300)]),
+          withPortions('Eggs fresh', [large, portion('1 carton', 300)]),
+        ],
+      });
+      final row = (await parse(bloc, '2 eggs')).rows.single;
+      expect(row.meal!.name, 'Eggs');
+      await rowAfter(bloc, const ChangeRowUnitEvent(0, 'serving#1'));
+      await rowAfter(bloc, const ChangeRowAmountEvent(0, '3'));
+      await switchTo(bloc, row, 'Eggs boxed');
+
+      final after = await switchTo(bloc, row, 'Eggs fresh');
+
+      expect(after.effectiveUnit, 'serving');
+      expect(after.willBeLogged, isTrue);
+    });
+
+    test('a serving stays a serving where both foods have one', () async {
+      final bloc = blocWith({
+        'eggs': [
+          meal('Eggs', servingQuantity: 50),
+          meal('Eggs boxed', servingQuantity: 60),
+          meal('Eggs loose'),
+        ],
+      });
+      final row = (await parse(bloc, 'eggs')).rows.single;
+      final other = row.meal!.name == 'Eggs' ? 'Eggs boxed' : 'Eggs';
+      await rowAfter(bloc, const ChangeRowUnitEvent(0, 'serving'));
+      await rowAfter(bloc, const ChangeRowAmountEvent(0, '2'));
+
+      final kept = await switchTo(bloc, row, other);
+      expect(kept.effectiveUnit, 'serving');
+      expect(kept.willBeLogged, isTrue);
+
+      final lost = await switchTo(bloc, row, 'Eggs loose');
+      expect(lost.amountText, '2');
+      expect(lost.willBeLogged, isFalse);
+    });
+
+    test('a food only counted in servings starts the row over', () async {
+      final bloc = blocWith({
+        'eggs': [
+          withPortions('Eggs', [medium, large]),
+          meal('Eggs dish').asCountedInServings(),
+        ],
+      });
+      final row = (await parse(bloc, '2 eggs')).rows.single;
+      final counted = row.resolved.candidates
+          .firstWhere((food) => food.isCountedInServings)
+          .name!;
+      if (row.meal!.isCountedInServings) await switchTo(bloc, row, 'Eggs');
+      await rowAfter(bloc, const ChangeRowUnitEvent(0, 'serving#1'));
+      await rowAfter(bloc, const ChangeRowAmountEvent(0, '30'));
+
+      final after = await switchTo(bloc, row, counted);
+
+      expect(after.amountText, '2');
+      expect(after.effectiveUnit, 'serving');
+      expect(after.willBeLogged, isTrue);
+    });
+
+    test('grams on a drink are the same number, ounces are fluid', () async {
+      Future<BulkAddRow> typedAs(String unit) async {
+        final bloc = blocWith({
+          'cream': [
+            meal('Cream', mealUnit: 'g'),
+            meal('Cream liquid', mealUnit: 'ml'),
+          ],
+        });
+        final row = (await parse(bloc, 'cream')).rows.single;
+        if (row.meal!.isLiquid) await switchTo(bloc, row, 'Cream');
+        await rowAfter(bloc, ChangeRowUnitEvent(0, unit));
+        await rowAfter(bloc, const ChangeRowAmountEvent(0, '8'));
+        return switchTo(bloc, row, 'Cream liquid');
+      }
+
+      final grams = await typedAs('g');
+      expect(grams.effectiveUnit, 'g/ml');
+      expect(grams.willBeLogged, isTrue);
+      final ounces = await typedAs('oz');
+      expect(ounces.effectiveUnit, 'fl.oz');
+      expect(ounces.amountText, '8');
+      expect(ounces.willBeLogged, isTrue);
+    });
+
+    test('a held-back row that is skipped comes back held back', () async {
+      final (bloc, row) = await eggsAnd(meal('Eggs loose'));
+      await rowAfter(bloc, const ChangeRowUnitEvent(0, 'serving#1'));
+      await rowAfter(bloc, const ChangeRowAmountEvent(0, '3'));
+      await switchTo(bloc, row, 'Eggs loose');
+
+      await rowAfter(bloc, const ToggleRowSkippedEvent(0));
+      final restored = await rowAfter(bloc, const ToggleRowSkippedEvent(0));
+
+      expect(restored.skipped, isFalse);
+      expect(restored.amountText, '3');
+      expect(restored.willBeLogged, isFalse);
+    });
+  });
+
+  group('a food that lacks a value it needs', () {
+    MealNutrimentsEntity values({
+      double? energy = 0,
+      double? carbs = 0,
+      double? fat = 0,
+      double? protein = 0,
+    }) => MealNutrimentsEntity(
+      energyKcal100: energy,
+      carbohydrates100: carbs,
+      fat100: fat,
+      proteins100: protein,
+      sugars100: null,
+      saturatedFat100: null,
+      fiber100: null,
+    );
+
+    Future<bool> logged(
+      MealNutrimentsEntity nutriments, {
+      MealSourceEntity source = MealSourceEntity.off,
+    }) async {
+      final bloc = blocWith({
+        'toast': [meal('Toast', nutriments: nutriments, source: source)],
+      });
+      return (await parse(bloc, '100g toast')).rows.single.willBeLogged;
+    }
+
+    test('is left out, whichever one it is', () async {
+      expect(await logged(values(energy: null)), isFalse);
+      expect(await logged(values(carbs: null)), isFalse);
+      expect(await logged(values(fat: null)), isFalse);
+      expect(await logged(values(protein: null)), isFalse);
+    });
+
+    test('a measured 0 is a value', () async {
+      expect(await logged(values()), isTrue);
+    });
+
+    test('a food the user made needs energy only (#1295)', () async {
+      const custom = MealSourceEntity.custom;
+      final noMacros = values(carbs: null, fat: null, protein: null);
+      expect(await logged(noMacros, source: custom), isTrue);
+      expect(await logged(values(energy: null), source: custom), isFalse);
+    });
+
+    test('a unit does not include it, another match does', () async {
+      final bloc = blocWith({
+        'eggs': [
+          meal('Eggs', nutriments: values(fat: null)),
+          meal('Eggs boxed', servingQuantity: 60),
+        ],
+      });
+      final row = (await parse(bloc, '2 eggs')).rows.single;
+      if (row.meal!.name != 'Eggs') {
+        await rowAfter(bloc, ChangeRowCandidateEvent(0, _indexOf(row, 'Eggs')));
+      }
+      final picked = await rowAfter(bloc, const ChangeRowUnitEvent(0, 'g'));
+      expect(picked.willBeLogged, isFalse);
+
+      final other = await rowAfter(
+        bloc,
+        ChangeRowCandidateEvent(0, _indexOf(row, 'Eggs boxed')),
+      );
+      expect(other.willBeLogged, isTrue);
+    });
+
+    test('and is still left out after a skip taken back', () async {
+      final bloc = blocWith({
+        'toast': [meal('Toast', nutriments: values(energy: null))],
+      });
+      await parse(bloc, '100g toast');
+      await rowAfter(bloc, const ToggleRowSkippedEvent(0));
+      final restored = await rowAfter(bloc, const ToggleRowSkippedEvent(0));
+
+      expect(restored.skipped, isFalse);
+      expect(restored.willBeLogged, isFalse);
     });
   });
 
@@ -1558,7 +2393,7 @@ void main() {
       servingSize: serving == null ? null : '$serving g',
       source: MealSourceEntity.off,
       detailed: detailed,
-      nutriments: MealNutrimentsEntity.empty(),
+      nutriments: _values,
     );
     MealEntity thin(String name, String brand) => product(name, brand);
     MealEntity full(String name, String brand, double? serving) =>
@@ -1719,6 +2554,21 @@ void main() {
         final row = await rowFor(
           meal('Käse', servingQuantity: 20, servingSize: '1 slice (20 g)'),
           const ParsedMealItem(query: 'Käse', quantity: 2, portion: 'slice'),
+        );
+
+        expect(row.unit, 'serving');
+        expect(row.servingIsAssumed, isFalse);
+      });
+
+      test('a serving that names the food in the user\'s words is unmarked, '
+          'where the query is in English', () async {
+        final row = await rowFor(
+          meal('Huevos', servingQuantity: 60, servingSize: '1 huevo (60 g)'),
+          const ParsedMealItem(
+            query: 'eggs',
+            userQuery: 'huevos',
+            quantity: 2,
+          ),
         );
 
         expect(row.unit, 'serving');
@@ -2161,7 +3011,7 @@ void main() {
               portions: const [nut],
               portionsUnavailable: true,
               source: MealSourceEntity.off,
-              nutriments: MealNutrimentsEntity.empty(),
+              nutriments: _values,
             ),
           ],
           selectedIndex: 0,

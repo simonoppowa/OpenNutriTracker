@@ -19,6 +19,7 @@ import 'package:opennutritracker/core/data/data_source/user_activity_dbo.dart';
 import 'package:opennutritracker/core/data/data_source/user_data_source.dart';
 import 'package:opennutritracker/core/data/dbo/config_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/intake_dbo.dart';
+import 'package:opennutritracker/core/data/dbo/physical_activity_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/tracked_day_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/user_dbo.dart';
 import 'package:opennutritracker/core/data/repository/config_repository.dart';
@@ -31,9 +32,12 @@ import 'package:opennutritracker/core/domain/entity/physical_activity_entity.dar
 import 'package:opennutritracker/core/domain/entity/tracked_day_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_activity_entity.dart';
 import 'package:opennutritracker/core/domain/entity/workout_import_report.dart';
+import 'package:opennutritracker/core/domain/usecase/add_custom_activity_template_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/add_user_activities_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_user_activity_usercase.dart';
 import 'package:opennutritracker/core/domain/usecase/delete_user_activity_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/get_custom_activity_templates_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_physical_activity_usecase.dart';
@@ -46,6 +50,7 @@ import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/csv_data_exporter.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
+import 'package:opennutritracker/features/activity_detail/presentation/bloc/activity_detail_bloc.dart';
 
 import '../fixture/user_entity_fixtures.dart';
 import '../helpers/fake_hive_db_provider.dart';
@@ -145,6 +150,13 @@ class _FakeWorkoutReader extends Fake implements HealthConnectWorkoutReader {
 
 /// Editing an imported workout never needs the user's metrics.
 class _UnusedGetUser extends Fake implements GetUserUsecase {}
+
+/// Copying an activity never touches the saved templates.
+class _UnusedAddTemplate extends Fake
+    implements AddCustomActivityTemplateUsecase {}
+
+class _UnusedGetTemplates extends Fake
+    implements GetCustomActivityTemplatesUsecase {}
 
 ExternalWorkout _workout({
   String id = 'record-1',
@@ -1049,6 +1061,35 @@ void main() {
       await expectDayCredited(320);
     });
 
+    test("a workout goes by the user's macro split, from the import over two "
+        'corrections to deleting it', () async {
+      await configRepository.setUserMacroPct(0.05, 0.2, 0.75);
+      final base = await getKcalGoalUsecase.getKcalGoal(
+        totalKcalActivitiesParam: 0,
+      );
+
+      Future<void> expectSplitOf(double kcal) async {
+        final tracked = (await trackedDayRepository.getTrackedDay(day))!;
+        expect(tracked.calorieGoal, closeTo(kcal, 0.001));
+        expect(tracked.carbsGoal, closeTo(kcal * 0.05 / 4, 0.001));
+        expect(tracked.fatGoal, closeTo(kcal * 0.75 / 9, 0.001));
+        expect(tracked.proteinGoal, closeTo(kcal * 0.2 / 4, 0.001));
+      }
+
+      await importWith(500);
+      await expectSplitOf(base + 500);
+      await importWith(620);
+      await expectSplitOf(base + 620);
+      await importWith(320);
+      await expectSplitOf(base + 320);
+
+      final deleted = await deleteUsecase.deleteUserActivity(await row());
+      final addTrackedDay = AddTrackedDayUsecase(trackedDayRepository);
+      await addTrackedDay.reduceDayCalorieGoal(day, deleted!.burnedKcal);
+      await addTrackedDay.addDayActivityMacroGoals(day, -deleted.burnedKcal);
+      await expectSplitOf(base);
+    });
+
     test('an unchanged figure writes nothing', () async {
       await importWith(500);
       await importWith(500);
@@ -1102,6 +1143,166 @@ void main() {
 
       expect((await row()).burnedKcal, 250);
       expect(report.energyUpdated, 0);
+    });
+
+    for (final (format, restore) in [
+      (
+        'JSON',
+        (UserActivityDBO a) =>
+            UserActivityDBO.fromJson(jsonDecode(jsonEncode(a.toJson()))),
+      ),
+      (
+        'CSV',
+        (UserActivityDBO a) => CsvDataExporter.parseUserActivitiesFromCsv(
+          CsvDataExporter.userActivitiesToCsv([a]),
+        ).single,
+      ),
+    ]) {
+      test('a custom workout edited twice keeps its kcal through a $format '
+          'backup', () async {
+        await importWith(100, type: 'OTHER');
+        final edit = UpdateUserActivityUsecase(
+          userActivityRepository,
+          _UnusedGetUser(),
+        );
+        await edit.updateUserActivity(await row(), 250);
+        await edit.updateUserActivity(await row(), 180);
+        final backup = restore(activityBox.values.single);
+        await activityBox.clear();
+        await userActivityRepository.upsertAllUserActivityDBOs([backup]);
+
+        await importWith(500, type: 'OTHER');
+
+        expect((await row()).burnedKcal, 180);
+        expect(report.imported, 0);
+        expect(report.energyUpdated, 0);
+
+        // The restored row can be edited again and is still left alone.
+        await edit.updateUserActivity(await row(), 90);
+        await importWith(600, type: 'OTHER');
+
+        expect((await row()).burnedKcal, 90);
+        expect(report.imported, 0);
+        expect(report.energyUpdated, 0);
+      });
+    }
+
+    for (final (what, editedTo, copiedKcal, copiedMinutes, originalKcal) in [
+      ('an edited', 250.0, 250.0, 0.0, 250.0),
+      // The next import still completes the original, not the copy.
+      ('an unedited', null, 100.0, 60.0, 500.0),
+    ]) {
+      test('a copy of $what custom workout is an entry of its own', () async {
+        await importWith(100, type: 'OTHER');
+        final edit = UpdateUserActivityUsecase(
+          userActivityRepository,
+          _UnusedGetUser(),
+        );
+        if (editedTo != null) {
+          await edit.updateUserActivity(await row(), editedTo);
+        }
+        final original = await row();
+        final otherDay = DateTime(2026, 5, 22);
+        final detail = ActivityDetailBloc(
+          GetUserUsecase(UserRepository(UserDataSource(provider))),
+          AddUserActivityUsecase(userActivityRepository),
+          AddTrackedDayUsecase(trackedDayRepository),
+          getKcalGoalUsecase,
+          getMacroGoalUsecase,
+          _UnusedAddTemplate(),
+          _UnusedGetTemplates(),
+          addUserActivities: AddUserActivitiesUsecase(userActivityRepository),
+        );
+        addTearDown(detail.close);
+        expect(await detail.copyActivities([original], otherDay), isTrue);
+        final copyId = activityBox.values.last.id;
+        expect(copyId, isNot(original.id));
+
+        await importWith(500, type: 'OTHER');
+
+        expect(report.imported, 0);
+        expect(report.energyUpdated, editedTo == null ? 1 : 0);
+        expect(activityBox.length, 2);
+        Future<UserActivityEntity> stored(String id) async =>
+            (await userActivityRepository.getUserActivityById(id))!;
+        final kept = await stored(original.id);
+        expect(kept.externalId, 'record-1');
+        expect(kept.burnedKcal, closeTo(originalKcal, 0.001));
+        expect(kept.duration, original.duration);
+        final copy = await stored(copyId);
+        expect(copy.externalId, isNull);
+        // Still marked as coming from the health store, so that the daily
+        // totals leave its energy out (#1674).
+        expect(copy.sourceReportedKcal, original.sourceReportedKcal);
+        expect(copy.sourceReportedKcal, isNotNull);
+        expect(copy.burnedKcal, closeTo(copiedKcal, 0.001));
+        expect(copy.duration, closeTo(copiedMinutes, 0.001));
+        await expectDayCredited(copiedKcal, on: otherDay);
+
+        await edit.updateUserActivity(copy, 90);
+        expect((await stored(copyId)).duration, copy.duration);
+        expect(await stored(original.id), kept);
+      });
+    }
+
+    // Versions up to 2.7.0 wrote the same 0, and it is all that marks these
+    // rows, on file or in a backup.
+    test('a custom workout edited by an older version is kept', () async {
+      await importWith(100, type: 'OTHER');
+      final filed = await row();
+      await activityBox.clear();
+      await activityBox.add(
+        UserActivityDBO(
+          filed.id,
+          0,
+          250,
+          filed.date,
+          PhysicalActivityDBO.fromPhysicalActivityEntity(
+            filed.physicalActivityEntity,
+          ),
+          userKcal: 250,
+          externalId: filed.externalId,
+          sourceReportedKcal: filed.sourceReportedKcal,
+        ),
+      );
+
+      await importWith(500, type: 'OTHER');
+
+      expect((await row()).burnedKcal, 250);
+      expect(report.imported, 0);
+      expect(report.energyUpdated, 0);
+    });
+
+    test('a hand-logged custom activity at the same time is none of the '
+        "import's business", () async {
+      await activityBox.add(
+        UserActivityDBO(
+          'by-hand',
+          60,
+          200,
+          start,
+          PhysicalActivityDBO.fromPhysicalActivityEntity(
+            PhysicalActivityEntity.customNamed('Gardening'),
+          ),
+          userKcal: 200,
+        ),
+      );
+      final byHand = await userActivityRepository.getUserActivityById(
+        'by-hand',
+      );
+      await UpdateUserActivityUsecase(
+        userActivityRepository,
+        _UnusedGetUser(),
+      ).updateUserActivity(byHand!, 320);
+
+      await importWith(100, type: 'OTHER');
+      await importWith(500, type: 'OTHER');
+
+      expect(activityBox.length, 2);
+      final after = await userActivityRepository.getUserActivityById('by-hand');
+      expect(after!.duration, 60);
+      expect(after.burnedKcal, 320);
+      expect(report.energyUpdated, 1);
     });
 
     test('an unedited custom workout is updated', () async {

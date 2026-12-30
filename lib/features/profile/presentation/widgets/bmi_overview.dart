@@ -89,6 +89,7 @@ class BMIOverview extends StatelessWidget {
                 padding: const EdgeInsets.all(Dimens.spacing4),
                 child: Icon(
                   Icons.help_outline_rounded,
+                  semanticLabel: S.of(context).bmiInfoScreenTitle,
                   size: 22,
                   color: palette.textMuted,
                 ),

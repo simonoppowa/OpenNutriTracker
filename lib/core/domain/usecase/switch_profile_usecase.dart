@@ -24,6 +24,12 @@ class SwitchProfileUsecase {
   final ConfigDataSource _configDataSource;
   final Future<TrackedDayGoals> Function()? _currentTrackedDayGoals;
   final RefreshTodayGoalsUsecase? _refreshTodayGoalsUsecase;
+  final void Function(Object error, StackTrace stackTrace)? _onNoProfileOpen;
+
+  /// Finishes work on the outgoing profile, before the tracked-day lock is
+  /// taken: the automatic export of its last change (#1356) and its waiting
+  /// daily totals (#1674).
+  final Future<void> Function()? _beforeSwitch;
 
   SwitchProfileUsecase(
     this._hiveDBProvider,
@@ -31,8 +37,12 @@ class SwitchProfileUsecase {
     this._configDataSource, {
     Future<TrackedDayGoals> Function()? currentTrackedDayGoals,
     RefreshTodayGoalsUsecase? refreshTodayGoalsUsecase,
+    Future<void> Function()? beforeSwitch,
+    void Function(Object error, StackTrace stackTrace)? onNoProfileOpen,
   }) : _currentTrackedDayGoals = currentTrackedDayGoals,
-       _refreshTodayGoalsUsecase = refreshTodayGoalsUsecase;
+       _refreshTodayGoalsUsecase = refreshTodayGoalsUsecase,
+       _beforeSwitch = beforeSwitch,
+       _onNoProfileOpen = onNoProfileOpen;
 
   /// Held under [withTrackedDayLock] from the box swap to the last repair
   /// (#1317). Data sources resolve their box through the provider on every
@@ -41,12 +51,50 @@ class SwitchProfileUsecase {
   /// profile's entry to the incoming profile's row. Waiting for the lock
   /// lets every such writer finish on the profile it started on; UI writes
   /// queued behind this switch are discarded by [withProfileSwitchLock].
-  Future<void> switchProfile(ProfileEntity profile) =>
-      withProfileSwitchLock(() => _switchProfile(profile));
+  ///
+  /// Throws when [profile] cannot be opened, for example because one of its
+  /// boxes is damaged. The profile that was active before is active again by
+  /// then, and nothing in [profile] was deleted or repaired. Should that one
+  /// not open any more either, no profile is: `onNoProfileOpen` is told, and
+  /// every read and write of profile data throws until one is opened.
+  Future<void> switchProfile(ProfileEntity profile) async {
+    await _beforeSwitch?.call();
+    await withProfileSwitchLock(() => _switchProfile(profile));
+  }
 
   Future<void> _switchProfile(ProfileEntity profile) async {
+    final previousId = _hiveDBProvider.activeProfileId;
+    try {
+      await _openProfile(profile);
+      // Last, so that the next start opens the previous profile if the app is
+      // closed before this one is ready.
+      await _secureAppStorageProvider.setActiveProfileId(profile.id);
+    } catch (_) {
+      if (previousId != profile.id) await _returnTo(previousId);
+      rethrow;
+    }
+  }
+
+  Future<void> _returnTo(String profileId) async {
+    try {
+      final previous = _hiveDBProvider.profileBox.get(profileId);
+      if (previous == null) throw StateError('No profile to return to.');
+      await _hiveDBProvider.switchProfile(previous.id, previous.boxSuffix);
+    } catch (e, stack) {
+      _log.severe('No profile could be opened (${e.runtimeType})', e, stack);
+      _onNoProfileOpen?.call(e, stack);
+      return;
+    }
+    try {
+      // The write that failed may have got through.
+      await _secureAppStorageProvider.setActiveProfileId(profileId);
+    } catch (e, stack) {
+      _log.warning('Could not store the active profile again', e, stack);
+    }
+  }
+
+  Future<void> _openProfile(ProfileEntity profile) async {
     await _hiveDBProvider.switchProfile(profile.id, profile.boxSuffix);
-    await _secureAppStorageProvider.setActiveProfileId(profile.id);
     await ensureConfigInitialized(_configDataSource);
     // The target's intake log has not been opened since the upgrade if this
     // profile was never active on the new build; repair it before the tab

@@ -10,6 +10,7 @@ import 'package:opennutritracker/core/domain/entity/profile_entity.dart';
 import 'package:opennutritracker/core/domain/entity/user_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/update_profile_usecase.dart';
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/core/utils/calc/macro_calc.dart';
 import 'package:opennutritracker/core/utils/energy_unit_provider.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
 import 'package:opennutritracker/features/add_meal/domain/usecase/run_ai_endpoint_probe_usecase.dart';
@@ -18,6 +19,7 @@ import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dar
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:opennutritracker/features/profile/presentation/screens/profile_editor_screen.dart';
+import 'package:opennutritracker/features/settings/domain/daily_totals_service.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/diary_day_boundary_dialog.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/kcal_adjustment_dialog.dart';
@@ -29,6 +31,7 @@ import 'package:opennutritracker/generated/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../../fixture/user_entity_fixtures.dart';
+import '../../helpers/fake_daily_totals_service.dart';
 import '../../helpers/fake_reload_blocs.dart';
 import '../../helpers/test_l10n.dart';
 
@@ -69,6 +72,14 @@ class _SlowSettingsBloc extends Fake implements SettingsBloc {
   @override
   Future<void> setKcalAdjustment(double kcalAdjustment) => _saves.start();
 
+  // #671: the calorie dialog also reads and saves the fixed goal. The
+  // offset save above is the slow one these tests hold open.
+  @override
+  Future<double?> getFixedKcalGoal() async => null;
+
+  @override
+  Future<void> setFixedKcalGoal(double? kcal) async {}
+
   @override
   Future<double?> getUserCarbGoalPct() async => 0.6;
 
@@ -84,6 +95,25 @@ class _SlowSettingsBloc extends Fake implements SettingsBloc {
     double proteinGoalPct,
     double fatGoalPct,
   ) => _saves.start();
+
+  /// Whether the macro dialog opens with gram goals (#642) or the split.
+  bool macroInGrams = false;
+
+  @override
+  Future<({bool inGrams, MacroGrams? grams})> getMacroGramGoals() async =>
+      macroInGrams
+      ? (inGrams: true, grams: (carbs: 20.0, protein: 120.0, fat: 140.0))
+      : (inGrams: false, grams: null);
+
+  @override
+  Future<void> setMacroGramGoals(
+    double carbGrams,
+    double proteinGrams,
+    double fatGrams,
+  ) => _saves.start();
+
+  @override
+  Future<double> getKcalGoalWithoutActivities() async => 2000;
 
   @override
   Future<Map<String, int>> getMealKcalSharesPct() async =>
@@ -185,7 +215,8 @@ void main() {
         _SlowUpdateProfileUsecase(saves),
       )
       ..registerSingleton<AiCredentialStorage>(credentials)
-      ..registerSingleton<AiEndpointProbeRunner>(_FakeProbeRunner());
+      ..registerSingleton<AiEndpointProbeRunner>(_FakeProbeRunner())
+      ..registerSingleton<DailyTotalsService>(FakeDailyTotalsService());
   });
 
   tearDown(() async => locator.reset());
@@ -258,6 +289,21 @@ void main() {
         homeBloc: locator<HomeBloc>(),
       ),
       MacroSplitDialog,
+    ),
+    'macro goals in grams': (
+      isDialog: true,
+      finder: find.byType(MacroSplitDialog),
+      save: l10nEn.dialogOKLabel,
+      open: (tester) async {
+        (locator<SettingsBloc>() as _SlowSettingsBloc).macroInGrams = true;
+        await dialog(
+          () => MacroSplitDialog(
+            settingsBloc: locator<SettingsBloc>(),
+            homeBloc: locator<HomeBloc>(),
+          ),
+          MacroSplitDialog,
+        ).open(tester);
+      },
     ),
     'meal shares': dialog(
       () => PerMealKcalShareDialog(

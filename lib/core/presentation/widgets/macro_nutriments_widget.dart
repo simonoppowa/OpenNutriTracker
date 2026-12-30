@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:percent_indicator/circular_percent_indicator.dart';
+import 'package:opennutritracker/core/presentation/widgets/progress_ring.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -97,19 +97,24 @@ class _MacroRing extends StatelessWidget {
     }
   }
 
+  /// "eaten/goal g", or only what was eaten on a day without a goal (#1641).
+  String get _amounts {
+    final eaten = intake.isFinite ? intake.toInt() : 0;
+    if (goal == 0) return '$eaten g';
+    return '$eaten/${goal.isFinite ? goal.toInt() : 0} g';
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     return Row(
       children: [
-        CircularPercentIndicator(
+        ProgressRing(
           radius: 15.0,
           lineWidth: 6.0,
-          animation: true,
           percent: _percent,
           progressColor: color,
           backgroundColor: palette.surfaceMuted,
-          circularStrokeCap: CircularStrokeCap.round,
         ),
         Flexible(
           child: Padding(
@@ -118,8 +123,7 @@ class _MacroRing extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${intake.isFinite ? intake.toInt() : 0}/'
-                  '${goal.isFinite ? goal.toInt() : 0} g',
+                  _amounts,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: textTheme.titleSmall?.copyWith(

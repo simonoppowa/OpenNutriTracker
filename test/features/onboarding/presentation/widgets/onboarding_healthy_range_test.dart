@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opennutritracker/core/domain/entity/body_weight_unit_entity.dart';
+import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/features/onboarding/presentation/widgets/onboarding_body_measurements_page_body.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
@@ -127,7 +128,16 @@ void main() {
     await tester.pumpAndSettle();
 
     // The BMI entry names the WHO classification the suggestion rests on.
-    expect(find.text(l10nEn.sourcesBmiTitle), findsOneWidget);
+    final bmiEntry = find.text(l10nEn.sourcesBmiTitle);
+    await tester.scrollUntilVisible(
+      bmiEntry,
+      200,
+      scrollable: find.descendant(
+        of: find.byType(SourcesScreen),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(bmiEntry, findsOneWidget);
   });
 
   testWidgets('focusing the target field scrolls the suggestion into view', (

@@ -38,6 +38,11 @@ class MealEntity extends Equatable {
 
   final String? mealQuantity;
   final String? mealUnit;
+
+  /// What one serving weighs, or null. Never 0, negative, NaN or infinite:
+  /// Open Food Facts has 0 on some products, and "1 serving" of those was
+  /// logged as 0 g and 0 kcal. The constructor drops such a value, so that
+  /// one in a stored row counts as no serving too.
   final double? servingQuantity;
   final String? servingUnit;
   final String? servingSize;
@@ -48,7 +53,11 @@ class MealEntity extends Equatable {
   // scan. Treat a product as having serving values when either side of the
   // OFF data is present — the dropdown text in `_getServingDropdownItem`
   // already falls back to `servingSize` when `servingUnit` is missing.
-  bool get hasServingValues => servingQuantity != null || servingSize != null;
+  //
+  // A text that weighs nothing ("0 g") is no serving either.
+  bool get hasServingValues =>
+      servingQuantity != null ||
+      servingSize != null && (_servingSizeWeight ?? 1) > 0;
 
   /// A number of grams or millilitres per serving, or null when the record
   /// carries none that can be scaled.
@@ -64,10 +73,18 @@ class MealEntity extends Equatable {
   /// beats the imperial measure in front of it ("12 oz (355 ml)" is 355).
   /// A serving with no metric figure at all — "1 egg" — yields null, and
   /// the caller falls back to a weight the user can see.
-  double? get scalableServingQuantity {
-    final parsed = servingQuantity;
-    if (parsed != null) return parsed;
+  double? get scalableServingQuantity => servingQuantity ?? servingSizeFigure;
 
+  /// The grams or millilitres [servingSize] states in words, or null when it
+  /// states none. Not always [servingQuantity]: editing a food's serving
+  /// changes the number and leaves the text.
+  double? get servingSizeFigure {
+    final weight = _servingSizeWeight;
+    return weight != null && weight > 0 && weight.isFinite ? weight : null;
+  }
+
+  /// The weight written in [servingSize], 0 included.
+  double? get _servingSizeWeight {
     final text = servingSize;
     if (text == null) return null;
     final matches = _servingSizeMetric.allMatches(text);
@@ -154,6 +171,26 @@ class MealEntity extends Equatable {
   /// hydration step in MealDetailBloc.
   final bool detailed;
 
+  /// Whether Open Food Facts can be asked for this meal again: it came from
+  /// there and has a barcode.
+  bool get hasOffBarcode =>
+      source == MealSourceEntity.off && (code ?? '').isNotEmpty;
+
+  /// True when a model estimated the numbers, which every screen that shows
+  /// the food has to say (#1640).
+  bool get isAiEstimate => source == MealSourceEntity.aiEstimate;
+
+  /// An AI estimate of so many pieces or servings, whose weight nobody
+  /// stated (#1640): the estimates among [isCountedInServings], which is what
+  /// decides how such a food is offered and shown.
+  bool get isCountedEstimate =>
+      isAiEstimate &&
+      servingQuantity == countedServing &&
+      mealUnit == _countedEstimateUnit;
+
+  /// Both units of a counted estimate.
+  static const _countedEstimateUnit = 'gml';
+
   bool get isLiquid => liquidUnits.contains(mealUnit);
 
   bool get isSolid => solidUnits.contains(mealUnit);
@@ -165,7 +202,8 @@ class MealEntity extends Equatable {
   /// The [servingUnit] that marks a food counted in servings.
   static const countedServingUnit = 'serving';
 
-  /// True for a custom food saved without the weight of a serving (#1751).
+  /// True for a custom food saved without the weight of a serving (#1751)
+  /// and for a counted AI estimate ([isCountedEstimate]).
   /// Its [nutriments] are the totals of one serving, stored as if that
   /// serving were [countedServing] g/ml, so it is offered and shown in
   /// servings only: that 100 would read as a weight the app does not know.
@@ -174,9 +212,10 @@ class MealEntity extends Equatable {
   /// one: the form wrote the food's own g, ml or g/ml as [servingUnit], and
   /// the JSON import, which takes any unit, wrote the same one as [mealUnit].
   bool get isCountedInServings =>
+      isCountedEstimate ||
       servingUnit == countedServingUnit &&
-      servingQuantity == countedServing &&
-      mealUnit == _countedMealUnit;
+          servingQuantity == countedServing &&
+          mealUnit == _countedMealUnit;
 
   /// The generic unit, as for any food that is neither a solid nor a liquid.
   static const _countedMealUnit = 'g/ml';
@@ -272,7 +311,7 @@ class MealEntity extends Equatable {
     required this.url,
     required this.mealQuantity,
     required this.mealUnit,
-    required this.servingQuantity,
+    required double? servingQuantity,
     required this.servingUnit,
     required this.servingSize,
     required this.nutriments,
@@ -284,7 +323,12 @@ class MealEntity extends Equatable {
     this.portionsUnavailable = false,
     this.localImagePath,
     this.detailed = false,
-  });
+  }) : servingQuantity =
+           servingQuantity != null &&
+               servingQuantity > 0 &&
+               servingQuantity < double.infinity
+           ? servingQuantity
+           : null;
 
   /// The same meal with a verified translation in place of the English
   /// serving label.
@@ -311,6 +355,30 @@ class MealEntity extends Equatable {
     backendSource: backendSource,
     machineTranslatedName: machineTranslatedName,
     servingSizeIsLocalized: true,
+    portions: portions,
+    portionsUnavailable: portionsUnavailable,
+    localImagePath: localImagePath,
+    detailed: detailed,
+  );
+
+  /// The same meal under [newCode]; nothing else moves.
+  MealEntity withCode(String newCode) => MealEntity(
+    code: newCode,
+    name: name,
+    brands: brands,
+    thumbnailImageUrl: thumbnailImageUrl,
+    mainImageUrl: mainImageUrl,
+    url: url,
+    mealQuantity: mealQuantity,
+    mealUnit: mealUnit,
+    servingQuantity: servingQuantity,
+    servingUnit: servingUnit,
+    servingSize: servingSize,
+    nutriments: nutriments,
+    source: source,
+    backendSource: backendSource,
+    machineTranslatedName: machineTranslatedName,
+    servingSizeIsLocalized: servingSizeIsLocalized,
     portions: portions,
     portionsUnavailable: portionsUnavailable,
     localImagePath: localImagePath,
@@ -375,7 +443,8 @@ class MealEntity extends Equatable {
 
   /// The same meal marked as [isCountedInServings], with [nutriments] taken
   /// as the totals of one serving. The only place that writes the mark. A
-  /// size goes, because it would be a weight again.
+  /// size goes, because it would be a weight again. An AI estimate keeps the
+  /// units of its own kind.
   MealEntity asCountedInServings() => MealEntity(
     code: code,
     name: name,
@@ -384,9 +453,9 @@ class MealEntity extends Equatable {
     mainImageUrl: mainImageUrl,
     url: url,
     mealQuantity: null,
-    mealUnit: _countedMealUnit,
+    mealUnit: isAiEstimate ? _countedEstimateUnit : _countedMealUnit,
     servingQuantity: countedServing,
-    servingUnit: countedServingUnit,
+    servingUnit: isAiEstimate ? _countedEstimateUnit : countedServingUnit,
     servingSize: null,
     nutriments: nutriments,
     source: source,
@@ -423,8 +492,10 @@ class MealEntity extends Equatable {
     detailed: detailed,
   );
 
-  factory MealEntity.empty() => MealEntity(
-    code: IdGenerator.getUniqueID(),
+  /// A new custom meal. [code] seeds a known barcode, e.g. one a scan did
+  /// not find; without it the meal gets an internal id.
+  factory MealEntity.empty({String? code}) => MealEntity(
+    code: code ?? IdGenerator.getUniqueID(),
     name: null,
     url: null,
     mealQuantity: null,
@@ -472,11 +543,15 @@ class MealEntity extends Equatable {
     // Serving data beats the package because it describes how the product
     // is actually consumed — and package quantity is missing often enough
     // that deriving from it alone left the unit null ("N/A" in the meal
-    // detail's unit dropdown).
+    // detail's unit dropdown). A text without a unit ("1 can") says nothing,
+    // so grams are assumed only once neither text names one (#1755).
     final unit =
         _normalizeOffUnit(offProduct.serving_quantity_unit) ??
         _tryGetUnit(offProduct.serving_size) ??
-        _tryGetUnit(offProduct.quantity);
+        _tryGetUnit(offProduct.quantity) ??
+        (offProduct.serving_size != null || offProduct.quantity != null
+            ? 'g'
+            : null);
     return MealEntity(
       code: offProduct.code,
       name: offProduct.getLocaleName(
@@ -487,7 +562,12 @@ class MealEntity extends Equatable {
       thumbnailImageUrl: offProduct.image_front_thumb_url,
       mainImageUrl: offProduct.image_front_url,
       url: normalizeWebUrl(offProduct.url),
-      mealQuantity: offProduct.product_quantity?.toString().withDotDecimal(),
+      // Left out when the package is measured in the other kind of unit: a
+      // litre of oil with a serving in grams is not 1000 g (#1755).
+      mealQuantity:
+          _measuredOnlyIn(unit == 'g' ? 'ml' : 'g', offProduct.quantity)
+          ? null
+          : offProduct.product_quantity?.toString().withDotDecimal(),
       mealUnit: unit,
       servingQuantity: _tryQuantityCast(offProduct.serving_quantity),
       servingUnit: unit,
@@ -657,30 +737,26 @@ class MealEntity extends Equatable {
   /// or "1 fillet" all contain an "l" and would otherwise be misclassified
   /// as liquid. When several tokens are present (e.g. a household measure
   /// followed by its gram equivalent in parentheses) the last one wins, as
-  /// it's usually the precise weight/volume. Falls back to "g" when no unit
-  /// token is found, matching the previous default.
-  static String? _tryGetUnit(String? quantityString) {
-    if (quantityString == null) return null;
+  /// it's usually the precise weight/volume. Null when it names no unit.
+  static String? _tryGetUnit(String? quantityString) =>
+      _unitsIn(quantityString).lastOrNull;
 
-    final matches = RegExp(
-      r'\b(?:mg|kg|ml|cl|dl|l|g)\b',
-      caseSensitive: false,
-    ).allMatches(quantityString.replaceAll(RegExp(r'\d'), '')).toList();
-
-    final unitToken = matches.isEmpty
-        ? null
-        : matches.last.group(0)?.toLowerCase();
-
-    switch (unitToken) {
-      case 'ml':
-      case 'cl':
-      case 'dl':
-      case 'l':
-        return 'ml';
-      default:
-        return 'g';
-    }
+  /// Whether [quantityString] names a unit, and none but [unit].
+  static bool _measuredOnlyIn(String unit, String? quantityString) {
+    final units = _unitsIn(quantityString);
+    return units.isNotEmpty && units.every((u) => u == unit);
   }
+
+  /// Every weight or volume in [quantityString], as 'g' or 'ml'.
+  static List<String> _unitsIn(String? quantityString) => [
+    for (final match in RegExp(
+      r'\b(?:mg|kg|ml|cl|dl|l|g|fl\.?\s*oz)\b',
+      caseSensitive: false,
+    ).allMatches((quantityString ?? '').replaceAll(RegExp(r'\d'), '')))
+      const {'mg', 'kg', 'g'}.contains(match.group(0)!.toLowerCase())
+          ? 'g'
+          : 'ml',
+  ];
 
   @override
   List<Object?> get props => [code, name];
@@ -695,7 +771,12 @@ enum MealSourceEntity {
   custom,
   off,
   fdc,
-  recipe;
+  recipe,
+
+  /// Energy and macros a model estimated, accepted by the user, for a food
+  /// no database had (#1640). The only source whose numbers come from a
+  /// model, so everything that shows or passes on such a food says so.
+  aiEstimate;
 
   factory MealSourceEntity.fromMealSourceDBO(MealSourceDBO mealSourceDBO) {
     MealSourceEntity mealSourceEntity;
@@ -714,6 +795,9 @@ enum MealSourceEntity {
         break;
       case MealSourceDBO.recipe:
         mealSourceEntity = MealSourceEntity.recipe;
+        break;
+      case MealSourceDBO.aiEstimate:
+        mealSourceEntity = MealSourceEntity.aiEstimate;
         break;
     }
     return mealSourceEntity;

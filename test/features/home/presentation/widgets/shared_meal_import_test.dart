@@ -19,7 +19,10 @@ import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 import 'package:opennutritracker/core/utils/vertical_list_popup_menu_selections.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_nutriments_entity.dart';
+import 'package:opennutritracker/features/add_meal/domain/meal_estimate.dart';
 import 'package:opennutritracker/features/add_meal/presentation/add_meal_type.dart';
+import 'package:opennutritracker/features/add_meal/util/estimated_meal.dart';
+import 'package:opennutritracker/features/add_meal/util/meal_text_parser.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_bloc.dart';
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/domain/entity/shared_meal_payload.dart';
@@ -162,6 +165,11 @@ class _Config extends Fake implements GetConfigUsecase {
   Future<ConfigEntity> getConfig() async =>
       ConfigEntity(true, true, false, AppThemeEntity.system,
           usesImperialFoodUnits: imperial);
+}
+
+class _UnreadableConfig extends Fake implements GetConfigUsecase {
+  @override
+  Future<ConfigEntity> getConfig() async => throw StateError('box closed');
 }
 
 class _Recipes extends Fake implements SaveRecipeUseCase {
@@ -385,6 +393,22 @@ void main() {
     expect(find.text('4 oz'), findsOneWidget);
   });
 
+  testWidgets('Unreadable settings do not stop an import; it reads in metric',
+      (tester) async {
+    locator.unregister<GetConfigUsecase>();
+    locator.registerSingleton<GetConfigUsecase>(_UnreadableConfig());
+    await start(
+        tester,
+        payload(refs: [
+          const SharedMealOffRef(barcode: 'ok', amount: 113.398, unit: 'oz')
+        ]));
+    expect(find.text('113.4 g'), findsOneWidget);
+    await tester.tap(find.text(l10nEn.importAction));
+    await tester.pumpAndSettle();
+    expect(intakes.amounts, ['90.0', '90.0', '113.4']);
+    expect(imported, true);
+  });
+
   for (final imperial in [false, true]) {
     testWidgets(
         'Pasted custom items keep their base unit (imperial=$imperial)',
@@ -451,6 +475,42 @@ void main() {
     for (final day in intakes.days) {
       expect(day.isBefore(before), isFalse, reason: '$day');
     }
+  });
+
+  testWidgets('An AI estimate is marked, logged, and not kept as a custom food',
+      (tester) async {
+    final estimate = estimatedMeal(
+      const ParsedMealItem(query: 'kottu roti', quantity: 2, unit: null),
+      const MealEstimate(kcal: 520, carbs: 60, fat: 20, protein: 25),
+    );
+    await start(
+        tester,
+        SharedMealPayload(
+          version: 2,
+          offRefs: const [],
+          items: [
+            item('Bread'),
+            SharedMealItem.fromIntakeEntity(IntakeEntity(
+              id: 'e',
+              unit: 'serving',
+              amount: 200,
+              type: IntakeTypeEntity.dinner,
+              meal: estimate,
+              dateTime: DateTime(2026, 1, 1),
+            )),
+          ],
+          recipes: const [],
+        ));
+    // Only the estimate carries the mark.
+    expect(find.text(l10nEn.aiEstimateLabel), findsOneWidget);
+    expect(find.text('2 ${l10nEn.measureUnitServing(2)}'), findsOneWidget);
+    expect(find.text('520 kcal'), findsOneWidget);
+
+    await tester.tap(find.text(l10nEn.importAction));
+    await tester.pumpAndSettle();
+    expect(intakes.meals.map((m) => m.source),
+        [MealSourceEntity.custom, MealSourceEntity.aiEstimate]);
+    expect(meals.saved.map((m) => m.name), ['Bread']);
   });
 
   testWidgets('Cancelling preview saves no meals, recipes or intakes',

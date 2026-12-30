@@ -5,12 +5,15 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:logging/logging.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/entity/kept_barcode_entity.dart';
+import 'package:opennutritracker/core/presentation/widgets/ai_estimate_label.dart';
 import 'package:opennutritracker/core/presentation/widgets/meal_value_unit_text.dart';
 import 'package:opennutritracker/core/presentation/widgets/image_full_screen.dart';
 import 'package:opennutritracker/core/presentation/widgets/user_image.dart';
 import 'package:opennutritracker/core/styles/app_palette.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/utils/calc/unit_calc.dart';
 import 'package:opennutritracker/core/utils/energy_display.dart';
 import 'package:opennutritracker/core/utils/extensions.dart';
 import 'package:opennutritracker/core/utils/locator.dart';
@@ -29,9 +32,12 @@ import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/food_source_attribution.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_info_button.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_placeholder.dart';
+import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_refresh_button.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/meal_title_expanded.dart';
 import 'package:opennutritracker/features/meal_detail/presentation/widgets/off_disclaimer.dart';
+import 'package:opennutritracker/features/meal_detail/util/default_amount.dart';
 import 'package:opennutritracker/features/meal_detail/util/last_portion.dart';
+import 'package:opennutritracker/features/meal_detail/util/package_portion.dart';
 import 'package:opennutritracker/generated/l10n.dart';
 
 class MealDetailScreen extends StatefulWidget {
@@ -43,9 +49,6 @@ class MealDetailScreen extends StatefulWidget {
 
 class _MealDetailScreenState extends State<MealDetailScreen> {
   static const _containerSize = 350.0;
-
-  static const String _initialQuantityMetric = '100';
-  static const String _initialQuantityImperial = '1';
 
   final log = Logger('ItemDetailScreen');
 
@@ -60,6 +63,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   late bool _usesImperialUnits;
   LogTray? _logTray;
   LogTrayItem? _editingTrayItem;
+  KeptBarcodeEntity? _keptBarcode;
+  TypedAmount? _typedAmount;
   bool _showMicronutrients = false;
   // #1126: preloaded from `ConfigEntity.defaultToRawFoodUnits`. False keeps
   // the pre-existing "serving wins whenever one exists" default; true
@@ -100,6 +105,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
   // dayKcalGoal.
   static const double _collapseScrollThreshold = 144.0;
   bool _showAppBarTitle = false;
+
+  /// How a refresh ended, until the user has been told.
+  MealRefreshResult? _unreportedRefresh;
 
   @override
   void initState() {
@@ -164,6 +172,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       _usesImperialUnits = args.usesImperialUnits;
       _logTray = args.logTray;
       _editingTrayItem = args.editingTrayItem;
+      _keptBarcode = args.keptBarcode;
+      if (_keptBarcode != null) _mealDetailBloc.readsAgainAfterLog = false;
+      _typedAmount = args.typedAmount ?? args.keptBarcode?.typedAmount;
       _argumentsRead = true;
       final localImagePath = meal.localImagePath;
       if (localImagePath != null) {
@@ -184,6 +195,13 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
 
     _applyInitialSelection();
 
+    if (_unreportedRefresh != null) {
+      // A snackbar cannot be shown while the tree is being built.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _reportRefresh();
+      });
+    }
+
     super.didChangeDependencies();
   }
 
@@ -199,25 +217,33 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     _applyInitialSelection();
   }
 
-  /// Opened from a row on the To-log list: start from that row's amount, and
-  /// mark it as the user's choice so neither the raw-units preference nor
-  /// hydration replaces it with a default.
+  /// Opened from a row on the To-log list, or for a barcode kept with an
+  /// amount: start from that amount, and mark it as the user's choice so
+  /// neither the raw-units preference nor hydration replaces it with a
+  /// default.
   ///
   /// A unit the dropdown does not list for this food — a Describe row's
   /// second portion — opens as its weight in g/ml instead, which is the same
   /// amount and keeps the dropdown valid.
   void _applyEditedSelection() {
     final item = _editingTrayItem;
-    if (item == null || !item.canChangeAmount) return;
-    var unit = item.selectedUnit!;
-    var quantity = item.quantity!;
-    if (!offersUnit(meal, unit)) {
-      unit = _baseUnitFor(meal);
-      // A row whose food has since lost its weight cannot be converted.
-      quantity = meal.isCountedInServings ? 1 : item.amount;
+    String unit;
+    double quantity;
+    if (item != null && item.canChangeAmount) {
+      unit = item.selectedUnit!;
+      quantity = item.quantity!;
+      if (!offersUnit(meal, unit)) {
+        unit = _baseUnitFor(meal);
+        // A row whose food has since lost its weight cannot be converted.
+        quantity = meal.isCountedInServings ? 1 : item.amount;
+      }
+    } else if (_typedAmount case final typed?) {
+      (unit, quantity) = _amountOf(typed);
+    } else {
+      return;
     }
     _initialUnit = unit;
-    _initialQuantity = _formatQuantity(quantity);
+    _initialQuantity = quantity.toQuantityText();
     _userChangedSelection = true;
     _applyingInitialSelection = true;
     try {
@@ -234,6 +260,19 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     );
   }
 
+  /// The amount of [typed] in a unit the dropdown offers for [meal]. Ounces
+  /// become oz or fl oz with the food's shape; a food whose shape is unknown
+  /// is measured in g/ml only. A food without a weight cannot take a weighed
+  /// amount (#1751), so it opens on one serving.
+  (String, double) _amountOf(TypedAmount typed) {
+    final amount = typed.value;
+    if (meal.isCountedInServings) return (_baseUnitFor(meal), 1);
+    if (!typed.inOunces) return (_baseUnitFor(meal), amount);
+    if (meal.isLiquid) return (UnitDropdownItem.flOz.toString(), amount);
+    if (meal.isSolid) return (UnitDropdownItem.oz.toString(), amount);
+    return (UnitDropdownItem.gml.toString(), UnitCalc.ozToG(amount));
+  }
+
   /// The g, ml or g/ml unit the dropdown always offers for [meal], or a
   /// serving where that is the only unit it has.
   static String _baseUnitFor(MealEntity meal) => meal.isCountedInServings
@@ -244,19 +283,10 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       ? UnitDropdownItem.g.toString()
       : UnitDropdownItem.gml.toString();
 
-  static String _formatQuantity(double value) {
-    final rounded = (value * 100).round() / 100;
-    return rounded == rounded.roundToDouble()
-        ? rounded.toStringAsFixed(0)
-        : rounded.toString();
-  }
-
   /// Pick the default unit and quantity. A food logged before opens on the
   /// amount it was last logged with, when it still offers that unit (#1265).
-  /// Otherwise, from the meal's shape: serving-based meals default to 1
-  /// serving; others to 100 g/ml (or 1 oz/fl oz in imperial). Guarded so it
-  /// only runs while the user hasn't chosen yet, and re-run after hydration
-  /// reveals serving values.
+  /// Otherwise, see [defaultAmountOf]. Guarded so it only runs while the user
+  /// hasn't chosen yet, and re-run after hydration reveals serving values.
   void _applyInitialSelection() {
     final lastPortion = _initialUnit == "" && _initialQuantity == ""
         ? lastPortionFor(meal, _lastIntake)
@@ -280,55 +310,24 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       return;
     }
 
-    // #1126: when the user has opted into raw units in Settings, the
-    // scalable-serving branch is skipped so grams/oz (or ml/fl oz)
-    // becomes the very first render's default. `hasScalableServing`
-    // stays the classifier — a record with no parseable serving still
-    // falls through to weight/volume the same way it always did.
-    final preferServing =
-        meal.scalableServingQuantity != null &&
-        (!_defaultToRawFoodUnits || meal.isCountedInServings);
+    final initial = defaultAmountOf(
+      meal,
+      usesImperialUnits: _usesImperialUnits,
+      defaultToRawFoodUnits: _defaultToRawFoodUnits,
+    );
 
     _applyingInitialSelection = true;
     try {
       if (_initialUnit == "") {
-        // `scalableServingQuantity`, not `hasServingValues` (#629): the latter
-        // is true for a record whose serving is unparseable text, and nothing
-        // can scale those — they defaulted to "1 serving" and logged 1 g.
-        if (preferServing) {
-          _initialUnit = UnitDropdownItem.serving.toString();
-        } else if (meal.isLiquid) {
-          _initialUnit = _usesImperialUnits
-              ? UnitDropdownItem.flOz.toString()
-              : UnitDropdownItem.ml.toString();
-        } else if (meal.isSolid) {
-          _initialUnit = _usesImperialUnits
-              ? UnitDropdownItem.oz.toString()
-              : UnitDropdownItem.g.toString();
-        } else {
-          _initialUnit = UnitDropdownItem.gml.toString();
-        }
+        _initialUnit = initial.unit;
         _mealDetailBloc.add(
           UpdateKcalEvent(meal: meal, selectedUnit: _initialUnit),
         );
       }
 
       if (_initialQuantity == "") {
-        // Gated the same way as the unit above, so a bare "1" can never end
-        // up beside a weight unit.
-        if (preferServing) {
-          _initialQuantity = "1";
-          quantityTextController.text = "1";
-        } else if (_usesImperialUnits &&
-            _initialUnit != UnitDropdownItem.gml.toString()) {
-          // 1 means an ounce; in g/ml it would be a hundredth of a Quick Add
-          // entry (#1295).
-          _initialQuantity = _initialQuantityImperial;
-          quantityTextController.text = _initialQuantityImperial;
-        } else {
-          _initialQuantity = _initialQuantityMetric;
-          quantityTextController.text = _initialQuantityMetric;
-        }
+        _initialQuantity = initial.quantity.toQuantityText();
+        quantityTextController.text = _initialQuantity;
         // The unit rides along, not just the quantity: on the re-pick after
         // hydration the bottom sheet is already listening to the controller,
         // and the write above echoes back through onQuantityOrUnitChanged
@@ -349,10 +348,11 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     }
   }
 
-  /// Apply the hydrated full product to the screen. If the user hasn't touched
-  /// the quantity/unit yet, re-pick the defaults (so serving becomes the
-  /// default now that serving data exists); otherwise just recompute totals
-  /// against the fuller nutriments while keeping the user's selection.
+  /// Apply the full product, hydrated or refreshed, to the screen. If the
+  /// user hasn't touched the quantity/unit yet, re-pick the defaults (so
+  /// serving becomes the default now that serving data exists); otherwise
+  /// just recompute totals against the fuller nutriments while keeping the
+  /// user's selection.
   void _onMealHydrated(MealEntity full) {
     final previous = _mealDetailBloc.state;
     setState(() => meal = full);
@@ -364,7 +364,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       final unit = _baseUnitFor(meal);
       final quantity = amount == null
           ? quantityTextController.text
-          : _formatQuantity(amount);
+          : amount.toQuantityText();
       _applyingInitialSelection = true;
       try {
         quantityTextController.text = quantity;
@@ -393,8 +393,50 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     }
   }
 
+  /// Shows the record a refresh fetched (#677), keeping an amount the user
+  /// picked, and says how the refresh ended. A failed one changes nothing.
+  void _onRefreshEnded(MealRefreshResult result) {
+    if (result is MealRefreshed) _onMealHydrated(result.meal);
+    _unreportedRefresh = result;
+    _reportRefresh();
+  }
+
+  /// Waits while something is open over the page: over the edit form, which
+  /// still holds the old figures, "updated" would be about the wrong page.
+  /// [didChangeDependencies] runs again when the page is back on top.
+  void _reportRefresh() {
+    final result = _unreportedRefresh;
+    if (result == null || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    _unreportedRefresh = null;
+
+    final s = S.of(context);
+    // It covers Add, which is what comes next after a correction, so success
+    // is said for a shorter time than usual.
+    final (message, seconds) = switch (result) {
+      MealRefreshed() => (s.mealDetailRefreshedSnackbar, 2),
+      MealRefreshNotFound() => (s.errorProductNotFound, 4),
+      MealRefreshFailed() => (s.errorFetchingProductData, 4),
+    };
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(duration: Duration(seconds: seconds), content: Text(message)),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
+    return BlocListener<MealDetailBloc, MealDetailState>(
+      bloc: _mealDetailBloc,
+      listenWhen: (prev, curr) =>
+          curr.refreshResult != null &&
+          !identical(curr.refreshResult, prev.refreshResult),
+      listener: (context, state) => _onRefreshEnded(state.refreshResult!),
+      child: _buildPage(context),
+    );
+  }
+
+  Widget _buildPage(BuildContext context) {
     // Built here rather than inside the Builder below, so the frames of the
     // keyboard animation reuse them instead of rebuilding the whole page.
     final body = SafeArea(
@@ -435,6 +477,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           onQuantityOrUnitChanged: onQuantityOrUnitChanged,
           logTray: _logTray,
           editingTrayItem: _editingTrayItem,
+          keptBarcode: _keptBarcode,
         );
       },
     );
@@ -483,6 +526,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     double dayKcalGoal,
     bool isHydrating,
   ) {
+    final double dayTotalHeight = dayKcalGoal > 0
+        ? DailyKcalOverview.heightOf(context)
+        : 0;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final palette = isDark ? AppPalette.dark : AppPalette.light;
     return CustomScrollView(
@@ -492,7 +538,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           pinned: true,
           backgroundColor: palette.surface,
           surfaceTintColor: Colors.transparent,
-          expandedHeight: dayKcalGoal > 0 ? 268 : 200,
+          expandedHeight: 200 + dayTotalHeight,
           // The real toolbar title slot, not FlexibleSpaceBar.title: that
           // widget bottom-anchors itself within the whole flexible-space
           // stack (which includes the `bottom` bar's height), so with the
@@ -511,7 +557,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
             ),
           ),
           bottom: PreferredSize(
-            preferredSize: Size.fromHeight(dayKcalGoal > 0 ? 68 : 0),
+            preferredSize: Size.fromHeight(dayTotalHeight),
             child: DailyKcalOverview(
               dayKcalConsumed: dayKcalConsumed,
               dayKcalGoal: dayKcalGoal,
@@ -520,9 +566,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
           ),
           flexibleSpace: FlexibleSpaceBar(
             background: Padding(
-              padding: EdgeInsets.only(
-                bottom: dayKcalGoal > 0 ? 68 : 0,
-              ),
+              padding: EdgeInsets.only(bottom: dayTotalHeight),
               child: MealTitleExpanded(
                 meal: meal,
                 usesImperialUnits: _usesImperialUnits,
@@ -552,6 +596,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                             _usesImperialUnits,
                             logTray: _logTray,
                             editingTrayItem: _editingTrayItem,
+                            keptBarcode: _keptBarcode,
                           ),
                         );
                       },
@@ -614,7 +659,14 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
               padding: const EdgeInsets.all(16.0),
               child: Column(
                 children: [
-                  Row(
+                  if (meal.isAiEstimate)
+                    const Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: AiEstimateLabel(),
+                    ),
+                  // One line where both fit, else the amount goes below.
+                  OverflowBar(
+                    alignment: MainAxisAlignment.start,
                     children: [
                       Text(
                         // A value the food lacks shows as missing, not as
@@ -633,6 +685,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                         displayUnit:
                             selectedUnit == UnitDropdownItem.serving.toString()
                                 ? meal.servingUnit
+                                : isPackageUnit(selectedUnit)
+                                ? null // its weight, in the user's units
                                 : selectedUnit,
                         usesImperialUnits: _usesImperialUnits,
                         textStyle: Theme.of(context).textTheme.bodyMedium,
@@ -641,8 +695,11 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                     ],
                   ),
                   const SizedBox(height: Dimens.spacing16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  // Side by side where they fit, else below each other.
+                  OverflowBar(
+                    alignment: MainAxisAlignment.spaceAround,
+                    overflowAlignment: OverflowBarAlignment.center,
+                    overflowSpacing: Dimens.spacing16,
                     children: [
                       MealDetailMacroNutrients(
                         typeString: S.of(context).carbsLabel,
@@ -689,6 +746,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                     backendSource: meal.backendSource,
                   ),
                   FoodSourceAttribution(backendSource: meal.backendSource),
+                  MealRefreshButton(meal: meal, bloc: _mealDetailBloc),
                   meal.source == MealSourceEntity.off
                       ? const Column(
                           children: [SizedBox(height: 32), OffDisclaimer()],
@@ -752,6 +810,15 @@ class MealDetailScreenArguments {
   /// saves over the row instead of adding another.
   final LogTrayItem? editingTrayItem;
 
+  /// The row of the "look up later" list the food was found for. The screen
+  /// opens with its amount, and logging takes the row off that list and
+  /// returns there.
+  final KeptBarcodeEntity? keptBarcode;
+
+  /// Typed on the scanner before the food was known; the screen starts with
+  /// it.
+  final TypedAmount? typedAmount;
+
   MealDetailScreenArguments(
     this.mealEntity,
     this.intakeTypeEntity,
@@ -759,6 +826,8 @@ class MealDetailScreenArguments {
     this.usesImperialUnits, {
     this.logTray,
     this.editingTrayItem,
+    this.keptBarcode,
+    this.typedAmount,
   });
 }
 
