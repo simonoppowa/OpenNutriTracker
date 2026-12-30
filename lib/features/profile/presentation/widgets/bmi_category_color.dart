@@ -6,7 +6,8 @@ extension BmiCategoryColor on UserNutritionalStatus {
   /// The fixed colour of this category (#522). It is read from the built-in
   /// palettes and not from the theme's `primary`, which carries the user's
   /// accent. The three obesity classes share the error red; their names tell
-  /// them apart, so never show this colour without [getName].
+  /// them apart, so wherever this colour shows, [getName] is there too or one
+  /// labelled tap away (#1753).
   Color getColor(Brightness brightness) {
     final (light, dark) = switch (this) {
       UserNutritionalStatus.underWeight => _blue,

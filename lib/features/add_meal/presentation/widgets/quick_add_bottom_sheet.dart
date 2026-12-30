@@ -103,6 +103,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   final _carbsController = TextEditingController();
   final _fatController = TextEditingController();
   final _proteinController = TextEditingController();
+  final _weightController = TextEditingController();
 
   /// The optional fields under "More nutrients" (#818). Held here and not in
   /// the section, so closing it keeps what was typed.
@@ -120,6 +121,8 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     _carbsController,
     _fatController,
     _proteinController,
+    // A weight that is typed but not usable blocks the entry (#705).
+    _weightController,
     ..._extraControllers.values,
   ];
 
@@ -228,8 +231,21 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     final raw = c.text.trim().replaceAll(',', '.');
     if (raw.isEmpty) return null;
     final value = double.tryParse(raw);
-    if (value == null || value < 0) return null;
+    // tryParse reads "NaN" and "Infinity" too, and the field takes letters:
+    // either would store totals that cannot be shown (#705 review).
+    if (value == null || !value.isFinite || value < 0) return null;
     return value;
+  }
+
+  /// The weight typed, in grams, or null when the field is left empty.
+  double? get _weight => _weightInvalid ? null : _parsed(_weightController);
+
+  /// A weight was typed that cannot be one: zero, negative or not a number.
+  /// Empty is not invalid — it means the weight is unknown (#705).
+  bool get _weightInvalid {
+    if (_weightController.text.trim().isEmpty) return false;
+    final weight = _parsed(_weightController);
+    return weight == null || weight <= 0;
   }
 
   /// The total typed for [nutrient], or null when it is not known: left empty,
@@ -242,7 +258,11 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
   bool get _canSubmit {
     final energy = _parsed(_energyController);
     final hasTitle = _titleController.text.trim().isNotEmpty;
-    return !_saving && hasTitle && energy != null && energy > 0;
+    return !_saving &&
+        hasTitle &&
+        energy != null &&
+        energy > 0 &&
+        !_weightInvalid;
   }
 
   /// Whether the main button adds to the list rather than logging.
@@ -269,6 +289,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     final fat = _parsed(_fatController);
     final protein = _parsed(_proteinController);
     final title = _titleController.text.trim();
+    final weight = _weight;
 
     final bool? saved;
     try {
@@ -278,6 +299,7 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
         fat: fat,
         protein: protein,
         title: title,
+        weight: weight,
       );
       final logTray = widget.logTray;
       // Asked again, not taken from the press: a food that reached the list
@@ -288,7 +310,9 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
             meal: intake.meal,
             unit: intake.unit,
             amount: intake.amount,
-            amountLabel: S.of(context).quickAddCardLabel,
+            amountLabel: weight == null
+                ? S.of(context).quickAddCardLabel
+                : logTrayAmountLabel(context, weight, intake.unit, intake.meal),
           ),
         );
         Navigator.of(context).pop();
@@ -358,46 +382,59 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     required double? fat,
     required double? protein,
     required String title,
+    required double? weight,
   }) {
-    // Store per-100g, intake amount = 100g, so totals math returns the
-    // exact values the user typed.
+    // The values typed are totals. Nutrition is stored per 100 g, so they
+    // are scaled to that basis and the intake carries the amount they are
+    // totals for: the weight when there is one, otherwise 100 g/ml with the
+    // meal marked as fixed totals (#705), so nothing shows or rescales that
+    // made-up 100.
+    final basis = weight ?? MealEntity.fixedTotalsBasis;
+    double? per100(double? total) => total == null ? null : total * 100 / basis;
     final nutriments = MealNutrimentsEntity(
-      energyKcal100: kcal,
-      carbohydrates100: carbs,
-      fat100: fat,
-      proteins100: protein,
-      sugars100: _extra(ExtraNutrient.sugars),
-      saturatedFat100: _extra(ExtraNutrient.saturatedFat),
-      fiber100: _extra(ExtraNutrient.fiber),
-      sodium100: _extra(ExtraNutrient.sodium),
-      calcium100: _extra(ExtraNutrient.calcium),
-      iron100: _extra(ExtraNutrient.iron),
-      potassium100: _extra(ExtraNutrient.potassium),
-      magnesium100: _extra(ExtraNutrient.magnesium),
-      vitaminD100: _extra(ExtraNutrient.vitaminD),
-      vitaminB12100: _extra(ExtraNutrient.vitaminB12),
+      energyKcal100: per100(kcal),
+      carbohydrates100: per100(carbs),
+      fat100: per100(fat),
+      proteins100: per100(protein),
+      sugars100: per100(_extra(ExtraNutrient.sugars)),
+      saturatedFat100: per100(_extra(ExtraNutrient.saturatedFat)),
+      fiber100: per100(_extra(ExtraNutrient.fiber)),
+      sodium100: per100(_extra(ExtraNutrient.sodium)),
+      calcium100: per100(_extra(ExtraNutrient.calcium)),
+      iron100: per100(_extra(ExtraNutrient.iron)),
+      potassium100: per100(_extra(ExtraNutrient.potassium)),
+      magnesium100: per100(_extra(ExtraNutrient.magnesium)),
+      vitaminD100: per100(_extra(ExtraNutrient.vitaminD)),
+      vitaminB12100: per100(_extra(ExtraNutrient.vitaminB12)),
     );
+    final unit = weight == null ? 'gml' : 'g';
     final meal = MealEntity(
       code: IdGenerator.getUniqueID(),
       name: title,
       url: null,
-      mealQuantity: '100',
-      mealUnit: 'gml',
+      mealQuantity: _formatWeight(basis),
+      mealUnit: unit,
       servingQuantity: null,
-      servingUnit: 'gml',
+      servingUnit: unit,
       servingSize: '',
       nutriments: nutriments,
       source: MealSourceEntity.custom,
+      fixedTotals: weight == null,
     );
     return IntakeEntity(
       id: IdGenerator.getUniqueID(),
       unit: 'g',
-      amount: 100,
+      amount: basis,
       type: widget.intakeType,
       meal: meal,
       dateTime: widget.day,
     );
   }
+
+  /// "100", "312.5": how the weight is kept as the meal's quantity.
+  static String _formatWeight(double grams) => grams == grams.roundToDouble()
+      ? grams.toStringAsFixed(0)
+      : grams.toString();
 
   Future<void> _updateTrackedDay(IntakeEntity intake) async {
     final addTrackedDay = locator<AddTrackedDayUsecase>();
@@ -587,6 +624,15 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
               isRequired: false,
               numeric: true,
             ),
+            _field(
+              controller: _weightController,
+              identifier: 'quick-add-weight',
+              label: s.quickAddWeightHint,
+              isRequired: false,
+              numeric: true,
+              helperText: s.quickAddWeightHelper,
+              errorText: _weightInvalid ? s.quickAddWeightInvalid : null,
+            ),
             ..._moreNutrients(context, s),
             const SizedBox(height: 16),
             if (notAddedMessage != null)
@@ -685,6 +731,8 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
     required bool isRequired,
     required bool numeric,
     bool autofocus = false,
+    String? helperText,
+    String? errorText,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -701,6 +749,10 @@ class _QuickAddBottomSheetState extends State<QuickAddBottomSheet> {
               : null,
           decoration: InputDecoration(
             labelText: isRequired ? '$label *' : label,
+            helperText: helperText,
+            helperMaxLines: 3,
+            errorText: errorText,
+            errorMaxLines: 3,
             border: const OutlineInputBorder(),
           ),
         ),
